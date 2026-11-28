@@ -9,11 +9,11 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 
 | Rules | Lines of code | Lines of tests |
 |---|---:|---:|
-| c | 79042497 | 5121450 |
-| go | 7810032 | 8895748 |
-| java | 20650667 | 14792254 |
-| python | 13259027 | 13326044 |
-| ts | 24428782 | 22980965 |
+| c | 78003187 | 5004944 |
+| go | 7740721 | 8892466 |
+| java | 20421040 | 14444184 |
+| python | 12766961 | 13317643 |
+| ts | 23309762 | 22696437 |
 
 ## c
 
@@ -24,14 +24,16 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `assert-string-literal` | default |  | 1 | 0 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `char-compared-with-eof` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `character-compared-with-null` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
+| `check-after-dereference` | default |  | 21 | 6 | 9 | 29 % | 0.000 | 0 % |  | 21 | 21 | 0 | 0 | 100 % | 89 % |  |
 | `comparison-outside-type-range` | default |  | 1 | 4 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `comparison-result-as-one` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `constant-assignment-condition` | default |  | 0 | 1 | 0 |  | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `constant-index-out-of-bounds` | default |  | 0 | 123 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `constant-overflow` | default |  | 0 | 3 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `constant-size-exceeds-array` | default |  | 0 | 10 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `constant-size-exceeds-array` | default |  | 0 | 9 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `copy-onto-itself` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
-| `discarded-allocation` | default |  | 0 | 8 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `discarded-allocation` | default |  | 0 | 2 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `double-close` | default |  | 3 | 5 | 2 | 67 % | 0.000 | 0 % |  | 3 | 3 | 0 | 0 | 100 % | 53 % |  |
 | `duplicate-case` | default |  | 0 | 1 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `empty-if-body` | default |  | 0 | 59 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `expression-without-effect` | default |  | 0 | 331 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -44,8 +46,10 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `macro-repeats-side-effect` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `memset-swapped` | default |  | 0 | 3 | 0 |  | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `nested-sizeof` | default |  | 0 | 2 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `pointer-ordered-with-zero` | default | recommended | 5 | 2 | 2 | 80 % | 0.000 | 0 % |  | 5 | 5 | 0 | 0 | 100 % | 65 % | precise, but one project has most findings |
 | `release-mismatch` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
-| `remainder-by-one` | default |  | 1 | 9 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
+| `remainder-by-one` | default |  | 0 | 10 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `return-freed-pointer` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `reversed-compound-assignment` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `scanf-unbounded-string` | default |  | 14 | 75 | 4 | 43 % | 0.000 | 0 % |  | 14 | 14 | 0 | 0 | 100 % | 84 % |  |
 | `self-assignment` | default |  | 0 | 14 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -60,172 +64,168 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `strncat-size` | default |  | 0 | 1 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unsequenced-modification` | default |  | 1 | 75 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `unsigned-zero-comparison` | default |  | 55 | 89 | 9 | 38 % | 0.001 | 0 % |  | 25 | 25 | 0 | 0 | 100 % | 90 % |  |
-| `alloca-call` | recommended |  | 301 | 42 | 14 | 75 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `use-after-close` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
+| `alloca-call` | recommended |  | 300 | 42 | 14 | 75 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `array-drops-terminator` | recommended |  | 8 | 34 | 6 | 25 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `assert-side-effect` | recommended |  | 28 | 19 | 4 | 43 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `assignment-in-condition` | recommended |  | 247 | 51 | 17 | 57 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `assert-side-effect` | recommended |  | 18 | 19 | 4 | 39 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `assignment-in-condition` | recommended |  | 245 | 51 | 15 | 58 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `char-array-index` | recommended |  | 21 | 42 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `check-after-dereference` | recommended |  | 22 | 5 | 9 | 27 % | 0.000 | 0 % |  | 20 | 20 | 0 | 0 | 100 % | 88 % |  |
 | `check-then-open` | recommended |  | 17 | 3 | 7 | 29 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `chroot-without-chdir` | recommended |  | 10 | 9 | 4 | 60 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `comment-opens-inside-comment` | recommended |  | 2 | 49 | 2 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `double-close` | recommended |  | 4 | 5 | 3 | 50 % | 0.000 | 0 % |  | 4 | 3 | 1 | 0 | 75 % | 36 % |  |
 | `duplicate-condition` | recommended |  | 4 | 9 | 4 | 25 % | 0.000 | 0 % |  | 4 | 3 | 0 | 1 | 75 % | 36 % |  |
-| `duplicate-include` | recommended |  | 174 | 52 | 31 | 16 % | 0.002 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `erased-before-free` | recommended |  | 12 | 4 | 5 | 33 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `duplicate-include` | recommended |  | 166 | 53 | 29 | 16 % | 0.002 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `erased-before-free` | recommended |  | 11 | 5 | 5 | 27 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `errno-not-cleared` | recommended |  | 136 | 89 | 17 | 29 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `fallthrough` | recommended |  | 812 | 189 | 29 | 28 % | 0.010 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `feof-loop` | recommended |  | 59 | 6 | 20 | 25 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `fallthrough` | recommended |  | 656 | 189 | 29 | 35 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `feof-loop` | recommended |  | 56 | 9 | 20 | 21 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `floating-loop-counter` | recommended |  | 14 | 27 | 7 | 29 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `format-from-variable` | recommended |  | 48 | 62 | 8 | 50 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `hardcoded-password` | recommended |  | 4 | 21 | 4 | 25 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `identical-branches` | recommended |  | 120 | 121 | 27 | 17 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `hardcoded-password` | recommended |  | 4 | 19 | 4 | 25 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `identical-branches` | recommended |  | 116 | 121 | 25 | 17 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `ignored-privilege-change` | recommended |  | 44 | 9 | 2 | 98 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `implicit-int-function` | recommended |  | 82 | 1358 | 8 | 45 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `insecure-temporary-file` | recommended |  | 13 | 21 | 6 | 23 % | 0.000 | 0 % |  | 13 | 11 | 0 | 2 | 85 % | 63 % |  |
+| `insecure-temporary-file` | recommended |  | 12 | 21 | 5 | 25 % | 0.000 | 0 % |  | 12 | 10 | 0 | 2 | 83 % | 60 % |  |
 | `integer-division-to-floating` | recommended |  | 2 | 2 | 2 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `large-stack-array` | recommended |  | 10 | 46 | 4 | 70 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `large-stack-array` | recommended |  | 5 | 50 | 3 | 60 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `leak-on-early-return` | recommended |  | 21 | 60 | 8 | 48 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `malloc-strlen` | recommended |  | 3 | 1 | 2 | 67 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `memset-character-zero` | recommended |  | 65 | 1 | 15 | 14 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `missing-return-value` | recommended |  | 94 | 809 | 9 | 87 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `memset-character-zero` | recommended |  | 61 | 1 | 15 | 15 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `missing-return-value` | recommended |  | 83 | 804 | 7 | 89 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `multi-character-constant` | recommended |  | 15 | 27 | 5 | 53 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `narrow-product-widened` | recommended |  | 36 | 10 | 12 | 42 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `not-precedence` | recommended |  | 0 | 3 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `null-check-before-free` | recommended |  | 218 | 40 | 35 | 28 % | 0.003 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `obsolete-posix-function` | recommended |  | 1455 | 480 | 27 | 88 % | 0.018 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `pointer-ordered-with-zero` | recommended |  | 5 | 2 | 2 | 80 % | 0.000 | 0 % |  | 5 | 5 | 0 | 0 | 100 % | 65 % |  |
+| `null-check-before-free` | recommended |  | 216 | 40 | 35 | 28 % | 0.003 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `obsolete-posix-function` | recommended |  | 1454 | 480 | 27 | 88 % | 0.019 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `predictable-random-secret` | recommended |  | 2 | 3 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `printf-writes-count` | recommended |  | 3 | 53 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `putenv-local-buffer` | recommended |  | 1 | 4 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `realloc-same-pointer` | recommended |  | 138 | 42 | 31 | 20 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `scanf-result-ignored` | recommended |  | 426 | 933 | 17 | 34 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `realloc-same-pointer` | recommended |  | 134 | 26 | 29 | 21 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `scanf-result-ignored` | recommended |  | 424 | 933 | 17 | 34 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `self-initialization` | recommended |  | 4 | 20 | 2 | 75 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `shell-command-from-variable` | recommended |  | 143 | 78 | 23 | 25 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `signal-handler-unsafe-call` | recommended |  | 61 | 194 | 9 | 52 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `signed-one-bit-field` | recommended |  | 23 | 142 | 8 | 26 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `shell-command-from-variable` | recommended |  | 142 | 78 | 22 | 25 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `signal-handler-unsafe-call` | recommended |  | 60 | 195 | 9 | 53 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `signed-one-bit-field` | recommended |  | 21 | 142 | 8 | 29 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `sizeof-division-mismatch` | recommended |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
-| `sscanf-unbounded-string` | recommended |  | 86 | 13 | 13 | 49 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `stream-not-closed` | recommended |  | 5 | 15 | 3 | 40 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `sscanf-unbounded-string` | recommended |  | 83 | 15 | 13 | 51 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `stream-not-closed` | recommended |  | 5 | 14 | 3 | 40 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `string-list-missing-comma` | recommended |  | 2 | 3 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `strlen-emptiness-test` | recommended |  | 702 | 31 | 38 | 22 % | 0.009 | 65 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `strlen-emptiness-test` | recommended |  | 695 | 33 | 37 | 22 % | 0.009 | 65 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `strncmp-short-length` | recommended |  | 23 | 5 | 8 | 39 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `strncpy-source-length` | recommended |  | 4 | 0 | 2 | 75 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `switch-missing-enumerator` | recommended |  | 20 | 22 | 2 | 85 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `time-in-narrow-integer` | recommended |  | 11 | 3 | 6 | 36 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `tls-verification-disabled` | recommended |  | 38 | 30 | 9 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `trigraph-in-string` | recommended |  | 14 | 4 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unchecked-allocation-use` | recommended |  | 472 | 164 | 25 | 68 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unreachable-code` | recommended |  | 991 | 6744 | 40 | 24 % | 0.013 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unused-label` | recommended |  | 659 | 240 | 14 | 88 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `variable-length-array` | recommended |  | 433 | 6102 | 38 | 22 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unchecked-allocation-use` | recommended |  | 471 | 156 | 24 | 69 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unreachable-code` | recommended |  | 720 | 6745 | 38 | 31 % | 0.009 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unused-label` | recommended |  | 657 | 240 | 13 | 88 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `variable-length-array` | recommended |  | 419 | 6104 | 37 | 22 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `vfork-call` | recommended |  | 18 | 12 | 6 | 72 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `void-main` | recommended |  | 5 | 37 | 3 | 60 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `weak-cryptography` | recommended |  | 465 | 220 | 8 | 58 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `world-writable-mode` | recommended |  | 47 | 4 | 11 | 38 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `allocation-size-product` | strict |  | 1035 | 753 | 52 | 14 % | 0.013 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `allocation-size-product` | strict |  | 1009 | 748 | 52 | 14 % | 0.013 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `bitwise-precedence` | strict |  | 9 | 102 | 3 | 56 % | 0.000 | 0 % |  | 9 | 3 | 0 | 6 | 33 % | 14 % |  |
-| `boolean-expression-complexity` | strict |  | 10733 | 1609 | 57 | 25 % | 0.136 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `boolean-literal-comparison` | strict |  | 5669 | 170 | 24 | 34 % | 0.072 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `calloc-size-first` | strict |  | 22 | 19 | 5 | 64 % | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `cast-drops-const` | strict |  | 6963 | 328 | 55 | 25 % | 0.088 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `boolean-expression-complexity` | strict |  | 10610 | 1609 | 54 | 26 % | 0.136 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `boolean-literal-comparison` | strict |  | 5665 | 170 | 22 | 34 % | 0.073 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `calloc-size-first` | strict |  | 19 | 19 | 4 | 74 % | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `cast-drops-const` | strict |  | 6821 | 328 | 54 | 25 % | 0.087 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `chained-comparison` | strict |  | 3 | 28 | 1 | 100 % | 0.000 | 0 % |  | 3 | 0 | 3 | 0 | 0 % | 0 % |  |
 | `code-before-first-case` | strict |  | 4 | 5 | 2 | 75 % | 0.000 | 0 % |  | 4 | 1 | 3 | 0 | 25 % | 6 % |  |
-| `cognitive-complexity` | strict | all | 58945 | 2792 | 64 | 32 % | 0.746 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `collapsible-if` | strict | all | 27887 | 1281 | 59 | 32 % | 0.353 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `comma-in-condition` | strict |  | 120 | 14 | 14 | 50 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `commented-out-code` | strict |  | 8665 | 548 | 56 | 27 % | 0.110 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `compare-result-as-condition` | strict | all | 22917 | 3003 | 54 | 39 % | 0.290 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `conditional-directive-depth` | strict |  | 260 | 6 | 32 | 17 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `constant-if-condition` | strict |  | 426 | 142 | 21 | 26 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `ctype-plain-char` | strict |  | 1365 | 73 | 37 | 49 % | 0.017 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `cyclomatic-complexity` | strict | all | 30457 | 1438 | 61 | 30 % | 0.385 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `dead-store` | strict | all | 25987 | 2854 | 49 | 49 % | 0.329 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `default-not-last` | strict |  | 2449 | 87 | 42 | 55 % | 0.031 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `cognitive-complexity` | strict | all | 58192 | 2790 | 62 | 32 % | 0.746 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `collapsible-if` | strict | all | 27503 | 1298 | 59 | 33 % | 0.353 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `comma-in-condition` | strict |  | 116 | 14 | 12 | 52 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `commented-out-code` | strict |  | 8329 | 554 | 55 | 28 % | 0.107 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `compare-result-as-condition` | strict | all | 22768 | 2986 | 52 | 39 % | 0.292 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `conditional-directive-depth` | strict |  | 235 | 6 | 31 | 19 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `constant-if-condition` | strict |  | 355 | 169 | 21 | 32 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `ctype-plain-char` | strict |  | 1312 | 67 | 35 | 51 % | 0.017 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `cyclomatic-complexity` | strict | all | 30020 | 1439 | 59 | 30 % | 0.385 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `dead-store` | strict | all | 25912 | 2835 | 49 | 49 % | 0.332 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `default-not-last` | strict |  | 2432 | 87 | 40 | 56 % | 0.031 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `division-by-zero` | strict |  | 1 | 190 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % |  |
-| `double-free` | strict |  | 5 | 29 | 2 | 80 % | 0.000 | 0 % |  | 5 | 0 | 4 | 1 | 0 % | 0 % |  |
-| `else-after-jump` | strict | all | 23453 | 1642 | 60 | 32 % | 0.297 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `else-if-without-else` | strict | all | 68868 | 2102 | 63 | 36 % | 0.871 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `empty-block` | strict |  | 2230 | 393 | 43 | 37 % | 0.028 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `double-free` | strict |  | 1 | 28 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % |  |
+| `else-after-jump` | strict | all | 22645 | 1633 | 58 | 34 % | 0.290 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `else-if-without-else` | strict | all | 68062 | 2116 | 61 | 36 % | 0.873 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `empty-block` | strict |  | 2164 | 375 | 42 | 38 % | 0.028 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `empty-loop-body` | strict |  | 2 | 1 | 2 | 50 % | 0.000 | 0 % |  | 2 | 1 | 1 | 0 | 50 % | 12 % |  |
-| `empty-parameter-list` | strict |  | 1466 | 10088 | 46 | 30 % | 0.019 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `file-length` | strict |  | 4461 | 133 | 55 | 45 % | 0.056 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `floating-equality` | strict |  | 2156 | 2186 | 38 | 11 % | 0.027 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `format-arguments` | strict |  | 25 | 45 | 4 | 88 % | 0.000 | 0 % |  | 21 | 9 | 0 | 12 | 43 % | 27 % |  |
+| `empty-parameter-list` | strict |  | 1400 | 10020 | 44 | 32 % | 0.018 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `file-length` | strict |  | 4385 | 133 | 52 | 45 % | 0.056 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `floating-equality` | strict |  | 2102 | 2186 | 37 | 11 % | 0.027 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `format-arguments` | strict |  | 25 | 45 | 4 | 88 % | 0.000 | 0 % |  | 25 | 9 | 0 | 16 | 36 % | 22 % |  |
 | `free-non-heap` | strict |  | 2 | 1 | 2 | 50 % | 0.000 | 0 % |  | 2 | 1 | 0 | 1 | 50 % | 12 % |  |
-| `free-pointer-offset` | strict |  | 5 | 6 | 2 | 80 % | 0.000 | 0 % |  | 5 | 0 | 5 | 0 | 0 % | 0 % |  |
-| `function-length` | strict | all | 34067 | 2256 | 61 | 33 % | 0.431 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `free-pointer-offset` | strict |  | 4 | 6 | 2 | 75 % | 0.000 | 0 % |  | 4 | 0 | 4 | 0 | 0 % | 0 % |  |
+| `function-length` | strict | all | 33596 | 2248 | 59 | 33 % | 0.431 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
 | `gets` | strict |  | 2 | 0 | 1 | 100 % | 0.000 | 0 % |  | 2 | 0 | 0 | 2 | 0 % | 0 % |  |
 | `getwd` | strict |  | 2 | 1 | 2 | 50 % | 0.000 | 0 % |  | 2 | 0 | 0 | 2 | 0 % | 0 % |  |
 | `goto-into-block` | strict |  | 122 | 65 | 16 | 34 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `group-dropped-after-user` | strict |  | 4 | 10 | 2 | 75 % | 0.000 | 0 % |  | 4 | 1 | 2 | 1 | 25 % | 6 % |  |
-| `hardcoded-ip-address` | strict |  | 246 | 529 | 11 | 30 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `header-defines-variable` | strict |  | 4640 | 468 | 33 | 50 % | 0.059 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `hardcoded-ip-address` | strict |  | 226 | 535 | 10 | 30 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `header-defines-variable` | strict |  | 2264 | 468 | 31 | 60 % | 0.029 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `identical-operands` | strict |  | 3 | 38 | 2 | 67 % | 0.000 | 0 % |  | 3 | 2 | 0 | 1 | 67 % | 25 % |  |
 | `infinite-recursion` | strict |  | 1 | 93 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 1 | 0 | 0 % | 0 % |  |
-| `line-length` | strict |  | 12599 | 2898 | 66 | 16 % | 0.159 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `line-length` | strict |  | 12451 | 2901 | 66 | 16 % | 0.160 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `local-address-in-global` | strict |  | 49 | 138 | 14 | 24 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `local-variable-count` | strict |  | 9098 | 613 | 60 | 18 % | 0.115 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `loop-counter-assigned` | strict |  | 2075 | 172 | 50 | 35 % | 0.026 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `local-variable-count` | strict |  | 8886 | 610 | 58 | 18 % | 0.114 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `loop-counter-assigned` | strict |  | 2048 | 172 | 50 | 35 % | 0.026 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `loop-counter-wrong-direction` | strict |  | 2 | 9 | 1 | 100 % | 0.000 | 0 % |  | 2 | 0 | 0 | 2 | 0 % | 0 % |  |
 | `loop-past-array-end` | strict |  | 2 | 1 | 2 | 50 % | 0.000 | 0 % |  | 2 | 0 | 2 | 0 | 0 % | 0 % |  |
-| `lowercase-long-suffix` | strict |  | 13317 | 2323 | 40 | 67 % | 0.168 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `macro-body-unparenthesized` | strict |  | 3039 | 221 | 45 | 26 % | 0.038 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `macro-parameter-unparenthesized` | strict |  | 5907 | 119 | 46 | 58 % | 0.075 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `macro-statements-unwrapped` | strict |  | 5426 | 459 | 55 | 24 % | 0.069 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `macro-trailing-semicolon` | strict |  | 9265 | 808 | 57 | 31 % | 0.117 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `maybe-uninitialized-read` | strict |  | 69 | 315 | 8 | 48 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `lowercase-long-suffix` | strict |  | 13307 | 2323 | 38 | 67 % | 0.171 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `macro-body-unparenthesized` | strict |  | 2993 | 221 | 45 | 26 % | 0.038 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `macro-parameter-unparenthesized` | strict |  | 5871 | 119 | 44 | 58 % | 0.075 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `macro-statements-unwrapped` | strict |  | 5110 | 459 | 54 | 26 % | 0.066 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `macro-trailing-semicolon` | strict |  | 8818 | 782 | 54 | 32 % | 0.113 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `maybe-uninitialized-read` | strict |  | 66 | 315 | 7 | 50 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `memset-value-truncated` | strict |  | 2 | 0 | 2 | 50 % | 0.000 | 0 % |  | 2 | 0 | 0 | 2 | 0 % | 0 % |  |
 | `misleading-indentation` | strict |  | 15 | 12 | 2 | 93 % | 0.000 | 0 % |  | 15 | 8 | 5 | 2 | 53 % | 33 % |  |
-| `missing-include-guard` | strict |  | 6010 | 611 | 61 | 27 % | 0.076 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `mixed-declarators` | strict |  | 6748 | 943 | 51 | 32 % | 0.085 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `negative-left-shift` | strict |  | 1927 | 392 | 7 | 98 % | 0.024 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `nested-conditional` | strict |  | 3537 | 789 | 52 | 24 % | 0.045 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `nested-loop-same-counter` | strict |  | 30 | 13 | 7 | 63 % | 0.000 | 0 % |  | 20 | 12 | 6 | 2 | 60 % | 42 % |  |
-| `nesting-depth` | strict |  | 3975 | 177 | 55 | 14 % | 0.050 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `non-reentrant-function` | strict |  | 1375 | 172 | 42 | 55 % | 0.017 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `null-dereference` | strict |  | 11 | 53 | 5 | 45 % | 0.000 | 0 % |  | 11 | 3 | 2 | 6 | 27 % | 11 % |  |
-| `null-on-some-path` | strict |  | 56 | 17 | 18 | 43 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `octal-literal` | strict |  | 7151 | 2274 | 35 | 54 % | 0.090 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `old-style-definition` | strict |  | 746 | 1296 | 8 | 89 % | 0.009 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `missing-include-guard` | strict |  | 5927 | 584 | 60 | 27 % | 0.076 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `mixed-declarators` | strict |  | 6711 | 945 | 50 | 32 % | 0.086 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `negative-left-shift` | strict |  | 1927 | 392 | 7 | 98 % | 0.025 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `nested-conditional` | strict |  | 3444 | 789 | 52 | 24 % | 0.044 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `nested-loop-same-counter` | strict |  | 30 | 13 | 7 | 63 % | 0.000 | 0 % |  | 25 | 15 | 8 | 2 | 60 % | 44 % |  |
+| `nesting-depth` | strict |  | 3861 | 177 | 54 | 15 % | 0.049 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `non-reentrant-function` | strict |  | 1363 | 173 | 42 | 56 % | 0.017 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `null-dereference` | strict |  | 10 | 53 | 4 | 50 % | 0.000 | 0 % |  | 10 | 3 | 1 | 6 | 30 % | 13 % |  |
+| `null-on-some-path` | strict |  | 41 | 17 | 14 | 32 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `octal-literal` | strict |  | 7148 | 2252 | 35 | 54 % | 0.092 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `old-style-definition` | strict |  | 741 | 1296 | 8 | 90 % | 0.009 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `open-create-without-mode` | strict |  | 4 | 2 | 3 | 50 % | 0.000 | 0 % |  | 4 | 2 | 1 | 1 | 50 % | 18 % |  |
-| `parameter-count` | strict |  | 15920 | 834 | 62 | 25 % | 0.201 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `parameter-reassigned` | strict | all | 91047 | 5890 | 65 | 31 % | 1.152 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `parameter-count` | strict |  | 15588 | 851 | 61 | 26 % | 0.200 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `parameter-reassigned` | strict | all | 89395 | 5915 | 64 | 32 % | 1.146 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
 | `pointer-to-narrow-integer` | strict |  | 582 | 75 | 11 | 68 % | 0.007 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `redundant-boolean-conditional` | strict |  | 1545 | 26 | 23 | 45 % | 0.020 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `register-storage` | strict |  | 2172 | 461 | 21 | 32 % | 0.027 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `reserved-identifier` | strict | all | 121245 | 4615 | 68 | 52 % | 1.534 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `return-count` | strict | all | 43309 | 1344 | 62 | 41 % | 0.548 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `return-freed-pointer` | strict |  | 1 | 0 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 1 | 0 | 0 % | 0 % |  |
+| `redundant-boolean-conditional` | strict |  | 1541 | 26 | 22 | 45 % | 0.020 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `register-storage` | strict |  | 2172 | 461 | 21 | 32 % | 0.028 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `reserved-identifier` | strict | all | 120413 | 4546 | 68 | 53 % | 1.544 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `return-count` | strict | all | 42775 | 1351 | 60 | 41 % | 0.548 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
 | `return-local-address` | strict |  | 1 | 7 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 1 | 0 | 0 % | 0 % |  |
-| `setjmp-longjmp` | strict |  | 285 | 279 | 26 | 24 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `shadowed-variable` | strict |  | 4048 | 571 | 48 | 25 % | 0.051 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `shift-into-sign-bit` | strict |  | 1120 | 27 | 13 | 50 % | 0.014 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `setjmp-longjmp` | strict |  | 283 | 279 | 25 | 24 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `shadowed-variable` | strict |  | 3986 | 570 | 47 | 26 % | 0.051 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `shift-into-sign-bit` | strict |  | 1119 | 27 | 12 | 50 % | 0.014 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `shift-range` | strict |  | 5 | 65 | 2 | 80 % | 0.000 | 0 % |  | 5 | 0 | 5 | 0 | 0 % | 0 % |  |
-| `single-case-switch` | strict |  | 8304 | 453 | 47 | 54 % | 0.105 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `single-case-switch` | strict |  | 8103 | 422 | 45 | 55 % | 0.104 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `sizeof-pointer-length` | strict |  | 2 | 3 | 1 | 100 % | 0.000 | 0 % |  | 2 | 0 | 2 | 0 | 0 % | 0 % |  |
-| `source-file-included` | strict |  | 3262 | 1273 | 31 | 23 % | 0.041 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `static-function-in-header` | strict |  | 19396 | 545 | 47 | 17 % | 0.245 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `stray-semicolon` | strict |  | 153 | 1920 | 30 | 16 % | 0.002 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `source-file-included` | strict |  | 3198 | 1264 | 31 | 24 % | 0.041 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `static-function-in-header` | strict |  | 14423 | 513 | 45 | 22 % | 0.185 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `stray-semicolon` | strict |  | 137 | 1920 | 28 | 18 % | 0.002 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `stream-character-in-char` | strict |  | 15 | 1 | 3 | 67 % | 0.000 | 0 % |  | 15 | 5 | 9 | 1 | 33 % | 17 % |  |
-| `string-literal-pointer` | strict |  | 886 | 1423 | 37 | 36 % | 0.011 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `strlen-in-loop-condition` | strict |  | 63 | 16 | 17 | 33 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `struct-field-count` | strict |  | 2903 | 17 | 45 | 60 % | 0.037 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `switch-case-count` | strict |  | 869 | 18 | 40 | 32 % | 0.011 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `switch-without-default` | strict | all | 27066 | 1180 | 56 | 46 % | 0.342 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `todo-comment` | strict | all | 37065 | 1015 | 64 | 29 % | 0.469 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `unbounded-sprintf` | strict |  | 7353 | 405 | 37 | 78 % | 0.093 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unbounded-string-copy` | strict |  | 3132 | 644 | 41 | 31 % | 0.040 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unchecked-number-parse` | strict |  | 2131 | 485 | 40 | 17 % | 0.027 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `uninitialized-read` | strict |  | 35 | 931 | 7 | 46 % | 0.000 | 0 % |  | 20 | 3 | 2 | 15 | 15 % | 6 % |  |
-| `unsigned-negation` | strict |  | 353 | 134 | 19 | 39 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unused-local-variable` | strict |  | 4882 | 3797 | 45 | 20 % | 0.062 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unused-macro` | strict | all | 83627 | 2265 | 53 | 69 % | 1.058 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `unused-parameter` | strict | all | 247905 | 63457 | 68 | 45 % | 3.136 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `unused-static-function` | strict |  | 18810 | 1705 | 43 | 53 % | 0.238 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unused-static-variable` | strict |  | 11726 | 413 | 22 | 92 % | 0.148 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `use-after-close` | strict |  | 1 | 0 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 1 | 0 | 0 % | 0 % |  |
-| `use-after-free` | strict |  | 5 | 16 | 1 | 100 % | 0.000 | 0 % |  | 5 | 0 | 4 | 1 | 0 % | 0 % |  |
+| `string-literal-pointer` | strict |  | 872 | 1433 | 37 | 37 % | 0.011 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `strlen-in-loop-condition` | strict |  | 62 | 17 | 17 | 34 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `struct-field-count` | strict |  | 2840 | 17 | 44 | 59 % | 0.036 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `switch-case-count` | strict |  | 834 | 18 | 37 | 33 % | 0.011 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `switch-without-default` | strict | all | 26589 | 1177 | 55 | 47 % | 0.341 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `todo-comment` | strict | all | 36836 | 1015 | 64 | 30 % | 0.472 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `unbounded-sprintf` | strict |  | 7309 | 401 | 34 | 79 % | 0.094 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unbounded-string-copy` | strict |  | 3054 | 642 | 39 | 32 % | 0.039 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unchecked-number-parse` | strict |  | 2086 | 508 | 40 | 16 % | 0.027 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `uninitialized-read` | strict |  | 35 | 930 | 7 | 46 % | 0.000 | 0 % |  | 25 | 3 | 2 | 20 | 12 % | 5 % |  |
+| `unsigned-negation` | strict |  | 351 | 134 | 19 | 39 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unused-local-variable` | strict |  | 4859 | 3796 | 44 | 21 % | 0.062 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unused-macro` | strict | all | 83588 | 2261 | 52 | 69 % | 1.072 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `unused-parameter` | strict | all | 244732 | 62451 | 66 | 46 % | 3.137 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `unused-static-function` | strict |  | 18651 | 1689 | 42 | 53 % | 0.239 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unused-static-variable` | strict |  | 11726 | 383 | 22 | 92 % | 0.150 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `use-after-free` | strict |  | 2 | 16 | 1 | 100 % | 0.000 | 0 % |  | 2 | 0 | 1 | 1 | 0 % | 0 % |  |
 
 ## go
 
@@ -242,7 +242,7 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `defer-before-error-check` | default |  | 1 | 8 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `defer-evaluates-now` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `discarded-query-edit` | default |  | 2 | 0 | 2 | 50 % | 0.000 | 0 % |  | 2 | 2 | 0 | 0 | 100 % | 42 % |  |
-| `discarded-result` | default |  | 3 | 27 | 3 | 33 % | 0.000 | 0 % |  | 2 | 2 | 0 | 0 | 100 % | 42 % |  |
+| `discarded-result` | default |  | 3 | 27 | 3 | 33 % | 0.000 | 0 % |  | 3 | 3 | 0 | 0 | 100 % | 53 % |  |
 | `double-lock` | default |  | 0 | 5 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `double-negation` | default |  | 0 | 24 | 0 |  | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `duplicate-case` | default |  | 0 | 17 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -256,7 +256,7 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `identical-branches` | default |  | 0 | 13 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `identical-operands` | default |  | 0 | 60 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `impossible-conjunction` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
-| `impossible-sign-check` | default |  | 2 | 20 | 2 | 50 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
+| `impossible-sign-check` | default |  | 2 | 20 | 2 | 50 % | 0.000 | 0 % |  | 2 | 2 | 0 | 0 | 100 % | 42 % |  |
 | `index-at-length` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `ineffective-recover` | default |  | 0 | 11 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `invalid-strconv-size` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -296,31 +296,31 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `archive-entry-path` | recommended | strict | 1 | 2 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % | precision below 75 % |
 | `busy-wait` | recommended |  | 0 | 39 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `cancel-not-called-on-path` | recommended | default | 1 | 5 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % | precise defect |
-| `constant-condition` | recommended | strict | 95 | 102 | 6 | 47 % | 0.012 | 0 % |  | 31 | 0 | 0 | 31 | 0 % | 0 % | precision below 75 % |
+| `constant-condition` | recommended | strict | 51 | 102 | 6 | 49 % | 0.007 | 0 % |  | 31 | 0 | 0 | 31 | 0 % | 0 % | precision below 75 % |
 | `constant-iv` | recommended | strict | 1 | 2 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % | precision below 75 % |
 | `constant-salt` | recommended | strict | 1 | 10 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % | precision below 75 % |
 | `context-key-basic-type` | recommended |  | 8 | 19 | 3 | 62 % | 0.001 | 0 % |  | 3 | 2 | 0 | 1 | 67 % | 25 % |  |
 | `copied-lock` | recommended |  | 5 | 5 | 1 | 100 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `dead-store` | recommended | strict | 363 | 747 | 34 | 31 % | 0.046 | 0 % |  | 25 | 6 | 10 | 9 | 24 % | 13 % | precision below 75 % |
-| `deep-nesting` | recommended | strict | 1441 | 181 | 39 | 16 % | 0.185 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `dead-store` | recommended | strict | 341 | 747 | 34 | 33 % | 0.044 | 0 % |  | 25 | 6 | 10 | 9 | 24 % | 13 % | precision below 75 % |
+| `deep-nesting` | recommended | strict | 1439 | 181 | 39 | 16 % | 0.186 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
 | `defer-in-loop` | recommended |  | 189 | 802 | 26 | 19 % | 0.024 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `duplicate-import` | recommended |  | 54 | 156 | 9 | 70 % | 0.007 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `empty-critical-section` | recommended | strict | 17 | 41 | 4 | 65 % | 0.002 | 0 % |  | 17 | 0 | 0 | 17 | 0 % | 0 % | precision below 75 % |
 | `error-text-comparison` | recommended | strict | 44 | 275 | 17 | 18 % | 0.006 | 0 % |  | 25 | 8 | 5 | 12 | 32 % | 19 % | precision below 75 % |
-| `exit-skips-defer` | recommended | strict | 403 | 472 | 24 | 29 % | 0.052 | 0 % |  | 40 | 7 | 0 | 33 | 18 % | 10 % | precision below 75 % |
+| `exit-skips-defer` | recommended | strict | 400 | 472 | 24 | 28 % | 0.052 | 0 % |  | 40 | 7 | 0 | 33 | 18 % | 10 % | precision below 75 % |
 | `file-not-closed` | recommended |  | 33 | 173 | 16 | 18 % | 0.004 | 0 % |  | 25 | 19 | 0 | 6 | 76 % | 60 % |  |
 | `fixed-temp-path` | recommended | strict | 5 | 6 | 1 | 100 % | 0.001 | 0 % |  | 5 | 0 | 0 | 5 | 0 % | 0 % | precision below 75 % |
 | `fresh-context-with-parameter` | recommended | strict | 207 | 99 | 29 | 17 % | 0.027 | 0 % |  | 25 | 8 | 6 | 11 | 32 % | 19 % | precision below 75 % |
 | `goroutine-dump-in-response` | recommended |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `goroutine-stuck-sending` | recommended |  | 8 | 75 | 5 | 38 % | 0.001 | 0 % |  | 3 | 3 | 0 | 0 | 100 % | 53 % |  |
-| `high-complexity` | recommended | strict | 6130 | 2291 | 47 | 20 % | 0.785 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `high-complexity` | recommended | strict | 6126 | 2291 | 47 | 20 % | 0.791 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
 | `http-error-without-return` | recommended | default | 3 | 27 | 3 | 33 % | 0.000 | 0 % |  | 3 | 3 | 0 | 0 | 100 % | 53 % | precise defect |
-| `ignored-error` | recommended | strict | 277 | 1220 | 24 | 27 % | 0.035 | 0 % |  | 27 | 12 | 0 | 15 | 44 % | 30 % | precision below 75 % |
+| `ignored-error` | recommended | strict | 277 | 1220 | 24 | 27 % | 0.036 | 0 % |  | 27 | 12 | 0 | 15 | 44 % | 30 % | precision below 75 % |
 | `insecure-cipher-suite` | recommended | strict | 29 | 23 | 3 | 55 % | 0.004 | 0 % |  | 21 | 5 | 0 | 16 | 24 % | 12 % | precision below 75 % |
 | `jwt-unverified` | recommended | strict | 1 | 3 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % | precision below 75 % |
 | `lock-held-on-return` | recommended |  | 15 | 4 | 8 | 33 % | 0.002 | 0 % |  | 10 | 0 | 4 | 6 | 0 % | 0 % |  |
-| `long-function` | recommended | strict | 3860 | 10591 | 47 | 16 % | 0.494 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
-| `long-parameter-list` | recommended | strict | 747 | 310 | 36 | 26 % | 0.096 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `long-function` | recommended | strict | 3856 | 10591 | 47 | 16 % | 0.498 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `long-parameter-list` | recommended | strict | 745 | 310 | 36 | 26 % | 0.096 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
 | `loop-runs-once` | recommended |  | 7 | 2 | 4 | 57 % | 0.001 | 0 % |  | 6 | 3 | 0 | 3 | 50 % | 22 % |  |
 | `nil-check-after-use` | recommended |  | 4 | 1 | 2 | 75 % | 0.001 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `nil-dereference` | recommended |  | 3 | 48 | 3 | 33 % | 0.000 | 0 % |  | 2 | 0 | 1 | 1 | 0 % | 0 % |  |
@@ -338,9 +338,9 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `response-body-not-closed` | recommended |  | 13 | 224 | 6 | 38 % | 0.002 | 0 % |  | 8 | 4 | 3 | 1 | 50 % | 25 % |  |
 | `rows-error-unchecked` | recommended | strict | 166 | 93 | 26 | 33 % | 0.021 | 0 % |  | 25 | 11 | 0 | 14 | 44 % | 29 % | precision below 75 % |
 | `rows-not-closed` | recommended |  | 2 | 1 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `secret-in-literal` | recommended | strict | 73 | 349 | 4 | 90 % | 0.009 | 0 % |  | 25 | 0 | 1 | 24 | 0 % | 0 % | precision below 75 % |
+| `secret-in-literal` | recommended | strict | 69 | 342 | 3 | 96 % | 0.009 | 0 % |  | 21 | 0 | 1 | 20 | 0 % | -0 % | precision below 75 % |
 | `sentinel-error-equality` | recommended | strict | 210 | 97 | 15 | 57 % | 0.027 | 29 % |  | 25 | 11 | 14 | 0 | 44 % | 29 % | precision below 75 % |
-| `server-without-timeouts` | recommended | strict | 105 | 143 | 22 | 44 % | 0.013 | 0 % |  | 29 | 3 | 1 | 25 | 10 % | 4 % | precision below 75 % |
+| `server-without-timeouts` | recommended | strict | 104 | 143 | 22 | 43 % | 0.013 | 0 % |  | 29 | 3 | 1 | 25 | 10 % | 4 % | precision below 75 % |
 | `shell-command-built` | recommended |  | 15 | 41 | 10 | 27 % | 0.002 | 0 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % |  |
 | `sql-built-from-strings` | recommended |  | 22 | 73 | 6 | 45 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `ssh-host-key-ignored` | recommended |  | 4 | 38 | 3 | 50 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -350,8 +350,8 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `tls-verification-disabled` | recommended |  | 48 | 232 | 17 | 15 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `transaction-not-rolled-back` | recommended |  | 0 | 1 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unbounded-decompression` | recommended |  | 8 | 55 | 6 | 25 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unchecked-close-write` | recommended |  | 183 | 133 | 31 | 9 % | 0.023 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unescaped-template-content` | recommended |  | 144 | 19 | 8 | 47 % | 0.018 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unchecked-close-write` | recommended |  | 183 | 133 | 31 | 9 % | 0.024 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unescaped-template-content` | recommended |  | 144 | 19 | 8 | 47 % | 0.019 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unread-error` | recommended |  | 18 | 85 | 6 | 56 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `weak-cipher` | recommended |  | 8 | 27 | 3 | 50 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `world-writable-file` | recommended |  | 8 | 44 | 5 | 38 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -359,77 +359,77 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `blank-range-variable` | strict |  | 24 | 67 | 3 | 79 % | 0.003 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `bool-literal-comparison` | strict |  | 75 | 456 | 9 | 28 % | 0.010 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `buffer-conversion` | strict |  | 5 | 13 | 4 | 40 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `command-from-path` | strict |  | 538 | 691 | 32 | 31 % | 0.069 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `command-from-path` | strict |  | 538 | 691 | 32 | 31 % | 0.070 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `compare-for-equality` | strict |  | 7 | 33 | 5 | 29 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `complex-condition` | strict |  | 889 | 191 | 40 | 27 % | 0.114 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `context-field` | strict |  | 575 | 154 | 37 | 11 % | 0.074 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `complex-condition` | strict |  | 888 | 191 | 40 | 27 % | 0.115 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `context-field` | strict |  | 574 | 154 | 37 | 11 % | 0.074 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `context-not-first` | strict |  | 176 | 37 | 11 | 74 % | 0.023 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `cookie-without-protection` | strict |  | 14 | 80 | 7 | 43 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `deprecated-standard-api` | strict |  | 184 | 447 | 17 | 27 % | 0.024 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `else-after-return` | strict |  | 784 | 230 | 23 | 27 % | 0.100 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `else-after-return` | strict |  | 783 | 230 | 23 | 27 % | 0.101 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `empty-branch` | strict |  | 28 | 102 | 8 | 29 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `empty-comment` | strict |  | 20 | 12 | 4 | 80 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `empty-error-check` | strict |  | 3 | 12 | 3 | 33 % | 0.000 | 0 % |  | 3 | 1 | 0 | 2 | 33 % | 8 % |  |
-| `empty-function` | strict |  | 2411 | 1559 | 40 | 18 % | 0.309 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `error-message-style` | strict |  | 3307 | 1688 | 33 | 29 % | 0.423 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `error-not-wrapped` | strict |  | 6251 | 1339 | 31 | 23 % | 0.800 | 97 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `errorf-without-arguments` | strict |  | 7578 | 3063 | 30 | 24 % | 0.970 | 39 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `empty-function` | strict |  | 2410 | 1558 | 40 | 18 % | 0.311 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `error-message-style` | strict |  | 2996 | 1688 | 33 | 32 % | 0.387 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `error-not-wrapped` | strict |  | 6249 | 1339 | 31 | 23 % | 0.807 | 97 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `errorf-without-arguments` | strict |  | 7267 | 3062 | 30 | 25 % | 0.939 | 40 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `errors-new-sprintf` | strict |  | 8 | 0 | 3 | 62 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `for-true` | strict |  | 0 | 21 | 0 |  | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `hardcoded-credential` | strict |  | 77 | 595 | 9 | 61 % | 0.010 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `hardcoded-ip-address` | strict |  | 278 | 14747 | 6 | 67 % | 0.036 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `http-status-literal` | strict |  | 81 | 408 | 10 | 74 % | 0.010 | 90 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `identical-functions` | strict |  | 58 | 62 | 13 | 45 % | 0.007 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `if-init-only-in-condition` | strict |  | 1213 | 1275 | 42 | 15 % | 0.155 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `if-init-only-in-condition` | strict |  | 1213 | 1275 | 42 | 15 % | 0.157 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `index-for-contains` | strict |  | 130 | 9 | 18 | 36 % | 0.017 | 4 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `invalid-regexp` | strict |  | 1 | 2 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 1 | 0 | 0 % | 0 % |  |
-| `large-switch` | strict |  | 111 | 8 | 21 | 47 % | 0.014 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `legacy-octal-literal` | strict |  | 1974 | 5262 | 26 | 43 % | 0.253 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `large-switch` | strict |  | 110 | 8 | 21 | 46 % | 0.014 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `legacy-octal-literal` | strict |  | 1971 | 5262 | 26 | 43 % | 0.255 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `listen-all-interfaces` | strict |  | 3 | 7 | 2 | 67 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `long-case-clause` | strict |  | 1313 | 215 | 41 | 30 % | 0.168 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `long-file` | strict |  | 599 | 1264 | 38 | 18 % | 0.077 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `long-line` | strict | all | 23412 | 33786 | 43 | 33 % | 2.998 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `long-case-clause` | strict |  | 1312 | 215 | 41 | 30 % | 0.169 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `long-file` | strict |  | 591 | 1264 | 38 | 18 % | 0.076 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `long-line` | strict | all | 23003 | 33781 | 43 | 34 % | 2.972 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
 | `loop-variable-address` | strict |  | 1 | 0 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 1 | 0 | 0 % | 0 % |  |
 | `lost-cancel` | strict |  | 9 | 9 | 3 | 56 % | 0.001 | 0 % |  | 9 | 6 | 0 | 3 | 67 % | 40 % |  |
-| `mergeable-cases` | strict |  | 1038 | 264 | 39 | 27 % | 0.133 | 79 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `mergeable-cases` | strict |  | 1038 | 264 | 39 | 27 % | 0.134 | 79 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `misdeclared-standard-method` | strict |  | 15 | 7 | 4 | 60 % | 0.002 | 0 % |  | 15 | 0 | 11 | 4 | 0 % | 0 % |  |
 | `negated-equality` | strict |  | 11 | 21 | 8 | 27 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `nested-anonymous-struct` | strict |  | 383 | 61 | 15 | 40 % | 0.049 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `nesting-weighted-complexity` | strict |  | 18357 | 13000 | 48 | 15 % | 2.350 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `nesting-weighted-complexity` | strict |  | 18350 | 12997 | 48 | 15 % | 2.371 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `old-tls-version` | strict |  | 6 | 28 | 3 | 50 % | 0.001 | 0 % |  | 6 | 1 | 0 | 5 | 17 % | 4 % |  |
 | `parenthesized-condition` | strict |  | 0 | 14 | 0 |  | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `print-of-sprintf` | strict |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `profiling-endpoint-import` | strict |  | 20 | 1 | 15 | 10 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `receiver-name-mismatch` | strict |  | 5428 | 206 | 20 | 52 % | 0.695 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `receiver-name-mismatch` | strict |  | 5428 | 206 | 20 | 52 % | 0.701 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `redundant-break` | strict |  | 27 | 20 | 5 | 52 % | 0.003 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `redundant-make-capacity` | strict |  | 9 | 85 | 4 | 67 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `redundant-return` | strict |  | 51 | 43 | 7 | 39 % | 0.007 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `repeated-string-literal` | strict | all | 38991 | 7572 | 47 | 31 % | 4.992 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `repeated-string-literal` | strict | all | 36965 | 7570 | 47 | 28 % | 4.775 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
 | `request-value-logged` | strict |  | 12 | 6 | 2 | 58 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `rsa-pkcs1v15-encryption` | strict |  | 8 | 2 | 4 | 50 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `scattered-imports` | strict |  | 0 | 54 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `semicolon-joined-statements` | strict |  | 133 | 3521 | 16 | 32 % | 0.017 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `shadowed-builtin` | strict |  | 1927 | 1173 | 34 | 42 % | 0.247 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `shadowed-builtin` | strict |  | 1922 | 1173 | 34 | 42 % | 0.248 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `single-case-select` | strict |  | 10 | 74 | 4 | 60 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `single-method-interface-name` | strict |  | 592 | 319 | 39 | 24 % | 0.076 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `single-method-interface-name` | strict |  | 590 | 318 | 39 | 24 % | 0.076 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `slice-to-length` | strict |  | 14 | 9 | 7 | 36 % | 0.002 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `spaced-directive` | strict |  | 1 | 0 | 1 | 100 % | 0.000 | 100 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % |  |
 | `stray-semicolon` | strict |  | 5 | 847 | 2 | 80 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `switch-in-case` | strict |  | 2761 | 352 | 40 | 34 % | 0.354 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `task-comment` | strict |  | 9642 | 2945 | 44 | 20 % | 1.235 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `switch-in-case` | strict |  | 2761 | 352 | 40 | 34 % | 0.357 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `task-comment` | strict |  | 9634 | 2943 | 44 | 20 % | 1.245 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `time-sub-now` | strict |  | 20 | 17 | 4 | 65 % | 0.003 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `too-many-returns` | strict |  | 5870 | 278 | 45 | 13 % | 0.752 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `too-many-returns` | strict |  | 5867 | 278 | 45 | 13 % | 0.758 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unconditional-recursion` | strict |  | 8 | 12 | 1 | 100 % | 0.001 | 0 % |  | 8 | 0 | 0 | 8 | 0 % | 0 % |  |
-| `underscore-name` | strict |  | 6253 | 1541 | 19 | 62 % | 0.801 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `undocumented-blank-import` | strict |  | 881 | 67 | 25 | 25 % | 0.113 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `underscore-name` | strict |  | 6209 | 1541 | 19 | 63 % | 0.802 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `undocumented-blank-import` | strict |  | 881 | 67 | 25 | 25 % | 0.114 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unencrypted-request` | strict |  | 12 | 66 | 3 | 83 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `ungrouped-parameters` | strict |  | 8823 | 3324 | 47 | 20 % | 1.130 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `ungrouped-parameters` | strict |  | 8146 | 3324 | 47 | 14 % | 1.052 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unreachable-code` | strict |  | 5 | 128 | 2 | 80 % | 0.001 | 0 % |  | 5 | 0 | 4 | 1 | 0 % | 0 % |  |
 | `weak-hash` | strict |  | 164 | 102 | 23 | 31 % | 0.021 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `yoda-condition` | strict |  | 37 | 54 | 11 | 22 % | 0.005 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `else-if-without-else` | all |  | 9173 | 3544 | 47 | 16 % | 1.175 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `missing-license-header` | all |  | 8934 | 6752 | 38 | 18 % | 1.144 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `switch-without-default` | all |  | 10628 | 2607 | 48 | 26 % | 1.361 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `else-if-without-else` | all |  | 9168 | 3544 | 47 | 16 % | 1.184 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `missing-license-header` | all |  | 8918 | 6749 | 37 | 18 % | 1.152 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `switch-without-default` | all |  | 10624 | 2602 | 48 | 26 % | 1.372 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 
 ## java
 
@@ -454,6 +454,7 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `equals-swapped-fields` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `equals-unrelated-type` | default |  | 0 | 1 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `finalizers-on-exit` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
+| `format-arguments` | default | recommended | 12 | 13 | 3 | 83 % | 0.001 | 0 % |  | 12 | 12 | 0 | 0 | 100 % | 82 % | precise, but one project has most findings |
 | `has-next-calls-next` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `identical-operands` | default |  | 2 | 34 | 2 | 50 % | 0.000 | 0 % |  | 2 | 2 | 0 | 0 | 100 % | 42 % |  |
 | `ignored-result` | default |  | 4 | 18 | 3 | 50 % | 0.000 | 0 % |  | 4 | 4 | 0 | 0 | 100 % | 60 % |  |
@@ -461,7 +462,7 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `ignored-serialization-hook` | default |  | 0 | 20 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `immutable-collection-mutation` | default |  | 0 | 1 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `impossible-mask` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
-| `inexact-bigdecimal-literal` | default |  | 0 | 26 | 0 |  | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `inexact-bigdecimal-literal` | default |  | 0 | 25 | 0 |  | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `insecure-xml-signature` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `int-bits-to-double` | default |  | 0 | 1 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `invalid-chrono-unit` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -470,7 +471,9 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `jdbc-index-zero` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `ldap-unsafe-options` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `lock-on-lock-object` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
+| `lookup-of-unrelated-type` | default |  | 2 | 18 | 1 | 100 % | 0.000 | 0 % |  | 2 | 2 | 0 | 0 | 100 % | 42 % |  |
 | `loop-never-entered` | default |  | 0 | 3 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `loop-value-never-read` | default | recommended | 41 | 40 | 10 | 34 % | 0.002 | 0 % |  | 25 | 25 | 0 | 0 | 100 % | 90 % | smell |
 | `mask-with-zero` | default |  | 1 | 0 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `mismatched-lookup-type` | default |  | 0 | 6 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `misspelled-object-method` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -478,8 +481,11 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `monitor-on-thread` | default |  | 0 | 1 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `negative-size-check` | default |  | 3 | 1 | 3 | 33 % | 0.000 | 0 % |  | 3 | 3 | 0 | 0 | 100 % | 53 % |  |
 | `nested-test-class-unmarked` | default |  | 0 | 6 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `null-into-non-null` | default | recommended | 46 | 21 | 2 | 96 % | 0.002 | 0 % |  | 25 | 25 | 0 | 0 | 100 % | 90 % | precise, but one project has most findings |
+| `out-of-range-comparison` | default | recommended | 7 | 0 | 2 | 86 % | 0.000 | 0 % |  | 7 | 7 | 0 | 0 | 100 % | 72 % | precise, but one project has most findings |
 | `out-of-range-date-field` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `override-weaker-access` | default |  | 0 | 13 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `override-without-supermethod` | default |  | 0 | 4 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `overwritten-increment` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `primitive-array-as-list` | default |  | 0 | 8 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `regex-duplicate-alternative` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -487,6 +493,7 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `regex-possessive-starves` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `regex-unmatchable-anchor` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `regex-unmatched-backreference` | default |  | 0 | 2 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `remove-by-index-on-small-number-list` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `reused-stream` | default |  | 0 | 1 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `rpc-object-extensions` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `same-value-assertion` | default |  | 0 | 416 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -505,10 +512,13 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `thread-run` | default |  | 0 | 5 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `truncated-random` | default |  | 0 | 1 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `trust-all-packages` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unclosed-resource` | default |  | 2 | 46 | 2 | 50 % | 0.000 | 0 % |  | 2 | 2 | 0 | 0 | 100 % | 42 % |  |
+| `unclosed-resource` | default |  | 2 | 45 | 2 | 50 % | 0.000 | 0 % |  | 2 | 2 | 0 | 0 | 100 % | 42 % |  |
 | `unconditional-self-call` | default |  | 2 | 31 | 1 | 100 % | 0.000 | 0 % |  | 2 | 2 | 0 | 0 | 100 % | 42 % |  |
+| `undeclared-method-call` | default |  | 0 | 49 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unimplemented-abstract-method` | default |  | 0 | 8 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unknown-path-variable` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unproxied-annotation` | default |  | 0 | 5 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unreadable-serialized-subclass` | default | recommended | 11 | 3 | 3 | 64 % | 0.001 | 0 % |  | 11 | 11 | 0 | 0 | 100 % | 80 % | precise, but one project has most findings |
 | `unsafe-lazy-init` | default |  | 18 | 0 | 9 | 39 % | 0.001 | 0 % |  | 18 | 18 | 0 | 0 | 100 % | 87 % |  |
 | `unsigned-jwt` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unthrown-exception` | default |  | 2 | 0 | 2 | 50 % | 0.000 | 0 % |  | 2 | 2 | 0 | 0 | 100 % | 42 % |  |
@@ -516,25 +526,27 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `unused-stream` | default |  | 1 | 4 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `weak-password-encoder` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `week-year-pattern` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
+| `write-object-of-non-serializable-type` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `zero-divisor` | default |  | 0 | 65 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `accessor-wrong-field` | recommended |  | 28 | 5 | 12 | 14 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `anonymous-collection-subclass` | recommended |  | 113 | 426 | 18 | 16 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `anonymous-collection-subclass` | recommended |  | 109 | 426 | 17 | 17 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `any-origin-allowed` | recommended |  | 14 | 57 | 8 | 29 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `approximate-math-constant` | recommended |  | 0 | 66 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `array-to-string` | recommended |  | 41 | 2756 | 9 | 39 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `array-to-string` | recommended |  | 39 | 2756 | 8 | 41 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `assert-side-effect` | recommended |  | 19 | 0 | 3 | 47 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `assignment-as-condition` | recommended |  | 51 | 5 | 4 | 78 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `basic-auth-header` | recommended |  | 2 | 3 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `boolean-return-if` | recommended | strict | 1617 | 769 | 36 | 48 % | 0.078 | 93 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `boolean-return-if` | recommended | strict | 1605 | 769 | 36 | 48 % | 0.079 | 93 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
 | `boxed-identity` | recommended |  | 16 | 7 | 2 | 75 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `boxing-constructor` | recommended |  | 53 | 525 | 5 | 42 % | 0.003 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `call-of-method-marked-for-removal` | recommended |  | 231 | 548 | 11 | 39 % | 0.011 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `case-folded-comparison` | recommended |  | 6 | 3 | 3 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `catch-null-pointer` | recommended |  | 242 | 1030 | 33 | 26 % | 0.012 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `catch-rethrow` | recommended |  | 53 | 48 | 12 | 38 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `catch-rethrow` | recommended |  | 33 | 48 | 11 | 24 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `caught-monitor-state` | recommended |  | 1 | 42 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `class-name-comparison` | recommended |  | 75 | 54 | 18 | 27 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `class-of-new-instance` | recommended |  | 0 | 14 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `clone-without-cloneable` | recommended |  | 3 | 1 | 2 | 67 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `clone-without-cloneable` | recommended |  | 1 | 1 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `clone-without-super` | recommended |  | 24 | 3 | 8 | 42 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `cloneable-without-override` | recommended |  | 35 | 10 | 10 | 51 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `close-in-resource-block` | recommended |  | 12 | 246 | 8 | 33 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -548,43 +560,44 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `constant-salt` | recommended |  | 2 | 0 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `cookie-protection-off` | recommended |  | 3 | 42 | 2 | 67 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `dangling-else` | recommended |  | 9 | 0 | 3 | 78 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `dead-local-variable` | recommended |  | 1139 | 16459 | 33 | 43 % | 0.055 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `dead-private-field` | recommended |  | 1073 | 1201 | 36 | 22 % | 0.052 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `dead-local-variable` | recommended |  | 1123 | 7797 | 33 | 43 % | 0.055 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `dead-private-field` | recommended |  | 1073 | 1153 | 36 | 22 % | 0.053 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `dead-private-type` | recommended |  | 39 | 89 | 8 | 67 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `dead-store` | recommended |  | 852 | 1263 | 32 | 37 % | 0.041 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `dead-store` | recommended |  | 852 | 1263 | 32 | 37 % | 0.042 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `default-typing-enabled` | recommended |  | 19 | 124 | 6 | 42 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `duplicate-lifecycle-method` | recommended |  | 14 | 190 | 1 | 100 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `empty-block` | recommended |  | 72 | 516 | 16 | 18 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `empty-block` | recommended |  | 72 | 516 | 16 | 18 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `empty-catch` | recommended |  | 981 | 2295 | 30 | 52 % | 0.048 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `equals-null` | recommended |  | 6 | 13 | 3 | 67 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `equals-overload` | recommended |  | 11 | 4 | 6 | 55 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `equals-unchecked-cast` | recommended |  | 12 | 15 | 3 | 67 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `equals-without-hashcode` | recommended |  | 63 | 74 | 5 | 62 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `equals-without-hashcode-in-hierarchy` | recommended |  | 23 | 9 | 3 | 70 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `equals-without-hashcode-in-hierarchy` | recommended |  | 23 | 8 | 3 | 70 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `exception-name-mismatch` | recommended |  | 6 | 55 | 6 | 17 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `exit-time-deletion` | recommended |  | 80 | 1284 | 18 | 14 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `exit-time-deletion` | recommended |  | 74 | 1281 | 18 | 15 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `explicit-gc` | recommended |  | 38 | 305 | 12 | 37 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `exposed-static-state` | recommended |  | 8595 | 1189 | 38 | 70 % | 0.416 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `exposed-static-state` | recommended |  | 8594 | 1189 | 38 | 70 % | 0.421 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `externalizable-without-no-arg` | recommended |  | 2 | 2 | 2 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `field-hides-inherited-field` | recommended |  | 277 | 410 | 22 | 23 % | 0.013 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `final-proxied-class` | recommended |  | 41 | 32 | 2 | 95 % | 0.002 | 0 % |  | 20 | 16 | 0 | 4 | 80 % | 62 % |  |
+| `field-breaks-serialization` | recommended |  | 134 | 164 | 17 | 28 % | 0.007 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `field-hides-inherited-field` | recommended |  | 277 | 410 | 22 | 23 % | 0.014 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `final-proxied-class` | recommended |  | 41 | 32 | 2 | 95 % | 0.002 | 0 % |  | 25 | 20 | 0 | 5 | 80 % | 64 % |  |
 | `finalize-call` | recommended |  | 1 | 4 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `finalize-override` | recommended |  | 58 | 50 | 9 | 28 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `finalize-without-super` | recommended |  | 10 | 4 | 3 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `float-equality` | recommended |  | 583 | 90 | 30 | 49 % | 0.028 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `float-equality` | recommended |  | 583 | 90 | 30 | 49 % | 0.029 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `float-increment` | recommended |  | 52 | 18 | 12 | 25 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `forgery-protection-off` | recommended |  | 20 | 8 | 5 | 55 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `format-arguments` | recommended |  | 12 | 13 | 3 | 83 % | 0.001 | 0 % |  | 12 | 12 | 0 | 0 | 100 % | 82 % |  |
 | `fresh-get-instance` | recommended |  | 3 | 2 | 3 | 33 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `hardcoded-credential` | recommended |  | 103 | 309 | 16 | 37 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `hash-field-not-in-equals` | recommended |  | 123 | 14 | 21 | 17 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `hashcode-without-equals` | recommended |  | 15 | 26 | 6 | 47 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `identical-branches` | recommended |  | 39 | 54 | 9 | 62 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `hashed-key-without-hash-code` | recommended |  | 2 | 4 | 2 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `identical-branches` | recommended |  | 17 | 54 | 9 | 35 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `identity-map-value-key` | recommended |  | 2 | 17 | 2 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `idle-type-parameter` | recommended |  | 84 | 345 | 18 | 14 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `if-after-closing-brace` | recommended |  | 19 | 4 | 7 | 37 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `ignored-private-parameter` | recommended |  | 1717 | 563 | 33 | 42 % | 0.083 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `ignored-status-result` | recommended |  | 580 | 2814 | 37 | 38 % | 0.028 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `ignored-private-parameter` | recommended |  | 1716 | 563 | 33 | 42 % | 0.084 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `ignored-status-result` | recommended |  | 577 | 2811 | 37 | 37 % | 0.028 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `incomplete-copy-constructor` | recommended |  | 24 | 0 | 10 | 25 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `index-removal-skips-element` | recommended |  | 4 | 1 | 3 | 50 % | 0.000 | 0 % |  | 4 | 3 | 0 | 1 | 75 % | 36 % |  |
 | `instanceof-covers-null` | recommended | strict | 102 | 28 | 15 | 31 % | 0.005 | 96 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
@@ -597,28 +610,27 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `lock-held-on-return` | recommended |  | 8 | 0 | 4 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `lock-on-get-class` | recommended |  | 6 | 0 | 3 | 67 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `log-and-rethrow` | recommended |  | 494 | 42 | 28 | 39 % | 0.024 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `loop-value-never-read` | recommended |  | 41 | 40 | 10 | 34 % | 0.002 | 0 % |  | 25 | 25 | 0 | 0 | 100 % | 90 % |  |
+| `method-misses-override` | recommended |  | 51 | 25 | 4 | 47 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `modified-while-iterating` | recommended |  | 12 | 7 | 7 | 25 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `monitor-without-lock` | recommended |  | 20 | 107 | 8 | 25 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `mutable-enum-field` | recommended |  | 1013 | 487 | 23 | 42 % | 0.049 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `mutable-enum-field` | recommended |  | 684 | 442 | 23 | 26 % | 0.033 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `needless-boxing` | recommended |  | 157 | 55 | 18 | 56 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `needless-final-jump` | recommended | strict | 139 | 43 | 14 | 67 % | 0.007 | 100 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
-| `needless-import` | recommended | strict | 4519 | 1718 | 16 | 86 % | 0.219 | 100 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `needless-import` | recommended | strict | 4204 | 310 | 16 | 92 % | 0.206 | 100 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
 | `not-of-equality` | recommended | strict | 55 | 29 | 13 | 31 % | 0.003 | 100 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
-| `null-check-after-dereference` | recommended |  | 62 | 50 | 18 | 27 % | 0.003 | 0 % |  | 20 | 15 | 5 | 0 | 75 % | 57 % |  |
+| `null-check-after-dereference` | recommended | strict | 62 | 50 | 18 | 27 % | 0.003 | 0 % |  | 25 | 18 | 7 | 0 | 72 % | 56 % | precision below 75 % |
 | `null-from-compute` | recommended |  | 99 | 64 | 17 | 21 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `null-from-to-string` | recommended |  | 8 | 21 | 2 | 88 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `null-into-non-null` | recommended |  | 46 | 21 | 2 | 96 % | 0.002 | 0 % |  | 25 | 25 | 0 | 0 | 100 % | 90 % |  |
 | `octal-literal` | recommended |  | 449 | 1068 | 10 | 71 % | 0.022 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `odd-remainder` | recommended |  | 39 | 43 | 13 | 33 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `out-of-range-comparison` | recommended |  | 7 | 0 | 2 | 86 % | 0.000 | 0 % |  | 7 | 7 | 0 | 0 | 100 % | 72 % |  |
-| `overridable-call-in-constructor` | recommended |  | 4332 | 415 | 45 | 20 % | 0.210 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `overridable-call-in-constructor` | recommended |  | 4199 | 415 | 45 | 20 % | 0.206 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `override-drops-synchronized` | recommended |  | 48 | 10 | 8 | 62 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `overwritten-entry` | recommended |  | 5 | 273 | 4 | 40 % | 0.000 | 0 % |  | 5 | 4 | 0 | 1 | 80 % | 44 % |  |
-| `parameter-overwritten-unread` | recommended |  | 50 | 13 | 15 | 22 % | 0.002 | 0 % |  | 20 | 16 | 2 | 2 | 80 % | 62 % |  |
+| `parameter-overwritten-unread` | recommended |  | 50 | 13 | 15 | 22 % | 0.002 | 0 % |  | 25 | 20 | 2 | 3 | 80 % | 64 % |  |
 | `pointless-finalizer-cleanup` | recommended |  | 2 | 0 | 2 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `predictable-secret` | recommended |  | 0 | 6 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `public-temp-path` | recommended |  | 1 | 63 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `quadratic-string-building` | recommended |  | 245 | 157 | 15 | 40 % | 0.012 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `quadratic-string-building` | recommended |  | 244 | 157 | 15 | 40 % | 0.012 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `query-from-strings` | recommended |  | 324 | 658 | 11 | 66 % | 0.016 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `raw-empty-collection` | recommended |  | 41 | 156 | 14 | 27 % | 0.002 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `reassigned-lock-field` | recommended |  | 171 | 14 | 11 | 36 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -633,195 +645,203 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `regex-unicode-case-missing` | recommended |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `repeated-statement-preparation` | recommended |  | 50 | 27 | 7 | 64 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `requested-session-id` | recommended |  | 19 | 13 | 1 | 100 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `resource-open-on-return` | recommended |  | 17 | 40 | 4 | 59 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `resource-open-on-return` | recommended |  | 17 | 39 | 4 | 59 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `scale-sensitive-equals` | recommended |  | 13 | 4 | 5 | 46 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `self-assignment` | recommended |  | 7 | 13 | 4 | 43 % | 0.000 | 0 % |  | 7 | 6 | 0 | 1 | 86 % | 55 % |  |
 | `shared-servlet-state` | recommended |  | 127 | 82 | 4 | 65 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `shared-unsafe-instance` | recommended |  | 58 | 48 | 14 | 22 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `shared-unsafe-instance` | recommended |  | 51 | 48 | 13 | 25 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `short-crypto-key` | recommended |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `sign-extended-byte` | recommended |  | 51 | 3 | 9 | 41 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `single-pass-loop` | recommended |  | 84 | 93 | 21 | 25 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `single-use-random` | recommended |  | 34 | 297 | 12 | 21 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `sleep-while-locked` | recommended |  | 15 | 20 | 9 | 27 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `stream-without-bulk-override` | recommended |  | 31 | 26 | 8 | 32 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `string-copy-constructor` | recommended |  | 64 | 212 | 9 | 50 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `string-identity` | recommended |  | 735 | 57 | 11 | 94 % | 0.036 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `string-to-string` | recommended | strict | 139 | 46 | 13 | 37 % | 0.007 | 100 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
-| `swallowed-interrupt` | recommended |  | 1572 | 1938 | 41 | 24 % | 0.076 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `switch-fallthrough` | recommended |  | 484 | 89 | 25 | 14 % | 0.023 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `string-to-string` | recommended | strict | 89 | 46 | 13 | 33 % | 0.004 | 100 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `swallowed-interrupt` | recommended |  | 1572 | 1938 | 41 | 24 % | 0.077 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `switch-fallthrough` | recommended |  | 484 | 89 | 25 | 14 % | 0.024 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `synchronized-read-object` | recommended |  | 6 | 0 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `thread-as-runnable` | recommended |  | 1 | 3 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `thread-without-task` | recommended |  | 0 | 7 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `trust-all-certificates` | recommended |  | 109 | 69 | 10 | 52 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `uncalled-private-method` | recommended |  | 443 | 608 | 29 | 21 % | 0.021 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `trust-all-certificates` | recommended |  | 52 | 69 | 9 | 27 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `type-named-like-its-supertype` | recommended |  | 242 | 28 | 21 | 27 % | 0.012 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `uncalled-private-method` | recommended |  | 417 | 597 | 29 | 23 % | 0.020 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unchecked-optional-get` | recommended |  | 114 | 200 | 14 | 37 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unhardened-xml-parser` | recommended |  | 39 | 193 | 12 | 31 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unlock-outside-finally` | recommended |  | 41 | 417 | 12 | 49 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unsynchronized-getter` | recommended |  | 63 | 0 | 7 | 44 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unused-import` | recommended | strict | 9560 | 29675 | 26 | 76 % | 0.463 | 100 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `unused-import` | recommended | strict | 4321 | 2284 | 26 | 47 % | 0.212 | 100 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
 | `url-equality` | recommended |  | 29 | 5 | 6 | 52 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `volatile-compound` | recommended |  | 174 | 485 | 19 | 17 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `volatile-compound` | recommended |  | 174 | 485 | 19 | 17 % | 0.009 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `wait-holding-two-locks` | recommended |  | 6 | 6 | 6 | 17 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `wait-outside-loop` | recommended |  | 61 | 293 | 19 | 16 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `weak-crypto-algorithm` | recommended |  | 122 | 157 | 18 | 33 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `weak-crypto-algorithm` | recommended |  | 121 | 157 | 17 | 33 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `webview-file-access` | recommended |  | 2 | 0 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `world-writable-file` | recommended |  | 6 | 28 | 4 | 33 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `accessibility-override` | strict |  | 532 | 2447 | 38 | 11 % | 0.026 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `any-http-method-mapping` | strict |  | 113 | 329 | 9 | 30 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `any-http-method-mapping` | strict |  | 113 | 329 | 9 | 30 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `array-equals` | strict |  | 3 | 0 | 2 | 67 % | 0.000 | 0 % |  | 3 | 2 | 0 | 1 | 67 % | 25 % |  |
-| `bare-block` | strict |  | 3980 | 11382 | 39 | 22 % | 0.193 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `bool-literal-comparison` | strict |  | 15696 | 4343 | 10 | 97 % | 0.760 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `bare-block` | strict |  | 3979 | 9326 | 39 | 22 % | 0.195 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `bool-literal-comparison` | strict |  | 15696 | 4343 | 10 | 97 % | 0.769 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `boolean-ternary` | strict |  | 70 | 43 | 11 | 40 % | 0.003 | 65 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `broad-throw` | strict |  | 6156 | 10310 | 48 | 16 % | 0.298 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `c-style-array` | strict |  | 1002 | 1021 | 15 | 33 % | 0.049 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `catch-throwable` | strict |  | 5492 | 2112 | 42 | 13 % | 0.266 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `class-fan-out` | strict |  | 5874 | 3235 | 52 | 15 % | 0.284 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `broad-throw` | strict |  | 5963 | 10307 | 48 | 16 % | 0.292 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `c-style-array` | strict |  | 1002 | 1019 | 15 | 33 % | 0.049 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `catch-throwable` | strict |  | 5492 | 2112 | 42 | 13 % | 0.269 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `class-fan-out` | strict |  | 5830 | 3235 | 52 | 15 % | 0.285 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `class-literal-is-instance` | strict |  | 75 | 194 | 10 | 19 % | 0.004 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `code-in-comment` | strict |  | 6827 | 5462 | 47 | 33 % | 0.331 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `collapsible-if` | strict |  | 3884 | 416 | 45 | 19 % | 0.188 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `code-in-comment` | strict |  | 6823 | 4345 | 47 | 33 % | 0.334 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `collapsible-if` | strict |  | 3883 | 413 | 45 | 19 % | 0.190 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `command-path-lookup` | strict |  | 16 | 82 | 7 | 25 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `compare-to-without-equals` | strict |  | 210 | 93 | 28 | 47 % | 0.010 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `concat-in-append` | strict |  | 886 | 321 | 24 | 38 % | 0.043 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `console-output` | strict |  | 5099 | 12742 | 35 | 27 % | 0.247 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `console-output` | strict |  | 5099 | 12734 | 35 | 27 % | 0.250 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `constant-interface` | strict |  | 328 | 53 | 24 | 15 % | 0.016 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `constant-naming` | strict |  | 6908 | 2115 | 34 | 62 % | 0.335 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `contextual-keyword-name` | strict |  | 3250 | 2371 | 42 | 30 % | 0.157 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `cyclomatic-complexity` | strict |  | 4763 | 550 | 50 | 23 % | 0.231 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `deep-nesting` | strict |  | 10708 | 1834 | 48 | 22 % | 0.519 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `default-value-initializer` | strict |  | 17496 | 5219 | 47 | 20 % | 0.847 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `constant-naming` | strict |  | 6901 | 2051 | 34 | 62 % | 0.338 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `contextual-keyword-name` | strict |  | 3250 | 2371 | 42 | 30 % | 0.159 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `cyclomatic-complexity` | strict |  | 4761 | 545 | 50 | 23 % | 0.233 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `deep-nesting` | strict |  | 10702 | 1834 | 48 | 22 % | 0.524 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `default-value-initializer` | strict |  | 17175 | 5156 | 47 | 20 % | 0.841 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `dereference-of-null` | strict |  | 3 | 2 | 3 | 33 % | 0.000 | 0 % |  | 3 | 2 | 1 | 0 | 67 % | 25 % |  |
-| `diamond` | strict |  | 12428 | 5304 | 34 | 37 % | 0.602 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `eager-log-message` | strict |  | 5979 | 2651 | 28 | 45 % | 0.290 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `diamond` | strict |  | 10274 | 5275 | 34 | 45 % | 0.503 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `eager-log-message` | strict |  | 5977 | 2651 | 28 | 45 % | 0.293 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `early-thread-start` | strict |  | 32 | 12 | 12 | 34 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `embedded-assignment` | strict |  | 7455 | 839 | 45 | 61 % | 0.361 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `empty-class` | strict |  | 171 | 2010 | 22 | 25 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `empty-method` | strict |  | 10522 | 15673 | 47 | 15 % | 0.510 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `embedded-assignment` | strict |  | 7454 | 838 | 45 | 61 % | 0.365 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `empty-class` | strict |  | 171 | 1992 | 22 | 25 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `empty-method` | strict |  | 10484 | 15650 | 47 | 15 % | 0.513 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `empty-string-conversion` | strict |  | 5 | 33 | 2 | 80 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `error-subclass` | strict |  | 54 | 39 | 9 | 50 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `explicit-array-initializer` | strict |  | 2271 | 5008 | 42 | 34 % | 0.110 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `explicit-array-initializer` | strict |  | 1494 | 5008 | 42 | 20 % | 0.073 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `external-storage` | strict |  | 58 | 12 | 9 | 34 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `field-count` | strict |  | 1248 | 165 | 43 | 13 % | 0.060 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `field-naming` | strict |  | 14303 | 5331 | 43 | 43 % | 0.693 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `field-count` | strict |  | 1247 | 164 | 43 | 13 % | 0.061 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `field-naming` | strict |  | 14241 | 5211 | 43 | 43 % | 0.697 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `finalize-overload` | strict |  | 10 | 3 | 5 | 30 % | 0.000 | 0 % |  | 10 | 0 | 0 | 10 | 0 % | 0 % |  |
-| `finally-jump` | strict |  | 32 | 8 | 7 | 41 % | 0.002 | 0 % |  | 21 | 14 | 0 | 7 | 67 % | 49 % |  |
-| `float-literal-cast` | strict |  | 13 | 117 | 4 | 38 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `finally-jump` | strict |  | 32 | 8 | 7 | 41 % | 0.002 | 0 % |  | 25 | 16 | 0 | 9 | 64 % | 48 % |  |
+| `float-literal-cast` | strict |  | 13 | 98 | 4 | 38 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `for-as-while` | strict |  | 54 | 42 | 4 | 46 % | 0.003 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `frozen-loop-condition` | strict |  | 3 | 6 | 2 | 67 % | 0.000 | 0 % |  | 3 | 2 | 0 | 1 | 67 % | 25 % |  |
-| `generic-throws` | strict |  | 5811 | 113498 | 47 | 16 % | 0.281 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `generic-without-arguments` | strict |  | 2063 | 4557 | 34 | 16 % | 0.100 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `generic-throws` | strict |  | 5811 | 112983 | 47 | 16 % | 0.285 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `generic-without-arguments` | strict |  | 1978 | 4515 | 34 | 17 % | 0.097 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `hardcoded-ip-address` | strict |  | 100 | 5112 | 12 | 43 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `if-chain-without-else` | strict |  | 17097 | 2070 | 52 | 18 % | 0.828 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `ignored-read-count` | strict |  | 66 | 250 | 11 | 27 % | 0.003 | 0 % |  | 21 | 14 | 4 | 3 | 67 % | 49 % |  |
-| `implied-modifier` | strict |  | 14990 | 1762 | 33 | 46 % | 0.726 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `import-on-demand` | strict | all | 35428 | 17220 | 29 | 43 % | 1.716 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `if-chain-without-else` | strict |  | 17023 | 2064 | 52 | 18 % | 0.834 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `ignored-read-count` | strict |  | 66 | 250 | 11 | 27 % | 0.003 | 0 % |  | 25 | 18 | 4 | 3 | 72 % | 56 % |  |
+| `implied-modifier` | strict |  | 14974 | 1762 | 33 | 46 % | 0.733 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `import-on-demand` | strict | all | 34986 | 16953 | 29 | 44 % | 1.713 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
 | `index-of-positive` | strict |  | 65 | 186 | 17 | 23 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `inline-numeric-literal` | strict | all | 39829 | 126037 | 53 | 25 % | 1.929 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `inherited-call-shadows-outer-method` | strict |  | 68 | 16 | 12 | 21 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `inline-numeric-literal` | strict | all | 39623 | 121746 | 53 | 25 % | 1.940 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
 | `instance-initializer` | strict |  | 98 | 567 | 19 | 29 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `instanceof-on-caught` | strict |  | 761 | 338 | 36 | 10 % | 0.037 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `instantiable-utility-class` | strict |  | 3238 | 1291 | 46 | 12 % | 0.157 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `instantiable-utility-class` | strict |  | 3207 | 1291 | 46 | 12 % | 0.157 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `interface-mirrors-java-util-function` | strict |  | 450 | 673 | 43 | 10 % | 0.022 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `invisible-annotation-lookup` | strict |  | 1 | 27 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 1 | 0 | 0 % | 0 % |  |
-| `key-set-lookup` | strict |  | 429 | 312 | 29 | 34 % | 0.021 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `label-never-targeted` | strict |  | 356 | 18 | 2 | 98 % | 0.017 | 99 % |  | 20 | 5 | 0 | 15 | 25 % | 13 % |  |
-| `labeled-statement` | strict |  | 1272 | 129 | 29 | 69 % | 0.062 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `lambda-block-body` | strict |  | 2364 | 6657 | 33 | 21 % | 0.114 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `lambda-param-parens` | strict |  | 2944 | 12708 | 23 | 63 % | 0.143 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `legacy-date-api` | strict |  | 1648 | 2930 | 40 | 11 % | 0.080 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `legacy-synchronized-class` | strict |  | 1214 | 855 | 36 | 43 % | 0.059 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `key-set-lookup` | strict |  | 417 | 312 | 29 | 35 % | 0.020 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `label-never-targeted` | strict |  | 356 | 18 | 2 | 98 % | 0.017 | 99 % |  | 25 | 5 | 0 | 20 | 20 % | 10 % |  |
+| `labeled-statement` | strict |  | 1271 | 129 | 29 | 70 % | 0.062 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `lambda-block-body` | strict |  | 2363 | 6436 | 33 | 21 % | 0.116 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `lambda-param-parens` | strict |  | 2942 | 12708 | 23 | 63 % | 0.144 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `legacy-date-api` | strict |  | 1626 | 2889 | 40 | 12 % | 0.080 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `legacy-synchronized-class` | strict |  | 1214 | 836 | 36 | 43 % | 0.059 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `legacy-thread-grouping` | strict |  | 14 | 90 | 6 | 43 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `local-hides-field` | strict |  | 13520 | 6754 | 47 | 25 % | 0.655 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `local-naming` | strict |  | 7616 | 9378 | 40 | 40 % | 0.369 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `local-hides-field` | strict |  | 13471 | 6740 | 47 | 25 % | 0.660 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `local-naming` | strict |  | 6152 | 9161 | 40 | 50 % | 0.301 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `lock-on-value` | strict |  | 12 | 6 | 4 | 67 % | 0.001 | 0 % |  | 12 | 1 | 0 | 11 | 8 % | 2 % |  |
 | `logger-of-other-class` | strict |  | 109 | 91 | 14 | 50 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `long-anonymous-class` | strict |  | 1075 | 660 | 37 | 23 % | 0.052 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `long-boolean-expression` | strict |  | 2557 | 304 | 47 | 21 % | 0.124 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `long-case` | strict |  | 1017 | 125 | 38 | 34 % | 0.049 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `long-file` | strict |  | 1132 | 1024 | 41 | 22 % | 0.055 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `long-lambda` | strict |  | 2646 | 3635 | 38 | 22 % | 0.128 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `long-line` | strict | all | 42410 | 34988 | 40 | 20 % | 2.054 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `long-method` | strict |  | 2920 | 2342 | 49 | 19 % | 0.141 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `long-parameter-list` | strict |  | 5819 | 830 | 46 | 27 % | 0.282 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `long-anonymous-class` | strict |  | 1075 | 660 | 37 | 23 % | 0.053 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `long-boolean-expression` | strict |  | 2526 | 297 | 47 | 22 % | 0.124 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `long-case` | strict |  | 1017 | 125 | 38 | 34 % | 0.050 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `long-file` | strict |  | 1125 | 1002 | 41 | 22 % | 0.055 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `long-lambda` | strict |  | 2646 | 3635 | 38 | 22 % | 0.130 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `long-line` | strict | all | 39831 | 31247 | 40 | 21 % | 1.950 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `long-method` | strict |  | 2914 | 2193 | 49 | 19 % | 0.143 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `long-parameter-list` | strict |  | 5708 | 830 | 46 | 27 % | 0.280 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `loop-inequality` | strict |  | 25 | 27 | 10 | 24 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `lost-exception-cause` | strict |  | 3707 | 617 | 46 | 18 % | 0.180 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `lowercase-literal-suffix` | strict | all | 23071 | 21715 | 46 | 73 % | 1.117 | 100 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `lost-exception-cause` | strict |  | 3676 | 617 | 46 | 18 % | 0.180 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `lowercase-literal-suffix` | strict | all | 23071 | 19403 | 46 | 73 % | 1.130 | 100 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
 | `manual-array-copy` | strict |  | 153 | 31 | 11 | 46 % | 0.007 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `many-loop-jumps` | strict |  | 2003 | 115 | 45 | 23 % | 0.097 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `mergeable-catches` | strict |  | 597 | 127 | 32 | 34 % | 0.029 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `method-count` | strict |  | 3069 | 1995 | 50 | 14 % | 0.149 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `many-loop-jumps` | strict |  | 2003 | 113 | 45 | 23 % | 0.098 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `mergeable-catches` | strict |  | 554 | 126 | 31 | 36 % | 0.027 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `method-count` | strict |  | 3009 | 1986 | 50 | 15 % | 0.147 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `method-named-like-class` | strict |  | 1 | 3 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % |  |
-| `method-naming` | strict |  | 5507 | 36140 | 33 | 24 % | 0.267 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `missing-braces` | strict | all | 49971 | 16824 | 39 | 42 % | 2.420 | 100 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `missing-override-annotation` | strict |  | 1306 | 1151 | 22 | 76 % | 0.063 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `missing-serial-version` | strict |  | 902 | 1419 | 27 | 22 % | 0.044 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `method-naming` | strict |  | 5431 | 35628 | 33 | 25 % | 0.266 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `missing-braces` | strict | all | 49873 | 16515 | 39 | 42 % | 2.442 | 100 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `missing-override-annotation` | strict |  | 1306 | 1151 | 22 | 76 % | 0.064 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `missing-serial-version` | strict |  | 900 | 1419 | 27 | 22 % | 0.044 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `mixed-box-conditional` | strict |  | 2 | 3 | 1 | 100 % | 0.000 | 0 % |  | 2 | 0 | 2 | 0 | 0 % | 0 % |  |
-| `modifier-order` | strict |  | 8691 | 2797 | 30 | 60 % | 0.421 | 99 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `multiple-declarators` | strict |  | 4793 | 1304 | 37 | 42 % | 0.232 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `names-differ-by-case` | strict |  | 3044 | 274 | 41 | 72 % | 0.147 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `modifier-order` | strict |  | 8615 | 2797 | 30 | 61 % | 0.422 | 99 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `multiple-declarators` | strict |  | 4793 | 1303 | 37 | 42 % | 0.235 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `names-differ-by-case` | strict |  | 3044 | 274 | 41 | 72 % | 0.149 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `nan-check` | strict |  | 12 | 2 | 2 | 83 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `native-deserialization` | strict |  | 31 | 186 | 18 | 23 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `negated-ternary-condition` | strict |  | 14763 | 3083 | 50 | 13 % | 0.715 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `nested-conditional` | strict |  | 1556 | 336 | 40 | 19 % | 0.075 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `negated-ternary-condition` | strict |  | 14694 | 3083 | 50 | 13 % | 0.720 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `nested-conditional` | strict |  | 1555 | 336 | 40 | 19 % | 0.076 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `nested-switch` | strict |  | 675 | 172 | 34 | 32 % | 0.033 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `nested-try` | strict |  | 1975 | 553 | 43 | 13 % | 0.096 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `nesting-weighted-complexity` | strict | all | 20993 | 3195 | 51 | 19 % | 1.017 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `nested-try` | strict |  | 1953 | 553 | 43 | 13 % | 0.096 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `nesting-weighted-complexity` | strict | all | 20874 | 3124 | 51 | 19 % | 1.022 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
 | `no-op-arithmetic` | strict |  | 447 | 83 | 15 | 42 % | 0.022 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `non-short-circuit-logic` | strict |  | 115 | 42 | 12 | 40 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `notify-one` | strict |  | 115 | 52 | 18 | 33 % | 0.006 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `null-where-empty-expected` | strict |  | 2 | 7 | 1 | 100 % | 0.000 | 0 % |  | 2 | 1 | 0 | 1 | 50 % | 12 % |  |
-| `nullable-dereference` | strict |  | 512 | 273 | 35 | 18 % | 0.025 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `optional-in-signature` | strict |  | 1390 | 407 | 22 | 42 % | 0.067 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `nullable-dereference` | strict |  | 494 | 271 | 35 | 19 % | 0.024 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `obsolete-api-call` | strict |  | 1460 | 2270 | 27 | 17 % | 0.071 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `optional-in-signature` | strict |  | 1390 | 407 | 22 | 42 % | 0.068 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `optional-null-comparison` | strict |  | 58 | 5 | 13 | 47 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `optional-wrapped-container` | strict |  | 146 | 58 | 12 | 28 % | 0.007 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `overlapping-throws` | strict |  | 386 | 188 | 10 | 60 % | 0.019 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `override-without-supermethod` | strict |  | 18 | 9 | 1 | 100 % | 0.001 | 0 % |  | 18 | 0 | 18 | 0 | 0 % | -0 % |  |
+| `overlapping-throws` | strict |  | 385 | 188 | 10 | 60 % | 0.019 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `package-naming` | strict |  | 577 | 529 | 12 | 38 % | 0.028 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `pass-through-override` | strict |  | 1253 | 279 | 37 | 14 % | 0.061 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `platform-charset` | strict |  | 1316 | 23422 | 44 | 27 % | 0.064 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `print-stack-trace` | strict |  | 931 | 2004 | 34 | 20 % | 0.045 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `pass-through-override` | strict |  | 1249 | 279 | 37 | 14 % | 0.061 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `platform-charset` | strict |  | 1313 | 23402 | 44 | 27 % | 0.064 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `print-stack-trace` | strict |  | 931 | 2004 | 34 | 20 % | 0.046 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `private-read-resolve` | strict |  | 68 | 12 | 8 | 41 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `process-exit` | strict |  | 283 | 96 | 30 | 27 % | 0.014 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `public-finalize` | strict |  | 10 | 7 | 2 | 60 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `public-instance-field` | strict |  | 10180 | 7660 | 42 | 50 % | 0.493 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `public-instance-field` | strict |  | 10169 | 7660 | 42 | 50 % | 0.498 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `reflective-class-load` | strict |  | 1008 | 726 | 41 | 15 % | 0.049 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `regex-char-alternation` | strict |  | 17 | 2 | 9 | 24 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `regex-redundant-group` | strict |  | 12 | 6 | 9 | 17 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `regex-redundant-quantifier` | strict |  | 4 | 0 | 3 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `regex-repeated-spaces` | strict |  | 1 | 7 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `regex-single-member-class` | strict |  | 8 | 2 | 6 | 25 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `repeated-string-literal` | strict |  | 17441 | 93114 | 53 | 15 % | 0.845 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `return-count` | strict |  | 6686 | 628 | 52 | 17 % | 0.324 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `return-fresh-local` | strict |  | 2459 | 2918 | 36 | 38 % | 0.119 | 76 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `repeated-string-literal` | strict |  | 16947 | 91721 | 53 | 15 % | 0.830 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `return-count` | strict |  | 6659 | 627 | 52 | 17 % | 0.326 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `return-fresh-local` | strict |  | 2383 | 2917 | 36 | 39 % | 0.117 | 76 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `seeded-secure-random` | strict |  | 2 | 1 | 2 | 50 % | 0.000 | 0 % |  | 2 | 1 | 0 | 1 | 50 % | 12 % |  |
 | `serializable-inner-class` | strict |  | 18 | 33 | 3 | 83 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `shared-iterator-state` | strict |  | 15 | 2 | 5 | 73 % | 0.001 | 0 % |  | 15 | 0 | 0 | 15 | 0 % | 0 % |  |
-| `shared-temp-file` | strict |  | 82 | 344 | 18 | 24 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `size-compared-for-emptiness` | strict |  | 5598 | 1585 | 50 | 23 % | 0.271 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `shared-temp-file` | strict |  | 81 | 344 | 18 | 25 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `size-compared-for-emptiness` | strict |  | 5539 | 1582 | 50 | 23 % | 0.271 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `sorted-collection-of-incomparable-type` | strict |  | 1 | 0 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % |  |
+| `static-call-names-subtype` | strict |  | 585 | 222 | 16 | 43 % | 0.029 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `static-written-from-instance` | strict |  | 948 | 2203 | 35 | 37 % | 0.046 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `stray-semicolon` | strict |  | 413 | 907 | 22 | 25 % | 0.020 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `stray-semicolon` | strict |  | 410 | 906 | 22 | 25 % | 0.020 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `stray-semicolon-body` | strict |  | 1 | 48 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 1 | 0 | 0 % | 0 % |  |
-| `stream-for-each` | strict |  | 92 | 122 | 18 | 21 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `suppressed-warnings` | strict |  | 19064 | 22057 | 49 | 17 % | 0.923 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `switch-shape` | strict |  | 4096 | 1181 | 44 | 19 % | 0.198 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `task-comment` | strict |  | 10071 | 19350 | 48 | 26 % | 0.488 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `throw-in-finally` | strict |  | 92 | 50 | 18 | 22 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `stream-for-each` | strict |  | 91 | 122 | 18 | 21 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `subclass-fields-ignored-by-equals` | strict |  | 1711 | 268 | 27 | 29 % | 0.084 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `suppressed-warnings` | strict |  | 18589 | 22057 | 49 | 18 % | 0.910 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `switch-shape` | strict |  | 3967 | 1181 | 44 | 20 % | 0.194 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `task-comment` | strict |  | 10069 | 3922 | 48 | 26 % | 0.493 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `throw-in-finally` | strict |  | 92 | 50 | 18 | 22 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `transient-without-serialization` | strict |  | 120 | 42 | 18 | 22 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `type-naming` | strict |  | 841 | 1278 | 22 | 42 % | 0.041 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `type-parameter-hides-outer` | strict |  | 194 | 138 | 15 | 45 % | 0.009 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `type-parameter-naming` | strict |  | 2384 | 750 | 30 | 29 % | 0.115 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unchecked-read-cast` | strict |  | 23 | 31 | 6 | 43 % | 0.001 | 0 % |  | 20 | 14 | 1 | 5 | 70 % | 52 % |  |
-| `undeclared-method-call` | strict |  | 203 | 65 | 4 | 77 % | 0.010 | 0 % |  | 33 | 0 | 33 | 0 | 0 % | 0 % |  |
+| `type-parameter-hides-outer` | strict |  | 194 | 138 | 15 | 45 % | 0.010 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `type-parameter-naming` | strict |  | 2384 | 750 | 30 | 29 % | 0.117 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unchecked-read-cast` | strict |  | 23 | 31 | 6 | 43 % | 0.001 | 0 % |  | 23 | 17 | 1 | 5 | 74 % | 57 % |  |
 | `unencrypted-url` | strict |  | 4 | 86 | 3 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unfinished-test-check` | strict |  | 1 | 91 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 1 | 0 | 0 % | 0 % |  |
-| `unimplemented-abstract-method` | strict |  | 19 | 11 | 2 | 95 % | 0.001 | 0 % |  | 19 | 0 | 19 | 0 | 0 % | 0 % |  |
 | `value-based-identity` | strict |  | 7 | 1 | 3 | 43 % | 0.000 | 0 % |  | 7 | 5 | 0 | 2 | 71 % | 41 % |  |
 | `webview-javascript-enabled` | strict |  | 3 | 0 | 3 | 33 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `wrong-loop-direction` | strict |  | 2 | 1 | 1 | 100 % | 0.000 | 0 % |  | 2 | 1 | 0 | 1 | 50 % | 12 % |  |
 | `zero-core-threads` | strict |  | 3 | 8 | 3 | 33 % | 0.000 | 0 % |  | 3 | 0 | 2 | 1 | 0 % | 0 % |  |
+| `deep-class-hierarchy` | all |  | 917 | 277 | 14 | 46 % | 0.045 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `interface-repeated-from-supertype` | all |  | 1247 | 238 | 33 | 16 % | 0.061 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 
 ## python
 
 | Rule | Tier | Proposed | Code | Tests | Projects | Top share | Per KLOC | Fix | CPU | Judged | True | False | Intended | Precision | Lower bound | Why |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| `assert-always-true` | default |  | 1 | 7 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `assert-always-true` | default |  | 1 | 7 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `assert-tuple` | default |  | 0 | 2 | 0 |  | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `call-arguments-mismatch` | default |  | 11 | 85 | 8 | 18 % | 0.001 | 0 % |  | 7 | 7 | 0 | 0 | 100 % | 72 % |  |
+| `call-arguments-mismatch` | default |  | 11 | 85 | 8 | 18 % | 0.001 | 0 % |  | 11 | 11 | 0 | 0 | 100 % | 80 % |  |
 | `callback-arity-mismatch` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `command-string-without-shell` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `coroutine-not-awaited` | default |  | 0 | 6 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -830,36 +850,33 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `decimal-file-mode` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `decorator-order` | default |  | 0 | 4 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `defaultdict-factory-keyword` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
-| `discarded-result` | default |  | 9 | 155 | 3 | 56 % | 0.001 | 0 % |  | 4 | 4 | 0 | 0 | 100 % | 60 % |  |
 | `duplicate-base-class` | default |  | 0 | 2 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `duplicate-condition` | default |  | 3 | 5 | 2 | 67 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `duplicate-set-item` | default |  | 8 | 77 | 4 | 25 % | 0.001 | 0 % |  | 6 | 6 | 0 | 0 | 100 % | 69 % |  |
+| `duplicate-condition` | default |  | 3 | 5 | 2 | 67 % | 0.000 | 0 % |  | 3 | 3 | 0 | 0 | 100 % | 53 % |  |
+| `duplicate-set-item` | default |  | 8 | 77 | 4 | 25 % | 0.001 | 0 % |  | 8 | 8 | 0 | 0 | 100 % | 75 % |  |
 | `enum-with-generated-methods` | default |  | 1 | 0 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `environ-copy-still-live` | default |  | 0 | 1 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `except-joined-types` | default |  | 0 | 2 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `except-shadowed` | default |  | 2 | 1 | 2 | 50 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
-| `finally-control-flow` | default |  | 6 | 31 | 3 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `except-shadowed` | default |  | 1 | 1 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `format-call-mismatch` | default |  | 0 | 17 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `fromkeys-shared-value` | default |  | 1 | 3 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
-| `identical-operands` | default |  | 3 | 86 | 3 | 33 % | 0.000 | 0 % |  | 2 | 2 | 0 | 0 | 100 % | 42 % |  |
+| `identical-operands` | default |  | 3 | 86 | 3 | 33 % | 0.000 | 0 % |  | 3 | 3 | 0 | 0 | 100 % | 53 % |  |
 | `incompatible-literal-operands` | default |  | 0 | 22 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `invalid-escape` | default |  | 81 | 55 | 11 | 28 % | 0.006 | 100 % |  | 10 | 10 | 0 | 0 | 100 % | 79 % |  |
-| `is-literal` | default |  | 1 | 18 | 1 | 100 % | 0.000 | 79 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `invalid-escape` | default |  | 81 | 53 | 11 | 28 % | 0.006 | 100 % |  | 29 | 29 | 0 | 0 | 100 % | 91 % |  |
+| `is-literal` | default |  | 1 | 18 | 1 | 100 % | 0.000 | 79 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `isinstance-bad-class` | default |  | 0 | 4 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `iter-method-returns-collection` | default |  | 0 | 2 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `join-non-strings` | default |  | 0 | 2 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `length-sign-test` | default |  | 3 | 19 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `length-sign-test` | default |  | 3 | 19 | 1 | 100 % | 0.000 | 0 % |  | 3 | 3 | 0 | 0 | 100 % | 53 % |  |
 | `literal-misuse` | default |  | 0 | 40 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `logging-format-mismatch` | default |  | 3 | 0 | 1 | 100 % | 0.000 | 0 % |  | 3 | 3 | 0 | 0 | 100 % | 53 % |  |
 | `mock-check-without-assert` | default |  | 0 | 18 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `nan-equality` | default |  | 0 | 16 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `nested-event-loop` | default |  | 0 | 2 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `non-string-environ-value` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
-| `not-an-exception` | default |  | 5 | 34 | 2 | 60 % | 0.000 | 0 % |  | 2 | 2 | 0 | 0 | 100 % | 42 % |  |
+| `not-an-exception` | default |  | 5 | 34 | 2 | 60 % | 0.000 | 0 % |  | 5 | 5 | 0 | 0 | 100 % | 65 % |  |
 | `not-implemented-truth` | default |  | 0 | 4 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `open-mode` | default |  | 0 | 1 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `percent-format` | default |  | 1 | 51 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `print-redirect` | default |  | 8 | 1 | 2 | 88 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `percent-format` | default |  | 1 | 51 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `pytz-tzinfo-argument` | default |  | 0 | 7 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `raise-not-implemented` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `raises-context-unused` | default |  | 0 | 5 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -870,33 +887,33 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `return-in-init` | default |  | 0 | 3 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `star-handler-group-type` | default |  | 0 | 7 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `swapped-augmented-operator` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
-| `tempfile-mktemp` | default |  | 4 | 43 | 2 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `tempfile-mktemp` | default |  | 4 | 43 | 2 | 50 % | 0.000 | 0 % |  | 4 | 4 | 0 | 0 | 100 % | 60 % |  |
 | `type-variable-name-mismatch` | default |  | 0 | 7 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `typevar-two-variances` | default |  | 0 | 2 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unhashable-literal` | default |  | 0 | 6 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unparsable-number-literal` | default |  | 2 | 27 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unraised-exception` | default |  | 2 | 13 | 2 | 50 % | 0.000 | 0 % |  | 2 | 2 | 0 | 0 | 100 % | 42 % |  |
-| `bare-except` | recommended | strict | 614 | 635 | 34 | 24 % | 0.046 | 0 % |  | 25 | 17 | 0 | 8 | 68 % | 52 % | precision below 75 % |
+| `bare-except` | recommended | strict | 613 | 633 | 34 | 24 % | 0.048 | 0 % |  | 25 | 17 | 0 | 8 | 68 % | 52 % | precision below 75 % |
 | `bare-raise-in-finally` | recommended |  | 2 | 0 | 2 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `blocking-call-in-async` | recommended |  | 12 | 214 | 5 | 58 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `cached-method` | recommended |  | 119 | 7 | 19 | 18 % | 0.009 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `cached-method` | recommended |  | 118 | 7 | 19 | 19 % | 0.009 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `class-attribute-redefined` | recommended |  | 17 | 35 | 12 | 18 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `class-skips-exception-base` | recommended |  | 35 | 48 | 17 | 17 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `constant-iv` | recommended |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `constant-salt` | recommended |  | 0 | 14 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `cors-any-origin` | recommended |  | 8 | 0 | 5 | 38 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `csrf-check-off` | recommended |  | 32 | 21 | 2 | 97 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `cyclomatic-complexity` | recommended | strict | 5560 | 673 | 77 | 16 % | 0.419 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `csrf-check-off` | recommended |  | 32 | 21 | 2 | 97 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `cyclomatic-complexity` | recommended | strict | 5498 | 673 | 76 | 17 % | 0.431 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
 | `debugger-call` | recommended |  | 5 | 30 | 5 | 20 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `deprecated-logger-warn` | recommended |  | 6 | 10 | 5 | 33 % | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `django-debug-setting` | recommended |  | 2 | 0 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `django-form-all-fields` | recommended |  | 11 | 108 | 3 | 73 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `dunder-all-entry` | recommended |  | 50 | 30 | 4 | 76 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `duplicate-import` | recommended |  | 1156 | 250 | 10 | 92 % | 0.087 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `duplicate-import` | recommended |  | 1156 | 250 | 10 | 92 % | 0.091 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `duplicate-parametrize-case` | recommended |  | 0 | 73 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `eval-exec` | recommended |  | 305 | 1074 | 41 | 24 % | 0.023 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `eval-exec` | recommended |  | 304 | 1074 | 41 | 24 % | 0.024 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `exact-type-test` | recommended |  | 102 | 273 | 20 | 19 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `file-not-closed` | recommended |  | 91 | 459 | 26 | 24 % | 0.007 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `file-not-closed` | recommended |  | 90 | 459 | 25 | 24 % | 0.007 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `finally-control-flow` | recommended |  | 6 | 31 | 3 | 50 % | 0.000 | 0 % |  | 6 | 5 | 0 | 1 | 83 % | 50 % |  |
 | `fixed-truth-condition` | recommended |  | 2 | 20 | 2 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `flask-debug` | recommended |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `hardcoded-password` | recommended |  | 26 | 137 | 4 | 69 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -904,42 +921,42 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `implicit-concatenation` | recommended |  | 12 | 96 | 5 | 50 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `insecure-random` | recommended |  | 5 | 8 | 4 | 40 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `isclose-without-abs-tol` | recommended |  | 1 | 7 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `loop-else-without-break` | recommended |  | 109 | 56 | 15 | 33 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `loop-else-without-break` | recommended |  | 109 | 56 | 15 | 33 % | 0.009 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `loop-runs-once` | recommended |  | 7 | 42 | 6 | 29 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `loop-variable-closure` | recommended |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `lxml-entity-expansion` | recommended |  | 20 | 3 | 8 | 30 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `mark-safe-formatted` | recommended |  | 39 | 4 | 3 | 72 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `method-without-self` | recommended |  | 39 | 154 | 6 | 31 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `modified-while-iterating` | recommended |  | 15 | 17 | 8 | 27 % | 0.001 | 0 % |  | 9 | 7 | 2 | 0 | 78 % | 50 % |  |
-| `mutable-default-argument` | recommended | strict | 1500 | 465 | 29 | 55 % | 0.113 | 0 % |  | 36 | 25 | 0 | 11 | 69 % | 56 % | precision below 75 % |
+| `modified-while-iterating` | recommended |  | 15 | 17 | 8 | 27 % | 0.001 | 0 % |  | 15 | 13 | 2 | 0 | 87 % | 67 % |  |
+| `mutable-default-argument` | recommended | strict | 1484 | 465 | 29 | 56 % | 0.116 | 0 % |  | 34 | 23 | 0 | 11 | 68 % | 54 % | precision below 75 % |
 | `naive-utc-datetime` | recommended |  | 14 | 16 | 6 | 29 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `nested-loop-reuses-variable` | recommended |  | 120 | 50 | 27 | 13 % | 0.009 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `nesting-depth` | recommended | strict | 1069 | 223 | 60 | 13 % | 0.081 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `nesting-depth` | recommended | strict | 1065 | 223 | 59 | 14 % | 0.083 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
 | `operator-raises-not-implemented` | recommended |  | 38 | 4 | 4 | 61 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `os-system` | recommended |  | 71 | 49 | 16 | 23 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `os-system` | recommended |  | 71 | 49 | 16 | 23 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `pytest-yield-fixture` | recommended |  | 0 | 1 | 0 |  | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `regex-duplicate-class-member` | recommended |  | 16 | 192 | 7 | 38 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `regex-empty-alternative` | recommended |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `regex-empty-group` | recommended |  | 1 | 8 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `removed-stdlib-api` | recommended |  | 44 | 11 | 12 | 20 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `request-without-timeout` | recommended |  | 205 | 494 | 33 | 33 % | 0.015 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `silent-exception-handler` | recommended |  | 507 | 362 | 55 | 9 % | 0.038 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `request-without-timeout` | recommended |  | 205 | 494 | 33 | 33 % | 0.016 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `silent-exception-handler` | recommended |  | 506 | 360 | 55 | 9 % | 0.040 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `sql-formatting` | recommended |  | 39 | 36 | 12 | 59 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `ssh-unknown-host-accepted` | recommended |  | 1 | 0 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `subprocess-shell` | recommended |  | 110 | 66 | 19 | 25 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `tangled-function` | recommended | strict | 9844 | 1422 | 87 | 14 % | 0.742 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `subprocess-shell` | recommended |  | 110 | 65 | 19 | 25 % | 0.009 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `tangled-function` | recommended | strict | 9737 | 1421 | 85 | 14 % | 0.763 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
 | `tar-extract-without-filter` | recommended |  | 20 | 10 | 7 | 25 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `task-reference-dropped` | recommended |  | 17 | 71 | 9 | 41 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `template-autoescape-off` | recommended |  | 8 | 10 | 7 | 25 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `tls-verify-disabled` | recommended |  | 46 | 92 | 13 | 26 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `tls-verify-disabled` | recommended |  | 46 | 92 | 13 | 26 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `token-signature-ignored` | recommended |  | 21 | 10 | 3 | 81 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `torch-load-unrestricted` | recommended |  | 30 | 10 | 2 | 97 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `uncalled-private-method` | recommended |  | 5 | 1 | 3 | 60 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `undefined-name` | recommended |  | 670 | 2520 | 27 | 46 % | 0.051 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unlisted-star-import` | recommended |  | 825 | 570 | 27 | 43 % | 0.062 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unsafe-deserialization` | recommended |  | 161 | 1406 | 35 | 14 % | 0.012 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unused-import` | recommended |  | 5291 | 1642 | 64 | 34 % | 0.399 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unused-variable` | recommended |  | 898 | 5008 | 42 | 38 % | 0.068 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `undefined-name` | recommended |  | 669 | 2520 | 26 | 46 % | 0.052 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unlisted-star-import` | recommended |  | 825 | 570 | 27 | 43 % | 0.065 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unsafe-deserialization` | recommended |  | 159 | 1405 | 33 | 14 % | 0.012 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unused-import` | recommended |  | 5288 | 1642 | 62 | 34 % | 0.414 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unused-variable` | recommended |  | 894 | 5008 | 42 | 38 % | 0.070 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `useless-reraise` | recommended |  | 34 | 64 | 15 | 29 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `weak-cipher` | recommended |  | 2 | 7 | 2 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `weak-hash` | recommended |  | 129 | 101 | 35 | 20 % | 0.010 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -949,76 +966,78 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `write-only-private-field` | recommended |  | 14 | 13 | 6 | 29 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `yaml-unsafe-load` | recommended |  | 3 | 1 | 2 | 67 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `yield-without-finally` | recommended |  | 106 | 96 | 32 | 18 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `ambiguous-name` | strict |  | 1206 | 3464 | 47 | 32 % | 0.091 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `any-annotation` | strict |  | 10360 | 3336 | 58 | 15 % | 0.781 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `async-without-await` | strict |  | 5213 | 4516 | 18 | 94 % | 0.393 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `bool-literal-comparison` | strict |  | 695 | 889 | 14 | 47 % | 0.052 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `boolean-complexity` | strict |  | 1068 | 158 | 56 | 36 % | 0.081 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `case-only-name-clash` | strict |  | 165 | 71 | 21 | 32 % | 0.012 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `catch-all-error-thrown` | strict |  | 961 | 1041 | 49 | 18 % | 0.072 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `class-attribute-name-style` | strict |  | 1929 | 1106 | 42 | 23 % | 0.145 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `class-name-style` | strict |  | 3400 | 2967 | 51 | 20 % | 0.256 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `collapsible-if` | strict |  | 2684 | 670 | 65 | 11 % | 0.202 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `complex-class` | strict |  | 1766 | 746 | 63 | 12 % | 0.133 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `ambiguous-name` | strict |  | 1193 | 3464 | 47 | 32 % | 0.093 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `any-annotation` | strict |  | 10360 | 3336 | 58 | 15 % | 0.811 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `async-without-await` | strict |  | 5213 | 4516 | 18 | 94 % | 0.408 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `bool-literal-comparison` | strict |  | 695 | 889 | 14 | 47 % | 0.054 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `boolean-complexity` | strict |  | 1067 | 158 | 56 | 36 % | 0.084 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `case-only-name-clash` | strict |  | 165 | 71 | 21 | 32 % | 0.013 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `catch-all-error-thrown` | strict |  | 961 | 1041 | 49 | 18 % | 0.075 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `class-attribute-name-style` | strict |  | 1924 | 1106 | 42 | 24 % | 0.151 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `class-name-style` | strict |  | 3059 | 2966 | 51 | 12 % | 0.240 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `collapsible-if` | strict |  | 2604 | 670 | 65 | 8 % | 0.204 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `complex-class` | strict |  | 1750 | 745 | 63 | 13 % | 0.137 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `comprehension-key-never-varies` | strict |  | 1 | 6 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % |  |
-| `conditional-inside-conditional` | strict |  | 453 | 335 | 48 | 21 % | 0.034 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `consecutive-appends` | strict |  | 468 | 2074 | 38 | 30 % | 0.035 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `conditional-inside-conditional` | strict |  | 449 | 335 | 48 | 21 % | 0.035 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `consecutive-appends` | strict |  | 467 | 2074 | 38 | 30 % | 0.037 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `cookie-without-flags` | strict |  | 11 | 89 | 6 | 27 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `copying-comprehension` | strict |  | 110 | 391 | 30 | 12 % | 0.008 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `copying-comprehension` | strict |  | 110 | 391 | 30 | 12 % | 0.009 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `default-fixture-scope` | strict |  | 0 | 106 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `disabled-code-comment` | strict |  | 3691 | 4560 | 67 | 10 % | 0.278 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `disabled-code-comment` | strict |  | 3614 | 4550 | 65 | 10 % | 0.283 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `discarded-result` | strict |  | 9 | 155 | 3 | 56 % | 0.001 | 0 % |  | 9 | 4 | 5 | 0 | 44 % | 22 % |  |
 | `django-locals-context` | strict |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
-| `django-model-without-str` | strict |  | 147 | 2220 | 10 | 27 % | 0.011 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `django-nullable-text-field` | strict |  | 404 | 111 | 6 | 39 % | 0.030 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `django-model-without-str` | strict |  | 147 | 2220 | 10 | 27 % | 0.012 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `django-nullable-text-field` | strict |  | 404 | 111 | 6 | 39 % | 0.032 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `double-negation` | strict |  | 5 | 46 | 3 | 40 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `duplicate-dict-key` | strict |  | 65 | 28 | 7 | 40 % | 0.005 | 0 % |  | 20 | 0 | 0 | 20 | 0 % | 0 % |  |
 | `duplicate-function-body` | strict |  | 76 | 517 | 22 | 24 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `duplicate-string-literal` | strict |  | 11296 | 54027 | 74 | 12 % | 0.852 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `eager-log-formatting` | strict |  | 3137 | 1078 | 46 | 29 % | 0.237 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `empty-collection-call` | strict |  | 728 | 842 | 30 | 17 % | 0.055 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `duplicate-string-literal` | strict |  | 10728 | 54010 | 73 | 9 % | 0.840 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `eager-log-formatting` | strict |  | 3122 | 1078 | 46 | 29 % | 0.245 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `empty-collection-call` | strict |  | 727 | 842 | 30 | 17 % | 0.057 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `empty-membership` | strict |  | 2 | 14 | 1 | 100 % | 0.000 | 0 % |  | 2 | 0 | 0 | 2 | 0 % | 0 % |  |
-| `eq-without-hash` | strict |  | 272 | 352 | 39 | 32 % | 0.021 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `error-log-without-traceback` | strict |  | 1872 | 62 | 35 | 58 % | 0.141 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `exception-name-suffix` | strict |  | 1010 | 429 | 49 | 34 % | 0.076 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `explicit-super-arguments` | strict |  | 661 | 464 | 26 | 34 % | 0.050 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `file-length` | strict |  | 1275 | 1979 | 58 | 17 % | 0.096 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `eq-without-hash` | strict |  | 270 | 352 | 37 | 33 % | 0.021 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `error-log-without-traceback` | strict |  | 1872 | 62 | 35 | 58 % | 0.147 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `exception-name-suffix` | strict |  | 1009 | 428 | 48 | 34 % | 0.079 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `explicit-super-arguments` | strict |  | 655 | 464 | 26 | 35 % | 0.051 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `file-length` | strict |  | 1208 | 1978 | 58 | 18 % | 0.095 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `fstring-in-fstring` | strict |  | 104 | 101 | 28 | 12 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `fstring-without-placeholders` | strict |  | 441 | 678 | 21 | 24 % | 0.033 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `function-length` | strict |  | 7041 | 7443 | 76 | 29 % | 0.531 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `function-name-style` | strict |  | 2520 | 7175 | 57 | 18 % | 0.190 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `global-statement` | strict |  | 1424 | 779 | 63 | 15 % | 0.107 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `fstring-without-placeholders` | strict |  | 441 | 678 | 21 | 24 % | 0.035 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `function-length` | strict |  | 6900 | 7437 | 75 | 29 % | 0.540 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `function-name-style` | strict |  | 2520 | 7155 | 57 | 18 % | 0.197 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `global-statement` | strict |  | 1424 | 779 | 63 | 15 % | 0.112 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `hardcoded-ip-address` | strict |  | 219 | 8268 | 15 | 42 % | 0.017 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `if-return-bool` | strict |  | 70 | 9 | 20 | 20 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `incomplete-ordering` | strict |  | 62 | 56 | 18 | 37 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `inconsistent-return` | strict |  | 2851 | 507 | 63 | 33 % | 0.215 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `inconsistent-return` | strict |  | 2844 | 506 | 63 | 33 % | 0.223 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `invalid-regex` | strict |  | 1 | 251 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 1 | 0 | 0 % | 0 % |  |
-| `jump-at-block-end` | strict |  | 324 | 95 | 36 | 31 % | 0.024 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `lambda-assignment` | strict |  | 1123 | 1727 | 35 | 24 % | 0.085 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `late-module-import` | strict |  | 3266 | 3021 | 43 | 31 % | 0.246 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `legacy-typing-generic` | strict | all | 23212 | 2470 | 28 | 78 % | 1.751 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `legacy-union-syntax` | strict | all | 23757 | 9788 | 36 | 67 % | 1.792 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `length-test-against-zero` | strict |  | 2788 | 319 | 66 | 17 % | 0.210 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `jump-at-block-end` | strict |  | 323 | 95 | 36 | 31 % | 0.025 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `lambda-assignment` | strict |  | 1121 | 1727 | 33 | 24 % | 0.088 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `late-module-import` | strict |  | 3261 | 3009 | 43 | 31 % | 0.255 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `legacy-typing-generic` | strict | all | 23212 | 2470 | 28 | 78 % | 1.818 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `legacy-union-syntax` | strict | all | 23689 | 9788 | 36 | 68 % | 1.855 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `length-test-against-zero` | strict |  | 2693 | 317 | 65 | 15 % | 0.211 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `listen-on-any-address` | strict |  | 5 | 19 | 4 | 40 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `long-line` | strict | all | 41023 | 25919 | 83 | 21 % | 3.094 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `long-line` | strict | all | 38925 | 25917 | 83 | 22 % | 3.049 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
 | `loop-yield-delegation` | strict |  | 89 | 99 | 18 | 17 % | 0.007 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `many-instance-attributes` | strict |  | 1428 | 268 | 52 | 31 % | 0.108 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `many-instance-attributes` | strict |  | 1320 | 268 | 52 | 33 % | 0.103 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `member-named-after-class` | strict |  | 127 | 1606 | 33 | 16 % | 0.010 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `method-could-be-static` | strict |  | 2684 | 50115 | 65 | 8 % | 0.202 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `method-name-style` | strict |  | 5536 | 10630 | 46 | 36 % | 0.418 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `method-could-be-static` | strict |  | 2681 | 50086 | 65 | 8 % | 0.210 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `method-name-style` | strict |  | 5536 | 10628 | 46 | 36 % | 0.434 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `missing-final-newline` | strict |  | 24 | 45 | 11 | 17 % | 0.002 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `missing-parameter-annotation` | strict | all | 107901 | 668 | 97 | 13 % | 8.138 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `missing-return-annotation` | strict | all | 118738 | 872 | 100 | 10 % | 8.955 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `module-name-style` | strict |  | 1640 | 739 | 70 | 15 % | 0.124 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `multiple-imports-per-line` | strict |  | 207 | 256 | 18 | 32 % | 0.016 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `multiple-statements-per-line` | strict |  | 2538 | 12209 | 22 | 39 % | 0.191 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `naive-datetime-now` | strict |  | 255 | 416 | 40 | 15 % | 0.019 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `needless-pass` | strict |  | 974 | 1129 | 34 | 11 % | 0.073 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `negated-comparison` | strict |  | 692 | 460 | 49 | 20 % | 0.052 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `none-comparison` | strict |  | 316 | 245 | 16 | 79 % | 0.024 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `object-base-class` | strict |  | 638 | 1477 | 28 | 21 % | 0.048 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `open-without-encoding` | strict |  | 2311 | 2601 | 78 | 13 % | 0.174 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `parameter-name-style` | strict |  | 7909 | 5374 | 45 | 73 % | 0.596 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `parenthesized-condition` | strict |  | 918 | 212 | 27 | 26 % | 0.069 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `missing-parameter-annotation` | strict | all | 103087 | 663 | 97 | 9 % | 8.075 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `missing-return-annotation` | strict | all | 114915 | 832 | 100 | 8 % | 9.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `module-name-style` | strict |  | 1640 | 739 | 70 | 15 % | 0.128 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `multiple-imports-per-line` | strict |  | 206 | 256 | 17 | 33 % | 0.016 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `multiple-statements-per-line` | strict |  | 2538 | 12209 | 22 | 39 % | 0.199 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `naive-datetime-now` | strict |  | 255 | 416 | 40 | 15 % | 0.020 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `needless-pass` | strict |  | 973 | 1129 | 34 | 11 % | 0.076 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `negated-comparison` | strict |  | 686 | 459 | 48 | 20 % | 0.054 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `none-comparison` | strict |  | 312 | 245 | 15 | 80 % | 0.024 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `object-base-class` | strict |  | 617 | 1474 | 28 | 21 % | 0.048 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `open-without-encoding` | strict |  | 2302 | 2596 | 77 | 13 % | 0.180 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `parameter-name-style` | strict |  | 7909 | 5374 | 45 | 73 % | 0.619 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `parenthesized-condition` | strict |  | 917 | 212 | 26 | 26 % | 0.072 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `print-redirect` | strict |  | 8 | 1 | 2 | 88 % | 0.001 | 0 % |  | 8 | 0 | 0 | 8 | 0 % | 0 % |  |
 | `property-accessor-arity` | strict |  | 1 | 17 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % |  |
 | `redefined-function` | strict |  | 14 | 853 | 8 | 43 % | 0.001 | 0 % |  | 4 | 2 | 0 | 2 | 50 % | 18 % |  |
 | `regex-char-alternation` | strict |  | 18 | 5 | 12 | 17 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -1026,50 +1045,52 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `regex-repeated-spaces` | strict |  | 24 | 41 | 11 | 17 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `regex-single-char-class` | strict |  | 9 | 2 | 4 | 67 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `regex-verbose-quantifier` | strict |  | 13 | 15 | 8 | 23 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `repeated-prefix-test` | strict |  | 307 | 68 | 41 | 23 % | 0.023 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `self-assignment` | strict |  | 23 | 47 | 10 | 26 % | 0.002 | 0 % |  | 16 | 8 | 0 | 8 | 50 % | 31 % |  |
-| `shadowed-builtin` | strict |  | 3074 | 3062 | 66 | 11 % | 0.232 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `repeated-prefix-test` | strict |  | 307 | 68 | 41 | 23 % | 0.024 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `self-assignment` | strict |  | 22 | 47 | 10 | 27 % | 0.002 | 0 % |  | 15 | 7 | 0 | 8 | 47 % | 28 % |  |
+| `shadowed-builtin` | strict |  | 3035 | 3062 | 65 | 11 % | 0.238 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `skip-without-reason` | strict |  | 0 | 71 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `slots-conflict` | strict |  | 1 | 6 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 1 | 0 | 0 % | 0 % |  |
 | `special-method-arity` | strict |  | 1 | 32 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % |  |
 | `stop-iteration-in-generator` | strict |  | 3 | 7 | 3 | 33 % | 0.000 | 0 % |  | 3 | 2 | 1 | 0 | 67 % | 25 % |  |
-| `subprocess-run-unchecked` | strict |  | 337 | 504 | 41 | 20 % | 0.025 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `tab-indentation` | strict |  | 42 | 206 | 12 | 45 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `todo-comment` | strict |  | 7424 | 3218 | 67 | 10 % | 0.560 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `too-many-locals` | strict |  | 8248 | 5419 | 83 | 28 % | 0.622 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `too-many-parameters` | strict |  | 13492 | 5688 | 63 | 26 % | 1.018 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `too-many-returns` | strict |  | 2326 | 303 | 61 | 19 % | 0.175 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `undocumented-class` | strict | all | 45751 | 290 | 83 | 22 % | 3.451 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `undocumented-function` | strict | all | 133761 | 972 | 108 | 14 % | 10.088 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `undocumented-module` | strict |  | 18760 | 444 | 99 | 9 % | 1.415 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `subprocess-run-unchecked` | strict |  | 337 | 504 | 41 | 20 % | 0.026 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `tab-indentation` | strict |  | 40 | 206 | 10 | 48 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `todo-comment` | strict |  | 7327 | 3217 | 67 | 10 % | 0.574 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `too-many-locals` | strict |  | 7918 | 5414 | 83 | 29 % | 0.620 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `too-many-parameters` | strict |  | 12759 | 5686 | 63 | 28 % | 0.999 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `too-many-returns` | strict |  | 2320 | 303 | 61 | 19 % | 0.182 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `undocumented-class` | strict | all | 42039 | 281 | 83 | 16 % | 3.293 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `undocumented-function` | strict | all | 128401 | 932 | 108 | 15 % | 10.057 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `undocumented-module` | strict |  | 17878 | 441 | 98 | 9 % | 1.400 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unencrypted-connection` | strict |  | 19 | 27 | 6 | 47 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unparsable-number-literal` | strict |  | 2 | 27 | 1 | 100 % | 0.000 | 0 % |  | 2 | 0 | 0 | 2 | 0 % | 0 % |  |
 | `unreachable-code` | strict |  | 31 | 65 | 11 | 26 % | 0.002 | 0 % |  | 18 | 8 | 0 | 10 | 44 % | 27 % |  |
-| `vague-test-assertion` | strict |  | 10 | 7105 | 4 | 40 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `variable-name-style` | strict |  | 9019 | 21463 | 71 | 25 % | 0.680 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `wasteful-idiom` | strict |  | 584 | 927 | 48 | 26 % | 0.044 | 13 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `whitespace-at-line-end` | strict |  | 1869 | 337 | 21 | 38 % | 0.141 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `zip-without-strict` | strict |  | 4685 | 3763 | 56 | 22 % | 0.353 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `vague-test-assertion` | strict |  | 10 | 7104 | 4 | 40 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `variable-name-style` | strict |  | 8850 | 21462 | 71 | 25 % | 0.693 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `wasteful-idiom` | strict |  | 582 | 927 | 48 | 26 % | 0.046 | 13 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `whitespace-at-line-end` | strict |  | 1869 | 337 | 21 | 38 % | 0.146 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `zip-without-strict` | strict |  | 4409 | 3760 | 55 | 17 % | 0.345 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 
 ## ts
 
 | Rule | Tier | Proposed | Code | Tests | Projects | Top share | Per KLOC | Fix | CPU | Judged | True | False | Intended | Precision | Lower bound | Why |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | `accessor-recursion` | default |  | 0 | 25 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `bitwise-logic` | default |  | 1 | 5 | 1 | 100 % | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `bitwise-logic` | default |  | 1 | 5 | 1 | 100 % | 0.000 | 100 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `call-of-non-function` | default |  | 0 | 157 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `callback-over-holes` | default |  | 0 | 40 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `case-with-logical-operator` | default |  | 0 | 6 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `comparison-of-unrelated-declared-types` | default |  | 0 | 26 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `constant-binary-expression` | default |  | 0 | 151 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `delete-variable` | default |  | 0 | 61 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `duplicate-case` | default |  | 0 | 13 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `duplicate-class-member` | default |  | 1 | 268 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `duplicate-class-member` | default |  | 1 | 268 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `duplicate-key` | default |  | 14 | 209 | 5 | 36 % | 0.001 | 0 % |  | 14 | 14 | 0 | 0 | 100 % | 84 % |  |
 | `duplicate-parameter` | default |  | 0 | 151 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `empty-if-body` | default |  | 0 | 63 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `identical-branches` | default |  | 27 | 355 | 14 | 22 % | 0.001 | 0 % |  | 8 | 8 | 0 | 0 | 100 % | 75 % |  |
+| `identical-branches` | default | recommended | 27 | 355 | 14 | 22 % | 0.001 | 0 % |  | 20 | 20 | 0 | 0 | 100 % | 88 % | precision below the default bound |
 | `loop-update-mismatch` | default |  | 0 | 2 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `lost-increment` | default |  | 0 | 55 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `membership-test-misuse` | default |  | 1 | 174 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `membership-test-misuse` | default |  | 1 | 174 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `namespace-object-call` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `nan-equality-test` | default |  | 0 | 24 | 0 |  | 0.000 | 88 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `negative-zero-comparison` | default |  | 0 | 7 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -1082,10 +1103,10 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `regexp-bad-argument` | default |  | 0 | 8 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `relational-chain` | default |  | 0 | 27 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `repeated-jsx-attribute` | default |  | 0 | 2 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `return-skips-catch` | default |  | 145 | 4 | 22 | 39 % | 0.006 | 0 % |  | 32 | 32 | 0 | 0 | 100 % | 92 % |  |
 | `self-assignment` | default |  | 1 | 106 | 1 | 100 % | 0.000 | 0 % |  | 1 | 1 | 0 | 0 | 100 % | 27 % |  |
 | `swapped-assign-operator` | default |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `typeof-comparison` | default |  | 3 | 23 | 3 | 33 % | 0.000 | 0 % |  | 3 | 3 | 0 | 0 | 100 % | 53 % |  |
-| `unexpected-multiline` | default |  | 23 | 72 | 1 | 100 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unsafe-negation` | default |  | 0 | 9 | 0 |  | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `unthrown-error` | default |  | 2 | 17 | 2 | 50 % | 0.000 | 0 % |  | 2 | 2 | 0 | 0 | 100 % | 42 % |  |
 | `use-before-declaration` | default |  | 0 | 306 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -1093,50 +1114,51 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `arrow-bind` | recommended |  | 3 | 0 | 3 | 33 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `async-foreach-callback` | recommended |  | 41 | 19 | 15 | 24 % | 0.002 | 0 % |  | 24 | 22 | 1 | 1 | 92 % | 78 % |  |
 | `async-promise-executor` | recommended |  | 48 | 22 | 17 | 21 % | 0.002 | 0 % |  | 13 | 11 | 0 | 2 | 85 % | 63 % |  |
-| `await-in-loop` | recommended |  | 14777 | 18874 | 90 | 36 % | 0.605 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `await-in-loop` | recommended |  | 14679 | 18796 | 89 | 37 % | 0.630 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `await-of-non-thenable-type` | recommended |  | 31 | 165 | 9 | 35 % | 0.001 | 0 % |  | 20 | 17 | 3 | 0 | 85 % | 68 % |  |
 | `await-plain-value` | recommended |  | 1 | 518 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `bang-after-optional-chain` | recommended |  | 99 | 232 | 15 | 43 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `bare-block` | recommended |  | 68 | 3206 | 22 | 19 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `boxed-primitive` | recommended |  | 6 | 125 | 4 | 33 % | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `branch-count` | recommended | strict | 12523 | 1448 | 127 | 16 % | 0.513 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `bare-block` | recommended |  | 68 | 3198 | 22 | 19 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `boxed-primitive` | recommended |  | 6 | 124 | 4 | 33 % | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `branch-count` | recommended | strict | 12444 | 1423 | 127 | 16 % | 0.534 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
 | `broken-cipher` | recommended |  | 2 | 2 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `broken-hash-function` | recommended |  | 235 | 127 | 31 | 17 % | 0.010 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `builtin-prototype-change` | recommended |  | 38 | 269 | 12 | 34 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `callback-this` | recommended |  | 63 | 31 | 14 | 29 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `case-count` | recommended | strict | 334 | 59 | 41 | 46 % | 0.014 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
-| `case-scoped-declaration` | recommended |  | 1398 | 588 | 40 | 22 % | 0.057 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `case-count` | recommended | strict | 328 | 59 | 41 | 47 % | 0.014 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `case-scoped-declaration` | recommended |  | 1396 | 588 | 40 | 22 % | 0.060 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `cipher-without-iv` | recommended |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
 | `cleartext-request` | recommended |  | 4 | 53 | 4 | 25 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `closure-over-loop-variable` | recommended |  | 8 | 21 | 3 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `comment-in-jsx-text` | recommended |  | 36 | 12 | 1 | 100 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `comment-in-jsx-text` | recommended |  | 36 | 12 | 1 | 100 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `cond-assign` | recommended |  | 32 | 51 | 6 | 69 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `conditional-hook-call` | recommended |  | 347 | 119 | 33 | 14 % | 0.014 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `conditional-hook-call` | recommended |  | 347 | 119 | 33 | 14 % | 0.015 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `constructor-adds-nothing` | recommended |  | 220 | 490 | 34 | 27 % | 0.009 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `cookie-without-http-only` | recommended |  | 13 | 125 | 6 | 31 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `cookie-without-secure` | recommended |  | 1 | 90 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `cors-any-origin` | recommended |  | 64 | 57 | 22 | 22 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `csp-unsafe-source` | recommended |  | 4 | 3 | 2 | 75 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `declaration-reassign` | recommended |  | 125 | 314 | 9 | 60 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `deep-function-nesting` | recommended | strict | 714 | 12176 | 69 | 9 % | 0.029 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `deep-function-nesting` | recommended | strict | 709 | 12176 | 68 | 9 % | 0.030 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
 | `default-before-case` | recommended | strict | 11 | 67 | 6 | 36 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
 | `dotfiles-served` | recommended |  | 1 | 0 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `duplicate-import-source` | recommended | strict | 2726 | 2273 | 63 | 31 % | 0.112 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `duplicate-import-source` | recommended | strict | 2117 | 2210 | 62 | 40 % | 0.091 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
 | `dynamic-scope-with` | recommended |  | 3 | 256 | 2 | 67 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `empty-block` | recommended |  | 103 | 2180 | 22 | 23 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `empty-catch` | recommended |  | 1437 | 855 | 77 | 19 % | 0.059 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `empty-block` | recommended |  | 79 | 2179 | 21 | 22 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `empty-catch` | recommended |  | 1423 | 855 | 77 | 19 % | 0.061 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `empty-import-list` | recommended |  | 8 | 171 | 6 | 25 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `endless-loop` | recommended |  | 0 | 867 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `enum-value-clash` | recommended |  | 47 | 42 | 8 | 43 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `eval-like-call` | recommended |  | 138 | 558 | 46 | 13 % | 0.006 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `extra-call-arguments` | recommended |  | 420 | 326 | 23 | 79 % | 0.017 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `fallthrough` | recommended |  | 582 | 400 | 21 | 82 % | 0.024 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `for-counter-changed-in-body` | recommended |  | 1847 | 184 | 79 | 23 % | 0.076 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `extra-call-arguments` | recommended |  | 420 | 326 | 23 | 79 % | 0.018 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `fallthrough` | recommended |  | 572 | 400 | 20 | 84 % | 0.025 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `for-counter-changed-in-body` | recommended |  | 1843 | 184 | 79 | 23 % | 0.079 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `foreach-result-used` | recommended |  | 7 | 0 | 3 | 71 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `generator-without-yield` | recommended |  | 33 | 528 | 8 | 42 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `hardcoded-credential` | recommended |  | 175 | 936 | 34 | 39 % | 0.007 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `hardcoded-credential` | recommended |  | 175 | 936 | 34 | 39 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `hostname-check-disabled` | recommended |  | 0 | 2 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `html-string-sink` | recommended |  | 784 | 749 | 86 | 8 % | 0.032 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `import-name-not-exported` | recommended |  | 15 | 102 | 7 | 27 % | 0.001 | 0 % |  | 11 | 9 | 2 | 0 | 82 % | 57 % |  |
+| `html-string-sink` | recommended |  | 783 | 749 | 86 | 8 % | 0.034 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `import-name-not-exported` | recommended |  | 15 | 99 | 7 | 27 % | 0.001 | 0 % |  | 11 | 9 | 2 | 0 | 82 % | 57 % |  |
 | `impossible-length-check` | recommended |  | 6 | 8 | 4 | 33 % | 0.000 | 0 % |  | 6 | 5 | 0 | 1 | 83 % | 50 % |  |
 | `index-of-misuse` | recommended |  | 55 | 28 | 21 | 20 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `interface-constructor-method` | recommended |  | 1 | 4 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
@@ -1148,171 +1170,173 @@ release build at tier `all` on the corpus and from the verdicts in `verdicts.tsv
 | `legacy-octal-escape` | recommended |  | 4 | 266 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `legacy-octal-number` | recommended |  | 1 | 281 | 1 | 100 % | 0.000 | 75 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `legacy-ref-name` | recommended |  | 3 | 70 | 2 | 67 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `list-item-without-key` | recommended |  | 223 | 294 | 19 | 38 % | 0.009 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `list-item-without-key` | recommended |  | 223 | 294 | 19 | 38 % | 0.010 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `literal-widening-assertion` | recommended |  | 55 | 90 | 14 | 33 % | 0.002 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `logical-operator-count` | recommended | strict | 6676 | 858 | 110 | 20 % | 0.273 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
-| `long-function-body` | recommended | all | 26105 | 62644 | 140 | 10 % | 1.069 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `logical-operator-count` | recommended | strict | 6647 | 858 | 109 | 20 % | 0.285 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `long-function-body` | recommended | all | 25852 | 62567 | 140 | 10 % | 1.109 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
 | `loop-runs-once` | recommended |  | 7 | 221 | 6 | 29 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `message-origin-unchecked` | recommended |  | 8 | 3 | 4 | 50 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `needless-non-null` | recommended |  | 7 | 40 | 3 | 71 % | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `negated-equality-operand` | recommended |  | 737 | 88 | 10 | 97 % | 0.030 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `nesting-depth` | recommended | strict | 13254 | 1631 | 104 | 32 % | 0.543 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
-| `nesting-weighted-complexity` | recommended | strict | 14305 | 1840 | 129 | 16 % | 0.586 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
-| `parameter-count` | recommended | strict | 2966 | 303 | 70 | 21 % | 0.121 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
-| `pattern-control-code` | recommended |  | 323 | 128 | 48 | 28 % | 0.013 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `pointless-final-jump` | recommended |  | 555 | 187 | 46 | 22 % | 0.023 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `negated-equality-operand` | recommended |  | 737 | 88 | 10 | 97 % | 0.032 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `nesting-depth` | recommended | strict | 13098 | 1587 | 103 | 33 % | 0.562 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `nesting-weighted-complexity` | recommended | strict | 14170 | 1779 | 129 | 17 % | 0.608 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `object-stringified-without-to-string` | recommended |  | 16 | 9 | 5 | 50 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `optional-method-called-unchecked` | recommended |  | 8 | 37 | 2 | 88 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `parameter-count` | recommended | strict | 2925 | 300 | 69 | 21 % | 0.125 | 0 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `pattern-control-code` | recommended |  | 323 | 128 | 48 | 28 % | 0.014 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `pointless-final-jump` | recommended |  | 553 | 176 | 45 | 22 % | 0.024 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `post-message-any-origin` | recommended |  | 112 | 38 | 26 | 13 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `predictable-secret` | recommended |  | 23 | 26 | 13 | 30 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `private-key-literal` | recommended |  | 12 | 27 | 3 | 83 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `react-raw-html` | recommended |  | 419 | 72 | 35 | 20 % | 0.017 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `redundant-boolean-cast` | recommended | strict | 386 | 207 | 27 | 27 % | 0.016 | 100 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
-| `regex-anchor-scope` | recommended |  | 649 | 116 | 87 | 14 % | 0.027 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `private-key-literal` | recommended |  | 12 | 27 | 3 | 83 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `react-raw-html` | recommended |  | 419 | 72 | 35 | 20 % | 0.018 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `redundant-boolean-cast` | recommended | strict | 386 | 207 | 27 | 27 % | 0.017 | 100 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `regex-anchor-scope` | recommended |  | 649 | 116 | 87 | 14 % | 0.028 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `regex-empty-branch` | recommended |  | 76 | 45 | 26 | 11 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `regex-nested-repetition` | recommended |  | 647 | 102 | 76 | 11 % | 0.026 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `reject-with-non-error` | recommended |  | 705 | 965 | 47 | 56 % | 0.029 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `rename-to-same-name` | recommended | strict | 25 | 34 | 12 | 28 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
+| `regex-nested-repetition` | recommended |  | 637 | 102 | 75 | 11 % | 0.027 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `reject-with-non-error` | recommended |  | 703 | 962 | 46 | 56 % | 0.030 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `rename-to-same-name` | recommended | strict | 25 | 32 | 12 | 28 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  | style, metric or opinion |
 | `repeated-collection-element` | recommended |  | 21 | 1 | 8 | 33 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `repeated-type-member` | recommended |  | 68 | 108 | 23 | 19 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `restricted-name-shadowed` | recommended |  | 19 | 611 | 8 | 37 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `return-skips-catch` | recommended |  | 145 | 4 | 22 | 39 % | 0.006 | 0 % |  | 24 | 24 | 0 | 0 | 100 % | 90 % |  |
+| `repeated-type-member` | recommended |  | 53 | 108 | 22 | 9 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `restricted-name-shadowed` | recommended |  | 15 | 611 | 7 | 47 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `sanitizer-bypass` | recommended |  | 63 | 3 | 5 | 81 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `script-url` | recommended |  | 7 | 17 | 4 | 57 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `security-header-disabled` | recommended |  | 1 | 0 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `set-lists-character-twice` | recommended |  | 109 | 33 | 28 | 21 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `set-lists-character-twice` | recommended |  | 109 | 33 | 28 | 21 % | 0.005 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `shell-command-string` | recommended |  | 162 | 100 | 35 | 12 % | 0.007 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `sparse-array` | recommended |  | 1 | 161 | 1 | 100 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `sql-string-building` | recommended |  | 856 | 359 | 15 | 83 % | 0.035 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `sql-string-building` | recommended |  | 856 | 359 | 15 | 83 % | 0.037 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `state-write-without-render` | recommended |  | 23 | 5 | 2 | 83 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `tls-verification-disabled` | recommended |  | 37 | 508 | 12 | 22 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unawaited-async-call` | recommended |  | 524 | 120 | 39 | 52 % | 0.021 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unread-private-member` | recommended |  | 469 | 2199 | 25 | 47 % | 0.019 | 0 % |  | 20 | 15 | 3 | 2 | 75 % | 57 % |  |
-| `unused-import` | recommended |  | 5814 | 5866 | 88 | 31 % | 0.238 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unused-local` | recommended |  | 1162 | 12915 | 72 | 22 % | 0.048 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unawaited-async-call` | recommended |  | 524 | 120 | 39 | 52 % | 0.022 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unread-private-member` | recommended |  | 458 | 2199 | 25 | 48 % | 0.020 | 0 % |  | 20 | 15 | 3 | 2 | 75 % | 57 % |  |
+| `unused-import` | recommended |  | 4100 | 5809 | 88 | 13 % | 0.176 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unused-local` | recommended |  | 998 | 12314 | 71 | 14 % | 0.043 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `useless-catch` | recommended |  | 28 | 34 | 11 | 32 % | 0.001 | 0 % |  | 17 | 14 | 0 | 3 | 82 % | 63 % |  |
-| `useless-expression` | recommended |  | 1135 | 3655 | 10 | 97 % | 0.046 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `useless-expression` | recommended |  | 1134 | 3625 | 10 | 97 % | 0.049 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `weak-key-size` | recommended |  | 0 | 5 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `weak-tls-version` | recommended |  | 0 | 1 | 0 |  | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `world-writable-mode` | recommended |  | 10 | 8 | 7 | 30 % | 0.000 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `wrapper-type-annotation` | recommended |  | 85 | 329 | 16 | 14 % | 0.003 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `wrapper-type-annotation` | recommended |  | 85 | 329 | 16 | 14 % | 0.004 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `xml-external-entities` | recommended |  | 0 | 0 | 0 |  | 0.000 |  |  | 0 | 0 | 0 | 0 |  |  |  |
-| `angle-bracket-assertion` | strict |  | 2100 | 2382 | 19 | 59 % | 0.086 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `anonymous-default-export` | strict |  | 1044 | 1432 | 52 | 20 % | 0.043 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `apply-for-spread` | strict |  | 934 | 147 | 44 | 40 % | 0.038 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `arguments-object` | strict |  | 4201 | 2794 | 89 | 21 % | 0.172 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `array-literal-candidate` | strict |  | 157 | 74 | 19 | 43 % | 0.006 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `async-without-await` | strict | all | 21905 | 59619 | 101 | 21 % | 0.897 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `backtick-string-without-placeholder` | strict | all | 32806 | 61048 | 89 | 56 % | 1.343 | 100 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `blanket-lint-disable` | strict |  | 2546 | 552 | 53 | 47 % | 0.104 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `blocking-dialog` | strict |  | 575 | 100 | 52 | 31 % | 0.024 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `boolean-return-wrapped` | strict |  | 1713 | 244 | 87 | 21 % | 0.070 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `boolean-ternary` | strict |  | 382 | 138 | 39 | 18 % | 0.016 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `angle-bracket-assertion` | strict |  | 1475 | 2299 | 19 | 83 % | 0.063 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `anonymous-default-export` | strict |  | 1043 | 1432 | 52 | 20 % | 0.045 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `apply-for-spread` | strict |  | 930 | 147 | 43 | 40 % | 0.040 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `arguments-object` | strict |  | 4144 | 2794 | 87 | 21 % | 0.178 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `array-literal-candidate` | strict |  | 157 | 74 | 19 | 43 % | 0.007 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `async-without-await` | strict | all | 21301 | 59606 | 101 | 22 % | 0.914 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `backtick-string-without-placeholder` | strict | all | 31502 | 61033 | 89 | 59 % | 1.351 | 100 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `blanket-lint-disable` | strict |  | 630 | 304 | 51 | 24 % | 0.027 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `blocking-dialog` | strict |  | 575 | 100 | 52 | 31 % | 0.025 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `boolean-return-wrapped` | strict |  | 1647 | 231 | 87 | 21 % | 0.071 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `boolean-ternary` | strict |  | 381 | 138 | 38 | 18 % | 0.016 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `call-with-same-this` | strict |  | 51 | 96 | 18 | 14 % | 0.002 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `cast-through-unknown` | strict |  | 4229 | 22838 | 75 | 11 % | 0.173 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `chained-assignment` | strict |  | 9218 | 2341 | 104 | 38 % | 0.377 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `class-member-count` | strict |  | 1550 | 141 | 74 | 37 % | 0.063 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `class-naming` | strict |  | 6574 | 5264 | 70 | 72 % | 0.269 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `collapsible-if` | strict |  | 4061 | 772 | 103 | 17 % | 0.166 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `comma-sequence` | strict | all | 28102 | 9178 | 58 | 91 % | 1.150 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `compare-to-true-false` | strict |  | 18966 | 2717 | 122 | 19 % | 0.776 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `compound-assignment-candidate` | strict |  | 613 | 331 | 61 | 23 % | 0.025 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `concat-instead-of-template` | strict | all | 38985 | 25709 | 148 | 27 % | 1.596 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `console-call` | strict |  | 16066 | 11884 | 131 | 12 % | 0.658 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `date-for-timestamp` | strict |  | 406 | 232 | 46 | 19 % | 0.017 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `default-parameter-before-required` | strict |  | 1165 | 298 | 69 | 27 % | 0.048 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `derived-constructor-super` | strict |  | 2 | 187 | 1 | 100 % | 0.000 | 0 % |  | 2 | 0 | 0 | 2 | 0 % | 0 % |  |
-| `disabled-code-comment` | strict |  | 9321 | 9383 | 106 | 12 % | 0.382 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `cast-through-unknown` | strict |  | 4224 | 22827 | 74 | 11 % | 0.181 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `chained-assignment` | strict |  | 9085 | 2341 | 103 | 39 % | 0.390 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `class-member-count` | strict |  | 1529 | 140 | 73 | 38 % | 0.066 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `class-naming` | strict |  | 6503 | 4440 | 70 | 73 % | 0.279 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `collapsible-if` | strict |  | 4012 | 772 | 103 | 17 % | 0.172 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `comma-sequence` | strict | all | 27423 | 9173 | 58 | 93 % | 1.176 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `compare-to-true-false` | strict |  | 18896 | 2716 | 120 | 19 % | 0.811 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `compound-assignment-candidate` | strict |  | 611 | 331 | 60 | 23 % | 0.026 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `concat-instead-of-template` | strict | all | 37496 | 25312 | 148 | 28 % | 1.609 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `console-call` | strict |  | 16022 | 11878 | 131 | 12 % | 0.687 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `date-for-timestamp` | strict |  | 404 | 232 | 46 | 19 % | 0.017 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `default-parameter-before-required` | strict |  | 1120 | 298 | 69 | 28 % | 0.048 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `derived-constructor-super` | strict |  | 2 | 185 | 1 | 100 % | 0.000 | 0 % |  | 2 | 0 | 0 | 2 | 0 % | 0 % |  |
+| `disabled-code-comment` | strict |  | 9251 | 7576 | 106 | 12 % | 0.397 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `discarded-new-value` | strict |  | 3 | 218 | 3 | 33 % | 0.000 | 0 % |  | 3 | 1 | 0 | 2 | 33 % | 8 % |  |
 | `duplicate-condition` | strict |  | 2 | 13 | 2 | 50 % | 0.000 | 0 % |  | 2 | 1 | 0 | 1 | 50 % | 12 % |  |
-| `duplicate-string` | strict | all | 42124 | 168346 | 140 | 16 % | 1.724 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `duplicate-string` | strict | all | 40742 | 168229 | 140 | 16 % | 1.748 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
 | `element-content-conflict` | strict |  | 1 | 21 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 1 | 0 | 0 % | 0 % |  |
-| `else-after-return` | strict |  | 7733 | 1569 | 116 | 18 % | 0.317 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `else-if-without-else` | strict | all | 21792 | 3207 | 143 | 18 % | 0.892 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `empty-interface` | strict |  | 1820 | 1547 | 66 | 16 % | 0.075 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `environment-specific-global` | strict |  | 8350 | 11015 | 123 | 11 % | 0.342 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `eqeqeq` | strict |  | 10224 | 4294 | 111 | 22 % | 0.419 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `explicit-any` | strict | all | 70501 | 77733 | 99 | 9 % | 2.886 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `export-never-imported` | strict | all | 29025 | 588 | 100 | 21 % | 1.188 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `exported-let` | strict |  | 1337 | 2903 | 50 | 48 % | 0.055 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `file-length` | strict |  | 1599 | 2479 | 99 | 22 % | 0.065 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `filter-for-existence` | strict |  | 302 | 104 | 54 | 26 % | 0.012 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `for-as-while` | strict |  | 656 | 244 | 14 | 94 % | 0.027 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `function-naming` | strict |  | 9990 | 4886 | 73 | 51 % | 0.409 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `else-after-return` | strict |  | 7570 | 1565 | 115 | 18 % | 0.325 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `else-if-without-else` | strict | all | 21732 | 3151 | 143 | 18 % | 0.932 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `empty-interface` | strict |  | 1548 | 1431 | 64 | 18 % | 0.066 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `environment-specific-global` | strict |  | 8346 | 11013 | 122 | 11 % | 0.358 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `eqeqeq` | strict |  | 9786 | 4288 | 110 | 23 % | 0.420 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `explicit-any` | strict | all | 62224 | 77057 | 99 | 9 % | 2.669 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `export-never-imported` | strict | all | 27800 | 588 | 101 | 22 % | 1.193 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `exported-let` | strict |  | 704 | 2902 | 49 | 30 % | 0.030 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `file-length` | strict |  | 1565 | 2451 | 97 | 22 % | 0.067 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `filter-for-existence` | strict |  | 299 | 104 | 53 | 27 % | 0.013 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `for-as-while` | strict |  | 656 | 244 | 14 | 94 % | 0.028 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `function-naming` | strict |  | 8371 | 4879 | 72 | 61 % | 0.359 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `getter-without-return` | strict |  | 1 | 634 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % |  |
 | `global-assign` | strict |  | 10 | 118 | 2 | 90 % | 0.000 | 0 % |  | 10 | 0 | 9 | 1 | 0 % | 0 % |  |
-| `global-number-function` | strict |  | 5851 | 1583 | 119 | 16 % | 0.240 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `glued-quoted-strings` | strict |  | 146 | 3429 | 34 | 13 % | 0.006 | 36 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `hardcoded-ip-address` | strict |  | 77 | 1447 | 12 | 38 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `has-own-property-call` | strict |  | 630 | 419 | 66 | 9 % | 0.026 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `identical-function-bodies` | strict |  | 1165 | 10435 | 75 | 16 % | 0.048 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `global-number-function` | strict |  | 5797 | 1583 | 117 | 16 % | 0.249 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `glued-quoted-strings` | strict |  | 126 | 3419 | 33 | 11 % | 0.005 | 36 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `hardcoded-ip-address` | strict |  | 77 | 1440 | 12 | 38 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `has-own-property-call` | strict |  | 602 | 419 | 66 | 9 % | 0.026 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `identical-function-bodies` | strict |  | 1108 | 10435 | 74 | 17 % | 0.048 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `identical-operands` | strict |  | 92 | 232 | 17 | 30 % | 0.004 | 0 % |  | 18 | 12 | 0 | 6 | 67 % | 47 % |  |
-| `import-cycle` | strict |  | 5115 | 1437 | 68 | 20 % | 0.209 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `index-as-key` | strict |  | 1535 | 184 | 40 | 17 % | 0.063 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `index-of-existence` | strict |  | 2622 | 794 | 98 | 16 % | 0.107 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `import-cycle` | strict |  | 5037 | 1437 | 68 | 20 % | 0.216 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `index-as-key` | strict |  | 1535 | 184 | 40 | 17 % | 0.066 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `index-of-existence` | strict |  | 2578 | 790 | 97 | 16 % | 0.111 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `instance-replaced-by-return` | strict |  | 51 | 180 | 21 | 14 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `json-deep-clone` | strict |  | 214 | 863 | 48 | 9 % | 0.009 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `let-annotation-repeats-literal` | strict |  | 541 | 154 | 30 | 38 % | 0.022 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `let-annotation-repeats-literal` | strict |  | 541 | 154 | 30 | 38 % | 0.023 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `line-continuation-string` | strict |  | 164 | 94 | 4 | 82 % | 0.007 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `line-length` | strict |  | 19604 | 17190 | 88 | 58 % | 0.802 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `line-length` | strict |  | 17313 | 16931 | 88 | 65 % | 0.743 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `link-target-blank` | strict |  | 78 | 6 | 12 | 62 % | 0.003 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `lonely-if-in-else` | strict |  | 3647 | 382 | 97 | 56 % | 0.149 | 80 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `lonely-if-in-else` | strict |  | 3540 | 361 | 96 | 58 % | 0.152 | 80 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `loss-of-precision` | strict |  | 16 | 128 | 6 | 56 % | 0.001 | 0 % |  | 14 | 8 | 1 | 5 | 57 % | 36 % |  |
 | `map-then-flat` | strict |  | 174 | 47 | 26 | 31 % | 0.007 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `math-pow-call` | strict |  | 607 | 214 | 51 | 21 % | 0.025 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `method-without-this` | strict |  | 7457 | 7110 | 94 | 15 % | 0.305 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `min-max-ternary` | strict |  | 547 | 56 | 52 | 37 % | 0.022 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `missing-braces` | strict | all | 187233 | 38539 | 127 | 22 % | 7.664 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `namespace-declaration` | strict |  | 1003 | 2467 | 20 | 66 % | 0.041 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `needless-fragment` | strict |  | 503 | 433 | 30 | 29 % | 0.021 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `negated-if-with-else` | strict |  | 7143 | 2159 | 124 | 16 % | 0.292 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `nested-conditional-expression` | strict |  | 16358 | 4588 | 116 | 23 % | 0.670 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `new-on-lowercase-name` | strict |  | 514 | 1553 | 57 | 26 % | 0.021 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `no-var` | strict | all | 73705 | 92508 | 99 | 50 % | 3.017 | 100 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `node-builtin-without-protocol` | strict |  | 8120 | 16009 | 88 | 13 % | 0.332 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `object-assign-copy` | strict |  | 1140 | 644 | 71 | 10 % | 0.047 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `math-pow-call` | strict |  | 607 | 214 | 51 | 21 % | 0.026 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `method-without-this` | strict |  | 7347 | 7100 | 94 | 16 % | 0.315 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `min-max-ternary` | strict |  | 547 | 56 | 52 | 37 % | 0.023 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `missing-braces` | strict | all | 185879 | 37664 | 127 | 22 % | 7.974 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `namespace-declaration` | strict |  | 967 | 2455 | 20 | 68 % | 0.041 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `needless-fragment` | strict |  | 503 | 433 | 30 | 29 % | 0.022 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `negated-if-with-else` | strict |  | 6928 | 2159 | 123 | 16 % | 0.297 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `nested-conditional-expression` | strict |  | 16298 | 4587 | 116 | 23 % | 0.699 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `new-on-lowercase-name` | strict |  | 489 | 1553 | 57 | 27 % | 0.021 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `no-var` | strict | all | 71406 | 91776 | 97 | 52 % | 3.063 | 100 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `node-builtin-without-protocol` | strict |  | 8064 | 16009 | 88 | 13 % | 0.346 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `object-assign-copy` | strict |  | 1039 | 644 | 71 | 11 % | 0.045 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `object-constructor-call` | strict |  | 8 | 63 | 4 | 38 % | 0.000 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `object-shorthand` | strict |  | 13803 | 5058 | 115 | 27 % | 0.565 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `optional-also-undefined` | strict |  | 11093 | 650 | 72 | 21 % | 0.454 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `optional-chain-candidate` | strict |  | 9541 | 1879 | 125 | 9 % | 0.391 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `parameter-reassigned` | strict | all | 45675 | 7670 | 134 | 55 % | 1.870 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `parse-int-without-radix` | strict |  | 1115 | 402 | 77 | 15 % | 0.046 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `object-shorthand` | strict |  | 12970 | 4912 | 115 | 29 % | 0.556 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `optional-also-undefined` | strict |  | 11001 | 650 | 72 | 22 % | 0.472 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `optional-chain-candidate` | strict |  | 8593 | 1879 | 125 | 10 % | 0.369 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `parameter-reassigned` | strict | all | 45276 | 7646 | 132 | 55 % | 1.942 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `parse-int-without-radix` | strict |  | 1109 | 402 | 76 | 15 % | 0.048 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `pattern-space-run` | strict |  | 18 | 54 | 7 | 56 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `prefer-const` | strict |  | 12631 | 21493 | 90 | 29 % | 0.517 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `promise-all-single` | strict |  | 35 | 104 | 20 | 20 % | 0.001 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `promise-wrap-in-async` | strict |  | 601 | 194 | 36 | 31 % | 0.025 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `quoted-member-access` | strict |  | 18837 | 24610 | 88 | 38 % | 0.771 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `prefer-const` | strict |  | 8947 | 21396 | 88 | 36 % | 0.384 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `promise-all-single` | strict |  | 35 | 104 | 20 | 20 % | 0.002 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `promise-wrap-in-async` | strict |  | 601 | 194 | 36 | 31 % | 0.026 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `quoted-member-access` | strict |  | 11118 | 24390 | 87 | 17 % | 0.477 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `read-only-assign` | strict |  | 4 | 216 | 2 | 50 % | 0.000 | 0 % |  | 4 | 2 | 0 | 2 | 50 % | 18 % |  |
-| `reduce-without-initial` | strict |  | 199 | 45 | 46 | 25 % | 0.008 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `redundant-computed-key` | strict |  | 1108 | 1014 | 26 | 77 % | 0.045 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `redundant-escape` | strict |  | 402 | 2099 | 22 | 56 % | 0.016 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `redundant-return-await` | strict |  | 10006 | 2324 | 67 | 52 % | 0.410 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `require-in-module` | strict |  | 3947 | 5152 | 45 | 32 % | 0.162 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `return-count` | strict |  | 12183 | 1609 | 128 | 17 % | 0.499 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `return-of-fresh-variable` | strict |  | 3945 | 1007 | 95 | 15 % | 0.161 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `reversed-equality-operands` | strict | all | 72247 | 6600 | 41 | 97 % | 2.957 | 100 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `reduce-without-initial` | strict |  | 199 | 45 | 46 | 25 % | 0.009 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `redundant-computed-key` | strict |  | 1108 | 1014 | 26 | 77 % | 0.048 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `redundant-escape` | strict |  | 398 | 2099 | 22 | 56 % | 0.017 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `redundant-return-await` | strict |  | 9789 | 2324 | 66 | 53 % | 0.420 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `require-in-module` | strict |  | 3938 | 5152 | 44 | 32 % | 0.169 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `return-count` | strict |  | 12107 | 1571 | 128 | 17 % | 0.519 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `return-of-fresh-variable` | strict |  | 3936 | 996 | 95 | 15 % | 0.169 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `reversed-equality-operands` | strict | all | 72000 | 6500 | 39 | 97 % | 3.089 | 100 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
 | `self-comparison` | strict |  | 138 | 146 | 19 | 46 % | 0.006 | 92 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `self-import` | strict |  | 3 | 62 | 2 | 67 % | 0.000 | 0 % |  | 3 | 1 | 0 | 2 | 33 % | 8 % |  |
 | `setter-value-discarded` | strict |  | 3 | 55 | 1 | 100 % | 0.000 | 0 % |  | 3 | 0 | 0 | 3 | 0 % | 0 % |  |
-| `setter-without-getter` | strict |  | 293 | 1062 | 23 | 33 % | 0.012 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `shadowed-variable` | strict | all | 35214 | 44034 | 143 | 12 % | 1.441 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `sort-without-comparator` | strict |  | 2102 | 6831 | 91 | 11 % | 0.086 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `substr-call` | strict |  | 945 | 247 | 49 | 28 % | 0.039 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `switch-in-switch` | strict |  | 1523 | 159 | 47 | 66 % | 0.062 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `switch-without-default` | strict |  | 7725 | 2192 | 105 | 25 % | 0.316 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `template-in-string` | strict |  | 1850 | 1856 | 32 | 82 % | 0.076 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `template-in-template` | strict |  | 5559 | 1427 | 91 | 14 % | 0.228 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `this-alias` | strict |  | 2074 | 1748 | 79 | 30 % | 0.085 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `tiny-switch` | strict |  | 2167 | 1425 | 94 | 32 % | 0.089 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `todo-comment` | strict |  | 14598 | 5433 | 114 | 16 % | 0.598 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `setter-without-getter` | strict |  | 243 | 1059 | 22 | 40 % | 0.010 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `shadowed-variable` | strict | all | 33943 | 43964 | 142 | 13 % | 1.456 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `sort-without-comparator` | strict |  | 2102 | 6831 | 91 | 11 % | 0.090 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `substr-call` | strict |  | 916 | 247 | 48 | 29 % | 0.039 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `switch-in-switch` | strict |  | 1518 | 159 | 47 | 66 % | 0.065 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `switch-without-default` | strict |  | 7710 | 2181 | 105 | 25 % | 0.331 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `template-in-string` | strict |  | 1850 | 1856 | 32 | 82 % | 0.079 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `template-in-template` | strict |  | 5539 | 1427 | 90 | 14 % | 0.238 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `this-alias` | strict |  | 2055 | 1748 | 78 | 31 % | 0.088 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `tiny-switch` | strict |  | 2155 | 1425 | 92 | 32 % | 0.092 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `todo-comment` | strict |  | 14537 | 5421 | 114 | 16 % | 0.624 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `trim-left-right` | strict |  | 15 | 5 | 8 | 27 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `triple-slash-reference` | strict |  | 88 | 6976 | 13 | 55 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `triple-slash-reference` | strict |  | 84 | 6976 | 13 | 57 % | 0.004 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
 | `trivial-type-constraint` | strict |  | 26 | 56 | 11 | 19 % | 0.001 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `ts-ignore-comment` | strict |  | 2944 | 5880 | 65 | 23 % | 0.121 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `typeof-on-declared-name` | strict |  | 2133 | 349 | 86 | 23 % | 0.087 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unchecked-bang` | strict | all | 32783 | 89740 | 81 | 15 % | 1.342 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
-| `undefined-initializer` | strict |  | 1527 | 422 | 55 | 50 % | 0.063 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `unreachable-code` | strict |  | 58 | 500 | 10 | 48 % | 0.002 | 0 % |  | 9 | 5 | 1 | 3 | 56 % | 30 % |  |
-| `unsafe-finally` | strict |  | 16 | 133 | 11 | 19 % | 0.001 | 0 % |  | 16 | 4 | 0 | 12 | 25 % | 12 % |  |
+| `ts-ignore-comment` | strict |  | 2002 | 5759 | 64 | 17 % | 0.086 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `typeof-on-declared-name` | strict |  | 2129 | 349 | 85 | 23 % | 0.091 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unchecked-bang` | strict | all | 32660 | 89716 | 81 | 15 % | 1.401 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `undefined-initializer` | strict |  | 1456 | 422 | 53 | 52 % | 0.062 | 100 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `unexpected-multiline` | strict |  | 23 | 72 | 1 | 100 % | 0.001 | 0 % |  | 20 | 0 | 0 | 20 | 0 % | 0 % |  |
+| `unreachable-code` | strict |  | 58 | 492 | 10 | 48 % | 0.002 | 0 % |  | 9 | 5 | 1 | 3 | 56 % | 30 % |  |
+| `unsafe-finally` | strict |  | 15 | 133 | 10 | 20 % | 0.001 | 0 % |  | 15 | 4 | 0 | 11 | 27 % | 13 % |  |
 | `unsafe-optional-chaining` | strict |  | 23 | 609 | 12 | 22 % | 0.001 | 0 % |  | 12 | 4 | 5 | 3 | 33 % | 16 % |  |
-| `var-redeclared` | strict |  | 1007 | 3044 | 29 | 38 % | 0.041 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
-| `variable-naming` | strict | all | 26462 | 15487 | 101 | 46 % | 1.083 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
+| `var-redeclared` | strict |  | 537 | 3044 | 27 | 54 % | 0.023 | 0 % |  | 0 | 0 | 0 | 0 |  |  |  |
+| `variable-naming` | strict | all | 26192 | 15230 | 99 | 46 % | 1.124 | 0 % |  | 0 | 0 | 0 | 0 |  |  | too many findings for a tier |
 | `wrong-loop-direction` | strict |  | 1 | 0 | 1 | 100 % | 0.000 | 0 % |  | 1 | 0 | 0 | 1 | 0 % | 0 % |  |

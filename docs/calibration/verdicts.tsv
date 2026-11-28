@@ -19,7 +19,9 @@ tx0/c:check-after-dereference	true	c/SDL	src/process/windows/SDL_windowsprocess.
 tx0/c:check-after-dereference	true	c/git	hook.c	815	bb4cfdbfef4e52f1339b970872fa7551cb217ac0effa4610f0dd0c3e2d28fa27	
 tx0/c:check-after-dereference	true	c/kitty	kitty/child-monitor.c	382	66a8e061cf0f23d7c598a93b66a3bf267b0c2ffa9ca7f009bccfddbefe0ca769	
 tx0/c:check-after-dereference	true	c/linux	drivers/gpu/drm/amd/display/dc/dio/virtual/virtual_stream_encoder.c	194	4b8a1ab3c2771d0e12172ceab294158194f4adc1f20323ee895eafd2582af8bc	
+tx0/c:check-after-dereference	true	c/linux	drivers/gpu/drm/msm/adreno/a2xx_gpu.c	519	ea3820fb87d5ef3694033472f654a5f08075dde9d4b794af00a74d7cdd286ad5	
 tx0/c:check-after-dereference	true	c/linux	drivers/gpu/drm/msm/adreno/a3xx_gpu.c	572	7417bea52d9e336c737ae7da40956a9850e77f4d82cfd4ad1ff6437bfc48c8e9	
+tx0/c:check-after-dereference	true	c/linux	drivers/gpu/drm/msm/adreno/a4xx_gpu.c	640	a09840a7be7cb88970e759da0f94bfc17430720f298f82aefa7d1030be15dbc9	
 tx0/c:check-after-dereference	true	c/linux	drivers/net/wireless/morsemicro/mm81x/sdio.c	581	ea2379a7da659d21f0e7b95bf2780940013f39c9b8e520ee1d54996e203f0d33	
 tx0/c:check-after-dereference	true	c/linux	kernel/bpf/states.c	104	7bc96a5b0b3e85110bd91e9c1136cc091ed3ce66b0d205dba78b628a6379b691	
 tx0/c:check-after-dereference	true	c/src	sbin/badsect/badsect.c	117	f0f53693e3a53c569252c7993f74d316a79145f3940cc3927175f96c4324d484	
@@ -58,14 +60,18 @@ tx0/c:format-arguments	true	c/src	gnu/lib/libreadline/examples/excallback.c	139	
 tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isodump.c	286	a99d906b733a988eb150713f0c425de363c693b55f472fa124c146e75436c052	extra goof++ argument used only to count errors, on purpose
 tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isodump.c	314	96d8f0ed1c68ba0b2d8cf2d706c2541e461cd9428ae95c64576fe5706ffdaaa4	extra goof++ argument used only to count errors, on purpose
 tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	193	c72ff3c3e063b83a415053eff712f26f01c615980ff465d92c5a55a27ee34420	extra goof++ argument used only to count errors, on purpose
+tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	200	76002f5da087523d219331bbede1f502fd15aa74fd3ac760da04ff8031cc18a9	extra goof++ argument used only to count errors, on purpose
+tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	258	6cda2b5e68c6163e47cafc3ed0c34267af1a703b2045f4e41aa056bcbd5745e1	extra goof++ argument used only to count errors, on purpose
 tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	295	dc13caf6a6bfa6a6464f9f88b08504aab999766b0dd277c90af9d354194ba37d	extra goof++ argument used only to count errors, on purpose
 tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	353	f59cf98d16ec10b84fc9c61e22ae9aeb05741a58593c2dc064cec60c436a79ca	extra goof++ argument used only to count errors, on purpose
 tx0/c:format-arguments	true	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	363	94ad4fa23596e46a46092109c53a0b33ea8cf3dfa3a3fcdd8bb63051cad095dc	
 tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	368	8c6106febd86f64f47dfe0f10dcd791c97d7a2462ce2411165606dbe146e850f	extra goof++ argument used only to count errors, on purpose
 tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	377	1e548c9fb6144592c6a3fc71232a9709938dcac6fd6b9a69078574f9c1cb8471	extra goof++ argument used only to count errors, on purpose
 tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	382	4c440599503249f0d6e3585fb936407f8c69001d7d557b131991124f2482d29e	extra goof++ argument used only to count errors, on purpose
+tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	389	80e4d4ca4c885a9898e637664ae9296c69015d613cebdddd3407196b30c03011	extra goof++ argument used only to count errors, on purpose
 tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	405	fedecec68b4cfc7942f72981af6e14bbd3a15d67e5fb4e5236827afdc1dadfe6	extra goof++ argument used only to count errors, on purpose
 tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	419	eeac48ba9b3eedb028785988238cd9ce4906bc3c6f682b9a5ac15334d364b132	extra goof++ argument used only to count errors, on purpose
+tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	424	3c54b58f1081cb50c2bca059e7a92cc681b7e980fa3fa47f2124470e1d693829	extra goof++ argument used only to count errors, on purpose
 tx0/c:format-arguments	true	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	430	b173e45ac441e6f6e6d362aefa13863ce7870182b2a07f215abd98517d1d2a51	
 tx0/c:format-arguments	intended	c/src	gnu/usr.sbin/mkhybrid/src/diag/isovfy.c	437	b4ee38e5c859e1d4eb9b43ae3195bfaf8d1a842133f49d92b8042636b608b87d	extra goof++ argument used only to count errors, on purpose
 tx0/c:format-arguments	true	c/src	sys/dev/ic/hme.c	1082	c71e58468590b5a3f0f06e4c4d954ec0936c996db2160492136b25758c952800	
@@ -138,13 +144,18 @@ tx0/c:nested-loop-same-counter	true	c/FFmpeg	libavcodec/hevc/hevcdec.c	1446	b9b5
 tx0/c:nested-loop-same-counter	true	c/FFmpeg	libavcodec/hevc/hevcdec.c	1476	da40775c3cccd3caabee4077c7b62c407cba0907ed6b99ced911366b5e1aef4e	inner loop reuses the counter of the outer loop
 tx0/c:nested-loop-same-counter	intended	c/FFmpeg	libavcodec/jpeg2000dec.c	280	78f5c19b5f41dd9689fb348716fe36684bbd1ee9af419cf20f9b6accba89b656	resets all entries and leaves both loops on purpose
 tx0/c:nested-loop-same-counter	true	c/linux	drivers/gpu/drm/panel/panel-himax-hx8279.c	593	21cb9a14b98bb134114c15385a10f3bb5e92f11eef8e544c06496e7748c9fe4f	inner loop reuses the counter of the outer loop
+tx0/c:nested-loop-same-counter	true	c/linux	drivers/gpu/drm/panel/panel-himax-hx8279.c	602	3af81f7452fd604c9ef6049d186a703f93a09930dc839be7c6c09785f609e886	inner loop reuses the counter of the outer loop
 tx0/c:nested-loop-same-counter	true	c/linux	drivers/gpu/drm/panel/panel-himax-hx8279.c	611	9e49cd095485b367d226e89e2d50b8db04fe872f7bba4a3542bc1a9ff57c01da	inner loop reuses the counter of the outer loop
+tx0/c:nested-loop-same-counter	true	c/linux	drivers/net/ethernet/cavium/liquidio/lio_ethtool.c	2715	91feaf48bc409e4eef82333bc572d7084e96e33730b0bd0aba774d7f93503144	loops nested by a misplaced brace
 tx0/c:nested-loop-same-counter	true	c/linux	drivers/net/ethernet/cavium/liquidio/lio_ethtool.c	2733	d6c9f7c10f98fbcea5b99034940a784a32a38f5e28158331c55305d6f9bc8b85	loops nested by a misplaced brace; the outer loop runs once
 tx0/c:nested-loop-same-counter	true	c/linux	drivers/net/ethernet/cavium/liquidio/lio_ethtool.c	2742	f1a528cbe45cf558d420d17b896d539d8d12ab6402d189b84e97faf31bfe578a	loops nested by a misplaced brace; the outer loop runs once
+tx0/c:nested-loop-same-counter	true	c/linux	drivers/net/ethernet/cavium/liquidio/lio_ethtool.c	2751	8c60a3acccbd5943f90b9ac036b909e98eb2717718b6a1178d287df030dd2c70	loops nested by a misplaced brace
 tx0/c:nested-loop-same-counter	false	c/linux	drivers/net/wireless/realtek/rtl8xxxu/8188f.c	1261	2f5d75f4c273be7d9fcdf91817314c20eedf11c4492283b3bd2c8c4c42d7b6ee	the reset happens on the last pass, which ends the loop anyway
+tx0/c:nested-loop-same-counter	false	c/linux	drivers/net/wireless/realtek/rtl8xxxu/8710b.c	1447	6874db4e8dbbacfca2c2f8e5aaf1304b5ccf6c4639b053905e46bdfb69425ac7	the reset happens on the last pass, which ends the loop anyway
 tx0/c:nested-loop-same-counter	false	c/linux	drivers/net/wireless/realtek/rtl8xxxu/8723b.c	1140	0aa640ca62193269720092f8a7e09d6d244eb158d52bafd8f45b747e194d17e5	the reset happens on the last pass, which ends the loop anyway
 tx0/c:nested-loop-same-counter	false	c/linux	drivers/net/wireless/realtek/rtl8xxxu/core.c	3441	54fc7839d259b7f7f25b8a42ab042e7631d6638cb3825091b301f05cf1142462	the reset happens on the last pass, which ends the loop anyway
 tx0/c:nested-loop-same-counter	false	c/linux	drivers/net/wireless/realtek/rtlwifi/rtl8192de/phy.c	1747	91d056d9d53459057073534a85a8603b784b641f29581ac781e190a1ebc9258e	the reset happens on the last pass, which ends the loop anyway
+tx0/c:nested-loop-same-counter	false	c/linux	drivers/net/wireless/realtek/rtlwifi/rtl8192du/phy.c	2095	5d8a942f4dc365bc468580f86be26a70d2fd7beb58bd99590b8f7e4634c16a35	the reset happens on the last pass, which ends the loop anyway
 tx0/c:nested-loop-same-counter	false	c/linux	drivers/net/wireless/realtek/rtlwifi/rtl8723be/phy.c	2328	f98a6f928551b86b4660236f5bb54a16949910fc82c3f148f8471ef213a5fb49	the reset happens on the last pass, which ends the loop anyway
 tx0/c:nested-loop-same-counter	true	c/openssl	ssl/quic/quic_txp.c	2215	e965abffbcd2c5589f17190898b2a4271d8936cc7d345d8acca0404fac366151	inner loop reuses the counter of the outer loop
 tx0/c:nested-loop-same-counter	true	c/src	sys/dev/fdt/scmi.c	685	0c1aaa6108b3783f06644ca1d78b1ddb34de81b7f43603b20bd1bcf97c81e58f	inner loop reuses the counter of the outer loop
@@ -222,17 +233,22 @@ tx0/c:uninitialized-read	intended	c/neovim	src/coverity-model.c	31	cceb341bb8107
 tx0/c:uninitialized-read	intended	c/neovim	src/coverity-model.c	49	360bc4ed64bb2296d6b47d772f83517ce637a0910ed098d4eeaddd7045dc09e0	static analysis model file, uninitialized on purpose
 tx0/c:uninitialized-read	false	c/php-src	ext/standard/crypt_sha256.c	584	28090faf5f9931647a8aece2ae5075948af28e5e9cff5508c9e3a0d0febcb026	thread-local static, zero-initialized
 tx0/c:uninitialized-read	false	c/php-src	ext/standard/crypt_sha512.c	636	af1b2904e8f8a045aa7706637b36d5d109cbcdbe28b6cb6dc24d3c68a0abd911	thread-local static, zero-initialized
+tx0/c:uninitialized-read	intended	c/qemu	scripts/coverity-scan/model.c	64	5c6436917029c313f441f32f4ab95b5d8efb5c8d6dc7e3e0ec94b5161d9781c6	static analysis model file, uninitialized on purpose
 tx0/c:uninitialized-read	intended	c/qemu	scripts/coverity-scan/model.c	164	35c6e98d5f0154b43c04e1eb17bf118bee5a716f6ad0b811b68cc4f82fada822	static analysis model file, uninitialized on purpose
+tx0/c:uninitialized-read	intended	c/qemu	scripts/coverity-scan/model.c	174	d9032ebff605ef0970be0002c8bb653b3ac0a7d117b894238ba8271c6599176f	static analysis model file, uninitialized on purpose
 tx0/c:uninitialized-read	intended	c/qemu	scripts/coverity-scan/model.c	231	696912a640e8f9463531ec7fd3dd236234bf4c39774806becd39f961f4969eb4	static analysis model file, uninitialized on purpose
 tx0/c:uninitialized-read	intended	c/qemu	scripts/coverity-scan/model.c	241	d79f05eb540587f64ab6d180d81c38d86fbd48c2887311e467d7bde6e4b41947	static analysis model file, uninitialized on purpose
 tx0/c:uninitialized-read	intended	c/qemu	scripts/coverity-scan/model.c	251	3883345ce325f2b257053d3db6713ee795f1dbf0672f175affc497e2dfebb62b	static analysis model file, uninitialized on purpose
 tx0/c:uninitialized-read	true	c/src	games/mille/end.c	93	4be91fdfe33a5e886837f8b29cc8c42e23e3323b61fc9c3fc494f188dcef032c	
 tx0/c:uninitialized-read	intended	c/src	gnu/llvm/clang/docs/analyzer/checkers/callandmessage_example.c	16	6acddd0f625021ee5ee505e454aafaecf5a3043f5bfef58247c01951e881e69f	documentation example of the warning
+tx0/c:uninitialized-read	intended	c/wireshark	tools/coverity/model.c	50	112f6f2bb14002728471b0efbfef20ff38d8ea80127aaabb22f3aaf2e9219670	static analysis model file, uninitialized on purpose
 tx0/c:uninitialized-read	intended	c/wireshark	tools/coverity/model.c	62	7123c9448f350965c7a5adbd76ea360096c664d3a41e3ed80d5059ca12cc5719	static analysis model file, uninitialized on purpose
 tx0/c:uninitialized-read	intended	c/wireshark	tools/coverity/model.c	70	e633bdca43ce93c32fc4799ac223c8828b44bd3e0205d30a8ee8da5b20ded7c2	static analysis model file, uninitialized on purpose
 tx0/c:uninitialized-read	intended	c/wireshark	tools/coverity/model.c	78	e737ef8aab859e84bd17fcf04c096861176f61bc4cf16c358748fa352a957edb	static analysis model file, uninitialized on purpose
 tx0/c:uninitialized-read	intended	c/wireshark	tools/coverity/model.c	96	c2718373c61e157c3351900074a1f62aeea533f6b92747d444dda72ce02a13ac	static analysis model file, uninitialized on purpose
 tx0/c:uninitialized-read	intended	c/wireshark	tools/coverity/model.c	110	cbfd22ab629568f46fc2ac335e2e74c0a2299f7bf44e449ffcd1016aa74a08f8	static analysis model file, uninitialized on purpose
+tx0/c:uninitialized-read	intended	c/wireshark	tools/coverity/model.c	140	007e792169d285924f2c7d0e77a9e98ed0718134b2ce54aa81ca3be07c6a2164	static analysis model file, uninitialized on purpose
+tx0/c:uninitialized-read	intended	c/wireshark	tools/coverity/model.c	146	b1e12e053817ce7378e18d8153cfec8be1727b72eda2ec6132aaac82074e3fdf	static analysis model file, uninitialized on purpose
 tx0/c:uninitialized-read	true	c/zephyr	drivers/mipi_dbi/mipi_dbi_sf32lb.c	379	73b3ad6cff8e6e89ffd891580dcee185a05476d7286d154ca41d1e86956dc67e	addr is never assigned
 tx0/c:uninitialized-read	true	c/zephyr	drivers/mipi_dbi/mipi_dbi_sf32lb.c	430	7f2b73d09c96c637e7000a8242b28300b5e6a2137489d18f9f3c56c479ca976d	addr is never assigned
 tx0/c:unsequenced-modification	true	c/linux	drivers/video/fbdev/amifb.c	1879	b9489356ddb1542e5d6c3b52c1cf6d35720fb8fed87bc7ffdc44b32303588c15	lspr read and incremented without a sequence point
@@ -327,6 +343,7 @@ tx0/go:dead-store	false	go/tools	go/analysis/passes/bools/bools.go	45	a5decbc22b
 tx0/go:defer-before-error-check	true	js/photoprism	pkg/txt/gen_countries.go	22	d04770a19c73014e92867d5a02ca5a97d147f799db2276247e3b2f47c565c3f2	nil file Close deferred before check; harmless but the pattern is real
 tx0/go:discarded-query-edit	true	go/telegraf	plugins/common/jolokia2/client.go	312	296507f686b7c076f1a7596dff04bba7d21520495e6847799af145610bff17f0	Query().Add on copy; ignoreErrors never sent
 tx0/go:discarded-query-edit	true	go/vault	helper/testhelpers/mssql/mssqlhelper.go	153	88f50ccc7ea5215fb5b4ea3f5e9cf0cb305c1cdf8a02eea51954bb009fe586b1	Add on a copy of the query, timeout never set
+tx0/go:discarded-result	true	c/kitty	kittens/choose_fonts/index_feature.go	56	b203c5c35964df3f11557fd7d27abe81bb75416ebf11f3372ed3c29acc7d1bf0	
 tx0/go:discarded-result	true	go/kubernetes	pkg/controller/volume/selinuxwarning/selinux_warning_controller.go	472	c2e9a7171d3e177bd55f0062247866f673485d122df71874bb78f82e3d494edf	errors.Is result discarded; leftover no-op line
 tx0/go:discarded-result	true	go/vault	command/base/base_flags.go	419	5133800d66ec95418ecf741469165cd9392f556d83253077c56d9108732d754c	FormatUint result dropped, def stays empty
 tx0/go:empty-critical-section	intended	go/go	src/database/sql/sql.go	2353	1374fad083c1e80935b112d949348ba9df2510964c180c01e1cf652cc7d652e3	lock barrier to wait for active queries, commented
@@ -484,6 +501,7 @@ tx0/go:ignored-error	intended	go/telegraf	cmd/telegraf/main.go	450	0588af9f35f3c
 tx0/go:ignored-error	true	go/terraform	internal/command/login.go	287	7c34250b713a4452c52c9ef1307d310c906fc61e1dbb4947242fdc288f7624a9	motd decode error silently dropped
 tx0/go:ignored-error	true	go/tools	cmd/goyacc/yacc.go	3224	54e4879e5b44bea98450aaa1d5f778abed78f08e9384eb497a4cbdba6f34b41a	output WriteFile error dropped
 tx0/go:ignored-error	intended	go/tools	go/analysis/analysistest/analysistest.go	57	41c71d1ab3c450a11b7f093e0a0da10622e14827d01d6e7181deacfbfa0639ff	comment says ignore error; WriteFile reports failure
+tx0/go:impossible-sign-check	true	c/kitty	kittens/transfer/send.go	965	eac2c419da69662d728826beb7eacbff032344e1acf9c1723f08b12db785e99c	
 tx0/go:impossible-sign-check	true	go/go	src/runtime/symtab.go	1268	74f6d756451febd53c055f54bfb1d2e50b417db4295d9a5f76d8e62b8583fbc8	uint8 compared < 0, dead half of condition
 tx0/go:insecure-cipher-suite	true	go/syncthing	cmd/infra/strelaypoolsrv/main.go	218	2920ce58ad2a92281e5f21eed111bba21509015bfdc66fc6e38666889aa6f217	3DES offered in relay pool server TLS config
 tx0/go:insecure-cipher-suite	true	go/syncthing	cmd/infra/strelaypoolsrv/main.go	219	998cf991fca4156f27f01a011821032552d51fcb48699147da449f320f0c2f05	3DES offered in relay pool server TLS config
@@ -765,11 +783,15 @@ tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsb
 tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/AgentBulkActionEntity.java	35	0ff5d0c1d144757b0663d05812fa8f9655cb32810c0f9966ded59a597d4721e5	
 tx0/java:final-proxied-class	intended	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/AiModelEntity.java	102	e5f47539cd1589aa55a7d312e77abcf99a89bacec2475a4fae7e24699b1f65ed	final hashCode written for proxies, needs no interception
 tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/AlarmEntity.java	18	5930c44d0dac0a8192b8ef81e700d41d884905848afc0d02f688771399cc2eb2	
+tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/AssetEntity.java	17	7a2fb80ea4d812dfd0026d222fc998dcd349962af6a5b060444c0da1313ca2d9	
 tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/AssetProfileEntity.java	24	d01ed1929cb5d6799ab417e97bae16d59c139633137b7c13082ff1a03162bf0d	
+tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/BlobEntityEntity.java	37	3ee1aa585ae531f94d8588b39ec290e52e87d4dda6830c73c89da504971aed40	
 tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/CustomMenuInfoEntity.java	18	146053c5de38339844a22955b074e3e8d9b7a39c4cd7646dca2fd1e11307afd4	
 tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/CustomerEntity.java	17	4c85cc380b5ef1cf77eb266ebdf0049692aab117216c5d76a091352e95c0ed39	
 tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/DashboardEntity.java	23	1e3e24908635754292101b976144de9789ebe18e30c320e2c9ad2732ea9e1a47	
+tx0/java:final-proxied-class	intended	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/IotHubInstalledItemEntity.java	94	ed7c0b33aba75c52d12c2bd7c7c08724284bf0ed3aac5c7922c73f495477b9a2	final equals written for proxies
 tx0/java:final-proxied-class	intended	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/IotHubInstalledItemEntity.java	105	ca33e01564b09b1d2d298b7c9ba5574b1de60107bb541341e70b335d3ed1e591	final hashCode written for proxies, needs no interception
+tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/MobileAppBundlePolicyInfoEntity.java	20	3a019662ae7a889a50397ead51c6468e08958a119cc7157cd8205bd54ee6835e	
 tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/RelationEntity.java	35	e8aa4a601e7f9e77d13a1c5ec54425a3f853033b48acebacad5b9367d32f917d	
 tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/ScheduledReportInfoEntity.java	27	7b1681e002ce5b1b3ea834e22458d8d936718b0f3d403fa32654ed39373e16cd	
 tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/SchedulerEventEntity.java	22	c601b8353aa50ed1b608058b05c96b83608b00c9c695b2bec70dc22daeae259b	
@@ -778,6 +800,7 @@ tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsb
 tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/UserEntity.java	17	c2634694c082a04dde164b56a37048d3ffd030afe2474eae6fc5dd06e2369ffd	
 tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/WidgetsBundleEntity.java	23	d3c50fdf494a14f2886c1b712997ea4e06c2a8a61720d1700d256bbf9fc4db01	
 tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sql/WidgetsBundleWidgetEntity.java	25	8ef7174246e775d0364e41ea7ce74c4493dadc3ca537d9b5b04e6a8de9291d4c	
+tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sqlts/latest/TsKvLatestEntity.java	65	20b38e5e353647e1f54ea160e1b1cffd1dd98dde75d3eb35bf2b9e8512b2dc43	
 tx0/java:final-proxied-class	true	java/thingsboard	dao/src/main/java/org/thingsboard/server/dao/model/sqlts/ts/TsKvEntity.java	17	2ff6e2a8ff729531167afd3fe50d637301bbadc4bbd25b0360b7b957f4aa88ec	
 tx0/java:finalize-overload	intended	java/gson	gson/src/main/java/com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java	564	cb79e3914fc70ef4c9a3f927ee685a2e89c3cffc8a2b981a0eef40df203102a0	a helper named finalize on purpose, not an override attempt
 tx0/java:finalize-overload	intended	java/gson	gson/src/main/java/com/google/gson/internal/bind/ReflectiveTypeAdapterFactory.java	587	c6386de5f890dc264b771b7d96eb92b86d0eb1faf6d22be0c5f8cc5b10b5898d	a helper named finalize on purpose, not an override attempt
@@ -794,14 +817,18 @@ tx0/java:finally-jump	true	java/dubbo	dubbo-common/src/main/java/org/apache/dubb
 tx0/java:finally-jump	intended	java/ghidra	Ghidra/Features/Base/src/main/java/ghidra/app/plugin/core/osgi/BundleStatusComponentProvider.java	553	39629c0c4306abe2d9dc682601f7186908c5c18869c93dc97d4e611ffc3bc02c	comment: tool is being closed
 tx0/java:finally-jump	true	java/ghidra	Ghidra/Framework/SoftwareModeling/src/main/java/ghidra/program/disassemble/Disassembler.java	845	8ec0f31caf831bffecfb960cff04aedb7856e62da954160d096fcaf1d2c627a7	
 tx0/java:finally-jump	true	java/hadoop	hadoop-common-project/hadoop-common/src/main/java/org/apache/hadoop/fs/sftp/SFTPFileSystem.java	670	b6de8c025a9ef6392aacb448d8a8eb35f392d6bb29d2dfc80a3f249ed21a6c6f	
+tx0/java:finally-jump	true	java/hadoop	hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/tools/DFSAdmin.java	2260	7f50b97eaac8084c16b560c84423623634bf91f9adeca039fbfac74086219d41	
 tx0/java:finally-jump	intended	java/hadoop	hadoop-tools/hadoop-gridmix/src/main/java/org/apache/hadoop/mapred/gridmix/Gridmix.java	460	b9692db78a0b39b25f5465524b19b75295b853ea984df5b6585e5b72ba6e8940	startup failure reported on purpose
+tx0/java:finally-jump	intended	java/hadoop	hadoop-tools/hadoop-gridmix/src/main/java/org/apache/hadoop/mapred/gridmix/Gridmix.java	659	2740a8236c2ff60244bb5b48a8fc95e7501e92777b472907e8c02e34f45d564a	shutdown path returns on purpose
 tx0/java:finally-jump	true	java/hadoop	hadoop-tools/hadoop-gridmix/src/main/java/org/apache/hadoop/mapred/gridmix/Gridmix.java	663	1f4b9db7b2f7e1e9a9cbc67f95ef6903d5ca0188845794f2f788a744eee04b1d	
 tx0/java:finally-jump	true	java/hadoop	hadoop-yarn-project/hadoop-yarn/hadoop-yarn-applications/hadoop-yarn-applications-distributedshell/src/main/java/org/apache/hadoop/yarn/applications/distributedshell/Client.java	1141	04fa600789190d8d3d5d000c9b3f8e213394814f8d12f4bfa11292637a5994b6	
 tx0/java:finally-jump	intended	java/jdk	src/java.base/share/classes/sun/nio/ch/SocketChannelImpl.java	438	d62654c94bdbcbba4a3bc218bf4fffdcb7f03bd5759b23cf40a3c31cfbfdf8ee	JDK returns EOF from finally on purpose
 tx0/java:finally-jump	intended	java/jdk	src/java.base/share/classes/sun/nio/ch/SocketChannelImpl.java	481	4ec899a04ee46d93a0939154ac95b31b301adbc6b99a99ab6059f033adfcf5d6	JDK returns EOF from finally on purpose
 tx0/java:finally-jump	intended	java/jdk	src/java.base/share/classes/sun/nio/ch/SocketChannelImpl.java	1436	5ea700a8c6123a1ebdd60cf5e425db7aa5ea8a1cd81dd9edcf7736eed907ef2c	JDK returns EOF from finally on purpose
+tx0/java:finally-jump	intended	java/jdk	src/java.base/windows/classes/sun/nio/fs/WindowsFileSystemProvider.java	476	640690d862f6829aac6b064abb0ed618bf6663bd34b25d843404d77ac994de3d	JDK returns from finally on purpose
 tx0/java:finally-jump	true	java/jdk	src/java.desktop/unix/classes/sun/awt/X11/XWindowPeer.java	2240	24b7e6dfae60deb0f52a93fce8e4b4e1c9cfdb12041b2b9fba5a193914406422	
 tx0/java:finally-jump	true	java/jdk	src/java.desktop/unix/classes/sun/awt/X11/XWindowPeer.java	2280	c807ea2ddcd9ca4f8c9468d7675e2d7480976ae87d0232a4b33b3abf163cac80	
+tx0/java:finally-jump	true	java/jdk	src/java.desktop/unix/classes/sun/awt/X11/XWindowPeer.java	2294	ed3750ee8b24412755ea6ba8dd2fa99d6fbcfe4a0d353c214cf7c4edba1a9681	
 tx0/java:finally-jump	intended	java/netty	common/src/main/java/io/netty/util/concurrent/NonStickyEventExecutorGroup.java	259	65e00d57b645fb5c8fd367f2b24ffd4aeb6d361ded4e3fbd0c96bfba5a6e825b	deliberate early exit in the scheduling loop
 tx0/java:finally-jump	intended	java/netty	common/src/main/java/io/netty/util/concurrent/NonStickyEventExecutorGroup.java	289	2c85f2eb41b3de7e94b520e13fbb9934f68dde62dc1059d114edb573bc42a1a2	deliberate early exit in the scheduling loop
 tx0/java:finally-jump	true	java/redisson	redisson-tomcat/redisson-tomcat-11/src/main/java/org/redisson/tomcat/UpdateValve.java	65	47ccd3ca0fbf8ba1a445c353ac345ac1bdb31b4fa8786c6ce20e48447fa18014	
@@ -828,14 +855,18 @@ tx0/java:ignored-read-count	true	java/NewPipe	app/src/main/java/org/schabi/newpi
 tx0/java:ignored-read-count	true	java/dbeaver	plugins/org.jkiss.dbeaver.model/src/org/jkiss/dbeaver/model/impl/app/DefaultValueEncryptor.java	105	9a5f6cfbdb6cf7e9a05db7530d8438cffa007efec94cedbf45b295151d219e3d	
 tx0/java:ignored-read-count	intended	java/dubbo	dubbo-common/src/main/java/org/apache/dubbo/common/io/StreamUtils.java	256	c9fe6f9e95b7bac1470751fbd2874058996b02abfed3ee333591ee76666cb487	ByteArrayInputStream reads everything available
 tx0/java:ignored-read-count	intended	java/dubbo	dubbo-common/src/main/java/org/apache/dubbo/common/io/StreamUtils.java	276	4e19890e6951b6a9ae0896757cda58abd776c2ffeeabc202999353ec279f2e13	ByteArrayInputStream reads everything available
+tx0/java:ignored-read-count	true	java/dubbo	dubbo-remoting/dubbo-remoting-websocket/src/main/java/org/apache/dubbo/remoting/websocket/FinalFragmentStreamingDecoder.java	121	bb4e223ea8ecbacdb8abfefe1af6fbc3f3802eb919cfe543df4d24f419b7198c	
 tx0/java:ignored-read-count	true	java/ghidra	GPL/DMG/src/dmg/java/mobiledevices/dmg/reader/DmgFileReader.java	240	8b40d8cb85fe34a9adf574a36484f7c69f240540c763e5339ffdc33e68147cde	
 tx0/java:ignored-read-count	true	java/ghidra	Ghidra/Features/ByteViewer/src/main/java/ghidra/app/plugin/core/byteviewer/FileByteBlockSet.java	39	0deba16347580fc98cb1569ed489ffde28bdc5f51070f4858e88df4629a568dc	
+tx0/java:ignored-read-count	true	java/ghidra	Ghidra/Features/FileFormats/src/main/java/ghidra/file/formats/cart/CartV1StreamDecompressor.java	56	040c458f74d5a666b85e07a4da7da79c4c2870fa4618e1bf119609d3a4be9e72	
 tx0/java:ignored-read-count	true	java/ghidra	Ghidra/Features/FileFormats/src/main/java/ghidra/file/formats/ios/prelink/MachoPrelinkFileSystem.java	453	8ad62e71d289d5450ff83ce443a89d5debe1b3f627e221f9cf818da1e57ab8af	
 tx0/java:ignored-read-count	true	java/hadoop	hadoop-cloud-storage-project/hadoop-tos/src/main/java/org/apache/hadoop/fs/tosfs/object/FileStore.java	163	dc136f2ca4fdf7e29380d77ddc2cb7fa89194a9501c789cc9d9f83b7e10bb498	
+tx0/java:ignored-read-count	true	java/hadoop	hadoop-tools/hadoop-streaming/src/main/java/org/apache/hadoop/streaming/StreamUtil.java	149	411bb11189dc0a2d779da7e71b51c8621d39c40c931225cef2fd9b9cf90fd182	
 tx0/java:ignored-read-count	true	java/hadoop	hadoop-yarn-project/hadoop-yarn/hadoop-yarn-server/hadoop-yarn-server-applicationhistoryservice/src/main/java/org/apache/hadoop/yarn/server/applicationhistoryservice/FileSystemApplicationHistoryStore.java	708	d02b9e48ce9631569c6f3cf9408fe3df83f2b64e3a3a4dc0557b5fae34e2ff9d	
 tx0/java:ignored-read-count	true	java/hadoop	hadoop-yarn-project/hadoop-yarn/hadoop-yarn-server/hadoop-yarn-server-nodemanager/src/main/java/org/apache/hadoop/yarn/server/nodemanager/webapp/ContainerShellWebSocket.java	88	0246940b541546cc0c52e90c53b9de27e85faaecf4151cf309e889c824ef137e	
 tx0/java:ignored-read-count	true	java/jdk	src/java.desktop/share/classes/com/sun/imageio/plugins/jpeg/JFIFMarkerSegment.java	904	420c28d6bc891395b3d7f9fbd43a8b97422aa2f126fc0f331e134fe359ecca81	
 tx0/java:ignored-read-count	true	java/jdk	src/java.desktop/share/classes/sun/awt/FontConfiguration.java	347	734ede0455b9eb7ef22a6d89b59ccb509eff62f7bc3a7f51a832c6368fd44f82	
+tx0/java:ignored-read-count	true	java/jdk	src/java.desktop/share/classes/sun/awt/FontConfiguration.java	1644	513a59a6c48a3be48b4032e973e231ea4ae2c2f94730c2106eda238029e6e314	
 tx0/java:ignored-read-count	intended	java/jsoup	src/main/java/org/jsoup/helper/DataUtil.java	410	381c48019dc307ca0dfeab7101ca835b7e18c00e8e513ec62c1717e729f1f340	noinspection ResultOfMethodCallIgnored
 tx0/java:ignored-read-count	true	java/jsoup	src/main/java/org/jsoup/helper/DataUtil.java	421	74811f653c71d5b87434a1c30b90c81dcb06032a7550ebcfdc6756fc78dd48bf	
 tx0/java:ignored-read-count	true	java/rocketmq	common/src/main/java/org/apache/rocketmq/common/MixAll.java	290	1a3d4187a72fa051f01299144c9476b8dbdab2aa2d3a0ce4aa6429ee8eb5162d	
@@ -853,14 +884,19 @@ tx0/java:index-removal-skips-element	true	java/openapi-generator	modules/openapi
 tx0/java:index-removal-skips-element	intended	java/redisson	redisson/src/main/java/org/redisson/client/protocol/decoder/ScoredSortedSetScanReplayDecoder.java	41	8c819f05004b4f2e3c24c170e788ddb8524282ce7f7641952bded0727cf38dbc	removes every second element on purpose
 tx0/java:invalid-regex	true	java/ghidra	Ghidra/Framework/Help/src/main/java/help/screenshot/HelpMissingScreenShotReportGenerator.java	568	bff549bed16011ec3ca318872c1377e5c582a19ebae5311e07475ffd3b3ca604	"\\" is not a valid regex, replaceAll throws
 tx0/java:invisible-annotation-lookup	false	java/ghidra	GhidraBuild/BuildFiles/Doclets/src/main/java/ghidra/doclets/typestubs/PythonTypeStubType.java	603	86bfe013553d7c8bcb346e8119553333486eaa9d90d5a1ee4e25e591469219ea	annotation processing API sees source-retained annotations
+tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/conditional/ClampMaxBooleanEvaluator.java	108	38e7834378a7fc09fa180bc1a3130d8381d1021c50d7af536dddcba55c0d7917	generated code
+tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/date/DateFormatMillisConstantEvaluator.java	91	d899f44cb9f0fb8a5e6a759831a299cc71b5e782b5f438e222d822c241905aeb	generated code
 tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/date/MonthNameMillisEvaluator.java	95	e54e84b00d4bc44fa1db56cd5c2fb5751817a1ec252cfe6db521cf916fc6cd1c	generated code
 tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/date/MonthNameNanosEvaluator.java	95	b596d5beb0f101146454484955350fb740eb510446a13f39185f06373a3bdfd3	generated code
 tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/math/CopySignLongEvaluator.java	110	804f48a32e127be6f09a96d166c4d860da5de7bd0f9e89f91112b6d3f3900bc3	generated code
 tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/math/RoundToDoubleBinarySearchUpEvaluator.java	88	9a031e951e064bfc6870b35ffec3ec3666f80eb47ba75bdb3d0a696cc02ac677	generated code
 tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/math/RoundToLong2UpEvaluator.java	91	647c1715f5e3bd23e9d96698b12b4a7e297ab1d337cf64f6af0d92bcc02340db	generated code
 tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/math/RoundToLong4UpEvaluator.java	97	01665dba20aa40e9ae9d3192a6a821c383115025a27534732a52d53d483611cd	generated code
+tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/math/RoundToLongFiveMinutesMillisEvaluator.java	91	c2ba299de21c6e1fea5964bf4e835d4d3755e5115bc3681025a512530733aff8	generated code
 tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/math/SignumLongEvaluator.java	86	a7ea0f4cfaeb8539a7455062c510087a1ee21d37600a067295341d5f7bc647d6	generated code
+tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/multivalue/MvContainsDoubleEvaluator.java	64	f260a522c61b3244cca29915c52ebc8916d95a5ac11807a5de46fcd71dffb3bf	generated code
 tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/multivalue/MvInRangeIntEvaluator.java	78	c4eafba555a641551b95b0146b272bcff288d95feaa9cc03a3f0648931885bfd	generated code
+tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/multivalue/MvIntersectsBooleanEvaluator.java	63	a9fe88960732066ad3defc421e092b2b02b269ef35259f012e9b397ff4e5c543	generated code
 tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/multivalue/MvIntersectsIntEvaluator.java	64	1e5d9b9c0f8423483ff77773cfb26383892c65481ef19094f442b572986f041f	generated code
 tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/scalar/string/LocateEvaluator.java	140	a086daa4f658df88ae9eea673d6242e642cb32812b070789fe4104970b9e0632	generated code
 tx0/java:label-never-targeted	intended	java/elasticsearch	x-pack/plugin/esql/src/main/generated/org/elasticsearch/xpack/esql/expression/function/vector/KnnRuntimeFilterEvaluator.java	74	3aadcf1cdda05272502e98f36c317972fb488efbd5d3db9f40d28ff8a33c1ba5	generated code
@@ -885,6 +921,8 @@ tx0/java:lock-on-value	intended	java/hadoop	hadoop-yarn-project/hadoop-yarn/hado
 tx0/java:lock-on-value	intended	java/hadoop	hadoop-yarn-project/hadoop-yarn/hadoop-yarn-server/hadoop-yarn-server-sharedcachemanager/src/main/java/org/apache/hadoop/yarn/server/sharedcachemanager/store/InMemorySCMStore.java	408	d15eb0577ca066a99781ded0427651e015039c6a34b605be03e1b87d216a8224	per-key lock on an interned string, on purpose
 tx0/java:lock-on-value	true	java/jdk	src/java.desktop/share/classes/sun/font/SunFontManager.java	785	6c43df807239a56ae03ae0c98b82c968b56ae94a65f139f13abd1e1a03f82de0	
 tx0/java:lock-on-value	intended	java/lombok	src/eclipseAgent/lombok/eclipse/agent/EclipseLoaderPatcherTransplants.java	60	6dc2cd9ce5b063782cce93df142b5133f7b1483f7e8c53f3d7b0a7b1a8b2c9b4	per-key lock on an interned string, on purpose
+tx0/java:lookup-of-unrelated-type	true	java/dbeaver	plugins/org.jkiss.dbeaver.model.sql/src/org/jkiss/dbeaver/model/sql/registry/SQLVariablesRegistry.java	184	139329a2febb80f164e532170387b58ab3aa967b9551359fc776736bb4b70fb8	
+tx0/java:lookup-of-unrelated-type	true	java/dbeaver	plugins/org.jkiss.dbeaver.model.sql/src/org/jkiss/dbeaver/model/sql/registry/SQLVariablesRegistry.java	206	93301ff23c7c9dd8d5a76a8deeca6cd776a69a5822a7a31096e2afcc6cfeb86a	
 tx0/java:loop-value-never-read	true	c/sqlite	ext/jni/src/org/sqlite/jni/capi/Tester1.java	2095	863f09c6fef8a32e74a05e8cfca04396e04892c76fc6e223e1c94dd70482dd80	
 tx0/java:loop-value-never-read	true	java/dbeaver	plugins/org.jkiss.dbeaver.ext.postgresql/src/org/jkiss/dbeaver/ext/postgresql/PostgreValueParser.java	345	db98cc85fb3313a50cf7cd5fc9f30740f95f69eb58cda8cbd6a4955967d6d45e	
 tx0/java:loop-value-never-read	true	java/dbeaver	plugins/org.jkiss.dbeaver.model.sql/src/org/jkiss/dbeaver/model/sql/semantics/SQLDocumentSyntaxContext.java	328	4a300e30bb5f39c407e011a777569d21755325188fe705a7b79c4b209d86cdc5	
@@ -924,13 +962,18 @@ tx0/java:null-check-after-dereference	true	java/dubbo	dubbo-common/src/main/java
 tx0/java:null-check-after-dereference	true	java/dubbo	dubbo-common/src/main/java/org/apache/dubbo/common/utils/PojoUtils.java	454	c438aec00859f17770cc29224ec6cab0de5df11829b98ee6ef9bafcbac6e9ed5	
 tx0/java:null-check-after-dereference	true	java/elasticsearch	server/src/main/java/org/elasticsearch/rest/action/cat/RestTasksAction.java	142	e70415c9c65fc173dece0cb1839133c78f11d76d2dafa804aad2506797a573cd	
 tx0/java:null-check-after-dereference	true	java/ghidra	Ghidra/Debug/Debugger/src/main/java/ghidra/app/plugin/core/debug/gui/AbstractDebuggerParameterDialog.java	672	40e1e4aac1dc0648c059a81a2d64f01a22b422f152695600da2863859f60e126	dereferenced before the null check
+tx0/java:null-check-after-dereference	true	java/ghidra	Ghidra/Features/MicrosoftDmang/src/main/java/mdemangler/MDFuzzyFit.java	75	fd899d2389f28afa19b5247039233563f3695b0dd9967d75cef0a3920b0f3560	
+tx0/java:null-check-after-dereference	true	java/hadoop	hadoop-mapreduce-project/hadoop-mapreduce-client/hadoop-mapreduce-client-core/src/main/java/org/apache/hadoop/mapreduce/jobhistory/HumanReadableHistoryViewerPrinter.java	391	45aa8b1f624bf50b53eb3b5df9be07afd76f94f7bfd113d11cc2c29975af1d5f	
 tx0/java:null-check-after-dereference	false	java/hadoop	hadoop-yarn-project/hadoop-yarn/hadoop-yarn-client/src/main/java/org/apache/hadoop/yarn/client/api/impl/NMClientImpl.java	414	c455587598678d51a89434c8369f4272f9f289bd9c34cce977432175f48c8303	check in finally guards the case where the try failed early
 tx0/java:null-check-after-dereference	true	java/hibernate-orm	hibernate-envers/src/main/java/org/hibernate/envers/configuration/internal/metadata/reader/AuditedPropertiesReader.java	724	7fa7952f01ea9fcc0fd4b9ed27f684a34295030860ab0ed2c07637b3aecbb5d9	
 tx0/java:null-check-after-dereference	true	java/incubator-seata	saga/seata-saga-spring/src/main/java/org/apache/seata/saga/engine/store/db/DbAndReportTcStateLogStore.java	434	e49fd248473ca91770ae9c7cff4c0e3e587ebe368e88ea7955d63f1ef0119e50	
 tx0/java:null-check-after-dereference	false	java/jdk	src/java.base/share/classes/sun/security/pkcs/PKCS8Key.java	202	41ede099a8caf494f85a4c51aac6dd31d82946c2a8fa2919290a10c593639e60	check in finally guards the case where the try failed early
 tx0/java:null-check-after-dereference	true	java/keycloak	adapters/saml/core/src/main/java/org/keycloak/adapters/saml/RoleMappingsProviderUtils.java	72	26e6fd22bdb84c3a644a53a13849bbb96250474f2c16234694bc7ad6d797dddd	
+tx0/java:null-check-after-dereference	false	java/keycloak	services/src/main/java/org/keycloak/authentication/authenticators/browser/AbstractUsernameFormAuthenticator.java	227	474b89ebcff90bb437c2db57d70fd3176cdf32d6db6e22a1a0b5685b8446201c	unsure: password is not shown dereferenced before
 tx0/java:null-check-after-dereference	false	java/netty	codec-base/src/main/java/io/netty/handler/codec/AdaptiveCumulator.java	128	b466a43a1554e169430fca31e2083ae3f74bb63e0497d0cdf178f3c33dcf971c	composite may still be null in finally
 tx0/java:null-check-after-dereference	true	java/openapi-generator	modules/openapi-generator/src/main/java/org/openapitools/codegen/DefaultCodegen.java	3204	a75b5c3b9a81125b9b7b771ee874e56b109e1e678f8249ed38570206d2711c56	
+tx0/java:null-check-after-dereference	true	java/openapi-generator	modules/openapi-generator/src/main/java/org/openapitools/codegen/languages/AbstractJavaCodegen.java	1436	00f7eeab5ccfff3376178253c28c54c3054fed1a18da1ff0e0bb81cb5190a502	
+tx0/java:null-check-after-dereference	false	java/redisson	redisson/src/main/java/org/redisson/liveobject/core/AccessorInterceptor.java	161	3c6f358c3b3ec7e97da0195ac60d2478a1063f409ec28e9f246a5dc9d91b7c74	arg is not dereferenced before
 tx0/java:null-check-after-dereference	false	java/redisson	redisson/src/main/java/org/redisson/liveobject/core/AccessorInterceptor.java	177	8cbc21a356db0709ddbff7e62cb13256a7eb87cc9716b2c3e041348e42c60b15	originalArg is not dereferenced before
 tx0/java:null-check-after-dereference	false	java/rocketmq	store/src/main/java/org/apache/rocketmq/store/MappedFileQueue.java	517	2c3364d65ced0e37be7edd10f4bf79fd9dc6f85877c4c06a8339fc3863b16f6e	not dereferenced before the check
 tx0/java:null-check-after-dereference	true	java/termux-app	app/src/main/java/com/termux/app/TermuxService.java	516	a715efcc9fff271361ed050b6c5afcded58e9e4d886b17c680cfd13d8c5d228b	
@@ -980,18 +1023,23 @@ tx0/java:overwritten-entry	true	java/keycloak	saml-core/src/main/java/org/keyclo
 tx0/java:parameter-overwritten-unread	true	java/Mindustry	core/src/mindustry/ui/Fonts.java	335	12aeb495741dc976d5cd1f0b12c042a106da5e739b3aa7b3fbfb29ac07f3438d	
 tx0/java:parameter-overwritten-unread	true	java/Mindustry	core/src/mindustry/ui/Fonts.java	335	b921512f0d3d5e2b38f85f0760428ad3adb29ffaa844ed5e292648ee4403413c	
 tx0/java:parameter-overwritten-unread	true	java/dbeaver	plugins/org.jkiss.dbeaver.ui.editors.data/src/org/jkiss/dbeaver/ui/data/editors/ContentPanelEditor.java	145	8338812252b91d23e4fa4da28abe037fada15c6a6f4c1dd6b1328871ad888325	
+tx0/java:parameter-overwritten-unread	true	java/dbeaver	plugins/org.jkiss.dbeaver.ui.navigator/src/org/jkiss/dbeaver/ui/editors/entity/properties/TabbedFolderPageForm.java	337	8488bf91e30e0101d868f39a9444984906d8d5a2c9d11775f1ae172ba70303f4	
 tx0/java:parameter-overwritten-unread	true	java/dubbo	dubbo-rpc/dubbo-rpc-triple/src/main/java/org/apache/dubbo/rpc/protocol/tri/h12/AbstractServerTransportListener.java	130	443574480ddd02299145f4c775547ed32c6450a3b3937eb2acab4693392e92c3	
 tx0/java:parameter-overwritten-unread	true	java/ghidra	Ghidra/Features/Base/src/main/java/ghidra/app/plugin/core/codebrowser/ListingMiddleMouseHighlightProvider.java	473	a6743e223e86c0c495823936e4d20198bcb9f13f18c6dccf09ed0acbf351e38c	
+tx0/java:parameter-overwritten-unread	true	java/ghidra	Ghidra/Framework/Docking/src/main/java/docking/widgets/table/GTableHeaderRenderer.java	452	8902587f4ef12a4400a4df307d1c55761a7e708b9aa25627752709ba1e6342e1	
 tx0/java:parameter-overwritten-unread	true	java/hadoop	hadoop-yarn-project/hadoop-yarn/hadoop-yarn-server/hadoop-yarn-server-nodemanager/src/main/java/org/apache/hadoop/yarn/server/nodemanager/WindowsSecureContainerExecutor.java	600	075a8c4b1ac9a22b0091f71d9dc9772cf61aecf53342c72ba9ad7048af8eaa5b	
 tx0/java:parameter-overwritten-unread	false	java/hibernate-orm	hibernate-core/src/main/java/org/hibernate/bytecode/enhance/internal/bytebuddy/CodeTemplates.java	47	26f108bf51498fcab17f40398fdbd35d25b4b15a04c53d86260d78fd970c5565	ByteBuddy advice: writing the parameter writes the field
 tx0/java:parameter-overwritten-unread	false	java/hibernate-orm	hibernate-core/src/main/java/org/hibernate/bytecode/enhance/internal/bytebuddy/CodeTemplates.java	98	d4751faed1f804b94eeae79714828834ec909085d8fdc13ddc03ae1d1a340e5a	ByteBuddy advice: writing the parameter writes the field
 tx0/java:parameter-overwritten-unread	true	java/incubator-seata	rm-datasource/src/main/java/org/apache/seata/rm/datasource/exec/MultiExecutor.java	104	13a86af6e963f257b6efe24e288d68fd5854b3358d1e9f4e5b6e356cc7b416f0	
 tx0/java:parameter-overwritten-unread	true	java/incubator-seata	rm-datasource/src/main/java/org/apache/seata/rm/datasource/exec/MultiExecutor.java	134	e11df8ab8022343f69cb79c717b8c816f712443bb3bc28b12bb822bd2e80d7db	
+tx0/java:parameter-overwritten-unread	true	java/incubator-seata	rm-datasource/src/main/java/org/apache/seata/rm/datasource/exec/MultiExecutor.java	134	c74310b3f727595ded475bd72e7812f4c4eb670f3bad414e89f67b59d9559cf1	
 tx0/java:parameter-overwritten-unread	true	java/jdk	src/java.desktop/share/classes/javax/swing/text/ParagraphView.java	327	9d3681b9ace9c38892c58907d2504780f7d6e6265c7cf279ca796a178d955c26	
+tx0/java:parameter-overwritten-unread	true	java/jdk	src/java.desktop/windows/classes/com/sun/java/swing/plaf/windows/XPStyle.java	699	fc5592fec317e509c4f842099e1ae20d550082922f6096731108ebe6eab23254	
 tx0/java:parameter-overwritten-unread	true	java/jenkins	core/src/main/java/hudson/node_monitors/TemporarySpaceMonitor.java	138	dedbd6c694d99a73d32a2834cefa8ff3ec281c3d7ee85eed89db4217e0aa1406	
 tx0/java:parameter-overwritten-unread	true	java/keycloak	operator/src/main/java/org/keycloak/operator/controllers/KeycloakClientBaseController.java	357	730ec3fbbaefd32803886e64eb8b200fe100bc6c2056fffbbaeefa83717ca917	
 tx0/java:parameter-overwritten-unread	true	java/keycloak	saml-core/src/main/java/org/keycloak/saml/processing/core/parsers/util/SAML11ParserUtil.java	367	e0850896513482d26d447fb634fac9c66b30ddf19625e6120bfdf684021c4c8c	
 tx0/java:parameter-overwritten-unread	intended	java/mockito	mockito-core/src/main/java/org/mockito/internal/creation/bytebuddy/MockMethodAdvice.java	119	2dd2d0e5115c86a8b894c92d55f3923e20fcfd60aa1f478c87b101661d603527	ByteBuddy advice writes the return value through the parameter
+tx0/java:parameter-overwritten-unread	intended	java/mockito	mockito-core/src/main/java/org/mockito/internal/creation/bytebuddy/MockMethodAdvice.java	729	646f44e260b2bb28cc61cd8ce1d63b7f781a59d37de1fa91f22e05160abc5c4e	ByteBuddy advice writes the return value through the parameter
 tx0/java:parameter-overwritten-unread	intended	java/mockito	mockito-core/src/main/java/org/mockito/internal/creation/bytebuddy/MockMethodAdvice.java	758	a23809ee91d59bfbb9840d53a6f48fa4045a545de2c034f56959582313d32218	ByteBuddy advice writes the return value through the parameter
 tx0/java:parameter-overwritten-unread	true	java/nacos	core/src/main/java/com/alibaba/nacos/core/distributed/raft/utils/JRaftUtils.java	128	05f7f5ca5a282d72b3f40916e9691b40ca751110b7a3d723e6aa5422dd5ad310	
 tx0/java:parameter-overwritten-unread	true	java/redisson	redisson-spring/redisson-spring-cache/src/main/java/org/redisson/spring/cache/RedissonCache.java	284	8a0ae91db447dcef9118591e70aba72648cd0d3695aa19b9434f79be2a5bb831	
@@ -1035,6 +1083,7 @@ tx0/java:signed-byte-read	true	java/ghidra	Ghidra/Features/FileFormats/src/main/
 tx0/java:signed-byte-read	true	java/hadoop	hadoop-common-project/hadoop-common/src/main/java/org/apache/hadoop/fs/shell/Display.java	340	0f01f3c1ca76759e18a38cb030fa491e648eaa865bbccc3219111aea63fdee8d	read returns a negative byte, which callers take for end of stream
 tx0/java:signed-byte-read	true	java/hadoop	hadoop-tools/hadoop-gridmix/src/main/java/org/apache/hadoop/mapred/gridmix/PseudoLocalFs.java	230	0a74b412e00db9841f1e18ef11e97783a8fb390fe81c8635c86d0ff06db28bcd	read returns a negative byte, which callers take for end of stream
 tx0/java:signed-byte-read	true	java/termux-app	termux-shared/src/main/java/com/termux/shared/net/socket/local/LocalClientSocket.java	425	514ae4866017fe272457ff622b91024eee9afeb89dece56d87c7e780e34d609d	read returns a negative byte, which callers take for end of stream
+tx0/java:sorted-collection-of-incomparable-type	intended	java/hadoop	hadoop-tools/hadoop-rumen/src/main/java/org/apache/hadoop/tools/rumen/Folder.java	236	cab455e89ac4bc622248fd025e5a877bdf0b77a94a5e93d7411fed0540dbe8ab	placeholder queue that never gets elements, replaced before use
 tx0/java:static-member-annotation	false	java/dbeaver	plugins/org.jkiss.dbeaver.ext.databricks/src/org/jkiss/dbeaver/ext/databricks/model/types/DatabricksDataTypeCache.java	41	445575553c9b34280df5ac995a280594e57eca7b634fe5488802a47121129bba	@NotNull on a static field is a valid nullness annotation
 tx0/java:static-member-annotation	false	java/dbeaver	plugins/org.jkiss.dbeaver.model.lsm/src/org/jkiss/dbeaver/model/stm/LSMInspections.java	94	4ee3b913467309d3a8c9e3504eef7129f5b6532a689886d83522f94e970127b3	@NotNull on a static field is a valid nullness annotation
 tx0/java:static-member-annotation	false	java/dbeaver	plugins/org.jkiss.dbeaver.model.lsm/src/org/jkiss/dbeaver/model/stm/LSMInspections.java	97	5a96f8f3dfbfae7dbef7f553febf534b98ad5bea08c4bf0859f1ebb49590d076	@NotNull on a static field is a valid nullness annotation
@@ -1061,8 +1110,11 @@ tx0/java:unchecked-read-cast	true	java/AntennaPod	parser/media/src/main/java/de/
 tx0/java:unchecked-read-cast	true	java/AntennaPod	parser/media/src/main/java/de/danoeh/antennapod/parser/media/id3/ID3Reader.java	73	404755e82b0e01c981eebd43a89ee33e836b045152c706d41e3468fea1d9ee07	
 tx0/java:unchecked-read-cast	true	java/AntennaPod	parser/media/src/main/java/de/danoeh/antennapod/parser/media/id3/ID3Reader.java	78	afe451f643b97baef16a0198e3f4e9e45bc35f14099651463ddd7009dd9d9590	
 tx0/java:unchecked-read-cast	true	java/AntennaPod	parser/media/src/main/java/de/danoeh/antennapod/parser/media/id3/ID3Reader.java	79	ac977b1f18fb78d9560720484805b4291643b04d3b46fcc3630581de5106a72e	
+tx0/java:unchecked-read-cast	true	java/AntennaPod	parser/media/src/main/java/de/danoeh/antennapod/parser/media/id3/ID3Reader.java	80	af128d77b6d392c6fdf089f4fa441860367520a63a42a3fc404faa02f12c86c2	
 tx0/java:unchecked-read-cast	true	java/AntennaPod	parser/media/src/main/java/de/danoeh/antennapod/parser/media/id3/ID3Reader.java	81	b73e364045bdcd06d271cc3a89ea49a68dff9661584268b0ff3c42a9b035cb1a	end of stream becomes 0xFFFF
+tx0/java:unchecked-read-cast	true	java/AntennaPod	parser/media/src/main/java/de/danoeh/antennapod/parser/media/id3/ID3Reader.java	86	16b6582bcb5c67b438c417e3f0c1c1540bb766ed997cf784cfa2f3c68a5ec9bc	
 tx0/java:unchecked-read-cast	true	java/AntennaPod	parser/media/src/main/java/de/danoeh/antennapod/parser/media/vorbis/VorbisCommentReader.java	89	b849dd8ec29d375e389826ac8614e15212d33f26982960b11633d02143a63c9b	
+tx0/java:unchecked-read-cast	true	java/AntennaPod	parser/media/src/main/java/de/danoeh/antennapod/parser/media/vorbis/VorbisCommentReader.java	157	f32acb64030a29774d135bcc4e7d5b0a5def92dc93e3a3d94f090b2cc0a721bd	
 tx0/java:unchecked-read-cast	true	java/NewPipe	app/src/main/java/org/schabi/newpipe/streams/WebMReader.java	374	31ce5a93532c69f73c468ff4517afa690c8bfcabaca3c7b5c66f1153d443b536	
 tx0/java:unchecked-read-cast	true	java/dbeaver	plugins/org.jkiss.dbeaver.ext.altibase/src/org/jkiss/dbeaver/ext/altibase/sql/AltibaseDialectRules.java	58	b581a0d911d50fecde47d9429e66d2f18369474887f3e9805417143217c1a6a5	
 tx0/java:unchecked-read-cast	false	java/hadoop	hadoop-yarn-project/hadoop-yarn/hadoop-yarn-server/hadoop-yarn-server-nodemanager/src/main/java/org/apache/hadoop/yarn/server/nodemanager/containermanager/resourceplugin/com/nec/VEDeviceDiscoverer.java	124	b5e31060bda5e220113b77d98d1c7c1f96e15214a4061c6899875f7ea7bb7d29	-1 survives the byte cast and is checked by state < 0
@@ -1102,6 +1154,17 @@ tx0/java:unfinished-test-check	false	java/mockito	mockito-core/src/main/java/org
 tx0/java:unimplemented-abstract-method	false	java/arthas	labs/arthas-grpc-web-proxy/src/main/java/com/taobao/arthas/grpcweb/grpc/service/advisor/SpyImpl.java	24	553e0e0ce03d97245cf91f384520740f8e8a2905467c4ab017cbd19ec030086b	the methods are implemented; the interface is declared in another file
 tx0/java:unimplemented-abstract-method	false	java/openapi-generator	samples/client/echo_api/java/okhttp-gson-user-defined-templates/src/main/java/org/openapitools/client/auth/HttpBasicAuth.java	25	4796219f9215037ffe619bee98c27ebf0afb6a2ec80423a54f03dbf7b30066f1	the methods are implemented; the interface is declared in another file
 tx0/java:unimplemented-abstract-method	false	java/openapi-generator	samples/client/petstore/java/jersey3/src/main/java/org/openapitools/client/auth/HttpSignatureAuth.java	43	09b6e66f4fda9baaa922b80285c17aafe8e0d4814b17d711daffc194888ab423	the methods are implemented; the interface is declared in another file
+tx0/java:unreadable-serialized-subclass	true	java/hibernate-orm	hibernate-core/src/main/java/org/hibernate/proxy/map/MapLazyInitializer.java	14	755f7c79e36af7f6fddc0566ab9a2aa445fa07833cd75bb3aab1f5789a7b131e	parent has no no-arg constructor and is not serializable; reading the object back fails
+tx0/java:unreadable-serialized-subclass	true	java/hibernate-orm	hibernate-core/src/main/java/org/hibernate/query/named/internal/CriteriaMutationMementoImpl.java	25	028d6a453e542971cb4fb7055579a36a6e267f5726270d72ae658478fb5a7e90	parent has no no-arg constructor and is not serializable; reading the object back fails
+tx0/java:unreadable-serialized-subclass	true	java/hibernate-orm	hibernate-core/src/main/java/org/hibernate/query/named/internal/CriteriaSelectionMementoImpl.java	28	0ddb62e9250f8d98e58a562a2e35e7c9982152bc72b75e56ba9dcabdd94b4e25	parent has no no-arg constructor and is not serializable; reading the object back fails
+tx0/java:unreadable-serialized-subclass	true	java/hibernate-orm	hibernate-core/src/main/java/org/hibernate/query/named/internal/HqlMutationMementoImpl.java	25	a75d0414d6faffd6220563b4af205ab6df58ae5247782fe6a07f4948902de2b8	parent has no no-arg constructor and is not serializable; reading the object back fails
+tx0/java:unreadable-serialized-subclass	true	java/hibernate-orm	hibernate-core/src/main/java/org/hibernate/query/named/internal/HqlSelectionMementoImpl.java	32	3f9331e45dcd057942d15fb774aa167eddf560e0a655678522725116248ff57c	parent has no no-arg constructor and is not serializable; reading the object back fails
+tx0/java:unreadable-serialized-subclass	true	java/hibernate-orm	hibernate-core/src/main/java/org/hibernate/query/named/internal/NativeMutationMementoImpl.java	23	1348010d1eb90783ad0ebac1ad1307e475bde344f8dd96d2bd05ddea6ba8b557	parent has no no-arg constructor and is not serializable; reading the object back fails
+tx0/java:unreadable-serialized-subclass	true	java/hibernate-orm	hibernate-core/src/main/java/org/hibernate/query/named/internal/NativeSelectionMementoImpl.java	24	b121b50b1ab85e1fd7af7191a022b6f750fc18befee1731be1db8413268c6fb9	parent has no no-arg constructor and is not serializable; reading the object back fails
+tx0/java:unreadable-serialized-subclass	true	java/jackson-databind	src/main/java/tools/jackson/databind/introspect/VirtualAnnotatedMember.java	15	aeb92d71f41249c6bf1febb9be1a67332a793e82898f8e79a92f1e5eb3f4b4de	parent has no no-arg constructor and is not serializable; reading the object back fails
+tx0/java:unreadable-serialized-subclass	true	java/jdk	src/java.desktop/share/classes/java/awt/MediaTracker.java	938	35cfe9bb2c9ac431684409e00858f3f9903dbc74ffd079a1402cf2c63844b810	parent has no no-arg constructor and is not serializable; reading the object back fails
+tx0/java:unreadable-serialized-subclass	true	java/jdk	src/java.desktop/share/classes/javax/swing/plaf/metal/MetalIconFactory.java	2596	8d0d0020b979ff8fe46b7a27acf50f42d83b9b34d1f83fa44b7d4bbc3d27302d	parent has no no-arg constructor and is not serializable; reading the object back fails
+tx0/java:unreadable-serialized-subclass	true	java/jdk	src/java.desktop/share/classes/javax/swing/plaf/metal/MetalIconFactory.java	2715	b28d1630452da1926d4e2c4099edd3e5c5f69f297a08da61aaa7258792d0030a	parent has no no-arg constructor and is not serializable; reading the object back fails
 tx0/java:unsafe-lazy-init	true	java/Signal-Android	app/src/main/java/org/thoughtcrime/securesms/push/AccountManagerFactory.java	21	f12367359483eba62691363bb62619d849c35b63ecd9d78dbf642abebb8bd0ae	double-checked lazy init of a field that is not volatile
 tx0/java:unsafe-lazy-init	true	java/arthas	arthas-mcp-server/src/main/java/com/taobao/arthas/mcp/server/tool/DefaultToolCallbackProvider.java	50	17f50d4b871c724eda96b6571bec11ffde35eb4d0fa80da2a0a06707797202a2	double-checked lazy init of a field that is not volatile
 tx0/java:unsafe-lazy-init	true	java/dbeaver	plugins/org.jkiss.dbeaver.model/src/org/jkiss/dbeaver/model/impl/app/BaseWorkspaceImpl.java	325	0c25867e1ba505cc27047361ff253deee94de6de52c7bf69b86c039523d8845b	double-checked lazy init of a field that is not volatile
@@ -1135,6 +1198,7 @@ tx0/java:wrong-loop-direction	true	java/ghidra	Ghidra/Features/Base/src/main/jav
 tx0/java:zero-core-threads	intended	java/RxJava	src/main/java/io/reactivex/rxjava4/internal/schedulers/SingleScheduler.java	43	af0e94111a80867fa3324debbc81355af013279bef3e3b051b0c1d3cb633e826	executor created only to be shut down
 tx0/java:zero-core-threads	false	java/dubbo	dubbo-metadata/dubbo-metadata-api/src/main/java/org/apache/dubbo/metadata/report/support/AbstractMetadataReport.java	497	b435f2290ec03c86bb0765b4d9a034c4adb819bb9fadb4ec7354f3bdee283791	a scheduled pool with core size 0 still starts a thread for scheduled tasks
 tx0/java:zero-core-threads	false	java/kafka	trogdor/src/main/java/org/apache/kafka/trogdor/agent/WorkerManager.java	168	3fa3936e54155fe58531e1dfe62f45e41b9ef63603de691d383206ca6e144e79	a scheduled pool with core size 0 still starts a thread for scheduled tasks
+tx0/python:assert-always-true	true	c/git	git-p4.py	479	2744526b969b6f2d9ee66a26eab66458d6dfb17388806505d20d0f9faa14e92e	
 tx0/python:bare-except	true	go/kubernetes	hack/verify-flags-underscore.py	42	112610f3c1bdc3dc341904e88ab26d197cb072aacc69542f758fcd7cafef25ec	
 tx0/python:bare-except	true	python/ComfyUI	comfy/model_base.py	1007	4fa17e34cc7388eaf45a165577ee4ea5e774e73cb091f8572ec878b666ef672b	
 tx0/python:bare-except	true	python/ComfyUI	comfy_extras/nodes_freelunch.py	58	96cf63f1b670413a4d408d9a6ff3e6bf3250a48f60b2bb916088096a8bdd3149	
@@ -1160,6 +1224,10 @@ tx0/python:bare-except	intended	python/tornado	demos/websocket/chatdemo.py	76	a2
 tx0/python:bare-except	intended	python/tornado	tornado/platform/twisted.py	57	e1d2c3d934614186d2016834fa89b13724bc608314648dc4cb5a8f3b040c61ff	deliberately forwards any exception to future
 tx0/python:bare-except	true	python/vllm	vllm/tokenizers/deepseek_v41_encoding.py	60	c4f23cf18f8c4230843d655814af29ce6b8bef6c1590fad55808151ccd696ad6	
 tx0/python:bare-except	intended	python/wagtail	wagtail/images/management/commands/wagtail_update_image_renditions.py	86	663c3fe230e949f8fa33cb6c095282e65859bf85f88df8febb42249014efb495	noqa:E722 suppression
+tx0/python:call-arguments-mismatch	true	c/cpython	Tools/c-analyzer/c_parser/__main__.py	177	5c6aff5210c8640fc968f4931d77e3f8c2c27bea2ae5f4dde4810e8a6f0b4661	
+tx0/python:call-arguments-mismatch	true	c/micropython	ports/psoc-edge/tools/mp-ifx-flash.py	85	34aebc5947f35f088c58b17bdc90d722c7c9bea2aa1cfe7174ab8a72a49ba71e	
+tx0/python:call-arguments-mismatch	true	c/src	gnu/llvm/lldb/examples/python/bsd.py	558	ba8ad73b4abb9dad1ae91caeb3e2f9d8c629be9d479beeacbe7149f3ce01eca1	
+tx0/python:call-arguments-mismatch	true	c/src	gnu/llvm/lldb/examples/python/bsd.py	564	483137b69eb3d27872896710bc6a98b5b1ba96c9976495a69c70a215b0d79cb6	
 tx0/python:call-arguments-mismatch	true	python/cpython	Tools/c-analyzer/c_parser/__main__.py	177	5c6aff5210c8640fc968f4931d77e3f8c2c27bea2ae5f4dde4810e8a6f0b4661	call does not match the signature
 tx0/python:call-arguments-mismatch	true	python/scipy	scipy/integrate/_rules/_base.py	148	32413b5b9c2c0751a9d2ba79cdb118f06e9bdb45d6368630877d49326f807bc2	call does not match the signature
 tx0/python:call-arguments-mismatch	true	python/sympy	sympy/codegen/cfunctions.py	328	56a4dd6f292a7168f25d0ca87a332c2952c38446d66d4a0782b1ae10e4f7d659	call does not match the signature
@@ -1181,10 +1249,17 @@ tx0/python:datetime-out-of-range	intended	python/typeshed	stubs/openpyxl/@tests/
 tx0/python:datetime-out-of-range	intended	python/typeshed	stubs/openpyxl/@tests/test_cases/check_base_descriptors.py	352	3db6b8b26406ef627a9788c0afbb79b71034ef0163d16e6f874b31e2f07473e6	type checker test cases that misuse the API on purpose
 tx0/python:datetime-out-of-range	intended	python/typeshed	stubs/openpyxl/@tests/test_cases/check_base_descriptors.py	352	8f41f840220ffc7c1e9ee379a363b2153dc0dbac8d891a40e4fa4ce61a456683	type checker test cases that misuse the API on purpose
 tx0/python:decorator-order	false	python/matplotlib	lib/matplotlib/colors.pyi	275	e6524c3f651aa216a735d818ede53e80c78d161afd0f86a5ef9ff9a29375def2	in a .pyi stub nothing runs; no AttributeError
+tx0/python:discarded-result	false	java/zookeeper	zookeeper-contrib/zookeeper-contrib-huebrowser/zkui/src/zkui/rest.py	141	4386a7c96b649d163c49e0254bb325b00d043fdb03f8139d7e2e9d141260fed4	Python 2 code: map is eager there
+tx0/python:discarded-result	false	java/zookeeper	zookeeper-contrib/zookeeper-contrib-rest/src/python/demo_master_election.py	84	68232696cb1556e3afb0f17e99945f35d1b6ff1a283cf00473cc322d1a7e5d13	Python 2 code: map is eager there
+tx0/python:discarded-result	false	java/zookeeper	zookeeper-contrib/zookeeper-contrib-rest/src/python/demo_master_election.py	85	71cc916373e471ec735a8a5e2fbfbfa486ed76a66852b12c6b259ab6b0f9e494	Python 2 code: map is eager there
+tx0/python:discarded-result	false	java/zookeeper	zookeeper-contrib/zookeeper-contrib-rest/src/python/demo_queue.py	82	4d258653cf63cdfae970b5d365ba644c9c98750c7596f8790db225874bda05a2	Python 2 code: map is eager there
 tx0/python:discarded-result	true	python/scipy	scipy/special/_precompute/expn_asy.py	44	c18b5438a82cb57a4479d70bf57b0b63d01ce7a618202b3aa2b0c0c32310e298	joined string dropped, {tmp} written literally
 tx0/python:discarded-result	true	python/scipy	scipy/special/_precompute/expn_asy.py	46	ce76276491470d56d423038874bc81e1c9432af058b817aca217bafbae672082	joined string dropped, {tmp} written literally
 tx0/python:discarded-result	true	python/scipy	scipy/special/_precompute/expn_asy.py	48	79f07dc17e709917348f5c29b8627012f1acc66f4e79cc21cbff2347072c2315	joined string dropped, {tmp} written literally
 tx0/python:discarded-result	true	python/sympy	sympy/plotting/series.py	72	585e8443846e12d8db5910492e0937ab4007509655a3e1b45d9cc4be1e956644	formatted detail never added to the message
+tx0/python:duplicate-condition	true	c/FreeRDP	tools/smartcard-interpreter.py	304	cbbaa1633fcab966c00ac547b5f31ad56f8948a5805d5dcf17c6f0d5e30b74c4	
+tx0/python:duplicate-condition	true	c/src	gnu/llvm/lldb/utils/lui/lldbutil.py	83	8634574e601e98f5f2ec2a29f872635fc0029a7a9e66949a2398284955529af9	
+tx0/python:duplicate-condition	true	c/src	gnu/llvm/lldb/utils/lui/lldbutil.py	109	5a4e93facc24bc6b9ee1e95daad06833899a66d353ea99e3052624f86e112538	
 tx0/python:duplicate-dict-key	intended	python/cpython	Lib/encodings/mac_arabic.py	475	308a41e335756526779caa0716297b670c5c7b0000c8faea94a09d09c0815575	generated codec table, duplicates documented as left-right/right-left
 tx0/python:duplicate-dict-key	intended	python/cpython	Lib/encodings/mac_arabic.py	477	213178a0c829dc4f40d85766c3831bcd20c315c2b73520e96d9887f6efc483f9	generated codec table, duplicates documented as left-right/right-left
 tx0/python:duplicate-dict-key	intended	python/cpython	Lib/encodings/mac_arabic.py	481	b511b8629f8488529ad5c269689d02c521ffdc455bddb3d7aa640d0c049a8968	generated codec table, duplicates documented as left-right/right-left
@@ -1205,6 +1280,8 @@ tx0/python:duplicate-dict-key	intended	python/cpython	Lib/encodings/mac_arabic.p
 tx0/python:duplicate-dict-key	intended	python/cpython	Lib/encodings/mac_arabic.py	589	023ecfec7bb1707a18155bbc33b76eb6f30164dfa22f82ee4b59c6608cf9f3ea	generated codec table, duplicates documented as left-right/right-left
 tx0/python:duplicate-dict-key	intended	python/cpython	Lib/encodings/mac_arabic.py	591	6b4ddd41ad59871c97da174ff528fe9638f3c51c225e18dd8146fdf985e0762a	generated codec table, duplicates documented as left-right/right-left
 tx0/python:duplicate-dict-key	intended	python/cpython	Lib/encodings/mac_arabic.py	593	fb5184878bc77a0048ab57975c50ade4275321ce14ca9fb163714588aa1e8762	generated codec table, duplicates documented as left-right/right-left
+tx0/python:duplicate-set-item	true	c/cpython	Tools/c-analyzer/c_analyzer/match.py	34	5a5bd57d29c325ea0d76c0793f8a56c4b74130ad73f87fa56465841059e25231	
+tx0/python:duplicate-set-item	true	c/cpython	Tools/c-analyzer/c_analyzer/match.py	42	dca2f0ef77bb62053a2ddc60d34fa167dae69d9b61482bc468ab14fd71b5079b	
 tx0/python:duplicate-set-item	true	python/core	homeassistant/components/bosch_shc/diagnostics.py	16	3efceb96aafbe47ba8d3839a78726c160e974244f445d4f2a39756a88f7ef262	
 tx0/python:duplicate-set-item	true	python/core	homeassistant/components/bosch_shc/diagnostics.py	19	c4789cd1389b3e7ebad914a7c3c5c0a57db5dab28047187709fe13900ca6b433	
 tx0/python:duplicate-set-item	true	python/cpython	Tools/c-analyzer/c_analyzer/match.py	34	5a5bd57d29c325ea0d76c0793f8a56c4b74130ad73f87fa56465841059e25231	
@@ -1215,9 +1292,20 @@ tx0/python:empty-membership	intended	python/zulip	tools/lib/provision.py	159	c0a
 tx0/python:empty-membership	intended	python/zulip	tools/lib/provision.py	159	8e714062cb3ce50e51f33612f7d462b39b443a654d3ea5845c7390c27aca681b	noqa RUF060, placeholder lists
 tx0/python:enum-with-generated-methods	true	python/saleor	saleor/payment/interface.py	25	1315f3908de4bca4dc1085866da5d38734da8cc25e61a7fae5b919ccc8dc90b3	
 tx0/python:except-shadowed	true	python/sympy	release/github_release.py	366	751fc5bbc2d823b2186478e2761a06f8aaa45592bf149df80dfa229d0b063a6e	
+tx0/python:finally-control-flow	true	c/micropython	ports/cc3200/tools/update-wipy.py	114	c01c17f5a69516ee2a5f811c9fc1c6483de607277453b5883e69b211789a6933	
+tx0/python:finally-control-flow	true	c/micropython	ports/cc3200/tools/update-wipy.py	172	133a02ef8f2de7e92fb2bce6e1a94483db1cc9835e86eade172428937c644306	
+tx0/python:finally-control-flow	intended	c/src	gnu/llvm/clang/tools/scan-build-py/lib/libscanbuild/__init__.py	201	0a16a001ec5f954a9ad1ec1b9acf320499e60686295fdf4fb1c6d171bfae9033	comment: always return the real exit code
+tx0/python:finally-control-flow	true	java/ghidra	GhidraBuild/IDAPro/Python/7xx/loaders/xml_loader.py	108	86f5b000164df88eed46b5e6b25408c50733aedfd795ab9ac815e30a0b438a33	
 tx0/python:fromkeys-shared-value	true	python/netbox	netbox/netbox/context.py	11	0463773925e9e4cf796499e05ecc6612622ac6523836f226d7cb45f3d2b61c92	
+tx0/python:identical-operands	true	c/wireshark	tools/json2pcap/json2pcap.py	223	7669101719b701a0f2a3cd741777203aecf14bedc95cbb365910251bc7450374	
 tx0/python:identical-operands	true	python/sqlalchemy	lib/sqlalchemy/ext/associationproxy.py	1025	766b57980e2becf26654ce0c533ce165f055cd0ab8f24d73ab81b00d42a36084	x and x or y
 tx0/python:identical-operands	true	python/sympy	sympy/physics/optics/medium.py	88	35aa1a40c876355cba01b85a68131f88e3d968ee4adbb772c5792d5cb327dc5e	
+tx0/python:invalid-escape	true	c/libuv	tools/make_dist_html.py	85	c9b96ba4938acc502c82769831f15690172c6204ad0ac8fab4dbb1791ba84f0b	
+tx0/python:invalid-escape	true	c/linux	drivers/comedi/drivers/ni_routing/tools/convert_csv_to_c.py	47	2a7fbea9022ad77b21ffa2fd733525c2b88017703d64967dd39d0bd604b17369	
+tx0/python:invalid-escape	true	c/qemu	scripts/render_block_graph.py	90	8dee25dfe8b7ea6a851cb6f2368451109f7a0377f8fd547ef49894f0619ce043	
+tx0/python:invalid-escape	true	c/src	gnu/llvm/llvm/utils/DSAclean.py	27	f74a10062762879f1a11feceacab7ce05b322d1a455cbfb55b614664e7cfce13	
+tx0/python:invalid-escape	true	c/src	gnu/llvm/llvm/utils/update_test_prefix.py	37	219b8d302191201ee49c0ccf5a6cdf1ddbc9e924a5fb79fbf43a7ea1838850eb	
+tx0/python:invalid-escape	true	c/systemd	tools/fetch-mkosi.py	44	6945cd14c2c1c6902c6858fe5818038cc17ebc7cc947617496be25001ae0c473	
 tx0/python:invalid-escape	true	go/kubernetes	hack/verify-flags-underscore.py	78	062ea3d1ed79a26c1cd2ac1eb54b600430730b58cf6a341c5097b4e0c3162607	
 tx0/python:invalid-escape	true	go/kubernetes	hack/verify-flags-underscore.py	79	fc35ea431f7571807c12cb8466c2f96d132063d624dafc033e0e4c013041f0a9	
 tx0/python:invalid-escape	true	go/kubernetes	hack/verify-flags-underscore.py	80	d1888b0fae9bc98231690dfb1c9d8a3a5669d594b40181ed04e64cccb2f477c8	
@@ -1227,14 +1315,26 @@ tx0/python:invalid-escape	true	go/kubernetes	hack/verify-flags-underscore.py	83	
 tx0/python:invalid-escape	true	go/kubernetes	staging/src/k8s.io/kubectl/pkg/util/i18n/translations/extract.py	59	f74a10062762879f1a11feceacab7ce05b322d1a455cbfb55b614664e7cfce13	
 tx0/python:invalid-escape	true	go/kubernetes	staging/src/k8s.io/kubectl/pkg/util/i18n/translations/extract.py	65	b6b67e7870382cf9e3cdcb1f246a6d7b3214f6c842b342db4902d859d269ae49	
 tx0/python:invalid-escape	true	go/kubernetes	staging/src/k8s.io/kubectl/pkg/util/i18n/translations/extract.py	67	54f1e53acf6604c3755e31cecb855f67c7dd32ed21bad96bccd1d641585eb6d2	
+tx0/python:invalid-escape	true	java/ghidra	Ghidra/Debug/Debugger-agent-lldb/src/main/py/src/ghidralldb/methods.py	47	e56367913ecf90dca7843a40f3ac928239bc488f5b6727018dd5afec61f1e963	
+tx0/python:invalid-escape	true	java/openapi-generator	samples/openapi3/client/petstore/python-pydantic-v1/setup.py	49	7abb4de3b142e5f6f9f6e9181c70484d31eef1edc3bf9c7335a93b72b5ccb382	
+tx0/python:invalid-escape	true	java/rocketmq	dev/merge_rocketmq_pr.py	261	9984ffb9b2b1a5833bffb30811f4a5218af477f12671ae3171be863f5466b257	
+tx0/python:invalid-escape	true	java/zookeeper	zookeeper-contrib/zookeeper-contrib-monitoring/check_zookeeper.py	284	34802b79fd57c30d37c1845e455f2c130304d7ab8a982e8bf0d281b6c74b79b6	
 tx0/python:invalid-escape	true	python/vllm	.buildkite/performance-benchmarks/scripts/compare-json-results.py	367	8b1644d2d7e7f9a78543ff7820f13e3645125653f8b8313e22d66ff571a9d8a1	
 tx0/python:invalid-regex	false	python/airflow	providers/databricks/src/airflow/providers/databricks/utils/databricks.py	26	bf78c69b12a8d9da4fc5bf1a2a9f127f9cbfc95a94a6da384adfb31c946f5cd2	re accepts this surrogate range
+tx0/python:is-literal	true	c/src	gnu/llvm/clang/utils/ABITest/TypeGen.py	46	cd5b7618bbad14bc8d144a15a6a3eece7885f490abe97d41cae5e855df158bc5	
 tx0/python:isinstance-bad-class	false	python/core	homeassistant/components/traccar_server/coordinator.py	110	e9f370ce6727e2bb1eb9fa2231c013956c4619b480191e9537166bf37adcebac	inside if TYPE_CHECKING, never executed
 tx0/python:isinstance-bad-class	false	python/core	homeassistant/components/traccar_server/coordinator.py	111	24ccf7945466b5679e6e156a3eb44e8bfc6b31dad3ebf9bc21212c01b237c8e4	inside if TYPE_CHECKING, never executed
 tx0/python:isinstance-bad-class	false	python/core	homeassistant/components/traccar_server/coordinator.py	112	d9fb74fcadfe86a4eb4c3f4dac7618d2097daaae89305ff5d0c651cae4a8afd1	inside if TYPE_CHECKING, never executed
+tx0/python:length-sign-test	true	java/ghidra	GhidraBuild/IDAPro/Python/9xx/python/idaxml.py	1629	d4352032bc3ad7638c24d54ac6ff44b236dd11f4bac2d744c985479f6aca105b	
 tx0/python:logging-format-mismatch	true	python/vllm	vllm/distributed/device_communicators/quick_all_reduce.py	179	25dcbf7c63a5516c3c8e375dbd2ea683a34feb42bc7abe6d4c0fbc334b6638c7	
 tx0/python:logging-format-mismatch	true	python/vllm	vllm/distributed/kv_transfer/kv_connector/v1/moriio/moriio_connector.py	2502	a5a0d4c4793ba5cd749e6074015334716e0c36ea17c70fdc030053fe3437d062	
 tx0/python:logging-format-mismatch	true	python/vllm	vllm/v1/engine/tensor_ipc.py	143	91456cadc653bbf14077a8b4b736f2ccc94b69fb04a59dd18cfabf99887987f1	
+tx0/python:modified-while-iterating	true	c/src	gnu/llvm/clang/docs/tools/generate_formatted_state.py	94	ce6dee5c92ec63474578577e905b167f38ea38ed51bd1ebb99dd1bb5942f2377	
+tx0/python:modified-while-iterating	true	c/src	gnu/llvm/clang/docs/tools/generate_formatted_state.py	107	acf5bc5c778723c45be3aa4397a76019bc4e36e1d939061ccbeb0ead153a5d47	
+tx0/python:modified-while-iterating	true	c/systemd	tools/update-dbus-docs.py	243	f8f2f236585db3e5fef9bc87b10c792db5ce1d3da2f724295840eed44c5b1ccf	
+tx0/python:modified-while-iterating	true	c/systemd	tools/update-dbus-docs.py	245	bf502cba855dc5e05adfc6479cc212f46e701bfecf0f812210571dbb5f16bbad	
+tx0/python:modified-while-iterating	true	c/systemd	tools/update-dbus-docs.py	247	ceae7e48bf1bdbf5bb2860ef12c4f12cac0c1f16591e30088405c30381931cc5	
+tx0/python:modified-while-iterating	true	c/zephyr	scripts/pylib/twister/twisterlib/hardwaremap.py	434	5fec2a44089c7d14c99fa43ad6d791d5491fd530513188b0ee073575888a96d2	
 tx0/python:modified-while-iterating	true	go/kubernetes	hack/boilerplate/boilerplate.py	174	aa7244aec6313d21450de8595dbbaa661418e6ba9d1c776baa6795b6801ca685	
 tx0/python:modified-while-iterating	false	go/moby	daemon/libnetwork/cmd/ssd/ssd.py	113	5c9e8f7d13400c975e125d708b0abb80b98fea925b4b20998c7b5ad957110f6b	Python 2 file, keys() returns a copy
 tx0/python:modified-while-iterating	false	go/moby	daemon/libnetwork/cmd/ssd/ssd.py	118	98ec61e4457ff4848ebe83b4470ce946c62cfbf511fc59853dc1d14db62c251e	Python 2 file, keys() returns a copy
@@ -1269,8 +1369,20 @@ tx0/python:mutable-default-argument	intended	python/vllm	vllm/v1/sample/ops/topk
 tx0/python:mutable-default-argument	intended	python/yt-dlp	yt_dlp/extractor/generic.py	986	bc361cef2f88f707e3243795b07606cef4a2af79889345ed5e6fbb0c0bbfab02	wrapped in MappingProxyType to prevent mutation
 tx0/python:mutable-default-argument	true	python/yt-dlp	yt_dlp/extractor/rcti.py	300	42db938d5d55e45d1d9ff790466fe934eb3342f78626234f9117815f83ffcf0a	
 tx0/python:mutable-default-argument	true	python/zulip	zerver/actions/invites.py	195	aa19685379a017a612d779f628a9a2ddb90cf513b4813ad8ace61f333fa04f5f	
+tx0/python:not-an-exception	true	c/src	gnu/llvm/lldb/utils/lui/debuggerdriver.py	32	9fc7d4b7ab9054427579ca2b137f51a41b91a9c9f21f80b0206256e97f5f8c7a	
+tx0/python:not-an-exception	true	c/src	gnu/llvm/lldb/utils/lui/sourcewin.py	196	963043fbcf36216376dceb14c306a75aa8b9003cc850174beab501751e95ca9f	
+tx0/python:not-an-exception	true	c/src	gnu/llvm/llvm/utils/lit/lit/llvm/subst.py	145	5badaf830d6f202fd91199327156ad7d375e17ec2cc999551f2b20d21843d618	
 tx0/python:not-an-exception	true	python/transformers	src/transformers/models/gpt_oss/convert_gpt_oss_weights_to_hf.py	231	2ec6dbd873f15728372b6baa60c9cf9600a8aafad99f1cdfc17bf00e31e28e0e	
 tx0/python:not-an-exception	true	python/transformers	src/transformers/models/gpt_oss/convert_gpt_oss_weights_to_hf.py	240	34c095ffd5bd53380629bee57228ea735fb687043bfa71ed039f2464bd0b6c80	
+tx0/python:percent-format	true	c/src	gnu/llvm/lldb/examples/python/crashlog.py	152	d2449c1d62d8aa3bbb59231246f5d4107e646589dde34dcbf43c44679c83c9ec	
+tx0/python:print-redirect	intended	c/ruby	misc/lldb_disasm.py	243	1c70b0decf34e2a7e3e321666d7b619eb4e2318f1628ad5b8693520767931586	Python 2 script, print >> is its syntax
+tx0/python:print-redirect	intended	java/zookeeper	zookeeper-contrib/zookeeper-contrib-monitoring/check_zookeeper.py	57	ff9f0b1a4aa0c4125d628a11cdd6c8875129b5dd4db3dcf2a45f5c1ee537395c	Python 2 script, print >> is its syntax
+tx0/python:print-redirect	intended	java/zookeeper	zookeeper-contrib/zookeeper-contrib-monitoring/check_zookeeper.py	61	8fe53d87a09fe00a5bc29d46f7decae3ac7ce67b2252e10b1aca2e62bf0aa77e	Python 2 script, print >> is its syntax
+tx0/python:print-redirect	intended	java/zookeeper	zookeeper-contrib/zookeeper-contrib-monitoring/check_zookeeper.py	108	ba8e60f8674b47385899f95b33f08dd7d388c8911292ef164f850ad7ae3afe81	Python 2 script, print >> is its syntax
+tx0/python:print-redirect	intended	java/zookeeper	zookeeper-contrib/zookeeper-contrib-monitoring/check_zookeeper.py	117	ae2590d5f733bda2b560c4a303b182d3c138b133b33ed74f90a26e3cb7427727	Python 2 script, print >> is its syntax
+tx0/python:print-redirect	intended	java/zookeeper	zookeeper-contrib/zookeeper-contrib-monitoring/check_zookeeper.py	125	83bd02a5371d128dbf9bf4dd155b756761042e98a6af5a51c41a6c0a6990a239	Python 2 script, print >> is its syntax
+tx0/python:print-redirect	intended	java/zookeeper	zookeeper-contrib/zookeeper-contrib-monitoring/check_zookeeper.py	153	bd4adeb4c7c6739a8535ba48fa74cefdccbf4403fa8664133601077f3aa25068	Python 2 script, print >> is its syntax
+tx0/python:print-redirect	intended	java/zookeeper	zookeeper-contrib/zookeeper-contrib-monitoring/ganglia/zookeeper_ganglia.py	181	e6087d9fe1cc277bdc0eff0a1a3c0cb03e3fdfb951c81f960caa01b4e9eb43a9	Python 2 script, print >> is its syntax
 tx0/python:property-accessor-arity	false	python/sqlalchemy	lib/sqlalchemy/engine/cursor.py	1581	a413c2ca41bc67f509398da7f5d28cf12f66bd13c5da3dd48451dcbc07bf2302	getter always raises, NoReturn
 tx0/python:property-accessor-arity	false	python/sqlalchemy	lib/sqlalchemy/engine/cursor.py	1585	7c83afff984368796b77e595b012d33f358e2a11154881116340976748e5d537	getter always raises, NoReturn
 tx0/python:property-accessor-arity	false	python/sqlalchemy	lib/sqlalchemy/engine/cursor.py	1589	8ca33121a8d1f83dd0d2f5cf9f2543d66bfeb8480e14ed33b3c12f9b7fdb7e71	getter always raises, NoReturn
@@ -1301,6 +1413,11 @@ tx0/python:special-method-arity	intended	python/mypy	mypy/stubgenc.py	208	998f93
 tx0/python:stop-iteration-in-generator	true	python/celery	celery/backends/asynchronous.py	246	b470192e2bcebc4dd1d925c59aeca1030f3f4fa209fcabb4191194ce411a329d	
 tx0/python:stop-iteration-in-generator	false	python/keras	keras/src/backend/tensorflow/trainer.py	776	88c41dd40f88c729d445300f8c565cc7793be5e8e08de52af4cd6e6f5b41837e	unsure: contextmanager wrapper may handle it
 tx0/python:stop-iteration-in-generator	true	python/sympy	sympy/logic/algorithms/minisat22_wrapper.py	46	b4e06c5e16a3212b509bd02e4447401070715ea965f45fecfa86e52c81b78711	
+tx0/python:tempfile-mktemp	true	c/src	gnu/llvm/lldb/examples/python/delta.py	38	5fa3608397dfe505ddd8aa91530b4048af105795ea2e35411253230edd5b2c28	
+tx0/python:tempfile-mktemp	true	c/wireshark	tools/pkt-from-core.py	181	f7b0065093900e2ab5b60451e2a2c60315c2cec7d7e0989ae5321e9e27569a9b	
+tx0/python:tempfile-mktemp	true	c/wireshark	tools/pkt-from-core.py	318	ac126f281d1f0e6757eceea09bd1542af63588631873b13de784fbae3c04fdb9	
+tx0/python:unparsable-number-literal	intended	c/kitty	shell-integration/ssh/bootstrap.py	20	ed8be8da396c9c1c4dba222bcfde70c2a38c41df94eeab3c3c9fb483980ed7fa	template placeholders replaced before the script runs
+tx0/python:unparsable-number-literal	intended	c/kitty	shell-integration/ssh/bootstrap.py	22	0ecc0aeea477d94734c43e2862f7a5e69293e2b0e05bcab5ff14e67777613ae9	template placeholders replaced before the script runs
 tx0/python:unraised-exception	true	python/keras	keras/src/backend/jax/sparse.py	238	fd54663425e98d2980306ee8f905146efbc8f45a14c68e17d88272c5b5e5cb1c	
 tx0/python:unraised-exception	true	python/sympy	sympy/functions/special/polynomials.py	1180	012dd102a22656b59351e280c5dd7b0b261bb406530c8e88804567d758e62452	
 tx0/python:unreachable-code	intended	python/cpython	Tools/c-analyzer/c_analyzer/datafiles.py	119	4484baab5679d34a8580aa2e325f782c1f8b87beb31a4e14e63ea48ad2ec0cc5	code disabled on purpose
@@ -1365,6 +1482,27 @@ tx0/ts:async-promise-executor	intended	ts/storybook	.yarn/releases/yarn-4.18.0.c
 tx0/ts:async-promise-executor	intended	ts/strapi	.yarn/releases/yarn-4.18.1.cjs	224	3958ce69eaa251b93e8f1c7a2a20a62c34dc5c0405482f38c6ff32b588b1942a	vendored Yarn release
 tx0/ts:async-promise-executor	true	ts/typeorm	packages/typeorm/src/driver/sqlserver/SqlServerQueryRunner.ts	111	ab00e9d54ee3fb0d67aa52d4a1da95dad62108e0c38f6149b38b4c3ca4aa0f48	
 tx0/ts:async-promise-executor	intended	ts/vscode	extensions/vscode-test-resolver/src/extension.ts	101	482cbd0d691d64343be345e6f8021e7f70f2ba4a2ab4d3a6bfae6d6e72268f39	eslint-disable no-async-promise-executor
+tx0/ts:await-of-non-thenable-type	true	js/expo	packages/expo-type-information/src/commands/generateViewTypesCommand.ts	17	a8222feb6a3f79df4690d9bde175f1b6c1351344a52380d50b8e3dc77fe8a1bd	
+tx0/ts:await-of-non-thenable-type	true	js/expo	packages/expo-type-information/src/commands/preprocessFileCommand.ts	21	176c40fdf478409548f6deab7b8dfd43ec8d5ff61b5a3eccbdbdd58f697cf127	
+tx0/ts:await-of-non-thenable-type	true	js/expo	packages/expo-type-information/src/commands/shortModuleInterfaceCommand.ts	20	f2a3353eedf16934e5bd0bd9c50015d3b8d5c964cd5b97b537d568b3223208ea	
+tx0/ts:await-of-non-thenable-type	true	js/gatsby	packages/gatsby-plugin-page-creator/src/gatsby-node.ts	431	355caeff8a102ad71ca0d037c1d16dc6a98d5de65ec7ec49f42c7eeeec7039db	
+tx0/ts:await-of-non-thenable-type	true	js/gatsby	packages/gatsby/src/utils/page-ssr-module/entry.ts	365	da1069bcbfcba1b9d3a20777daaa3738a322a57a656dffc237779318f12f057e	
+tx0/ts:await-of-non-thenable-type	false	js/meteor	tools/isobuild/import-scanner.ts	180	2962bc0b4f3603cbb8ce63293ac6347964e4470e17dc96b494639e52c17cb502	the value can be a promise at run time, as the code elsewhere checks
+tx0/ts:await-of-non-thenable-type	false	js/meteor	tools/isobuild/import-scanner.ts	1008	a5f6c4881aafc722e89b13807d13614f107681c9bed856e119289c34ba89a4d1	the code checks for a promise; the declared type is narrower than the value
+tx0/ts:await-of-non-thenable-type	true	ts/angular	scripts/benchmarks/index.mts	126	cee2fabf35e6d82dc25cf7d40e50d610d151449fa95a1bbbc4642ee1969d44e5	
+tx0/ts:await-of-non-thenable-type	true	ts/angular	scripts/benchmarks/index.mts	158	2db4c24c6bc521991d317c4d961e26f55d08cce9e9196c4481421e9ad5b7d865	
+tx0/ts:await-of-non-thenable-type	true	ts/angular	scripts/benchmarks/index.mts	228	761a9c9ab8ae9beeb48839b4ddf13cc7e0028f9dcd0db832f9390b169c3da461	
+tx0/ts:await-of-non-thenable-type	true	ts/next.js	packages/next/src/server/dev/hot-reloader-turbopack.ts	2360	1fe7f982feb60b1ecb6647d298f5fb188e898f22e05cafea69bec048536e1b6f	
+tx0/ts:await-of-non-thenable-type	true	ts/next.js	turbopack/crates/turbopack-node/js/src/worker_thread/evaluate.ts	37	efa327b7dc3bceb64b66b91e46cf55eb7431e58b6bd722fc8677dc961ec20e50	
+tx0/ts:await-of-non-thenable-type	true	ts/next.js	turbopack/crates/turbopack-node/js/src/worker_thread/evaluate.ts	48	74bcab1c2ae211423c94a0856c0c63fb351857c5fd0cf6813a8fb7413e30386f	
+tx0/ts:await-of-non-thenable-type	true	ts/storybook	code/core/src/manager-api/modules/refs.ts	213	192715421866b668f1bf11e9c0b0207b03591ab890c6c0ffeba6d4d5a565dcdf	
+tx0/ts:await-of-non-thenable-type	true	ts/storybook	code/core/src/manager-api/modules/refs.ts	306	e3e2c4addaf40108c96ed962101ce7e0888fdcdb65953f2a42bc2a3813ca0963	
+tx0/ts:await-of-non-thenable-type	true	ts/tldraw	apps/docs/scripts/update-algolia-index.ts	230	8d257d1f2cb976a8c11e9871189fae4763f9f724eea6a760901467313444ddf9	
+tx0/ts:await-of-non-thenable-type	true	ts/vscode	src/vs/base/node/powershell.ts	295	e8680e214c5297a4c7de6670f1e88c15cfb477a2e8baea9e61f27783bda44c8c	
+tx0/ts:await-of-non-thenable-type	true	ts/vscode	src/vs/workbench/contrib/tasks/browser/taskQuickPick.ts	333	16aff4abbf50f392669127c92e07769348439c0b6e2e160f060f14f4ffc7977b	
+tx0/ts:await-of-non-thenable-type	true	ts/vscode	src/vs/workbench/contrib/welcomeGettingStarted/browser/gettingStarted.contribution.ts	208	1aa17c2cb3f57dfb88d8aa0c91c865b1f5460ff7bf86941f7964f08650a20475	
+tx0/ts:await-of-non-thenable-type	false	ts/zod	packages/zod/src/v4/core/schemas.ts	259	6b4ec0c7a06c3c9a5691a7fc8da3f5656bcc1157586524fcc85869844699e977	the code checks for a promise; the declared type is narrower than the value
+tx0/ts:bitwise-logic	true	java/nacos	console-ui/src/pages/AI/McpManagement/McpManagement.js	759	99bfd2ffe1005601b901a6d0746a2917d098f2385265f4f4a265891c7d5aeb1b	
 tx0/ts:bitwise-logic	intended	js/babel	.yarn/releases/yarn-4.17.0.cjs	299	8e1ef1966136bdc31e9f541eaea44043abf215f13e0e6d11afa530af9efac842	vendored bundle or Yarn release
 tx0/ts:bitwise-logic	intended	js/babel	.yarn/releases/yarn-4.17.0.cjs	299	a45fb6fc37ca2b4ba46378b22582bee0bcbbf8785f9fa05d766fe649f374a250	vendored bundle or Yarn release
 tx0/ts:bitwise-logic	intended	js/babel	.yarn/releases/yarn-4.17.0.cjs	299	5a9f2d4de45349f5cd23b269868708d96434b41751d53b4ab4c2fedb02832d04	vendored bundle or Yarn release
@@ -1419,6 +1557,7 @@ tx0/ts:duplicate-case	intended	js/expo	apps/expo-go/ios/Exponent/DevMenu/Project
 tx0/ts:duplicate-case	intended	js/expo	apps/expo-go/ios/Exponent/DevMenu/ProjectSource/Resources/device-transformer.js	4388	5ecbb1c92eef76690248901ff82e81a330861e22b435566893af1e32d1ec7d4d	vendored bundle
 tx0/ts:duplicate-case	intended	js/expo	apps/expo-go/ios/Exponent/DevMenu/ProjectSource/Resources/device-transformer.js	4388	014225ec17151f92b04410831a7a2709298f146c07a2da998b64300917d3b727	vendored bundle
 tx0/ts:duplicate-case	intended	ts/next.js	packages/next/src/compiled/babel-packages/packages-bundle.js	316	96251119a7e3e0c4b6d1a15911ecb63d88d01422e1a92a12dd332136221c5f51	vendored bundle or Yarn release
+tx0/ts:duplicate-class-member	true	java/nacos	console-ui/src/components/DiffEditorDialog/DiffEditorDialog.js	33	5214ad765a2b6364f262a845efbad0818bed65d99f1543c2c11cf4a7a0dcd20b	
 tx0/ts:duplicate-class-member	intended	js/expo	apps/expo-go/ios/Exponent/DevMenu/ProjectSource/Resources/device-transformer.js	1309	fd1b0f1b4f07a037cd487d45acf0d0e8c7db9831f9bfd893171f1d9190ee9969	vendored bundle
 tx0/ts:duplicate-class-member	intended	js/expo	apps/expo-go/ios/Exponent/DevMenu/ProjectSource/Resources/device-transformer.js	1309	267f49971ea326e90a7e68699af63f08065d267e4467e59433dcc1bfda9989cc	vendored bundle
 tx0/ts:duplicate-condition	intended	js/webpack	lib/javascript/side-effects.js	70	9b5849daa8bd0490ca915413a8ae409212d2037773aa5fd508494c104b550699	eslint-disable no-dupe-else-if
@@ -1469,6 +1608,7 @@ tx0/ts:global-assign	false	js/meteor	packages/promise/legacy.js	4	797ce70bdb40ae
 tx0/ts:global-assign	false	js/meteor	packages/promise/legacy.js	6	4aab431093369ede409fa068e968227cc7c11905029f7d195dafba9bfbcc130d	Meteor package-scoped variable, not the global
 tx0/ts:global-assign	intended	ts/next.js	packages/next/src/server/node-environment-extensions/date.tsx	52	33af4153bfe35601854c29e96196b75cbf4f944c5fbc9de9deb52235943ac24d	eslint-disable no-native-reassign, replaces Date on purpose
 tx0/ts:identical-branches	intended	go/tools	cmd/present/static/jquery-ui.js	6	a9817b054e578476339edb8f68fb5c093f405259f35432dd598096873f117a26	vendored jquery-ui
+tx0/ts:identical-branches	true	java/hadoop	hadoop-yarn-project/hadoop-yarn/hadoop-yarn-ui/src/main/webapp/app/components/tree-selector.js	269	cfce916930131346c14a2502308704c9b8fb89128b9c7898de63dacd04722abc	
 tx0/ts:identical-branches	true	js/Ghost	ghost/core/server/services/members/members-api/controllers/router-controller.js	697	3937652e6d006ed6ceca239e901e2ce216ebe0b3ebdad546b81d054b3eed4b68	
 tx0/ts:identical-branches	intended	js/babel	.yarn/releases/yarn-4.17.0.cjs	140	595ad3f9715a61a9177208c5a6a8a1f135fd95548be8efc7df112dee6fe905da	vendored bundle or Yarn release
 tx0/ts:identical-branches	intended	js/gatsby	.yarn/releases/yarn-1.21.0.js	77598	1012a697701de09bcfa7e8b65ecee986806411474f676308100741cfd80c33ff	vendored bundle or Yarn release
@@ -1476,18 +1616,29 @@ tx0/ts:identical-branches	true	js/pdf.js	web/firefoxcom.js	631	b0d3a69faaa2e71a2
 tx0/ts:identical-branches	intended	js/prettier	.yarn/releases/yarn-4.19.0.cjs	142	22f1b1e93933c42d0a46c688af6192945e02e1314f03ed2a77b034372ac7386d	vendored bundle or Yarn release
 tx0/ts:identical-branches	intended	js/sequelize	.yarn/releases/yarn-4.18.1.cjs	292	25d62863c01fde20fd042577deb9bd6af281bfdd6726f899149d0a57df46f3b1	vendored bundle or Yarn release
 tx0/ts:identical-branches	true	ts/Rocket.Chat	ee/packages/abac/src/helper.ts	455	288ce2de75272738f31ed3e356b90fdeec4bf97ba84e13173d3515947f804730	
+tx0/ts:identical-branches	true	ts/Rocket.Chat	packages/models/src/models/TeamMember.ts	59	7491a577b58c18557959d7903782b1e521810e433fd0edf69a46dde3694ae8e3	
+tx0/ts:identical-branches	true	ts/Rocket.Chat	packages/models/src/models/TeamMember.ts	89	041be633d5b80ddac277a5b7ef7602fba4d5bd72c759a885a7315e0941122eb0	
 tx0/ts:identical-branches	intended	ts/TypeScript	src/testRunner/unittests/sys/symlinkWatching.ts	255	2a35422461f63402ca74c79020b79ed475bb0d5b080354d025c1289ccb7d7837	test expectations in unittests directory
 tx0/ts:identical-branches	true	ts/angular	packages/compiler-cli/src/ngtsc/annotations/ng_module/src/handler.ts	1101	3577a02b348d5d7deed5817c9343c0687f5b5df41e9f14d1f42734e583cff838	
 tx0/ts:identical-branches	intended	ts/cal.diy	.yarn/releases/yarn-4.12.0.cjs	290	f5e6570c3a2d899d3f29d3c2fb7cd368f925d597d06226777080d98e568ea2cc	vendored bundle or Yarn release
+tx0/ts:identical-branches	true	ts/cal.diy	apps/web/components/PageWrapperAppDir.tsx	29	7f99b264596f422da2049ce031382aff02501609abbbc888c5d67dd288d8d8e4	
 tx0/ts:identical-branches	true	ts/date-fns	codemods/expectify.js	219	d5811fcbda9991878a6521872746fdfe9aef7688a32b536d1ddd63ee1a4086fe	
+tx0/ts:identical-branches	true	ts/excalidraw	packages/element/src/binding.ts	455	f9bbedc058d484988b021d83284f217b9ab186db4bbc7abf9f65f975fabdab3b	
 tx0/ts:identical-branches	true	ts/excalidraw	packages/element/src/binding.ts	595	f1c34f2e4dbfa529c75de9beb6bb6839f1c84ad6e1a63802cd992f698eeb0ac2	
 tx0/ts:identical-branches	intended	ts/insomnia	packages/insomnia/bin/yarn-standalone.js	66337	1012a697701de09bcfa7e8b65ecee986806411474f676308100741cfd80c33ff	vendored bundle
 tx0/ts:identical-branches	intended	ts/jest	.yarn/releases/yarn-4.18.0.cjs	292	25d62863c01fde20fd042577deb9bd6af281bfdd6726f899149d0a57df46f3b1	vendored bundle or Yarn release
+tx0/ts:identical-branches	true	ts/lobehub	src/libs/better-auth/email-templates/workspace-member-removed.ts	13	246743bb42515c2d72e1ce10198b9cda9157d046e47378a50121a96fe80ea1a7	
 tx0/ts:identical-branches	true	ts/lobehub	src/libs/better-auth/email-templates/workspace-member-removed.ts	17	cadcc9c3141c49a92f04a30c1c4e802b1cd4f100a0ccd9ea0a21a31d4cf44687	
+tx0/ts:identical-branches	true	ts/lobehub	src/utils/gitignore.ts	82	1c06708a302e3c4034d1a4e49f46e5c6e3e66e7ce4d7bf2070b63b95394c93a7	
+tx0/ts:identical-branches	true	ts/n8n	packages/nodes-base/nodes/Aws/Cognito/helpers/utils.ts	381	eff2ec47eab341b202809dda8eaed0d7dfcc913869abe101aa302ca3e6b3c672	
+tx0/ts:identical-branches	true	ts/next.js	packages/next/src/server/next-server.ts	148	4b4d7333cd471925a3b9b37f58e7e556c71dd3d1d600fddfe73e1caa0a814ad0	
 tx0/ts:identical-branches	intended	ts/next.js	run-tests.js	1010	12f794262fd4c3156174c3a9d4f5d9292bac38f03efe092860d80bd1d0c0087e	branch keeps commented-out settings
 tx0/ts:identical-branches	true	ts/outline	shared/components/PullRequestIcon.tsx	59	86851a355fd29612ab792ccf9e36abaa9b05f680c1451927569eb74d75dfde67	
+tx0/ts:identical-branches	true	ts/payload	packages/ui/src/views/Document/generateEditViewMetadata.ts	43	2e876fa364d56cee7fb7dd1809dbd8fe3c2dc23aa634945f7535b9d431642d27	
 tx0/ts:identical-branches	intended	ts/storybook	.yarn/releases/yarn-4.18.0.cjs	292	25d62863c01fde20fd042577deb9bd6af281bfdd6726f899149d0a57df46f3b1	vendored bundle or Yarn release
 tx0/ts:identical-branches	intended	ts/strapi	.yarn/releases/yarn-4.18.1.cjs	292	25d62863c01fde20fd042577deb9bd6af281bfdd6726f899149d0a57df46f3b1	vendored bundle or Yarn release
+tx0/ts:identical-branches	true	ts/vscode	src/vs/editor/contrib/dnd/browser/dragAndDropCommand.ts	86	959d5cb5bf457e790512984a97fc7717082bf1bb69f9924f70f6e3ecc98868cd	
+tx0/ts:identical-branches	true	ts/vscode	src/vs/workbench/contrib/comments/browser/commentNode.ts	348	568fb563e535e590bd8d819f2b6cec2fe603b18c95b69e2ea05507b6a5c76f6d	
 tx0/ts:identical-operands	true	go/traefik	webui/src/components/resources/DetailsCard.tsx	20	6f5286062662a808afcf6dd973f9d021250fd2a9111e15c1146ca1adbbc012e2	
 tx0/ts:identical-operands	true	js/Ghost	koenig/kg-default-cards/src/cards/embed/twitter.ts	82	7052f8b20cd2a12b485615480461203cd377fb1457d39861826aafc93aa03145	
 tx0/ts:identical-operands	intended	js/babel	.yarn/releases/yarn-4.17.0.cjs	292	65e003bc56aaa5f95915048c14e76717bd34c44e5198c9f8951a71a9bf2b3265	vendored bundle or Yarn release
@@ -1553,6 +1704,7 @@ tx0/ts:loss-of-precision	true	ts/next.js	packages/next/src/shared/lib/fnv1a.ts	2
 tx0/ts:loss-of-precision	true	ts/next.js	packages/next/src/shared/lib/fnv1a.ts	23	9251f9b1a3275d9cb1f05373a91ab27ca14d76cfc7cef00158a731a1f0565fb7	number literal rounded before BigInt, constant wrong
 tx0/ts:loss-of-precision	true	ts/next.js	packages/next/src/shared/lib/fnv1a.ts	25	36f3bd9c071e436d447724011b6a7ecd66f9d28fdfee30023c05dcee03e63dcd	number literal rounded before BigInt, constant wrong
 tx0/ts:loss-of-precision	true	ts/next.js	packages/next/src/shared/lib/fnv1a.ts	28	806b8f83ced95994d30266fba09d3ababf59b2ee3235531d62907fc4790c5b1f	number literal rounded before BigInt, constant wrong
+tx0/ts:membership-test-misuse	true	java/thingsboard	ui-ngx/src/app/shared/models/telemetry/telemetry.models.ts	709	d3862955d4ea5548fb327d7ca5371eb869931db08c546dc3522f511f79c937b8	
 tx0/ts:membership-test-misuse	intended	python/vllm	vllm/entrypoints/serve/instrumentator/static/swagger-ui-bundle.js	2	b61cc90558b4b507e58837d65807c9e778a54065771f78768abdaeef099eb148	vendored bundle or Yarn release
 tx0/ts:membership-test-misuse	false	ts/payload	packages/richtext-lexical/src/features/upload/client/plugin/index.tsx	332	f207ce4ae45017dd62934bc5d8637294924bbd5b6ca98fb602eea21bf470475d	DragEvent exists at run time in browsers
 tx0/ts:membership-test-misuse	false	ts/zod	packages/zod/src/v4/core/schemas.ts	3879	269ea529511f3d0781d52ec57265e9fb87273b9e468a52499f7db2ffdef22903	File exists at run time
@@ -1586,27 +1738,35 @@ tx0/ts:read-only-assign	true	js/meteor	scripts/admin/bump-all-version-numbers.js
 tx0/ts:read-only-assign	true	js/meteor	tools/packaging/tropohouse.js	474	00dd09f29ddc586454ab1d39008e071b2d15a221eff2961d6f8a198f8958ba26	assigns to a destructured const, TypeError when the env var is set
 tx0/ts:return-skips-catch	intended	java/nacos	console/src/main/resources/static/next/js/vendor-monaco.js	401	cd642973e9bb3c0e3136c8de95c017885664d68b1465f90aed2ffc7b5c9c0710	vendored minified bundle
 tx0/ts:return-skips-catch	true	js/Ghost	ghost/core/server/services/oembed/oembed-service.js	941	5b969aa8f76563826fd7d3c401e189469b9f1237c9abcb6332233b10f36afb7c	
+tx0/ts:return-skips-catch	true	js/Ghost	ghost/core/server/services/oembed/oembed-service.js	988	e462550542b5c1fe754c930e40aa53f9554d248992ef230ddd5e6085de1c36db	
 tx0/ts:return-skips-catch	true	js/NodeBB	src/activitypub/contexts.js	137	3a8b6c5cf669d7f57322420ba9f4210088ac845b4ef669a4bca3d3ea1e1dd63c	
 tx0/ts:return-skips-catch	true	js/fastify	scripts/validate-ecosystem-links.js	78	7bd762a3c6b6115931e82df3073b09ae43bb29b810946d9088691b5d4d46a980	
 tx0/ts:return-skips-catch	true	js/gatsby	packages/gatsby-plugin-sharp/src/duotone.js	41	9ae294ead4f4e71886031662a5d0519f38c189267f45e867fc76e8e357102e43	
 tx0/ts:return-skips-catch	true	js/meteor	packages/mongo/changestream_observe_driver.js	300	db383ec7e9f63b5c4c61d876eb8a52b4145e40a1053e534b6020f880171cde0f	
+tx0/ts:return-skips-catch	true	js/meteor	packages/mongo/changestream_observe_driver.js	304	3e61cd905eed2f6634895c153315eb79cd1a417d7b0db694c2c562fbf9788a69	
+tx0/ts:return-skips-catch	true	ts/Rocket.Chat	apps/meteor/client/lib/RoomHistoryManager.ts	228	f4ad9a971b51cb3c11b3d866d7a0dee7ba17f35677bc6940b96377675f90caef	
 tx0/ts:return-skips-catch	true	ts/Rocket.Chat	packages/agenda/src/Agenda.ts	603	a21d1cc020fdb8ecae5b559dee0ef42b09bb062378ce041f31c0b1f40486b1a3	
 tx0/ts:return-skips-catch	true	ts/angular	packages/service-worker/worker/src/driver.ts	621	2eb110d0c59552823ef8d416a39e7233bf88fb2d64567a9f45acb0cedb08501d	
+tx0/ts:return-skips-catch	true	ts/angular	packages/service-worker/worker/src/driver.ts	631	66faebe261d94eccf0e13d3fa13d550a699e11bd7e6540f6b83241868a09bbac	
+tx0/ts:return-skips-catch	true	ts/astro	packages/astro/src/content/runtime.ts	640	477afe95fb4328e604229954d37df61e9fa260e4bb8ab1cdc5a2260652443a37	
 tx0/ts:return-skips-catch	true	ts/astro	packages/astro/src/core/errors/default-handler.ts	130	23a415e5e0008b2d3f55c815097e00c4e90afa7e10f37ae3872dca59b0fa2140	
 tx0/ts:return-skips-catch	true	ts/astro	packages/astro/src/core/errors/dev-handler.ts	81	96669d2f5fc45379172dcb7cbe931220c3b966c08894696d41a6f05ed7d1e1e5	
 tx0/ts:return-skips-catch	true	ts/cal.diy	packages/features/auth/signup/utils/validateUsername.ts	113	e0dad0d34ead62fec8fd1d819937e43aa37afc2f2fa78440390a3d375ba9cf0c	
+tx0/ts:return-skips-catch	true	ts/clients	libs/importer/src/importers/lastpass/access/services/crypto-utils.ts	47	a90afd0626d7d74c78f52fda403243308ea4cad89708a6f77a4e20623f82230c	
 tx0/ts:return-skips-catch	true	ts/clients	libs/importer/src/importers/lastpass/access/services/crypto-utils.ts	59	4bccc0180b455b7e90cea9edab2af82e34b28e239faadef3a09b33dee3c0ec9f	
 tx0/ts:return-skips-catch	true	ts/directus	app/src/interfaces/translations/use-translation-job.ts	251	be46e89bf8bec5c96a221a61d371229262ca9ce9bcaf6208e2b2026c8738e4c3	
 tx0/ts:return-skips-catch	true	ts/excalidraw	excalidraw-app/data/index.ts	235	1c410bbdab7735982e67356734cb83c87e15349e4a3936768a94d5ccae80801c	
 tx0/ts:return-skips-catch	true	ts/excalidraw	packages/excalidraw/subset/subset-shared.chunk.ts	31	821de3166bac1a35a74cd256be14924de744b8b9567c68380f71852dfdc15935	
 tx0/ts:return-skips-catch	true	ts/insomnia	packages/insomnia/src/main/har.ts	251	49931e3acf353bf1e5b0d6bd464699dd6654d2e637116e45b5290da5de256885	
 tx0/ts:return-skips-catch	true	ts/jest	packages/jest-util/src/requireOrImportModule.ts	57	90ad8c08b5b8db513e8a2fd625cceed7b79ecd0d4a5d833b2ccc0343a305c4d7	
+tx0/ts:return-skips-catch	true	ts/next.js	packages/next/src/server/base-server.ts	1692	c7bc330e7d345388a38f080605c0aed368252d173b804c5036f24d90de0aa7c9	
 tx0/ts:return-skips-catch	true	ts/next.js	packages/next/src/server/image-optimizer.ts	1062	5888f8107ef09b8a758c183e122c2633d2f6294aee1df9629e79ba37c3570239	
 tx0/ts:return-skips-catch	true	ts/payload	packages/payload/src/hierarchy/hooks/collectionBeforeChange.ts	137	8ec391fbf0e2af7abe1a9c78f857e2028ce78c7d18e987c9772a5633b5bc52ab	
 tx0/ts:return-skips-catch	true	ts/react-router	packages/react-router-dev/vite/plugins/prerender.ts	309	d430bf6fba70061656a26bd0d225e0aab9668240e4bef80b579a3e80ae70f5a7	
 tx0/ts:return-skips-catch	true	ts/storybook	code/lib/create-storybook/src/services/ProjectTypeService.ts	254	9befabbed60d889096527f860fc8c5d695c27890021ba19918e81d3bbce47d81	
 tx0/ts:return-skips-catch	true	ts/strapi	packages/plugins/users-permissions/server/src/controllers/auth.js	222	3f97c8ea554126c911f46f88661ab1df1a5cffbd1abf9b5555a0755fddc33d56	
 tx0/ts:return-skips-catch	true	ts/tldraw	packages/editor/src/lib/exports/embedMedia.ts	54	0f3c1d363a5777c94d7d6233ea07ebc76e19e3287a6646bd75e5485c259dc633	
+tx0/ts:return-skips-catch	true	ts/vscode	extensions/copilot/src/extension/tools/node/memoryTool.tsx	368	bc84fd02fc71334a7ca7f2a1596927838cc87a8f3133f2b1c94a60ff2a580a8f	
 tx0/ts:return-skips-catch	true	ts/vscode	src/vs/server/node/webClientServer.ts	209	a881a80dc21016b377f9cb7378a321aee42260931e1032b06a6cd66583f7367b	
 tx0/ts:return-skips-catch	true	ts/vscode	src/vs/workbench/contrib/chat/browser/aiCustomization/chatCustomizationsHover.ts	163	3cf8e738b37a1c731dc4bbca76c51f7bb39d791b50f52c72404536a2cf1e029f	
 tx0/ts:self-assignment	intended	js/babel	.yarn/releases/yarn-4.17.0.cjs	142	775c99182b57702d5bda212f839218c20bc716d42509c2b76944dcdc1a229f20	vendored bundle or Yarn release
@@ -1639,6 +1799,26 @@ tx0/ts:typeof-comparison	intended	ts/insomnia	packages/insomnia/bin/yarn-standal
 tx0/ts:typeof-comparison	intended	ts/insomnia	packages/insomnia/bin/yarn-standalone.js	112025	8de571eded220792a0208151b02bf0b29af0d8dcdc840de2e3c8873dbab357c9	vendored bundle
 tx0/ts:typeof-comparison	true	ts/playwright	browser_patches/firefox/juggler/protocol/PrimitiveTypes.js	8	78de6f725d62283b0c3b6f300a426f17cb9e1a6759d67cf8446dd5e80e42e939	
 tx0/ts:typeof-comparison	true	ts/vscode	extensions/copilot/src/extension/prompt/vscode-node/gitCommitMessageServiceImpl.ts	196	89dba6f545b8786f992147ba6449427bb5206f14849e9f384a4fe112648e738e	
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/api/sqlite3-api-glue.c-pp.js	822	76a1c174b52fe65c53cdf5eec502b37218543fadf41f622a2fc08319934ab774	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/api/sqlite3-api-glue.c-pp.js	823	e91de7b7065c46764427aefc2e665881d05722f375219531a1d3d36c9566ac04	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/api/sqlite3-api-glue.c-pp.js	825	7da8315b95c9907e0ce77881c9990a29afad9881ccf0a6d034c8161ecd3c4ece	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/api/sqlite3-api-glue.c-pp.js	826	cb54f5987dd53f969db13ab1327572a019c7d90867007e5744117ca729fe797f	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/api/sqlite3-api-glue.c-pp.js	827	55b591ebbe62072ffb94452c808b8ee5af34187bc1afb049163378c90e043ce5	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/api/sqlite3-api-glue.c-pp.js	828	5315d200741f76b6bbe364012326f2c7761d9d880d0d7deefd269257afd74f29	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/api/sqlite3-api-glue.c-pp.js	831	be2166fca525b091562b9e3f950b70281253e46c2e6d7aea569665090c7b0b1c	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/api/sqlite3-api-glue.c-pp.js	842	2053334955bd264ac268477cb31bf9b996bef3b402a18fd832813405d09be99d	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/api/sqlite3-api-glue.c-pp.js	860	68b04276adb93ff519c6ab40b69b014faa84d859b92904b743f1550256b6c695	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/api/sqlite3-api-glue.c-pp.js	873	bb07b176e479d2ff3438ae38a64a08ce50b39c678d392e832c8eec2b2e29153b	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/api/sqlite3-api-glue.c-pp.js	874	07a38035f2f99a658386e2c12a12869e133c0a4a3a9333d7336671454095a293	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/api/sqlite3-api-glue.c-pp.js	875	430aabeca15594a87269bb986abd633d24be3bbdbf78df0960ca30604ee5d956	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/api/sqlite3-api-glue.c-pp.js	877	0a5eb7c9770f94a06d2d2b09f3d971f3b86fb7b32c4f5160076ea946e9a5772d	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/api/sqlite3-api-glue.c-pp.js	878	e131f69258a76bd79389db197507a36963e36e4f4fb1d460e3e0ffb66f0103cf	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/common/whwasmutil.c-pp.js	396	dbf00490f9902888a7147eaf7a2ad853f2202926941bb34d6ab4b9f805af75c5	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/common/whwasmutil.c-pp.js	397	16340e4b531e34a9852692101feded1fad71379ea93e9938a4fb993e9bc04600	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/common/whwasmutil.c-pp.js	398	b3586d80a2e53829730c5fe9a281a221ebbaca475d141343ad5ed38c44c14c4d	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/common/whwasmutil.c-pp.js	399	7bfec07573b400d731fcc7779b698a44ffda0f541e1e36a68424f88ce08106e2	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/common/whwasmutil.c-pp.js	400	be952cf7d1aac25dbe790172e8c527a375d28420bf947c540e2da977b083b293	calls chained across lines on purpose, a builder style
+tx0/ts:unexpected-multiline	intended	c/sqlite	ext/wasm/common/whwasmutil.c-pp.js	401	9def48fc488069e95ac847dce080cf3bc85c877c507a23b75d4965fd378456f4	calls chained across lines on purpose, a builder style
 tx0/ts:unexpected-multiline	intended	ts/material-ui	packages/mui-codemod/src/v5.0.0/theme-spacing.test/actual.js	3	29ea185b71e381e7a8ff828c2ae6c9afd33c1e77831b5c970576acc19a06548f	codemod test fixture
 tx0/ts:unexpected-multiline	intended	ts/material-ui	packages/mui-codemod/src/v5.0.0/theme-spacing.test/actual.js	10	fc5812bfd25dbf8400059f247f77aa333af466b5d3c1b30376c99e6017eb3196	codemod test fixture
 tx0/ts:unexpected-multiline	intended	ts/material-ui	packages/mui-codemod/src/v5.0.0/theme-spacing.test/actual.js	11	7fbeafd2ad24fe8c18275e49dc369a9e338377ea37bc4ec15c57c09fbba24a03	codemod test fixture
