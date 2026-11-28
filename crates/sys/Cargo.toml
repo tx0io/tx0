@@ -14,3 +14,7 @@ tx0-testkit = { path = "../testkit" }
 
 [lints]
 workspace = true
+
+[features]
+# Checks the heap for blocks used after they were freed, see `alloc::CHECK`.
+alloc-check = []
