@@ -135,7 +135,7 @@ impl Ui {
 
 fn project() -> Project {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     project.write("main.go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n");
     project.write(
         "p.go",
@@ -309,7 +309,7 @@ fn tx0_toml_and_the_baseline_are_read_again() {
     ui.wait_for(&["3 findings in 2 files", "watching for changes"]);
     ui.press("\r");
     // Turning a rule off in tx0.toml takes its findings away at once.
-    project.write("tx0.toml", "tier = \"strict\"\n\n[rules]\n\"tx0/go:self-assignment\" = \"off\"\n");
+    project.write("tx0.toml", format!("{}\"tx0/go:self-assignment\" = \"off\"\n", common::ALL_TIER));
     ui.wait_for(&["2 findings in 1 file"]);
     // A tx0.toml with an error is reported, and the last good settings stay.
     project.write("tx0.toml", "tier = \"stricter\"\n");
@@ -317,7 +317,7 @@ fn tx0_toml_and_the_baseline_are_read_again() {
     ui.keep("config-error");
     assert!(ui.text().contains("2 findings in 1 file"), "{}", ui.text());
     // r reads it again too, here after a change the watcher may not have reported yet.
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     ui.press("r");
     ui.wait_for(&["3 findings in 2 files"]);
     ui.quit();

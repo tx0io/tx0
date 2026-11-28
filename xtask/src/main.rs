@@ -13,6 +13,9 @@
 //! `cargo xtask docs [--check]` writes `docs/rules.md` from the rule catalog, or checks that
 //! it is current.
 //!
+//! `cargo xtask rules-audit [--write]` checks the metadata, tests and organization of every
+//! rule of every pack, and with `--write` updates the counts in `docs/rules-audit.md`.
+//!
 //! `cargo xtask unicode <dir>` writes the width table of `crates/tui` from the Unicode
 //! Character Database files in `<dir>`.
 //! `cargo xtask release <version>` sets the workspace version in `Cargo.toml` and
@@ -33,6 +36,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+mod audit;
 mod bench;
 mod budgets;
 mod corpus;
@@ -54,7 +58,8 @@ fn main() -> ExitCode {
     }
 }
 
-const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask release <version> | \
+const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask rules-audit [--write] | \
+                     cargo xtask release <version> | \
                      cargo xtask bench [<dir>...] | \
                      cargo xtask bench check [--binary PATH]... [--tier T]... [--runs N] DIR... | \
                      cargo xtask bench rules [--jobs N] [--top N] [--out FILE] [--budget PERCENT] DIR... | \
@@ -77,6 +82,10 @@ fn rule_costs(root: &Path, args: &[String]) -> Vec<String> {
 fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
     match args.split_first() {
         Some((command, [])) if command == "policy" => Some(policy(root)),
+        Some((command, [])) if command == "rules-audit" => Some(audit::run(root, false)),
+        Some((command, [flag])) if command == "rules-audit" && flag == "--write" => {
+            Some(audit::run(root, true))
+        }
         Some((command, [version])) if command == "release" => Some(release::run(root, version)),
         Some((command, [dir])) if command == "unicode" => Some(unicode::run(root, Path::new(dir))),
         Some((command, rest)) if command == "pgo" => Some(pgo::run(root, rest)),

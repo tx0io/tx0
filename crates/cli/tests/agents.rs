@@ -35,7 +35,7 @@ fn committed(project: &Project) {
 #[test]
 fn the_agent_format_is_compact_and_stable() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     project.write("src/main.go", GO_BAD);
     project.write("src/p.go", GO_STRICT);
     project.write("lib/a.py", PY_BAD);
@@ -233,7 +233,7 @@ fn a_renamed_file_keeps_its_ids_and_a_copy_is_new() {
 #[test]
 fn the_gate_decides_the_exit_code() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n\n[gate]\nerrors = 0\nwarnings = 2\n");
+    project.write("tx0.toml", format!("{}\n[gate]\nerrors = 0\nwarnings = 2\n", common::ALL_TIER));
     project.write("p.go", GO_STRICT);
     let pass = project.tx0(&["check"]);
     assert_eq!(pass.code, Some(0), "two warnings are allowed: {pass:?}");
@@ -276,7 +276,7 @@ fn a_baseline_keeps_known_findings_out_of_new() {
 #[test]
 fn limits_keep_the_most_severe_findings() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n[rules]\n\"tx0/go:self-assignment\" = \"error\"\n");
+    project.write("tx0.toml", format!("{}\"tx0/go:self-assignment\" = \"error\"\n", common::ALL_TIER));
     project.write("a.go", GO_STRICT);
     project.write("b.go", GO_BAD);
     let run = project.tx0(&["check", "--format", "agent", "--max-findings", "1"]);
@@ -297,7 +297,7 @@ fn limits_keep_the_most_severe_findings() {
 #[test]
 fn fixes_are_previewed_as_diffs_and_applied_by_id() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     project.write("p.go", GO_STRICT);
     let preview = project.tx0(&["fix", "--dry-run", "--diff", "--unsafe"]);
     assert_eq!(preview.code, Some(0), "{preview:?}");
@@ -372,7 +372,7 @@ fn suppressions_are_written_in_the_language_of_the_file() {
 #[test]
 fn a_second_suppression_on_a_line_joins_or_goes_to_the_end() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     project.write("p.go", "package p\n\nfunc f(ok bool) bool {\n\treturn ok == true && ok == true\n}\n");
     let first = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
     assert!(first.len() >= 2, "findings of two rules on one line: {first:?}");
@@ -551,7 +551,7 @@ fn ids_survive_unrelated_edits() {
 #[test]
 fn output_is_byte_identical_across_caches() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     for i in 0..30 {
         project.write(&format!("d{}/f{i}.go", i % 4), if i % 3 == 0 { GO_STRICT } else { GO_BAD });
         project.write(&format!("d{}/m{i}.py", i % 3), PY_BAD);

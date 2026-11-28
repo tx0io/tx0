@@ -181,3 +181,9 @@ pub(crate) fn u64_at(value: &Value, path: &str) -> u64 {
 pub(crate) fn array_at<'a>(value: &'a Value, path: &str) -> &'a [Value] {
     at(value, path).as_array().unwrap_or_else(|| panic!("`{path}` is not an array"))
 }
+
+/// A configuration with every rule but the three that only ask for boilerplate (a license
+/// header and a final `else` or `default`), which would add a finding to nearly every
+/// example. The tests that need the style rules use it.
+#[allow(dead_code)]
+pub(crate) const ALL_TIER: &str = "tier = \"all\"\n\n[rules]\n\"tx0/go:missing-license-header\" = \"off\"\n\"tx0/go:switch-without-default\" = \"off\"\n\"tx0/go:else-if-without-else\" = \"off\"\n";

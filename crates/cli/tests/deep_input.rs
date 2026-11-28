@@ -1,8 +1,11 @@
 //! Every rule on long operator chains and deep nesting: parsers build left-associative
 //! chains in a loop, so a chain of n operands is a tree n levels deep. A rule or helper that
-//! recurses once per level would overflow the stack, which aborts the process.
+//! recurses once per level would overflow the stack, which aborts the process, and a rule
+//! that compares every operand with every other takes time that grows with the square of
+//! the chain, which on generated code is as bad as a hang.
 
 use std::thread;
+use std::time::{Duration, Instant};
 
 use tx0_config::{Effective, Level};
 use tx0_rule::{LanguagePack, Rule, analyze};
@@ -10,9 +13,24 @@ use tx0_rule::{LanguagePack, Rule, analyze};
 /// Operands per chain. On a 2 MiB stack, the C rules overflowed from 20,000.
 const TERMS: usize = 5_000;
 
+/// Levels of nested parentheses: deep, but below the limit where each parser stops nesting
+/// and makes an error node, so that the rules see the whole depth.
+const NESTING: usize = 150;
+
 /// The stack the rules run on here, far smaller than the one the checker gives its workers,
 /// so a rule that recurses once per level fails here long before it fails a user.
 const STACK: usize = 256 << 10;
+
+/// Operands of the long chain when the growth of the time is measured. Only optimized
+/// builds measure it, since in a debug build the copying of texts dominates.
+const TIMED_TERMS: usize = 20_000;
+
+/// How much longer a chain four times as long may take. Linear work takes four times as
+/// long, quadratic work sixteen times; the margin absorbs fixed costs and a busy machine.
+const GROWTH: f64 = 9.0;
+
+/// Below this, what the rules add to parsing is too short to compare.
+const MEASURABLE: Duration = Duration::from_millis(50);
 
 fn effective(rule: &dyn Rule) -> Effective {
     let info = rule.info();
@@ -24,9 +42,9 @@ fn effective(rule: &dyn Rule) -> Effective {
     }
 }
 
-fn chain(operand: &str, operator: &str) -> String {
-    let mut out = String::with_capacity(TERMS * (operand.len() + operator.len() + 2));
-    for i in 0..TERMS {
+fn chain(operand: &str, operator: &str, terms: usize) -> String {
+    let mut out = String::with_capacity(terms * (operand.len() + operator.len() + 2));
+    for i in 0..terms {
         if i > 0 {
             out.push(' ');
             out.push_str(operator);
@@ -37,110 +55,193 @@ fn chain(operand: &str, operator: &str) -> String {
     out
 }
 
-/// Runs every rule of the pack that handles `path` on each text, on a thread with a small
-/// stack, and fails if one of them does not come back.
-fn survives(pack: &LanguagePack, path: &str, texts: Vec<(String, String)>) {
-    assert!(pack.handles(path), "{path}");
-    let effective: Vec<Effective> = pack.rules.iter().map(|r| effective(r.as_ref())).collect();
-    let rules: Vec<(&dyn Rule, &Effective)> =
-        pack.rules.iter().map(AsRef::as_ref).zip(effective.iter()).collect();
-    for (name, text) in texts {
-        thread::scope(|scope| {
-            let worker = thread::Builder::new()
-                .stack_size(STACK)
-                .spawn_scoped(scope, || {
-                    let _ = analyze(pack, &rules, path, &text);
-                })
-                .expect("spawn a worker");
-            assert!(worker.join().is_ok(), "{path}: {name}");
-        });
-    }
-}
-
-fn binary_chains(operators: &[&str], wrap: impl Fn(&str) -> String) -> Vec<(String, String)> {
-    operators.iter().map(|op| (format!("`{op}` chain"), wrap(&chain("a", op)))).collect()
-}
-
-fn postfix_chain(start: &str, step: &str) -> String {
+fn postfix_chain(start: &str, step: &str, terms: usize) -> String {
     let mut out = String::from(start);
-    for _ in 0..TERMS {
+    for _ in 0..terms {
         out.push_str(step);
     }
     out
 }
 
+fn nested(open: &str, inner: &str, close: &str, terms: usize) -> String {
+    format!("{}{inner}{}", open.repeat(terms), close.repeat(terms))
+}
+
+/// The inputs of one language with `terms` operands each, by name.
+type Texts = fn(usize) -> Vec<(String, String)>;
+
+/// Runs `rules` on `text` on a thread with a stack of `stack` bytes and gives the time it
+/// took, or `None` if the thread did not come back.
+fn timed(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+    stack: usize,
+) -> Option<Duration> {
+    thread::scope(|scope| {
+        let worker = thread::Builder::new()
+            .stack_size(stack)
+            .spawn_scoped(scope, || {
+                let start = Instant::now();
+                let _ = analyze(pack, rules, path, text);
+                start.elapsed()
+            })
+            .expect("spawn a worker");
+        worker.join().ok()
+    })
+}
+
+/// The shortest of three runs, on a stack large enough for any depth.
+fn best(pack: &LanguagePack, rules: &[(&dyn Rule, &Effective)], path: &str, text: &str) -> Duration {
+    (0..3).filter_map(|_| timed(pack, rules, path, text, 64 << 20)).min().unwrap_or(Duration::ZERO)
+}
+
+fn ratio(long: Duration, short: Duration) -> f64 {
+    long.as_secs_f64() / short.as_secs_f64().max(1e-9)
+}
+
+/// Runs every rule of the pack that handles `path` on each text, on a thread with a small
+/// stack, and fails if one of them does not come back. In an optimized build, also fails
+/// if the time the rules add to parsing grows faster than linearly with the length of a
+/// chain, and names the rules that do.
+fn survives(pack: &LanguagePack, path: &str, texts: Texts) {
+    assert!(pack.handles(path), "{path}");
+    let effective: Vec<Effective> = pack.rules.iter().map(|r| effective(r.as_ref())).collect();
+    let rules: Vec<(&dyn Rule, &Effective)> =
+        pack.rules.iter().map(AsRef::as_ref).zip(effective.iter()).collect();
+    let mut problems = Vec::new();
+    for (name, text) in texts(TERMS) {
+        if timed(pack, &rules, path, &text, STACK).is_none() {
+            problems.push(format!("{path}: {name}: a rule did not come back"));
+        }
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+    if cfg!(debug_assertions) {
+        return;
+    }
+    let short = texts(TIMED_TERMS / 4);
+    for ((name, text), (_, short_text)) in texts(TIMED_TERMS).into_iter().zip(short) {
+        // Parsing has its own budget in the tests of each parser; here only what the rules
+        // add to it counts.
+        let (parse_long, parse_short) = (best(pack, &[], path, &text), best(pack, &[], path, &short_text));
+        let cost = |rules: &[(&dyn Rule, &Effective)]| {
+            let long = best(pack, rules, path, &text).saturating_sub(parse_long);
+            (long, best(pack, rules, path, &short_text).saturating_sub(parse_short))
+        };
+        let (long, quick) = cost(&rules);
+        if long < MEASURABLE || ratio(long, quick) <= GROWTH {
+            continue;
+        }
+        // Only rules that take a measurable time on the long chain are measured twice.
+        let slow: Vec<String> = rules
+            .iter()
+            .filter(|&&one| {
+                let alone = timed(pack, &[one], path, &text, 64 << 20).unwrap_or(Duration::ZERO);
+                alone.saturating_sub(parse_long) >= MEASURABLE
+            })
+            .filter_map(|&one| {
+                let (long, quick) = cost(&[one]);
+                (long >= MEASURABLE && ratio(long, quick) > GROWTH).then(|| one.0.info().id.clone())
+            })
+            .collect();
+        problems.push(format!(
+            "{path}: {name}: {:.1} times as long for four times the input, from {}",
+            ratio(long, quick),
+            if slow.is_empty() { "the rules together".to_owned() } else { slow.join(", ") }
+        ));
+    }
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+fn binary_chains(operators: &[&str], terms: usize, wrap: impl Fn(&str) -> String) -> Vec<(String, String)> {
+    operators.iter().map(|op| (format!("`{op}` chain"), wrap(&chain("a", op, terms)))).collect()
+}
+
 #[test]
 fn c_rules_survive_long_chains() {
-    let wrap = |e: &str| format!("int f(int a, int *p) {{ return {e}; }}\n");
-    let mut texts = binary_chains(&["+", "-", "*", "<<", "==", "|", "&&", "||", ","], wrap);
-    texts.push(("literal sum".into(), wrap(&chain("1", "+"))));
-    texts.push(("literal product".into(), wrap(&chain("2", "*"))));
-    texts.push(("calls".into(), wrap(&postfix_chain("a", "()"))));
-    texts.push(("indexes".into(), wrap(&postfix_chain("p", "[0]"))));
-    texts.push(("members".into(), wrap(&postfix_chain("a", ".b"))));
-    survives(&tx0_c_rules::pack(), "a.c", texts);
+    survives(&tx0_c_rules::pack(), "a.c", |n| {
+        let wrap = |e: &str| format!("int f(int a, int *p) {{ return {e}; }}\n");
+        let mut texts = binary_chains(&["+", "-", "*", "<<", "==", "<", "|", "&&", "||", ","], n, wrap);
+        texts.push(("literal sum".into(), wrap(&chain("1", "+", n))));
+        texts.push(("literal product".into(), wrap(&chain("2", "*", n))));
+        texts.push(("string sum".into(), wrap(&chain("\"s\"", "", n))));
+        texts.push(("calls".into(), wrap(&postfix_chain("a", "()", n))));
+        texts.push(("indexes".into(), wrap(&postfix_chain("p", "[0]", n))));
+        texts.push(("members".into(), wrap(&postfix_chain("a", ".b", n))));
+        texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        texts
+    });
 }
 
 #[test]
 fn go_rules_survive_long_chains() {
-    let wrap = |e: &str| format!("package p\n\nfunc f(a int) {{\n\t_ = {e}\n}}\n");
-    let mut texts = binary_chains(&["+", "-", "*", "<<", "==", "|", "&^", "&&", "||"], wrap);
-    texts.push(("literal sum".into(), wrap(&chain("1", "+"))));
-    texts.push(("string sum".into(), wrap(&chain("\"s\"", "+"))));
-    texts.push(("calls".into(), wrap(&postfix_chain("a", "()"))));
-    texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]"))));
-    texts.push(("selectors".into(), wrap(&postfix_chain("a", ".b"))));
-    texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()"))));
-    survives(&tx0_go_rules::pack(), "a.go", texts);
+    survives(&tx0_go_rules::pack(), "a.go", |n| {
+        let wrap = |e: &str| format!("package p\n\nfunc f(a int) {{\n\t_ = {e}\n}}\n");
+        let mut texts = binary_chains(&["+", "-", "*", "<<", "==", "<", "|", "&^", "&&", "||"], n, wrap);
+        texts.push(("literal sum".into(), wrap(&chain("1", "+", n))));
+        texts.push(("string sum".into(), wrap(&chain("\"s\"", "+", n))));
+        texts.push(("calls".into(), wrap(&postfix_chain("a", "()", n))));
+        texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]", n))));
+        texts.push(("selectors".into(), wrap(&postfix_chain("a", ".b", n))));
+        texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()", n))));
+        texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        texts
+    });
 }
 
 #[test]
 fn java_rules_survive_long_chains() {
-    let wrap = |e: &str| format!("class A {{\n  Object f(int a) {{\n    return {e};\n  }}\n}}\n");
-    let mut texts = binary_chains(
-        // `&&` and `||` are left out while dereference-of-null takes quadratic time on them.
-        &["+", "-", "*", "<<", "==", "|"],
-        wrap,
-    );
-    texts.push(("literal sum".into(), wrap(&chain("1", "+"))));
-    texts.push(("string sum".into(), wrap(&chain("\"s\"", "+"))));
-    texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()"))));
-    texts.push(("fields".into(), wrap(&postfix_chain("a", ".b"))));
-    texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]"))));
-    survives(&tx0_java_rules::pack(), "A.java", texts);
+    survives(&tx0_java_rules::pack(), "A.java", |n| {
+        let wrap = |e: &str| format!("class A {{\n  Object f(int a) {{\n    return {e};\n  }}\n}}\n");
+        let mut texts = binary_chains(&["+", "-", "*", "<<", "==", "<", "|", "&&", "||"], n, wrap);
+        texts.push(("literal sum".into(), wrap(&chain("1", "+", n))));
+        texts.push(("string sum".into(), wrap(&chain("\"s\"", "+", n))));
+        texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()", n))));
+        texts.push(("fields".into(), wrap(&postfix_chain("a", ".b", n))));
+        texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]", n))));
+        texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        texts
+    });
 }
 
 #[test]
 fn python_rules_survive_long_chains() {
-    let wrap = |e: &str| format!("def f(a):\n    return {e}\n");
-    let mut texts = binary_chains(
-        // Comparison chains are left out while identical-operands takes quadratic time on them.
-        &["+", "-", "*", "**", "|", "and", "or", "=="],
-        wrap,
-    );
-    texts.push(("literal sum".into(), wrap(&chain("1", "+"))));
-    texts.push(("string sum".into(), wrap(&chain("'s'", "+"))));
-    texts.push(("calls".into(), wrap(&postfix_chain("a", "()"))));
-    texts.push(("attributes".into(), wrap(&postfix_chain("a", ".b"))));
-    texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()"))));
-    texts.push(("subscripts".into(), wrap(&postfix_chain("a", "[0]"))));
-    survives(&tx0_python_rules::pack(), "a.py", texts);
+    survives(&tx0_python_rules::pack(), "a.py", |n| {
+        let wrap = |e: &str| format!("def f(a):\n    return {e}\n");
+        let mut texts =
+            binary_chains(&["+", "-", "*", "**", "|", "and", "or", "==", "<", "is", "in", "not in"], n, wrap);
+        texts.push(("literal sum".into(), wrap(&chain("1", "+", n))));
+        texts.push(("string sum".into(), wrap(&chain("'s'", "+", n))));
+        texts.push(("implicit string concatenation".into(), wrap(&chain("'s'", "", n))));
+        texts.push(("calls".into(), wrap(&postfix_chain("a", "()", n))));
+        texts.push(("attributes".into(), wrap(&postfix_chain("a", ".b", n))));
+        texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()", n))));
+        texts.push(("subscripts".into(), wrap(&postfix_chain("a", "[0]", n))));
+        texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        texts
+    });
 }
 
 #[test]
 fn javascript_and_typescript_rules_survive_long_chains() {
-    let wrap = |e: &str| format!("function f(a) {{\n  return {e};\n}}\n");
-    let operators = ["+", "-", "*", "**", "===", "|", "&&", "||", "??", ","];
     // TSX has the rules and the expression grammar of TypeScript.
     for (pack, path) in tx0_ts_rules::packs().iter().zip(["a.js", "a.ts"]) {
-        let mut texts = binary_chains(&operators, wrap);
-        texts.push(("literal sum".into(), wrap(&chain("1", "+"))));
-        // String sums are left out while glued-quoted-strings takes quadratic time on them.
-        texts.push(("calls".into(), wrap(&postfix_chain("a", "()"))));
-        texts.push(("members".into(), wrap(&postfix_chain("a", ".b"))));
-        texts.push(("optional members".into(), wrap(&postfix_chain("a", "?.b"))));
-        texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()"))));
-        texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]"))));
-        survives(pack, path, texts);
+        survives(pack, path, |n| {
+            let wrap = |e: &str| format!("function f(a) {{\n  return {e};\n}}\n");
+            // `<` is left out: the parser tries type arguments there, which takes more stack
+            // than a debug build has here; the tests of the parser cover that shape.
+            let operators = ["+", "-", "*", "**", "===", "|", "&&", "||", "??", ","];
+            let mut texts = binary_chains(&operators, n, wrap);
+            texts.push(("literal sum".into(), wrap(&chain("1", "+", n))));
+            texts.push(("string sum".into(), wrap(&chain("'s'", "+", n))));
+            texts.push(("calls".into(), wrap(&postfix_chain("a", "()", n))));
+            texts.push(("members".into(), wrap(&postfix_chain("a", ".b", n))));
+            texts.push(("optional members".into(), wrap(&postfix_chain("a", "?.b", n))));
+            texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()", n))));
+            texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]", n))));
+            texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+            texts
+        });
     }
 }

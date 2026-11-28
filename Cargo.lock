@@ -450,5 +450,6 @@ dependencies = [
  "tx0-rule",
  "tx0-sys",
  "tx0-testkit",
+ "tx0-ts",
  "tx0-ts-rules",
 ]

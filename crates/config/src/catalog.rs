@@ -41,6 +41,57 @@ impl fmt::Display for Tier {
     }
 }
 
+/// What the findings of a rule put at risk. It is derived from the tags of a rule, in one
+/// place, so that every language pack sorts the same kind of rule into the same area.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Area {
+    /// Code that can be attacked: injection, weak cryptography, leaked secrets.
+    Security,
+    /// Code that does the wrong thing at run time: crashes, wrong results, leaks, races.
+    Reliability,
+    /// Code that does the right thing more slowly or with more memory than it needs to.
+    Performance,
+    /// Code that is correct but harder to read, change or review than it needs to be.
+    Maintainability,
+}
+
+impl Area {
+    pub const ALL: [Self; 4] = [Self::Security, Self::Reliability, Self::Performance, Self::Maintainability];
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Security => "security",
+            Self::Reliability => "reliability",
+            Self::Performance => "performance",
+            Self::Maintainability => "maintainability",
+        }
+    }
+
+    /// The area of a rule with these tags: `security` wins over everything, then the tags
+    /// of wrong behaviour (`bug`, `concurrency`, `resources`), then `performance`.
+    /// Everything else, such as `style`, `smell` and `maintainability`, is maintainability.
+    #[must_use]
+    pub fn of<S: AsRef<str>>(tags: &[S]) -> Self {
+        let has = |name: &str| tags.iter().any(|t| t.as_ref() == name);
+        if has("security") {
+            Self::Security
+        } else if has("bug") || has("concurrency") || has("resources") {
+            Self::Reliability
+        } else if has("performance") {
+            Self::Performance
+        } else {
+            Self::Maintainability
+        }
+    }
+}
+
+impl fmt::Display for Area {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// The value of a rule parameter.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ParamValue {
@@ -81,6 +132,14 @@ pub struct RuleInfo {
     pub summary: String,
     /// Raised whenever the rule's behaviour changes, so cached results are not reused.
     pub version: u32,
+}
+
+impl RuleInfo {
+    /// The area of the rule, derived from its tags.
+    #[must_use]
+    pub fn area(&self) -> Area {
+        Area::of(&self.tags)
+    }
 }
 
 /// A named selection of rules, such as all rules tagged for a compliance standard.

@@ -1,6 +1,6 @@
 use tx0_config::{
-    Catalog, Config, Level, Param, ParamValue, Preset, Reason, RuleInfo, Tier, closest, resolve, resolve_key,
-    resolve_rule,
+    Area, Catalog, Config, Level, Param, ParamValue, Preset, Reason, RuleInfo, Tier, closest, resolve,
+    resolve_key, resolve_rule,
 };
 use tx0_testkit::{Rng, for_each_seed};
 
@@ -216,4 +216,21 @@ fn tiers_only_add_rules() {
         }
         assert_eq!(previous.len(), catalog.rules().count(), "`all` enables every rule");
     });
+}
+
+#[test]
+fn the_area_of_a_rule_follows_from_its_tags() {
+    let area = |tags: &[&str]| rule("tx0/go:x", Tier::Default, tags).area();
+    assert_eq!(area(&["security", "bug", "cwe-89"]), Area::Security, "security wins");
+    assert_eq!(area(&["smell", "security"]), Area::Security);
+    assert_eq!(area(&["bug", "performance"]), Area::Reliability);
+    assert_eq!(area(&["concurrency"]), Area::Reliability);
+    assert_eq!(area(&["resources", "performance"]), Area::Reliability);
+    assert_eq!(area(&["performance", "style"]), Area::Performance);
+    for tags in [&["style"][..], &["smell"], &["maintainability"], &[]] {
+        assert_eq!(area(tags), Area::Maintainability, "{tags:?}");
+    }
+    let names: Vec<&str> = Area::ALL.iter().map(|a| a.as_str()).collect();
+    assert_eq!(names, ["security", "reliability", "performance", "maintainability"]);
+    assert_eq!(Area::Performance.to_string(), "performance");
 }

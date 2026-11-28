@@ -199,9 +199,9 @@ fn configuration_chooses_tier_levels_and_overrides() {
     let default = project.tx0(&["check", "--format", "json"]);
     assert_eq!(rules(&default).len(), 2, "redundant-break is not in the default tier");
 
-    project.write("tx0.toml", "tier = \"strict\"\n");
-    let strict = project.tx0(&["check", "--format", "json"]);
-    assert!(rules(&strict).contains(&("p.go".into(), "tx0/go:redundant-break".into(), "warning".into())));
+    project.write("tx0.toml", common::ALL_TIER);
+    let all = project.tx0(&["check", "--format", "json"]);
+    assert!(rules(&all).contains(&("p.go".into(), "tx0/go:redundant-break".into(), "warning".into())));
 
     project.write(
         "tx0.toml",
@@ -360,7 +360,7 @@ fn since_outside_a_repository_is_a_usage_error() {
 #[test]
 fn fix_rewrites_files_and_is_idempotent() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     let go = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);
     project.write("a.c", "long f(void) {\n  return 10l;\n}\n");
