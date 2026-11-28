@@ -14,7 +14,7 @@ rule! {
     /// cases. The maximum is the parameter `max`.
     CognitiveComplexity,
     "cognitive-complexity",
-    Strict,
+    All,
     ["maintainability"],
     "a function is harder to follow than the configured maximum",
     params: [("max", 15, "the highest score a function may have")],

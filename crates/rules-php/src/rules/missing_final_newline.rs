@@ -7,7 +7,7 @@ rule! {
     /// changed. The fix adds the line break.
     MissingFinalNewline,
     "missing-final-newline",
-    Strict,
+    All,
     Note,
     ["style"],
     "the file does not end with a line break",

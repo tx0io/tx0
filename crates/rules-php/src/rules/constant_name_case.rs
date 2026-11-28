@@ -9,7 +9,7 @@ rule! {
     /// properties and methods. Enum cases are left alone.
     ConstantNameCase,
     "constant-name-case",
-    Strict,
+    All,
     Note,
     ["style"],
     "a class constant is not written in uppercase",

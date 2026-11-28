@@ -20,6 +20,9 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
+    if !cx.text().contains("$this->") && !cx.text().contains("self::") && !cx.text().contains("static::") {
+        return;
+    }
     let classes = classes(cx);
     if classes.all.is_empty() {
         return;

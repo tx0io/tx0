@@ -8,7 +8,7 @@ rule! {
     /// between HTML and PHP are left alone.
     MultipleStatementsPerLine,
     "multiple-statements-per-line",
-    Strict,
+    All,
     Note,
     ["style"],
     "two statements are written on one line",

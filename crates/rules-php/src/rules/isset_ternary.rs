@@ -9,7 +9,7 @@ rule! {
     /// `$opts['k'] ?? 'x'`, without writing the expression twice. The fix rewrites it.
     IssetTernary,
     "isset-ternary",
-    Strict,
+    All,
     Note,
     ["style"],
     "`isset($x) ? $x : $y` is written instead of `$x ?? $y`",

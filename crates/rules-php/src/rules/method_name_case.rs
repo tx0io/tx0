@@ -9,7 +9,7 @@ rule! {
     /// underscores, are left alone.
     MethodNameCase,
     "method-name-case",
-    Strict,
+    All,
     Note,
     ["style"],
     "a method name is not written in camelCase",

@@ -10,7 +10,7 @@ rule! {
     /// `max`.
     ClassLength,
     "class-length",
-    Strict,
+    All,
     ["maintainability"],
     "a class has more lines of code than the configured maximum",
     params: [("max", 500, "the most lines of code a class may have")],

@@ -6,7 +6,7 @@ rule! {
     /// with less ceremony and without the risk of a missing `break`.
     SwitchTooFewCases,
     "switch-too-few-cases",
-    Strict,
+    All,
     Note,
     ["style"],
     "a `switch` has fewer than three labels",

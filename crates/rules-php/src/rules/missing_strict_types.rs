@@ -8,7 +8,7 @@ rule! {
     /// files without declarations are left alone.
     MissingStrictTypes,
     "missing-strict-types",
-    Strict,
+    All,
     Note,
     ["maintainability"],
     "a file with declarations does not enable strict types",

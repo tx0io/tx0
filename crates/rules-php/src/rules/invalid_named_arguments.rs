@@ -14,7 +14,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains(": ") {
+    if cx.nodes_of(NAMED_ARG).next().is_none() {
         return;
     }
     let mut found = Vec::new();

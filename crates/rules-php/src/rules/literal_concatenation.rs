@@ -9,7 +9,7 @@ rule! {
     /// keep long text readable, are left alone.
     LiteralConcatenation,
     "literal-concatenation",
-    Strict,
+    All,
     Note,
     ["style"],
     "two string literals are concatenated on one line",

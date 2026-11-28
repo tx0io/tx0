@@ -9,7 +9,7 @@ rule! {
     /// removes them. Text in strings, heredocs and inline HTML is left alone.
     TrailingWhitespace,
     "trailing-whitespace",
-    Strict,
+    All,
     Note,
     ["style"],
     "a line ends with spaces or tabs",

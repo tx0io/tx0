@@ -8,7 +8,7 @@ rule! {
     /// string as it is, so the call only adds work and noise. The fix writes the string.
     FormatWithoutPlaceholder,
     "format-without-placeholder",
-    Strict,
+    All,
     Note,
     ["style"],
     "`sprintf` is called with a format that has no placeholders",

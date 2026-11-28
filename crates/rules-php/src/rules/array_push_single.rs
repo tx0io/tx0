@@ -9,7 +9,7 @@ rule! {
     /// without a function call. The fix rewrites the statement.
     ArrayPushSingle,
     "array-push-single",
-    Strict,
+    All,
     Note,
     ["performance", "style"],
     "`array_push` is called to append one value",

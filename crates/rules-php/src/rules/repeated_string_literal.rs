@@ -10,7 +10,7 @@ rule! {
     /// spaces and punctuation are left alone.
     RepeatedStringLiteral,
     "repeated-string-literal",
-    Strict,
+    All,
     Note,
     ["maintainability"],
     "the same string literal is repeated in a file",

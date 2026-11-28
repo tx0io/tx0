@@ -9,7 +9,7 @@ rule! {
     /// it is used.
     MissingPropertyType,
     "missing-property-type",
-    Strict,
+    All,
     Note,
     ["maintainability"],
     "a property has no type",

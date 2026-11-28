@@ -7,7 +7,7 @@ rule! {
     /// for `null` only. Write the test out, or use `??` when `null` is meant.
     ShortTernary,
     "short-ternary",
-    Strict,
+    All,
     Note,
     ["style"],
     "the short conditional operator `?:` is used",

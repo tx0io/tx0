@@ -9,7 +9,7 @@ rule! {
     /// longer tell the argument from the derived value. A new variable keeps both.
     ParameterReassigned,
     "parameter-reassigned",
-    Strict,
+    All,
     Note,
     ["maintainability"],
     "a parameter is assigned a new value",

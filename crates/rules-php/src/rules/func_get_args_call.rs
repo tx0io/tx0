@@ -8,7 +8,7 @@ rule! {
     /// can carry a type.
     FuncGetArgsCall,
     "func-get-args-call",
-    Strict,
+    All,
     Note,
     ["style"],
     "a function reads its arguments with `func_get_args`",

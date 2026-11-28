@@ -10,7 +10,7 @@ rule! {
     /// position. The fix rewrites the test, for code that needs PHP 8.
     PositionCheckForContains,
     "position-check-for-contains",
-    Strict,
+    All,
     Note,
     ["style"],
     "a string search is written with `strpos` and a comparison",

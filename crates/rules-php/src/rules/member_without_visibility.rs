@@ -11,7 +11,7 @@ rule! {
     /// members are always public, are left alone.
     MemberWithoutVisibility,
     "member-without-visibility",
-    Strict,
+    All,
     Note,
     ["style"],
     "a method or constant of a class has no visibility",

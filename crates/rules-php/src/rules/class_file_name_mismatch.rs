@@ -9,7 +9,7 @@ rule! {
     /// are checked.
     ClassFileNameMismatch,
     "class-file-name-mismatch",
-    Strict,
+    All,
     Note,
     ["style"],
     "a class is declared in a file of another name",

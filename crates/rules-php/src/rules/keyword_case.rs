@@ -10,7 +10,7 @@ rule! {
     /// keyword in lowercase.
     KeywordCase,
     "keyword-case",
-    Strict,
+    All,
     Note,
     ["style"],
     "a keyword is not written in lowercase",

@@ -33,6 +33,9 @@ fn plain_variables(condition: SyntaxNode<'_>) -> Option<Vec<&str>> {
 }
 
 fn check(cx: &mut Context<'_>) {
+    if cx.nodes_of(WHILE_STMT).next().is_none() && cx.nodes_of(DO_STMT).next().is_none() {
+        return;
+    }
     let scopes = super::scopes(cx);
     let mut found = Vec::new();
     for stmt in cx.nodes_of(WHILE_STMT).chain(cx.nodes_of(DO_STMT)) {

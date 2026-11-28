@@ -8,7 +8,7 @@ rule! {
     /// misread. `else if` is left to the rule about it.
     ControlWithoutBraces,
     "control-without-braces",
-    Strict,
+    All,
     Note,
     ["style"],
     "the body of a control structure is not in braces",

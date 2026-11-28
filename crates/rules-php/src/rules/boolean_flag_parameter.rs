@@ -10,7 +10,7 @@ rule! {
     /// methods and closures are left alone.
     BooleanFlagParameter,
     "boolean-flag-parameter",
-    Strict,
+    All,
     Note,
     ["maintainability"],
     "a public function takes a boolean flag",

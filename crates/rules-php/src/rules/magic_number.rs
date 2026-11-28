@@ -12,7 +12,7 @@ rule! {
     /// labels, are left alone.
     MagicNumber,
     "magic-number",
-    Strict,
+    All,
     Note,
     ["maintainability"],
     "a number is written in the code without a name",

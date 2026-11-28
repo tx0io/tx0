@@ -9,7 +9,7 @@ rule! {
     /// and readers expect.
     ClassNameCase,
     "class-name-case",
-    Strict,
+    All,
     Note,
     ["style"],
     "a class name is not written in StudlyCaps",

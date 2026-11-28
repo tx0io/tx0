@@ -11,7 +11,7 @@ rule! {
     /// belongs to several objects. The maximum is the parameter `max`.
     PropertyCount,
     "property-count",
-    Strict,
+    All,
     ["maintainability"],
     "a class has more properties than the configured maximum",
     params: [("max", 15, "the most properties a class may have")],

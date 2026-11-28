@@ -7,7 +7,7 @@ rule! {
     /// so the statement only adds a line. The fix removes it.
     UselessReturn,
     "useless-return",
-    Strict,
+    All,
     Note,
     ["style"],
     "a function ends with an empty `return`",

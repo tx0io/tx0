@@ -8,7 +8,7 @@ rule! {
     /// in the alternative syntax. The fix joins the words.
     ElseIfSpacing,
     "else-if-spacing",
-    Strict,
+    All,
     Note,
     ["style"],
     "`else if` is written as two words",

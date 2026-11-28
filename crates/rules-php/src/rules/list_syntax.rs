@@ -7,7 +7,7 @@ rule! {
     /// same and matches how arrays are written. The fix rewrites the brackets.
     ListSyntax,
     "list-syntax",
-    Strict,
+    All,
     Note,
     ["style"],
     "an array is destructured with `list(...)` instead of `[...]`",

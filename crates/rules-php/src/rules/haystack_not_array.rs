@@ -17,6 +17,12 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
+    if !cx.text().contains("in_array")
+        && !cx.text().contains("array_search")
+        && !cx.text().contains("key_exists")
+    {
+        return;
+    }
     let mut found = Vec::new();
     for call in calls(cx) {
         if !matches!(call.name(), "in_array" | "array_search" | "array_key_exists" | "key_exists") {

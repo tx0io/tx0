@@ -9,7 +9,7 @@ rule! {
     /// The fix writes the direct call.
     CallUserFuncLiteral,
     "call-user-func-literal",
-    Strict,
+    All,
     Note,
     ["style"],
     "`call_user_func` is called with a fixed function name",

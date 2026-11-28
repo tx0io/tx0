@@ -653,7 +653,7 @@ fn settings() -> Vec<Box<dyn Rule>> {
     ]
 }
 
-/// Misuse of WordPress, Laravel and Symfony APIs.
+/// Misuse of the `WordPress`, Laravel and Symfony APIs.
 fn frameworks() -> Vec<Box<dyn Rule>> {
     vec![
         Box::new(env_outside_config::EnvOutsideConfig::new()),

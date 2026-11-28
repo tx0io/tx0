@@ -7,7 +7,7 @@ rule! {
     /// file of its name. Anonymous classes are not counted.
     MultipleClassesPerFile,
     "multiple-classes-per-file",
-    Strict,
+    All,
     Note,
     ["style"],
     "a file declares more than one class",

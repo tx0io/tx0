@@ -11,7 +11,7 @@ rule! {
     /// instead of twice, are left alone.
     CompoundAssignment,
     "compound-assignment",
-    Strict,
+    All,
     Note,
     ["style"],
     "an assignment repeats its target where a compound operator would do",

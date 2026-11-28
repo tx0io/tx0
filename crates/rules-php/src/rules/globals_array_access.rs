@@ -9,7 +9,7 @@ rule! {
     /// Pass the value in, or keep it in an object that is passed around.
     GlobalsArrayAccess,
     "globals-array-access",
-    Strict,
+    All,
     Note,
     ["maintainability"],
     "global variables are used through `$GLOBALS`",

@@ -9,7 +9,7 @@ rule! {
     /// The fix rewrites the call where no operator around it could bind differently.
     IsNullCall,
     "is-null-call",
-    Strict,
+    All,
     Note,
     ["style"],
     "`is_null($x)` is called instead of comparing with `null`",

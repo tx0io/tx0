@@ -8,7 +8,7 @@ rule! {
     /// change meaning by accident. The fix writes single quotes.
     DoubleQuotesWithoutInterpolation,
     "double-quotes-without-interpolation",
-    Strict,
+    All,
     Note,
     ["style"],
     "a string in double quotes has nothing to interpolate",

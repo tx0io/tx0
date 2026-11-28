@@ -47,6 +47,11 @@ fn check(cx: &mut Context<'_>) {
     let mut found = Vec::new();
     for function in cx.nodes_of(FUNCTION_DECL).chain(cx.nodes_of(METHOD_DECL)) {
         let (Some(name), Some(body)) = (function.child(NAME), function.child(BLOCK)) else { continue };
+        // The name has to appear in the body for the function to call itself.
+        let body_text = body.text();
+        if !body_text.windows(name.text().len()).any(|w| w.eq_ignore_ascii_case(name.text())) {
+            continue;
+        }
         let lower = String::from_utf8_lossy(name.text()).to_ascii_lowercase();
         if branches(body) {
             continue;

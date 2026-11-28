@@ -43,7 +43,9 @@ fn check(cx: &mut Context<'_>) {
     for stmt in cx.nodes_of(EXPR_STMT) {
         let Some(expr) = stmt.first_child() else { continue };
         let name = match expr.kind() {
-            CALL_EXPR => expr.first_child().and_then(plain_name),
+            CALL_EXPR => crate::syntax::Call::of(expr)
+                .filter(|c| CHECKS.contains(&c.name()) || c.name() == "check_ajax_referer")
+                .map(|c| c.name().to_owned()),
             STATIC_CALL => method_name(expr).filter(|n| {
                 n == "check" && expr.first_child().and_then(plain_name).is_some_and(|c| c == "hash")
             }),

@@ -8,7 +8,7 @@ rule! {
     /// are reported by the rule about stray semicolons. The fix removes it.
     EmptyStatement,
     "empty-statement",
-    Strict,
+    All,
     Note,
     ["style"],
     "a statement is empty",

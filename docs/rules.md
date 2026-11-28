@@ -1299,3 +1299,284 @@ finds and why it is precise.
 | `tx0/c:unused-parameter` | strict | warning | smell | a parameter of a function definition is never used in its body |
 | `tx0/c:unused-static-function` | strict | warning | smell | a `static` function is defined but never used in its file |
 | `tx0/c:unused-static-variable` | strict | warning | smell | a `static` variable at file scope is never used in its file |
+
+## PHP
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/php:abstract-and-final` | default | error | bug | a class or method is declared both `abstract` and `final` |
+| `tx0/php:abstract-class-instantiated` | default | error | bug | an abstract class, interface, trait or enum is instantiated with `new` |
+| `tx0/php:abstract-method-in-concrete-class` | default | error | bug | a class that is not abstract declares an abstract method |
+| `tx0/php:abstract-private-method` | default | error | bug | a method of a class is both abstract and private |
+| `tx0/php:assert-string-code` | default | warning | bug | `assert` is given its condition as a string of code |
+| `tx0/php:autoload-function` | default | error | bug | a global `__autoload` function is declared |
+| `tx0/php:check-result-ignored` | default | error | bug, security, cwe-252 | the result of a check function is not used |
+| `tx0/php:class-from-request` | default | error | security, cwe-470 | a class to instantiate or call is chosen by request input |
+| `tx0/php:code-from-request` | default | error | security, cwe-94 | code or a function to call is taken from request input |
+| `tx0/php:column-name-from-request` | default | error | security, cwe-89 | a column name in a query is taken from request input |
+| `tx0/php:command-from-request` | default | error | security, cwe-78 | a shell command is built from request input |
+| `tx0/php:comparison-result-as-one` | default | warning | bug | the result of a string comparison function is compared with 1 or -1 |
+| `tx0/php:constant-assignment-condition` | default | warning | bug | a condition assigns a literal instead of comparing with it |
+| `tx0/php:constant-random-seed` | default | error | security, cwe-336 | the random number generator is seeded with a constant |
+| `tx0/php:continue-targets-switch` | default | error | bug | `continue` in a `switch` acts as `break` |
+| `tx0/php:cors-origin-from-request` | default | error | security, cwe-942 | the allowed CORS origin is copied from the request |
+| `tx0/php:crypt-without-salt` | default | error | bug, security, cwe-759 | `crypt` is called without a salt |
+| `tx0/php:duplicate-array-key` | default | warning | bug | an array literal gives the same key twice |
+| `tx0/php:duplicate-captured-variable` | default | error | bug | a closure captures a variable twice or one named like its parameter |
+| `tx0/php:duplicate-case` | default | warning | bug | a switch or match lists the same value twice |
+| `tx0/php:duplicate-condition` | default | warning | bug | a condition in an if-elseif chain repeats an earlier one |
+| `tx0/php:duplicate-enum-value` | default | error | bug | two cases of an enum have the same value |
+| `tx0/php:duplicate-match-arm` | default | error | bug | a `match` arm repeats a condition of an earlier arm |
+| `tx0/php:duplicate-member` | default | error | bug | a class declares a member twice |
+| `tx0/php:duplicate-parameter` | default | error | bug | a function has two parameters with the same name |
+| `tx0/php:echo-request-input` | default | error | security, cwe-79 | request input is printed into the page without escaping |
+| `tx0/php:enum-property` | default | error | bug | an enum declares a property |
+| `tx0/php:exception-class-without-base` | default | error | bug | a class named as an exception extends no other class |
+| `tx0/php:fetch-url-from-request` | default | error | security, cwe-918 | the server fetches a URL taken from request input |
+| `tx0/php:final-private-method` | default | warning | smell | a private method is declared `final` |
+| `tx0/php:finally-jump` | default | warning | bug | a finally block returns or jumps out, which discards an exception in flight |
+| `tx0/php:foreach-reference-reused` | default | error | bug | a `foreach` reference variable is reused as a value variable without `unset` |
+| `tx0/php:format-arguments` | default | warning | bug | a printf-style call has a different number of values than its format string asks for |
+| `tx0/php:hardcoded-encryption-key` | default | error | security, cwe-321 | data is encrypted with a key written in the code |
+| `tx0/php:haystack-not-array` | default | error | bug | the array argument of an array search is a scalar literal |
+| `tx0/php:identical-branches` | default | warning | bug | every branch of a conditional does the same |
+| `tx0/php:identical-operands` | default | warning | bug | a comparison or logical operator has the same operand on both sides |
+| `tx0/php:identical-replacement` | default | error | bug | a replacement call replaces text with the same text |
+| `tx0/php:ignored-result` | default | warning | bug | the result of a function without side effects is dropped |
+| `tx0/php:implode-argument-order` | default | error | bug | `implode` gets the array first and the separator second |
+| `tx0/php:impossible-length-check` | default | warning | bug | a count or length is compared with zero in a way that is always true or always false |
+| `tx0/php:instance-method-called-statically` | default | error | bug | a method that is not static is called statically from a static method |
+| `tx0/php:invalid-interface-method` | default | error | bug | an interface method is declared in a way PHP does not accept |
+| `tx0/php:invalid-literal-argument` | default | error | bug | a function is called with a literal argument it always rejects |
+| `tx0/php:invalid-named-arguments` | default | error | bug | named arguments are repeated or followed by positional ones |
+| `tx0/php:invalid-readonly-property` | default | error | bug | a readonly property has no type, a default value or is static |
+| `tx0/php:iso-year-with-month` | default | error | bug | a date format combines the ISO week year with a month or day |
+| `tx0/php:jump-outside-loop` | default | error | bug | `break` or `continue` has no loop to leave at that level |
+| `tx0/php:ldap-anonymous-bind` | default | error | security, cwe-287 | an LDAP bind is made without a password |
+| `tx0/php:ldap-filter-from-request` | default | error | security, cwe-90 | an LDAP filter or base is built from request input |
+| `tx0/php:loop-condition-never-changes` | default | error | bug | nothing in a `while` loop changes the variables of its condition |
+| `tx0/php:loose-hash-comparison` | default | error | bug, security, cwe-697 | a hash is compared with `==` or `!=` |
+| `tx0/php:low-precedence-assignment` | default | warning | bug | an assignment is combined with `and`, `or` or `xor`, which bind more loosely than `=` |
+| `tx0/php:magic-method-signature` | default | error | bug | a magic method is declared with a signature PHP does not accept |
+| `tx0/php:mail-header-from-request` | default | error | security, cwe-93 | mail headers or sendmail options are built from request input |
+| `tx0/php:method-from-request` | default | error | security, cwe-470 | a method to call is chosen by request input |
+| `tx0/php:mktime-without-arguments` | default | error | bug | `mktime` or `gmmktime` is called without arguments |
+| `tx0/php:nan-comparison` | default | error | bug | a value is compared with `NAN`, which equals nothing |
+| `tx0/php:negation-before-comparison` | default | error | bug | `!` applies to the left operand of a comparison instead of the comparison |
+| `tx0/php:overwritten-assignment` | default | error | bug | a variable is assigned twice in a row without the first value being used |
+| `tx0/php:parent-without-parent-class` | default | error | bug | `parent::` is used in a class without a parent class |
+| `tx0/php:parse-str-without-result` | default | error | bug, security, cwe-621 | `parse_str` is called without the array for its result |
+| `tx0/php:postfix-self-assignment` | default | error | bug | a variable is assigned its own postfix increment or decrement |
+| `tx0/php:prepare-without-placeholders` | default | error | security, cwe-89 | `$wpdb->prepare` is called without placeholders or values |
+| `tx0/php:regex-delimiter` | default | warning | bug | a literal pattern passed to a preg function has no valid delimiters |
+| `tx0/php:regex-eval-modifier` | default | error | bug, security, cwe-95 | a preg_replace pattern uses the removed modifier that evaluates the replacement as code |
+| `tx0/php:remote-include-enabled` | default | error | security, cwe-98 | including files from URLs is turned on |
+| `tx0/php:removed-cast` | default | error | bug | a cast is used that PHP 8 removed |
+| `tx0/php:removed-function` | default | error | bug | a function is called that current PHP versions no longer have |
+| `tx0/php:response-from-request` | default | error | security, cwe-79 | a response body is built from request input without escaping |
+| `tx0/php:rest-route-without-permission` | default | error | security, cwe-862 | a REST route is registered without a permission check |
+| `tx0/php:self-assignment` | default | warning | bug | a variable is assigned to itself |
+| `tx0/php:self-outside-class` | default | error | bug | `self`, `static` or `parent` is used outside a class |
+| `tx0/php:session-cookie-flag-disabled` | default | error | security, cwe-1004 | the `httponly` or `secure` flag of the session cookie is turned off |
+| `tx0/php:session-id-in-url` | default | error | security, cwe-598 | session ids are allowed in URLs |
+| `tx0/php:setting-from-request` | default | error | security, cwe-15 | a PHP setting or environment variable is set from request input |
+| `tx0/php:sort-result-used` | default | warning | bug | the boolean result of an in-place sort is used as if it were the sorted array |
+| `tx0/php:sql-from-request` | default | error | security, cwe-89 | an SQL query is built from request input |
+| `tx0/php:static-initialization-vector` | default | error | security, cwe-329 | data is encrypted with an initialization vector fixed in the code |
+| `tx0/php:static-property-via-instance` | default | error | bug | a static property is accessed through `$this->` |
+| `tx0/php:stray-semicolon-body` | default | warning | bug | an if, elseif, else or foreach has an empty statement as its body |
+| `tx0/php:strict-types-not-first` | default | error | bug | `declare(strict_types=1)` is not the first statement |
+| `tx0/php:string-arithmetic` | default | error | bug | a string that is not a number is an operand of `+` |
+| `tx0/php:this-in-static-closure` | default | error | bug | `$this` is used in a static closure |
+| `tx0/php:this-in-static-method` | default | error | bug | `$this` is used in a static method |
+| `tx0/php:tls-verification-disabled` | default | error | security, cwe-295 | TLS certificate or host name verification is turned off |
+| `tx0/php:twelve-hour-without-meridiem` | default | error | bug | a date format has a 12-hour clock hour but no am or pm |
+| `tx0/php:unconditional-recursion` | default | error | bug | a function calls itself on every path |
+| `tx0/php:undeclared-property-read` | default | error | bug | a property is read on `$this` that the class never declares or assigns |
+| `tx0/php:undefined-class-constant` | default | error | bug | a constant of the own class is used that the class does not declare |
+| `tx0/php:undefined-method-on-this` | default | error | bug | a method is called on the own class that it does not declare |
+| `tx0/php:undefined-variable` | default | warning | bug | a variable is read in a function that never gives it a value |
+| `tx0/php:unreachable-catch` | default | warning | bug | a catch clause follows one for a parent class and is never reached |
+| `tx0/php:unreachable-code` | default | warning | bug | a statement follows a return, throw, exit, break or continue in the same block |
+| `tx0/php:unserialize-from-request` | default | error | security, cwe-502 | request input is unserialized |
+| `tx0/php:unthrown-exception` | default | warning | bug | an exception is created and dropped without being thrown |
+| `tx0/php:upload-client-name` | default | error | security, cwe-434 | an uploaded file is stored under the name the client sent |
+| `tx0/php:value-returned-from-void` | default | error | bug | a function declared `void` or `never` returns |
+| `tx0/php:variables-from-request` | default | error | security, cwe-621 | request input chooses the names of variables |
+| `tx0/php:weak-cipher` | default | error | security, cwe-327 | data is encrypted with a broken cipher or in ECB mode |
+| `tx0/php:weak-password-cost` | default | error | security, cwe-916 | a password hash is made with a low work factor |
+| `tx0/php:weak-rsa-key` | default | error | security, cwe-326 | a key pair is generated with fewer than 2048 bits |
+| `tx0/php:weak-tls-version` | default | error | security, cwe-327 | a connection is set to use SSL or TLS before 1.2 |
+| `tx0/php:wrong-loop-direction` | default | warning | bug | a for loop's update moves its counter away from the bound of its condition |
+| `tx0/php:xpath-from-request` | default | error | security, cwe-643 | an XPath expression is built from request input |
+| `tx0/php:ajax-handler-without-capability` | recommended | warning | security, cwe-862 | a WordPress AJAX handler does not check the user's capabilities |
+| `tx0/php:ajax-handler-without-nonce` | recommended | warning | security, cwe-352 | a WordPress AJAX or admin-post handler does not check a nonce |
+| `tx0/php:all-proxies-trusted` | recommended | warning | security, cwe-348 | every address is trusted as a proxy |
+| `tx0/php:array-merge-in-loop` | recommended | warning | performance | an array is rebuilt with `array_merge` on every iteration of a loop |
+| `tx0/php:backtick-shell-operator` | recommended | warning | maintainability, security | a shell command is run with backticks |
+| `tx0/php:captured-variable-modified` | recommended | warning | bug | a variable captured by value is updated inside the closure |
+| `tx0/php:case-terminated-by-semicolon` | recommended | warning | maintainability | a `case` label ends with a semicolon |
+| `tx0/php:class-name-without-argument` | recommended | warning | maintainability | `get_class` or `get_parent_class` is called without an argument |
+| `tx0/php:class-named-method` | recommended | warning | bug | a method named like its class is no longer run as the constructor |
+| `tx0/php:cleartext-ftp` | recommended | warning | security, cwe-319 | an FTP connection is opened without encryption |
+| `tx0/php:cleartext-url-fetch` | recommended | warning | security, cwe-319 | the server fetches a URL over plain HTTP |
+| `tx0/php:concatenation-with-arithmetic` | recommended | warning | bug | `.` and `+` or `-` are mixed without parentheses |
+| `tx0/php:constant-condition` | recommended | warning | smell | an if condition is a literal |
+| `tx0/php:constructor-return-value` | recommended | warning | bug | a constructor returns a value, which `new` drops |
+| `tx0/php:csrf-protection-disabled` | recommended | warning | security, cwe-352 | protection against cross-site request forgery is turned off |
+| `tx0/php:debug-mode-enabled` | recommended | warning | security, cwe-489 | debug mode is turned on in code or as a default |
+| `tx0/php:debug-output` | recommended | warning | security, cwe-489 | debugging output such as `var_dump` or `phpinfo` is printed |
+| `tx0/php:deprecated-constant` | recommended | warning | maintainability | a constant is used that PHP has deprecated or removed |
+| `tx0/php:deprecated-function` | recommended | warning | maintainability | a function is called that PHP has deprecated |
+| `tx0/php:dollar-brace-interpolation` | recommended | warning | maintainability | a string interpolates with the deprecated `${...}` form |
+| `tx0/php:duplicate-import` | recommended | warning | smell | a name is imported twice with `use` |
+| `tx0/php:dynamic-property-creation` | recommended | warning | bug | a property that the class does not declare is assigned on `$this` |
+| `tx0/php:empty-block` | recommended | warning | smell | a branch or loop has an empty body |
+| `tx0/php:empty-catch` | recommended | warning | smell | a catch block is empty and says nothing about why |
+| `tx0/php:env-outside-config` | recommended | warning | bug | `env()` is read outside the configuration files of a Laravel application |
+| `tx0/php:eval-call` | recommended | warning | security, cwe-95 | a string built at run time is run with `eval` |
+| `tx0/php:exception-cause-dropped` | recommended | warning | smell | a `catch` throws a new exception without the caught one |
+| `tx0/php:fatal-user-error` | recommended | warning | maintainability | `trigger_error` is called with `E_USER_ERROR` |
+| `tx0/php:for-counter-modified-in-body` | recommended | warning | smell | the counter of a `for` loop is also changed in its body |
+| `tx0/php:hardcoded-credential` | recommended | warning | security, cwe-798 | a password or secret key is written into the source as a literal |
+| `tx0/php:implicit-nullable-parameter` | recommended | warning | maintainability | a parameter's type is nullable only through its `null` default |
+| `tx0/php:include-from-request` | recommended | error | security, cwe-98 | a file to include is chosen by request input |
+| `tx0/php:infinite-loop` | recommended | warning | bug | a loop with a constant true condition has no way out |
+| `tx0/php:log-from-request` | recommended | warning | security, cwe-117 | request input is written to a log as it is |
+| `tx0/php:loop-runs-once` | recommended | warning | bug | a loop body always leaves the loop in its first iteration |
+| `tx0/php:main-query-replaced` | recommended | warning | bug, performance | the main WordPress query is replaced with `query_posts` |
+| `tx0/php:mass-assignment-from-request` | recommended | warning | security, cwe-915 | all request fields are written to a model at once |
+| `tx0/php:model-unguarded` | recommended | warning | security, cwe-915 | mass assignment protection of a model is turned off |
+| `tx0/php:nested-named-function` | recommended | warning | bug | a named function is declared inside another function |
+| `tx0/php:non-canonical-cast` | recommended | warning | maintainability | a cast is written with a long name that PHP 8.5 deprecates |
+| `tx0/php:option-name-from-request` | recommended | warning | security, cwe-15 | the name of a setting to change is taken from request input |
+| `tx0/php:optional-before-required` | recommended | warning | bug | a parameter with a default comes before one without, so the default is never used |
+| `tx0/php:override-only-calls-parent` | recommended | warning | smell | a method only calls the parent method of the same name |
+| `tx0/php:path-from-request` | recommended | warning | security, cwe-22 | a file path or URL is taken from request input |
+| `tx0/php:permissive-umask` | recommended | warning | security, cwe-732 | the file creation mask lets other users write new files |
+| `tx0/php:position-as-boolean` | recommended | warning | bug | a string position or array key that can be 0 is tested for truth |
+| `tx0/php:predictable-secret` | recommended | warning | security, cwe-338 | a token, password or key is made with a predictable random source |
+| `tx0/php:predictable-temp-file` | recommended | warning | security, cwe-377 | a file with a fixed name is created in the shared temporary directory |
+| `tx0/php:preg-quote-without-delimiter` | recommended | warning | bug | `preg_quote` without a delimiter is put into a pattern delimited by `/` |
+| `tx0/php:raw-query-fragment-concatenation` | recommended | warning | security, cwe-89 | a value is pasted into a raw query fragment |
+| `tx0/php:redirect-from-request` | recommended | warning | security, cwe-601 | a redirect target is taken from request input |
+| `tx0/php:redirect-without-exit` | recommended | warning | security, cwe-698 | a redirect is not followed by `exit` |
+| `tx0/php:redundant-boolean-conditional` | recommended | warning | smell | a conditional expression picks between `true` and `false` |
+| `tx0/php:regex-from-request` | recommended | warning | security, cwe-1333 | a regular expression is built from request input |
+| `tx0/php:rethrow-only-catch` | recommended | warning | smell | a catch block only rethrows what it caught |
+| `tx0/php:rsa-without-oaep` | recommended | warning | security, cwe-780 | RSA encryption is used without OAEP padding |
+| `tx0/php:search-in-array-keys` | recommended | warning | performance | `in_array` searches the result of `array_keys` or `array_values` |
+| `tx0/php:secret-compared-with-equals` | recommended | warning | security, cwe-208 | a token, signature or hash is compared with `==` or `===` |
+| `tx0/php:serializable-without-magic-methods` | recommended | warning | maintainability | a class implements `Serializable` without `__serialize` and `__unserialize` |
+| `tx0/php:session-id-from-request` | recommended | warning | security, cwe-384 | the session id is set from request input |
+| `tx0/php:switch-fallthrough` | recommended | warning | bug | a case with statements falls through into the next case |
+| `tx0/php:throw-in-destructor` | recommended | warning | bug | an exception is thrown from a destructor |
+| `tx0/php:throw-in-finally` | recommended | warning | bug | an exception is thrown in a `finally` block |
+| `tx0/php:unescaped-shell-argument` | recommended | warning | security, cwe-78 | a value is put into a shell command without escaping |
+| `tx0/php:unqualified-catch-in-namespace` | recommended | warning | bug | a `catch` in a namespace names a global exception class without `\` or an import |
+| `tx0/php:unused-captured-variable` | recommended | warning | smell | a variable captured by a closure's `use` is never used in it |
+| `tx0/php:unused-import` | recommended | warning | smell | a name imported with `use` is never mentioned |
+| `tx0/php:unused-parameter` | recommended | warning | smell | a parameter is never used in the function body |
+| `tx0/php:unused-private-constant` | recommended | warning | smell | a private constant is never used in its class |
+| `tx0/php:unused-private-method` | recommended | warning | smell | a private method is never called in its class |
+| `tx0/php:unused-private-property` | recommended | warning | smell | a private property is never used in its class |
+| `tx0/php:unused-variable` | recommended | warning | smell | a local variable is assigned but never read |
+| `tx0/php:weak-password-hash` | recommended | error | security, cwe-916 | a password is hashed with a fast general-purpose hash |
+| `tx0/php:world-writable-permission` | recommended | warning | security, cwe-732 | a file is made writable by every user |
+| `tx0/php:xml-external-entities` | recommended | warning | security, cwe-611 | XML parsing is set to load external entities |
+| `tx0/php:any-origin-allowed` | strict | warning | security, cwe-942 | a response allows every origin to read it across sites |
+| `tx0/php:boolean-expression-complexity` | strict | warning | maintainability | a boolean expression has more logical operators than the configured maximum |
+| `tx0/php:boolean-literal-comparison` | strict | warning | style | a value is compared with `true`, or loosely with `false` |
+| `tx0/php:catch-generic-exception` | strict | warning | smell | a `catch` catches `Exception`, `Error` or `Throwable` as a whole |
+| `tx0/php:closing-tag-at-end` | strict | warning | style | a file of only PHP code ends with a closing tag |
+| `tx0/php:collapsible-if` | strict | warning | style | an if statement holds only another if and could be joined with it |
+| `tx0/php:commented-out-code` | strict | note | maintainability | a comment holds code that was turned off |
+| `tx0/php:cookie-without-protection` | strict | warning | security, cwe-614 | a cookie is set without the secure and httponly flags |
+| `tx0/php:count-in-loop-condition` | strict | note | performance | a for loop computes a count or length again in every iteration |
+| `tx0/php:cyclomatic-complexity` | strict | warning | maintainability | a function has more paths through it than the configured maximum |
+| `tx0/php:dynamic-include` | strict | warning | security, cwe-98 | a file is included from a path that depends on a variable |
+| `tx0/php:else-after-jump` | strict | warning | style | an else follows a branch that always leaves |
+| `tx0/php:error-suppression` | strict | warning | smell | errors of an expression are silenced with `@` |
+| `tx0/php:errors-displayed` | strict | warning | security, cwe-209 | PHP is set to print error messages into the page |
+| `tx0/php:errors-silenced-globally` | strict | warning | security, cwe-778 | error reporting or logging is turned off for the whole script |
+| `tx0/php:exception-without-message` | strict | note | smell | a built-in exception is thrown without a message |
+| `tx0/php:exit-in-function` | strict | warning | smell | a function ends the whole program with `exit` or `die` |
+| `tx0/php:extract-call` | strict | warning | security, cwe-621 | array keys are turned into local variables with `extract` |
+| `tx0/php:file-length` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
+| `tx0/php:float-equality` | strict | warning | bug | a value is compared for equality with a floating-point literal |
+| `tx0/php:forwarded-ip-trusted` | strict | warning | security, cwe-348 | a client address is read from a header the client controls |
+| `tx0/php:function-length` | strict | warning | maintainability | a function body has more lines of code than the configured maximum |
+| `tx0/php:global-statement` | strict | warning | smell | a function reaches global variables with `global` |
+| `tx0/php:goto-statement` | strict | warning | smell | a `goto` jumps to a label |
+| `tx0/php:hardcoded-ip-address` | strict | note | security, cwe-547 | an IP address is written in the code |
+| `tx0/php:long-array-syntax` | strict | note | style | an array is written with `array(...)` instead of `[...]` |
+| `tx0/php:loose-equality` | strict | warning | smell | values are compared with `==` or `!=`, which convert types first |
+| `tx0/php:loose-null-comparison` | strict | warning | bug | a value is compared with `null` by `==` or `!=` |
+| `tx0/php:loose-search` | strict | warning | smell | an array is searched with loose comparison |
+| `tx0/php:method-count` | strict | warning | maintainability | a class has more methods than the configured maximum |
+| `tx0/php:missing-parent-constructor-call` | strict | note | bug | a constructor of a subclass does not call the parent constructor |
+| `tx0/php:nested-conditional` | strict | warning | style | a conditional expression is nested in another |
+| `tx0/php:nesting-depth` | strict | warning | maintainability | control structures are nested deeper than the configured maximum |
+| `tx0/php:parameter-count` | strict | warning | maintainability | a function has more parameters than the configured maximum |
+| `tx0/php:query-in-loop` | strict | note | performance | a database query runs on every iteration of a loop |
+| `tx0/php:regex-for-literal` | strict | note | performance | a regular expression matches only a fixed string |
+| `tx0/php:return-count` | strict | warning | maintainability | a function has more return statements than the configured maximum |
+| `tx0/php:shell-command-call` | strict | warning | security, cwe-78 | a shell command is run |
+| `tx0/php:sql-built-by-concatenation` | strict | warning | security, cwe-89 | an SQL query is built by pasting values into its text |
+| `tx0/php:switch-without-default` | strict | warning | smell | a switch has no default case |
+| `tx0/php:throw-generic-exception` | strict | warning | smell | a plain `Exception` or `Error` is thrown |
+| `tx0/php:todo-comment` | strict | note | maintainability | a comment marks unfinished work with TODO, FIXME or XXX |
+| `tx0/php:unbounded-posts-query` | strict | note | performance | a WordPress query loads all matching posts without a limit |
+| `tx0/php:unrestricted-unserialize` | strict | warning | security, cwe-502 | data is unserialized without limiting the classes it may create |
+| `tx0/php:unused-catch-variable` | strict | note | style | the variable of a `catch` is never used |
+| `tx0/php:uppercase-literal` | strict | note | style | `true`, `false` or `null` is not written in lowercase |
+| `tx0/php:var-property` | strict | warning | style | a property is declared with `var` instead of a visibility |
+| `tx0/php:variable-variable` | strict | warning | maintainability | a variable is named by the value of another variable |
+| `tx0/php:weak-hash-function` | strict | warning | security, cwe-328 | data is hashed with MD5 or SHA-1 |
+| `tx0/php:array-push-single` | all | note | performance, style | `array_push` is called to append one value |
+| `tx0/php:assignment-in-condition` | all | note | style | a variable is assigned in the condition of an `if` |
+| `tx0/php:boolean-flag-parameter` | all | note | maintainability | a public function takes a boolean flag |
+| `tx0/php:call-user-func-literal` | all | note | style | `call_user_func` is called with a fixed function name |
+| `tx0/php:class-dependency-count` | all | warning | maintainability | a class depends on more classes than the configured maximum |
+| `tx0/php:class-file-name-mismatch` | all | note | style | a class is declared in a file of another name |
+| `tx0/php:class-length` | all | warning | maintainability | a class has more lines of code than the configured maximum |
+| `tx0/php:class-name-case` | all | note | style | a class name is not written in StudlyCaps |
+| `tx0/php:cognitive-complexity` | all | warning | maintainability | a function is harder to follow than the configured maximum |
+| `tx0/php:compound-assignment` | all | note | style | an assignment repeats its target where a compound operator would do |
+| `tx0/php:constant-name-case` | all | note | style | a class constant is not written in uppercase |
+| `tx0/php:control-without-braces` | all | note | style | the body of a control structure is not in braces |
+| `tx0/php:double-quotes-without-interpolation` | all | note | style | a string in double quotes has nothing to interpolate |
+| `tx0/php:else-if-spacing` | all | note | style | `else if` is written as two words |
+| `tx0/php:empty-function-body` | all | note | smell | a function body is empty without a comment |
+| `tx0/php:empty-statement` | all | note | style | a statement is empty |
+| `tx0/php:format-without-placeholder` | all | note | style | `sprintf` is called with a format that has no placeholders |
+| `tx0/php:func-get-args-call` | all | note | style | a function reads its arguments with `func_get_args` |
+| `tx0/php:function-alias` | all | note | style | a function is called by an alias of its main name |
+| `tx0/php:globals-array-access` | all | note | maintainability | global variables are used through `$GLOBALS` |
+| `tx0/php:is-null-call` | all | note | style | `is_null($x)` is called instead of comparing with `null` |
+| `tx0/php:isset-ternary` | all | note | style | `isset($x) ? $x : $y` is written instead of `$x ?? $y` |
+| `tx0/php:keyword-case` | all | note | style | a keyword is not written in lowercase |
+| `tx0/php:legacy-octal-literal` | all | note | style | an octal number is written with only a leading zero |
+| `tx0/php:line-length` | all | warning | style | a line is longer than the configured maximum |
+| `tx0/php:list-syntax` | all | note | style | an array is destructured with `list(...)` instead of `[...]` |
+| `tx0/php:literal-concatenation` | all | note | style | two string literals are concatenated on one line |
+| `tx0/php:magic-number` | all | note | maintainability | a number is written in the code without a name |
+| `tx0/php:member-without-visibility` | all | note | style | a method or constant of a class has no visibility |
+| `tx0/php:method-name-case` | all | note | style | a method name is not written in camelCase |
+| `tx0/php:missing-final-newline` | all | note | style | the file does not end with a line break |
+| `tx0/php:missing-parameter-type` | all | note | maintainability | a parameter has no type |
+| `tx0/php:missing-property-type` | all | note | maintainability | a property has no type |
+| `tx0/php:missing-return-type` | all | note | maintainability | a function has no return type |
+| `tx0/php:missing-strict-types` | all | note | maintainability | a file with declarations does not enable strict types |
+| `tx0/php:multiple-classes-per-file` | all | note | style | a file declares more than one class |
+| `tx0/php:multiple-statements-per-line` | all | note | style | two statements are written on one line |
+| `tx0/php:parameter-reassigned` | all | note | maintainability | a parameter is assigned a new value |
+| `tx0/php:position-check-for-contains` | all | note | style | a string search is written with `strpos` and a comparison |
+| `tx0/php:property-count` | all | warning | maintainability | a class has more properties than the configured maximum |
+| `tx0/php:repeated-string-literal` | all | note | maintainability | the same string literal is repeated in a file |
+| `tx0/php:short-ternary` | all | note | style | the short conditional operator `?:` is used |
+| `tx0/php:switch-too-few-cases` | all | note | style | a `switch` has fewer than three labels |
+| `tx0/php:tab-indentation` | all | note | style | code is indented with tabs |
+| `tx0/php:trailing-whitespace` | all | note | style | a line ends with spaces or tabs |
+| `tx0/php:useless-return` | all | note | style | a function ends with an empty `return` |
+| `tx0/php:yoda-condition` | all | note | style | a comparison puts the literal before the variable |

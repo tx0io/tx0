@@ -9,7 +9,7 @@ rule! {
     /// The fix writes the main name.
     FunctionAlias,
     "function-alias",
-    Strict,
+    All,
     Note,
     ["style"],
     "a function is called by an alias of its main name",

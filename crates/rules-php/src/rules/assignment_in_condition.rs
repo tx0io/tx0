@@ -10,7 +10,7 @@ rule! {
     /// `while ($row = fetch())`, are a common idiom and are left alone.
     AssignmentInCondition,
     "assignment-in-condition",
-    Strict,
+    All,
     Note,
     ["style"],
     "a variable is assigned in the condition of an `if`",

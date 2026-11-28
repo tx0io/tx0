@@ -10,7 +10,7 @@ rule! {
     /// order, leave the rule off.
     YodaCondition,
     "yoda-condition",
-    Strict,
+    All,
     Note,
     ["style"],
     "a comparison puts the literal before the variable",

@@ -10,7 +10,7 @@ rule! {
     /// makes it clear. Constructors, abstract and interface methods are left alone.
     EmptyFunctionBody,
     "empty-function-body",
-    Strict,
+    All,
     Note,
     ["smell"],
     "a function body is empty without a comment",

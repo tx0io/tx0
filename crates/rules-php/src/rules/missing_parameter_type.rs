@@ -10,7 +10,7 @@ rule! {
     /// alone.
     MissingParameterType,
     "missing-parameter-type",
-    Strict,
+    All,
     Note,
     ["maintainability"],
     "a parameter has no type",

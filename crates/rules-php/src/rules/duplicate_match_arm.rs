@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("match") {
+    if cx.nodes_of(MATCH_EXPR).next().is_none() {
         return;
     }
     let mut found = Vec::new();

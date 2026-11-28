@@ -15,6 +15,19 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
+    let names = [
+        "explode(",
+        "split(",
+        "array_chunk(",
+        "str_repeat(",
+        "array_fill(",
+        "rand(",
+        "random_int(",
+        "range(",
+    ];
+    if !names.iter().any(|n| cx.text().contains(n)) {
+        return;
+    }
     let mut found = Vec::new();
     for call in calls(cx) {
         if call.has_unusual_args() {

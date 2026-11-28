@@ -8,7 +8,7 @@ rule! {
     /// 8.1 or later.
     LegacyOctalLiteral,
     "legacy-octal-literal",
-    Strict,
+    All,
     Note,
     ["style"],
     "an octal number is written with only a leading zero",

@@ -7,7 +7,7 @@ rule! {
     /// declare one, are left alone.
     MissingReturnType,
     "missing-return-type",
-    Strict,
+    All,
     Note,
     ["maintainability"],
     "a function has no return type",

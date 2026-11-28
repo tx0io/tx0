@@ -9,7 +9,7 @@ rule! {
     /// the first tab-indented line of a file once, for teams that follow PSR-12.
     TabIndentation,
     "tab-indentation",
-    Strict,
+    All,
     Note,
     ["style"],
     "code is indented with tabs",

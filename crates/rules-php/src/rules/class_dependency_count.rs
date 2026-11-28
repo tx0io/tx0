@@ -10,7 +10,7 @@ rule! {
     /// The maximum is the parameter `max`.
     ClassDependencyCount,
     "class-dependency-count",
-    Strict,
+    All,
     ["maintainability"],
     "a class depends on more classes than the configured maximum",
     params: [("max", 20, "the most other classes a class may use")],
