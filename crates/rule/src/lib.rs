@@ -89,6 +89,9 @@ pub struct LanguagePack {
     pub comment_body: fn(&str) -> &str,
     /// Paths the language's own tools leave alone, such as Go's `testdata` directories.
     pub skips: fn(&str) -> bool,
+    /// Whether a path holds tests by the conventions of the language, such as Go's
+    /// `_test.go` files. Rules that do not apply to tests ask [`Context::in_test_file`].
+    pub tests: fn(&str) -> bool,
     /// Whether a file says it was generated. Its findings could not be fixed where they are,
     /// so generated files are not checked.
     pub generated: fn(&str) -> bool,
@@ -259,6 +262,12 @@ impl<'a> Context<'a> {
     #[must_use]
     pub fn view(&self) -> Option<&'a (dyn Any + Send)> {
         self.view
+    }
+
+    /// Whether the checked file holds tests, by the conventions of its language.
+    #[must_use]
+    pub fn in_test_file(&self) -> bool {
+        (self.pack.tests)(self.path)
     }
 
     /// The symbol around a node, as the pack names it for findings.

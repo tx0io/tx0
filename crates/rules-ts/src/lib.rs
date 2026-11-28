@@ -51,11 +51,21 @@ pub fn pack(dialect: Dialect) -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
         imports: None,
         rules: rules::all(),
         summarize: Some(summary::summarize),
     }
+}
+
+/// Test sources, stories and mocks: their exports are read by tools, not by modules.
+fn tests(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    ["/test/", "/tests/", "/__tests__/", "/__mocks__/", "/spec/", "/fixtures/", "/__fixtures__/"]
+        .iter()
+        .any(|d| lower.contains(d) || lower.starts_with(&d[1..]))
+        || [".test.", ".spec.", ".stories.", ".story."].iter().any(|m| lower.contains(m))
 }
 
 type Parse = fn(&[u8]) -> SyntaxTree;

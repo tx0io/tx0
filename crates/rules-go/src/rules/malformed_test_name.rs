@@ -44,7 +44,7 @@ impl Rule for MalformedTestName {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.path().ends_with("_test.go") {
+        if !cx.in_test_file() {
             return;
         }
         for function in cx.nodes_of(FUNC_DECL) {

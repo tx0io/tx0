@@ -27,6 +27,18 @@ mod web;
 
 pub use rules::all as rules;
 
+/// Whether a path is that of a test: in a directory named `test`, `tests` or `testing`, or a
+/// file named `test_*.py`, `*_test.py` or `conftest.py`.
+fn tests(path: &str) -> bool {
+    let mut parts = path.split('/').rev();
+    let file = parts.next().unwrap_or("");
+    let stem = file.strip_suffix(".pyi").or_else(|| file.strip_suffix(".py")).unwrap_or(file);
+    stem.starts_with("test_")
+        || stem.ends_with("_test")
+        || stem == "conftest"
+        || parts.any(|dir| matches!(dir, "test" | "tests" | "testing"))
+}
+
 /// The Python pack with all its rules.
 #[must_use]
 pub fn pack() -> LanguagePack {
@@ -37,6 +49,7 @@ pub fn pack() -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
         imports: None,
         rules: rules::all(),

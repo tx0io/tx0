@@ -48,7 +48,7 @@ impl Rule for RepeatedStringLiteral {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if cx.path().ends_with("_test.go") {
+        if cx.in_test_file() {
             return;
         }
         let max = usize::try_from(cx.integer("max_repeats")).unwrap_or(usize::MAX);
