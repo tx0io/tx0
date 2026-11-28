@@ -18,10 +18,13 @@ use crate::State;
 use crate::check::{BASELINE_FILE, CONFIG_FILE, Tree};
 use crate::report::{Format, Options};
 
-const HEADER: &str = "tx0 report v1 ";
+const HEADER: &str = "tx0 report v2 ";
 
 /// Reports kept per root; the oldest are removed.
 const KEPT: usize = 4;
+
+/// Reports up to this size are kept as they are; larger ones compressed.
+const RAW_SIZE: usize = 64 << 20;
 
 /// Reports larger than this are never kept, whatever the cache's budget.
 const MAX_SIZE: u64 = 1 << 30;
@@ -114,13 +117,31 @@ pub(crate) fn load(state: &State, key: Fingerprint) -> Option<Stored> {
             Some(value.as_array()?.iter().map(|v| v.as_str().map(str::to_owned)).collect::<Option<_>>()?)
         }
     };
-    Some(Stored { output: output.to_vec(), failed })
+    let output = match output.split_first()? {
+        (b'R', raw) => raw.to_vec(),
+        (b'Z', packed) => crate::lz::decompress(packed)?,
+        _ => return None,
+    };
+    Some(Stored { output, failed })
 }
 
-/// Keeps a report under `key`, unless it is larger than `limit` bytes (see [`limit`]).
-/// Failing to keep it is not an error.
+/// Keeps a report under `key`, unless what is written is larger than `limit` bytes (see
+/// [`limit`]). Failing to keep it is not an error.
 pub(crate) fn save(state: &State, key: Fingerprint, stored: &Stored, limit: usize) {
-    if stored.output.len() > limit {
+    // Findings repeat their rules, paths and messages: a large report is kept compressed,
+    // which takes a third of its size or less. A smaller one is kept as it is, so that
+    // taking it costs no more than reading it.
+    let packed = if stored.output.len() > RAW_SIZE {
+        let mut packed = vec![b'Z'];
+        packed.extend_from_slice(&crate::lz::compress(&stored.output));
+        packed
+    } else {
+        let mut raw = Vec::with_capacity(stored.output.len() + 1);
+        raw.push(b'R');
+        raw.extend_from_slice(&stored.output);
+        raw
+    };
+    if packed.len() > limit {
         return;
     }
     let Some(record) = record_header(state) else { return };
@@ -141,7 +162,7 @@ pub(crate) fn save(state: &State, key: Fingerprint, stored: &Stored, limit: usiz
         }
     };
     let mut bytes = format!("{HEADER}{} {record}\n{verdict}\n", key.to_hex()).into_bytes();
-    bytes.extend_from_slice(&stored.output);
+    bytes.extend_from_slice(&packed);
     let _ = crate::atomic::replace(&file(state, key), &bytes, false);
     prune(&dir);
 }

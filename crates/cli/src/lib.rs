@@ -27,6 +27,7 @@ mod jsonc;
 mod last;
 mod live;
 pub mod lsp;
+mod lz;
 pub mod mcp;
 mod newcode;
 mod progress;
