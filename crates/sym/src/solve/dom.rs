@@ -184,12 +184,23 @@ impl Dom {
             [(0, smax), (smin + n, n - 1)]
         };
         let (lo, hi) = hull(&pieces, umin, umax)?;
+        // Each half of the unsigned interval, fitted to the known bits and the congruence,
+        // so that a gap at the sign boundary shows in the signed bounds.
+        let fit = |a: i128, b: i128| -> (i128, i128) {
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            match self.fit(a as u64, b as u64) {
+                Some((x, y)) => (i128::from(x), i128::from(y)),
+                None => (1, 0),
+            }
+        };
         let pieces: [(i128, i128); 2] = if hi < h {
-            [(lo, hi), (1, 0)]
+            [fit(lo, hi), (1, 0)]
         } else if lo >= h {
-            [(lo - n, hi - n), (1, 0)]
+            let (a, b) = fit(lo, hi);
+            [(a - n, b - n), (1, 0)]
         } else {
-            [(-h, hi - n), (lo, h - 1)]
+            let (a, b) = fit(h, hi);
+            [(a - n, b - n), fit(lo, h - 1)]
         };
         let (slo, shi) = hull(&pieces, smin, smax)?;
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -200,6 +211,28 @@ impl Dom {
             self.smax = shi as i64;
         }
         Some(())
+    }
+
+    /// The interval `[lo, hi]` shrunk to its ends that agree with the known bits and the
+    /// congruence; `None` when no value in it does.
+    fn fit(&self, mut lo: u64, mut hi: u64) -> Option<(u64, u64)> {
+        let wm = wmask(self.w);
+        for _ in 0..ROUNDS {
+            let before = (lo, hi);
+            lo = min_ge(self.known, self.bits, lo, self.w)?;
+            hi = max_le(self.known, self.bits, hi, self.w)?;
+            if self.m > 1 {
+                lo = next_congruent(lo, self.m, self.r, wm)?;
+                hi = prev_congruent(hi, self.m, self.r)?;
+            }
+            if lo > hi {
+                return None;
+            }
+            if (lo, hi) == before {
+                break;
+            }
+        }
+        Some((lo, hi))
     }
 
     fn unknown(&self) -> u64 {

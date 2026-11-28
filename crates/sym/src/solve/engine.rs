@@ -27,6 +27,12 @@ pub(super) const UNSIGNED: usize = 0;
 pub(super) const SIGNED: usize = 1;
 
 const FLAG_COMPARISON: u8 = 1;
+
+/// The unsigned value of a signed number of width `w`.
+#[allow(clippy::cast_sign_loss)]
+fn to_unsigned(v: i64, w: u8) -> u64 {
+    (v as u64) & crate::term::mask(u32::from(w))
+}
 const FLAG_LINK_UNSIGNED: u8 = 2;
 const FLAG_LINK_SIGNED: u8 = 4;
 
@@ -105,6 +111,8 @@ pub(super) struct Engine {
     uses: Vec<(u32, u32)>,
     pub(super) edges: Vec<Edge>,
     pub(super) diseqs: Vec<(u32, u32)>,
+    /// Nodes of `Or`, `And` and equalities of booleans, in registration order.
+    connectives: Vec<u32>,
     sigs: HashMap<SigKey, u32, FastBuild>,
     values: HashMap<(u8, u64), u32, FastBuild>,
     trail: Vec<Undo>,
@@ -119,6 +127,10 @@ pub(super) struct Engine {
     in_spfa: Vec<bool>,
     touched: Vec<u32>,
 
+    /// Whether a check looks for a model; without, it only tries to refute.
+    witness: bool,
+    /// The node the last model attempt failed at, or `NONE`.
+    pub(super) blame: u32,
     steps: u32,
     limit: u32,
     last_steps: u32,
@@ -188,6 +200,7 @@ impl Engine {
         self.uses.clear();
         self.edges.clear();
         self.diseqs.clear();
+        self.connectives.clear();
         self.sigs.clear();
         self.values.clear();
         self.trail.clear();
@@ -255,7 +268,8 @@ impl Engine {
 
     // The query.
 
-    pub(super) fn check(&mut self, terms: &Terms, budget: Budget) -> Check {
+    pub(super) fn check(&mut self, terms: &Terms, budget: Budget, witness: bool) -> Check {
+        self.witness = witness;
         self.init();
         self.steps = 0;
         self.limit = budget.steps;
@@ -333,15 +347,37 @@ impl Engine {
             }
             return Ok(if unknown { Check::Unknown } else { Check::Unsat });
         }
+        if !self.witness {
+            return Ok(Check::Unknown);
+        }
         if let Some(model) = self.build_model()? {
             return Ok(Check::Sat(Some(model)));
         }
-        // No model at hand: split the smallest open domain of a free class in two.
-        let Some((n, halves)) = self.split() else { return Ok(Check::Unknown) };
+        // No model at hand: take the free class with the fewest values, try the values at
+        // the ends of its domain one by one with propagation, then split the domain in two
+        // halves, which together decide the query.
+        let Some(n) = self.split_class() else { return Ok(Check::Unknown) };
+        let d = self.doms[n as usize];
+        let w = d.w;
+        let mut values: Vec<u64> = Vec::with_capacity(5);
+        let few = d.umax - d.umin < 4;
+        if few {
+            values.extend((d.umin..=d.umax).filter(|&v| d.contains(v)));
+        } else {
+            let ends = [d.umin, d.umax, to_unsigned(d.smax, w), to_unsigned(d.smin, w), 0];
+            for v in ends {
+                if d.contains(v) && !values.contains(&v) {
+                    values.push(v);
+                }
+            }
+        }
         let mut unknown = false;
-        for half in halves {
+        let mid = d.umin + (d.umax - d.umin) / 2;
+        let halves = [Dom::unsigned(w, d.umin, mid), Dom::unsigned(w, mid + 1, d.umax)];
+        let branches = values.iter().map(|&v| Dom::konst(w, v)).chain(halves.into_iter().filter(|_| !few));
+        for branch in branches.collect::<Vec<_>>() {
             let mark = self.trail.len();
-            let r = match self.refine(n, &half) {
+            let r = match self.refine(n, &branch) {
                 Err(Stop::Conflict) => Ok(Check::Unsat),
                 Err(Stop::Budget) => Err(Stop::Budget),
                 Ok(()) => self.search(),
@@ -351,16 +387,23 @@ impl Engine {
             match r {
                 Ok(Check::Sat(m)) => return Ok(Check::Sat(m)),
                 Ok(Check::Unsat) => {}
-                Ok(Check::Unknown) => unknown = true,
+                // Single values only try; the halves decide.
+                Ok(Check::Unknown) => unknown |= few || branch.singleton().is_none(),
                 Err(stop) => return Err(stop),
             }
         }
         Ok(if unknown { Check::Unknown } else { Check::Unsat })
     }
 
-    /// A class to split and its two halves: the free class (no interpreted member) with
-    /// the fewest values, else any class with the fewest.
-    fn split(&self) -> Option<(u32, [Dom; 2])> {
+    /// The class to branch on: the free class (no interpreted member) with the fewest
+    /// values, else any open class with the fewest.
+    fn split_class(&self) -> Option<u32> {
+        if self.blame != NONE
+            && (self.blame as usize) < self.nodes.len()
+            && let Some(n) = self.open_free_below(self.blame)
+        {
+            return Some(n);
+        }
         let mut best: Option<(bool, u64, u32)> = None;
         for i in 0..self.nodes.len() as u32 {
             if self.find(i) != i {
@@ -385,35 +428,63 @@ impl Engine {
                 best = Some(key);
             }
         }
-        let (_, _, n) = best?;
-        let d = self.doms[n as usize];
-        let mid = d.umin + (d.umax - d.umin) / 2;
-        Some((n, [Dom::unsigned(d.w, d.umin, mid), Dom::unsigned(d.w, mid + 1, d.umax)]))
+        best.map(|(_, _, n)| n)
+    }
+
+    /// Whether no member of class `r` is interpreted, so its value is free to choose.
+    pub(super) fn is_free(&self, r: u32) -> bool {
+        let mut m = r;
+        loop {
+            let node = &self.nodes[m as usize];
+            if node.op.is_interpreted() {
+                return false;
+            }
+            m = node.next;
+            if m == r {
+                return true;
+            }
+        }
+    }
+
+    /// The open free class with the fewest values among the arguments of `n`, transitively,
+    /// and `n`'s own class.
+    fn open_free_below(&self, n: u32) -> Option<u32> {
+        let mut stack = vec![n];
+        let mut seen = 0;
+        let mut best: Option<(u64, u32)> = None;
+        while let Some(m) = stack.pop() {
+            seen += 1;
+            if seen > 256 {
+                break;
+            }
+            let r = self.find(m);
+            let d = self.doms[r as usize];
+            if d.singleton().is_none() && self.is_free(r) {
+                let key = (d.umax - d.umin, r);
+                if best.is_none_or(|b| key < b) {
+                    best = Some(key);
+                }
+            }
+            stack.extend_from_slice(self.arg_list(m));
+        }
+        best.map(|(_, r)| r)
     }
 
     /// A boolean argument whose value would settle a connective that propagation left
     /// open: a true `Or`, a false `And`, or an equality of booleans.
     fn open_decision(&self) -> Option<u32> {
-        for (i, node) in self.nodes.iter().enumerate() {
-            let open = match node.op {
-                Op::Or | Op::And | Op::Eq if node.sort == Sort::Bool => {
-                    let Some(v) = self.dom_of(i as u32).singleton() else { continue };
-                    let [a, b] = [self.arg(i as u32, 0), self.arg(i as u32, 1)];
-                    if self.nodes[a as usize].sort != Sort::Bool {
-                        continue;
-                    }
-                    let known = |x: u32| self.dom_of(x).singleton().is_some();
-                    let unsettled = match node.op {
-                        Op::Or => v == 1 && !known(a) && !known(b),
-                        Op::And => v == 0 && !known(a) && !known(b),
-                        _ => !known(a) && !known(b),
-                    };
-                    unsettled.then_some(a)
-                }
-                _ => None,
+        for &i in &self.connectives {
+            let node = &self.nodes[i as usize];
+            let Some(v) = self.dom_of(i).singleton() else { continue };
+            let [a, b] = [self.arg(i, 0), self.arg(i, 1)];
+            let known = |x: u32| self.dom_of(x).singleton().is_some();
+            let unsettled = match node.op {
+                Op::Or => v == 1 && !known(a) && !known(b),
+                Op::And => v == 0 && !known(a) && !known(b),
+                _ => !known(a) && !known(b),
             };
-            if open.is_some() {
-                return open;
+            if unsettled {
+                return Some(a);
             }
         }
         None
@@ -496,6 +567,10 @@ impl Engine {
         }
         self.node_of[ti] = n;
         self.trail.push(Undo::Register(t.as_u32()));
+        let boolean_args = targs.len() == 2 && terms.sort(targs[0]) == Sort::Bool;
+        if matches!(op, Op::Or | Op::And) || op == Op::Eq && boolean_args {
+            self.connectives.push(n);
+        }
         if !targs.is_empty() {
             self.rehash(n);
         }
@@ -669,6 +744,7 @@ impl Engine {
             }
         }
         let members = self.members(child);
+        let parent_changed = self.doms[parent as usize] != meet;
         self.trail.push(Undo::Union { child });
         self.trail.push(Undo::Dom { node: parent, old: self.doms[parent as usize] });
         self.nodes[child as usize].parent = parent;
@@ -686,11 +762,24 @@ impl Engine {
                 u = next;
             }
         }
+        // The members of the smaller class and their users see a new class; the larger
+        // class's members only need a visit when its domain changed.
+        for &m in &members {
+            self.enqueue(m);
+            let mut u = self.nodes[m as usize].use_head;
+            while u != NONE {
+                let (user, next) = self.uses[u as usize];
+                self.enqueue(user);
+                u = next;
+            }
+        }
         self.scratch = members;
         if meet.singleton().is_some() {
             self.note_value(parent);
         }
-        self.enqueue_class(parent);
+        if parent_changed {
+            self.enqueue_class(parent);
+        }
         Ok(())
     }
 
@@ -1037,6 +1126,10 @@ impl Engine {
             match u {
                 Undo::Register(t) => {
                     let node = self.nodes.pop().expect("registered node");
+                    let n = self.nodes.len() as u32;
+                    if self.connectives.last() == Some(&n) {
+                        self.connectives.pop();
+                    }
                     self.doms.pop();
                     for i in (0..node.args_len as usize).rev() {
                         let a = self.args[node.args_start as usize + i];

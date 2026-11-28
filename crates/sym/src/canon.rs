@@ -8,7 +8,7 @@ use crate::term::{Op, Sort, TermId, Terms, apply, mask};
 
 /// Sums with more summands than this are kept as they are built, so that building a long
 /// sum one summand at a time stays linear.
-const MAX_SUMMANDS: usize = 32;
+const MAX_SUMMANDS: usize = 8;
 
 impl Terms {
     pub(crate) fn canonical(&mut self, op: Op, sort: Sort, args: &[TermId]) -> TermId {

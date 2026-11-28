@@ -103,9 +103,13 @@ impl Hasher {
 
     #[inline]
     pub(crate) const fn finish(self) -> u64 {
-        // Mix the high bits down so that both halves are usable.
-        let h = self.0;
-        (h ^ (h >> 29)).wrapping_mul(0xBF58_476D_1CE4_E5B9) ^ (h >> 32)
+        // The finaliser of MurmurHash3, so that every output bit depends on every input bit.
+        let mut h = self.0;
+        h ^= h >> 33;
+        h = h.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
+        h ^= h >> 33;
+        h = h.wrapping_mul(0xC4CE_B9FE_1A85_EC53);
+        h ^ (h >> 33)
     }
 }
 
