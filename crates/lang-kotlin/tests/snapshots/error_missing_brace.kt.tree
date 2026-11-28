@@ -1,0 +1,66 @@
+SOURCE_FILE 0..163
+  CLASS_DECL 0..117
+    CLASS_KW 0..5 "class"
+    NAME 6..11
+      IDENT 6..11 "First"
+    CLASS_BODY 12..117
+      L_BRACE 12..13 "{"
+      FUN_DECL 18..93
+        FUN_KW 18..21 "fun"
+        NAME 22..28
+          IDENT 22..28 "broken"
+        PARAM_LIST 28..30
+          L_PAREN 28..29 "("
+          R_PAREN 29..30 ")"
+        BLOCK 31..93
+          L_BRACE 31..32 "{"
+          IF_EXPR 41..93
+            IF_KW 41..43 "if"
+            L_PAREN 44..45 "("
+            NAME_REF 45..46
+              IDENT 45..46 "x"
+            R_PAREN 46..47 ")"
+            BLOCK 48..93
+              L_BRACE 48..49 "{"
+              CALL_EXPR 62..87
+                NAME_REF 62..69
+                  IDENT 62..69 "println"
+                ARG_LIST 69..87
+                  L_PAREN 69..70 "("
+                  ARG 70..86
+                    STRING_TEMPLATE 70..86
+                      STRING_LITERAL 70..86 "\"missing closer\""
+                  R_PAREN 86..87 ")"
+              R_BRACE 92..93 "}"
+      FUN_DECL 99..115
+        FUN_KW 99..102 "fun"
+        NAME 103..109
+          IDENT 103..109 "intact"
+        PARAM_LIST 109..111
+          L_PAREN 109..110 "("
+          R_PAREN 110..111 ")"
+        EQ 112..113 "="
+        LITERAL 114..115
+          INT_LITERAL 114..115 "1"
+      R_BRACE 116..117 "}"
+  FUN_DECL 119..162
+    FUN_KW 119..122 "fun"
+    NAME 123..128
+      IDENT 123..128 "after"
+    PARAM_LIST 128..130
+      L_PAREN 128..129 "("
+      R_PAREN 129..130 ")"
+    BLOCK 131..162
+      L_BRACE 131..132 "{"
+      CALL_EXPR 137..160
+        NAME_REF 137..144
+          IDENT 137..144 "println"
+        ARG_LIST 144..160
+          L_PAREN 144..145 "("
+          ARG 145..159
+            STRING_TEMPLATE 145..159
+              STRING_LITERAL 145..159 "\"still parsed\""
+          R_PAREN 159..160 ")"
+      R_BRACE 161..162 "}"
+  EOF 163..163 ""
+error 99..102: expected `}`

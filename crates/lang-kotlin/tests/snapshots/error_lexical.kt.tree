@@ -1,0 +1,53 @@
+SOURCE_FILE 0..136
+  FUN_DECL 0..109
+    FUN_KW 0..3 "fun"
+    NAME 4..11
+      IDENT 4..11 "lexical"
+    PARAM_LIST 11..13
+      L_PAREN 11..12 "("
+      R_PAREN 12..13 ")"
+    BLOCK 14..109
+      L_BRACE 14..15 "{"
+      PROPERTY_DECL 20..32
+        VAL_KW 20..23 "val"
+        NAME 24..25
+          IDENT 24..25 "a"
+        EQ 26..27 "="
+        LITERAL 28..32
+          INT_LITERAL 28..32 "1abc"
+      PROPERTY_DECL 37..44
+        VAL_KW 37..40 "val"
+        NAME 41..42
+          IDENT 41..42 "b"
+        EQ 43..44 "="
+      ERROR 45..46
+        UNKNOWN 45..46 "#"
+      LITERAL 47..48
+        INT_LITERAL 47..48 "2"
+      PROPERTY_DECL 53..82
+        VAL_KW 53..56 "val"
+        NAME 57..58
+          IDENT 57..58 "c"
+        EQ 59..60 "="
+        STRING_TEMPLATE 61..82
+          STRING_START 61..62 "\""
+          STRING_CONTENT 62..71 "template "
+          LONG_TEMPLATE 71..82
+            TEMPLATE_START 71..73 "${"
+            NAME_REF 74..82
+              IDENT 74..82 "unclosed"
+      PROPERTY_DECL 87..109
+        VAL_KW 87..90 "val"
+        NAME 91..92
+          IDENT 91..92 "d"
+        EQ 93..94 "="
+        NAME_REF 95..109
+          IDENT 95..109 "`unclosed name"
+  BLOCK_COMMENT 114..136 "/* unclosed comment\n}\n"
+  EOF 136..136 ""
+error 28..32: malformed number
+error 45..46: illegal character
+error 87..90: `}` expected
+error 95..109: unclosed backquoted name
+error 114..136: unclosed comment
+error 136..136: expected `}`

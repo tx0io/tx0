@@ -1,0 +1,207 @@
+SOURCE_FILE 0..532
+  INLINE_HTML_STMT 0..35
+    INLINE_HTML 0..30 "<!DOCTYPE html>\n<html>\n<body>\n"
+    OPEN_TAG 30..35 "<?php"
+  IF_STMT 36..190
+    IF_KW 36..38 "if"
+    L_PAREN 39..40 "("
+    VARIABLE 40..45
+      VAR_NAME 40..45 "$user"
+    R_PAREN 45..46 ")"
+    COLON_BLOCK 46..108
+      COLON 46..47 ":"
+      EMPTY_STMT 48..51
+        CLOSE_TAG 48..51 "?>\n"
+      INLINE_HTML_STMT 51..62
+        INLINE_HTML 51..62 "  <p>Hello "
+      ECHO_STMT 62..98
+        OPEN_TAG_ECHO 62..65 "<?="
+        CALL_EXPR 66..95
+          NAME_EXPR 66..82
+            IDENT 66..82 "htmlspecialchars"
+          ARG_LIST 82..95
+            L_PAREN 82..83 "("
+            PROPERTY_FETCH 83..94
+              VARIABLE 83..88
+                VAR_NAME 83..88 "$user"
+              ARROW 88..90 "->"
+              IDENT 90..94 "name"
+            R_PAREN 94..95 ")"
+        CLOSE_TAG 96..98 "?>"
+      INLINE_HTML_STMT 98..108
+        INLINE_HTML 98..103 "</p>\n"
+        OPEN_TAG 103..108 "<?php"
+    ELSEIF_CLAUSE 109..151
+      ELSEIF_KW 109..115 "elseif"
+      L_PAREN 116..117 "("
+      VARIABLE 117..123
+        VAR_NAME 117..123 "$guest"
+      R_PAREN 123..124 ")"
+      COLON_BLOCK 124..151
+        COLON 124..125 ":"
+        EMPTY_STMT 126..129
+          CLOSE_TAG 126..129 "?>\n"
+        INLINE_HTML_STMT 129..151
+          INLINE_HTML 129..146 "  <p>Welcome</p>\n"
+          OPEN_TAG 146..151 "<?php"
+    ELSE_CLAUSE 152..183
+      ELSE_KW 152..156 "else"
+      COLON_BLOCK 156..183
+        COLON 156..157 ":"
+        EMPTY_STMT 158..161
+          CLOSE_TAG 158..161 "?>\n"
+        INLINE_HTML_STMT 161..183
+          INLINE_HTML 161..178 "  <p>Sign in</p>\n"
+          OPEN_TAG 178..183 "<?php"
+    ENDIF_KW 184..189 "endif"
+    SEMICOLON 189..190 ";"
+  EMPTY_STMT 191..194
+    CLOSE_TAG 191..194 "?>\n"
+  INLINE_HTML_STMT 194..204
+    INLINE_HTML 194..199 "<ul>\n"
+    OPEN_TAG 199..204 "<?php"
+  FOREACH_STMT 205..300
+    FOREACH_KW 205..212 "foreach"
+    L_PAREN 213..214 "("
+    VARIABLE 214..220
+      VAR_NAME 214..220 "$items"
+    AS_KW 221..223 "as"
+    VARIABLE 224..228
+      VAR_NAME 224..228 "$key"
+    FAT_ARROW 229..231 "=>"
+    VARIABLE 232..237
+      VAR_NAME 232..237 "$item"
+    R_PAREN 237..238 ")"
+    COLON_BLOCK 238..285
+      COLON 238..239 ":"
+      EMPTY_STMT 240..243
+        CLOSE_TAG 240..243 "?>\n"
+      INLINE_HTML_STMT 243..249
+        INLINE_HTML 243..249 "  <li>"
+      ECHO_STMT 249..260
+        OPEN_TAG_ECHO 249..252 "<?="
+        VARIABLE 253..257
+          VAR_NAME 253..257 "$key"
+        CLOSE_TAG 258..260 "?>"
+      INLINE_HTML_STMT 260..262
+        INLINE_HTML 260..262 ": "
+      ECHO_STMT 262..274
+        OPEN_TAG_ECHO 262..265 "<?="
+        VARIABLE 266..271
+          VAR_NAME 266..271 "$item"
+        CLOSE_TAG 272..274 "?>"
+      INLINE_HTML_STMT 274..285
+        INLINE_HTML 274..280 "</li>\n"
+        OPEN_TAG 280..285 "<?php"
+    ENDFOREACH_KW 286..296 "endforeach"
+    CLOSE_TAG 297..300 "?>\n"
+  INLINE_HTML_STMT 300..311
+    INLINE_HTML 300..306 "</ul>\n"
+    OPEN_TAG 306..311 "<?php"
+  WHILE_STMT 312..359
+    WHILE_KW 312..317 "while"
+    L_PAREN 318..319 "("
+    ASSIGN_EXPR 319..336
+      VARIABLE 319..323
+        VAR_NAME 319..323 "$row"
+      EQ 324..325 "="
+      CALL_EXPR 326..336
+        NAME_EXPR 326..334
+          IDENT 326..334 "next_row"
+        ARG_LIST 334..336
+          L_PAREN 334..335 "("
+          R_PAREN 335..336 ")"
+    R_PAREN 336..337 ")"
+    COLON_BLOCK 337..349
+      COLON 337..338 ":"
+      ECHO_STMT 339..349
+        ECHO_KW 339..343 "echo"
+        VARIABLE 344..348
+          VAR_NAME 344..348 "$row"
+        SEMICOLON 348..349 ";"
+    ENDWHILE_KW 350..358 "endwhile"
+    SEMICOLON 358..359 ";"
+  EMPTY_STMT 360..363
+    CLOSE_TAG 360..363 "?>\n"
+  INLINE_HTML_STMT 363..368
+    OPEN_TAG 363..368 "<?php"
+  FOR_STMT 369..413
+    FOR_KW 369..372 "for"
+    L_PAREN 373..374 "("
+    FOR_INIT 374..380
+      ASSIGN_EXPR 374..380
+        VARIABLE 374..376
+          VAR_NAME 374..376 "$i"
+        EQ 377..378 "="
+        LITERAL 379..380
+          INT 379..380 "0"
+    SEMICOLON 380..381 ";"
+    FOR_COND 382..388
+      BINARY_EXPR 382..388
+        VARIABLE 382..384
+          VAR_NAME 382..384 "$i"
+        LT 385..386 "<"
+        LITERAL 387..388
+          INT 387..388 "3"
+    SEMICOLON 388..389 ";"
+    FOR_UPDATE 390..394
+      POSTFIX_EXPR 390..394
+        VARIABLE 390..392
+          VAR_NAME 390..392 "$i"
+        PLUS2 392..394 "++"
+    R_PAREN 394..395 ")"
+    COLON_BLOCK 395..405
+      COLON 395..396 ":"
+      EMPTY_STMT 397..399
+        CLOSE_TAG 397..399 "?>"
+      INLINE_HTML_STMT 399..405
+        INLINE_HTML 399..400 "."
+        OPEN_TAG 400..405 "<?php"
+    ENDFOR_KW 406..412 "endfor"
+    SEMICOLON 412..413 ";"
+  EMPTY_STMT 414..417
+    CLOSE_TAG 414..417 "?>\n"
+  INLINE_HTML_STMT 417..422
+    OPEN_TAG 417..422 "<?php"
+  SWITCH_STMT 423..512
+    SWITCH_KW 423..429 "switch"
+    L_PAREN 430..431 "("
+    VARIABLE 431..436
+      VAR_NAME 431..436 "$mode"
+    R_PAREN 436..437 ")"
+    SWITCH_BODY 437..512
+      COLON 437..438 ":"
+      CLOSE_TAG 439..442 "?>\n"
+      OPEN_TAG 442..447 "<?php"
+      CASE_CLAUSE 448..482
+        CASE_KW 448..452 "case"
+        LITERAL 453..456
+          STRING 453..456 "'a'"
+        COLON 456..457 ":"
+        EMPTY_STMT 458..460
+          CLOSE_TAG 458..460 "?>"
+        INLINE_HTML_STMT 460..466
+          INLINE_HTML 460..461 "A"
+          OPEN_TAG 461..466 "<?php"
+        BREAK_STMT 467..473
+          BREAK_KW 467..472 "break"
+          SEMICOLON 472..473 ";"
+        EMPTY_STMT 474..477
+          CLOSE_TAG 474..477 "?>\n"
+        INLINE_HTML_STMT 477..482
+          OPEN_TAG 477..482 "<?php"
+      CASE_CLAUSE 483..501
+        DEFAULT_KW 483..490 "default"
+        COLON 490..491 ":"
+        EMPTY_STMT 492..494
+          CLOSE_TAG 492..494 "?>"
+        INLINE_HTML_STMT 494..501
+          INLINE_HTML 494..496 "D\n"
+          OPEN_TAG 496..501 "<?php"
+      ENDSWITCH_KW 502..511 "endswitch"
+      SEMICOLON 511..512 ";"
+  EMPTY_STMT 513..516
+    CLOSE_TAG 513..516 "?>\n"
+  INLINE_HTML_STMT 516..532
+    INLINE_HTML 516..532 "</body>\n</html>\n"
+  EOF 532..532 ""
