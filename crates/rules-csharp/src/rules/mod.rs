@@ -7,14 +7,18 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod abs_of_hash_code;
+mod append_of_concatenation;
+mod append_of_to_string;
 mod argument_exception_name;
 mod array_equals_reference;
+mod array_property;
 mod array_to_string;
 mod async_lambda_as_action;
 mod async_suffix_on_sync_method;
 mod async_void;
 mod async_without_await;
 mod await_without_configure;
+mod base_only_override;
 mod blocking_in_async;
 mod blocking_wait_all_in_async;
 mod bool_assigned_in_condition;
@@ -28,17 +32,25 @@ mod cause_dropped_in_catch;
 mod certificate_validation_disabled;
 mod char_array_iteration;
 mod char_as_builder_capacity;
+mod check_then_add;
 mod class_name_comparison;
 mod collapsible_if;
 mod command_from_strings;
+mod commented_out_code;
 mod compare_to_sign;
 mod complex_condition;
+mod concrete_list_in_public_api;
+mod conditional_null_fallback;
+mod constant_array_argument;
 mod constant_condition;
 mod cookie_protection_off;
 mod count_instead_of_any;
+mod count_method_on_collection;
 mod culture_dependent_parse;
+mod culture_sensitive_comparison;
 mod debug_assert_effect;
 mod deep_nesting;
+mod default_value_initializer;
 mod delegate_begin_invoke;
 mod discarded_iterator_call;
 mod disposable_field_not_disposed;
@@ -51,8 +63,10 @@ mod doubled_unary;
 mod dropped_delay;
 mod dtd_processing_enabled;
 mod duplicate_condition;
+mod duplicated_string_literal;
 mod eager_boolean_operator;
 mod ecb_mode;
+mod else_after_return;
 mod empty_array_allocation;
 mod empty_block;
 mod empty_catch;
@@ -60,6 +74,8 @@ mod empty_finalizer;
 mod empty_finally;
 mod empty_guid_created;
 mod empty_interface;
+mod empty_string_comparison;
+mod enum_type_suffix;
 mod equality_operator_without_equals;
 mod equals_casts_unchecked;
 mod equals_null;
@@ -70,8 +86,11 @@ mod exception_not_thrown;
 mod exception_without_standard_constructors;
 mod exposed_static_array;
 mod few_key_iterations;
+mod field_could_be_readonly;
+mod filter_before_terminal;
 mod finalizer_not_suppressed;
 mod flags_enum_values;
+mod flags_enum_without_zero;
 mod floating_point_equality;
 mod format_arguments;
 mod format_without_placeholders;
@@ -82,11 +101,14 @@ mod hardcoded_credential;
 mod high_complexity;
 mod identical_branches;
 mod identical_operands;
+mod identity_select;
+mod if_return_bool;
 mod ignored_immutable_result;
 mod ignored_linq_result;
 mod ignored_pure_call;
 mod ignored_read_count;
 mod ignored_string_result;
+mod implicit_access_modifier;
 mod impossible_mask_test;
 mod impossible_range;
 mod index_at_length;
@@ -94,26 +116,38 @@ mod index_of_above_zero;
 mod insecure_deserializer;
 mod int_product_widened;
 mod integer_division;
+mod interface_without_i_prefix;
 mod interpolated_log_message;
 mod interpolation_without_holes;
+mod keys_contains;
 mod lambda_unsubscribe;
+mod linq_on_indexable;
+mod local_clock_read;
+mod local_name_casing;
+mod local_shadows_field;
 mod lock_on_mutable_field;
 mod lock_on_new_object;
 mod lock_on_weak_identity;
 mod log_template_arguments;
 mod long_file;
+mod long_lambda;
 mod long_method;
 mod long_parameter_list;
 mod lookup_then_index;
 mod loop_condition_unchanged;
 mod loop_counter_assigned;
 mod loop_steps_other_variable;
+mod many_methods;
 mod many_returns;
+mod many_type_parameters;
+mod materialized_to_count;
+mod method_name_casing;
 mod midpoint_rounding_default;
 mod modified_while_iterating;
 mod monitor_without_finally;
 mod mutable_static_field;
 mod nan_comparison;
+mod negated_comparison;
 mod negative_hash_index;
 mod negative_size_check;
 mod nested_conditional;
@@ -121,9 +155,12 @@ mod new_http_client;
 mod not_implemented_thrown;
 mod null_check_wrong_operator;
 mod null_dereferenced_when_null;
+mod null_or_empty_written_out;
 mod null_task_returned;
 mod nullable_value_unchecked;
+mod obsolete_without_message;
 mod odd_test_with_one;
+mod out_parameter;
 mod overwritten_before_read;
 mod overwritten_increment;
 mod parallel_loop_shared_collection;
@@ -131,30 +168,46 @@ mod parameter_overwritten_unread;
 mod process_exit_in_library;
 mod public_abstract_constructor;
 mod public_field;
+mod public_nested_type;
 mod random_created_in_loop;
+mod readonly_static_literal;
 mod recursive_equality_operator;
 mod recursive_method;
 mod recursive_property;
+mod redundant_empty_constructor;
+mod redundant_to_string;
 mod reference_equals_value_type;
+mod regex_built_in_loop;
+mod region_directive;
 mod repeated_order_by;
 mod reserved_exception_thrown;
 mod rethrow_loses_stack;
+mod return_of_fresh_local;
 mod returned_postfix_increment;
 mod rooted_path_combined;
 mod rounded_integer_division;
 mod same_argument_twice;
+mod sealed_type_protected_member;
 mod self_assignment;
+mod settable_collection_property;
 mod setter_ignores_value;
+mod several_declarators;
+mod several_types_in_file;
 mod shift_range;
 mod short_rsa_key;
+mod single_character_string_argument;
+mod small_switch;
+mod sort_then_reverse;
 mod sql_from_strings;
 mod start_new_async_lambda;
 mod static_field_set_by_instance;
 mod static_holder_class;
+mod static_member_of_generic_type;
 mod stray_semicolon_body;
 mod string_concat_in_loop;
 mod suppress_finalize_other_object;
 mod swapped_argument_exception_arguments;
+mod switch_without_default;
 mod sync_over_async;
 mod task_comment;
 mod task_method_without_async_suffix;
@@ -169,8 +222,12 @@ mod throwing_finalizer;
 mod to_string_returns_null;
 mod token_none_despite_parameter;
 mod type_check_then_cast;
+mod type_filter_then_cast;
+mod type_name_casing;
+mod type_name_differs_from_file;
 mod type_name_handling;
 mod type_of_type;
+mod type_parameter_without_t_prefix;
 mod type_tested_in_catch;
 mod unawaited_async_call;
 mod unprotected_semaphore_release;
@@ -178,12 +235,17 @@ mod unreachable_statement;
 mod unsafe_type_resolver;
 mod unsigned_sign_test;
 mod unused_cancellation_token;
+mod unused_local;
+mod unused_parameter;
+mod unused_private_field;
+mod unused_private_method;
 mod useless_catch;
 mod using_variable_disposed;
 mod virtual_call_in_constructor;
 mod volatile_compound;
 mod weak_cipher;
 mod weak_hash;
+mod write_only_property;
 mod wrong_loop_direction;
 
 /// Every rule of the pack.
@@ -200,6 +262,9 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(values_and_conditions());
     rules.extend(async_and_threads());
     rules.extend(exceptions_and_disposal());
+    rules.extend(api_design());
+    rules.extend(readability());
+    rules.extend(collections_and_strings());
     rules
 }
 
@@ -439,6 +504,86 @@ fn exceptions_and_disposal() -> Vec<Box<dyn Rule>> {
         Box::new(equality_operator_without_equals::EqualityOperatorWithoutEquals::new()),
         Box::new(to_string_returns_null::ToStringReturnsNull::new()),
         Box::new(equals_casts_unchecked::EqualsCastsUnchecked::new()),
+    ]
+}
+
+/// The shape of public types and members, as the .NET design guidelines describe it.
+fn api_design() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(array_property::ArrayProperty::new()),
+        Box::new(write_only_property::WriteOnlyProperty::new()),
+        Box::new(public_nested_type::PublicNestedType::new()),
+        Box::new(static_member_of_generic_type::StaticMemberOfGenericType::new()),
+        Box::new(settable_collection_property::SettableCollectionProperty::new()),
+        Box::new(concrete_list_in_public_api::ConcreteListInPublicApi::new()),
+        Box::new(out_parameter::OutParameter::new()),
+        Box::new(many_type_parameters::ManyTypeParameters::new()),
+        Box::new(readonly_static_literal::ReadonlyStaticLiteral::new()),
+        Box::new(default_value_initializer::DefaultValueInitializer::new()),
+        Box::new(redundant_empty_constructor::RedundantEmptyConstructor::new()),
+        Box::new(base_only_override::BaseOnlyOverride::new()),
+        Box::new(obsolete_without_message::ObsoleteWithoutMessage::new()),
+        Box::new(flags_enum_without_zero::FlagsEnumWithoutZero::new()),
+        Box::new(enum_type_suffix::EnumTypeSuffix::new()),
+        Box::new(interface_without_i_prefix::InterfaceWithoutIPrefix::new()),
+        Box::new(type_parameter_without_t_prefix::TypeParameterWithoutTPrefix::new()),
+        Box::new(type_name_casing::TypeNameCasing::new()),
+        Box::new(method_name_casing::MethodNameCasing::new()),
+        Box::new(local_name_casing::LocalNameCasing::new()),
+        Box::new(several_types_in_file::SeveralTypesInFile::new()),
+        Box::new(type_name_differs_from_file::TypeNameDiffersFromFile::new()),
+        Box::new(implicit_access_modifier::ImplicitAccessModifier::new()),
+        Box::new(several_declarators::SeveralDeclarators::new()),
+        Box::new(field_could_be_readonly::FieldCouldBeReadonly::new()),
+        Box::new(unused_private_field::UnusedPrivateField::new()),
+        Box::new(unused_private_method::UnusedPrivateMethod::new()),
+        Box::new(unused_parameter::UnusedParameter::new()),
+        Box::new(unused_local::UnusedLocal::new()),
+    ]
+}
+
+/// Code that can say the same thing more directly.
+fn readability() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(if_return_bool::IfReturnBool::new()),
+        Box::new(conditional_null_fallback::ConditionalNullFallback::new()),
+        Box::new(redundant_to_string::RedundantToString::new()),
+        Box::new(return_of_fresh_local::ReturnOfFreshLocal::new()),
+        Box::new(switch_without_default::SwitchWithoutDefault::new()),
+        Box::new(small_switch::SmallSwitch::new()),
+        Box::new(region_directive::RegionDirective::new()),
+        Box::new(commented_out_code::CommentedOutCode::new()),
+        Box::new(duplicated_string_literal::DuplicatedStringLiteral::new()),
+        Box::new(long_lambda::LongLambda::new()),
+        Box::new(many_methods::ManyMethods::new()),
+        Box::new(null_or_empty_written_out::NullOrEmptyWrittenOut::new()),
+        Box::new(negated_comparison::NegatedComparison::new()),
+        Box::new(else_after_return::ElseAfterReturn::new()),
+        Box::new(local_shadows_field::LocalShadowsField::new()),
+        Box::new(sealed_type_protected_member::SealedTypeProtectedMember::new()),
+    ]
+}
+
+/// Collections, LINQ and strings used in a slower or roundabout way.
+fn collections_and_strings() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(filter_before_terminal::FilterBeforeTerminal::new()),
+        Box::new(count_method_on_collection::CountMethodOnCollection::new()),
+        Box::new(linq_on_indexable::LinqOnIndexable::new()),
+        Box::new(identity_select::IdentitySelect::new()),
+        Box::new(type_filter_then_cast::TypeFilterThenCast::new()),
+        Box::new(sort_then_reverse::SortThenReverse::new()),
+        Box::new(materialized_to_count::MaterializedToCount::new()),
+        Box::new(check_then_add::CheckThenAdd::new()),
+        Box::new(keys_contains::KeysContains::new()),
+        Box::new(single_character_string_argument::SingleCharacterStringArgument::new()),
+        Box::new(append_of_to_string::AppendOfToString::new()),
+        Box::new(append_of_concatenation::AppendOfConcatenation::new()),
+        Box::new(regex_built_in_loop::RegexBuiltInLoop::new()),
+        Box::new(empty_string_comparison::EmptyStringComparison::new()),
+        Box::new(culture_sensitive_comparison::CultureSensitiveComparison::new()),
+        Box::new(local_clock_read::LocalClockRead::new()),
+        Box::new(constant_array_argument::ConstantArrayArgument::new()),
     ]
 }
 
