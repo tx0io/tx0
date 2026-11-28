@@ -60,7 +60,7 @@ impl Rule for ReadOnlyAssign {
             .emit();
         }
         for (binding, reference) in namespace_member_writes(&scopes) {
-            let member = reference.token.parent().parent().expect("a member access");
+            let Some(member) = reference.token.parent().parent() else { continue };
             let shown = cx.one_line(member);
             cx.report(member, format!("`{shown}` belongs to an imported namespace and cannot be assigned"))
                 .label(binding.node, "imported here")

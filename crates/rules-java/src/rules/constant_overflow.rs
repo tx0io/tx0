@@ -154,7 +154,7 @@ fn widened(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
         }
         k if k == ASSIGN_EXPR => {
             operation(parent).is_some_and(|op| op.operator == "=" && op.right == child)
-                && wide(type_of(scopes, parent.first_child().expect("an assignment has a target")))
+                && parent.first_child().is_some_and(|target| wide(type_of(scopes, target)))
         }
         k if k == CAST_EXPR => parent.first_child().is_some_and(|t| wide(declared_type(scopes, t))),
         k if k == BINARY_EXPR => operation(parent).is_some_and(|op| {
