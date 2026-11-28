@@ -249,6 +249,7 @@ finds and why it is precise.
 | `tx0/python:literal-misuse` | default | warning | bug | a literal is called, searched with `in` or indexed, which its type does not support |
 | `tx0/python:logging-format-mismatch` | default | warning | bug | a logging call's `%` format and its arguments do not fit together |
 | `tx0/python:mock-check-without-assert` | default | warning | bug | a mock check such as `called_once_with` is written without `assert_`, so it checks nothing |
+| `tx0/python:modified-while-iterating` | default | warning | bug | a loop adds to or removes from the collection it is walking |
 | `tx0/python:nan-equality` | default | warning | bug | a value is compared with NaN using `==` or `!=` |
 | `tx0/python:nested-event-loop` | default | warning | bug | `asyncio.run` is called inside a coroutine, where a loop is already running |
 | `tx0/python:non-string-environ-value` | default | warning | bug | a value other than a string is assigned to `os.environ` |
@@ -307,7 +308,6 @@ finds and why it is precise.
 | `tx0/python:lxml-entity-expansion` | recommended | warning | security, cwe-611 | XML is parsed with `lxml` in a way that expands entities from the document |
 | `tx0/python:mark-safe-formatted` | recommended | warning | security, cwe-79 | `mark_safe` is given a string built by formatting, so the values put into it are not escaped |
 | `tx0/python:method-without-self` | recommended | warning | bug | a method has no parameter to receive the instance or class |
-| `tx0/python:modified-while-iterating` | recommended | warning | bug | a loop adds to or removes from the collection it is walking |
 | `tx0/python:mutable-default-argument` | recommended | warning | bug | a parameter's default is a list, dict or set shared by all calls |
 | `tx0/python:naive-utc-datetime` | recommended | warning | bug | `datetime.utcnow` or `utcfromtimestamp` makes a UTC time without a time zone |
 | `tx0/python:nested-loop-reuses-variable` | recommended | warning | bug | an inner `for` loop assigns the variable of an outer one |
