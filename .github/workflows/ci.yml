@@ -33,6 +33,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets
       - run: cargo xtask policy
+      - run: cargo xtask lint-architecture
       - run: cargo xtask docs --check
 
   # Code under cfg(unix), cfg(windows) and cfg(target_os) differs per system, so clippy runs

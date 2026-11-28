@@ -649,6 +649,7 @@ cargo test
 TX0_CASES=100000 cargo test --release    # more generated cases
 TX0_SEED=1234 cargo test <name>          # replay one generated case
 cargo xtask policy                       # repository checks
+cargo xtask lint-architecture            # layers, unsafe, unwrap, shared helpers
 cargo xtask docs                         # regenerate docs/rules.md
 ```
 
