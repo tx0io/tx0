@@ -577,3 +577,209 @@ finds and why it is precise.
 | `tx0/c:unchecked-number-parse` | strict | warning | smell | a number is parsed with `atoi` or `atof`, which cannot report invalid input |
 | `tx0/c:unused-local-variable` | strict | warning | smell | a local variable is declared but never used |
 | `tx0/c:unused-static-function` | strict | warning | smell | a `static` function is defined but never used in its file |
+
+## SQL
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/sql:aggregate-in-where` | default | error | bug | an aggregate function is used in `WHERE` or a join condition |
+| `tx0/sql:aggregate-without-group-by` | default | error | bug | a select list mixes aggregates with plain columns and the query has no `GROUP BY` |
+| `tx0/sql:application-error-range` | default | error | bug | `RAISE_APPLICATION_ERROR` is given an error number outside -20999 to -20000 |
+| `tx0/sql:arithmetic-with-null` | default | error | bug | an arithmetic or concatenation operand is the literal NULL, so the result is always NULL |
+| `tx0/sql:between-reversed-bounds` | default | error | bug | the lower bound of `BETWEEN` is greater than the upper bound, so the test is never true |
+| `tx0/sql:case-when-null` | default | error | bug | a simple `CASE` has a `WHEN NULL` branch, which is never taken |
+| `tx0/sql:coalesce-single-argument` | default | error | bug | `COALESCE` is called with one argument, so it has no fallback |
+| `tx0/sql:commit-in-trigger` | default | error | bug | a trigger commits or rolls back the transaction of the statement that fired it |
+| `tx0/sql:constant-assigned` | default | error | bug | a PL/SQL constant is assigned a value |
+| `tx0/sql:count-in-exists` | default | error | bug | `EXISTS` tests a query that aggregates without grouping, which always returns a row |
+| `tx0/sql:declaration-order` | default | error | bug | a MySQL `DECLARE` comes after a statement, or out of the order variables, cursors, handlers |
+| `tx0/sql:division-by-zero` | default | error | bug | a value is divided by the constant zero |
+| `tx0/sql:duplicate-column-definition` | default | error | bug | a table defines the same column twice |
+| `tx0/sql:duplicate-cte-name` | default | error | bug | two common table expressions of one `WITH` clause have the same name |
+| `tx0/sql:duplicate-exception-handler` | default | error | bug | two handlers of one block catch the same exception |
+| `tx0/sql:duplicate-if-condition` | default | error | bug | an `ELSIF` tests the same condition as an earlier branch, so it is never taken |
+| `tx0/sql:duplicate-insert-column` | default | error | bug | the column list of an `INSERT` names a column twice |
+| `tx0/sql:duplicate-set-column` | default | error | bug | a `SET` clause assigns the same column twice |
+| `tx0/sql:duplicate-table-alias` | default | error | bug | two tables of one `FROM` clause have the same alias or name |
+| `tx0/sql:duplicate-when-branch` | default | error | bug | a `CASE` tests the same condition twice, so the later branch is never taken |
+| `tx0/sql:empty-string-comparison` | default | error | bug | a value is compared with `''`, which Oracle treats as NULL, so the comparison is never true |
+| `tx0/sql:end-name-mismatch` | default | error | bug | the name after `END` differs from the name of the subprogram or package it ends |
+| `tx0/sql:executesql-non-unicode` | default | error | bug | `sp_executesql` is given its statement as a string literal without the `N` prefix |
+| `tx0/sql:format-argument-count` | default | error | bug | a `format` call or `RAISE` message has a different number of placeholders than arguments |
+| `tx0/sql:function-without-return` | default | error | bug | a function body has no `RETURN` statement |
+| `tx0/sql:identical-function-arguments` | default | error | bug | `NULLIF`, `COALESCE`, `NVL` or `ISNULL` is given the same expression twice |
+| `tx0/sql:identical-if-branches` | default | error | bug | the branches of an `IF` and its `ELSE` are the same code |
+| `tx0/sql:identical-operands` | default | error | bug | both operands of a comparison, logical or arithmetic operator are the same expression |
+| `tx0/sql:in-parameter-assigned` | default | error | bug | a PL/SQL `IN` parameter is assigned a value |
+| `tx0/sql:insert-select-column-count` | default | error | bug | the query of an `INSERT ... SELECT` returns a different number of columns than the column list names |
+| `tx0/sql:insert-value-count` | default | error | bug | a row of an `INSERT` has a different number of values than the column list has columns |
+| `tx0/sql:join-without-condition` | default | error | bug | a join other than a cross or natural join has no `ON` or `USING` condition |
+| `tx0/sql:label-mismatch` | default | error | bug | the label after `END LOOP` differs from the label of the loop |
+| `tx0/sql:legacy-outer-join` | default | error | bug | an outer join is written with `*=` or `=*`, which SQL Server no longer accepts |
+| `tx0/sql:legacy-raiserror` | default | error | bug | `RAISERROR` is written in the old form without parentheses, which SQL Server removed |
+| `tx0/sql:loop-index-assigned` | default | error | bug | the index of a numeric `FOR` loop is assigned inside the loop |
+| `tx0/sql:loop-without-exit` | default | error | bug | a loop has no way out: no exit, return, jump or raised error, and its condition is always true |
+| `tx0/sql:merge-without-terminator` | default | error | bug | a T-SQL `MERGE` statement does not end with `;` |
+| `tx0/sql:nested-aggregate` | default | error | bug | an aggregate function is applied to another aggregate of the same query |
+| `tx0/sql:not-in-null-literal` | default | error | bug | a `NOT IN` list holds NULL, so the test is never true |
+| `tx0/sql:not-null-variable-without-value` | default | error | bug | a PL/SQL `NOT NULL` variable or constant is declared without an initial value |
+| `tx0/sql:null-comparison` | default | error | bug | a value is compared with NULL using `=` or `<>`, which is never true |
+| `tx0/sql:others-handler-not-last` | default | error | bug | a `WHEN OTHERS` handler is followed by other handlers |
+| `tx0/sql:reraise-outside-handler` | default | error | bug | a bare `RAISE` or `THROW`, which raises the current error again, is outside an error handler |
+| `tx0/sql:return-value-in-procedure` | default | error | bug | a PL/SQL or MySQL procedure returns a value |
+| `tx0/sql:reverse-loop-bounds` | default | error | bug | a numeric `FOR` loop has its lower bound above its upper bound, so it never runs |
+| `tx0/sql:row-reference-in-statement-trigger` | default | error | bug | an Oracle statement-level trigger refers to `:NEW` or `:OLD` |
+| `tx0/sql:rownum-before-order` | default | error | bug | `ROWNUM` limits rows in the same query that sorts them, so the limit applies before the sort |
+| `tx0/sql:rownum-never-matches` | default | error | bug | a test such as `ROWNUM > 1` or `ROWNUM = 2` can never be true |
+| `tx0/sql:select-into-count-mismatch` | default | error | bug | a `SELECT ... INTO` selects a different number of values than it has variables |
+| `tx0/sql:set-operation-column-count` | default | error | bug | the queries of `UNION`, `INTERSECT` or `EXCEPT` return different numbers of columns |
+| `tx0/sql:string-addition` | default | error | bug | two strings are joined with `+` in a dialect where `+` adds numbers |
+| `tx0/sql:subquery-column-count` | default | error | bug | a single value is compared with a subquery that returns several columns |
+| `tx0/sql:undeclared-variable` | default | error | bug | a T-SQL variable is used in a batch or routine that does not declare it |
+| `tx0/sql:unreachable-code` | default | error | bug | a statement follows a `RETURN`, `RAISE`, `GOTO` or `EXIT` and never runs |
+| `tx0/sql:unterminated-before-with` | default | error | bug | a T-SQL statement starting with `WITH` or `THROW` follows a statement not ended by `;` |
+| `tx0/sql:values-row-length` | default | error | bug | the rows of a `VALUES` list have different numbers of values |
+| `tx0/sql:when-others-then-null` | default | error | bug | a `WHEN OTHERS` handler does nothing, so every error is silently discarded |
+| `tx0/sql:window-function-in-where` | default | error | bug | a window function is used in `WHERE`, where it cannot be computed |
+| `tx0/sql:ambiguous-column` | recommended | error | bug | an unqualified column exists in more than one table of the query |
+| `tx0/sql:ambiguous-date-literal` | recommended | warning | bug | a date literal in day-month or month-day order is read differently by session settings |
+| `tx0/sql:ansi-nulls-off` | recommended | warning | bug | `ANSI_NULLS` or `QUOTED_IDENTIFIER` is turned off, which is deprecated and changes comparisons |
+| `tx0/sql:cascade-removal` | recommended | warning | bug | `TRUNCATE` or `DROP` with `CASCADE` also removes dependent tables or objects |
+| `tx0/sql:case-statement-without-else` | recommended | warning | bug | a `CASE` statement has no `ELSE`, so an unmatched value raises an error |
+| `tx0/sql:coalesce-null-argument` | recommended | warning | bug | a fallback function such as `COALESCE` is given NULL as a fallback |
+| `tx0/sql:commit-in-loop` | recommended | warning | performance | a transaction is committed inside a loop |
+| `tx0/sql:conversion-without-format` | recommended | warning | bug | a string is converted to a date without a format mask, so the session's settings decide |
+| `tx0/sql:count-for-existence` | recommended | warning | performance | rows are counted only to test whether any exist |
+| `tx0/sql:cursor-not-closed` | recommended | warning | bug | a cursor is opened in a routine that never closes it |
+| `tx0/sql:duplicate-select-alias` | recommended | warning | bug | two columns of a select list have the same alias |
+| `tx0/sql:dynamic-sql-injection` | recommended | error | security, cwe-89 | dynamic SQL is built by concatenating a routine parameter into the statement text |
+| `tx0/sql:empty-catch-block` | recommended | warning | bug | a `CATCH` block is empty, so errors are silently discarded |
+| `tx0/sql:exception-swallowed` | recommended | warning | bug | a `WHEN OTHERS` handler neither raises the error again nor records it |
+| `tx0/sql:format-unquoted-value` | recommended | error | security, cwe-89 | dynamic SQL built with `format` pastes a value with `%s` instead of quoting it with `%L` or `%I` |
+| `tx0/sql:grant-to-public` | recommended | warning | security, cwe-732 | a privilege is granted to `PUBLIC`, that is to every user |
+| `tx0/sql:group-by-nonaggregated` | recommended | warning | bug | a selected column is neither grouped nor aggregated in a grouped query |
+| `tx0/sql:hardcoded-password` | recommended | error | security, cwe-798 | a user, login or role is created or changed with a password written in the script |
+| `tx0/sql:identical-case-results` | recommended | warning | bug | every branch of a `CASE` expression gives the same result |
+| `tx0/sql:identity-global` | recommended | warning | bug | `@@IDENTITY` is read, which may return an identity made by a trigger |
+| `tx0/sql:implicit-conversion` | recommended | warning | bug | a column is compared with a literal of another type, which forces a conversion |
+| `tx0/sql:in-null-literal` | recommended | warning | bug | an `IN` list holds NULL, which matches nothing |
+| `tx0/sql:in-subquery-outer-column` | recommended | warning | bug | the subquery of `IN` selects a column of the outer query instead of its own table |
+| `tx0/sql:join-condition-one-sided` | recommended | warning | bug | the condition of a join does not refer to the table being joined |
+| `tx0/sql:left-join-filtered-in-where` | recommended | warning | bug | a `WHERE` condition on the table of a `LEFT JOIN` removes the rows the join adds |
+| `tx0/sql:like-matches-everything` | recommended | warning | bug | a `LIKE` pattern of only `%` matches every value that is not NULL |
+| `tx0/sql:like-without-wildcard` | recommended | warning | smell | a `LIKE` pattern has no wildcard, so it tests for equality |
+| `tx0/sql:limit-without-order-in-change` | recommended | warning | bug | an `UPDATE` or `DELETE` limits its rows without `ORDER BY`, so which rows change is arbitrary |
+| `tx0/sql:mysql-utf8-charset` | recommended | warning | bug | a MySQL character set or collation is `utf8`, which holds only three bytes per character |
+| `tx0/sql:nolock-hint` | recommended | warning | bug | a query reads uncommitted data through `NOLOCK` or `READ UNCOMMITTED` |
+| `tx0/sql:not-in-nullable-subquery` | recommended | warning | bug | `NOT IN` tests a subquery whose column may be NULL, which makes the test never true |
+| `tx0/sql:not-null-column-without-default` | recommended | warning | bug | a `NOT NULL` column without a default is added to an existing table |
+| `tx0/sql:null-test-on-not-null-column` | recommended | warning | bug | `IS NULL` tests a column that the file declares `NOT NULL`, so the test is never true |
+| `tx0/sql:order-by-in-subquery` | recommended | warning | bug | a subquery, view or common table expression is ordered without a row limit, so the order is lost |
+| `tx0/sql:security-definer-search-path` | recommended | error | security, cwe-426 | a PostgreSQL `SECURITY DEFINER` routine does not set its own `search_path` |
+| `tx0/sql:select-without-from-oracle` | recommended | warning | bug | an Oracle query has no `FROM` clause, which versions before 23 reject |
+| `tx0/sql:self-assignment` | recommended | warning | bug | a column or variable is assigned its own value |
+| `tx0/sql:shell-command-procedure` | recommended | error | security, cwe-78 | SQL Server runs or enables operating system commands through `xp_cmdshell` |
+| `tx0/sql:string-type-without-length` | recommended | warning | bug | a T-SQL string or binary type has no length, so values are cut to 1 or 30 characters |
+| `tx0/sql:top-percent-order` | recommended | warning | bug | a view orders its rows with `TOP 100 PERCENT ... ORDER BY`, which SQL Server ignores |
+| `tx0/sql:transaction-control-in-function` | recommended | error | bug | a function commits or rolls back a transaction |
+| `tx0/sql:transaction-not-committed` | recommended | warning | bug | a routine begins a transaction and never commits or rolls it back |
+| `tx0/sql:trigger-returns-results` | recommended | warning | bug | a T-SQL trigger returns rows to the client of the statement that fired it |
+| `tx0/sql:trigger-single-row` | recommended | warning | bug | a T-SQL trigger reads `inserted` or `deleted` into a variable, as if one row changed |
+| `tx0/sql:trustworthy-database` | recommended | error | security, cwe-250 | a SQL Server database is marked `TRUSTWORTHY`, which lets its code act on the whole server |
+| `tx0/sql:unguarded-rollback` | recommended | warning | bug | a `CATCH` block rolls back without checking that a transaction is open |
+| `tx0/sql:unknown-table-reference` | recommended | error | bug | a column is qualified with a name that is not a table or alias of the query |
+| `tx0/sql:unread-variable` | recommended | warning | smell | a local variable is assigned but its value is never read |
+| `tx0/sql:unused-cte` | recommended | warning | smell | a common table expression is defined but never used |
+| `tx0/sql:unused-cursor` | recommended | warning | smell | a cursor is declared but never used |
+| `tx0/sql:unused-exception` | recommended | warning | smell | an exception is declared but never raised or handled |
+| `tx0/sql:unused-variable` | recommended | warning | smell | a local variable is declared but never used |
+| `tx0/sql:view-select-star` | recommended | warning | bug | a view selects `*`, whose columns are fixed when the view is created |
+| `tx0/sql:ad-hoc-remote-query` | strict | warning | security, cwe-798 | a query connects to another data source with `OPENROWSET` or `OPENDATASOURCE` |
+| `tx0/sql:automation-procedure` | strict | warning | security, cwe-250 | T-SQL calls OLE Automation or registry procedures, which act with the server's rights |
+| `tx0/sql:blocking-index-creation` | strict | warning | performance | a PostgreSQL index is created without `CONCURRENTLY`, which blocks writes to the table |
+| `tx0/sql:boolean-expression-complexity` | strict | warning | maintainability | a condition combines more `AND` and `OR` operators than the configured maximum |
+| `tx0/sql:boolean-literal-comparison` | strict | warning | style | a value is compared with `TRUE` or `FALSE` |
+| `tx0/sql:bulk-collect-without-limit` | strict | warning | performance | a `FETCH ... BULK COLLECT` loads every row of a cursor at once, without `LIMIT` |
+| `tx0/sql:case-without-else` | strict | warning | style | a `CASE` expression has no `ELSE`, so unmatched values give NULL |
+| `tx0/sql:char-variable` | strict | warning | smell | a PL/SQL variable or parameter is declared as `CHAR` or `VARCHAR` instead of `VARCHAR2` |
+| `tx0/sql:column-count` | strict | warning | maintainability | a table has more columns than the configured maximum |
+| `tx0/sql:column-drop-or-rename` | strict | warning | maintainability | a migration drops or renames a column that running code may still use |
+| `tx0/sql:comma-join` | strict | warning | style | tables are joined by commas in `FROM` |
+| `tx0/sql:commented-out-code` | strict | note | maintainability | a comment holds a statement that was commented out |
+| `tx0/sql:console-output` | strict | note | maintainability | stored code writes to `DBMS_OUTPUT` |
+| `tx0/sql:constant-condition` | strict | warning | smell | a condition compares two constants |
+| `tx0/sql:cross-database-reference` | strict | warning | maintainability | a table is named with its database or server |
+| `tx0/sql:cursor-loop` | strict | warning | performance | rows are changed one at a time in a loop over a cursor or query |
+| `tx0/sql:cyclomatic-complexity` | strict | warning | maintainability | a routine has more paths through it than the configured maximum |
+| `tx0/sql:delete-without-where` | strict | warning | bug | a `DELETE` has no `WHERE` clause and removes every row |
+| `tx0/sql:deprecated-large-type` | strict | warning | maintainability | a deprecated large object type such as `text`, `image` or `LONG` is used |
+| `tx0/sql:distinct-in-subquery` | strict | warning | performance | a subquery of `IN` or `EXISTS` removes duplicates that do not matter |
+| `tx0/sql:distinct-with-group-by` | strict | warning | performance | a grouped query also removes duplicates with `DISTINCT` |
+| `tx0/sql:double-negation` | strict | warning | style | a condition is negated twice |
+| `tx0/sql:drop-without-if-exists` | strict | warning | maintainability | an object is dropped without `IF EXISTS` |
+| `tx0/sql:empty-then-branch` | strict | warning | style | the `THEN` branch of an `IF` does nothing and only its `ELSE` branch acts |
+| `tx0/sql:enum-column` | strict | warning | maintainability | a column has an `ENUM` type |
+| `tx0/sql:error-variable-check` | strict | warning | maintainability | errors are handled by testing `@@ERROR` instead of `TRY ... CATCH` |
+| `tx0/sql:exec-string-variable` | strict | warning | security, cwe-89 | `EXEC` runs a string built in a variable instead of `sp_executesql` with parameters |
+| `tx0/sql:explicit-table-lock` | strict | warning | performance | a whole table is locked explicitly |
+| `tx0/sql:file-length` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
+| `tx0/sql:float-for-money` | strict | warning | bug | a column named as an amount of money has a floating-point type |
+| `tx0/sql:foreign-keys-disabled` | strict | warning | bug | foreign key checks are turned off |
+| `tx0/sql:function-on-column` | strict | warning | performance | a `WHERE` condition applies a function to a column before comparing it with a constant |
+| `tx0/sql:global-cursor` | strict | warning | bug | a T-SQL cursor is declared without `LOCAL` and is global to the session |
+| `tx0/sql:global-temp-table` | strict | warning | bug | a global temporary table shared by all sessions is used |
+| `tx0/sql:goto-statement` | strict | warning | maintainability | a `GOTO` statement jumps to a label |
+| `tx0/sql:grant-all-privileges` | strict | warning | security, cwe-250 | `GRANT ALL` gives every privilege where a few would do |
+| `tx0/sql:grant-with-grant-option` | strict | warning | security, cwe-732 | a privilege is granted with the right to grant it to others |
+| `tx0/sql:having-without-aggregate` | strict | warning | performance | a `HAVING` condition uses no aggregate and belongs in `WHERE` |
+| `tx0/sql:implicit-alias` | strict | warning | style | a column alias is written without `AS` |
+| `tx0/sql:inconsistent-not-equal` | strict | note | style | a file writes not-equal both as `<>` and as `!=` |
+| `tx0/sql:index-hint` | strict | warning | maintainability | a query forces the choice of an index |
+| `tx0/sql:insert-select-star` | strict | warning | maintainability | an `INSERT` copies rows with `SELECT *`, matching columns by position |
+| `tx0/sql:insert-without-columns` | strict | warning | maintainability | an `INSERT` has no column list and relies on the order of the table's columns |
+| `tx0/sql:isnumeric-function` | strict | warning | bug | `ISNUMERIC` is used, which accepts strings that do not convert to a number |
+| `tx0/sql:join-count` | strict | warning | maintainability | a query joins more tables than the configured maximum |
+| `tx0/sql:keyword-case-mixed` | strict | note | style | keywords are written in both upper and lower case in one file |
+| `tx0/sql:large-in-list` | strict | warning | performance | an `IN` list holds more values than the configured maximum |
+| `tx0/sql:leading-wildcard-like` | strict | warning | performance | a `LIKE` pattern starts with a wildcard, so no index on the column helps |
+| `tx0/sql:limit-without-order` | strict | warning | bug | a query limits its rows without `ORDER BY`, so which rows it returns is arbitrary |
+| `tx0/sql:line-length` | strict | warning | style | a line is longer than the configured maximum |
+| `tx0/sql:missing-end-name` | strict | note | style | a PL/SQL subprogram ends without repeating its name |
+| `tx0/sql:missing-nocount` | strict | warning | performance | a T-SQL procedure does not turn on `NOCOUNT` |
+| `tx0/sql:mixed-and-or` | strict | warning | maintainability | `AND` and `OR` are mixed without parentheses |
+| `tx0/sql:multiple-statements-per-line` | strict | note | style | a line holds more than one statement |
+| `tx0/sql:mysql-display-width` | strict | warning | maintainability | a MySQL integer type has a display width, which is deprecated and limits nothing |
+| `tx0/sql:mysql-storage-engine` | strict | warning | bug | a MySQL table uses the `MyISAM` engine, which has no transactions |
+| `tx0/sql:negated-comparison` | strict | warning | style | a comparison is negated instead of inverted |
+| `tx0/sql:nested-case` | strict | warning | maintainability | `CASE` expressions are nested deeper than the configured maximum |
+| `tx0/sql:nesting-depth` | strict | warning | maintainability | control statements are nested deeper than the configured maximum |
+| `tx0/sql:or-in-join-condition` | strict | warning | performance | a join condition combines comparisons with `OR` |
+| `tx0/sql:parameter-count` | strict | warning | maintainability | a routine takes more parameters than the configured maximum |
+| `tx0/sql:plaintext-password-column` | strict | warning | security, cwe-256 | a table has a text column named as a password, which suggests passwords stored as typed |
+| `tx0/sql:positional-reference` | strict | warning | maintainability | `ORDER BY` or `GROUP BY` refers to a column by its position |
+| `tx0/sql:postgres-type-choice` | strict | warning | maintainability | a PostgreSQL column uses `money`, `char(n)`, `timestamp` without time zone or `serial` |
+| `tx0/sql:random-order` | strict | warning | performance | rows are sorted by a random value |
+| `tx0/sql:redundant-alias` | strict | warning | style | a table is aliased to its own name |
+| `tx0/sql:redundant-boolean-case` | strict | warning | style | a `CASE` maps a condition to `TRUE` and `FALSE`, which the condition is already |
+| `tx0/sql:return-count` | strict | warning | maintainability | a routine has more `RETURN` statements than the configured maximum |
+| `tx0/sql:rewrite-rule` | strict | warning | maintainability | a PostgreSQL rewrite rule is created |
+| `tx0/sql:routine-length` | strict | warning | maintainability | a function, procedure or trigger has more lines of code than the configured maximum |
+| `tx0/sql:schema-unqualified-procedure-call` | strict | warning | performance | a T-SQL procedure is called without its schema |
+| `tx0/sql:select-star` | strict | warning | performance | a query selects `*` instead of the columns it needs |
+| `tx0/sql:set-rowcount` | strict | warning | maintainability | `SET ROWCOUNT` limits the rows of every following statement |
+| `tx0/sql:single-value-in-list` | strict | warning | style | an `IN` list holds a single value |
+| `tx0/sql:sqlite-autoincrement` | strict | warning | performance | a SQLite key uses `AUTOINCREMENT`, which costs on every insert |
+| `tx0/sql:statement-without-terminator` | strict | note | style | a T-SQL statement does not end with `;` |
+| `tx0/sql:string-literal-alias` | strict | warning | style | a column alias is written as a string literal |
+| `tx0/sql:subquery-depth` | strict | warning | maintainability | subqueries are nested deeper than the configured maximum |
+| `tx0/sql:system-procedure-prefix` | strict | warning | performance | a T-SQL procedure is named with the `sp_` prefix of system procedures |
+| `tx0/sql:table-without-primary-key` | strict | warning | maintainability | a table is created without a primary key |
+| `tx0/sql:todo-comment` | strict | note | maintainability | a comment marks work left to do |
+| `tx0/sql:uncorrelated-exists` | strict | warning | bug | an `EXISTS` filter of a query does not refer to the query, so it keeps all rows or none |
+| `tx0/sql:unicode-literal-without-prefix` | strict | warning | bug | a T-SQL string literal with characters outside ASCII has no `N` prefix |
+| `tx0/sql:unqualified-column-in-join` | strict | warning | maintainability | a query over several tables names a column without its table |
+| `tx0/sql:unused-label` | strict | warning | smell | a label is never referred to |
+| `tx0/sql:unused-parameter` | strict | warning | smell | a routine never uses one of its parameters |
+| `tx0/sql:update-without-where` | strict | warning | bug | an `UPDATE` has no `WHERE` clause and changes every row |
+| `tx0/sql:waitfor-delay` | strict | warning | performance | a statement waits for a fixed time with `WAITFOR DELAY` or `pg_sleep` |
+| `tx0/sql:weak-hash` | strict | warning | security, cwe-328 | a value is hashed with MD5 or SHA-1 |
