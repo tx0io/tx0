@@ -284,7 +284,8 @@ impl Clock {
         }
         if phase == Phase::Analysing {
             if self.analysing.is_none() {
-                self.analysing = Some((now, progress.done()));
+                // Files done before the first frame count too, or a fast start would read as 0/s.
+                self.analysing = Some((now, 0));
             }
             self.recent.push_back((now, work(progress).0));
             while self.recent.len() > 1 && self.recent.front().is_some_and(|(at, _)| now - *at > RECENT) {

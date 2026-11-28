@@ -260,6 +260,12 @@ mod unix {
             let _ = process::new_session();
         }
         let options = Options::default();
+        // Started by hand in a terminal, it says what it does; started for a command, it is
+        // silent.
+        let say = !detach && context.console.progress();
+        if say {
+            eprintln!("tx0 daemon: reading the index of {}", root.display());
+        }
         let mut index = state.load();
         index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
         let mut scope = Scope::new(&root, options);
@@ -275,6 +281,13 @@ mod unix {
             .map_err(|e| Error::Io(path.clone(), e))?;
         // One copy of the index: a forked child sees the parent's memory as it was, so the
         // parent can change it in place afterwards.
+        if say {
+            eprintln!(
+                "tx0 daemon: serving {} files; ends after {} s without requests",
+                index.entries().len(),
+                idle.as_secs()
+            );
+        }
         let mut warm = Arc::new(Warm { root: root.clone(), index });
         let mut last = Instant::now();
         let mut running = 0usize;

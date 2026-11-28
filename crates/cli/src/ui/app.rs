@@ -346,6 +346,15 @@ impl App {
             }
             Update::Files { replaced, timing } => {
                 self.update_times.push(timing.millis);
+                // A save shows that it was seen, even when its findings stay the same.
+                let what = match replaced.as_slice() {
+                    [] => String::new(),
+                    [(path, ..)] => path.clone(),
+                    [(path, ..), rest @ ..] => format!("{path} and {} more", rest.len()),
+                };
+                if !what.is_empty() {
+                    self.note(format!("Checked {what} again in {}.", super::draw::millis(timing.millis)));
+                }
                 let now = Instant::now();
                 let mut items = std::mem::take(&mut self.model.items);
                 for (path, findings, flags, ids) in replaced {

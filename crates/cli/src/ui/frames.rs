@@ -510,6 +510,13 @@ fn while_busy_the_status_says_what_the_engine_does() {
     app.apply(Update::Idle);
     assert!(app.status.busy.is_none());
     assert!(!frame(&mut app, 132, 36).contains("cross-file pass"));
+    // A save whose findings stay the same still shows that it was checked.
+    let timing = Timing { millis: 12.0, files: 1, cached: 0 };
+    app.apply(Update::Files {
+        replaced: vec![("main.go".into(), Vec::new(), Vec::new(), Vec::new())],
+        timing,
+    });
+    assert!(frame(&mut app, 132, 36).contains("Checked main.go again in 12 ms."));
 }
 
 #[test]
