@@ -11,13 +11,16 @@ use std::time::{Duration, Instant};
 
 mod agents;
 mod atomic;
+mod certainty;
 mod changes;
 mod check;
+mod clients;
 mod coverage;
 pub mod daemon;
 mod explain;
 mod fix;
 mod gate;
+mod introduced;
 mod last;
 pub mod lsp;
 pub mod mcp;
@@ -25,6 +28,7 @@ mod newcode;
 mod quality;
 mod report;
 mod reuse;
+mod session;
 mod suppress;
 mod ui;
 
@@ -85,10 +89,19 @@ commands:
                          write the current findings to a baseline, by default the file
                          named in tx0.toml or tx0-baseline.txt
   hook [FILE...]         check files after an edit, for the hooks of coding agents; without
-                         FILE, reads the hook's JSON on standard input; prints findings that
-                         are new against HEAD on standard error and exits with 2
-  init [PATH] [--agents] write a commented tx0.toml; with --agents, print configuration for
-                         coding agents and a section for AGENTS.md instead
+                         FILE, reads the hook's JSON on standard input; prints what the
+                         agent introduced in its session on standard error and exits with 2
+    --before             note the files before an edit instead, for a hook that runs then
+    --block C            the least certainty that blocks: high (default), medium or low;
+                         less certain findings are hints
+    --budget N           the tokens the report may take (default 1500)
+  init [PATH]            write a commented tx0.toml
+  init --agents          configure the coding agents found on this machine or in the
+                         project: hooks, tool server and a section of AGENTS.md
+    --client NAME        configure this client instead: claude, codex, cursor, gemini,
+                         copilot, cline, windsurf, zed or aider; may be repeated
+    --dry-run            show the changes as a diff and write nothing
+    --user               also change files in the home directory
   rules [PATH] [--path FILE]
                          list the rules, and whether each runs on FILE
   status [PATH]          refresh the index of PATH and show what changed since the last run
@@ -108,8 +121,9 @@ commands:
                          keep the index of PATH in memory and answer check, hook, fix,
                          suppress and explain for it, until no request came for DURATION
                          (such as 30s or 10m; 10m by default); `tx0` asks a running daemon
-                         and works alone otherwise. TX0_DAEMON=1 starts one on demand,
-                         TX0_DAEMON=0 never asks one
+                         and works alone otherwise. A hook starts one when none answers,
+                         unless CI is set; TX0_DAEMON=1 lets every command start one,
+                         TX0_DAEMON=ask none, and TX0_DAEMON=0 never asks one
   help                   show this text
 
 options:
@@ -285,6 +299,7 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
                 dry_run: take_flag(&mut rest, "--dry-run"),
                 diff: take_flag(&mut rest, "--diff"),
                 ids: take_all(&mut rest, "--finding")?,
+                named_safe_only: false,
             };
             let root = take_text(&mut rest, "--root")?;
             fix::run(&Target::find(&paths(&rest)?, root)?, &options, &context, out)
@@ -310,15 +325,10 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
             let output = take_text(&mut rest, "--output")?;
             check::baseline(&Target::find(&paths(&rest)?, None)?, output, &context, out)
         }
-        ["hook", rest @ ..] => {
-            let mut rest = rest.to_vec();
-            let root = take_text(&mut rest, "--root")?;
-            let files = paths(&rest)?;
-            agents::hook(&files, root, &context, io::stdin().lock()).map_err(|e| match e {
-                Error::Feedback(_) => e,
-                other => Error::Hook(Box::new(other)),
-            })
-        }
+        ["hook", rest @ ..] => hook_command(rest, &context, out).map_err(|e| match e {
+            Error::Feedback(_) => e,
+            other => Error::Hook(Box::new(other)),
+        }),
         ["rules", rest @ ..] => {
             let mut rest = rest.to_vec();
             let path = take_text(&mut rest, "--path")?;
@@ -328,8 +338,13 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
         ["init", rest @ ..] => {
             let mut rest = rest.to_vec();
             if take_flag(&mut rest, "--agents") {
-                one_path(&rest)?;
-                write(out.write_all(agents::INIT.as_bytes()))
+                let options = agents::InitOptions {
+                    clients: take_all(&mut rest, "--client")?,
+                    dry_run: take_flag(&mut rest, "--dry-run"),
+                    user: take_flag(&mut rest, "--user"),
+                };
+                let target = Target::find(&paths(&rest)?, None)?;
+                agents::init(&target.root, &options, out)
             } else {
                 init(&canonical(&one_path(&rest)?)?, out)
             }
@@ -367,6 +382,23 @@ fn suppress_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Re
     };
     let target = Target::find(&[], root)?;
     suppress::run(&target, id, reason, until, context, out)
+}
+
+/// `tx0 hook [--before] [--block C] [--budget N] [--root DIR] [FILE...]`.
+fn hook_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    let mut options = agents::HookOptions { before: take_flag(&mut rest, "--before"), ..Default::default() };
+    if let Some(block) = take_text(&mut rest, "--block")? {
+        options.block = certainty::Certainty::parse(block).ok_or_else(|| {
+            Error::Usage(format!("unknown certainty `{block}`, expected high, medium or low"))
+        })?;
+    }
+    if let Some(budget) = take_value(&mut rest, "--budget")? {
+        options.budget = budget;
+    }
+    let root = take_text(&mut rest, "--root")?;
+    let files = paths(&rest)?;
+    agents::hook(&files, root, &options, context, io::stdin().lock(), out)
 }
 
 /// `tx0 ui` with its options.

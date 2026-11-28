@@ -6,6 +6,30 @@ Notable changes to tx0 are listed here. The format follows
 
 ## Unreleased
 
+### Added
+
+- `tx0 hook` reports what an agent introduced in its session: findings the edited files did
+  not have before the agent's first edit of them, by rule and identity. `tx0 hook --before`
+  notes the files before an edit, for clients with a hook there. The report is ranked,
+  without duplicates, within a budget of tokens (`--budget`), and gives each finding one
+  line of why and its fix as a diff.
+- Every rule has a certainty: high, medium or low, from calibration verdicts where there
+  are enough, else from its tier. A hook blocks only on high certainty by default
+  (`--block`); the rest are hints that do not send the agent back.
+- `tx0 init --agents` configures the coding agents it finds (Claude Code, Codex CLI,
+  Cursor, Gemini CLI, GitHub Copilot in VS Code, Cline, Windsurf, Zed, Aider) and writes a
+  section of AGENTS.md; `--client`, `--dry-run` and `--user` choose what it changes.
+- Tools `check_changed` and `rules_for` in `tx0 mcp`; `explain` of a finding is short and
+  shows the corrected code, and `fix` applies a safe fix by default.
+- `tx0 daemon` keeps the index of a tree in memory and answers check, hook, fix, suppress
+  and explain for it. A hook starts one when none answers, unless `CI` is set or
+  `TX0_DAEMON=0`; it ends after ten minutes without requests.
+- `cargo xtask bench hook` measures the hook after an edit, with and without a daemon.
+
+### Changed
+
+- `tx0 init --agents` writes the configuration instead of printing it.
+
 ## 0.1.0-alpha.3 - 2026-11-28
 
 The first release built for every supported system. It has 1183 rules in four tiers: 353 in

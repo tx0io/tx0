@@ -23,6 +23,7 @@ use tx0_fingerprint::Fingerprint;
 use tx0_rule::SUPPRESSION_RULE;
 
 use crate::check::Tree;
+use crate::session::{FileBase, Source};
 
 /// The tree of a repository with no commits.
 const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -136,14 +137,30 @@ pub(crate) fn base(tree: &Tree<'_>, changed: Changed) -> Result<Base, String> {
     Ok(base)
 }
 
-/// The base of `files` at the last commit, for checking files after an edit. Outside a
-/// repository, or before the first commit, every finding of the files is new.
-pub(crate) fn at_head(tree: &Tree<'_>, files: &[String]) -> Base {
-    // One `git cat-file`: without a commit, every file is reported missing at `HEAD`, and
-    // outside a repository the command fails.
-    let mut base = of_files(tree, "HEAD", files).unwrap_or_default();
-    base.changed = files.iter().cloned().collect();
-    base
+/// The commit the work tree is at.
+pub(crate) fn head(root: &Path) -> Result<String, String> {
+    Ok(git(root, &["rev-parse", "--verify", "--quiet", "HEAD^{commit}"])?.trim().to_owned())
+}
+
+/// The bases of `files` at `revision`, for reporting what an agent introduced: the findings
+/// of each file as it was then, or an empty base for a file that did not exist then. Outside
+/// a repository every file has an empty base.
+pub(crate) fn bases_at(tree: &Tree<'_>, revision: &str, files: &[String]) -> BTreeMap<String, FileBase> {
+    let refs: Vec<&String> = files.iter().collect();
+    let contents = contents_at(&tree.root, revision, &refs).unwrap_or_default();
+    let mut bases = BTreeMap::new();
+    for path in files {
+        let base = match contents.get(path) {
+            Some(text) => {
+                let report = tree.check_text(path, text);
+                FileBase::of(tx0_check::content_fingerprint(text.as_bytes()), Source::Head, report.as_ref())
+            }
+            None => FileBase::absent(),
+        };
+        bases.insert(path.clone(), base);
+    }
+    tree.sync();
+    bases
 }
 
 /// The findings of `files` as they were at `revision`.

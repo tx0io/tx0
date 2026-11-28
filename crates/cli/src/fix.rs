@@ -23,12 +23,16 @@ const ROUNDS: usize = 4;
 const CONTEXT: usize = 3;
 
 #[derive(Clone, Debug, Default)]
+#[allow(clippy::struct_excessive_bools, reason = "independent switches of the command and the tool")]
 pub(crate) struct Options<'a> {
     pub(crate) unsafe_too: bool,
     pub(crate) dry_run: bool,
     pub(crate) diff: bool,
     /// Ids of the findings whose fixes to apply; all allowed fixes when empty.
     pub(crate) ids: Vec<&'a str>,
+    /// Apply the fixes of named findings only when they are safe; the others are skipped
+    /// with their diff. Naming a finding is otherwise consent to its unsafe fix.
+    pub(crate) named_safe_only: bool,
 }
 
 /// What a fix run changed or would change.
@@ -118,6 +122,7 @@ fn changed_reason() -> String {
 fn named_fixes(
     checked: &Checked,
     ids: &[&str],
+    safe_only: bool,
     fixed: &mut Fixed,
 ) -> Result<BTreeMap<(String, Fingerprint), String>, Error> {
     let mut named = BTreeMap::new();
@@ -132,6 +137,15 @@ fn named_fixes(
                 let diff = edit_hunks(&checked.text(&finding.path), &fix.edits, 0).unwrap_or_default();
                 fixed.skipped.push((id, format!("its fix is a suggestion to complete by hand:\n{diff}")));
             }
+            Some(fix) if safe_only && fix.applicability == Applicability::Unsafe => {
+                let diff = edit_hunks(&checked.text(&finding.path), &fix.edits, 0).unwrap_or_default();
+                fixed.skipped.push((
+                    id,
+                    format!(
+                        "its fix may change behaviour; apply it with unsafe: true if it is right:\n{diff}"
+                    ),
+                ));
+            }
             Some(_) => {
                 named.insert((finding.path.clone(), finding.identity), id);
             }
@@ -145,7 +159,7 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
     // Without ids, the files within the scope.
     let checked = tree.check_ids(&options.ids, &target.scope)?;
     let mut fixed = Fixed::default();
-    let named = named_fixes(&checked, &options.ids, &mut fixed)?;
+    let named = named_fixes(&checked, &options.ids, options.named_safe_only, &mut fixed)?;
     if !options.ids.is_empty() && named.is_empty() {
         return Ok(fixed);
     }

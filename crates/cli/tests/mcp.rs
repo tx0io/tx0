@@ -5,6 +5,22 @@ mod common;
 use common::{Project, array_at, at, json, str_at, u64_at};
 use tx0_json::Value;
 
+/// The tools, in the order the server lists them.
+const TOOLS: [&str; 12] = [
+    "check_changed",
+    "rules_for",
+    "check",
+    "check_text",
+    "fix",
+    "explain",
+    "suppress",
+    "rules",
+    "status",
+    "metrics",
+    "coverage",
+    "gate",
+];
+
 const GO_BAD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
 
 /// Sends one message per line and returns the replies, one per line.
@@ -64,37 +80,24 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
     assert_eq!(str_at(&replies[0], "result.protocolVersion"), "2024-11-05");
     assert_eq!(str_at(&replies[0], "result.serverInfo.name"), "tx0");
     assert!(at(&replies[0], "result.capabilities.tools").as_object().is_some());
-    assert!(str_at(&replies[0], "result.instructions").contains("changed: true"));
+    assert!(str_at(&replies[0], "result.instructions").contains("check_changed"));
     assert!(at(&replies[1], "result").as_object().unwrap().is_empty());
 
     let tools = array_at(&replies[2], "result.tools");
     let names: Vec<&str> = tools.iter().map(|t| str_at(t, "name")).collect();
-    assert_eq!(
-        names,
-        [
-            "check",
-            "check_text",
-            "fix",
-            "explain",
-            "suppress",
-            "rules",
-            "status",
-            "metrics",
-            "coverage",
-            "gate"
-        ]
-    );
+    assert_eq!(names, TOOLS);
     for tool in tools {
         assert_eq!(str_at(tool, "inputSchema.type"), "object");
         assert!(!str_at(tool, "description").is_empty());
-        let structured = ["check", "check_text", "fix"].contains(&str_at(tool, "name"));
+        let structured =
+            ["check_changed", "rules_for", "check", "check_text", "fix"].contains(&str_at(tool, "name"));
         assert_eq!(tool.get("outputSchema").is_some(), structured, "{}", str_at(tool, "name"));
     }
-    assert_eq!(str_at(&tools[0], "inputSchema.properties.paths.type"), "array");
-    assert_eq!(str_at(&tools[0], "inputSchema.properties.changed.type"), "boolean");
-    assert_eq!(str_at(&tools[0], "inputSchema.properties.max_findings.type"), "integer");
+    assert_eq!(str_at(&tools[2], "inputSchema.properties.paths.type"), "array");
+    assert_eq!(str_at(&tools[2], "inputSchema.properties.changed.type"), "boolean");
+    assert_eq!(str_at(&tools[2], "inputSchema.properties.max_findings.type"), "integer");
     let required: Vec<&str> =
-        array_at(&tools[4], "inputSchema.required").iter().map(|r| r.as_str().unwrap()).collect();
+        array_at(&tools[6], "inputSchema.required").iter().map(|r| r.as_str().unwrap()).collect();
     assert_eq!(required, ["id", "reason"]);
 
     let (all, error) = result_text(&replies[3]);
@@ -192,8 +195,8 @@ fn the_edit_loop_checks_fixes_and_suppresses_by_id() {
         &project,
         &["mcp"],
         &[
-            &call(1, "fix", &format!(r#"{{"ids":["{brk}"]}}"#)),
-            &call(2, "fix", &format!(r#"{{"ids":["{brk}"],"apply":true}}"#)),
+            &call(1, "fix", &format!(r#"{{"ids":["{brk}"],"apply":false}}"#)),
+            &call(2, "fix", &format!(r#"{{"id":"{brk}"}}"#)),
             &call(3, "suppress", &format!(r#"{{"id":"{assign}","reason":"kept on purpose"}}"#)),
             &call(4, "check", r#"{"delta":true}"#),
             &call(5, "explain", &format!(r#"{{"id":"{brk}"}}"#)),
@@ -203,7 +206,7 @@ fn the_edit_loop_checks_fixes_and_suppresses_by_id() {
     );
     let (preview, error) = result_text(&second[0]);
     assert!(!error, "{preview}");
-    assert!(preview.starts_with("1 fixes would be applied; call again with apply: true"), "{preview}");
+    assert!(preview.starts_with("1 fixes would be applied; call again without apply: false"), "{preview}");
     assert!(preview.contains("--- a/p.go\n+++ b/p.go\n"), "{preview}");
     assert_eq!(at(&second[0], "result.structuredContent.applied").as_bool(), Some(false));
     assert_eq!(at(&second[1], "result.structuredContent.applied").as_bool(), Some(true));
@@ -314,7 +317,7 @@ fn fix_without_ids_changes_nothing() {
     for reply in &replies {
         let (text, error) = result_text(reply);
         assert!(error, "{text}");
-        assert!(text.contains("name the findings to fix"), "{text}");
+        assert!(text.contains("name the finding to fix"), "{text}");
     }
     assert_eq!(project.read("p.go"), go);
 }

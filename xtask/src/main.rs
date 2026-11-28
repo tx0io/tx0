@@ -37,6 +37,7 @@ mod bench;
 mod budgets;
 mod corpus;
 mod docs;
+mod hookbench;
 mod pgo;
 mod release;
 mod samples;
@@ -57,6 +58,7 @@ fn main() -> ExitCode {
 const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask release <version> | \
                      cargo xtask bench [<dir>...] | \
                      cargo xtask bench check [--binary PATH]... [--tier T]... [--runs N] DIR... | \
+                     cargo xtask bench hook [--binary PATH] [--runs N] DIR[=FILE]... | \
                      cargo xtask bench rules [--jobs N] [--top N] [--out FILE] [--budget PERCENT] DIR... | \
                      cargo xtask unicode <dir> | \
                      cargo xtask pgo [--target TRIPLE] [--train DIR]...";
@@ -83,6 +85,9 @@ fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
         Some((command, [])) if command == "bench" => Some(budgets::run(root)),
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "rules" && !rest.is_empty() => {
             Some(rule_costs(root, rest))
+        }
+        Some((command, [sub, rest @ ..])) if command == "bench" && sub == "hook" => {
+            hookbench::parse(rest).map(|options| hookbench::run(root, &options))
         }
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "check" => {
             corpus::parse(rest).map(|options| corpus::run(root, options))

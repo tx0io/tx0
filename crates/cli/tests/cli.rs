@@ -219,7 +219,7 @@ fn mcp_serves_tools_to_agents() {
         Some("2025-06-18")
     );
     let tools = replies[1].get("result").unwrap().get("tools").unwrap().as_array().unwrap();
-    assert_eq!(tools.len(), 10);
+    assert_eq!(tools.len(), 12);
     let text = |answer: &tx0_json::Value| {
         let items = answer.get("result").unwrap().get("content").unwrap().as_array().unwrap();
         items[0].get("text").unwrap().as_str().unwrap().to_owned()

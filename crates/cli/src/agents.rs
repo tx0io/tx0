@@ -1,169 +1,269 @@
 //! `tx0 hook` and `tx0 init --agents`: tx0 in the edit loop of coding agents.
 //!
 //! A hook runs after an agent edited files. It checks those files and reports the findings
-//! that are new against the last commit, in the agent format on standard error with exit
-//! code 2, which hook runners such as Claude Code's feed back to the model. With nothing
-//! new it prints nothing and exits with 0.
+//! the agent introduced in its session: those the files did not have before the agent's
+//! first edit of them (see [`crate::session`]). Findings of high certainty go to standard
+//! error with exit code 2, which hook runners such as Claude Code's feed back to the model;
+//! less certain ones are hints that do not block. With nothing new it prints nothing and
+//! exits with 0.
+//!
+//! `tx0 hook --before` runs before an edit and notes the files as they are, so the report
+//! after the edit compares with exactly what was there.
 
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::io::{BufRead, IsTerminal};
 use std::path::{Path, PathBuf};
 
-use tx0_diagnostics::{AgentReport, Finding, Summary};
 use tx0_json::Value;
 
-use crate::check::{Tree, checker};
+use crate::certainty::Certainty;
+use crate::check::{Tree, shared_checker};
+use crate::clients::{self, Change, Probe, Scope};
+use crate::introduced::{self, Introduced};
+use crate::session::{FileBase, Session, Source};
 use crate::{Context, Error, State, Target, changes, last, timed};
 
-/// Findings a hook shows at most; the summary counts the rest.
-const HOOK_LIMIT: usize = 20;
+/// How `tx0 hook` runs.
+#[derive(Clone, Debug)]
+pub(crate) struct HookOptions {
+    /// Note the files before an edit instead of reporting after it.
+    pub(crate) before: bool,
+    /// The least certainty a finding needs to block.
+    pub(crate) block: Certainty,
+    /// Tokens the report may take.
+    pub(crate) budget: usize,
+}
 
-pub(crate) const INIT: &str = r#"# Configuration of coding agents for tx0
-
-## Claude Code
-
-Tool server:
-
-    claude mcp add tx0 -- tx0 mcp
-
-Hook that checks every edited file and feeds new findings back (.claude/settings.json):
-
-    {
-      "hooks": {
-        "PostToolUse": [
-          {
-            "matcher": "Edit|MultiEdit|Write",
-            "hooks": [{ "type": "command", "command": "tx0 hook" }]
-          }
-        ]
-      }
+impl Default for HookOptions {
+    fn default() -> Self {
+        Self { before: false, block: Certainty::High, budget: introduced::BUDGET }
     }
+}
 
-## Clients that read `mcpServers` (for example Cursor, Gemini CLI, Claude Desktop)
+/// The input of a hook: the edited paths, the session and the event, if the client named
+/// them.
+#[derive(Clone, Debug, Default)]
+struct Input {
+    paths: Vec<PathBuf>,
+    session: Option<String>,
+    /// `hook_event_name` (Claude Code, Gemini CLI), which hints are answered for.
+    event: Option<String>,
+}
 
-    {
-      "mcpServers": {
-        "tx0": { "command": "tx0", "args": ["mcp"] }
-      }
-    }
-
-## Codex (~/.codex/config.toml)
-
-    [mcp_servers.tx0]
-    command = "tx0"
-    args = ["mcp"]
-
-## Other hooks
-
-Any client that runs a command after an edit can call `tx0 hook FILE...`, or pass the
-hook's JSON on standard input with the edited path in `tool_input.file_path`. Exit code 2
-means new findings are on standard error; 0 means nothing new; 1 means tx0 could not run.
-
-## AGENTS.md
-
-Add this section to the AGENTS.md (or CLAUDE.md) of the repository:
-
-    ## Static analysis
-
-    This repository is checked with tx0. After changing files, run
-
-        tx0 check --changed --format agent
-
-    It reports the findings that are new in your uncommitted changes, each with an id,
-    the line, and a fix where one is known. Findings that existed before your change are
-    not yours to fix unless you are asked to.
-
-    - `tx0 fix --finding ID` applies the fix of one finding; `tx0 fix --dry-run --diff`
-      shows every safe fix as a diff.
-    - `tx0 explain ID` says what a finding means and how to fix it.
-    - If a finding is wrong or intended, run `tx0 suppress ID --reason "why"`. Do not
-      write suppression comments by hand.
-    - Exit codes: 0 passed, 1 findings fail the gate, 2 usage or configuration error,
-      3 tx0 could not run.
-"#;
-
-/// Checks the files an agent edited: those given, or those named in the hook's JSON on
-/// standard input.
+/// Checks the files an agent edited, or notes them before an edit: those given, or those
+/// named in the hook's JSON on standard input.
 pub(crate) fn hook(
     files: &[&str],
     root: Option<&str>,
+    options: &HookOptions,
     context: &Context,
-    mut input: impl BufRead,
+    input: impl BufRead,
+    out: &mut dyn std::io::Write,
 ) -> Result<(), Error> {
-    let named: Vec<PathBuf> = if files.is_empty() {
+    let input = hook_input(files, input)?;
+    if input.paths.is_empty() {
+        return Ok(());
+    }
+    let start: Vec<&Path> = input.paths.iter().filter(|p| p.exists()).map(PathBuf::as_path).collect();
+    let first = start.first().copied().or_else(|| input.paths.first().and_then(|p| p.parent()));
+    let Some(first) = first.and_then(Path::to_str) else { return Ok(()) };
+    let base_target = timed(context, "find root", || Target::find(&[first], root))?;
+    let rules = timed(context, "rules", shared_checker);
+    let named = named_files(&input.paths, &base_target.root, rules);
+    if named.is_empty() {
+        return Ok(());
+    }
+    let state = timed(context, "state", || State::for_root(&base_target.root, context));
+    let session = input.session.as_deref().map(|id| Session::open(&state, id));
+    if options.before {
+        let Some(session) = session else { return Ok(()) };
+        return note_before(&base_target.root, rules, &session, &named, context);
+    }
+    // A file whose content is what it was before the session cannot have anything new.
+    let mut bases: BTreeMap<String, FileBase> = BTreeMap::new();
+    let mut scope: Vec<String> = Vec::new();
+    for (path, exists) in &named {
+        if !exists {
+            continue;
+        }
+        let base = session.as_ref().and_then(|s| s.get(path));
+        if let Some(base) = &base
+            && base.fingerprint.is_some()
+            && base.fingerprint == fingerprint_of(&base_target.root.join(path))
+        {
+            continue;
+        }
+        if let Some(base) = base {
+            bases.insert(path.clone(), base);
+        }
+        scope.push(path.clone());
+    }
+    if scope.is_empty() {
+        return Ok(());
+    }
+    let tree = timed(context, "open tree", || Tree::open(&base_target.root, rules, context, None))?;
+    let checked = tree.check(&scope)?;
+    let missing: Vec<String> = scope.iter().filter(|p| !bases.contains_key(*p)).cloned().collect();
+    if !missing.is_empty() {
+        let head = timed(context, "check at HEAD", || changes::bases_at(&tree, "HEAD", &missing));
+        for (path, base) in head {
+            let base = match &session {
+                Some(session) => session.put(&path, base),
+                None => base,
+            };
+            bases.insert(path, base);
+        }
+    }
+    let found = timed(context, "compare", || {
+        Introduced::of(
+            rules,
+            &checked.all,
+            |f| bases.get(&f.path).is_none_or(|base| !base.had(f)),
+            options.block,
+        )
+    });
+    if found.items.is_empty() {
+        return Ok(());
+    }
+    // The record lets `tx0 fix` and `tx0 explain` find the reported ids without checking the
+    // tree; with nothing reported it is not worth the write.
+    timed(context, "save last run", || last::save(&state.last, &checked));
+    let rendered = timed(context, "render", || {
+        introduced::render(
+            rules,
+            &checked.all,
+            &checked.ids,
+            &found,
+            &checked.sources(),
+            options.budget,
+            "tx0 check --changed --format agent",
+        )
+    });
+    if found.blocking() > 0 {
+        return Err(Error::Feedback(rendered.text));
+    }
+    // Hints only: context for the model where the client takes it, without blocking.
+    let io = |e| Error::Io(PathBuf::from("<output>"), e);
+    match input.event.as_deref() {
+        Some(event) => {
+            let mut w = tx0_json::Writer::new();
+            w.begin_object().key("hookSpecificOutput").begin_object();
+            w.field("hookEventName", event)
+                .field("additionalContext", &rendered.text)
+                .end_object()
+                .end_object();
+            writeln!(out, "{}", w.finish()).map_err(io)
+        }
+        None => out.write_all(rendered.text.as_bytes()).map_err(io),
+    }
+}
+
+/// The input of a hook: the files given, or the hook's JSON on standard input.
+fn hook_input(files: &[&str], mut input: impl BufRead) -> Result<Input, Error> {
+    if !files.is_empty() {
+        return Ok(Input {
+            paths: files.iter().map(PathBuf::from).collect(),
+            session: crate::session::id_of(None),
+            event: None,
+        });
+    }
+    let text = if let Some(text) = crate::daemon::take_input() {
+        text
+    } else {
         if std::io::stdin().is_terminal() {
             return Err(Error::Usage("hook needs files, or the hook's JSON on standard input".into()));
         }
         let mut text = String::new();
         input.read_to_string(&mut text).map_err(|e| Error::Io(PathBuf::from("<stdin>"), e))?;
-        edited_paths(&text)?
-    } else {
-        files.iter().map(PathBuf::from).collect()
+        text
     };
-    // Removed files have nothing to check.
-    let existing: Vec<String> =
-        named.iter().filter(|p| p.is_file()).filter_map(|p| p.to_str().map(str::to_owned)).collect();
-    if existing.is_empty() {
-        return Ok(());
-    }
-    let paths: Vec<&str> = existing.iter().map(String::as_str).collect();
-    let target = Target::find(&paths, root)?;
-    let rules = checker();
-    let scope: Vec<String> = target
-        .scope
-        .iter()
-        .filter(|path| rules.packs().iter().any(|pack| pack.handles(path)))
-        .cloned()
-        .collect();
-    if scope.is_empty() {
-        return Ok(());
-    }
-    let tree = Tree::open(&target.root, &rules, context, None)?;
-    let checked = tree.check(&scope)?;
-    let state = State::for_root(&tree.root, context);
-    timed(context, "save last run", || last::save(&state.last, &checked));
-    let base = timed(context, "check at HEAD", || changes::at_head(&tree, &scope));
-    let new: Vec<usize> = (0..checked.all.len()).filter(|&i| base.is_new(&checked.all[i])).collect();
-    if new.is_empty() {
-        return Ok(());
-    }
-    let mut shown = new.clone();
-    shown.sort_by_key(|&i| (checked.all[i].severity, i));
-    shown.truncate(HOOK_LIMIT);
-    shown.sort_unstable();
-    let findings: Vec<Finding> = shown.iter().map(|&i| checked.all[i].clone()).collect();
-    let ids: Vec<String> = shown.iter().map(|&i| checked.ids[i].clone()).collect();
-    let all_new: Vec<Finding> = new.iter().map(|&i| checked.all[i].clone()).collect();
-    let mut summary = Summary::of(&all_new);
-    if new.len() > shown.len() {
-        summary.omitted = new.len() - shown.len();
-        summary.limit = HOOK_LIMIT;
-    }
-    let text = tx0_diagnostics::agent(&AgentReport {
-        summary: &summary,
-        findings: &findings,
-        ids: &ids,
-        status: None,
-        gone: &[],
-        sources: &checked.sources(),
-    });
-    Err(Error::Feedback(text.replacen("tx0: ", "tx0 found new problems in the edited files: ", 1)))
+    read_input(&text)
 }
 
-/// The paths in a hook's JSON: `tool_input.file_path` and the like, relative to `cwd`.
-fn edited_paths(text: &str) -> Result<Vec<PathBuf>, Error> {
+/// The paths relative to `root` of the files a pack checks, and whether each exists. Removed
+/// files have nothing to check, but before an edit they are files the agent is about to
+/// create.
+fn named_files(paths: &[PathBuf], root: &Path, rules: &tx0_check::Checker) -> Vec<(String, bool)> {
+    let mut named: Vec<(String, bool)> = Vec::new();
+    for path in paths {
+        let full = if path.is_absolute() {
+            path.clone()
+        } else {
+            std::env::current_dir().unwrap_or_default().join(path)
+        };
+        // A file that does not exist yet is found through its directory.
+        let full = std::fs::canonicalize(&full).unwrap_or_else(|_| {
+            match (full.parent().and_then(|d| std::fs::canonicalize(d).ok()), full.file_name()) {
+                (Some(dir), Some(name)) => dir.join(name),
+                _ => full.clone(),
+            }
+        });
+        let Ok(relative) = full.strip_prefix(root) else { continue };
+        let Some(relative) = relative.to_str().map(|r| r.replace('\\', "/")) else { continue };
+        if relative.is_empty() || !rules.packs().iter().any(|pack| pack.handles(&relative)) {
+            continue;
+        }
+        let exists = full.is_file();
+        if !named.iter().any(|(p, _)| *p == relative) {
+            named.push((relative, exists));
+        }
+    }
+    named.sort();
+    named
+}
+
+/// Notes the files before an edit, those the session has no base of yet.
+fn note_before(
+    root: &Path,
+    rules: &tx0_check::Checker,
+    session: &Session,
+    named: &[(String, bool)],
+    context: &Context,
+) -> Result<(), Error> {
+    let fresh: Vec<&(String, bool)> = named.iter().filter(|(path, _)| session.get(path).is_none()).collect();
+    if fresh.is_empty() {
+        return Ok(());
+    }
+    let tree = Tree::open(root, rules, context, None)?;
+    for (path, exists) in fresh {
+        let base = if *exists {
+            let Ok(bytes) = std::fs::read(root.join(path)) else { continue };
+            let fingerprint = tx0_check::content_fingerprint(&bytes);
+            let text = String::from_utf8_lossy(&bytes);
+            let report = timed(context, "check before", || tree.check_text(path, &text));
+            FileBase::of(fingerprint, Source::Before, report.as_ref())
+        } else {
+            FileBase::absent()
+        };
+        session.put(path, base);
+    }
+    tree.sync();
+    Ok(())
+}
+
+fn fingerprint_of(path: &Path) -> Option<tx0_fingerprint::Fingerprint> {
+    std::fs::read(path).ok().map(|bytes| tx0_check::content_fingerprint(&bytes))
+}
+
+/// The paths, session and event of a hook's JSON: `tool_input.file_path` and the like,
+/// relative to `cwd`.
+fn read_input(text: &str) -> Result<Input, Error> {
     if text.trim().is_empty() {
-        return Ok(Vec::new());
+        return Ok(Input::default());
     }
     let value =
         tx0_json::parse(text).map_err(|e| Error::Invalid(format!("the hook's input is not JSON: {e}")))?;
     let cwd = value.get("cwd").and_then(Value::as_str).map(PathBuf::from);
     let mut found = Vec::new();
-    let keys = ["file_path", "path", "notebook_path", "filePath"];
+    let keys = ["file_path", "path", "notebook_path", "filePath", "absolute_path"];
     let mut places: Vec<&Value> = vec![&value];
-    if let Some(input) = value.get("tool_input") {
-        places.insert(0, input);
-        if let Some(edits) = input.get("edits").and_then(Value::as_array) {
-            places.extend(edits);
+    for container in ["tool_input", "toolInput", "tool_args"] {
+        if let Some(input) = value.get(container) {
+            places.insert(0, input);
+            if let Some(edits) = input.get("edits").and_then(Value::as_array) {
+                places.extend(edits);
+            }
         }
     }
     for place in places {
@@ -180,5 +280,99 @@ fn edited_paths(text: &str) -> Result<Vec<PathBuf>, Error> {
             }
         }
     }
-    Ok(found)
+    let event = value.get("hook_event_name").and_then(Value::as_str).map(str::to_owned);
+    Ok(Input { paths: found, session: crate::session::id_of(Some(&value)), event })
+}
+
+/// How `tx0 init --agents` runs.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct InitOptions<'a> {
+    /// Clients named with `--client`; detected when empty.
+    pub(crate) clients: Vec<&'a str>,
+    /// Show the changes as a diff and write nothing.
+    pub(crate) dry_run: bool,
+    /// Also change files in the home directory.
+    pub(crate) user: bool,
+}
+
+/// `tx0 init --agents`: configures the clients named or found for tx0.
+pub(crate) fn init(
+    root: &Path,
+    options: &InitOptions<'_>,
+    out: &mut dyn std::io::Write,
+) -> Result<(), Error> {
+    let probe = Probe::of_environment(root);
+    let clients: Vec<&clients::Client> = if options.clients.is_empty() {
+        clients::detect(&probe)
+    } else {
+        options
+            .clients
+            .iter()
+            .map(|id| {
+                clients::by_id(id).ok_or_else(|| {
+                    let known: Vec<&str> = clients::CLIENTS.iter().map(|c| c.id).collect();
+                    Error::Usage(format!("unknown client `{id}`; known: {}", known.join(", ")))
+                })
+            })
+            .collect::<Result<_, _>>()?
+    };
+    let mut text = String::new();
+    if clients.is_empty() {
+        let known: Vec<&str> = clients::CLIENTS.iter().map(|c| c.id).collect();
+        let _ = writeln!(text, "no coding agent found; name one with --client ({})", known.join(", "));
+    } else {
+        let names: Vec<&str> = clients.iter().map(|c| c.name).collect();
+        let _ = writeln!(text, "configuring tx0 for {}", names.join(", "));
+    }
+    let mut skipped_user = false;
+    for change in clients::plan(&clients) {
+        if change.scope == Scope::User && !options.user {
+            let _ = writeln!(
+                text,
+                "  skipped ~/{} ({}): in your home directory; run with --user",
+                change.path, change.what
+            );
+            skipped_user = true;
+            continue;
+        }
+        let _ = writeln!(text, "{}", apply_change(&change, root, probe.home.as_deref(), options.dry_run)?);
+    }
+    if skipped_user {
+        text.push_str("  files in the home directory are changed only with --user\n");
+    }
+    if options.dry_run {
+        text.push_str("nothing written (--dry-run)\n");
+    }
+    out.write_all(text.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+}
+
+/// Applies one change, or shows it as a diff; returns what happened, as lines.
+fn apply_change(change: &Change, root: &Path, home: Option<&Path>, dry_run: bool) -> Result<String, Error> {
+    let shown = match change.scope {
+        Scope::Project => change.path.to_owned(),
+        Scope::User => format!("~/{}", change.path),
+    };
+    let Some(file) = change.file(root, home) else {
+        return Ok(format!("  skipped {shown}: no home directory"));
+    };
+    let current = match std::fs::read_to_string(&file) {
+        Ok(text) => Some(text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(Error::Io(file, e)),
+    };
+    let next = match change.apply(current.as_deref()) {
+        Ok(None) => return Ok(format!("  unchanged {shown} ({})", change.what)),
+        Ok(Some(next)) => next,
+        Err(reason) => return Ok(format!("  not changed {shown}: {reason}")),
+    };
+    if dry_run {
+        let diff = tx0_diagnostics::unified_diff(&shown, current.as_deref().unwrap_or(""), &next, 3);
+        return Ok(format!("  would change {shown} ({})\n{}", change.what, diff.trim_end()));
+    }
+    if let Some(parent) = file.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| Error::Io(parent.to_owned(), e))?;
+    }
+    crate::atomic::replace(&file, next.as_bytes(), false).map_err(|e| Error::Io(file.clone(), e))?;
+    let verb = if current.is_some() { "changed" } else { "wrote" };
+    Ok(format!("  {verb} {shown} ({})", change.what))
 }

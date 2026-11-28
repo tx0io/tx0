@@ -159,16 +159,19 @@ error and 3 when tx0 could not run. Without a gate, any finding fails it.
 - `tx0 lsp` is a language server. It checks open files from the editor's buffer as you type
   and offers fixes as quick fixes.
 - `tx0 mcp` is a tool server for coding agents, speaking the Model Context Protocol over
-  standard input and output, with the tools `check`, `check_text` (for content not saved
-  yet), `fix`, `explain`, `suppress`, `rules`, `status` and the read-only `metrics`, `coverage` and `gate`.
-  Results come as structured content and as text in the agent format. For Claude Code,
-  for example: `claude mcp add tx0 -- tx0 mcp`.
-- `tx0 hook` is meant for the post-edit hooks of coding agents. It checks the edited files,
-  taken from the hook's JSON on standard input or from its arguments, and when it finds
-  something new against the last commit, it prints that on standard error and exits with 2,
-  which Claude Code feeds back to the model.
-- `tx0 init --agents` prints configuration for Claude Code, Codex and clients that read
-  `mcpServers` (such as Cursor and Gemini CLI), the hook, and a section for AGENTS.md.
+  standard input and output, with the tools `check_changed` (what the agent introduced in
+  this session), `explain`, `fix`, `suppress`, `rules_for`, `status`, `check`, `check_text`
+  (for content not saved yet), `rules` and the read-only `metrics`, `coverage` and `gate`.
+  Results come as structured content and as text in the agent format.
+- `tx0 hook` is meant for the hooks of coding agents. After an edit it checks the edited
+  files and reports what the agent introduced in its session, compared with the files as
+  they were before its first edit of them. Findings of high certainty go to standard error
+  with exit code 2, which Claude Code and Gemini CLI feed back to the model; less certain
+  ones are hints that do not block. The report stays within a budget of tokens.
+- `tx0 init --agents` configures the coding agents it finds: Claude Code, Codex CLI,
+  Cursor, Gemini CLI, GitHub Copilot in VS Code, Cline, Windsurf, Zed and Aider, with hooks
+  where the client has them, the tool server, and a section of AGENTS.md that says how to
+  use the findings. [docs/agents.md](docs/agents.md) has the details.
 - `tx0 check --format agent` writes a compact report for coding agents: a summary line with
   the gate first, then findings grouped by file, each with its id, the source line and its
   fix as a diff. It shows at most 50 findings unless told otherwise, and says how many it
@@ -197,14 +200,21 @@ jobs/retry.py
 next: tx0 explain ID | tx0 suppress ID --reason TEXT
 ```
 
-A hook for Claude Code, in `.claude/settings.json`:
+The hooks for Claude Code that `tx0 init --agents` writes to `.claude/settings.json`: one
+notes the files before an edit, the other reports what the edit introduced.
 
 ```json
 {
   "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write|NotebookEdit",
+        "hooks": [{ "type": "command", "command": "tx0 hook --before" }]
+      }
+    ],
     "PostToolUse": [
       {
-        "matcher": "Edit|MultiEdit|Write",
+        "matcher": "Edit|MultiEdit|Write|NotebookEdit",
         "hooks": [{ "type": "command", "command": "tx0 hook" }]
       }
     ]

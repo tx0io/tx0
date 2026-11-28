@@ -445,7 +445,7 @@ fn hooks_report_new_findings_of_edited_files() {
     assert!(edited.stdout.is_empty());
     assert!(
         edited.stderr.starts_with(
-            "tx0 found new problems in the edited files: 1 finding (1 warning) in 1 file\nold.go\n"
+            "tx0: 1 new problem (1 warning) in 1 file; 1 found before your changes, not shown\nold.go\n"
         ),
         "{}",
         edited.stderr
@@ -482,26 +482,24 @@ fn hooks_report_new_findings_of_edited_files() {
 }
 
 #[test]
-fn init_prints_configuration_for_agents() {
+fn init_shows_the_configuration_for_agents_without_writing_on_a_dry_run() {
     let project = Project::new();
-    let run = project.tx0(&["init", "--agents"]);
+    let run = project.tx0(&["init", "--agents", "--client", "claude", "--dry-run"]);
     assert_eq!(run.code, Some(0), "{run:?}");
     for part in [
-        "claude mcp add tx0 -- tx0 mcp",
+        "would change .claude/settings.json",
         "\"PostToolUse\"",
         "\"command\": \"tx0 hook\"",
+        "\"command\": \"tx0 hook --before\"",
+        "would change .mcp.json",
         "\"mcpServers\"",
-        "[mcp_servers.tx0]",
-        "## Static analysis",
-        "tx0 check --changed --format agent",
+        "## Static analysis with tx0",
+        "check_changed",
     ] {
-        assert!(run.stdout.contains(part), "{part}");
+        assert!(run.stdout.contains(part), "{part}: {}", run.stdout);
     }
-    for block in run.stdout.split("\n\n").filter(|b| b.trim_start().starts_with('{')) {
-        let text: String = block.lines().map(str::trim).collect();
-        json(&text);
-    }
-    assert!(!project.root().join("tx0.toml").exists(), "nothing is written");
+    assert!(!project.root().join(".claude").exists(), "nothing is written");
+    assert!(!project.root().join("tx0.toml").exists());
 }
 
 /// Ids of findings stay the same when unrelated code changes around them.
