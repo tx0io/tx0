@@ -55,6 +55,7 @@ fn packs() -> Vec<tx0_rule::LanguagePack> {
         tx0_python_rules::pack(),
         tx0_java_rules::pack(),
         tx0_c_rules::pack(),
+        tx0_cpp_rules::pack(),
         tx0_php_rules::pack(),
         tx0_rust_rules::pack(),
         tx0_csharp_rules::pack(),

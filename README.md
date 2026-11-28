@@ -28,8 +28,8 @@ them where a fix is safe. Analysis results are cached by the fingerprints of eve
 depend on, so most answers are lookups and a change costs time in proportion to what it
 touches.
 
-**Status:** early. The engine and the Go, Python, JavaScript, TypeScript, Java, C, PHP,
-Rust, C# and Kotlin packs work end to end, in the terminal, in editors and for coding
+**Status:** early. The engine and the Go, Python, JavaScript, TypeScript, Java, C, C++,
+PHP, Rust, C# and Kotlin packs work end to end, in the terminal, in editors and for coding
 agents, with 1258 rules so far. Other languages and most rules are still to
 come. Releases are alphas for now.
 
@@ -548,6 +548,8 @@ version belongs in the key.
 | [`tx0-c`](crates/lang-c) | C lexer and parser for C23 and GNU C, with preprocessor directives in the tree |
 | [`tx0-c-preprocess`](crates/c-preprocess) | C preprocessor: the expanded tokens of a translation unit, with an expansion map back to the source |
 | [`tx0-c-rules`](crates/rules-c) | The C pack: name resolution and rules |
+| [`tx0-cpp`](crates/lang-cpp) | C++ lexer and parser for C++23 and GNU C++, with preprocessor directives in the tree |
+| [`tx0-cpp-rules`](crates/rules-cpp) | The C++ pack: files, symbols and a first rule |
 | [`tx0-java-rules`](crates/rules-java) | The Java pack: name resolution and rules |
 | [`tx0-php`](crates/lang-php) | PHP lexer and parser, including inline HTML and interpolated strings |
 | [`tx0-php-rules`](crates/rules-php) | The PHP pack: variables, request input and rules |
