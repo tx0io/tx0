@@ -151,8 +151,9 @@ fn compile_commands_name_the_files() {
     let commands =
         r#"[{"directory": "DIR", "file": "main.c", "arguments": ["cc", "-Iinclude", "-c", "main.c"]}]"#;
     let root = tree("commands", &[("include/util.h", HEADER), ("main.c", SOURCE), ("other.c", SOURCE)]);
-    fs::write(root.join("compile_commands.json"), commands.replace("DIR", &root.to_string_lossy()))
-        .expect("write");
+    // A JSON string escapes the backslashes of Windows paths.
+    let dir = root.to_string_lossy().replace('\\', "\\\\");
+    fs::write(root.join("compile_commands.json"), commands.replace("DIR", &dir)).expect("write");
     let environment = tx0_c_rules::environment(&root).expect("commands");
     assert!(environment.covers("main.c"));
     assert!(!environment.covers("other.c"));

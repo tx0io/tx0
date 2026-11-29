@@ -99,8 +99,9 @@ fn compile_commands_name_the_files_of_each_language() {
   {"directory": "DIR", "file": "plain.c", "arguments": ["cc", "-Iinclude", "-c", "plain.c"]}
 ]"#;
     let root = tree("commands", &[("include/util.hpp", HEADER), ("main.cpp", SOURCE), ("other.cpp", SOURCE)]);
-    fs::write(root.join("compile_commands.json"), commands.replace("DIR", &root.to_string_lossy()))
-        .expect("write");
+    // A JSON string escapes the backslashes of Windows paths.
+    let dir = root.to_string_lossy().replace('\\', "\\\\");
+    fs::write(root.join("compile_commands.json"), commands.replace("DIR", &dir)).expect("write");
     let environment = tx0_c_rules::cpp_environment(&root).expect("commands");
     assert!(environment.covers("main.cpp"));
     assert!(!environment.covers("other.cpp"));
