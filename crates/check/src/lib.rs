@@ -1278,17 +1278,32 @@ fn cache_key(
     }
     hasher.write(&rules.pack);
     hasher.write(&facts.len());
-    for fact in facts {
-        match fact {
-            Some(fact) => hasher.write(&(1u8, fact)),
-            None => hasher.write(&0u8),
-        }
-    }
+    // The bytes the facts write one by one, written at once: hundreds of rules at a tier give
+    // hundreds of facts per file, nearly all absent, and each write has its cost.
+    hasher.write_raw(&facts_bytes(facts));
     // Likewise nothing without overlays.
     if let Some(overlays) = rules.overlays {
         hasher.write(&(2u8, overlays));
     }
     hasher.finish()
+}
+
+/// What writing each of `facts` to a hasher adds, `0` for an absent fact and `1` and the
+/// string for a present one, as one run of bytes.
+fn facts_bytes(facts: &[Option<String>]) -> Vec<u8> {
+    let mut bytes =
+        Vec::with_capacity(facts.len() + facts.iter().flatten().map(|fact| fact.len() + 8).sum::<usize>());
+    for fact in facts {
+        match fact {
+            Some(fact) => {
+                bytes.push(1);
+                bytes.extend_from_slice(&(fact.len() as u64).to_le_bytes());
+                bytes.extend_from_slice(fact.as_bytes());
+            }
+            None => bytes.push(0),
+        }
+    }
+    bytes
 }
 
 /// The rules that run and their configuration, as part of a cache key.

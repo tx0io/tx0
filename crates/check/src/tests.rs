@@ -509,3 +509,18 @@ fn a_configured_dialect_chooses_the_pack_of_its_family() {
     assert_eq!(chosen(&config, "a.x"), Some("x"), "an unknown dialect leaves the pack as found");
     assert_eq!(chosen(&config, "a.md"), None);
 }
+
+#[test]
+fn facts_written_at_once_hash_as_written_one_by_one() {
+    let facts = [None, Some("1.21".to_owned()), None, Some(String::new()), Some("é".to_owned())];
+    let mut one_by_one = tx0_fingerprint::StableHasher::new("test");
+    for fact in &facts {
+        match fact {
+            Some(fact) => one_by_one.write(&(1u8, fact)),
+            None => one_by_one.write(&0u8),
+        }
+    }
+    let mut at_once = tx0_fingerprint::StableHasher::new("test");
+    at_once.write_raw(&crate::facts_bytes(&facts));
+    assert_eq!(at_once.finish(), one_by_one.finish());
+}
