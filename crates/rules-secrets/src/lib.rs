@@ -238,10 +238,11 @@ impl Rule for Detector {
     }
 }
 
-/// The detectors among the rules that run on a file.
+/// The detectors among the rules that run on a file. The first detector that runs asks,
+/// so the detectors before it in the list are off; only those from it on are looked at.
 fn running_detectors(cx: &Context<'_>) -> Enabled {
     Enabled::of(
-        cx.rules()
+        cx.rules_from_here()
             .iter()
             .filter(|(_, effective)| effective.level != Level::Off)
             .filter_map(|(rule, _)| detector(*rule))
