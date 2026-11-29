@@ -8,7 +8,7 @@
 //! or with the previous run are not kept, because their answer depends on more than this.
 
 use std::fs;
-use std::io::Read;
+use std::io::{Read, Write as _};
 use std::path::{Path, PathBuf};
 
 use tx0_fingerprint::{Fingerprint, StableHasher};
@@ -125,31 +125,34 @@ pub(crate) fn load(state: &State, key: Fingerprint) -> Option<Stored> {
     Some(Stored { output, failed })
 }
 
-/// Keeps a report under `key`, unless what is written is larger than `limit` bytes (see
-/// [`limit`]). Failing to keep it is not an error.
-pub(crate) fn save(state: &State, key: Fingerprint, stored: &Stored, limit: usize) {
+/// A report as it is kept, or `None` when that is larger than `limit` bytes. It depends on
+/// the report alone, so it can be made while the last-run record is still being written.
+pub(crate) fn pack(output: &[u8], limit: usize) -> Option<Vec<u8>> {
     // Findings repeat their rules, paths and messages: a large report is kept compressed,
     // which takes a third of its size or less. A smaller one is kept as it is, so that
     // taking it costs no more than reading it.
-    let packed = if stored.output.len() > RAW_SIZE {
+    let packed = if output.len() > RAW_SIZE {
         let mut packed = vec![b'Z'];
-        packed.extend_from_slice(&crate::lz::compress(&stored.output));
+        packed.extend_from_slice(&crate::lz::compress(output));
         packed
     } else {
-        let mut raw = Vec::with_capacity(stored.output.len() + 1);
+        let mut raw = Vec::with_capacity(output.len() + 1);
         raw.push(b'R');
-        raw.extend_from_slice(&stored.output);
+        raw.extend_from_slice(output);
         raw
     };
-    if packed.len() > limit {
-        return;
-    }
+    (packed.len() <= limit).then_some(packed)
+}
+
+/// Keeps a report [`pack`] made under `key`, with the verdict of the gate, beside the
+/// last-run record as it is now: the record must already be the one this check wrote.
+pub(crate) fn save_packed(state: &State, key: Fingerprint, packed: &[u8], failed: Option<&[String]>) {
     let Some(record) = record_header(state) else { return };
     let dir = reports(state);
     if fs::create_dir_all(&dir).is_err() {
         return;
     }
-    let verdict = match &stored.failed {
+    let verdict = match failed {
         None => "passed".to_owned(),
         Some(failed) => {
             let mut w = tx0_json::Writer::new();
@@ -161,9 +164,11 @@ pub(crate) fn save(state: &State, key: Fingerprint, stored: &Stored, limit: usiz
             format!("failed {}", w.finish())
         }
     };
-    let mut bytes = format!("{HEADER}{} {record}\n{verdict}\n", key.to_hex()).into_bytes();
-    bytes.extend_from_slice(&packed);
-    let _ = crate::atomic::replace(&file(state, key), &bytes, false);
+    let head = format!("{HEADER}{} {record}\n{verdict}\n", key.to_hex());
+    let _ = crate::atomic::replace_with(&file(state, key), false, |f| {
+        f.write_all(head.as_bytes())?;
+        f.write_all(packed)
+    });
     prune(&dir);
 }
 

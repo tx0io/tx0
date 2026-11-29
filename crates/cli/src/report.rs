@@ -180,7 +180,18 @@ pub(crate) fn select(tree: &Tree<'_>, checked: &Checked, options: &Options) -> R
     crate::timed(tree.context, "save last run", || {
         crate::last::save(&state.last, checked, &tree.config_digest);
     });
+    choose(tree, checked, options, previous)
+}
 
+/// [`select`] without recording the findings: what a check without `--delta` reports does not
+/// depend on the record, so the record can be written meanwhile. With `--delta`, `previous`
+/// is the record as it was before this check.
+pub(crate) fn choose(
+    tree: &Tree<'_>,
+    checked: &Checked,
+    options: &Options,
+    previous: Option<Vec<crate::last::Entry>>,
+) -> Result<Outcome, Error> {
     let mut kept: Vec<usize> = (0..checked.all.len()).collect();
     if let Some(since) = &options.since {
         let computed;

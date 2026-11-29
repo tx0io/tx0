@@ -843,6 +843,10 @@ fn with_contents(
 }
 
 /// Checks the tree of `target` and reports in the format of `options`.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one check from the kept report to the gate, with the record written beside the rendering"
+)]
 pub(crate) fn run(
     target: &Target,
     options: &Options,
@@ -890,48 +894,88 @@ pub(crate) fn run(
         (_, key) => key,
     };
     drop(files);
-    let outcome = timed(context, "select", || report::select(&tree, &checked, options))?;
-    drop(spinner);
-    if let Some(key) = key {
-        // Written as it is formatted, and kept for the next run unless it is too large to keep,
-        // so a large report is neither held in full nor copied.
-        let mut stream = report::Stream { inner: out, error: None };
-        let limit = reuse::limit(store_config(context).budget);
-        let mut keeping = report::Keeping { out: &mut stream, kept: Some(String::new()), limit };
-        let written = timed(context, "render", || {
-            report::render_to(&mut keeping, &tree, &checked, &outcome, options.format)
+    // Without `--delta` the report does not depend on the last-run record, so the record is
+    // written on another thread while the report is rendered and packed. A kept report is
+    // written after the record, whose header it names.
+    let digest = &tree.config_digest;
+    let last = &state.last;
+    let checked = &checked;
+    let outcome = thread::scope(|scope| -> Result<report::Outcome, Error> {
+        let recording = (!options.delta).then(|| {
+            scope.spawn(move || {
+                let started = Instant::now();
+                crate::last::save(last, checked, digest);
+                started.elapsed()
+            })
         });
-        let kept = keeping.kept;
-        if written.is_err() {
-            let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
-            return Err(Error::Io(PathBuf::from("<output>"), error));
-        }
-        // The human format says how many files came from the cache; a report that says fewer
-        // than all would not be what the next run says.
-        let complete = !human || checked.report.cached == checked.report.checked;
-        if let (true, Some(kept)) = (complete, kept) {
-            let failed =
-                (!outcome.summary.passed()).then(|| outcome.summary.gate.clone().unwrap_or_default());
-            timed(context, "save report", || {
-                reuse::save(&state, key, &reuse::Stored { output: kept.into_bytes(), failed }, limit);
-            });
-        }
-    } else {
-        let mut stream = report::Stream { inner: out, error: None };
-        let written = timed(context, "write", || {
-            if rich {
-                let links = console.links(&tree.root);
-                let look = console.look(links.as_deref());
-                report::terminal(&mut stream, &tree, &checked, &outcome, &look, start.elapsed())
+        let recorded = || {
+            if let Some(took) = recording.map(|r| r.join().expect("recording does not panic"))
+                && context.timings
+            {
+                eprintln!("save last run: {:.1} ms, beside the rendering", took.as_secs_f64() * 1e3);
+            }
+        };
+        let outcome = timed(context, "select", || {
+            if options.delta {
+                report::select(&tree, checked, options)
             } else {
-                report::render_to(&mut stream, &tree, &checked, &outcome, options.format)
+                report::choose(&tree, checked, options, None)
             }
         });
-        if written.is_err() {
-            let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
-            return Err(Error::Io(PathBuf::from("<output>"), error));
+        let outcome = match outcome {
+            Ok(outcome) => outcome,
+            Err(error) => {
+                recorded();
+                return Err(error);
+            }
+        };
+        drop(spinner);
+        if let Some(key) = key {
+            // Written as it is formatted, and kept for the next run unless it is too large to
+            // keep, so a large report is neither held in full nor copied.
+            let mut stream = report::Stream { inner: out, error: None };
+            let limit = reuse::limit(store_config(context).budget);
+            let mut keeping = report::Keeping { out: &mut stream, kept: Some(String::new()), limit };
+            let written = timed(context, "render", || {
+                report::render_to(&mut keeping, &tree, checked, &outcome, options.format)
+            });
+            let kept = keeping.kept;
+            if written.is_err() {
+                recorded();
+                let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
+                return Err(Error::Io(PathBuf::from("<output>"), error));
+            }
+            // The human format says how many files came from the cache; a report that says
+            // fewer than all would not be what the next run says.
+            let complete = !human || checked.report.cached == checked.report.checked;
+            let packed = kept
+                .filter(|_| complete)
+                .and_then(|kept| timed(context, "pack report", || reuse::pack(kept.as_bytes(), limit)));
+            recorded();
+            if let Some(packed) = packed {
+                let failed =
+                    (!outcome.summary.passed()).then(|| outcome.summary.gate.clone().unwrap_or_default());
+                timed(context, "save report", || reuse::save_packed(&state, key, &packed, failed.as_deref()));
+            }
+        } else {
+            let mut stream = report::Stream { inner: out, error: None };
+            let written = timed(context, "write", || {
+                if rich {
+                    let links = console.links(&tree.root);
+                    let look = console.look(links.as_deref());
+                    report::terminal(&mut stream, &tree, checked, &outcome, &look, start.elapsed())
+                } else {
+                    report::render_to(&mut stream, &tree, checked, &outcome, options.format)
+                }
+            });
+            recorded();
+            if written.is_err() {
+                let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
+                return Err(Error::Io(PathBuf::from("<output>"), error));
+            }
         }
-    }
+        Ok(outcome)
+    })?;
     if let Some(push) = push {
         // What the push says goes to standard error, so the report stays parseable. The rule
         // tier of --tier is the check's; the push sends the findings of the configured tier.
@@ -943,7 +987,7 @@ pub(crate) fn run(
             let whole = Target { root: target.root.clone(), scope: Vec::new() };
             crate::remote::push(&whole, push, context, &mut log)?;
         } else {
-            crate::remote::push_checked(&tree, &checked, push, &mut log)?;
+            crate::remote::push_checked(&tree, checked, push, &mut log)?;
         }
     }
     if outcome.summary.passed() { Ok(()) } else { Err(Error::Gate(outcome.summary.gate.unwrap_or_default())) }

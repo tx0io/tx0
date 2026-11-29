@@ -18,13 +18,13 @@
 //! that moved to another file keeps its status, as it keeps its id.
 
 use std::fs;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write as _};
 use std::path::{Path, PathBuf};
 
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 
 use tx0_diagnostics::{Finding, Gone, Severity};
-use tx0_fingerprint::Fingerprint;
+use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_json::Writer;
 
 use crate::check::Checked;
@@ -65,13 +65,17 @@ pub(crate) struct Made {
 /// identity in another file. Returns whether each finding was matched, and whether each
 /// entry was.
 pub(crate) fn matched(entries: &[Entry], findings: &[Finding], scope: &[String]) -> (Vec<bool>, Vec<bool>) {
-    let mut by_identity: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    // Keyed by the fingerprint itself: the record's hex is parsed once per entry rather than
+    // every finding's identity written out as hex. `from_hex` accepts exactly what `to_hex`
+    // writes, so the same entries match.
+    let mut by_identity: HashMap<Fingerprint, Vec<usize>> = HashMap::with_capacity(entries.len());
     for (i, entry) in entries.iter().enumerate() {
-        if within(scope, &entry.gone.path) {
-            by_identity.entry(entry.identity.as_str()).or_default().push(i);
+        if within(scope, &entry.gone.path)
+            && let Some(identity) = Fingerprint::from_hex(&entry.identity)
+        {
+            by_identity.entry(identity).or_default().push(i);
         }
     }
-    let identities: Vec<String> = findings.iter().map(|f| f.identity.to_hex()).collect();
     let mut found = vec![false; findings.len()];
     let mut used = vec![false; entries.len()];
     for same_path in [true, false] {
@@ -79,7 +83,7 @@ pub(crate) fn matched(entries: &[Entry], findings: &[Finding], scope: &[String])
             if found[i] {
                 continue;
             }
-            let Some(candidates) = by_identity.get(identities[i].as_str()) else { continue };
+            let Some(candidates) = by_identity.get(&finding.identity) else { continue };
             let free = candidates
                 .iter()
                 .copied()
@@ -248,13 +252,16 @@ fn body(entries: &[Entry]) -> String {
     body
 }
 
-/// Writes the record file with `body`, unless it already holds it.
+/// Writes the record file with `entries`, unless it already holds them. The entries of a
+/// large tree run to hundreds of megabytes: they are hashed and written where they are,
+/// without being copied behind the header first.
 fn write_record(path: &Path, made: &Made, entries: &str) {
-    let mut body = write_made(made);
-    body.push('\n');
-    body.push_str(entries);
-    let body = body.as_str();
-    let header = format!("{HEADER}{}", Fingerprint::of_bytes("tx0 last record v1", body.as_bytes()).to_hex());
+    let made = write_made(made);
+    let mut hasher = StableHasher::new("tx0 last record v1");
+    hasher.write_raw(made.as_bytes());
+    hasher.write_raw(b"\n");
+    hasher.write_raw(entries.as_bytes());
+    let header = format!("{HEADER}{}", hasher.finish().to_hex());
     let current = fs::File::open(path).ok().and_then(|file| {
         let mut line = String::new();
         BufReader::new(file).read_line(&mut line).ok()?;
@@ -265,7 +272,10 @@ fn write_record(path: &Path, made: &Made, entries: &str) {
     }
     // Through a file of its own: checks that run at once must not rename each other's. A
     // record that cannot be written costs only the comparison of the next check.
-    let _ = crate::atomic::replace(path, format!("{header}\n{body}").as_bytes(), false);
+    let _ = crate::atomic::replace_with(path, false, |file| {
+        file.write_all(format!("{header}\n{made}\n").as_bytes())?;
+        file.write_all(entries.as_bytes())
+    });
 }
 
 /// The entries of a check of the whole tree, written straight from its findings.
