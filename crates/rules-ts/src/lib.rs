@@ -224,10 +224,12 @@ fn markup(text: &str) -> bool {
 /// whether it is all on one line longer than any written by hand, as minified code is, or
 /// has any line of more than 10,000 characters, as bundles with a license banner do; or
 /// whether it starts as Babel and the TypeScript compiler start the `CommonJS` modules they
-/// write, by marking `exports` with `__esModule`. A mention further down does not hide a
-/// file.
+/// write, by marking `exports` with `__esModule`; or whether it is a baseline of the test
+/// harness of the TypeScript compiler, which starts with `//// [tests/cases/x.ts] ////` and
+/// holds the input of a test followed by what the compiler emitted for it. A mention further
+/// down does not hide a file.
 fn generated(text: &str) -> bool {
-    if tx0_rule::vendored::text(text) {
+    if tx0_rule::vendored::text(text) || compiler_baseline(text) {
         return true;
     }
     let code = text.trim();
@@ -274,6 +276,17 @@ fn generated(text: &str) -> bool {
         }
     }
     false
+}
+
+/// Whether the first line is the header of a baseline that the test harness of the
+/// TypeScript compiler writes: `//// [` and the path of the test, then `] ////`. Such a file
+/// is accepted output of the compiler, rewritten whenever the compiler changes.
+fn compiler_baseline(text: &str) -> bool {
+    let first = text.trim_start_matches('\u{feff}').lines().next().unwrap_or("").trim_end();
+    first
+        .strip_prefix("//// [")
+        .and_then(|rest| rest.strip_suffix("] ////"))
+        .is_some_and(|path| !path.is_empty())
 }
 
 #[cfg(test)]
@@ -338,6 +351,8 @@ mod tests {
             &format!("/*! license */\n!function(){{var a=[{}]}}();\n", "1,".repeat(6000)),
             "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\nexports.a = 1;\n",
             "\"use strict\";\nvar _x = require(\"x\");\nexports.__esModule = true;\n",
+            "//// [tests/cases/compiler/2dArrays.ts] ////\n\n//// [2dArrays.ts]\nclass Cell {\n}\n\n//// [2dArrays.js]\n\"use strict\";\nvar a;\n",
+            "//// [tests/cases/conformance/jsx/a.tsx] ////\r\n\r\n//// [a.js]\nvar x;\n",
         ];
         for text in marked {
             assert!(generated(text), "{text}");
@@ -351,6 +366,9 @@ mod tests {
                 "// x\n".repeat(300)
             ),
             &format!("var a = [\n{}\n];\n", "1,\n".repeat(1500)),
+            "//// [] ////\nvar a;\n",
+            "// [tests/cases/a.ts]\nvar a;\n",
+            "var a;\n//// [tests/cases/a.ts] ////\n",
         ];
         for text in unmarked {
             assert!(!generated(text), "{text}");
