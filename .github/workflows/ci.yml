@@ -191,6 +191,7 @@ jobs:
           exe=; if [ "${RUNNER_OS}" = Windows ]; then exe=.exe; fi
           bash packaging/archive.sh "${TARGET}" "${version}" "target/${TARGET}/dist/tx0${exe}" dist
           python packaging/npm.py main "${version}" out/npm-main
+          mkdir -p npm-main
           npm pack ./out/npm-main --pack-destination npm-main
       - name: Install, use, update and uninstall
         shell: bash
