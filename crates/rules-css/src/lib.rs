@@ -55,6 +55,7 @@ pub fn pack_with(dialect: Dialect, rules: impl Into<tx0_rule::Rules>) -> Languag
         extensions,
         parse,
         symbol,
+        symbol_path: Some(SYMBOL),
         comment_body,
         skips,
         tests,
@@ -69,22 +70,23 @@ pub fn pack_with(dialect: Dialect, rules: impl Into<tx0_rule::Rules>) -> Languag
 /// rule a declaration is in, as `@media (min-width: 40em) > .card`. Whitespace is
 /// collapsed, so reformatting keeps the symbol.
 pub(crate) fn symbol(node: SyntaxNode<'_>) -> String {
-    let mut names: Vec<String> = std::iter::once(node)
-        .chain(node.ancestors())
-        .filter_map(|n| {
-            if n.kind() == RULE {
-                n.child(SELECTOR_LIST).map(|s| collapse(s.text()))
-            } else if n.kind() == AT_RULE {
-                let keyword = n.child_token(AT_KEYWORD).map(|k| collapse(k.text())).unwrap_or_default();
-                let prelude = n.child(PRELUDE).map(|p| collapse(p.text())).unwrap_or_default();
-                Some(format!("{keyword} {prelude}").trim().to_owned())
-            } else {
-                None
-            }
-        })
-        .collect();
-    names.reverse();
-    names.join(" > ")
+    SYMBOL.of(node)
+}
+
+/// The symbol of [`symbol`] as a path, for findings to share its walks.
+const SYMBOL: tx0_rule::SymbolPath = tx0_rule::SymbolPath { name: rule_name, separator: " > " };
+
+/// The selectors of a rule, or the keyword and prelude of an at-rule.
+fn rule_name(n: SyntaxNode<'_>) -> Option<String> {
+    if n.kind() == RULE {
+        n.child(SELECTOR_LIST).map(|s| collapse(s.text()))
+    } else if n.kind() == AT_RULE {
+        let keyword = n.child_token(AT_KEYWORD).map(|k| collapse(k.text())).unwrap_or_default();
+        let prelude = n.child(PRELUDE).map(|p| collapse(p.text())).unwrap_or_default();
+        Some(format!("{keyword} {prelude}").trim().to_owned())
+    } else {
+        None
+    }
 }
 
 fn collapse(text: &[u8]) -> String {

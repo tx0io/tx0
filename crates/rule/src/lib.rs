@@ -17,12 +17,14 @@ use std::sync::OnceLock;
 pub mod backtracking;
 mod dispatch;
 mod names;
+mod symbols;
 pub mod testing;
 mod text_filter;
 pub mod vendored;
 
 pub use dispatch::{Plan, Triggers};
 pub use names::NameIndex;
+pub use symbols::SymbolPath;
 pub use text_filter::TextFilter;
 
 use tx0_config::{Effective, Level, ParamValue, RuleInfo};
@@ -108,6 +110,9 @@ pub struct LanguagePack {
     /// The path of the symbol that encloses a node, such as `Server.ServeHTTP`. It is part of
     /// a finding's identity, so it should not change when unrelated code changes.
     pub symbol: fn(SyntaxNode<'_>) -> String,
+    /// The same symbol as a path of names, when `symbol` is [`SymbolPath::of`] of it: the
+    /// findings of a file then share the walks up the tree to their symbols.
+    pub symbol_path: Option<SymbolPath>,
     /// The text of a comment without its markers.
     pub comment_body: fn(&str) -> &str,
     /// Paths the language's own tools leave alone, such as Go's `testdata` directories.
@@ -408,7 +413,12 @@ impl<'a> Context<'a> {
     /// The symbol around a node, as the pack names it for findings.
     #[must_use]
     pub fn symbol(&self, node: SyntaxNode<'_>) -> String {
-        (self.pack.symbol)(node)
+        match &self.pack.symbol_path {
+            Some(path) if std::ptr::eq(node.tree(), self.tree) => {
+                self.shared(|_| symbols::Symbols::default()).of(path, node)
+            }
+            _ => (self.pack.symbol)(node),
+        }
     }
 
     /// The source text of a node.
@@ -544,7 +554,7 @@ impl<'a> Context<'a> {
     /// Starts a finding at a node. It is added when [`Report::emit`] is called.
     pub fn report(&mut self, node: SyntaxNode<'_>, message: impl Into<String>) -> Report<'_, 'a> {
         let range = node.text_range();
-        let symbol = (self.pack.symbol)(node);
+        let symbol = self.symbol(node);
         self.report_span(Span::new(range.start, range.end), symbol, message)
     }
 

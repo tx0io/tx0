@@ -47,6 +47,7 @@ pub fn pack() -> LanguagePack {
         extensions: &["py", "pyi"],
         parse: tx0_python::parse,
         symbol,
+        symbol_path: Some(SYMBOL),
         comment_body,
         skips,
         tests,
@@ -66,14 +67,18 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
 /// The names of the classes and functions around a node, outermost first, joined with
 /// dots: `Class.method`, `function.helper`, and an empty path at the top level.
 pub(crate) fn symbol(node: SyntaxNode<'_>) -> String {
-    let mut names: Vec<String> = std::iter::once(node)
-        .chain(node.ancestors())
-        .filter(|n| n.kind() == FUNCTION_DEF || n.kind() == CLASS_DEF)
-        .filter_map(|n| n.child_token(IDENT))
-        .map(|t| String::from_utf8_lossy(t.text()).into_owned())
-        .collect();
-    names.reverse();
-    names.join(".")
+    SYMBOL.of(node)
+}
+
+/// The symbol of [`symbol`] as a path, for findings to share its walks.
+const SYMBOL: tx0_rule::SymbolPath = tx0_rule::SymbolPath { name: defined_name, separator: "." };
+
+/// The name of a function or class definition.
+fn defined_name(node: SyntaxNode<'_>) -> Option<String> {
+    if node.kind() != FUNCTION_DEF && node.kind() != CLASS_DEF {
+        return None;
+    }
+    node.child_token(IDENT).map(|t| String::from_utf8_lossy(t.text()).into_owned())
 }
 
 fn comment_body(comment: &str) -> &str {

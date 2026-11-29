@@ -43,6 +43,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         extensions: &["java"],
         parse: tx0_java::parse,
         symbol,
+        symbol_path: Some(SYMBOL),
         comment_body,
         skips,
         tests,
@@ -64,11 +65,11 @@ fn tests(path: &str) -> bool {
 /// the body of an enum constant. Anonymous classes, lambdas and initializer blocks add
 /// nothing, so code in them is named after the member they are written in.
 pub(crate) fn symbol(node: SyntaxNode<'_>) -> String {
-    let mut names: Vec<String> =
-        std::iter::once(node).chain(node.ancestors()).filter_map(declared_name).collect();
-    names.reverse();
-    names.join(".")
+    SYMBOL.of(node)
 }
+
+/// The symbol of [`symbol`] as a path, for findings to share its walks.
+const SYMBOL: tx0_rule::SymbolPath = tx0_rule::SymbolPath { name: declared_name, separator: "." };
 
 fn declared_name(node: SyntaxNode<'_>) -> Option<String> {
     let kind = node.kind();

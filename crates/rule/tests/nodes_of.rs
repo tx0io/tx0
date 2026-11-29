@@ -39,6 +39,7 @@ fn pack() -> LanguagePack {
         extensions: &["go"],
         parse: tx0_go::parse,
         symbol: |_| String::new(),
+        symbol_path: None,
         comment_body: |c| c,
         skips: |_| false,
         tests: |_| false,

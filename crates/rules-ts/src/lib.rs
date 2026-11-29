@@ -49,6 +49,7 @@ pub fn pack(dialect: Dialect) -> LanguagePack {
         extensions,
         parse,
         symbol,
+        symbol_path: Some(SYMBOL),
         comment_body,
         skips,
         tests,
@@ -94,11 +95,11 @@ pub fn pack_with(dialect: Dialect, rules: impl Into<tx0_rule::Rules>) -> Languag
 /// property, and so do class members, object literal methods and constants declared at the
 /// top level of a file or namespace.
 pub(crate) fn symbol(node: SyntaxNode<'_>) -> String {
-    let mut names: Vec<String> =
-        std::iter::once(node).chain(node.ancestors()).filter_map(declared_name).collect();
-    names.reverse();
-    names.join(".")
+    SYMBOL.of(node)
 }
+
+/// The symbol of [`symbol`] as a path, for findings to share its walks.
+const SYMBOL: tx0_rule::SymbolPath = tx0_rule::SymbolPath { name: declared_name, separator: "." };
 
 /// The name a node contributes to a symbol path, if any.
 fn declared_name(node: SyntaxNode<'_>) -> Option<String> {

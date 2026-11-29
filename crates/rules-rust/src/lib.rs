@@ -35,6 +35,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         extensions: &["rs"],
         parse: tx0_rust::parse,
         symbol,
+        symbol_path: Some(SYMBOL),
         comment_body,
         skips,
         tests,
@@ -50,11 +51,11 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
 /// type it implements, and a trait implementation after the trait and the type, as
 /// `Display for Error`. Closures and blocks add nothing.
 pub(crate) fn symbol(node: SyntaxNode<'_>) -> String {
-    let mut names: Vec<String> =
-        std::iter::once(node).chain(node.ancestors()).filter_map(item_name).collect();
-    names.reverse();
-    names.join("::")
+    SYMBOL.of(node)
 }
+
+/// The symbol of [`symbol`] as a path, for findings to share its walks.
+const SYMBOL: tx0_rule::SymbolPath = tx0_rule::SymbolPath { name: item_name, separator: "::" };
 
 fn item_name(node: SyntaxNode<'_>) -> Option<String> {
     let kind = node.kind();

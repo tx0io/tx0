@@ -33,6 +33,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         extensions: &["yml", "yaml"],
         parse: tx0_yaml::parse,
         symbol,
+        symbol_path: Some(SYMBOL),
         comment_body: |c| c.strip_prefix('#').unwrap_or(c),
         skips,
         tests: tx0_rule::in_test_directory,
@@ -46,14 +47,18 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
 /// The keys of the mapping entries around a node, outermost first, joined with dots:
 /// `spec.template.spec.containers`.
 fn symbol(node: SyntaxNode<'_>) -> String {
-    let mut keys: Vec<String> = std::iter::once(node)
-        .chain(node.ancestors())
-        .filter(|n| n.kind() == MAPPING_ENTRY)
-        .filter_map(|entry| entry.child(KEY))
-        .map(|key| String::from_utf8_lossy(key.text()).trim().to_owned())
-        .collect();
-    keys.reverse();
-    keys.join(".")
+    SYMBOL.of(node)
+}
+
+/// The symbol of [`symbol`] as a path, for findings to share its walks.
+const SYMBOL: tx0_rule::SymbolPath = tx0_rule::SymbolPath { name: entry_key, separator: "." };
+
+/// The key of a mapping entry.
+fn entry_key(node: SyntaxNode<'_>) -> Option<String> {
+    if node.kind() != MAPPING_ENTRY {
+        return None;
+    }
+    node.child(KEY).map(|key| String::from_utf8_lossy(key.text()).trim().to_owned())
 }
 
 /// Directories of installed packages, and lock files, which are YAML written by tools.

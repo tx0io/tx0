@@ -32,6 +32,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         ],
         parse: tx0_xml::parse,
         symbol,
+        symbol_path: Some(SYMBOL),
         comment_body,
         skips,
         tests,
@@ -45,13 +46,14 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
 /// The names of the elements around a node, from the root, joined with `/`, with the
 /// `id` or `name` attribute of each where it has one, as `beans/bean[dataSource]`.
 pub(crate) fn symbol(node: SyntaxNode<'_>) -> String {
-    let mut names: Vec<String> = std::iter::once(node)
-        .chain(node.ancestors())
-        .filter(|n| n.kind() == ELEMENT)
-        .map(doc::label)
-        .collect();
-    names.reverse();
-    names.join("/")
+    SYMBOL.of(node)
+}
+
+/// The symbol of [`symbol`] as a path, for findings to share its walks.
+const SYMBOL: tx0_rule::SymbolPath = tx0_rule::SymbolPath { name: element_label, separator: "/" };
+
+fn element_label(node: SyntaxNode<'_>) -> Option<String> {
+    (node.kind() == ELEMENT).then(|| doc::label(node))
 }
 
 fn comment_body(comment: &str) -> &str {

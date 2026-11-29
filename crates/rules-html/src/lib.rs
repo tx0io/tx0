@@ -33,6 +33,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         extensions: &["html", "htm"],
         parse: tx0_html::parse,
         symbol,
+        symbol_path: None,
         comment_body,
         skips,
         tests,

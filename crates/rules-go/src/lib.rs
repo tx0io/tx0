@@ -40,6 +40,7 @@ pub fn pack() -> LanguagePack {
         extensions: &["go"],
         parse: tx0_go::parse,
         symbol,
+        symbol_path: None,
         comment_body,
         skips,
         tests,

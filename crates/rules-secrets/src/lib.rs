@@ -61,6 +61,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         extensions: &[],
         parse: text::parse,
         symbol: |_| String::new(),
+        symbol_path: None,
         comment_body: text::comment_body,
         skips,
         tests,

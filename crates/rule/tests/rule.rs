@@ -107,6 +107,7 @@ fn pack(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
                 .map(|t| String::from_utf8_lossy(t.text()).into_owned())
                 .unwrap_or_default()
         },
+        symbol_path: None,
         comment_body: |c| c.strip_prefix("//").unwrap_or(c),
         skips: |path| path.starts_with("testdata/"),
         tests: |_| false,

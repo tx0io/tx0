@@ -43,6 +43,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         extensions: &["cpp", "cc", "cxx", "c++", "hpp", "hh", "hxx", "h++", "h"],
         parse: tx0_cpp::parse,
         symbol,
+        symbol_path: Some(SYMBOL),
         comment_body,
         skips,
         tests,
@@ -58,11 +59,11 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
 /// `app::Server::run`. A function defined outside its class, as `void Server::run()`,
 /// is named by its qualified name. Anonymous namespaces and classes add nothing.
 fn symbol(node: SyntaxNode<'_>) -> String {
-    let mut names: Vec<String> =
-        std::iter::once(node).chain(node.ancestors()).filter_map(declared_name).collect();
-    names.reverse();
-    names.join("::")
+    SYMBOL.of(node)
 }
+
+/// The symbol of [`symbol`] as a path, for findings to share its walks.
+const SYMBOL: tx0_rule::SymbolPath = tx0_rule::SymbolPath { name: declared_name, separator: "::" };
 
 fn declared_name(node: SyntaxNode<'_>) -> Option<String> {
     let name = match node.kind() {
