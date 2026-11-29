@@ -54,6 +54,8 @@ jobs:
         id: version
         env:
           DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
+          # The repository variable TX0_SKIP_REGISTRIES=true publishes the GitHub release only.
+          SKIP_REGISTRIES: ${{ vars.TX0_SKIP_REGISTRIES }}
         run: |
           version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
           tag="v${version}"
@@ -70,6 +72,7 @@ jobs:
           publish=false
           if [ "${GITHUB_REF_TYPE}" = tag ] && [ "${DRY_RUN}" != true ]; then publish=true; fi
           registries=${publish}
+          if [ "${SKIP_REGISTRIES}" = true ]; then registries=false; fi
           draft=false
           case ${version} in *-rc.ci*) registries=false; draft=true ;; esac
           case ${version} in *-*) prerelease=true ;; *) prerelease=false ;; esac

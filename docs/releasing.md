@@ -65,6 +65,8 @@ becomes `0.2.0a1` on PyPI and is published under the npm dist-tag `alpha`.
    linux/arm64 (`latest` only for releases that are not pre-releases). The image is built
    for amd64 and run on a project before it is pushed. Each skips what is published
    already, so a failed job can be rerun.
+   With the repository variable `TX0_SKIP_REGISTRIES` set to `true`, a release is
+   published on GitHub and tx0.io only, and release-verify checks only those channels.
 
 The install scripts download from tx0.io/download, not from the GitHub release: the site
 serves `packaging/install/install.sh` and `install.ps1` as `/install.sh` and

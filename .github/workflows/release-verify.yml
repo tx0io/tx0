@@ -78,7 +78,15 @@ jobs:
         env:
           VERSION: ${{ needs.version.outputs.version }}
           GH_TOKEN: ${{ github.token }}
+          # Set with TX0_SKIP_REGISTRIES=true when the release is not on npm, PyPI and ghcr.io.
+          SKIP_REGISTRIES: ${{ vars.TX0_SKIP_REGISTRIES }}
         run: |
           extra=()
-          if [ "${RUNNER_OS}" = Linux ]; then extra=(--docker --cargo); fi
+          if [ "${SKIP_REGISTRIES}" = true ]; then
+            only=script,archive
+            if [ "${RUNNER_OS}" = Linux ]; then only=${only},cargo; extra=(--cargo); fi
+            extra+=(--only "${only}")
+          elif [ "${RUNNER_OS}" = Linux ]; then
+            extra=(--docker --cargo)
+          fi
           python packaging/e2e/verify.py --version "${VERSION}" "${extra[@]}"
