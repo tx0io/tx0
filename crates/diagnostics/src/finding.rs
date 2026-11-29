@@ -122,15 +122,36 @@ pub struct Finding {
 /// `server.Handler.ServeHTTP`), the flagged source text with runs of whitespace collapsed,
 /// and the number of earlier findings with the same three values, which separates repeated
 /// occurrences. Line numbers and formatting are deliberately not part of it.
+///
+/// A flagged text longer than 4 KiB counts by its first and last 2 KiB, with runs of
+/// whitespace collapsed in each, and by its length in bytes. The cost of an identity is then
+/// bounded, so a rule that reports every level of a long chain takes time linear in the
+/// chain. Reformatting the inside of such a text changes its identity.
 #[must_use]
 pub fn identity(rule: &str, symbol: &str, snippet: &str, occurrence: u32) -> Fingerprint {
     IdentityParts::new(rule, symbol, snippet).identity(occurrence)
 }
 
+/// Flagged texts up to this many bytes count whole for an identity. At the default tier no
+/// finding on the trees tx0 is validated on flags a longer text; the longest is 3.3 KB.
+const IDENTITY_WHOLE: usize = 4 << 10;
+
+/// The bytes at each end of a longer flagged text that count for an identity.
+const IDENTITY_WINDOW: usize = 2 << 10;
+
 /// The hasher of identities before anything is written to it. Deriving it from the domain
 /// costs as much as hashing a short finding, so it is done once.
 static IDENTITY_HASHER: LazyLock<StableHasher> =
     LazyLock::new(|| StableHasher::new("tx0 finding identity v1"));
+
+/// Writes the words of `text` as a list, which is its length followed by its items, without
+/// collecting them first.
+fn write_words(hasher: &mut StableHasher, text: &str) {
+    hasher.write(&text.split_whitespace().count());
+    for word in text.split_whitespace() {
+        hasher.write(word);
+    }
+}
 
 /// The rule, symbol and snippet of an [`identity`], hashed once, for callers that count the
 /// occurrences of the same three values themselves.
@@ -143,11 +164,22 @@ impl IdentityParts {
         let mut hasher = IDENTITY_HASHER.clone();
         hasher.write(rule);
         hasher.write(symbol);
-        // The words are written as a list, which is its length followed by its items,
-        // without collecting them first.
-        hasher.write(&snippet.split_whitespace().count());
-        for word in snippet.split_whitespace() {
-            hasher.write(word);
+        if snippet.len() <= IDENTITY_WHOLE {
+            write_words(&mut hasher, snippet);
+        } else {
+            // No count of words is `usize::MAX`, so the two forms cannot give the same input.
+            hasher.write(&usize::MAX);
+            hasher.write(&snippet.len());
+            let mut head = IDENTITY_WINDOW;
+            while !snippet.is_char_boundary(head) {
+                head -= 1;
+            }
+            let mut tail = snippet.len() - IDENTITY_WINDOW;
+            while !snippet.is_char_boundary(tail) {
+                tail += 1;
+            }
+            write_words(&mut hasher, &snippet[..head]);
+            write_words(&mut hasher, &snippet[tail..]);
         }
         Self(hasher)
     }

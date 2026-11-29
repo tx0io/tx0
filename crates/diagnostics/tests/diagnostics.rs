@@ -65,6 +65,23 @@ fn identity_ignores_whitespace_and_position() {
 }
 
 #[test]
+fn a_long_text_counts_by_its_ends_and_its_length() {
+    let long = |middle: &str| format!("{}{middle}{}", "a ".repeat(2048), " b".repeat(2048));
+    let a = identity("r", "pkg.F", &long("x"), 0);
+    // The middle is not read, its length is.
+    assert_eq!(a, identity("r", "pkg.F", &long("y"), 0));
+    assert_ne!(a, identity("r", "pkg.F", &long("xy"), 0));
+    assert_ne!(a, identity("r", "pkg.F", &format!("c{}", &long("x")[1..]), 0));
+    // At 4 KiB the whole text still counts, whitespace collapsed.
+    let whole = "w ".repeat(2048);
+    assert_ne!(identity("r", "", &whole, 0), identity("r", "", &whole.replace("w w", "w v"), 0));
+    assert_eq!(identity("r", "", &whole, 0), identity("r", "", &whole.replace(' ', "\t"), 0));
+    // The windows end between characters, never inside one.
+    let wide = format!("a{}", "ß".repeat(4096));
+    assert_ne!(identity("r", "", &wide, 0), identity("r", "", &format!("{wide}ß"), 0));
+}
+
+#[test]
 fn line_index_matches_a_naive_count() {
     let alphabet = ['a', '\n', 'ß', '😀', '\r', '\t', 'z'];
     for_each_seed(2_000, |seed| {
