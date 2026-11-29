@@ -105,6 +105,11 @@ fn indented(depth: usize, line: &str, last: &str) -> String {
     out
 }
 
+/// A regular expression of groups within each other, as deep as no person writes one.
+fn deep_regex() -> String {
+    format!("{}a{}", "(".repeat(5_000), ")".repeat(5_000))
+}
+
 fn with_garbage(sample: &str, specific: Vec<(&'static str, String)>) -> Vec<(&'static str, String)> {
     let mut texts = garbage(sample);
     texts.push(("sample", sample.to_owned()));
@@ -133,6 +138,7 @@ fn go_rules_survive_pathological_input() {
         // Function literals within each other, as deep as the parser goes.
         ("nested function literals", format!("package p\n\nfunc f() {{\n\tgo {}{}\n}}\n", "func() {\n".repeat(400), "}()\n".repeat(400))),
         ("open function literals", format!("package p\n\nfunc f() {{\n\tgo {}\n}}\n", "func() {\n".repeat(1_500))),
+        ("deep regular expression", format!("package p\n\nimport \"regexp\"\n\nvar r = regexp.MustCompile(`{}`)\n", deep_regex())),
         ("labels without statements", "package p\n\nfunc f() {\na:\nb:\nc:\n}\n".to_owned()),
         ("recursive types", "package p\n\ntype T T\ntype U []U\ntype V struct{ V }\n\nfunc f(t T) T { return f(t) }\n".to_owned()),
         // Each constant adds up the next one many times: following them all would take
@@ -184,6 +190,7 @@ fn kotlin_rules_survive_pathological_input() {
             "property copies a constructor parameter of the same name",
             "abstract class SetOperation(operationName: String, val raw: List<Any>) {\n    init {\n        require(raw.isNotEmpty()) { \"$operationName is empty\" }\n    }\n    open val operationName = operationName\n    fun sql() = raw.joinToString(\" $operationName \")\n}\n\nclass Union(raw: List<Any>) : SetOperation(\"UNION\", raw) {\n    override val operationName = \"UNION ALL\"\n    fun fail(): Nothing = throw IllegalStateException(\"$operationName is unsupported\")\n}\n".to_owned(),
         ),
+        ("deep regular expression", format!("val r = Regex(\"{}\")\nval s = \"{}\".toRegex()\n", deep_regex(), deep_regex())),
         ("recursive type alias", "typealias T = List<T>\nfun f(t: T): T = t\n".to_owned()),
     ];
     survives(&tx0_kotlin_rules::pack(), "a.kt", &with_garbage(sample, specific));
@@ -223,6 +230,7 @@ fn java_rules_survive_pathological_input() {
     let sample = "package p;\n\nimport java.io.*;\n\npublic class A {\n    private final String name;\n\n    A(String name) { this.name = name; }\n\n    void run(String cmd) throws IOException {\n        Runtime.getRuntime().exec(cmd);\n        try (InputStream in = new FileInputStream(name)) {\n            in.read();\n        }\n    }\n}\n";
     let specific = vec![
         ("field initialized with itself", "class A {\n    int x = this.x;\n    static int y = A.y;\n    int f() { int x = x; return x; }\n}\n".to_owned()),
+        ("deep regular expression", format!("class A {{\n    java.util.regex.Pattern p = java.util.regex.Pattern.compile(\"{}\");\n    boolean m(String s) {{ return s.matches(\"{}\"); }}\n}}\n", deep_regex(), deep_regex())),
         ("labeled loops", "class A {\n    void f() {\n        a: b: c: for (;;) { break a; }\n    }\n}\n".to_owned()),
         ("nested lambdas", format!("class A {{\n    Object f() {{ return {}null; }}\n}}\n", "(Supplier<Object>) () -> ".repeat(400))),
         ("nested anonymous classes", format!("class A {{\n    Object o = {}{};\n}}\n", "new Object() { Object o = ".repeat(300), "null; }".repeat(300))),
@@ -239,6 +247,10 @@ fn python_rules_survive_pathological_input() {
         ("nested lambdas", format!("f = {}1\n", "lambda: ".repeat(400))),
         ("nested functions", indented(300, "def f():", "pass")),
         ("nested classes", indented(300, "class A:", "pass")),
+        (
+            "deep regular expression",
+            format!("import re\nr = re.compile(r\"{}\")\nre.match(\"{}\", s)\n", deep_regex(), deep_regex()),
+        ),
         ("mixed indentation", "def f():\n\tif x:\n        return 1\n\t  return 2\n".to_owned()),
         (
             "name bound to itself",
@@ -272,6 +284,11 @@ fn javascript_and_typescript_rules_survive_pathological_input() {
             "nested classes",
             format!("const c = {}1{};\n", "class { m() { return ".repeat(300), "; } }".repeat(300)),
         ),
+        (
+            "deep regular expression",
+            format!("const r = /{}/;\nconst s = new RegExp(\"{}\");\n", deep_regex(), deep_regex()),
+        ),
+        ("repeated quantifiers", format!("const r = /a{}/;\n", "+".repeat(50_000))),
         ("labeled blocks", "a: { b: { c: { break a; } } }\n".to_owned()),
     ];
     for (pack, path) in tx0_ts_rules::packs().iter().zip(["a.js", "a.ts"]) {
@@ -286,6 +303,7 @@ fn csharp_rules_survive_pathological_input() {
         ("goto into a loop body", "class A {\n    int F(int n) {\n        int s = 0;\n        goto inner;\n        foreach (var x in new[] { 1 }) {\n        inner:\n            s += 1;\n        }\n        return s;\n    }\n}\n".to_owned()),
         ("nested lambdas", format!("class A {{\n    object F() => {}null;\n}}\n", "(Func<object>)(() => ".repeat(300) )),
         ("nested classes", format!("{}int x;{}\n", "class A { ".repeat(600), " }".repeat(600))),
+        ("deep regular expression", format!("class A {{\n    System.Text.RegularExpressions.Regex r = new System.Text.RegularExpressions.Regex(\"{}\");\n}}\n", deep_regex())),
         ("goto case loops", "class A {\n    void F(int x) {\n        switch (x) {\n        case 1: goto case 2;\n        case 2: goto case 1;\n        default: goto default;\n        }\n    }\n}\n".to_owned()),
     ];
     survives(&tx0_csharp_rules::pack(), "A.cs", &with_garbage(sample, specific));
@@ -298,6 +316,7 @@ fn php_rules_survive_pathological_input() {
         ("goto", "<?php\nfunction f($n) {\n    $s = 0;\n    goto a;\n    foreach ([1] as $x) {\n        $s += $x;\n    }\n    a:\n    return $s;\n}\n".to_owned()),
         ("nested closures", format!("<?php\n$f = {}1{};\n", "function () { return ".repeat(400), "; }".repeat(400))),
         ("nested arrow functions", format!("<?php\n$f = {}1;\n", "fn() => ".repeat(400))),
+        ("deep regular expression", format!("<?php\npreg_match(\"/{}/\", $s);\n", deep_regex())),
         ("heredoc without end", "<?php\n$x = <<<EOT\nabc\n".to_owned()),
         ("variable variables", "<?php\n$a = 'a';\n$$a = $$$a;\n${${${$a}}} = 1;\n".to_owned()),
         ("only HTML", "<html><body><?php ?></body></html>".to_owned()),
@@ -314,6 +333,10 @@ fn rust_rules_survive_pathological_input() {
             "macro_rules! m { ($($t:tt)*) => { m!($($t)*) }; }\nfn f() { m!(a b c); }\n".to_owned(),
         ),
         ("nested closures", format!("fn f() {{ let c = {}1; }}\n", "|| ".repeat(400))),
+        (
+            "deep regular expression",
+            format!("fn f() {{ let r = regex::Regex::new(r\"{}\"); }}\n", deep_regex()),
+        ),
         ("raw strings", "fn f() { let s = r####\"a\"###\"####; }\n".to_owned()),
         ("labeled blocks", "fn f() { 'a: { 'b: loop { break 'a; } } }\n".to_owned()),
     ];
