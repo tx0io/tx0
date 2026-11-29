@@ -51,6 +51,11 @@ impl Rule for IntegerDivision {
             if op.operator != "=" || op.left.kind() != NAME_REF {
                 continue;
             }
+            // Only a division can be reported; looking up the declaration of the target
+            // walks its function, so it comes last.
+            if operation(unparen(op.right)).is_none_or(|d| d.operator != "/") {
+                continue;
+            }
             if declared_type(op.left).is_some_and(|t| matches!(t.as_str(), "double" | "float" | "decimal")) {
                 check_division(cx, op.right);
             }

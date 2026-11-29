@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("void") && !cx.text().contains("never") {
+    if !cx.text_has("void") && !cx.text_has("never") {
         return;
     }
     let mut found = Vec::new();

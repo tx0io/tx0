@@ -33,7 +33,7 @@ impl Rule for TfGatherValidateIndices {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("validate_indices") {
+        if !cx.text_has("validate_indices") {
             return;
         }
         let mut scopes = None;

@@ -40,7 +40,7 @@ impl Rule for NullAsInteger {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        if scopes.mentions(b"NULL") || !cx.text().contains("NULL") {
+        if scopes.mentions(b"NULL") || !cx.text_has("NULL") {
             return;
         }
         let is_null = |n: tx0_syntax::SyntaxNode<'_>| {

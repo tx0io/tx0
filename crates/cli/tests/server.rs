@@ -212,7 +212,7 @@ fn logs_in_and_pushes_snapshots_and_deltas() {
     assert_eq!(first.code, Some(0), "{first:?}");
     assert!(first.stdout.contains("push to acme/app on"), "{}", first.stdout);
     assert!(first.stdout.contains("branch main, commit "), "{}", first.stdout);
-    assert!(first.stdout.contains("snapshot of 1 findings (first push)"), "{}", first.stdout);
+    assert!(first.stdout.contains("snapshot of 1 finding (first push)"), "{}", first.stdout);
     assert!(first.stdout.contains("signed with hmac-sha256"), "{}", first.stdout);
     assert!(first.stdout.contains("source code: none (set by the organization)"), "{}", first.stdout);
     assert!(

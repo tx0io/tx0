@@ -40,7 +40,7 @@ impl Rule for EnvironChangedInTest {
         if !crate::pytest::is_test_module(cx) {
             return;
         }
-        if !cx.text().contains("environ") || !cx.text().contains("def test") {
+        if !cx.text_has("environ") || !cx.text_has("def test") {
             return;
         }
         let mut scopes = None;

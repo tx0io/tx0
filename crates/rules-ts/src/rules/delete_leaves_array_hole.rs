@@ -38,7 +38,7 @@ impl Rule for DeleteLeavesArrayHole {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("delete") {
+        if !cx.text_has("delete") {
             return;
         }
         let mut scopes = None;

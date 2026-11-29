@@ -35,7 +35,7 @@ impl Rule for ConsecutiveSetAdds {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(".add(") {
+        if !cx.text_has(".add(") {
             return;
         }
         for stmt in cx.nodes_of(EXPR_STMT) {

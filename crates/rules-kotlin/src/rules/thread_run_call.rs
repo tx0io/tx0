@@ -38,9 +38,8 @@ impl Rule for ThreadRunCall {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("run") || call.arg_count() != 0 || !call.lambdas().is_empty() {
+        for call in calls_named(cx, &["run"]) {
+            if call.arg_count() != 0 || !call.lambdas().is_empty() {
                 continue;
             }
             let Some(receiver) = call.receiver() else { continue };

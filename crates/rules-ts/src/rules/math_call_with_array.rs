@@ -38,7 +38,7 @@ impl Rule for MathCallWithArray {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("Math.m") {
+        if !cx.text_has("Math.m") {
             return;
         }
         let mut scopes = None;

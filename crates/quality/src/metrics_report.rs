@@ -7,8 +7,8 @@ use tx0_json::Value;
 use tx0_metrics::Function;
 
 use crate::duplication::{Duplicate, Duplication};
-use crate::json::{array, count, num, obj, percent, text};
 use crate::{Measured, MeasuredFile, hundredths};
+use tx0_json::build::{array, count, num, obj, percent, text};
 
 /// What functions are ranked by.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -102,9 +102,12 @@ pub fn human(measured: &Measured, duplication: Option<&Duplication>, options: Op
         totals.max_length, totals.max_params
     );
     let top = top_functions(measured, options);
-    let mut after = format!("{} files measured, {} from the cache", totals.files, measured.cached);
+    let files = |one: bool| if one { "file" } else { "files" };
+    let mut after =
+        format!("{} {} measured, {} from the cache", totals.files, files(totals.files == 1), measured.cached);
     if measured.generated > 0 {
-        let _ = write!(after, ", {} generated files left out", measured.generated);
+        let _ =
+            write!(after, ", {} generated {} left out", measured.generated, files(measured.generated == 1));
     }
     after.push('\n');
     for path in &measured.unreadable {

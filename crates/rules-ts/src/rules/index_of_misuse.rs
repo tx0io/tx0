@@ -52,7 +52,7 @@ impl Rule for IndexOfMisuse {
 
     fn check(&self, cx: &mut Context<'_>) {
         // Both findings are about calls of `indexOf` or `lastIndexOf`.
-        if !cx.text().contains("ndexOf") {
+        if !cx.text_has("ndexOf") {
             return;
         }
         for expr in cx.nodes_of(BINARY_EXPR) {

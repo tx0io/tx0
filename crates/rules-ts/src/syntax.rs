@@ -645,24 +645,39 @@ pub(crate) fn type_query_names<'a>(cx: &tx0_rule::Context<'a>) -> Vec<&'a [u8]> 
 /// The nodes inside a function body, or another node, that run as part of it: its
 /// descendants without those of nested functions, which run on their own.
 pub(crate) fn own_descendants(node: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
+    // Node ids are in preorder and a subtree is the range up to its end: one pass over the
+    // range, jumping over the inside of nested functions.
+    let tree = node.tree();
+    let end = tree.nodes()[node.id().index()].subtree_end;
     let mut out = Vec::new();
-    let mut stack: Vec<SyntaxNode<'_>> = node.children().collect();
-    stack.reverse();
-    while let Some(current) = stack.pop() {
+    let mut next = node.id().0 + 1;
+    while next < end {
+        let current = tree.node(tx0_syntax::NodeId(next));
         out.push(current);
-        if FUNCTIONS.contains(&current.kind()) {
-            continue;
-        }
-        let first = stack.len();
-        stack.extend(current.children());
-        stack[first..].reverse();
+        next = if FUNCTIONS.contains(&current.kind()) {
+            tree.nodes()[current.id().index()].subtree_end
+        } else {
+            next + 1
+        };
     }
     out
 }
 
 /// The node child of the parent that comes right before a node.
 pub(crate) fn previous_sibling(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    node.parent()?.children().take_while(|c| *c != node).last()
+    // Ids are in preorder: the node just before this one is the last node of the previous
+    // sibling's subtree, or the parent if there is no previous sibling. Climbing from it is
+    // as deep as the tree, where walking the siblings is as long as the block.
+    let parent = node.parent()?;
+    let before = node.id().0.checked_sub(1)?;
+    if before == parent.id().0 {
+        return None;
+    }
+    let mut current = node.tree().node(tx0_syntax::NodeId(before));
+    while current.parent()? != parent {
+        current = current.parent()?;
+    }
+    Some(current)
 }
 
 /// The innermost function around a node, as listed in [`FUNCTIONS`].

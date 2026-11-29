@@ -170,15 +170,15 @@ pub(super) fn walk<'a>(
     if skip(node) {
         return;
     }
-    let mut stack: Vec<SyntaxNode<'a>> = node.children().collect();
-    stack.reverse();
-    while let Some(next) = stack.pop() {
+    // Ids are in preorder and a subtree is the range up to its end: one pass over the range,
+    // jumping over the inside of skipped nodes.
+    let tree = node.tree();
+    let end = tree.nodes()[node.id().index()].subtree_end;
+    let mut id = node.id().0 + 1;
+    while id < end {
+        let next = tree.node(tx0_syntax::NodeId(id));
         visit(next);
-        if !skip(next) {
-            let start = stack.len();
-            stack.extend(next.children());
-            stack[start..].reverse();
-        }
+        id = if skip(next) { tree.nodes()[next.id().index()].subtree_end } else { id + 1 };
     }
 }
 

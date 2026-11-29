@@ -1,6 +1,6 @@
-//! Building JSON values for reports and tool results.
+//! Building values, for reports and tool results.
 
-use tx0_json::{Number, Value};
+use crate::{Number, Value};
 
 #[must_use]
 pub fn obj(members: Vec<(&str, Value)>) -> Value {
@@ -26,7 +26,7 @@ pub fn count(n: usize) -> Value {
 #[must_use]
 pub fn percent(hundredths: u64) -> Value {
     let text = format!("{}.{:02}", hundredths / 100, hundredths % 100);
-    tx0_json::parse(&text).unwrap_or(Value::Null)
+    crate::parse(&text).unwrap_or(Value::Null)
 }
 
 #[must_use]

@@ -297,6 +297,7 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
     if !tree.errors().is_empty() {
         b.set_flags(flag::INCOMPLETE);
     }
+    crate::calls::record(tree, &mut b);
     let path = cx.path();
     if path.ends_with("_test.go") {
         b.set_flags(flag::TEST_FILE);

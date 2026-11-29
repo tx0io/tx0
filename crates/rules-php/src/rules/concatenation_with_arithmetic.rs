@@ -21,7 +21,7 @@ fn op(node: tx0_syntax::SyntaxNode<'_>) -> Option<tx0_syntax::SyntaxKind> {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains(" . ") && !cx.text().contains("'.") && !cx.text().contains(".$") {
+    if !cx.text_has(" . ") && !cx.text_has("'.") && !cx.text_has(".$") {
         return;
     }
     let mut found = Vec::new();

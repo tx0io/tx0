@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("is_null") {
+    if !cx.text_has("is_null") {
         return;
     }
     let mut found = Vec::new();

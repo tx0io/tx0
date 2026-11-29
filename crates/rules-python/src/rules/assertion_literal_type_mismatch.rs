@@ -39,7 +39,7 @@ impl Rule for AssertionLiteralTypeMismatch {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("assert") {
+        if !cx.text_has("assert") {
             return;
         }
         let mut pairs: Vec<(SyntaxNode<'_>, SyntaxNode<'_>, SyntaxNode<'_>)> = Vec::new();

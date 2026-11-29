@@ -35,7 +35,7 @@ impl Rule for ThrowInDestructor {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("throw") {
+        if !cx.text_has("throw") {
             return;
         }
         for def in cx.nodes_of(FUNCTION_DEF) {

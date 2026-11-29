@@ -36,7 +36,7 @@ impl Rule for DefaultCaseInMiddle {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("default:") {
+        if !cx.text_has("default:") {
             return;
         }
         for kind in [SWITCH_STMT, TYPE_SWITCH_STMT, SELECT_STMT] {

@@ -36,7 +36,7 @@ impl Rule for NilCheckBeforeLen {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("len(") || !cx.text().contains("nil") {
+        if !cx.text_has("len(") || !cx.text_has("nil") {
             return;
         }
         let scopes = Scopes::of(cx);

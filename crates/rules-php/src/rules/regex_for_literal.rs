@@ -34,7 +34,7 @@ fn literal(pattern: &str) -> Option<&str> {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("preg_") {
+    if !cx.text_has("preg_") {
         return;
     }
     let mut found = Vec::new();

@@ -38,7 +38,7 @@ impl Rule for ManualMapClear {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("delete(") || crate::version::before(cx, 21) {
+        if !cx.text_has("delete(") || crate::version::before(cx, 21) {
             return;
         }
         let scopes = Scopes::of(cx);

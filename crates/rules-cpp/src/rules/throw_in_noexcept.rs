@@ -35,7 +35,7 @@ impl Rule for ThrowInNoexcept {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("noexcept") {
+        if !cx.text_has("noexcept") {
             return;
         }
         for def in cx.nodes_of(FUNCTION_DEF) {

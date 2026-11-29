@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("NAN") {
+    if !cx.text_has("NAN") {
         return;
     }
     let mut found = Vec::new();

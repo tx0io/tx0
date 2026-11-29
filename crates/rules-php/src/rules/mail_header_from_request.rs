@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("mail(") {
+    if !cx.text_has("mail(") {
         return;
     }
     let sinks: Vec<_> = calls(cx)

@@ -36,7 +36,7 @@ impl Rule for RedundantReturnNone {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("return None") {
+        if !cx.text_has("return None") {
             return;
         }
         for def in cx.nodes_of(FUNCTION_DEF) {

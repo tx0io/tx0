@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 
@@ -38,6 +40,10 @@ impl Rule for RepeatedTestShape {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Every test annotation has `Test` or `Property` in its name.
+        if !cx.text_has("Test") && !cx.text_has("Property") {
+            return;
+        }
         let mut found = Vec::new();
         for class in cx.nodes_of(CLASS_DECL) {
             let tests: Vec<_> = crate::decl::members(class).filter(|m| is_test_method(*m)).collect();
@@ -45,14 +51,14 @@ impl Rule for RepeatedTestShape {
                 continue;
             }
             let shapes: Vec<Vec<u8>> = tests.iter().map(|t| shape(*t)).collect();
-            for (i, test) in tests.iter().enumerate() {
-                if shapes[i].len() < 8 {
-                    continue;
-                }
-                let before = shapes[..i].iter().filter(|s| **s == shapes[i]).count();
-                if before >= 2 {
+            // How often each shape came before, counted as the tests go by.
+            let mut seen: HashMap<&[u8], usize> = HashMap::new();
+            for (shape, test) in shapes.iter().zip(&tests) {
+                let before = seen.entry(shape.as_slice()).or_insert(0);
+                if shape.len() >= 8 && *before >= 2 {
                     found.push(*test);
                 }
+                *before += 1;
             }
         }
         for method in found {

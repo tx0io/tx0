@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("array_push") {
+    if !cx.text_has("array_push") {
         return;
     }
     let mut found = Vec::new();

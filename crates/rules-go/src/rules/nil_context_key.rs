@@ -37,7 +37,7 @@ impl Rule for NilContextKey {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"context") || !cx.text().contains("WithValue(") {
+        if !scope::imports(cx.tree(), b"context") || !cx.text_has("WithValue(") {
             return;
         }
         let scopes = Scopes::of(cx);

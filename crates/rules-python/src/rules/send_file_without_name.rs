@@ -36,7 +36,7 @@ impl Rule for SendFileWithoutName {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("send_file") {
+        if !cx.text_has("send_file") {
             return;
         }
         let mut scopes = None;

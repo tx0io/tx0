@@ -38,7 +38,7 @@ impl Rule for QueryPresenceMismatch {
     fn check(&self, cx: &mut Context<'_>) {
         const PRESENCE: &[&str] =
             &["toBeInTheDocument", "toBeTruthy", "toBeDefined", "toBeVisible", "toExist"];
-        if !cx.text().contains("@testing-library/") {
+        if !cx.text_has("@testing-library/") {
             return;
         }
         for found in testing::expects(cx) {

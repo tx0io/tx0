@@ -60,7 +60,7 @@ impl Rule for UnreachableHandler {
             ("bad_any_cast", "bad_cast"),
             ("format_error", "runtime_error"),
         ];
-        if !cx.text().contains("catch") {
+        if !cx.text_has("catch") {
             return;
         }
         // Classes of the file with one base class, by name.

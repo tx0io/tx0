@@ -37,7 +37,7 @@ impl Rule for StringConstructorArgumentsSwapped {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("string") {
+        if !cx.text_has("string") {
             return;
         }
         let swapped = |args: &[tx0_syntax::SyntaxNode<'_>]| {

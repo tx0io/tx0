@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("strpos") {
+    if !cx.text_has("strpos") {
         return;
     }
     let mut found = Vec::new();

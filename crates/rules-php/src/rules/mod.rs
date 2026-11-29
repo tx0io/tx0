@@ -191,7 +191,6 @@ mod jump_outside_loop;
 mod keyword_case;
 mod layout;
 mod ldap_anonymous_bind;
-mod ldap_filter_from_request;
 mod legacy_octal_literal;
 mod line_length;
 mod list_syntax;
@@ -256,6 +255,7 @@ mod raw_query_fragment_concatenation;
 mod redirect_from_request;
 mod redirect_without_exit;
 mod redundant_boolean_conditional;
+mod regex_backtracking;
 mod regex_delimiter;
 mod regex_eval_modifier;
 mod regex_for_literal;
@@ -293,6 +293,7 @@ mod switch_fallthrough;
 mod switch_too_few_cases;
 mod switch_without_default;
 mod tab_indentation;
+mod taint_flows;
 mod this_in_static_closure;
 mod this_in_static_method;
 mod throw_generic_exception;
@@ -340,7 +341,6 @@ mod weak_tls_version;
 mod world_writable_permission;
 mod wrong_loop_direction;
 mod xml_external_entities;
-mod xpath_from_request;
 mod yoda_condition;
 
 /// Every rule of the pack.
@@ -351,6 +351,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(library());
     rules.extend(declarations());
     rules.extend(security());
+    rules.extend(taint_flows::rules());
     rules.extend(smells());
     rules.extend(metrics());
     rules.extend(versions());
@@ -459,6 +460,9 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(redirect_from_request::RedirectFromRequest::new()),
         Box::new(path_from_request::PathFromRequest::new()),
         Box::new(regex_from_request::RegexFromRequest::new()),
+        Box::new(regex_backtracking::RegexExponentialBacktracking::new()),
+        Box::new(regex_backtracking::RegexPolynomialBacktracking::new()),
+        Box::new(regex_backtracking::RegexBacktrackingOnInput::new()),
         Box::new(variables_from_request::VariablesFromRequest::new()),
         Box::new(tls_verification_disabled::TlsVerificationDisabled::new()),
         Box::new(weak_password_hash::WeakPasswordHash::new()),
@@ -600,8 +604,6 @@ fn flow() -> Vec<Box<dyn Rule>> {
 /// Request input reaching more kinds of dangerous calls.
 fn inputs() -> Vec<Box<dyn Rule>> {
     vec![
-        Box::new(ldap_filter_from_request::LdapFilterFromRequest::new()),
-        Box::new(xpath_from_request::XpathFromRequest::new()),
         Box::new(mail_header_from_request::MailHeaderFromRequest::new()),
         Box::new(fetch_url_from_request::FetchUrlFromRequest::new()),
         Box::new(upload_client_name::UploadClientName::new()),
