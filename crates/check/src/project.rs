@@ -115,6 +115,7 @@ pub(crate) fn summary_key(
     pack: &LanguagePack,
     path: &str,
     content: Fingerprint,
+    flows: bool,
 ) -> Fingerprint {
     let mut h = SUMMARY_DOMAIN.hasher();
     h.write(request.build);
@@ -123,6 +124,7 @@ pub(crate) fn summary_key(
     h.write(&tx0_project::ENCODING_VERSION);
     h.write(path);
     h.write(&content);
+    h.write(&flows);
     h.finish()
 }
 
@@ -262,6 +264,7 @@ fn kept_result(
     key: Fingerprint,
 ) -> Option<Kept> {
     let bytes = request.cache?.get(key).ok().flatten()?;
+    let flows = checker.wants_flows(request.config);
     let mut rest = bytes.as_slice();
     let reused = usize::try_from(take(&mut rest)?).ok()?;
     let count = take(&mut rest)?;
@@ -277,7 +280,8 @@ fn kept_result(
         } else {
             let pack = &checker.packs[file.input.pack];
             kept.summaries += 1;
-            cached_summary(checker, request, summary_key(request, pack, file.path, file.input.content))?
+            let key = summary_key(request, pack, file.path, file.input.content, flows);
+            cached_summary(checker, request, key)?
         };
         kept.findings.push((i, summary, outcome));
     }
@@ -356,6 +360,7 @@ fn gather(
     wanted: &[usize],
     stats: &mut SecondPhase,
 ) -> Vec<(Arc<str>, Arc<Summary>)> {
+    let flows = checker.wants_flows(request.config);
     let next = AtomicUsize::new(0);
     let extracted = AtomicUsize::new(0);
     let cached = AtomicUsize::new(0);
@@ -377,7 +382,7 @@ fn gather(
                             continue;
                         }
                         let pack = &checker.packs[file.input.pack];
-                        let key = summary_key(request, pack, file.path, file.input.content);
+                        let key = summary_key(request, pack, file.path, file.input.content, flows);
                         if let Some(summary) = cached_summary(checker, request, key) {
                             cached.fetch_add(1, Ordering::Relaxed);
                             done.push((i, summary));
@@ -390,7 +395,7 @@ fn gather(
                         // A pack that panics on the file has reported it in the first phase;
                         // the file then has no summary.
                         let summary = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            tx0_rule::summarize(pack, file.path, &text)
+                            tx0_rule::summarize(pack, file.path, &text, flows)
                         }))
                         .ok()
                         .flatten();

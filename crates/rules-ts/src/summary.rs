@@ -118,7 +118,7 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
     if commonjs {
         b.set_flags(flag::OPEN_EXPORTS);
     }
-    if flows {
+    if flows && cx.wants_flows() {
         crate::taint::add_flows(cx, &mut b);
     }
     if typescript(path) {

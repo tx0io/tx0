@@ -346,7 +346,7 @@ fn corpus(dir: &str, limit: usize, per_rule: bool) {
         });
         let (summary, _) = timed(&|| {
             for (p, path, text) in &mine {
-                drop(tx0_rule::summarize(&packs[*p], path, text));
+                drop(tx0_rule::summarize(&packs[*p], path, text, true));
             }
         });
         println!(

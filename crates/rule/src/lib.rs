@@ -56,6 +56,13 @@ pub trait Rule: Send + Sync {
     fn project_file(&self) -> Option<ProjectFile> {
         None
     }
+
+    /// Whether the rule reads the flow records of summaries. Summaries record the flows of
+    /// their functions only in a check where such a rule is enabled, since finding them
+    /// costs a lowering and an analysis of every function.
+    fn reads_flows(&self) -> bool {
+        false
+    }
 }
 
 /// A file in the directory of the checked file, or in one above it, whose content changes
@@ -224,6 +231,8 @@ pub struct Context<'a> {
     rules: &'a [(&'a dyn Rule, &'a Effective)],
     project: Option<&'a str>,
     view: Option<&'a (dyn Any + Send)>,
+    /// Whether a summary made with this context records flows.
+    flows: bool,
 }
 
 /// Facts about one file that several rules need, such as what its names refer to. Each is
@@ -339,6 +348,13 @@ impl<'a> Context<'a> {
     /// them through [`Context::shared`] and need do only the part of it that runs.
     pub fn running(&self) -> impl Iterator<Item = &'a RuleInfo> + use<'a> {
         self.rules.iter().filter(|(_, e)| e.level != Level::Off).map(|(r, _)| r.info())
+    }
+
+    /// Whether the summary of the file records the flows of its functions: some rule that
+    /// reads them is enabled in this check (see [`Rule::reads_flows`]).
+    #[must_use]
+    pub fn wants_flows(&self) -> bool {
+        self.flows
     }
 
     /// A fact about the file, computed by `make` the first time any rule asks for a fact of
@@ -607,8 +623,8 @@ pub struct Analyzed {
 }
 
 /// [`analyze_with_view`], with, from the same syntax tree, the measures of the file if
-/// `with_measures` and its summary for the second phase if `with_summary`. Generated files
-/// have neither.
+/// `with_measures` and its summary for the second phase if `with_summary`, with the flows
+/// of its functions if `flows`. Generated files have neither.
 #[must_use]
 #[allow(clippy::too_many_arguments, reason = "everything one analysis of a file depends on")]
 pub fn analyze_measured(
@@ -620,6 +636,7 @@ pub fn analyze_measured(
     view: Option<&View>,
     with_measures: bool,
     with_summary: bool,
+    flows: bool,
 ) -> Analyzed {
     analyze_planned_measured(
         pack,
@@ -631,6 +648,7 @@ pub fn analyze_measured(
         view,
         with_measures,
         with_summary,
+        flows,
     )
 }
 
@@ -647,20 +665,21 @@ pub fn analyze_planned_measured(
     view: Option<&View>,
     with_measures: bool,
     with_summary: bool,
+    flows: bool,
 ) -> Analyzed {
     if (pack.generated)(text) {
         return Analyzed::default();
     }
     let tree = (pack.parse)(text.as_bytes());
     let measures = with_measures.then(|| tx0_metrics::measure(&tree, &pack.symbol));
-    let (analysis, summary) =
-        analyze_tree(pack, rules, plan, path, text, &tree, projects, view, with_summary);
+    let summary = with_summary.then_some(flows);
+    let (analysis, summary) = analyze_tree(pack, rules, plan, path, text, &tree, projects, view, summary);
     Analyzed { analysis, measures, summary }
 }
 
 /// [`analyze`], and the summary of the file for the second phase from the same tree and the
-/// facts the rules computed, if the pack extracts summaries. A generated file has neither
-/// findings nor a summary.
+/// facts the rules computed, with flows, if the pack extracts summaries. A generated file
+/// has neither findings nor a summary.
 #[must_use]
 pub fn analyze_and_summarize(
     pack: &LanguagePack,
@@ -672,19 +691,20 @@ pub fn analyze_and_summarize(
         return (Analysis::default(), None);
     }
     let tree = (pack.parse)(text.as_bytes());
-    analyze_tree(pack, rules, &Plan::new(rules), path, text, &tree, &[], None, true)
+    analyze_tree(pack, rules, &Plan::new(rules), path, text, &tree, &[], None, Some(true))
 }
 
-/// Only the summary of a file, for when its analysis is cached and its summary is not.
+/// Only the summary of a file, for when its analysis is cached and its summary is not; with
+/// the flows of its functions if `flows`.
 #[must_use]
-pub fn summarize(pack: &LanguagePack, path: &str, text: &str) -> Option<Summary> {
+pub fn summarize(pack: &LanguagePack, path: &str, text: &str, flows: bool) -> Option<Summary> {
     pack.summarize?;
     if (pack.generated)(text) {
         return None;
     }
     let tree = (pack.parse)(text.as_bytes());
     let facts = Facts::default();
-    summary_of(pack, path, text, &tree, &facts)
+    summary_of(pack, path, text, &tree, &facts, flows)
 }
 
 fn summary_of(
@@ -693,6 +713,7 @@ fn summary_of(
     text: &str,
     tree: &SyntaxTree,
     facts: &Facts,
+    flows: bool,
 ) -> Option<Summary> {
     static INFO: std::sync::OnceLock<RuleInfo> = std::sync::OnceLock::new();
     let summarize = pack.summarize?;
@@ -720,6 +741,7 @@ fn summary_of(
         rules: &[],
         project: None,
         view: None,
+        flows,
     };
     Some(summarize(&cx))
 }
@@ -734,7 +756,7 @@ fn analyze_tree(
     tree: &SyntaxTree,
     projects: &[Option<String>],
     view: Option<&View>,
-    with_summary: bool,
+    summary: Option<bool>,
 ) -> (Analysis, Option<Summary>) {
     assert_eq!(plan.len(), rules.len(), "a plan is made for the rules it runs");
     let facts = Facts::default();
@@ -761,6 +783,7 @@ fn analyze_tree(
             rules,
             project: projects.get(i).and_then(Option::as_deref),
             view: view.map(|v| v.data.as_ref()),
+            flows: summary == Some(true),
         };
         // A rule that panics loses its findings in this file, not the check: the others
         // keep theirs, and the failure is reported where it happened.
@@ -784,7 +807,7 @@ fn analyze_tree(
         .collect();
     let (directives, problems) = suppress::directives(&comments, text, &index);
     let lines = findings.iter().map(|f| index.line_column(f.span.start).0).collect();
-    let summary = if with_summary { summary_of(pack, path, text, tree, &facts) } else { None };
+    let summary = summary.and_then(|flows| summary_of(pack, path, text, tree, &facts, flows));
     let positions = positions(text, &findings, &directives, &problems);
     (
         Analysis { findings, lines, directives, problems, syntax_errors: tree.errors().len(), positions },

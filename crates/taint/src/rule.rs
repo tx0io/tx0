@@ -104,6 +104,10 @@ impl Rule for TaintRule {
     fn project(&self) -> Option<&dyn ProjectRule> {
         Some(self)
     }
+
+    fn reads_flows(&self) -> bool {
+        true
+    }
 }
 
 struct ProjectEnv<'c, 'a> {

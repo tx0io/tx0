@@ -213,6 +213,8 @@ struct Run<'r> {
     environments: &'r [Option<Box<dyn Environment>>],
     projects: &'r ProjectFiles,
     shares: &'r [usize],
+    /// Whether summaries record flows, see [`Checker::wants_flows`].
+    flows: bool,
 }
 
 /// Recently used analyses within a budget of bytes, in two generations: new and used ones go
@@ -544,6 +546,22 @@ impl Checker {
     }
 
     /// The rules of the pack or overlay in `slot`.
+    /// Whether summaries record the flows of their functions in a check with `config`: a
+    /// rule that reads flows (see [`Rule::reads_flows`]) may run on some file. The flows of
+    /// a file serve such rules on other files, so this is decided once per check. Overrides
+    /// can turn rules on for some paths, so a configuration with any wants flows.
+    pub(crate) fn wants_flows(&self, config: &Config) -> bool {
+        if !config.overrides.is_empty() {
+            return true;
+        }
+        (0..self.pack_catalogs.len()).any(|at| {
+            self.rules_at(at).iter().filter(|rule| rule.reads_flows()).any(|rule| {
+                tx0_config::resolve_rule(&self.pack_catalogs[at], config, "", &rule.info().id)
+                    .is_some_and(|e| e.enabled())
+            })
+        })
+    }
+
     fn rules_at(&self, slot: usize) -> &[Box<dyn Rule>] {
         match self.packs.get(slot) {
             Some(pack) => &pack.rules,
@@ -739,6 +757,7 @@ impl Checker {
             environments: &environments,
             projects: &projects,
             shares: &shares,
+            flows: self.wants_flows(request.config),
         };
         // One file, as a hook or an editor asks: checked on this thread, without starting
         // any, which costs more than the check on a busy machine.
@@ -937,7 +956,7 @@ impl Checker {
         entry: &Entry,
         sink: Option<&Sink>,
     ) -> io::Result<Option<FileOutcome>> {
-        let Run { selections, environments, projects, shares } = *run;
+        let Run { selections, environments, projects, shares, flows } = *run;
         let language = self.pack_at(&entry.path, shares, request.config);
         let Some(plan) = self.plan(&entry.path, entry.stat.size, language, |slot| {
             self.selection(selections, request.config, slot, &entry.path)
@@ -1019,6 +1038,7 @@ impl Checker {
                 view.as_ref(),
                 request.measures,
                 wants_summary,
+                flows,
             )
         } else {
             (analyze_guarded(pack, &rules, &dispatch, &entry.path, &text, &facts, None), None, None)
@@ -1032,7 +1052,7 @@ impl Checker {
         }
         let summary = summary.map(|s| {
             let s = std::sync::Arc::new(s);
-            let summary_key = project::summary_key(request, pack, &entry.path, content);
+            let summary_key = project::summary_key(request, pack, &entry.path, content, flows);
             self.project.put_summary(summary_key, &s);
             if request.cache.is_some() {
                 put(request, sink, summary_key, s.encode());
@@ -1168,6 +1188,7 @@ fn analyze_guarded_measured(
     view: Option<&View>,
     with_measures: bool,
     with_summary: bool,
+    flows: bool,
 ) -> (Analysis, Option<tx0_metrics::FileMeasures>, Option<tx0_project::Summary>) {
     panic::catch_unwind(AssertUnwindSafe(|| {
         let analyzed = tx0_rule::analyze_planned_measured(
@@ -1180,6 +1201,7 @@ fn analyze_guarded_measured(
             view,
             with_measures,
             with_summary,
+            flows,
         );
         (analyzed.analysis, analyzed.measures, analyzed.summary)
     }))

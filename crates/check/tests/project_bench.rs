@@ -35,7 +35,7 @@ fn dump_summary() {
     let pack = tx0_java_rules::pack_with(Vec::new());
     let ts = tx0_ts_rules::packs();
     let pack = if pack.handles(&rel) { &pack } else { ts.iter().find(|p| p.handles(&rel)).expect("a pack") };
-    let s = tx0_rule::summarize(pack, &rel, &text).expect("a summary");
+    let s = tx0_rule::summarize(pack, &rel, &text, true).expect("a summary");
     println!("module {:?} flags {:#x}", s.str(s.module), s.flags);
     for (i, t) in s.types.iter().enumerate() {
         let supers: Vec<&str> = s.supers_of(t).iter().map(|x| s.str(x.name)).collect();
@@ -94,7 +94,7 @@ fn project_index() {
         }
         let start = Instant::now();
         // Parses again: what is measured is the difference.
-        let Some(summary) = tx0_rule::summarize(pack, &rel, &text) else { continue };
+        let Some(summary) = tx0_rule::summarize(pack, &rel, &text, true) else { continue };
         summarize += start.elapsed().as_secs_f64();
         summaries.push(ProjectFile { path: rel.into(), summary: Arc::new(summary) });
     }
