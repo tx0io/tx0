@@ -192,7 +192,9 @@ impl LanguagePack {
     #[must_use]
     pub fn handles(&self, path: &str) -> bool {
         let by_extension = path.rsplit_once('.').is_some_and(|(_, ext)| self.extensions.contains(&ext));
-        (by_extension || self.handles_name(path)) && !(self.skips)(path)
+        (by_extension || self.handles_name(path))
+            && !(self.skips)(path)
+            && !vendored::documentation_output(path)
     }
 
     /// Whether the file name of `path` is one of the extensions that are file names.

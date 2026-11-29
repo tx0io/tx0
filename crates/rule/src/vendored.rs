@@ -34,6 +34,33 @@ pub fn path(path: &str) -> bool {
     stem.split(['.', '-']).skip(1).any(|part| part.eq_ignore_ascii_case("min"))
 }
 
+/// The usual output directories of API documentation generators.
+const DOC_DIRECTORIES: [&str; 4] = ["apidocs", "javadoc", "javadocs", "dokka"];
+
+/// The scripts and data that Dokka writes next to the pages of its output, under names no
+/// project picks for its own files.
+const DOKKA_FILES: [&str; 7] = [
+    "scripts/sourceset_dependencies.js",
+    "scripts/navigation-loader.js",
+    "scripts/platform-content-handler.js",
+    "scripts/safe-local-storage_blocking.js",
+    "scripts/symbol-parameters-wrapper_deferred.js",
+    "scripts/pages.json",
+    "ui-kit/ui-kit.min.js",
+];
+
+/// Whether a path, relative to the root, is in the output of an API documentation generator:
+/// under a directory such as `apidocs`, `javadoc` or `dokka`, or one of the scripts that
+/// Dokka writes beside its pages. Every language pack leaves these files alone, whatever
+/// their language, since they are rebuilt from the sources they document.
+#[must_use]
+pub fn documentation_output(path: &str) -> bool {
+    let mut parts = path.split('/');
+    let _name = parts.next_back();
+    parts.any(|part| DOC_DIRECTORIES.contains(&part))
+        || DOKKA_FILES.iter().any(|f| path == *f || path.ends_with(&format!("/{f}")))
+}
+
 /// How many lines at the top of a file are searched for the markers of [`text`].
 const HEADER_LINES: usize = 40;
 
@@ -100,6 +127,19 @@ fn library_banner(lower: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{path, text};
+
+    #[test]
+    fn documentation_output_paths() {
+        use super::documentation_output;
+        assert!(documentation_output("web/static/javadoc/5.9.7/scripts/main.js"));
+        assert!(documentation_output("target/apidocs/script.js"));
+        assert!(documentation_output("build/dokka/html/navigation.html"));
+        assert!(documentation_output("docs/api/scripts/platform-content-handler.js"));
+        assert!(documentation_output("scripts/sourceset_dependencies.js"));
+        assert!(!documentation_output("src/scripts/main.js"));
+        assert!(!documentation_output("docs/api/index.md"));
+        assert!(!documentation_output("src/javadoc.rs"));
+    }
 
     #[test]
     fn vendored_paths() {
