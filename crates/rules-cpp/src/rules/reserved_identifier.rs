@@ -36,7 +36,7 @@ impl Rule for ReservedIdentifier {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("__") && !cx.text().contains('_') {
+        if !cx.text_has("__") && !cx.text().contains('_') {
             return;
         }
         let reserved = |text: &[u8]| {

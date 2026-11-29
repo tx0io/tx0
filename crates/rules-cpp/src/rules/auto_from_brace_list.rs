@@ -35,7 +35,7 @@ impl Rule for AutoFromBraceList {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("auto") {
+        if !cx.text_has("auto") {
             return;
         }
         for declaration in cx.nodes_of(DECLARATION) {

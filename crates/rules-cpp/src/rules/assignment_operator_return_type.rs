@@ -35,7 +35,7 @@ impl Rule for AssignmentOperatorReturnType {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("operator") {
+        if !cx.text_has("operator") {
             return;
         }
         for class in cx.nodes_of(CLASS_SPEC) {

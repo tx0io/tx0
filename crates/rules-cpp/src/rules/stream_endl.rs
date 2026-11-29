@@ -35,7 +35,7 @@ impl Rule for StreamEndl {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("endl") {
+        if !cx.text_has("endl") {
             return;
         }
         for name in cx.nodes_of(QUALIFIED_NAME) {
