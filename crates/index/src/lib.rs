@@ -24,7 +24,7 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
 
-use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint};
 use tx0_format::{SectionsWriter, TableWriter};
 
 pub mod git;
@@ -463,8 +463,8 @@ pub fn fingerprint_file(path: &Path) -> io::Result<Fingerprint> {
         /// which costs more than hashing most source files.
         static BUFFER: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     }
-    let mut file = fs::File::open(path)?;
     static CONTENT: Domain = Domain::new(CONTENT_DOMAIN);
+    let mut file = fs::File::open(path)?;
     let mut hasher = CONTENT.hasher();
     BUFFER.with(|buffer| {
         let mut buffer = buffer.borrow_mut();

@@ -2061,7 +2061,7 @@ impl<'a> Fn<'a, '_, '_> {
         self.closures += 1;
         let path = format!("{}.func{}", self.path, self.closures);
         let (body, captures) = Fn::lower(&mut *self.shared, node, path.clone(), BodyKind::Closure);
-        self.shared.out.push(LoweredBody { node: node.id(), body });
+        self.shared.out.push(LoweredBody::new(node.id(), body));
         let at = span(node);
         let mark = self.stack.len();
         for (token, by_cell) in captures {
