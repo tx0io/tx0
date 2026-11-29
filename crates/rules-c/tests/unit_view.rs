@@ -24,9 +24,17 @@ fn rule(name: &str) -> Box<dyn Rule> {
 
 /// The lines of the findings of a rule on a file of a tree, with the view if there is one.
 fn lines(root: &Path, path: &str, name: &str) -> Vec<(u32, String)> {
+    lines_with(tx0_c_rules::environment(root).as_deref(), root, path, name)
+}
+
+fn lines_with(
+    environment: Option<&dyn tx0_rule::Environment>,
+    root: &Path,
+    path: &str,
+    name: &str,
+) -> Vec<(u32, String)> {
     let text = fs::read_to_string(root.join(path)).expect("read the file");
-    let environment = tx0_c_rules::environment(root);
-    let view = environment.as_ref().filter(|e| e.covers(path)).and_then(|e| e.view(path, &text));
+    let view = environment.filter(|e| e.covers(path)).and_then(|e| e.view(path, &text));
     let rule = rule(name);
     let info = rule.info();
     let effective = Effective {
@@ -99,6 +107,32 @@ fn compiler_headers_need_no_compiler() {
     );
     let found = lines(&root, "main.c", "use-after-free");
     assert_eq!(found, vec![(8, "`n` is used after it was freed".to_owned())]);
+}
+
+/// A machine without any headers: the C library's come with tx0, and the findings are the
+/// same as with the headers of this machine.
+#[test]
+fn bundled_headers_stand_in_for_a_missing_c_library() {
+    let root = tree(
+        "bundled",
+        &[("compile_flags.txt", "-Iinclude\n"), ("include/util.h", HEADER), ("main.c", SOURCE)],
+    );
+    let machine = root.join("empty-machine");
+    fs::create_dir_all(&machine).expect("create");
+    let environment = tx0_c_rules::environment_on(&root, &machine).expect("flags");
+    let found = lines_with(Some(environment.as_ref()), &root, "main.c", "use-after-free");
+    assert_eq!(found, vec![(8, "`n` is used after it was freed".to_owned())]);
+    let environment = tx0_c_rules::environment_on(&root, &machine).expect("flags");
+    assert!(environment.notes().is_empty());
+    let text = fs::read_to_string(root.join("main.c")).expect("read");
+    assert!(environment.view("main.c", &text).is_some());
+    let notes = environment.notes();
+    assert!(notes.len() == 1 && notes[0].contains("musl"), "{notes:?}");
+    let here = tx0_c_rules::environment(&root).expect("flags");
+    here.view("main.c", &text);
+    if Path::new("/usr/include/stdlib.h").is_file() {
+        assert!(here.notes().is_empty());
+    }
 }
 
 #[test]

@@ -28,10 +28,9 @@ them where a fix is safe. Analysis results are cached by the fingerprints of eve
 depend on, so most answers are lookups and a change costs time in proportion to what it
 touches.
 
-**Status:** early. The engine and the Go, Python, JavaScript, TypeScript, Java, C, C++,
-PHP, Rust, C# and Kotlin packs work end to end, in the terminal, in editors and for coding
-agents, with 1258 rules so far. Other languages and most rules are still to
-come. Releases are alphas for now.
+**Status:** early. The engine and the Go, Python, JavaScript, TypeScript, Java, C, C++, PHP,
+Rust, C#, Kotlin, SQL, HTML, CSS and XML packs work end to end, in the terminal, in editors
+and for coding agents, with 4394 rules so far. Other languages and many rules are still to come.
 
 <p align="center">
   <picture>
@@ -51,8 +50,8 @@ come. Releases are alphas for now.
   recomputes only what depends on them.
 - The same inputs give byte-identical output on every machine, with any number of threads
   and in any order of edits.
-- A rule is enabled by default only when its precision has been measured on code its
-  authors have not seen.
+- A rule is enabled by default only after its findings on real projects, written by other
+  people, have been reviewed and the false ones removed.
 - Findings come with an explanation and, where one exists, a fix that keeps behaviour.
 - `--changed` and `--since main` report only what is new, compared by rule and identity
   rather than by line, so moved or reformatted code stays quiet.
@@ -141,15 +140,26 @@ terminal.
 
 ## Installation
 
-tx0 is built from source for now. With a Rust toolchain installed through
-[rustup](https://rustup.rs), run this in a checkout of this repository:
+Each release is built for Linux (x86_64 and aarch64, linked statically), macOS (x86_64 and
+Apple silicon) and Windows (x86_64 and ARM64). Each of these installs or runs it:
 
 ```
-cargo install --path crates/cli
+curl -LsSf https://tx0.io/install.sh | sh                 # macOS and Linux
+powershell -c "irm https://tx0.io/install.ps1 | iex"      # Windows
+uvx tx0 check                                             # or: pip install tx0
+npx @tx0/cli check                                        # or: npm install -g @tx0/cli
+cargo install tx0 --locked
+docker run --rm -v "$PWD:/src" ghcr.io/tx0io/tx0 check
 ```
 
-The repository pins its Rust version in [rust-toolchain.toml](rust-toolchain.toml), and
-rustup installs it on the first build. The command puts `tx0` into `~/.cargo/bin`.
+The install scripts put `tx0` into `~/.local/bin` after checking its SHA-256 sum. The
+archives, their sums and their build provenance are attached to each
+[release](https://github.com/tx0io/tx0/releases).
+
+To build from source, with a Rust toolchain installed through [rustup](https://rustup.rs),
+run `cargo install --path crates/cli` in a checkout of this repository. The repository pins
+its Rust version in [rust-toolchain.toml](rust-toolchain.toml), and rustup installs it on
+the first build.
 
 ## Get started
 
@@ -419,10 +429,10 @@ Each tier includes the ones before it. Without a `tx0.toml`, the `default` tier 
 
 | Tier | Rules | What it adds |
 |---|---|---|
-| `default` | 378 | Bugs with measured precision |
-| `recommended` | +423 | Likely bugs, resource and performance problems |
-| `strict` | +454 | Code that can be written more plainly |
-| `all` | 1258 | Every rule, with 3 that only this tier adds |
+| `default` | 1093 | Bugs with measured precision |
+| `recommended` | +1560 | Likely bugs, resource and performance problems |
+| `strict` | +1414 | Code that can be written more plainly |
+| `all` | 4394 | Every rule, with 327 that only this tier adds |
 
 The rules, their tiers and what each finds are listed in [docs/rules.md](docs/rules.md).
 
@@ -435,29 +445,6 @@ if x <= x {
 
 A suppression needs a reason. One that has expired or no longer matches anything is
 reported itself.
-
-## Team server
-
-Checks run on your machine and in CI. A tx0 server collects their reports for a team: the
-state of each branch and pull request, the history of findings, and the review of findings
-in a web console. `tx0` sends it reports and never source code, unless both the project's
-policy on the server and `tx0.toml` allow excerpts.
-
-```sh
-tx0 login https://app.tx0.io    # in the browser; the token goes to the system keychain
-tx0 push --dry-run              # what would be sent
-tx0 check --push                # check, then send the findings
-```
-
-```toml
-[server]
-url = "https://app.tx0.io"
-project = "acme/payments"
-```
-
-A push after a commit is usually a delta of a few findings against the previous push. CI
-sets `TX0_SERVER` and `TX0_TOKEN`, or the GitHub Action takes `server-url` and
-`server-token`. [docs/server.md](docs/server.md) describes what is sent and how.
 
 ## Metrics
 
@@ -574,13 +561,13 @@ commands were made, as it is on CI runners of one kind.
 - **Reproducible.** The same inputs give byte-identical output on every machine, with any
   number of threads and in any order of edits. An incremental result always equals a
   computation from scratch, and the test suite checks this on random histories.
-- **Few, precise findings.** A rule is enabled by default only when its precision has been
-  measured on code its authors have not seen.
-- **Open to extension.** Languages, rules, library models and presets are packages. Anyone
-  can write and publish them.
+- **Few, precise findings.** A rule is enabled by default only after its findings on real
+  projects, written by other people, have been reviewed and the false ones removed.
+- **Open to extension.** Languages, rules, library models and presets are meant to become
+  packages that anyone can write and publish. Today they are built into the binary.
 - **Built here.** The parsers, the engine, the formats and the test harness are written in
   this repository. Outside code is limited to cryptography (reference implementations of
-  primitives, and TLS for talking to a tx0 server) and the terminal library that `tx0 ui`
+  primitives, and TLS) and the terminal library that `tx0 ui`
   draws with, which no other command loads ([dependencies.toml](dependencies.toml)).
 
 ## Repository layout
@@ -599,7 +586,7 @@ commands were made, as it is on CI runners of one kind.
 | [`tx0-c-preprocess`](crates/c-preprocess) | C preprocessor: the expanded tokens of a translation unit, with an expansion map back to the source |
 | [`tx0-c-rules`](crates/rules-c) | The C pack: name resolution and rules |
 | [`tx0-cpp`](crates/lang-cpp) | C++ lexer and parser for C++23 and GNU C++, with preprocessor directives in the tree |
-| [`tx0-cpp-rules`](crates/rules-cpp) | The C++ pack: files, symbols and a first rule |
+| [`tx0-cpp-rules`](crates/rules-cpp) | The C++ pack: files, symbols and rules |
 | [`tx0-java-rules`](crates/rules-java) | The Java pack: name resolution and rules |
 | [`tx0-php`](crates/lang-php) | PHP lexer and parser, including inline HTML and interpolated strings |
 | [`tx0-php-rules`](crates/rules-php) | The PHP pack: variables, request input and rules |
@@ -611,11 +598,23 @@ commands were made, as it is on CI runners of one kind.
 | [`tx0-kotlin-rules`](crates/rules-kotlin) | The Kotlin pack: symbols, name resolution and rules |
 | [`tx0-python-rules`](crates/rules-python) | The Python pack: parsing, name resolution and rules |
 | [`tx0-ts-rules`](crates/rules-ts) | The JavaScript and TypeScript packs: name resolution and rules |
+| [`tx0-sql`](crates/lang-sql) | SQL lexer and parser for several dialects |
+| [`tx0-sql-rules`](crates/rules-sql) | The SQL pack: names and rules for SQL in several dialects |
+| [`tx0-html`](crates/lang-html) | HTML lexer and parser |
+| [`tx0-html-rules`](crates/rules-html) | The HTML pack: document facts and rules |
+| [`tx0-css`](crates/lang-css) | CSS, SCSS and Less lexer and parser |
+| [`tx0-css-rules`](crates/rules-css) | The CSS, SCSS and Less packs: stylesheet facts and rules |
+| [`tx0-xml`](crates/lang-xml) | XML lexer and parser |
+| [`tx0-xml-rules`](crates/rules-xml) | The XML pack: rules for XML and the build and configuration files written in it |
+| [`tx0-secrets-rules`](crates/rules-secrets) | The secrets pack: credentials written into any text file |
 | [`tx0-syntax`](crates/syntax) | Lossless syntax trees shared by all languages |
 | [`tx0-ir`](crates/ir) | Function bodies as control flow graphs in SSA form, shared by all languages |
 | [`tx0-dataflow`](crates/dataflow) | Dataflow analyses over the IR: constants, liveness, definite assignment, nullness; function summaries |
 | [`tx0-summary`](crates/summary) | Function summaries as specs with preconditions and latent issues, in a canonical encoding with fingerprints per component |
 | [`tx0-interproc`](crates/interproc) | Runs analyses bottom-up over the call graph, in parallel and incrementally with early cutoff |
+| [`tx0-sym`](crates/sym) | Hash-consed terms, persistent maps and a small solver for the symbolic layer |
+| [`tx0-models`](crates/models) | Library models as rows of text, compiled into packs of summaries that are read in place |
+| [`tx0-taint`](crates/taint) | Taint analysis over the IR: models, flows within functions and their composition across functions and files |
 | [`tx0-query-reference`](crates/query-reference) | The single-threaded engine, kept as the reference the parallel one is tested against |
 | [`tx0-format`](crates/format) | Versioned binary format for artifacts, read without copying and validated once |
 | [`tx0-json`](crates/json) | Strict JSON reader and byte-stable writer |
@@ -625,6 +624,7 @@ commands were made, as it is on CI runners of one kind.
 | [`tx0-fingerprint`](crates/fingerprint) | BLAKE3 fingerprints in named domains, and a fixed encoding for hashing values |
 | [`tx0-query`](crates/query) | Incremental computation with early cutoff |
 | [`tx0-store`](crates/store) | Content-addressed stores: append-only segments with collection to a budget, and a plain directory layout |
+| [`tx0-project`](crates/project) | Declarations of a whole project: per-file summaries, the view merged from them, and the rules that read it |
 | [`tx0-index`](crates/index) | File index that reads only changed files, git-compatible ignore rules, a Merkle tree |
 | [`tx0-metrics`](crates/metrics) | Measures of files and functions, and token streams for finding duplicated code |
 | [`tx0-quality`](crates/quality) | Metrics, duplication, coverage and the quality gate of a tree, and their reports |
@@ -661,7 +661,8 @@ Snapshot tests are updated with `TX0_UPDATE_SNAPSHOTS=1`.
 
 Licensed under either the [MIT license](LICENSE-MIT) or the
 [Apache License 2.0](LICENSE-APACHE), at your option. Contributions are accepted under the
-same terms.
+same terms. The crates tx0 is built with are listed, with their licenses, in
+[THIRD_PARTY.md](THIRD_PARTY.md).
 
 ## Trademarks
 

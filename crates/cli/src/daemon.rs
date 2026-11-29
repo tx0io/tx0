@@ -89,29 +89,70 @@ fn socket(dir: &Path) -> PathBuf {
     if path.as_os_str().len() <= SOCKET_PATH_LIMIT {
         return path;
     }
-    let base = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
     let name = tx0_fingerprint::Fingerprint::of("tx0 daemon socket", &path.to_string_lossy().into_owned());
-    base.join(format!("tx0-{}", &name.to_hex()[..20]))
+    let name = format!("tx0-{}", &name.to_hex()[..20]);
+    // The runtime directory and the temporary directory can be long too; /tmp is not, and a
+    // directory there that only this user may enter keeps other users from its sockets.
+    let short = |base: &Path| base.join(&name).as_os_str().len() <= SOCKET_PATH_LIMIT;
+    if let Some(base) = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|b| short(b)) {
+        return base.join(name);
+    }
+    let temp = std::env::temp_dir();
+    if temp != Path::new("/tmp") && short(&temp) {
+        return temp.join(name);
+    }
+    private_tmp().map_or_else(|| Path::new("/tmp").join(&name), |dir| dir.join(&name))
+}
+
+/// `/tmp/tx0-<uid>`, created for this user alone, or `None` if it belongs to someone else or
+/// cannot be made.
+#[cfg(unix)]
+fn private_tmp() -> Option<PathBuf> {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+    let uid = std::fs::metadata(std::env::var_os("HOME")?).ok()?.uid();
+    let dir = PathBuf::from(format!("/tmp/tx0-{uid}"));
+    let _ = std::fs::DirBuilder::new().mode(0o700).create(&dir);
+    let meta = std::fs::symlink_metadata(&dir).ok()?;
+    (meta.is_dir() && meta.uid() == uid && meta.permissions().mode() & 0o077 == 0).then_some(dir)
+}
+
+#[cfg(not(unix))]
+fn private_tmp() -> Option<PathBuf> {
+    None
 }
 
 /// Commands a daemon answers.
 #[cfg_attr(not(unix), allow(dead_code))]
 const SERVED: [&str; 6] = ["check", "hook", "fix", "suppress", "explain", "baseline"];
 
-/// Options of the served commands that take a value.
+/// The options of any command that take a value, so that the value is not read as a path.
+/// A test checks that every option the parsers take a value for is listed.
 #[cfg_attr(not(unix), allow(dead_code))]
-const WITH_VALUE: [&str; 11] = [
-    "--format",
-    "--since",
+const WITH_VALUE: [&str; 24] = [
     "--baseline",
-    "--level",
-    "--tier",
-    "--max-findings",
-    "--root",
+    "--block",
+    "--branch",
+    "--budget",
+    "--client",
+    "--color",
+    "--coverage",
+    "--depth",
     "--finding",
-    "--reason",
-    "--until",
+    "--format",
+    "--idle",
+    "--level",
+    "--max-findings",
     "--output",
+    "--path",
+    "--project",
+    "--reason",
+    "--root",
+    "--since",
+    "--skip",
+    "--sort",
+    "--tier",
+    "--top",
+    "--until",
 ];
 
 #[cfg(unix)]
@@ -441,5 +482,52 @@ mod unix {
         let file = fs::OpenOptions::new().read(true).write(true).create_new(true).open(&path)?;
         fs::remove_file(&path)?;
         Ok(file)
+    }
+}
+
+#[cfg(test)]
+mod value_options {
+    use super::WITH_VALUE;
+
+    /// Every option that a command line parser of this crate takes a value for.
+    fn parsed_options() -> Vec<String> {
+        let sources = [
+            include_str!("lib.rs"),
+            include_str!("report.rs"),
+            include_str!("gate.rs"),
+            include_str!("coverage.rs"),
+            include_str!("quality.rs"),
+            include_str!("remote/mod.rs"),
+            include_str!("setup/mod.rs"),
+            include_str!("setup/doctor.rs"),
+        ];
+        let mut options = Vec::new();
+        for source in sources {
+            for call in ["take_text(", "take_value(", "take_all("] {
+                for (at, _) in source.match_indices(call) {
+                    let rest = &source[at + call.len()..];
+                    let Some(open) = rest.find('"') else { continue };
+                    if rest[..open].contains(')') {
+                        continue;
+                    }
+                    let name = &rest[open + 1..];
+                    let Some(close) = name.find('"') else { continue };
+                    let name = &name[..close];
+                    if name.starts_with("--") && !options.iter().any(|o| o == name) {
+                        options.push(name.to_owned());
+                    }
+                }
+            }
+        }
+        options
+    }
+
+    #[test]
+    fn every_option_with_a_value_is_known_to_the_client() {
+        let options = parsed_options();
+        assert!(options.iter().any(|o| o == "--budget"), "{options:?}");
+        for option in &options {
+            assert!(WITH_VALUE.contains(&option.as_str()), "{option} takes a value but is not in WITH_VALUE");
+        }
     }
 }

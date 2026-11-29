@@ -736,8 +736,12 @@ impl Pp<'_> {
             }
             Builtin::HasEmbed => self.has_embed(tokens),
             Builtin::HasAttribute => profile.has_attribute(&name),
+            Builtin::HasCppAttribute if self.cplusplus => profile.has_cpp_attribute(&name),
             Builtin::HasCppAttribute | Builtin::HasCAttribute => profile.has_c_attribute(&name),
-            Builtin::HasBuiltinFunction => profile.builtins.get(&name).copied().unwrap_or(0),
+            Builtin::HasBuiltinFunction => {
+                let cxx = if self.cplusplus { profile.cxx_builtins.get(&name) } else { None };
+                cxx.or_else(|| profile.builtins.get(&name)).copied().unwrap_or(0)
+            }
             Builtin::HasFeature => profile.features.get(&name).copied().unwrap_or(0),
             Builtin::HasExtension => profile.extensions.get(&name).copied().unwrap_or(0),
             _ => 0,

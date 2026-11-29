@@ -221,6 +221,7 @@ impl Config {
             if p.is_absolute() { p.to_path_buf() } else { normalize(&directory.join(p)) }
         };
         let mut debug_macros = false;
+        let mut cplusplus: Option<bool> = None;
         let mut i = 0;
         while i < args.len() {
             let arg = args[i].as_str();
@@ -294,12 +295,16 @@ impl Config {
             } else if let Some(name) = arg.strip_prefix("-std=") {
                 if let Some(std) = Std::parse(name) {
                     config.std = std;
+                } else if config.profile.flag_group(arg).is_some() {
+                    config.flags.push(arg.to_owned());
                 }
+            } else if let Some(language) = value("-x") {
+                cplusplus = Some(matches!(language.as_str(), "c++" | "c++-header"));
             } else if arg == "-ansi" {
                 config.std = Std { year: 1989, gnu: false };
             } else if arg == "-nostdinc" {
                 config.no_std_inc = true;
-            } else if matches!(arg, "-o" | "-x" | "-MF" | "-MT" | "-MQ" | "-arch" | "-target" | "--target") {
+            } else if matches!(arg, "-o" | "-MF" | "-MT" | "-MQ" | "-arch" | "-target" | "--target") {
                 i += 1;
             } else if config.profile.flag_group(arg).is_some() {
                 config.flags.push(arg.to_owned());
@@ -309,13 +314,39 @@ impl Config {
         if debug_macros && config.macro_dump == MacroDump::None {
             config.macro_dump = MacroDump::Definitions;
         }
+        config.set_language(cplusplus);
         config
+    }
+
+    /// Follows `-x`: C++ without a C++ standard gets g++'s default one, and C drops any.
+    fn set_language(&mut self, cplusplus: Option<bool>) {
+        match cplusplus {
+            Some(true) if !self.is_cplusplus() => self.flags.push(DEFAULT_CXX_STD.to_owned()),
+            Some(false) => self.flags.retain(|f| !is_cxx_std(f)),
+            _ => {}
+        }
+    }
+
+    /// Whether the unit is C++: a C++ standard is among the flags, from `-std=c++20` or
+    /// `-x c++`, or from the name of the file of a `compile_commands.json` entry.
+    #[must_use]
+    pub fn is_cplusplus(&self) -> bool {
+        self.flags.iter().any(|f| is_cxx_std(f))
     }
 
     /// A configuration from an entry of `compile_commands.json`.
     #[must_use]
     pub fn from_command(profile: Arc<Profile>, command: &CompileCommand) -> Self {
-        Self::from_args(profile, command.arguments.get(1..).unwrap_or(&[]), &command.directory)
+        let mut config =
+            Self::from_args(profile, command.arguments.get(1..).unwrap_or(&[]), &command.directory);
+        let cxx_file = command.file.extension().is_some_and(|e| {
+            matches!(e.to_str(), Some("cc" | "cpp" | "cxx" | "c++" | "C" | "cp" | "CPP" | "ii"))
+        });
+        let explicit = command.arguments.iter().any(|a| a == "-x" || a.starts_with("-x"));
+        if cxx_file && !explicit && !config.is_cplusplus() {
+            config.flags.push(DEFAULT_CXX_STD.to_owned());
+        }
+        config
     }
 
     /// The directories searched for `#include "..."` after the including file's own, the
@@ -534,4 +565,12 @@ pub fn split_command(command: &str) -> Vec<String> {
         out.push(word);
     }
     out
+}
+
+/// The C++ standard of g++ when none is given.
+const DEFAULT_CXX_STD: &str = "-std=gnu++17";
+
+/// Whether a flag chooses a C++ standard.
+fn is_cxx_std(flag: &str) -> bool {
+    flag.strip_prefix("-std=").is_some_and(|s| s.contains("++"))
 }

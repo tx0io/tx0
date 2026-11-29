@@ -2141,7 +2141,6 @@ finds and why it is precise.
 | `tx0/kotlin:duplicate-when-branch` | strict | warning | smell | two branches of a `when` have the same body, so their conditions could be one branch |
 | `tx0/kotlin:empty-function-body` | strict | warning | smell | a function that is neither an override nor open has an empty body and no comment |
 | `tx0/kotlin:empty-primary-constructor` | strict | warning | style | a class declares an empty primary constructor `()` |
-| `tx0/kotlin:enum-values-copy` | strict | warning | performance | `values()` of an enum is called, which copies the array of entries each time, where `entries` does not |
 | `tx0/kotlin:exception-without-message` | strict | warning | maintainability | a standard exception is thrown without a message |
 | `tx0/kotlin:exit-outside-main` | strict | warning | smell | the process is ended outside `main`, which skips the caller's cleanup |
 | `tx0/kotlin:explicit-garbage-collection` | strict | warning | performance | garbage collection is requested explicitly |
@@ -2195,6 +2194,7 @@ finds and why it is precise.
 | `tx0/kotlin:unnecessary-let` | strict | warning | style | `let` only calls a member on its argument, which a plain or safe call does directly |
 | `tx0/kotlin:unspecific-exception-raised` | strict | warning | smell | `Exception`, `RuntimeException`, `Throwable` or `Error` is thrown, which callers cannot tell apart |
 | `tx0/kotlin:unused-parameter` | strict | warning | smell | a parameter of a private function is never read |
+| `tx0/kotlin:values-instead-of-entries` | strict | warning | performance | `values()` of an enum is called, which copies the array of entries each time, where `entries` does not |
 | `tx0/kotlin:webview-javascript-enabled` | strict | warning | security, android, cwe-79 | JavaScript is enabled in a `WebView`, which runs scripts of every page it loads |
 | `tx0/kotlin:webview-javascript-interface` | strict | warning | security, android, cwe-749 | an object is exposed to the scripts of a `WebView` |
 | `tx0/kotlin:array-call-in-annotation` | all | warning | style | an annotation argument uses `arrayOf(...)` where the literal `[...]` is allowed |

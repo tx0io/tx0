@@ -5,6 +5,8 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 publish.workspace = true
 
 [dependencies]
@@ -12,17 +14,17 @@ tx0-fingerprint.workspace = true
 tx0-syntax.workspace = true
 
 [dev-dependencies]
-tx0-c-rules.workspace = true
-tx0-go-rules.workspace = true
-tx0-java-rules.workspace = true
-tx0-php-rules.workspace = true
-tx0-rust-rules.workspace = true
-tx0-csharp-rules.workspace = true
-tx0-kotlin-rules.workspace = true
-tx0-python-rules.workspace = true
-tx0-ts.workspace = true
-tx0-ts-rules.workspace = true
-tx0-testkit.workspace = true
+tx0-c-rules = { path = "../rules-c" }
+tx0-go-rules = { path = "../rules-go" }
+tx0-java-rules = { path = "../rules-java" }
+tx0-php-rules = { path = "../rules-php" }
+tx0-rust-rules = { path = "../rules-rust" }
+tx0-csharp-rules = { path = "../rules-csharp" }
+tx0-kotlin-rules = { path = "../rules-kotlin" }
+tx0-python-rules = { path = "../rules-python" }
+tx0-ts = { path = "../lang-ts" }
+tx0-ts-rules = { path = "../rules-ts" }
+tx0-testkit = { path = "../testkit" }
 
 [lints]
 workspace = true
