@@ -170,3 +170,53 @@ fn removing_every_file_of_a_large_tree_is_seen_by_many_threads() {
     assert!(changes.added.is_empty() && changes.modified.is_empty(), "{changes:?}");
     assert!(index.entries().iter().all(|e| e.path.ends_with(".gitignore")));
 }
+
+/// Every file on disk below the root, ignored or not, `/`-separated, without `.git`.
+fn all_files(root: &Path, prefix: &str, out: &mut Vec<String>) {
+    for entry in fs::read_dir(root.join(prefix)).unwrap() {
+        let entry = entry.unwrap();
+        let name = entry.file_name().into_string().unwrap();
+        if name == ".git" {
+            continue;
+        }
+        let path = format!("{prefix}{name}");
+        if entry.file_type().unwrap().is_dir() {
+            all_files(root, &format!("{path}/"), out);
+        } else {
+            out.push(path);
+        }
+    }
+}
+
+/// Asking for one path at a time gives what the walk gives for the whole tree, with and
+/// without ignore files.
+#[test]
+fn a_scope_includes_exactly_the_files_the_walk_lists() {
+    for_each_seed(4, |seed| {
+        let tree = generate(&mut Rng::new(seed));
+        let mut every = Vec::new();
+        all_files(&tree.root, "", &mut every);
+        for ignore_files in [true, false] {
+            let options = Options { ignore_files, threads: 4, ..Options::default() };
+            let mut index = Index::default();
+            index.refresh_with(&tree.root, &tree.probe, options).unwrap();
+            let listed: BTreeSet<&str> = index.entries().iter().map(|e| e.path.as_str()).collect();
+            let mut scope = tx0_index::Scope::new(&tree.root, options);
+            assert_eq!(scope.options().ignore_files, ignore_files);
+            for path in &every {
+                assert_eq!(
+                    scope.includes(path, false),
+                    listed.contains(path.as_str()),
+                    "{path} ({ignore_files})"
+                );
+            }
+            if !ignore_files {
+                assert_eq!(listed.len(), every.len(), "without ignore files every file is listed");
+            }
+        }
+        let mut scope = tx0_index::Scope::new(&tree.root, Options::default());
+        for odd in [".git/config", "a//b.go", "", "d1/.git/x", "/abs.go"] {
+            assert!(!scope.includes(odd, false), "{odd}");
+        }
+    });
+}
