@@ -701,7 +701,7 @@ impl<'s, 'a> Fn<'s, 'a> {
             && let Some(e) = stmt.first_child()
             && e.kind() == CALL_EXPR
             && e.first_child().is_some_and(|f| ASSERTS.contains(&f.text()))
-            && let Some(c) = e.child(ARG_LIST).and_then(|l| l.first_child())
+            && let Some(c) = e.child(ARG_LIST).and_then(SyntaxNode::first_child)
         {
             // `assert(x, "message")` throws where `x` is false.
             let ok = self.b.new_block(at);
@@ -1864,7 +1864,7 @@ fn binary_op(op: &str) -> Option<OpKind> {
     })
 }
 
-/// Whether parentheses are a cast of JavaScript with JSDoc, as
+/// Whether parentheses are a cast of JavaScript with `JSDoc`, as
 /// `/** @type {Connection} */ (graph.get(d))`, to a type without `null` or `undefined`:
 /// the counterpart of TypeScript's `x!`.
 fn jsdoc_cast(paren: SyntaxNode<'_>) -> bool {

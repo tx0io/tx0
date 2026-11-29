@@ -403,16 +403,21 @@ fn typeof_tests() {
     example(
         "null-dereference-across-calls",
         r#"
-function name(names: Map<string, string>, key: string): string | null {
-  return names.has(key) ? names.get(key) ?? "" : null;
+function name(names: string[], key: string): string | null {
+  for (const n of names) {
+    if (n.startsWith(key)) {
+      return n;
+    }
+  }
+  return null;
 }
 
-export function typed(names: Map<string, string>, key: string) {
+export function typed(names: string[], key: string) {
   const n = name(names, key);
   return typeof n === "string" && n.includes("://") ? n.length : 0;
 }
 
-export function untyped(names: Map<string, string>, key: string) {
+export function untyped(names: string[], key: string) {
   const n = name(names, key);
   if (typeof n !== "object") {
     return 0;
