@@ -31,6 +31,9 @@ use tx0_rule::{Analysis, LanguagePack};
 use crate::{Checker, Phase, Request};
 
 static SUMMARY_DOMAIN: Domain = Domain::new("tx0 check summary v1");
+
+/// Kept under the key of a summary when the file has none, which no summary encodes to.
+const NO_SUMMARY: &[u8] = b"tx0 no summary";
 static OUTCOME_DOMAIN: Domain = Domain::new("tx0 check second phase v2");
 static PHASE_DOMAIN: Domain = Domain::new("tx0 check second phase result v2");
 static PHASE_PRINT_DOMAIN: Domain = Domain::new("tx0 check second phase result by summaries v1");
@@ -292,24 +295,27 @@ fn gather_prints(
     request: &Request<'_>,
     files: &[File<'_>],
     wanted: &[usize],
-) -> Option<Vec<Fingerprint>> {
+) -> Option<Vec<Option<Fingerprint>>> {
     let flows = checker.wants_flows(request.config);
     let next = AtomicUsize::new(0);
     let missing = std::sync::atomic::AtomicBool::new(false);
     let threads = request.threads.clamp(1, wanted.len().max(1));
-    let print_of = |n: usize| -> Option<Fingerprint> {
+    // `Some(None)` for a file known to have no summary.
+    let print_of = |n: usize| -> Option<Option<Fingerprint>> {
         let file = &files[wanted[n]];
         if let Some(summary) = &file.input.summary {
-            return Some(summary.print());
+            return Some(Some(summary.print()));
         }
         let pack = &checker.packs[file.input.pack];
         let key = summary_key(request, pack, file.path, file.input.content, flows);
         if let Some(summary) = checker.project.get_summary(key) {
-            return Some(summary.print());
+            return Some(Some(summary.print()));
         }
-        request.cache?.get_with(key, Summary::print_of).ok().flatten().flatten()
+        let read =
+            |bytes: &[u8]| if bytes == NO_SUMMARY { Some(None) } else { Summary::print_of(bytes).map(Some) };
+        request.cache?.get_with(key, read).ok().flatten().flatten()
     };
-    let parts: Vec<Vec<(usize, Fingerprint)>> = thread::scope(|scope| {
+    let parts: Vec<Vec<(usize, Option<Fingerprint>)>> = thread::scope(|scope| {
         let handles: Vec<_> = (0..threads)
             .map(|_| {
                 scope.spawn(|| {
@@ -333,7 +339,7 @@ fn gather_prints(
     if missing.into_inner() {
         return None;
     }
-    let mut all: Vec<(usize, Fingerprint)> = parts.into_iter().flatten().collect();
+    let mut all: Vec<(usize, Option<Fingerprint>)> = parts.into_iter().flatten().collect();
     all.sort_unstable_by_key(|(n, _)| *n);
     (all.len() == wanted.len()).then(|| all.into_iter().map(|(_, p)| p).collect())
 }
@@ -351,7 +357,7 @@ fn take_by_prints(
 ) -> bool {
     let started = Instant::now();
     let Some(prints) = gather_prints(checker, request, files, wanted) else { return false };
-    let print_key = print_key(checker, request, files, wanted, |n| Some(prints[n]));
+    let print_key = print_key(checker, request, files, wanted, |n| prints[n]);
     stats.summaries_time += started.elapsed();
     let started = Instant::now();
     let flows = checker.wants_flows(request.config);
@@ -567,10 +573,14 @@ fn gather(
                         }
                         let pack = &checker.packs[file.input.pack];
                         let key = summary_key(request, pack, file.path, file.input.content, flows);
-                        if let Some(summary) = cached_summary(checker, request, key) {
-                            cached.fetch_add(1, Ordering::Relaxed);
-                            done.push((i, summary));
-                            continue;
+                        match known_summary(checker, request, key) {
+                            Known::Summary(summary) => {
+                                cached.fetch_add(1, Ordering::Relaxed);
+                                done.push((i, summary));
+                                continue;
+                            }
+                            Known::Absent => continue,
+                            Known::Unknown => {}
                         }
                         let Ok(text) = fs::read_to_string(request.root.join(file.path)) else {
                             unread.fetch_add(1, Ordering::Relaxed);
@@ -588,6 +598,10 @@ fn gather(
                             let summary = Arc::new(summary);
                             remember_summary(checker, request, key, &summary);
                             done.push((i, summary));
+                        } else if let Some(cache) = request.cache {
+                            // Kept, so that the next check neither parses the file again nor
+                            // misses the prints of every summary for want of this one.
+                            cache.offer(key, NO_SUMMARY);
                         }
                     }
                 })
@@ -605,13 +619,38 @@ fn gather(
 }
 
 fn cached_summary(checker: &Checker, request: &Request<'_>, key: Fingerprint) -> Option<Arc<Summary>> {
-    if let Some(summary) = checker.project.get_summary(key) {
-        return Some(summary);
+    match known_summary(checker, request, key) {
+        Known::Summary(summary) => Some(summary),
+        Known::Absent | Known::Unknown => None,
     }
-    let bytes = request.cache?.get(key).ok().flatten()?;
-    let summary = Arc::new(Summary::decode(&bytes)?);
-    checker.project.put_summary(key, &summary);
-    Some(summary)
+}
+
+/// What memory or the store know of the summary of a file.
+enum Known {
+    Summary(Arc<Summary>),
+    /// An earlier check found that the file has none.
+    Absent,
+    Unknown,
+}
+
+fn known_summary(checker: &Checker, request: &Request<'_>, key: Fingerprint) -> Known {
+    if let Some(summary) = checker.project.get_summary(key) {
+        return Known::Summary(summary);
+    }
+    let Some(bytes) = request.cache.and_then(|cache| cache.get(key).ok().flatten()) else {
+        return Known::Unknown;
+    };
+    if bytes == NO_SUMMARY {
+        return Known::Absent;
+    }
+    match Summary::decode(&bytes) {
+        Some(summary) => {
+            let summary = Arc::new(summary);
+            checker.project.put_summary(key, &summary);
+            Known::Summary(summary)
+        }
+        None => Known::Unknown,
+    }
 }
 
 /// The outcomes of the files `todo`, reused where their dependencies are unchanged.
