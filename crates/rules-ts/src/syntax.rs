@@ -290,7 +290,30 @@ pub(crate) enum Constant {
     Null,
 }
 
+/// A [`Constant`] as a key of a hash set or map that agrees with `==` on constants: numbers
+/// by their bits with -0 turned into 0. NaN equals nothing and has no key.
+#[derive(PartialEq, Eq, Hash)]
+pub(crate) enum ConstantKey {
+    Number(u64),
+    String(String),
+    BigInt(String),
+    Bool(bool),
+    Null,
+}
+
 impl Constant {
+    /// The key of the constant in a hash set, `None` for NaN.
+    pub(crate) fn into_key(self) -> Option<ConstantKey> {
+        Some(match self {
+            Self::Number(n) if n.is_nan() => return None,
+            // Adding 0 turns -0 into 0 and leaves every other number as it is.
+            Self::Number(n) => ConstantKey::Number((n + 0.0).to_bits()),
+            Self::String(s) => ConstantKey::String(s),
+            Self::BigInt(s) => ConstantKey::BigInt(s),
+            Self::Bool(b) => ConstantKey::Bool(b),
+            Self::Null => ConstantKey::Null,
+        })
+    }
     /// The name of the type, as `typeof` gives it.
     pub(crate) fn type_name(&self) -> &'static str {
         match self {

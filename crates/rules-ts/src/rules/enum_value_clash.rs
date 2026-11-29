@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{ENUM_DECL, ENUM_MEMBER, EQ};
@@ -50,7 +52,7 @@ impl Rule for EnumValueClash {
             if recovered(decl) {
                 continue;
             }
-            let mut seen: Vec<Constant> = Vec::new();
+            let mut seen = HashSet::new();
             let (mut numbers, mut strings) = (false, false);
             for member in decl.children().filter(|m| m.kind() == ENUM_MEMBER) {
                 let value = member.child_token(EQ).and_then(|_| member.children().last()).and_then(constant);
@@ -59,12 +61,9 @@ impl Rule for EnumValueClash {
                     Some(Constant::String(_)) => strings = true,
                     _ => continue,
                 }
-                let value = value.expect("matched above");
-                if seen.contains(&value) {
+                if value.and_then(Constant::into_key).is_some_and(|key| !seen.insert(key)) {
                     let name = member.first_token().map_or("", crate::syntax::token_str).to_owned();
                     cx.report(member, format!("`{name}` has the same value as an earlier member")).emit();
-                } else {
-                    seen.push(value);
                 }
             }
             if numbers && strings {
