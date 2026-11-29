@@ -592,6 +592,24 @@ char *returned(int n)
   char *p = malloc(n);
   return p;
 }
+
+char *copied(const char *s, size_t n)
+{
+  char *p = malloc(n + 1);
+  if (p == NULL)
+    return NULL;
+  p[n] = '\0';
+  return memcpy(p, s, n);
+}
+
+int listed(char **out, const char *s, size_t n)
+{
+  char *p = malloc(n);
+  if (p == NULL)
+    return -1;
+  out[0] = memcpy(p, s, n);
+  return 0;
+}
 "#,
     );
 }

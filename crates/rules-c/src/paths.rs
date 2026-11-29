@@ -278,6 +278,9 @@ const CONVENTION_RELEASERS: &[&str] = &[
     "PyMem_RawFree",
 ];
 
+/// Functions of the C library that return their first argument.
+const RETURN_FIRST: &[&str] = &["memset", "memcpy", "memmove", "strcpy", "strncpy", "strcat", "strncat"];
+
 /// Functions known to neither keep nor release their pointer arguments.
 const LEAVE_ALONE: &[&str] = &[
     "memset",
@@ -724,6 +727,18 @@ impl<'b> Facts<'b> {
                                 d.set(arg, Tag::Handed, hand(call.site, i));
                             }
                         }
+                    }
+                }
+                // `return memcpy(p, src, n);` returns `p` itself, which keeps what `p` owns.
+                if alone
+                    && self.callee(&call.callee).is_some_and(|n| RETURN_FIRST.contains(&n))
+                    && let ([dst], Some(&first)) = (body.list(call.dsts), body.list(call.args).first())
+                {
+                    if let Some(payload) = d.get(first, Tag::Owned) {
+                        d.set(*dst, Tag::Owned, payload);
+                    }
+                    if let Some(null) = self.null(d, first) {
+                        d.set(*dst, Tag::Null, u32::from(null));
                     }
                 }
                 if let (Some(((), resource)), [dst]) = (allocate, body.list(call.dsts)) {
