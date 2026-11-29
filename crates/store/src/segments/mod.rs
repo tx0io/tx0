@@ -1081,6 +1081,9 @@ fn try_lock_sidecar(dir: &Path, id: u64) -> io::Result<Option<File>> {
     let file = match disk::open_append(&path) {
         Ok(file) => file,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        // Windows refuses to open a file that is being removed where the file system cannot
+        // free its name at once: its writer is sealing it.
+        Err(error) if cfg!(windows) && error.kind() == ErrorKind::PermissionDenied => return Ok(None),
         Err(error) => return Err(error),
     };
     if !tx0_sys::lock::try_lock(&file)? {
