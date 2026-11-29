@@ -7,8 +7,8 @@ use tx0_json::Value;
 use tx0_metrics::Function;
 
 use crate::duplication::{Duplicate, Duplication};
-use crate::json::{array, count, num, obj, percent, text};
 use crate::{Measured, MeasuredFile, hundredths};
+use tx0_json::build::{array, count, num, obj, percent, text};
 
 /// What functions are ranked by.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -8,8 +8,8 @@ use std::path::Path;
 use tx0_coverage::{Count, Format, Mapped};
 use tx0_json::Value;
 
-use crate::json::{array, num, obj, percent as percent_value, text};
 use crate::{NewLines, contains, hundredths, percent};
+use tx0_json::build::{array, num, obj, percent as percent_value, text};
 
 /// The reports of a tree, merged and mapped to its files.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

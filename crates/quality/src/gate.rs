@@ -11,8 +11,8 @@ use tx0_metrics::TokenStream;
 
 use crate::coverage::ranges_text;
 use crate::duplication::Duplication;
-use crate::json::{array, num, obj, percent as percent_value, text};
 use crate::{Measured, NewLines, contains, hundredths, percent};
+use tx0_json::build::{array, num, obj, percent as percent_value, text};
 
 /// Findings by level.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
