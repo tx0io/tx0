@@ -754,6 +754,25 @@ impl<'b> Facts<'b> {
                     Self::escape(d, arg);
                 }
             }
+            // The lowering lets a macro of a header, by its name in capitals, assign the
+            // variables declared without a value: what such a variable owned, it still
+            // owns as far as the analysis can tell.
+            Inst::Intrinsic { dst: Some(dst), name, args }
+                if body.symbol(*name) == "macro" && body.list(*args).is_empty() =>
+            {
+                let named = body.value(*dst).name;
+                let held = d
+                    .0
+                    .iter()
+                    .find(|&&(v, t, _)| t == Tag::Owned && named.is_some() && body.value(v).name == named);
+                if let Some(&(owner, _, payload)) = held {
+                    let null = self.null(d, owner);
+                    d.set(*dst, Tag::Owned, payload);
+                    if let Some(null) = null {
+                        d.set(*dst, Tag::Null, u32::from(null));
+                    }
+                }
+            }
             Inst::Intrinsic { args, .. } | Inst::MakeClosure { captures: args, .. } => {
                 for &arg in body.list(*args) {
                     Self::escape(d, arg);

@@ -253,6 +253,17 @@ void stored(int v)
     keep_node(n);
 }
 
+int handed_out(int v, struct node **out)
+{
+    struct node *n;
+    n = node_new(v);
+    if (!n)
+        return -1;
+    LOCK(v);
+    *out = n;
+    return 0;
+}
+
 struct node *table[4];
 
 int stored_through(struct node **out)

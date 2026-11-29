@@ -602,6 +602,17 @@ char *copied(const char *s, size_t n)
   return memcpy(p, s, n);
 }
 
+int locked(char **out, int n)
+{
+  char *p;
+  p = malloc(n);
+  if (p == NULL)
+    return -1;
+  LOCK(n);
+  *out = p;
+  return 0;
+}
+
 int listed(char **out, const char *s, size_t n)
 {
   char *p = malloc(n);
