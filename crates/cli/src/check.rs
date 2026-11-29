@@ -461,6 +461,11 @@ impl<'a> Tree<'a> {
             timed(self.context, "record contents", || self.record_contents(&report.contents));
         }
         report.findings.extend(crate::quality::duplicate_findings(self, all, scope)?);
+        if self.context.timings {
+            for note in &report.notes {
+                eprintln!("{note}");
+            }
+        }
         if self.context.timings && (report.second_phase.files > 0 || report.second_phase.reused > 0) {
             let s = report.second_phase;
             eprintln!(
@@ -574,7 +579,7 @@ fn find_positions(
     drop(known);
     // Each thread holds one file at a time, in a buffer it reuses; a few threads keep up with
     // the disk, and the largest files of a tree stay out of memory but for a few at once.
-    let threads = thread::available_parallelism().map_or(1, usize::from).min(POSITION_THREADS);
+    let threads = tx0_index::parallelism().min(POSITION_THREADS);
     let threads = threads.min(groups.len().div_ceil(64)).max(1);
     let next = std::sync::atomic::AtomicUsize::new(0);
     let work = || {

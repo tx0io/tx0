@@ -12,7 +12,7 @@ pub(crate) struct EnumValuesCall(RuleInfo);
 impl EnumValuesCall {
     pub(crate) fn new() -> Self {
         Self(info(
-            "enum-values-copy",
+            "values-instead-of-entries",
             Tier::Strict,
             Level::Warning,
             &["performance"],

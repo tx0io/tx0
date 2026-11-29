@@ -12,7 +12,7 @@ LABEL org.opencontainers.image.title="tx0" \
       org.opencontainers.image.url="https://tx0.io" \
       org.opencontainers.image.source="https://github.com/tx0io/tx0" \
       org.opencontainers.image.licenses="MIT OR Apache-2.0"
-COPY LICENSE-MIT LICENSE-APACHE /usr/share/doc/tx0/
+COPY LICENSE-MIT LICENSE-APACHE THIRD_PARTY.md /usr/share/doc/tx0/
 COPY ${TARGETARCH}/tx0 /usr/local/bin/tx0
 # Without HOME the cache would land in the mounted tree; keep it inside the container.
 ENV TX0_CACHE=/var/cache/tx0

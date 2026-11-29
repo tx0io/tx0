@@ -356,5 +356,70 @@ fn liveness_does_not_depend_on_the_order_and_agrees_with_needed_values() {
                 assert!(needed[v], "v{v} is live but not needed\n{}", body.dump());
             }
         }
+        // An argument passed to a parameter live at the target is live at the end of the
+        // edge's source, also where the arguments of a loop swap its parameters.
+        for id in body.block_ids() {
+            for (edge, kind) in body.block(id).term.edges() {
+                for (param, arg) in body.bindings(edge, kind) {
+                    if default.start[edge.block.index()].contains(param.index()) {
+                        assert!(
+                            default.end[id.index()].contains(arg.index()),
+                            "{arg} is passed to the live {param} but is not live at the end of {id}\n{}",
+                            body.dump()
+                        );
+                    }
+                }
+            }
+        }
     });
+}
+
+#[test]
+fn liveness_passes_block_parameters_as_one_parallel_copy() {
+    // x = 1; y = 2; loop { x = y; y = 3 }; return x. The back edge passes the header's own
+    // parameter for y to the one for x, so it is live at the end of the loop body. Both
+    // orders of the parameters are tried.
+    for first_exit in [false, true] {
+        let mut b = Builder::new(FuncKey::default(), BodyKind::Function, Span::default());
+        let none = Span::default();
+        let (x, y) = (b.new_var("x"), b.new_var("y"));
+        let entry = b.entry();
+        let (header, body, exit) = (b.new_block(none), b.new_block(none), b.new_block(none));
+        let input = b.intern("input");
+        for (var, value) in [(x, 1), (y, 2)] {
+            let v = b.constant(entry, Constant::Int(value), none);
+            b.write_var(var, entry, v);
+        }
+        b.terminate(entry, Terminator::Goto(Edge::to(header)), none);
+        let cond =
+            b.define(header, none, |dst| Inst::Intrinsic { dst: Some(dst), name: input, args: vec![] });
+        b.terminate(header, Terminator::Branch { cond, then: Edge::to(body), else_: Edge::to(exit) }, none);
+        // Parameters are made in the order variables are first read, so lowering the exit
+        // first puts the parameter for x before the one for y.
+        for part in if first_exit { [true, false] } else { [false, true] } {
+            if part {
+                let result = b.read_var(x, exit);
+                b.terminate(exit, Terminator::Return(vec![result]), none);
+            } else {
+                let v = b.read_var(y, body);
+                b.write_var(x, body, v);
+                let three = b.constant(body, Constant::Int(3), none);
+                b.write_var(y, body, three);
+                b.terminate(body, Terminator::Goto(Edge::to(header)), none);
+            }
+        }
+        let ir = b.finish().unwrap();
+        let live = solve(&Liveness, &ir, Limits::default());
+        // Blocks are renumbered when the body is finished; find the back edge by what it
+        // passes.
+        let passed = ir.block_ids().find_map(|id| {
+            ir.block(id).term.edges().find_map(|(edge, kind)| {
+                let params = ir.params_of(edge.block);
+                let mut bindings = ir.bindings(edge, kind);
+                bindings.find(|(param, arg)| params.contains(arg) && param != arg).map(|(_, arg)| (id, arg))
+            })
+        });
+        let (from, arg) = passed.unwrap_or_else(|| panic!("no parameter passed to another\n{}", ir.dump()));
+        assert!(live.end[from.index()].contains(arg.index()), "{arg} is not live\n{}", ir.dump());
+    }
 }

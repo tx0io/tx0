@@ -21,7 +21,7 @@ impl FinallyJump {
     pub(crate) fn new() -> Self {
         Self(info(
             "finally-jump",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`return`, `break` or `continue` leaves a `finally` block",

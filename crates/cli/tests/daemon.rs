@@ -159,3 +159,86 @@ fn an_idle_daemon_ends_and_the_command_works_alone() {
     let second = Run::from(project.command().arg("daemon").output().unwrap());
     assert_eq!(second.code, Some(2), "{second:?}");
 }
+
+/// The files of the daemon's deltas directory, once it has caught up.
+fn deltas_left(project: &Project) -> Vec<std::path::PathBuf> {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        let mut left = Vec::new();
+        for root in std::fs::read_dir(project.cache().join("roots")).into_iter().flatten().flatten() {
+            if let Ok(dir) = std::fs::read_dir(root.path().join("deltas")) {
+                left.extend(dir.flatten().map(|e| e.path()));
+            }
+        }
+        if left.is_empty() || Instant::now() > deadline {
+            return left;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// The children of a process.
+fn children(pid: u32) -> Vec<u32> {
+    std::fs::read_to_string(format!("/proc/{pid}/task/{pid}/children"))
+        .unwrap_or_default()
+        .split_whitespace()
+        .filter_map(|p| p.parse().ok())
+        .collect()
+}
+
+#[test]
+fn a_killed_request_leaves_no_partial_state() {
+    let project = Project::new();
+    for i in 0..400 {
+        project.write(&format!("d{}/f{i}.go", i % 7), GO_TWO);
+    }
+    let daemon = start(&project, "1m");
+    let expected = alone(&project, &["check", "--format", "agent"]);
+    // Kill the child of the next request while it runs. Whether it is caught running or
+    // not, the client gets the right answer, from the daemon or by itself.
+    let run = std::thread::scope(|scope| {
+        let request = scope.spawn(|| project.tx0(&["check", "--format", "agent", "--no-cache"]));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while !request.is_finished() && Instant::now() < deadline {
+            for child in children(daemon.0.id()) {
+                let _ = std::process::Command::new("kill").args(["-9", &child.to_string()]).status();
+            }
+        }
+        request.join().unwrap()
+    });
+    assert_eq!(run.stdout, expected.stdout);
+    // The daemon still answers, the same as the command alone, and keeps nothing of the
+    // killed request.
+    for _ in 0..3 {
+        let served = project.tx0(&["check", "--format", "agent", "--timings"]);
+        assert!(answered(&served), "{}", served.stderr);
+        assert_eq!(served.stdout, expected.stdout);
+    }
+    assert_eq!(deltas_left(&project), Vec::<std::path::PathBuf>::new());
+}
+
+#[test]
+fn a_daemon_starts_where_the_cache_and_temporary_paths_are_long() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"default\"\n");
+    project.write("a.go", GO_BAD);
+    let long = project.cache().join("a-directory-name-that-is-long-enough".repeat(4));
+    std::fs::create_dir_all(&long).unwrap();
+    let command = |args: &[&str]| {
+        let mut command = project.command();
+        command
+            .args(args)
+            .env("TX0_CACHE", long.join("cache"))
+            .env("TMPDIR", &long)
+            .env_remove("XDG_RUNTIME_DIR");
+        command
+    };
+    let child =
+        command(&["daemon", "--idle", "1m"]).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+    let _daemon = Daemon(child);
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while !answered(&Run::from(command(&["check", "--timings"]).output().unwrap())) {
+        assert!(Instant::now() < deadline, "the daemon did not start");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}

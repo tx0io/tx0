@@ -19,7 +19,7 @@ impl FreePointerOffset {
     pub(crate) fn new() -> Self {
         Self(info(
             "free-pointer-offset",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-761"],
             "`free` is given a pointer computed by adding to or subtracting from another pointer",

@@ -22,7 +22,7 @@ impl MixedBoxConditional {
     pub(crate) fn new() -> Self {
         Self(info(
             "mixed-box-conditional",
-            Tier::Default,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "a conditional expression mixes different numeric boxes, so both are unboxed and converted",

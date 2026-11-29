@@ -27,7 +27,7 @@ impl RemoveInAscendingLoop {
     pub(crate) fn new() -> Self {
         Self(info(
             "index-removal-skips-element",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "elements are removed by index in a loop counting up, so the element after each removed one is skipped",

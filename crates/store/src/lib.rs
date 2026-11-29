@@ -20,9 +20,13 @@
 mod archive;
 mod cache;
 mod directory;
+pub mod overlay;
 mod segments;
+pub mod table;
 
 pub use archive::{ArchiveWriter, MAX_ARCHIVED, MAX_LABEL, Summary, read_archive};
 pub use cache::Cache;
 pub use directory::Store;
+pub use overlay::{Delta, InOrder, Overlay};
 pub use segments::{Collected, Config, SegmentReader, SegmentStore, Stats};
+pub use table::{Table, TableBuilder, TableError};

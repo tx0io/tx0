@@ -22,7 +22,7 @@ impl NestedLoopSameCounter {
     pub(crate) fn new() -> Self {
         Self(info(
             "nested-loop-same-counter",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a loop nested in another one counts with the same variable and starts it over",

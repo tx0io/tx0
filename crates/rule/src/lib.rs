@@ -15,6 +15,7 @@ use std::rc::Rc;
 
 mod dispatch;
 pub mod testing;
+pub mod vendored;
 
 pub use dispatch::{Plan, Triggers};
 
@@ -175,6 +176,12 @@ pub trait Environment: Send + Sync {
     /// only the text. The view's fingerprint becomes part of the file's cache key, so it must
     /// cover everything the view was made from other than the text.
     fn view(&self, path: &str, text: &str) -> Option<View>;
+
+    /// What a person reading the details of a check should know about the environment, such
+    /// as headers that came with tx0 because the machine has none. Read after the check.
+    fn notes(&self) -> Vec<String> {
+        Vec::new()
+    }
 }
 
 /// Makes the [`Environment`] of a tree from its root, or `None` if the tree has nothing

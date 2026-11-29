@@ -17,7 +17,7 @@ impl UncheckedReadCast {
     pub(crate) fn new() -> Self {
         Self(info(
             "unchecked-read-cast",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "the result of `read()` is cast to `char` or `byte` before the end of input is checked",

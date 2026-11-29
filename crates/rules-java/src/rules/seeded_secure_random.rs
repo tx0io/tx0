@@ -23,7 +23,7 @@ impl SeededSecureRandom {
     pub(crate) fn new() -> Self {
         Self(info(
             "seeded-secure-random",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["security", "cwe-336"],
             "a `SecureRandom` gets a seed written in the source",

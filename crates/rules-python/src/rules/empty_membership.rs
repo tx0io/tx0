@@ -15,7 +15,7 @@ impl EmptyMembership {
     pub(crate) fn new() -> Self {
         Self(info(
             "empty-membership",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a value is looked up with `in` in an empty display",

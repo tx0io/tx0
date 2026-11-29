@@ -391,6 +391,11 @@ impl Lexer<'_> {
     /// Notes `import` and `export` declarations at the top level and `import.meta`, before
     /// `kind` is pushed. The keyword decides together with the token after it.
     fn note_module_syntax(&mut self, kind: SyntaxKind) {
+        // Most tokens neither are nor follow `import`, `export` or `.`, and decide nothing.
+        if !matches!(self.prev, IMPORT_KW | EXPORT_KW | DOT) && !matches!(kind, IMPORT_KW | EXPORT_KW) {
+            self.keyword_at_top_level = false;
+            return;
+        }
         let kinds = &self.tokens.kinds;
         // `prev` is the last token pushed, or EOF before the first.
         let declaration = match self.prev {
@@ -450,6 +455,10 @@ impl Lexer<'_> {
         {
             self.pos = start + 1;
             self.out.trivia(WHITESPACE, TriviaClass::Whitespace, start);
+            return false;
+        }
+        // Most often a token follows another without trivia.
+        if !self.text.get(start).is_some_and(|&b| TRIVIA_START.contains(b)) {
             return false;
         }
         let mut newline = false;

@@ -86,12 +86,18 @@ fn comment_body(comment: &str) -> &str {
 /// The go tool ignores directories named `testdata` and files and directories whose names
 /// start with `_` or `.`; so do we.
 fn skips(path: &str) -> bool {
+    if tx0_rule::vendored::path(path) {
+        return true;
+    }
     path.split('/').any(|part| part == "testdata" || part.starts_with('_') || part.starts_with('.'))
 }
 
 /// The marker Go's tools look for: a line `// Code generated ... DO NOT EDIT.` before the
 /// package clause.
 fn generated(text: &str) -> bool {
+    if tx0_rule::vendored::text(text) {
+        return true;
+    }
     text.lines()
         .take_while(|line| !line.starts_with("package "))
         .any(|line| line.starts_with("// Code generated ") && line.trim_end().ends_with(" DO NOT EDIT."))

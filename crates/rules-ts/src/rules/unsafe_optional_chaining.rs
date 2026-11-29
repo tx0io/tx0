@@ -25,7 +25,7 @@ impl UnsafeOptionalChaining {
     pub(crate) fn new() -> Self {
         Self(info(
             "unsafe-optional-chaining",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a `?.` chain ends where `undefined` throws a `TypeError`",

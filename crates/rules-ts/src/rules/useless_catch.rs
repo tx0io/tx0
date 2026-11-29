@@ -16,7 +16,7 @@ impl UselessCatch {
     pub(crate) fn new() -> Self {
         Self(info(
             "useless-catch",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["smell"],
             "a `catch` clause only throws the error it caught again",

@@ -53,8 +53,8 @@ fn is_id(text: &str) -> bool {
 fn an_agent_initializes_lists_and_calls_the_tools() {
     let project = Project::new();
     project.write("src/main.go", GO_BAD);
-    project.write("lib/b.py", "def f(x):\n    x = x\n    return x\n");
-    project.write("tx0.toml", "[rules]\n\"tx0/python:self-assignment\" = \"error\"\n");
+    project.write("lib/b.py", "def f(x):\n    return x or x\n");
+    project.write("tx0.toml", "[rules]\n\"tx0/python:identical-operands\" = \"error\"\n");
     let replies = session(
         &project,
         &["mcp"],
@@ -67,7 +67,7 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
             &call(5, "check", r#"{"paths":["src/"]}"#),
             &call(6, "rules", r#"{"path":"lib/b.py"}"#),
             &call(7, "rules", "{}"),
-            &call(8, "explain", r#"{"rule":"tx0/python:self-assignment","path":"lib/b.py"}"#),
+            &call(8, "explain", r#"{"rule":"tx0/python:identical-operands","path":"lib/b.py"}"#),
             &call(9, "check", r#"{"level":"error"}"#),
         ],
     );
@@ -115,9 +115,9 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
     let paths: Vec<&str> = findings.iter().map(|f| str_at(f, "path")).collect();
     assert_eq!(paths, ["lib/b.py", "src/main.go"]);
     assert_eq!(str_at(&findings[0], "severity"), "error", "tx0.toml applies");
-    assert_eq!((u64_at(&findings[0], "line"), u64_at(&findings[0], "column")), (2, 5));
-    assert!(is_id(str_at(&findings[0], "id")));
-    assert!(all.contains(&format!("  {} 2:5 error tx0/python:self-assignment", str_at(&findings[0], "id"))));
+    assert_eq!((u64_at(&findings[0], "line"), u64_at(&findings[0], "column")), (2, 12));
+    let id = str_at(&findings[0], "id");
+    assert!(is_id(id) && all.contains(&format!("  {id} 2:12 error tx0/python:identical-operands")));
 
     let (scoped, _) = result_text(&replies[4]);
     assert!(scoped.starts_with("tx0: 1 finding (1 warning) in 1 file;"), "{scoped}");
@@ -127,7 +127,7 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
     let rule = rules
         .lines()
         .map(json)
-        .find(|r| str_at(r, "id") == "tx0/python:self-assignment")
+        .find(|r| str_at(r, "id") == "tx0/python:identical-operands")
         .expect("the rule is listed");
     assert_eq!(at(&rule, "runs").as_bool(), Some(true));
     assert_eq!(str_at(&rule, "tier"), "default");
@@ -137,9 +137,9 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
     assert!(unscoped.lines().map(json).all(|r| r.get("runs").is_none()));
 
     let (explain, _) = result_text(&replies[7]);
-    assert!(explain.starts_with("tx0/python:self-assignment\nfinds: "), "{explain}");
+    assert!(explain.starts_with("tx0/python:identical-operands\nfinds: "), "{explain}");
     assert!(
-        explain.ends_with("tx0/python:self-assignment on lib/b.py: error\n  the rule is in tier `default`, the project uses `default` (by default)\n  `tx0/python:self-assignment` in [rules] (line 2)\n"),
+        explain.ends_with("tx0/python:identical-operands on lib/b.py: error\n  the rule is in tier `default`, the project uses `default` (by default)\n  `tx0/python:identical-operands` in [rules] (line 2)\n"),
         "{explain}"
     );
 

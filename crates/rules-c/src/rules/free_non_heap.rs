@@ -21,7 +21,7 @@ impl FreeNonHeap {
     pub(crate) fn new() -> Self {
         Self(info(
             "free-non-heap",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`free` is given memory that was not allocated on the heap",

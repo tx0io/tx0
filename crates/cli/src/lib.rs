@@ -21,6 +21,7 @@ pub mod daemon;
 mod explain;
 mod fix;
 mod gate;
+mod hot;
 mod introduced;
 mod jsonc;
 mod last;
@@ -65,8 +66,6 @@ commands:
                          0 shows all
     --root DIR           the root of the tree; by default the nearest directory above
                          the first PATH with tx0.toml or .git
-    --push               then push the findings of the tree to the tx0 server, as
-                         `tx0 push` does; takes its options too
   fix [PATH...]         apply the fixes that keep behaviour
     --unsafe             also apply fixes that may change behaviour
     --finding ID         apply the fix of this finding only, safe or not; may be repeated
@@ -149,18 +148,6 @@ commands:
                          and works alone otherwise. A hook starts one when none answers,
                          unless CI is set; TX0_DAEMON=1 lets every command start one,
                          TX0_DAEMON=ask none, and TX0_DAEMON=0 never asks one
-  login [URL]            log in to a tx0 server (by default https://app.tx0.io) in the
-                         browser and keep the token in the system keychain
-    --no-browser         only print the address and the code
-  logout [URL]           revoke and forget the token of a server
-  whoami [URL]           show the account of the token
-  push [PATH]            send the findings of the last check to the tx0 server, as a delta
-                         when the server has the previous push; checks first if the tree
-                         changed since. Source code is sent only when both [server]
-                         snippets in tx0.toml and the server's policy allow it
-    --project ORG/NAME   the project on the server, instead of [server] project
-    --branch NAME        the branch, when git and CI do not say
-    --dry-run            print what would be sent and send nothing
   help                   show this text
 
 options:

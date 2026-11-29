@@ -19,7 +19,7 @@ impl GetterWithoutReturn {
     pub(crate) fn new() -> Self {
         Self(info(
             "getter-without-return",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a getter has no `return`, so reading the property gives `undefined`",

@@ -301,3 +301,56 @@ fn short_threads_reuse_parked_heaps() {
     });
     freer.join().unwrap();
 }
+
+/// Threads free whole segments of another thread's blocks while that thread keeps
+/// allocating, so its pages empty through remote frees, are taken back and their segments
+/// given back while the freeing threads may still be finishing their frees.
+#[test]
+fn segments_emptied_by_other_threads_go_back_safely() {
+    let workers = 6;
+    let (send, receive) = mpsc::sync_channel::<Vec<Live>>(4);
+    let receive = Arc::new(std::sync::Mutex::new(receive));
+    let freers: Vec<_> = (0..workers)
+        .map(|_| {
+            let receive = Arc::clone(&receive);
+            thread::spawn(move || {
+                loop {
+                    let batch = receive.lock().unwrap().recv();
+                    let Ok(batch) = batch else { break };
+                    for block in batch {
+                        block.free();
+                    }
+                }
+            })
+        })
+        .collect();
+    let mut rng = Rng::new(7);
+    let mut churn = Vec::new();
+    for round in 0..300u64 {
+        // About a segment of blocks of one class, all freed by other threads.
+        let size = [48, 200, 1000, 3000, 20_000][rng.index(5)];
+        let count = (4 << 20) / size;
+        let batch: Vec<Live> = (0..count)
+            .map(|i| Live::new(Layout::from_size_align(size, 8).unwrap(), round << 32 | i as u64, false))
+            .collect();
+        send.send(batch).unwrap();
+        // Meanwhile this thread allocates and frees, taking back what the others freed.
+        for step in 0..2000u64 {
+            churn.push(Live::new(
+                Layout::from_size_align(1 + rng.below(4096) as usize, 8).unwrap(),
+                step,
+                false,
+            ));
+            if churn.len() > 500 {
+                churn.swap_remove(rng.index(churn.len())).free();
+            }
+        }
+    }
+    drop(send);
+    for freer in freers {
+        freer.join().unwrap();
+    }
+    for block in churn {
+        block.free();
+    }
+}

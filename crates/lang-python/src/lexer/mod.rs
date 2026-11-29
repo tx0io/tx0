@@ -25,7 +25,7 @@
 
 mod strings;
 
-use tx0_syntax::scan::{ByteSet, blank_run};
+use tx0_syntax::scan::{ByteSet, blank_run, find_any3};
 use tx0_syntax::{Lexed, SyntaxKind, TriviaClass};
 
 use crate::kind::*;
@@ -202,8 +202,7 @@ impl Lexer<'_> {
                     self.out.trivia(WHITESPACE, TriviaClass::Whitespace, start);
                 }
                 b'#' => {
-                    let rest = &self.text[start..];
-                    self.pos += rest.iter().position(|&b| b == b'\n' || b == b'\r').unwrap_or(rest.len());
+                    self.pos = find_any3(*b"\n\r\n", self.text, start).unwrap_or(self.text.len());
                     let comment = &self.text[start..self.pos];
                     self.check_text(start, self.pos);
                     self.out.trivia(COMMENT, comment_class(comment), start);

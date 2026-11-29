@@ -22,7 +22,7 @@ impl ReturnLocalAddress {
     pub(crate) fn new() -> Self {
         Self(info(
             "return-local-address",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a function returns the address of one of its local variables",

@@ -101,18 +101,25 @@ pub(crate) fn rule_card(checker: &Checker, id: &str) -> Result<String, Error> {
 fn describe(checker: &Checker, rule: &RuleInfo) -> String {
     let packs: Vec<_> =
         checker.packs().iter().filter(|p| p.rules.iter().any(|r| r.info().id == rule.id)).collect();
-    let mut languages: Vec<String> = packs
-        .iter()
-        .map(|p| {
+    // Languages by the name people write, once each: the dialects of a language, such as
+    // those of SQL, are packs of their own.
+    let mut by_name: Vec<(String, Vec<String>)> = Vec::new();
+    for p in &packs {
+        let name = crate::ui::words::language_name(p.language.name);
+        let index = by_name.iter().position(|(n, _)| *n == name).unwrap_or_else(|| {
+            by_name.push((name, Vec::new()));
+            by_name.len() - 1
+        });
+        for e in p.extensions {
             // Entries that start with an uppercase letter are file names, such as Dockerfile.
-            let patterns: Vec<String> = p
-                .extensions
-                .iter()
-                .map(|e| if e.starts_with(char::is_uppercase) { (*e).to_owned() } else { format!(".{e}") })
-                .collect();
-            format!("{} ({})", p.language.name, patterns.join(" "))
-        })
-        .collect();
+            let e = if e.starts_with(char::is_uppercase) { (*e).to_owned() } else { format!(".{e}") };
+            if !by_name[index].1.contains(&e) {
+                by_name[index].1.push(e);
+            }
+        }
+    }
+    let mut languages: Vec<String> =
+        by_name.iter().map(|(name, extensions)| format!("{name} ({})", extensions.join(" "))).collect();
     if checker.overlays().iter().any(|o| o.rules.iter().any(|r| r.info().id == rule.id)) {
         languages.push("every text file".to_owned());
     }

@@ -8,7 +8,7 @@ use tx0_testkit::{Rng, for_each_seed, snapshot};
 
 const GO_BAD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
 const GO_GOOD: &str = "package main\n\nfunc main() {}\n";
-const PY_BAD: &str = "def f(x):\n    x = x\n    return x\n";
+const PY_BAD: &str = "def f(x):\n    return x or x\n";
 const GO_STRICT: &str = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
 
 /// The ids in agent output, in order.
@@ -122,12 +122,12 @@ fn changed_reports_what_the_changes_introduced() {
     assert_eq!(clean.code, Some(0), "{clean:?}");
     assert_eq!(clean.stdout, "tx0: no findings; gate passed\n");
 
-    // A return makes old lines unreachable; the old finding moves and is reindented.
-    let after = "package main\n\nfunc f(a int) int {\n\treturn a\n\tif a > 0 {\n\t\ta++\n\t}\n\tx := a\n\tx = x\n\treturn a + x\n}\n";
+    // A new condition compares a with itself; the old finding moves and is not new.
+    let after = "package main\n\nfunc f(a int) int {\n\tif a > 0 && a > 0 {\n\t\ta++\n\t}\n\tx := a\n\tx = x\n\treturn a + x\n}\n";
     project.write("main.go", after);
     let changed = project.tx0(&["check", "--format", "agent", "--changed"]);
     assert_eq!(changed.code, Some(1), "{changed:?}");
-    assert!(changed.stdout.contains("tx0/go:unreachable-code"), "{}", changed.stdout);
+    assert!(changed.stdout.contains("tx0/go:identical-operands"), "{}", changed.stdout);
     assert!(!changed.stdout.contains("self-assignment"), "moved code is not new: {}", changed.stdout);
     assert!(!changed.stdout.contains("other.go"), "{}", changed.stdout);
     let since = project.tx0(&["check", "--format", "agent", "--since", "HEAD"]);
@@ -340,7 +340,7 @@ fn suppressions_are_written_in_the_language_of_the_file() {
     assert_eq!(python.code, Some(0), "{python:?}");
     assert_eq!(
         project.read("a.py"),
-        "def f(x):\n    # tx0: ignore[tx0/python:self-assignment] reason=\"a test of the rule\" until=2999-01-01\n    x = x\n    return x\n"
+        "def f(x):\n    # tx0: ignore[tx0/python:identical-operands] reason=\"a test of the rule\" until=2999-01-01\n    return x or x\n"
     );
     assert!(
         python.stdout.starts_with(&format!("suppressed {} at a.py:2: # tx0: ignore[", found[0])),
@@ -395,10 +395,10 @@ fn explain_prints_cards_for_rules_and_findings() {
     project.write("main.go", GO_BAD);
     let rule = project.tx0(&["explain", "tx0/go:self-assignment"]);
     assert_eq!(rule.code, Some(0), "{rule:?}");
-    assert!(rule.stdout.starts_with("tx0/go:self-assignment\nfinds: a value is assigned to itself\nlanguages: go (.go)\ntier: default ("), "{}", rule.stdout);
+    assert!(rule.stdout.starts_with("tx0/go:self-assignment\nfinds: a value is assigned to itself\nlanguages: Go (.go)\ntier: default ("), "{}", rule.stdout);
     assert!(rule.stdout.contains("suppress: tx0 suppress ID --reason"), "{}", rule.stdout);
-    let python = project.tx0(&["explain", "tx0/python:self-assignment"]);
-    assert!(python.stdout.contains("`# tx0: ignore[tx0/python:self-assignment]"), "{}", python.stdout);
+    let python = project.tx0(&["explain", "tx0/python:identical-operands"]);
+    assert!(python.stdout.contains("`# tx0: ignore[tx0/python:identical-operands]"), "{}", python.stdout);
 
     let id = ids(&project.tx0(&["check", "--format", "agent"]).stdout).remove(0);
     let finding = project.tx0(&["explain", &id]);
