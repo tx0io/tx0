@@ -140,6 +140,14 @@ fn kotlin_rules_survive_pathological_input() {
             "overriding property copies a parameter of the same name",
             "class R {\n    fun <I : Serializable, O> register(key: String, contract: Contract<I, O>): Launcher<I, O> {\n        return object : Launcher<I, O>() {\n            override fun launch(input: I) {\n                val code = codes[key] ?: throw IllegalStateException(\"unregistered $contract and $input\")\n                callbacks[key] = Callbacks(contract)\n                onLaunch(code, contract, input)\n            }\n\n            override val contract = contract\n        }\n    }\n}\n".to_owned(),
         ),
+        // The same cycles reached from a string template, which hung at tier all.
+        ("template of a property initialized with itself", "class A { val x = x; fun g() = \"$x\" }\n".to_owned()),
+        ("template of two properties initialized with each other", "class A { val x = y; val y = x; fun g() = \"$x\" }\n".to_owned()),
+        ("template of a top-level property initialized with itself", "val x = x\nfun g() = \"$x\"\n".to_owned()),
+        (
+            "template of an overriding property initialized with a parameter of the same name",
+            "fun f(contract: String) = object { override val contract = contract; fun g() = \"with $contract\" }\n".to_owned(),
+        ),
         ("recursive type alias", "typealias T = List<T>\nfun f(t: T): T = t\n".to_owned()),
     ];
     survives(&tx0_kotlin_rules::pack(), "a.kt", &with_garbage(sample, specific));
