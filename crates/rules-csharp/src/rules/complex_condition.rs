@@ -2,9 +2,10 @@ use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
 use tx0_csharp::kind::{BINARY_EXPR, PAREN_EXPR};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
+use tx0_syntax::shape::descendants_within;
 
 use super::info;
-use crate::syntax::{enclosing_body, operation};
+use crate::syntax::{BODIES, operation};
 
 /// A long chain of `&&` and `||` hides which combination of cases it accepts. Naming parts
 /// of it, in variables or methods, makes each part checkable on its own. The maximum is the
@@ -46,15 +47,10 @@ impl Rule for ComplexCondition {
             if !logical(expr) || expr.parent().is_some_and(|p| logical(unparen_up(p))) {
                 continue;
             }
-            let count = 1 + expr
-                .descendants()
-                .skip(1)
-                .filter(|n| {
-                    logical(*n)
-                        && enclosing_body(*n).map(tx0_syntax::SyntaxNode::id)
-                            == enclosing_body(expr).map(tx0_syntax::SyntaxNode::id)
-                })
-                .count();
+            // Operators in a lambda or local function inside the condition belong to that
+            // body, so the walk does not enter one.
+            let count =
+                1 + descendants_within(expr, |n| !BODIES.contains(&n.kind())).filter(|n| logical(*n)).count();
             if count > max {
                 cx.report(
                     expr,
