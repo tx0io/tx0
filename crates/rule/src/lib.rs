@@ -7,7 +7,7 @@
 //! comments.
 
 use std::any::{Any, TypeId};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
@@ -217,6 +217,9 @@ pub struct Context<'a> {
 #[derive(Default)]
 struct Facts {
     computed: RefCell<Vec<(TypeId, Rc<dyn Any>)>>,
+    /// The position of the fact asked for last. Rules in a row often ask for the same one,
+    /// such as the hundreds of rules of an overlay that share one scan of the file.
+    last: Cell<usize>,
 }
 
 impl Facts {
@@ -226,13 +229,27 @@ impl Facts {
         make: impl FnOnce(&'t SyntaxTree) -> T,
     ) -> Rc<T> {
         let id = TypeId::of::<T>();
-        let known = self.computed.borrow().iter().find(|(t, _)| *t == id).map(|(_, f)| Rc::clone(f));
+        let known = {
+            let computed = self.computed.borrow();
+            let last = self.last.get();
+            let at = if computed.get(last).is_some_and(|(t, _)| *t == id) {
+                Some(last)
+            } else {
+                computed.iter().position(|(t, _)| *t == id)
+            };
+            at.map(|at| {
+                self.last.set(at);
+                Rc::clone(&computed[at].1)
+            })
+        };
         // Facts are stored under their own type, so the cast succeeds.
         if let Some(fact) = known.and_then(|f| f.downcast::<T>().ok()) {
             return fact;
         }
         let fact = Rc::new(make(tree));
-        self.computed.borrow_mut().push((id, Rc::clone(&fact) as Rc<dyn Any>));
+        let mut computed = self.computed.borrow_mut();
+        computed.push((id, Rc::clone(&fact) as Rc<dyn Any>));
+        self.last.set(computed.len() - 1);
         fact
     }
 }
