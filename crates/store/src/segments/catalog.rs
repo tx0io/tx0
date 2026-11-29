@@ -136,12 +136,12 @@ pub(crate) fn named_by(run: &Run, name: &str) -> bool {
 /// whatever its header holds: every record in it is verified on its own, so a damaged header
 /// costs none of them.
 pub(crate) fn open_sealed(dir: &Path, id: u64) -> io::Result<Option<(File, u64)>> {
-    match File::open(segment_path(dir, id, SEGMENT)) {
+    match disk::retry_pending(|| File::open(segment_path(dir, id, SEGMENT))) {
         Ok(file) => {
             let len = file.metadata()?.len();
             Ok(Some((file, len)))
         }
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) if disk::gone(&error) => Ok(None),
         Err(error) => Err(error),
     }
 }
@@ -150,9 +150,9 @@ pub(crate) fn open_sealed(dir: &Path, id: u64) -> io::Result<Option<(File, u64)>
 /// with its own header. A segment that a writer has only just created may not have one yet.
 pub(crate) fn open_segment(dir: &Path, id: u64) -> io::Result<Option<(File, u64)>> {
     let path = segment_path(dir, id, SEGMENT);
-    let file = match File::open(&path) {
+    let file = match disk::retry_pending(|| File::open(&path)) {
         Ok(file) => file,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(error) if disk::gone(&error) => return Ok(None),
         Err(error) => return Err(error).at(&path),
     };
     let len = file.metadata().at(&path)?.len();
@@ -362,9 +362,9 @@ impl Active {
     pub(crate) fn catch_up(&mut self, dir: &Path, id: u64) -> io::Result<()> {
         let file_len = self.file.metadata()?.len();
         let Some(read) = self.sidecar else { return Ok(()) };
-        let bytes = match fs::read(segment_path(dir, id, SIDECAR)) {
+        let bytes = match disk::retry_pending(|| fs::read(segment_path(dir, id, SIDECAR))) {
             Ok(bytes) => bytes,
-            Err(error) if error.kind() == ErrorKind::NotFound => {
+            Err(error) if disk::gone(&error) => {
                 if read == 0 {
                     let (entries, _) = scan(&self.file, SEGMENT_HEADER, file_len)?;
                     for entry in entries {
@@ -468,9 +468,9 @@ impl Catalog {
             // A run is replaced only by renaming a larger one over it.
             let run = match known.remove(name) {
                 Some(run) if Some(run.file_len()) == len => Some(run),
-                _ => match File::open(&path) {
+                _ => match disk::retry_pending(|| File::open(&path)) {
                     Ok(file) => Run::open(&file).at(&path)?.filter(|run| named_by(run, name)).map(Arc::new),
-                    Err(error) if error.kind() == ErrorKind::NotFound => None,
+                    Err(error) if disk::gone(&error) => None,
                     Err(error) => return Err(error).at(&path),
                 },
             };
@@ -543,9 +543,9 @@ impl Files {
             return Ok(Some(Arc::clone(file)));
         }
         let path = segment_path(dir, id, SEGMENT);
-        let file = match File::open(&path) {
+        let file = match disk::retry_pending(|| File::open(&path)) {
             Ok(file) => Arc::new(file),
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+            Err(error) if disk::gone(&error) => return Ok(None),
             Err(error) => return Err(error).at(&path),
         };
         let mut open = super::lock(&self.open);

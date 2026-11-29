@@ -22,6 +22,32 @@ impl<T> At<T> for io::Result<T> {
     }
 }
 
+/// Runs an open of one file of the store. Between marking a file for removal and closing the
+/// handle that does so, which with POSIX semantics follows at once, Windows refuses every
+/// other open of it with access denied; such an open is tried again for a moment, until the
+/// file is gone or can be opened.
+pub(crate) fn retry_pending<T>(mut open: impl FnMut() -> io::Result<T>) -> io::Result<T> {
+    let mut wait = std::time::Duration::from_millis(5);
+    for _ in 0..4 {
+        match open() {
+            Err(error) if cfg!(windows) && error.kind() == ErrorKind::PermissionDenied => {
+                std::thread::sleep(wait);
+                wait *= 2;
+            }
+            result => return result,
+        }
+    }
+    open()
+}
+
+/// Whether an open of one file of the store, through [`retry_pending`], failed because the
+/// file is gone. On Windows a file still refused after the retries counts as gone too: it is
+/// being removed by a handle that has not yet let go of it. A store directory that cannot be
+/// read is never taken for empty; its listing fails.
+pub(crate) fn gone(error: &io::Error) -> bool {
+    error.kind() == ErrorKind::NotFound || cfg!(windows) && error.kind() == ErrorKind::PermissionDenied
+}
+
 /// Opens a file for appending. This changes nothing, so it is not a step. The handle may
 /// read as well, which Windows requires of a handle that locks.
 pub(crate) fn open_append(path: &Path) -> io::Result<File> {

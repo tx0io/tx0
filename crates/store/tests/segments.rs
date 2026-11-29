@@ -212,6 +212,32 @@ fn a_store_that_cannot_be_written_can_be_read() {
     }
 }
 
+/// A store whose directory this user may not read is an error that names it, never an empty
+/// store: on Windows, where a file being removed is refused like an unreadable one, only the
+/// files of a store count as gone when refused, not its directories.
+#[cfg(windows)]
+#[test]
+fn a_store_directory_that_cannot_be_read_is_an_error() {
+    let dir = TempDir::new();
+    let name = SegmentStore::open(dir.path(), config(4096)).unwrap().put(b"kept").unwrap();
+    let segments = dir.path().join("segments");
+    let user = std::env::var("USERNAME").unwrap();
+    let icacls = |args: &[&str]| {
+        let out = std::process::Command::new("icacls").arg(&segments).args(args).output().unwrap();
+        assert!(out.status.success(), "icacls {args:?}: {}", String::from_utf8_lossy(&out.stdout));
+    };
+    icacls(&["/deny", &format!("{user}:(OI)(CI)(RX)")]);
+    let denied = SegmentStore::open(dir.path(), config(4096)).map(drop);
+    let reader = SegmentReader::open(dir.path()).map(drop);
+    icacls(&["/remove:d", &user]);
+    let error = denied.unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied, "{error}");
+    assert!(error.to_string().contains("segments"), "{error}");
+    assert_eq!(reader.unwrap_err().kind(), std::io::ErrorKind::PermissionDenied);
+    let store = SegmentStore::open(dir.path(), config(4096)).unwrap();
+    assert_eq!(store.get(name).unwrap().as_deref(), Some(&b"kept"[..]));
+}
+
 /// The model: exactly the objects the store holds, and what is pinned.
 struct Model {
     objects: BTreeMap<Fingerprint, Vec<u8>>,

@@ -150,9 +150,9 @@ impl MarkLog {
             if !named_like_marks || !item.file_type()?.is_file() {
                 continue;
             }
-            let bytes = match fs::read(&path) {
+            let bytes = match disk::retry_pending(|| fs::read(&path)) {
                 Ok(bytes) => bytes,
-                Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                Err(error) if disk::gone(&error) => continue,
                 Err(error) => return Err(error).at(&path),
             };
             for marks in format::decode_marks(&bytes).unwrap_or_default() {

@@ -843,10 +843,10 @@ impl View {
     /// its run, in one step, so that no read misses its objects in between.
     fn publish_sealed(&self, row: Row) -> io::Result<()> {
         let path = catalog::run_path(&self.dir, row.id, row.id);
-        let file = match File::open(&path) {
+        let file = match disk::retry_pending(|| File::open(&path)) {
             Ok(file) => file,
             // A merge took the run in already.
-            Err(error) if error.kind() == ErrorKind::NotFound => {
+            Err(error) if disk::gone(&error) => {
                 let mut catalog = write(&self.catalog);
                 catalog.active.remove(&row.id);
                 return catalog.refresh(&self.dir).map(drop);
@@ -1107,12 +1107,9 @@ fn write_run_of(dir: &Path, id: u64, len: u64, entries: &[Entry]) -> io::Result<
 /// Locks the sidecar of segment `id` if no process holds it. `None` if one does or it is gone.
 fn try_lock_sidecar(dir: &Path, id: u64) -> io::Result<Option<File>> {
     let path = catalog::segment_path(dir, id, SIDECAR);
-    let file = match disk::open_append(&path) {
+    let file = match disk::retry_pending(|| disk::open_append(&path)) {
         Ok(file) => file,
-        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        // Windows refuses to open a file that is being removed where the file system cannot
-        // free its name at once: its writer is sealing it.
-        Err(error) if cfg!(windows) && error.kind() == ErrorKind::PermissionDenied => return Ok(None),
+        Err(error) if disk::gone(&error) => return Ok(None),
         Err(error) => return Err(error),
     };
     if !tx0_sys::lock::try_lock(&file).at(&path)? {
@@ -1120,10 +1117,10 @@ fn try_lock_sidecar(dir: &Path, id: u64) -> io::Result<Option<File>> {
     }
     // The writer that sealed the segment may have removed the sidecar and let go of it
     // between the opening and the locking: then the lock is on a file that is no longer there.
-    match fs::metadata(&path) {
+    match disk::retry_pending(|| fs::metadata(&path)) {
         Ok(meta) if same_file(&meta, &file.metadata().at(&path)?) => Ok(Some(file)),
         Ok(_) => Ok(None),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) if disk::gone(&error) => Ok(None),
         Err(error) => Err(error).at(&path),
     }
 }
@@ -1171,9 +1168,9 @@ impl Writer {
             let Some(sidecar) = try_lock_sidecar(&view.dir, id)? else { continue };
             let Some((file, file_len)) = catalog::open_segment(&view.dir, id)? else { continue };
             let path = catalog::segment_path(&view.dir, id, SIDECAR);
-            let bytes = match fs::read(&path) {
+            let bytes = match disk::retry_pending(|| fs::read(&path)) {
                 Ok(bytes) => bytes,
-                Err(error) if error.kind() == ErrorKind::NotFound => continue,
+                Err(error) if disk::gone(&error) => continue,
                 Err(error) => return Err(error).at(&path),
             };
             let records: Vec<(Fingerprint, u64)> = format::decode_sidecar(&bytes).collect();
