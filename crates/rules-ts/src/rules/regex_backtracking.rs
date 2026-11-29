@@ -117,7 +117,10 @@ fn found(cx: &Context<'_>) -> std::rc::Rc<Vec<Found>> {
 fn monarch(node: SyntaxNode<'_>, text: &str) -> bool {
     let reference = text.as_bytes().windows(2).any(|w| w[0] == b'@' && w[1].is_ascii_alphabetic());
     reference
-        && node.ancestors().filter(|a| a.kind() == OBJECT_EXPR).any(|o| super::vue::member(o, "tokenizer").is_some())
+        && node
+            .ancestors()
+            .filter(|a| a.kind() == OBJECT_EXPR)
+            .any(|o| super::vue::member(o, "tokenizer").is_some())
 }
 
 /// The values a pattern is matched against: the argument of `test` and `exec`, the string
