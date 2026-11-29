@@ -1,5 +1,6 @@
 //! `cargo xtask release <version>` prepares a release commit: it sets the workspace version
-//! in `Cargo.toml`, the versions of the workspace crates in `Cargo.lock` (the release build
+//! in `Cargo.toml` and the exact versions its workspace crates require of each other, the
+//! versions of the workspace crates in `Cargo.lock` (the release build
 //! runs with `--locked`), and gives the changes under `## Unreleased` in `CHANGELOG.md` a
 //! section of their own, which the release workflow turns into the release notes.
 
@@ -61,7 +62,9 @@ fn is_version(text: &str) -> bool {
     numbers.len() == 3 && numbers.iter().all(number) && pre.is_none_or(|p| p.split('.').all(identifier))
 }
 
-/// The manifest with `version` in `[workspace.package]`.
+/// The manifest with `version` in `[workspace.package]`, and as the exact requirement
+/// (`version = "=..."`) of every dependency on a path in `[workspace.dependencies]`, which
+/// crates.io needs to resolve the crates of the workspace against each other.
 fn manifest(text: &str, version: &str) -> Result<String, String> {
     let mut section = "";
     let mut done = false;
@@ -75,11 +78,22 @@ fn manifest(text: &str, version: &str) -> Result<String, String> {
             out.push_str(version);
             out.push_str("\"\n");
             done = true;
+        } else if section == "[workspace.dependencies]" && line.contains("path = ") {
+            out.push_str(&pinned(line, version));
         } else {
             out.push_str(line);
         }
     }
     if done { Ok(out) } else { Err("Cargo.toml has no version in [workspace.package]".to_owned()) }
+}
+
+/// `line` with the value of its `version = "=..."` replaced by `version`, or unchanged when it
+/// has none.
+fn pinned(line: &str, version: &str) -> String {
+    const KEY: &str = "version = \"=";
+    let Some(start) = line.find(KEY).map(|at| at + KEY.len()) else { return line.to_owned() };
+    let Some(len) = line[start..].find('"') else { return line.to_owned() };
+    format!("{}{version}{}", &line[..start], &line[start + len..])
 }
 
 /// The lock file with `version` for every package of the workspace, which are the packages
@@ -155,7 +169,7 @@ mod tests {
 
     use super::{changelog, date, has_section, is_version, lock, manifest, prepare};
 
-    const MANIFEST: &str = "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[workspace.dependencies]\nblake3 = { version = \"1.8\" }\n\n[package]\nversion = \"9.9.9\"\n";
+    const MANIFEST: &str = "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"0.0.0\"\nedition = \"2024\"\n\n[workspace.dependencies]\nblake3 = { version = \"1.8\" }\ntx0-sys = { path = \"crates/sys\", version = \"=0.0.0\" }\ntx0-testkit = { path = \"crates/testkit\" }\n\n[package]\nversion = \"9.9.9\"\n";
 
     const LOCK: &str = "version = 4\n\n[[package]]\nname = \"blake3\"\nversion = \"1.8.0\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n\n[[package]]\nname = \"tx0-sys\"\nversion = \"0.0.0\"\ndependencies = [\n \"blake3\",\n]\n";
 
@@ -177,7 +191,14 @@ mod tests {
     #[test]
     fn the_workspace_version_is_set_and_nothing_else() {
         let out = manifest(MANIFEST, "1.2.3").unwrap();
-        assert_eq!(out, MANIFEST.replacen("version = \"0.0.0\"", "version = \"1.2.3\"", 1));
+        assert_eq!(
+            out,
+            MANIFEST.replacen("version = \"0.0.0\"", "version = \"1.2.3\"", 1).replacen(
+                "version = \"=0.0.0\"",
+                "version = \"=1.2.3\"",
+                1
+            )
+        );
         assert!(manifest("[package]\nversion = \"1\"\n", "1.2.3").is_err());
     }
 

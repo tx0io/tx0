@@ -216,3 +216,29 @@ fn a_killed_request_leaves_no_partial_state() {
     }
     assert_eq!(deltas_left(&project), Vec::<std::path::PathBuf>::new());
 }
+
+#[test]
+fn a_daemon_starts_where_the_cache_and_temporary_paths_are_long() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"default\"\n");
+    project.write("a.go", GO_BAD);
+    let long = project.cache().join("a-directory-name-that-is-long-enough".repeat(4));
+    std::fs::create_dir_all(&long).unwrap();
+    let command = |args: &[&str]| {
+        let mut command = project.command();
+        command
+            .args(args)
+            .env("TX0_CACHE", long.join("cache"))
+            .env("TMPDIR", &long)
+            .env_remove("XDG_RUNTIME_DIR");
+        command
+    };
+    let child =
+        command(&["daemon", "--idle", "1m"]).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+    let _daemon = Daemon(child);
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while !answered(&Run::from(command(&["check", "--timings"]).output().unwrap())) {
+        assert!(Instant::now() < deadline, "the daemon did not start");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}

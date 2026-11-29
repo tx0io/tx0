@@ -14,13 +14,20 @@
 //!   with.
 //!
 //! The toolchain is the preprocessor's built-in GCC profile for x86-64 Linux, which also
-//! gives the system include directories. tx0 needs no compiler installed: the compiler's
-//! own headers, such as `stddef.h` and `limits.h`, are [built
-//! in](tx0_c_preprocess::builtin) and searched where GCC's own directory stands. An
-//! installed GCC's directory is searched before them, the profile's version or else the
-//! newest installed, for headers such as the intrinsics that are not built in. The C
-//! library's headers are those of the system; where they are missing, as on Windows
-//! without an SDK, a unit that includes one fails and its file is read as written.
+//! gives the system include directories. tx0 needs neither a compiler nor a C library
+//! installed. Headers are searched in this order:
+//!
+//! 1. The directories of the file's flags.
+//! 2. The headers of the machine: an installed GCC's own directory, the profile's version
+//!    or else the newest installed, for headers such as the intrinsics; then the
+//!    profile's directories of the C library, those that exist.
+//! 3. The compiler's own headers, such as `stddef.h` and `limits.h`, which come with tx0
+//!    ([`tx0_c_preprocess::builtin`]). They stand where GCC's directory stands, before the
+//!    C library, whose headers include them.
+//! 4. Only where the machine has no C library headers at all, as in a slim container, on
+//!    macOS without the SDK where the profile looks or on Windows: the headers of musl,
+//!    which also come with tx0, after everything else. The notes of the check say so.
+//!
 //! Without either file there is no environment, and every file is read as written only.
 //! Headers are never viewed as units.
 //!
@@ -65,9 +72,10 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
-use tx0_c_preprocess::builtin::BUILTIN_INCLUDE;
+use tx0_c_preprocess::builtin::{BUILTIN_INCLUDE, BUNDLES, MUSL_INCLUDE};
 use tx0_c_preprocess::{Config, Profile, Session, Severity, read_compile_commands};
 use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_rule::{Context, Environment, Report, View};
@@ -83,8 +91,17 @@ const UNITS_PER_SESSION: u32 = 16;
 /// The environment of a tree, if it has `compile_commands.json` or `compile_flags.txt`.
 #[must_use]
 pub fn environment(root: &Path) -> Option<Box<dyn Environment>> {
+    environment_on(root, Path::new("/"))
+}
+
+/// The environment of a tree as on a machine whose file system starts at `machine`: which
+/// compiler and C library headers there are is looked up there. With an empty directory,
+/// the unit is preprocessed with the headers that come with tx0 only.
+#[must_use]
+pub fn environment_on(root: &Path, machine: &Path) -> Option<Box<dyn Environment>> {
     let mut profile = Profile::gcc();
-    profile.system_dirs = system_dirs(&profile.system_dirs, Path::new("/"));
+    let (dirs, fallback) = system_dirs(&profile.system_dirs, machine);
+    profile.system_dirs = dirs;
     let profile = Arc::new(profile);
     let profile_text = profile.to_text();
     let mut units = Units {
@@ -93,6 +110,8 @@ pub fn environment(root: &Path) -> Option<Box<dyn Environment>> {
         flags: None,
         sessions: Mutex::new((Vec::new(), 0)),
         free: Condvar::new(),
+        fallback,
+        bundled_views: AtomicUsize::new(0),
     };
     for place in ["compile_commands.json", "build/compile_commands.json"] {
         let Ok(text) = std::fs::read_to_string(root.join(place)) else { continue };
@@ -124,12 +143,13 @@ pub fn environment(root: &Path) -> Option<Box<dyn Environment>> {
     Some(Box::new(units))
 }
 
-/// The system directories, with the built-in compiler headers where GCC's own directory,
-/// `/usr/lib/gcc/<machine>/<version>/include`, stands. That directory stays in front of
-/// them if it exists under `root`; if it does not, the one of the newest version installed
-/// there takes its place, if any. Without such a directory the built-in headers come first.
-fn system_dirs(dirs: &[PathBuf], root: &Path) -> Vec<PathBuf> {
-    let under = |dir: &Path| root.join(dir.strip_prefix("/").unwrap_or(dir));
+/// The system directories in the order of the [module documentation](self), looked up on
+/// the machine whose file system starts at `machine`, and whether the bundled C library
+/// headers had to be added. GCC's own directory, `/usr/lib/gcc/<machine>/<version>/include`,
+/// is the profile's version if installed and else that of the newest version installed;
+/// the compiler headers of tx0 follow it.
+fn system_dirs(dirs: &[PathBuf], machine: &Path) -> (Vec<PathBuf>, bool) {
+    let on = |dir: &Path| machine.join(dir.strip_prefix("/").unwrap_or(dir));
     let builtin = PathBuf::from(BUILTIN_INCLUDE);
     let mut out = Vec::new();
     for dir in dirs {
@@ -137,13 +157,15 @@ fn system_dirs(dirs: &[PathBuf], root: &Path) -> Vec<PathBuf> {
         let gcc = matches!(parts.as_slice(), [_, usr, lib, gcc, _, _, include]
             if usr == "usr" && lib == "lib" && gcc == "gcc" && include == "include");
         if !gcc {
-            out.push(dir.clone());
+            if on(dir).is_dir() {
+                out.push(dir.clone());
+            }
             continue;
         }
-        if under(dir).is_dir() {
+        if on(dir).is_dir() {
             out.push(dir.clone());
         } else if let Some(versions) = dir.parent().and_then(Path::parent)
-            && let Ok(entries) = std::fs::read_dir(under(versions))
+            && let Ok(entries) = std::fs::read_dir(on(versions))
         {
             let newest = entries
                 .filter_map(Result::ok)
@@ -161,7 +183,11 @@ fn system_dirs(dirs: &[PathBuf], root: &Path) -> Vec<PathBuf> {
     if !out.contains(&builtin) {
         out.insert(0, builtin);
     }
-    out
+    let library = out.iter().any(|dir| on(dir).join("stdlib.h").is_file());
+    if !library {
+        out.push(PathBuf::from(MUSL_INCLUDE));
+    }
+    (out, !library)
 }
 
 /// The path of a file relative to the root, with `/` between parts, if it is inside.
@@ -185,6 +211,10 @@ struct Units {
     /// Sessions not in use, and how many exist.
     sessions: Mutex<(Vec<(Session, u32)>, usize)>,
     free: Condvar,
+    /// Whether the machine has no C library headers, so that the bundled ones are searched.
+    fallback: bool,
+    /// Units preprocessed so far with the bundled C library headers.
+    bundled_views: AtomicUsize,
 }
 
 impl Units {
@@ -222,12 +252,30 @@ impl Environment for Units {
         self.setup(path).is_some()
     }
 
+    fn notes(&self) -> Vec<String> {
+        let units = self.bundled_views.load(Ordering::Relaxed);
+        if units == 0 {
+            return Vec::new();
+        }
+        let musl = BUNDLES
+            .iter()
+            .find(|b| b.dir == MUSL_INCLUDE)
+            .map_or(String::new(), |b| format!(" {}", b.version));
+        vec![format!(
+            "C: this machine has no C library headers; {units} {} preprocessed with the headers of musl{musl} that come with tx0",
+            if units == 1 { "file was" } else { "files were" }
+        )]
+    }
+
     fn view(&self, path: &str, text: &str) -> Option<View> {
         let setup = self.setup(path)?;
         let main = self.root.join(path);
         let (mut session, units) = self.take();
         session.add_file(&main, text);
         let mut unit = session.preprocess(&setup.config, &main);
+        if self.fallback {
+            self.bundled_views.fetch_add(1, Ordering::Relaxed);
+        }
         let mut hasher = StableHasher::new("tx0 c unit view v1");
         hasher.write(&setup.fingerprint);
         hasher.write(&unit.content_fingerprint(&session));
@@ -504,32 +552,46 @@ pub fn expanded_text(view: &View) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
 
-    use tx0_c_preprocess::builtin::BUILTIN_INCLUDE;
+    use tx0_c_preprocess::builtin::{BUILTIN_INCLUDE, MUSL_INCLUDE};
 
     use super::system_dirs;
 
     #[test]
-    fn the_built_in_headers_stand_behind_an_installed_gcc() {
-        let root = std::env::temp_dir().join(format!("tx0-gcc-dirs-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
+    fn headers_of_the_machine_come_first_and_the_bundled_ones_fill_in() {
+        let machine = std::env::temp_dir().join(format!("tx0-gcc-dirs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&machine);
         for version in ["9", "12", "13", "13.2"] {
-            std::fs::create_dir_all(root.join("usr/lib/gcc/x86_64-linux-gnu").join(version).join("include"))
-                .expect("create");
+            std::fs::create_dir_all(
+                machine.join("usr/lib/gcc/x86_64-linux-gnu").join(version).join("include"),
+            )
+            .expect("create");
         }
-        std::fs::create_dir_all(root.join("usr/lib/gcc/x86_64-linux-gnu/14")).expect("create");
+        std::fs::create_dir_all(machine.join("usr/lib/gcc/x86_64-linux-gnu/14")).expect("create");
+        std::fs::create_dir_all(machine.join("usr/include")).expect("create");
         let gcc = PathBuf::from("/usr/lib/gcc/x86_64-linux-gnu/15/include");
-        let dirs = [gcc.clone(), PathBuf::from("/usr/local/include"), PathBuf::from("/usr/include")];
+        let local = PathBuf::from("/usr/local/include");
+        let usr = PathBuf::from("/usr/include");
+        let dirs = [gcc.clone(), local.clone(), usr.clone()];
         let builtin = PathBuf::from(BUILTIN_INCLUDE);
+        let musl = PathBuf::from(MUSL_INCLUDE);
         let newest = PathBuf::from("/usr/lib/gcc/x86_64-linux-gnu/13.2/include");
-        assert_eq!(system_dirs(&dirs, &root), [newest, builtin.clone(), dirs[1].clone(), dirs[2].clone()]);
-        std::fs::create_dir_all(root.join("usr/lib/gcc/x86_64-linux-gnu/15/include")).expect("create");
-        assert_eq!(system_dirs(&dirs, &root), [gcc, builtin.clone(), dirs[1].clone(), dirs[2].clone()]);
-        let without_gcc = root.join("none");
-        assert_eq!(system_dirs(&dirs, &without_gcc), [builtin.clone(), dirs[1].clone(), dirs[2].clone()]);
-        assert_eq!(system_dirs(&dirs[1..], &root), [builtin, dirs[1].clone(), dirs[2].clone()]);
-        assert_eq!(system_dirs(&[], Path::new("/")).len(), 1);
-        let _ = std::fs::remove_dir_all(&root);
+
+        // A GCC of another version and a directory of the C library without stdlib.h.
+        let expected = vec![newest, builtin.clone(), usr.clone(), musl.clone()];
+        assert_eq!(system_dirs(&dirs, &machine), (expected, true));
+
+        // The profile's GCC and a C library.
+        std::fs::create_dir_all(machine.join("usr/lib/gcc/x86_64-linux-gnu/15/include")).expect("create");
+        std::fs::write(machine.join("usr/include/stdlib.h"), "").expect("write");
+        assert_eq!(system_dirs(&dirs, &machine), (vec![gcc, builtin.clone(), usr.clone()], false));
+
+        // Nothing at all.
+        let empty = machine.join("empty");
+        std::fs::create_dir_all(&empty).expect("create");
+        assert_eq!(system_dirs(&dirs, &empty), (vec![builtin.clone(), musl], true));
+        assert_eq!(system_dirs(&dirs[1..], &machine), (vec![builtin, usr], false));
+        let _ = std::fs::remove_dir_all(&machine);
     }
 }

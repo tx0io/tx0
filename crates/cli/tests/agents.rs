@@ -395,7 +395,7 @@ fn explain_prints_cards_for_rules_and_findings() {
     project.write("main.go", GO_BAD);
     let rule = project.tx0(&["explain", "tx0/go:self-assignment"]);
     assert_eq!(rule.code, Some(0), "{rule:?}");
-    assert!(rule.stdout.starts_with("tx0/go:self-assignment\nfinds: a value is assigned to itself\nlanguages: go (.go)\ntier: default ("), "{}", rule.stdout);
+    assert!(rule.stdout.starts_with("tx0/go:self-assignment\nfinds: a value is assigned to itself\nlanguages: Go (.go)\ntier: default ("), "{}", rule.stdout);
     assert!(rule.stdout.contains("suppress: tx0 suppress ID --reason"), "{}", rule.stdout);
     let python = project.tx0(&["explain", "tx0/python:identical-operands"]);
     assert!(python.stdout.contains("`# tx0: ignore[tx0/python:identical-operands]"), "{}", python.stdout);

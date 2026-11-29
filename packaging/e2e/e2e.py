@@ -176,7 +176,7 @@ def main():
             with tarfile.open(ctx.archive) as t:
                 t.extractall(dest, filter="data")
         names = sorted(p.name for p in (dest / ctx.name).iterdir())
-        expect(names == sorted([EXE, "LICENSE-APACHE", "LICENSE-MIT", "README.md"]), f"contents: {names}")
+        expect(names == sorted([EXE, "LICENSE-APACHE", "LICENSE-MIT", "README.md", "THIRD_PARTY.md"]), f"contents: {names}")
         expect(WINDOWS or os.access(ctx.binary, os.X_OK), "the binary is not executable")
 
     if failures:
@@ -627,7 +627,7 @@ def docker(ctx):
         context = ctx.tmp / "docker"
         (context / arch).mkdir(parents=True)
         shutil.copy(ctx.binary, context / arch / "tx0")
-        for name in ["LICENSE-MIT", "LICENSE-APACHE"]:
+        for name in ["LICENSE-MIT", "LICENSE-APACHE", "THIRD_PARTY.md"]:
             shutil.copy(ROOT / name, context)
         tag = "tx0-e2e:" + ctx.version
         # TARGETARCH is set by BuildKit; the classic builder needs it given.

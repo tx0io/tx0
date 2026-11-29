@@ -460,6 +460,11 @@ impl<'a> Tree<'a> {
             timed(self.context, "record contents", || self.record_contents(&report.contents));
         }
         report.findings.extend(crate::quality::duplicate_findings(self, all, scope)?);
+        if self.context.timings {
+            for note in &report.notes {
+                eprintln!("{note}");
+            }
+        }
         if self.context.timings && (report.second_phase.files > 0 || report.second_phase.reused > 0) {
             let s = report.second_phase;
             eprintln!(
