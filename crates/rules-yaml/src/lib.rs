@@ -1,0 +1,64 @@
+//! The YAML pack: rules for Kubernetes manifests, GitHub Actions workflows and Compose files.
+//!
+//! Every `.yml` and `.yaml` file is parsed; what a document is decides which rules look at
+//! it (see [`syntax::Documents`]): a Kubernetes object has `apiVersion` and `kind`, a
+//! workflow lives under `.github/workflows/` and has `jobs`, an action is an `action.yml`
+//! with `runs`, and a Compose file has `services` with images or builds. Documents with the
+//! template syntax of Helm and similar tools are left alone, since they are not YAML until
+//! rendered.
+
+// Rules name many kinds; importing them all reads better than listing them.
+#![allow(clippy::wildcard_imports)]
+
+use tx0_rule::{LanguagePack, Rule};
+use tx0_syntax::SyntaxNode;
+use tx0_yaml::kind::{KEY, MAPPING_ENTRY};
+
+mod rules;
+mod syntax;
+
+pub use rules::all as rules;
+
+/// The YAML pack with all its rules.
+#[must_use]
+pub fn pack() -> LanguagePack {
+    pack_with(rules::all())
+}
+
+/// The pack with only the given rules, for tests.
+#[must_use]
+pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+    LanguagePack {
+        language: &tx0_yaml::YAML,
+        extensions: &["yml", "yaml"],
+        parse: tx0_yaml::parse,
+        symbol,
+        comment_body: |c| c.strip_prefix('#').unwrap_or(c),
+        skips,
+        tests: |_| false,
+        generated: |_| false,
+        imports: None,
+        rules,
+        summarize: None,
+    }
+}
+
+/// The keys of the mapping entries around a node, outermost first, joined with dots:
+/// `spec.template.spec.containers`.
+fn symbol(node: SyntaxNode<'_>) -> String {
+    let mut keys: Vec<String> = std::iter::once(node)
+        .chain(node.ancestors())
+        .filter(|n| n.kind() == MAPPING_ENTRY)
+        .filter_map(|entry| entry.child(KEY))
+        .map(|key| String::from_utf8_lossy(key.text()).trim().to_owned())
+        .collect();
+    keys.reverse();
+    keys.join(".")
+}
+
+/// Directories of installed packages, and lock files, which are YAML written by tools.
+fn skips(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    path.split('/').any(|part| matches!(part, "node_modules" | ".venv" | "vendor"))
+        || matches!(name, "pnpm-lock.yaml" | "yarn.lock" | "Chart.lock" | "pubspec.lock")
+}

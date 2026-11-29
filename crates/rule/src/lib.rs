@@ -82,7 +82,9 @@ pub type Summarize = fn(&Context<'_>) -> Summary;
 /// Parsing and the rules of one language.
 pub struct LanguagePack {
     pub language: &'static Language,
-    /// File name extensions, without the dot.
+    /// File name extensions, without the dot. An entry that starts with an uppercase letter
+    /// is also a file name, which the pack takes alone, in any case, or followed by a dot and
+    /// anything, such as `Dockerfile` for `Dockerfile`, `dockerfile` and `Dockerfile.prod`.
     pub extensions: &'static [&'static str],
     pub parse: fn(&[u8]) -> SyntaxTree,
     /// The path of the symbol that encloses a node, such as `Server.ServeHTTP`. It is part of
@@ -119,7 +121,16 @@ impl std::fmt::Debug for LanguagePack {
 impl LanguagePack {
     #[must_use]
     pub fn handles(&self, path: &str) -> bool {
-        path.rsplit_once('.').is_some_and(|(_, ext)| self.extensions.contains(&ext)) && !(self.skips)(path)
+        let by_extension = path.rsplit_once('.').is_some_and(|(_, ext)| self.extensions.contains(&ext));
+        (by_extension || self.handles_name(path)) && !(self.skips)(path)
+    }
+
+    /// Whether the file name of `path` is one of the extensions that are file names.
+    fn handles_name(&self, path: &str) -> bool {
+        let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
+        self.extensions.iter().filter(|e| e.starts_with(|c: char| c.is_ascii_uppercase())).any(|e| {
+            name.eq_ignore_ascii_case(e) || name.strip_prefix(e).is_some_and(|rest| rest.starts_with('.'))
+        })
     }
 }
 
@@ -141,6 +152,9 @@ pub struct Overlay {
     /// nothing anyone wrote, such as lock files, are best left out here: a file only an
     /// overlay handles is read for it alone.
     pub handles: fn(&str) -> bool,
+    /// The largest file, in bytes, that the overlay reads when no language pack does, such
+    /// as data files and generated documents that no one writes by hand.
+    pub largest: u64,
     /// Reads the files no language pack handles. Its own rules are not run.
     pub plain: LanguagePack,
     pub rules: Vec<Box<dyn Rule>>,
@@ -206,6 +220,8 @@ pub struct Context<'a> {
     /// Findings so far by the rule, symbol and normalized snippet of their identity.
     occurrences: BTreeMap<Fingerprint, u32>,
     facts: &'a Facts,
+    /// The rules of this analysis of the file.
+    rules: &'a [(&'a dyn Rule, &'a Effective)],
     project: Option<&'a str>,
     view: Option<&'a (dyn Any + Send)>,
 }
@@ -319,8 +335,15 @@ impl<'a> Context<'a> {
         NodesOf { tree: self.tree, index, next: start, end }
     }
 
+    /// The rules that run in this analysis of the file, for rules that share work among
+    /// them through [`Context::shared`] and need do only the part of it that runs.
+    pub fn running(&self) -> impl Iterator<Item = &'a RuleInfo> + use<'a> {
+        self.rules.iter().filter(|(_, e)| e.level != Level::Off).map(|(r, _)| r.info())
+    }
+
     /// A fact about the file, computed by `make` the first time any rule asks for a fact of
-    /// this type. `make` must depend only on the tree and on the [`Context::view`].
+    /// this type. `make` must depend only on the tree, on the [`Context::view`] and on the
+    /// rules that are [`Context::running`].
     pub fn shared<T: 'static>(&self, make: impl FnOnce(&'a SyntaxTree) -> T) -> Rc<T> {
         self.facts.get_or_make(self.tree, make)
     }
@@ -694,6 +717,7 @@ fn summary_of(
         findings: Vec::new(),
         occurrences: BTreeMap::new(),
         facts,
+        rules: &[],
         project: None,
         view: None,
     };
@@ -734,6 +758,7 @@ fn analyze_tree(
             findings: Vec::new(),
             occurrences: BTreeMap::new(),
             facts: &facts,
+            rules,
             project: projects.get(i).and_then(Option::as_deref),
             view: view.map(|v| v.data.as_ref()),
         };
