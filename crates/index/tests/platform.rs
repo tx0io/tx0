@@ -248,3 +248,39 @@ fn a_directory_that_cannot_be_read_fails_the_refresh() {
     assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
     assert_eq!(Fixture::paths(&index), ["closed/b.go", "open/a.go"], "a failed refresh changes nothing");
 }
+
+#[test]
+fn hard_links_are_files_under_each_of_their_names() {
+    let fx = Fixture::new();
+    fx.write("a.go", b"package a");
+    fs::create_dir_all(fx.root.join("sub")).unwrap();
+    fs::hard_link(fx.root.join("a.go"), fx.root.join("sub/b.go")).unwrap();
+    let mut index = Index::default();
+    let changes = index.refresh(&fx.root, &fx.probe).unwrap();
+    assert_eq!(changes.added, ["a.go", "sub/b.go"]);
+    assert_eq!(index.get("a.go").unwrap().content, index.get("sub/b.go").unwrap().content);
+    // A write through one name changes both.
+    fs::write(fx.root.join("sub/b.go"), b"package b").unwrap();
+    let mut scope = Scope::new(&fx.root, Options::default());
+    let changes = index.refresh_paths(&mut scope, &["a.go".to_owned(), "sub/b.go".to_owned()]).unwrap();
+    assert_eq!(changes.modified, ["a.go", "sub/b.go"]);
+}
+
+/// A junction is the Windows link to a directory that needs no privilege; like a symbolic
+/// link it is not followed, so a junction to an ancestor does not loop.
+#[cfg(windows)]
+#[test]
+fn junctions_are_not_followed() {
+    let fx = Fixture::new();
+    fx.write("src/a.go", b"package a");
+    let made = std::process::Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(fx.root.join("up"))
+        .arg(&fx.root)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    let mut index = Index::default();
+    let changes = index.refresh(&fx.root, &fx.probe).unwrap();
+    assert_eq!(changes.added, ["src/a.go"]);
+}
