@@ -122,6 +122,7 @@ pub(crate) const CALIBRATION: &[(&str, u32, u32)] = &[
     ("tx0/java:invalid-regex", 1, 0),
     ("tx0/java:invisible-annotation-lookup", 0, 1),
     ("tx0/java:label-never-targeted", 5, 20),
+    ("tx0/java:lock-held-on-return", 1, 7),
     ("tx0/java:lock-on-value", 1, 11),
     ("tx0/java:lock-order-inversion", 6, 15),
     ("tx0/java:lookup-of-unrelated-type", 2, 0),
