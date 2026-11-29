@@ -118,3 +118,30 @@ func main() {
 "#,
     );
 }
+
+#[test]
+fn errorf_multiple_wrap() {
+    example_before(
+        "errorf-multiple-wrap",
+        "1.19",
+        "1.20",
+        r#"package p
+
+import (
+	"errors"
+	"fmt"
+)
+
+var errA = errors.New("a")
+var errB = errors.New("b")
+
+func both() error {
+	return fmt.Errorf("%w: %w", errA, errB) // want "2 errors are wrapped, but this Go version wraps one"
+}
+
+func one() error {
+	return fmt.Errorf("%w: %v", errA, errB)
+}
+"#,
+    );
+}
