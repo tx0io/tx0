@@ -75,7 +75,7 @@ pub(crate) const CALIBRATION: &[(&str, u32, u32)] = &[
     ("tx0/go:insecure-cipher-suite", 5, 16),
     ("tx0/go:invalid-regexp", 0, 1),
     ("tx0/go:jwt-unverified", 0, 1),
-    ("tx0/go:lock-held-on-return", 0, 10),
+    ("tx0/go:lock-held-on-return", 0, 15),
     ("tx0/go:loop-runs-once", 3, 3),
     ("tx0/go:loop-variable-address", 0, 1),
     ("tx0/go:lost-cancel", 6, 3),

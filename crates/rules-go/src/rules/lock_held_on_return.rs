@@ -28,7 +28,9 @@ use crate::paths::{Effect, calls, open_returns};
 /// alone are functions that defer the unlock somewhere, and functions that unlock the
 /// mutex before they first lock it, which borrow a lock their caller holds and take it
 /// back, locks taken inside an `if`, whose unlock is usually guarded by the same
-/// condition, and functions that hand the mutex to a function literal they return.
+/// condition, functions that hand the mutex to a function literal they return, and
+/// functions with a function literal that unlocks the mutex or with the unlock as a method
+/// value, as `release := lock.RUnlock`.
 /// Functions with constructs the lowering does not understand are skipped.
 pub(crate) struct LockHeldOnReturn(RuleInfo);
 
@@ -114,6 +116,7 @@ impl Rule for LockHeldOnReturn {
                 let name = cx.text_of(shown).to_owned();
                 if name.contains(char::is_whitespace)
                     || defers_unlock(cx.tree().node(lowered.node), &name, unlock)
+                    || unlocks_elsewhere(cx.tree().node(lowered.node), unlock)
                     || conditional(shown)
                 {
                     continue;
@@ -194,6 +197,22 @@ fn defers_unlock(function: tx0_syntax::SyntaxNode<'_>, name: &str, unlock: &str)
             matches!(crate::syntax::method_call(call), Some((receiver, method))
                 if method == unlock.as_bytes() && receiver.text() == name.as_bytes())
         })
+    })
+}
+
+/// Whether the function lets something else unlock a mutex: a function literal that calls
+/// the unlock, as `exit := func() { mu.Unlock() }`, or the unlock as a method value, as
+/// `release := lock.RUnlock`, which the paths do not follow into their calls. The mutex is
+/// often held in a variable there, which the IR shows only as the call that made it, so
+/// any such unlock counts.
+fn unlocks_elsewhere(function: tx0_syntax::SyntaxNode<'_>, unlock: &str) -> bool {
+    let unlocks = |node: tx0_syntax::SyntaxNode<'_>| matches!(crate::syntax::method_call(node), Some((_, method)) if method == unlock.as_bytes());
+    function.descendants().any(|n| {
+        (n.kind() == tx0_go::kind::FUNC_LIT && n.descendants().any(unlocks))
+            || (n.kind() == tx0_go::kind::SELECTOR_EXPR
+                && n.child_token(tx0_go::kind::IDENT).is_some_and(|f| f.text() == unlock.as_bytes())
+                && n.parent()
+                    .is_none_or(|p| p.kind() != tx0_go::kind::CALL_EXPR || p.first_child() != Some(n)))
     })
 }
 

@@ -138,6 +138,30 @@ func (s *store) len() int {
 func (s *store) lock() {
 	s.mu.Lock()
 }
+
+func (s *store) first() (int, error) {
+	s.mu.Lock()
+	release := s.mu.Unlock
+	if len(s.items) == 0 {
+		release()
+		return 0, errors.New("empty")
+	}
+	v := s.items[0]
+	s.mu.Unlock()
+	return v, nil
+}
+
+func (s *store) drop() error {
+	s.mu.Lock()
+	exit := func() { s.mu.Unlock() }
+	if s.closed {
+		exit()
+		return errors.New("closed")
+	}
+	s.items = nil
+	s.mu.Unlock()
+	return nil
+}
 "#,
     );
 }
