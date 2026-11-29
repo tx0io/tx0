@@ -37,7 +37,7 @@
 #![allow(clippy::wildcard_imports)]
 
 use std::borrow::Cow;
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::mem::take;
@@ -70,6 +70,20 @@ pub struct Lowered {
 pub struct LoweredBody {
     pub node: NodeId,
     pub body: Body,
+    /// The values something reads, worked out when a rule first asks, for the other rules.
+    needed: OnceCell<Vec<bool>>,
+}
+
+impl LoweredBody {
+    fn new(node: NodeId, body: Body) -> Self {
+        Self { node, body, needed: OnceCell::new() }
+    }
+
+    /// [`needed_values`] of the body, computed once for all rules that ask.
+    #[must_use]
+    pub fn needed(&self) -> &[bool] {
+        self.needed.get_or_init(|| tx0_dataflow::needed_values(&self.body))
+    }
 }
 
 impl Lowered {
@@ -206,7 +220,7 @@ fn lower_function<'a>(shared: &mut Shared<'a, '_>, item: SyntaxNode<'a>) -> Vec<
     let kind = if item.child(RECEIVER).is_some() { BodyKind::Method } else { BodyKind::Function };
     let (body, _) = Fn::lower(shared, item, path, kind);
     let mut out = take(&mut shared.out);
-    out.push(LoweredBody { node: item.id(), body });
+    out.push(LoweredBody::new(item.id(), body));
     out.sort_by_key(|b| b.node);
     out
 }
