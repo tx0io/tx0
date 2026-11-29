@@ -501,6 +501,7 @@ impl<'a> Context<'a> {
             occurrences: BTreeMap::new(),
             facts,
             rules: self.rules,
+            at: self.at,
             project: self.project,
             view: None,
         };
