@@ -1,0 +1,20 @@
+[package]
+name = "tx0-hcl"
+description = "HCL lexer and parser producing lossless syntax trees, in the dialect Terraform writes."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[dependencies]
+tx0-syntax.workspace = true
+
+[dev-dependencies]
+tx0-fingerprint = { path = "../fingerprint" }
+tx0-testkit = { path = "../testkit" }
+
+[lints]
+workspace = true

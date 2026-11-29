@@ -31,6 +31,8 @@ tx0-cpp = { path = "crates/lang-cpp", version = "=0.1.0-alpha.3" }
 tx0-cpp-rules = { path = "crates/rules-cpp", version = "=0.1.0-alpha.3" }
 tx0-dataflow = { path = "crates/dataflow", version = "=0.1.0-alpha.3" }
 tx0-diagnostics = { path = "crates/diagnostics", version = "=0.1.0-alpha.3" }
+tx0-dockerfile = { path = "crates/lang-dockerfile", version = "=0.1.0-alpha.3" }
+tx0-dockerfile-rules = { path = "crates/rules-dockerfile", version = "=0.1.0-alpha.3" }
 tx0-fingerprint = { path = "crates/fingerprint", version = "=0.1.0-alpha.3" }
 tx0-glob = { path = "crates/glob", version = "=0.1.0-alpha.3" }
 tx0-parallel = { path = "crates/parallel", version = "=0.1.0-alpha.3" }
@@ -43,6 +45,7 @@ tx0-css-rules = { path = "crates/rules-css", version = "=0.1.0-alpha.3" }
 tx0-xml = { path = "crates/lang-xml", version = "=0.1.0-alpha.3" }
 tx0-xml-rules = { path = "crates/rules-xml", version = "=0.1.0-alpha.3" }
 tx0-go-rules = { path = "crates/rules-go", version = "=0.1.0-alpha.3" }
+tx0-hcl = { path = "crates/lang-hcl", version = "=0.1.0-alpha.3" }
 tx0-index = { path = "crates/index", version = "=0.1.0-alpha.3" }
 tx0-metrics = { path = "crates/metrics", version = "=0.1.0-alpha.3" }
 tx0-net = { path = "crates/net", version = "=0.1.0-alpha.3" }
@@ -68,6 +71,7 @@ tx0-sql-rules = { path = "crates/rules-sql", version = "=0.1.0-alpha.3" }
 tx0-store = { path = "crates/store", version = "=0.1.0-alpha.3" }
 tx0-taint = { path = "crates/taint", version = "=0.1.0-alpha.3" }
 tx0-sys = { path = "crates/sys", version = "=0.1.0-alpha.3" }
+tx0-terraform-rules = { path = "crates/rules-terraform", version = "=0.1.0-alpha.3" }
 tx0-syntax = { path = "crates/syntax", version = "=0.1.0-alpha.3" }
 tx0-testkit = { path = "crates/testkit" }
 tx0-toml = { path = "crates/toml", version = "=0.1.0-alpha.3" }
@@ -79,6 +83,8 @@ tx0-models = { path = "crates/models", version = "=0.1.0-alpha.3" }
 tx0-summary = { path = "crates/summary", version = "=0.1.0-alpha.3" }
 tx0-nullflow = { path = "crates/nullflow", version = "=0.1.0-alpha.3" }
 tx0-sym = { path = "crates/sym" }
+tx0-yaml = { path = "crates/lang-yaml", version = "=0.1.0-alpha.3" }
+tx0-yaml-rules = { path = "crates/rules-yaml", version = "=0.1.0-alpha.3" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

@@ -5,6 +5,10 @@
 //! search looks up one cell per byte of the text and reports every pattern that ends at a
 //! byte, overlapping ones included. Patterns and text are compared without regard to ASCII
 //! case; callers check the case of what they need to.
+//!
+//! The search reads every byte of every file the overlay checks, so its loop is kept short:
+//! a cell holds the offset of the next state's row rather than its number, and a bit that
+//! says whether any pattern ends there, so a byte costs two loads, an addition and a test.
 
 use std::collections::VecDeque;
 
@@ -15,7 +19,9 @@ pub(crate) struct Matcher {
     classes: [u8; 256],
     /// Number of classes, the width of a row of `next`.
     width: usize,
-    /// `next[state * width + class]` is the state after reading a byte of `class`.
+    /// `next[row + class]`, for the row of a state, is the row of the state after reading a
+    /// byte of `class`, with [`ENDS`] set if a pattern ends in that state. The row of state
+    /// `s` starts at `s * width`.
     next: Vec<u32>,
     /// `outputs[out_start[s]..out_start[s + 1]]` are the patterns that end in state `s`.
     out_start: Vec<u32>,
@@ -23,6 +29,9 @@ pub(crate) struct Matcher {
     /// The length of each pattern.
     lengths: Vec<u32>,
 }
+
+/// The bit of a cell of the table that says a pattern ends in the state it leads to.
+const ENDS: u32 = 1 << 31;
 
 /// A pattern found in a text: which one, and the offset just after its last byte.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -100,6 +109,17 @@ impl Matcher {
             }
         }
 
+        // Rows instead of state numbers, with the bit for states where patterns end.
+        let width32 = u32::try_from(width).expect("fewer than 2^32 classes");
+        assert!(states * width < ENDS as usize, "the table fits below the bit for ends");
+        for cell in &mut next {
+            let target = *cell as usize;
+            *cell *= width32;
+            if !ends[target].is_empty() {
+                *cell |= ENDS;
+            }
+        }
+
         let mut out_start = Vec::with_capacity(states + 1);
         let mut outputs = Vec::new();
         for mut found in ends {
@@ -115,15 +135,44 @@ impl Matcher {
 
     /// Calls `found` for every occurrence of every pattern in `text`, in the order of their
     /// ends and, for equal ends, of the patterns.
-    pub(crate) fn find(&self, text: &[u8], mut found: impl FnMut(Hit)) {
-        let mut state = 0usize;
-        for (i, &byte) in text.iter().enumerate() {
-            state = self.next[state * self.width + usize::from(self.classes[usize::from(byte)])] as usize;
-            let (start, end) = (self.out_start[state] as usize, self.out_start[state + 1] as usize);
-            for &pattern in &self.outputs[start..end] {
-                found(Hit { pattern, end: i + 1 });
+    #[cfg(test)]
+    pub(crate) fn find(&self, text: &[u8], found: impl FnMut(Hit)) {
+        self.find_from(text, 0, found);
+    }
+
+    /// [`Matcher::find`] from the offset `from` on, as if the text started there.
+    pub(crate) fn find_from(&self, text: &[u8], from: usize, mut found: impl FnMut(Hit)) {
+        let mut cell = 0u32;
+        let mut at = from;
+        while at < text.len() {
+            (at, cell) = self.run(text, at, cell);
+            if cell & ENDS != 0 {
+                let state = (cell & !ENDS) as usize / self.width;
+                let (start, end) = (self.out_start[state] as usize, self.out_start[state + 1] as usize);
+                for &pattern in &self.outputs[start..end] {
+                    found(Hit { pattern, end: at });
+                }
             }
         }
+    }
+
+    /// Reads `text` from `at` in the state of `cell` until a pattern ends or the text does,
+    /// and gives the offset after the last byte read and the cell of the state it is in. Kept
+    /// apart from what is done with the patterns found, so that the loop keeps everything in
+    /// registers.
+    #[inline(never)]
+    fn run(&self, text: &[u8], mut at: usize, cell: u32) -> (usize, u32) {
+        let (next, classes) = (self.next.as_slice(), &self.classes);
+        let mut row = (cell & !ENDS) as usize;
+        while let Some(&byte) = text.get(at) {
+            let cell = next[row + usize::from(classes[usize::from(byte)])];
+            at += 1;
+            if cell & ENDS != 0 {
+                return (at, cell);
+            }
+            row = cell as usize;
+        }
+        (at, u32::try_from(row).unwrap_or(0))
     }
 }
 
