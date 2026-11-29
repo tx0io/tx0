@@ -58,12 +58,22 @@ pub(crate) fn take_input() -> Option<String> {
 
 /// Whether a command that finds no daemon starts one: with `TX0_DAEMON=1` always, by
 /// default for hooks, which run after every edit of an agent, unless in CI, where a run is
-/// short and nothing should outlive it.
+/// short and nothing should outlive it. Never where the daemon cannot serve (see
+/// [`SERVES`]).
 #[cfg_attr(not(unix), allow(dead_code))]
 fn starts_daemon(mode: &str, command: &str) -> bool {
+    if !SERVES {
+        return false;
+    }
     let ci = std::env::var("CI").is_ok_and(|v| !v.is_empty() && v != "false" && v != "0");
     mode == "1" || (command == "hook" && mode != "ask" && !ci)
 }
+
+/// Whether the daemon can serve on this system: it answers each request in a forked
+/// process and waits with `poll`, which `tx0_sys::process` offers on Linux only. Elsewhere
+/// a daemon would bind its socket and fail at the first wait.
+#[cfg_attr(not(unix), allow(dead_code))]
+const SERVES: bool = cfg!(target_os = "linux");
 
 /// Unix socket paths are limited to about this many bytes.
 const SOCKET_PATH_LIMIT: usize = 100;
@@ -364,6 +374,9 @@ mod unix {
     /// If another daemon serves the tree, the socket cannot be created, or the system offers
     /// no change notifications.
     pub fn serve(root: &Path, idle: Duration, detach: bool, context: &Context) -> Result<(), Error> {
+        if !super::SERVES {
+            return Err(Error::Invalid("the daemon is not supported on this system".into()));
+        }
         let root = crate::canonical(root)?;
         let io_error = |e| Error::Io(root.clone(), e);
         let state = State::for_root(&root, context);
