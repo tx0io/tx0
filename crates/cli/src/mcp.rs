@@ -40,7 +40,8 @@ use tx0_diagnostics::{
 };
 use tx0_fingerprint::Fingerprint;
 use tx0_index::{Entry, Index};
-use tx0_json::{Number, Value};
+use tx0_json::Value;
+use tx0_json::build::{self as json, count, num, obj, text};
 use tx0_rpc::{Error as RpcError, LineReader, Message, codes, write_line_framed};
 
 use crate::certainty::{self, Certainty};
@@ -150,22 +151,6 @@ impl Reply {
     fn text(text: String) -> Self {
         Self { text, structured: None }
     }
-}
-
-fn obj(members: Vec<(&str, Value)>) -> Value {
-    Value::Object(members.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
-}
-
-fn text(s: &str) -> Value {
-    Value::String(s.to_owned())
-}
-
-fn num(n: impl Into<u64>) -> Value {
-    Value::Number(Number::from(n.into()))
-}
-
-fn count(n: usize) -> Value {
-    num(u64::try_from(n).unwrap_or(u64::MAX))
 }
 
 impl Server<'_> {
@@ -444,9 +429,9 @@ impl Server<'_> {
                     info.summary
                 );
                 items.push(obj(vec![
-                    ("id", text_value(&info.id)),
-                    ("level", text_value(effective.level.as_str())),
-                    ("certainty", text_value(certainty.as_str())),
+                    ("id", json::text(&info.id)),
+                    ("level", json::text(effective.level.as_str())),
+                    ("certainty", json::text(certainty.as_str())),
                 ]));
             }
         }
@@ -461,7 +446,7 @@ impl Server<'_> {
         };
         Ok(Reply {
             text: header + &text,
-            structured: Some(obj(vec![("path", text_value(&path)), ("rules", Value::Array(items))])),
+            structured: Some(obj(vec![("path", json::text(&path)), ("rules", Value::Array(items))])),
         })
     }
 
@@ -781,9 +766,9 @@ impl Server<'_> {
                 ("configured", Value::Bool(config.is_file())),
                 ("tier", text(tree.config.tier.as_str())),
                 ("checked", Value::Bool(last.is_some())),
-                ("errors", count_value(errors)),
-                ("warnings", count_value(warnings)),
-                ("notes", count_value(notes)),
+                ("errors", json::count(errors)),
+                ("warnings", json::count(warnings)),
+                ("notes", json::count(notes)),
                 ("gate", gate_json(&gate)),
             ])),
         })
@@ -806,10 +791,6 @@ fn since(args: &Args<'_>) -> Result<Option<(String, bool)>, String> {
         (true, None) => Ok(Some(("HEAD".to_owned(), true))),
         (false, revision) => Ok(revision.map(|r| (r, false))),
     }
-}
-
-fn text_value(s: &str) -> Value {
-    text(s)
 }
 
 /// The structured content of `check_changed`: counts and the findings shown, small.
@@ -849,10 +830,6 @@ fn changed_json(
         ),
         ("findings", Value::Array(items.collect())),
     ])
-}
-
-fn count_value(n: usize) -> Value {
-    count(n)
 }
 
 fn gate_json(failed: &[String]) -> Value {

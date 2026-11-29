@@ -25,6 +25,7 @@ use std::time::{Duration, Instant};
 use tx0_check::{Checker, Request};
 use tx0_config::Config;
 use tx0_diagnostics::{Finding, LineIndex, Severity, Span};
+use tx0_json::build::{num, obj, text};
 use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, HeaderReader, Id, Message, codes, write_header_framed};
 
@@ -278,18 +279,6 @@ fn analyse(
     // No result: every rule is off for this document.
     let Some(report) = checker.check_text(&request, &job.path, &job.text) else { return Some(Vec::new()) };
     Some(crate::check::merged(report.findings, report.problems))
-}
-
-fn obj(members: Vec<(&str, Value)>) -> Value {
-    Value::Object(members.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
-}
-
-fn num(n: u64) -> Value {
-    Value::Number(Number::from(n))
-}
-
-fn text(s: &str) -> Value {
-    Value::String(s.to_owned())
 }
 
 fn uri_of(params: Option<&Value>) -> Option<&str> {
