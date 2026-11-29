@@ -52,6 +52,9 @@ fn deep_nesting_becomes_an_error_node() {
     assert_too_deep("L: ".repeat(n), ts);
     assert_too_deep(format!("x = {}", "<a>".repeat(n)), Dialect::TSX);
     assert_too_deep(format!("x = {}", "`${".repeat(n)), ts);
+    assert_too_deep(format!("{}class A {{}}", "@ ".repeat(n)), ts);
+    assert_too_deep(format!("x = {}class {{}}", "@ ".repeat(n)), ts);
+    assert_too_deep(format!("class A {{ {}m() {{}} }}", "@ ".repeat(n)), ts);
 }
 
 #[test]
