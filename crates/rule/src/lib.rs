@@ -527,6 +527,7 @@ impl<'a> Context<'a> {
             at: self.at,
             project: self.project,
             view: None,
+            flows: self.flows,
         };
         check(&mut cx);
         cx.findings

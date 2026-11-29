@@ -15,7 +15,7 @@ fn project(files: &[(&str, &str)]) -> Project {
         .iter()
         .map(|(path, text)| ProjectFile {
             path: (*path).into(),
-            summary: Arc::new(tx0_rule::summarize(&pack, path, text).expect("a summary")),
+            summary: Arc::new(tx0_rule::summarize(&pack, path, text, true).expect("a summary")),
         })
         .collect();
     Project::new(Family::Java, summaries)
