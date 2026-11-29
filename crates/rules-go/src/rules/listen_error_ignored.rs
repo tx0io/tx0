@@ -60,7 +60,7 @@ impl Rule for ListenErrorIgnored {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"net/http") || !cx.text().contains("Serve") {
+        if !scope::imports(cx.tree(), b"net/http") || !cx.text_has("Serve") {
             return;
         }
         let scopes = Scopes::of(cx);

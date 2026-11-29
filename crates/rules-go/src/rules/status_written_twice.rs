@@ -54,7 +54,7 @@ impl Rule for StatusWrittenTwice {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"net/http") || !cx.text().contains("WriteHeader") {
+        if !scope::imports(cx.tree(), b"net/http") || !cx.text_has("WriteHeader") {
             return;
         }
         let scopes = Scopes::of(cx);

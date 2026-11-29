@@ -37,7 +37,7 @@ impl Rule for EmptyInterfaceSpelledOut {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("interface{}") || crate::version::before(cx, 18) {
+        if !cx.text_has("interface{}") || crate::version::before(cx, 18) {
             return;
         }
         let declares_any =

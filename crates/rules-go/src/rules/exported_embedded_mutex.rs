@@ -38,7 +38,7 @@ impl Rule for ExportedEmbeddedMutex {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"sync") || !cx.text().contains("Mutex") {
+        if !scope::imports(cx.tree(), b"sync") || !cx.text_has("Mutex") {
             return;
         }
         let scopes = Scopes::of(cx);

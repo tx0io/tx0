@@ -73,7 +73,7 @@ impl Rule for CondWaitOutsideLoop {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"sync") || !cx.text().contains("Cond") {
+        if !scope::imports(cx.tree(), b"sync") || !cx.text_has("Cond") {
             return;
         }
         let scopes = Scopes::of(cx);

@@ -39,7 +39,7 @@ impl Rule for OmitemptyOnStruct {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("omitempty") {
+        if !cx.text_has("omitempty") {
             return;
         }
         let scopes = Scopes::of(cx);
