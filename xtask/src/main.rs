@@ -175,7 +175,9 @@ fn policy(root: &Path) -> Vec<String> {
         }
     }
     // The certainty table that crates/cli includes follows the stored verdicts.
-    problems.extend(calibrate::run(root, &["certainty".into(), "--check".into()]).unwrap_or_default());
+    if root.join(calibrate::VERDICTS).is_file() {
+        problems.extend(calibrate::run(root, &["certainty".into(), "--check".into()]).unwrap_or_default());
+    }
     problems
 }
 
