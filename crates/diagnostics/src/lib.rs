@@ -12,6 +12,7 @@ mod diff;
 mod edit;
 mod finding;
 mod id;
+mod internal;
 mod line_index;
 mod render;
 mod secret;
@@ -28,6 +29,7 @@ pub use id::{
     ALPHABET, BODY_LENGTH, ID_LENGTH, IdError, MIN_PREFIX, finding_ids, id_hash, ids_of_hashes,
     is_well_formed, resolve_id,
 };
+pub use internal::{INTERNAL_RULE, failure_message, panic_text};
 pub use line_index::{LineIndex, Position, positions_of};
 pub use render::{
     JSON_LINE_GUESS, Positions, RuleMeta, SourceTexts, Sources, human, json_lines, offsets_of, sarif,

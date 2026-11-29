@@ -6,6 +6,8 @@
 //! platform-dependent sizes and no unordered collections. A fingerprint therefore depends
 //! only on the value, never on the machine, the process or the order of insertion.
 
+pub mod varint;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::rc::Rc;

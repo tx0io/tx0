@@ -4,9 +4,10 @@ use tx0_java::kind::{
     QUALIFIED_NAME,
 };
 use tx0_regex::Dialect;
-use tx0_regex::redos::{Growth, Options, Semantics, Slow, analyze};
+use tx0_regex::redos::{Options, Semantics, analyze};
+use tx0_rule::backtracking::{self, Found, Kind};
 use tx0_rule::{Context, Rule};
-use tx0_syntax::{NodeId, SyntaxNode};
+use tx0_syntax::SyntaxNode;
 
 use super::info;
 use super::regex::sites;
@@ -76,14 +77,6 @@ impl RegexBacktrackingOnInput {
             "a regular expression that takes super-linear time is matched against request input",
         ))
     }
-}
-
-/// A slow pattern of the file: where to report it, and the request input it is matched
-/// against, if any.
-struct Found {
-    node: NodeId,
-    slow: Slow,
-    input: Option<NodeId>,
 }
 
 fn found(cx: &Context<'_>) -> std::rc::Rc<Vec<Found>> {
@@ -286,28 +279,14 @@ fn annotation_name(annotation: SyntaxNode<'_>) -> Option<&str> {
     std::str::from_utf8(name.last_token()?.text()).ok()
 }
 
-fn report(cx: &mut Context<'_>, f: &Found) {
-    let tree = cx.tree();
-    let node = tree.node(f.node);
-    let mut message = f.slow.message();
-    if let Some(input) = f.input {
-        let input = tree.node(input);
-        message = format!("{message}, and it is matched against request input from `{}`", cx.one_line(input));
-        cx.report(node, message).label(input, "the input").note(f.slow.note()).emit();
-    } else {
-        cx.report(node, message).note(f.slow.note()).emit();
-    }
-}
-
 impl Rule for RegexExponentialBacktracking {
     fn info(&self) -> &RuleInfo {
         &self.0
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for f in found(cx).iter().filter(|f| f.input.is_none() && f.slow.growth == Growth::Exponential) {
-            report(cx, f);
-        }
+        let found = found(cx);
+        backtracking::report(cx, &found, Kind::Exponential);
     }
 }
 
@@ -317,9 +296,8 @@ impl Rule for RegexPolynomialBacktracking {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for f in found(cx).iter().filter(|f| f.input.is_none() && f.slow.growth != Growth::Exponential) {
-            report(cx, f);
-        }
+        let found = found(cx);
+        backtracking::report(cx, &found, Kind::Polynomial);
     }
 }
 
@@ -329,8 +307,7 @@ impl Rule for RegexBacktrackingOnInput {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for f in found(cx).iter().filter(|f| f.input.is_some()) {
-            report(cx, f);
-        }
+        let found = found(cx);
+        backtracking::report(cx, &found, Kind::OnInput);
     }
 }

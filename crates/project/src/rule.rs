@@ -21,7 +21,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, RwLock};
 
 use tx0_config::{ParamValue, RuleInfo};
-use tx0_diagnostics::{Finding, Label, Severity, Span, identity};
+use tx0_diagnostics::{Finding, INTERNAL_RULE, Label, Severity, Span, identity};
 use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
 
 use crate::encode::Reader;
@@ -546,18 +546,11 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
         // files go on.
         if let Err(payload) = ran {
             findings.truncate(before);
-            let reason = payload
-                .downcast_ref::<&str>()
-                .map(|s| (*s).to_owned())
-                .or_else(|| payload.downcast_ref::<String>().cloned())
-                .unwrap_or_else(|| "no message".to_owned());
+            let reason = tx0_diagnostics::panic_text(&*payload);
             findings.push(Pending {
-                rule: FAILED_RULE.to_owned(),
+                rule: INTERNAL_RULE.to_owned(),
                 anchor: NONE,
-                message: format!(
-                    "{} failed on this file, so its findings here are missing ({reason}); this is a bug in tx0, please report it",
-                    info.id
-                ),
+                message: tx0_diagnostics::failure_message(&info.id, &reason),
                 notes: Vec::new(),
                 labels: Vec::new(),
             });
@@ -565,9 +558,6 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
     }
     Outcome { deps: deps.into_iter().collect(), findings }
 }
-
-/// The rule of the finding that reports a rule that failed: the one of the first phase.
-pub const FAILED_RULE: &str = "tx0/core:internal";
 
 /// Fingerprints of dependencies, computed once per view and shared by all files.
 ///
@@ -657,7 +647,7 @@ pub fn render(
     let mut occurrences: BTreeMap<(&str, &str, &str), u32> = BTreeMap::new();
     let mut out = Vec::new();
     for pending in &outcome.findings {
-        let failed = pending.rule == FAILED_RULE;
+        let failed = pending.rule == INTERNAL_RULE;
         let Some(severity) = (if failed { Some(Severity::Warning) } else { severity_of(&pending.rule) })
         else {
             continue;

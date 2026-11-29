@@ -24,7 +24,7 @@ use std::time::{Duration, Instant};
 
 use tx0_config::{Effective, Level, ParamValue};
 use tx0_diagnostics::{Finding, Severity};
-use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint, StableHasher, varint};
 use tx0_project::{DepMemo, Family, Outcome, Project, ProjectFile, Summary};
 use tx0_rule::{Analysis, LanguagePack};
 
@@ -450,8 +450,8 @@ fn decode_result(
     mut summary: impl FnMut(usize) -> Option<Arc<Summary>>,
 ) -> Option<Kept> {
     let mut rest = bytes;
-    let reused = usize::try_from(take(&mut rest)?).ok()?;
-    let count = take(&mut rest)?;
+    let reused = usize::try_from(varint::take(&mut rest)?).ok()?;
+    let count = varint::take(&mut rest)?;
     let index: HashMap<&str, usize> = files.iter().enumerate().map(|(i, f)| (f.path, i)).collect();
     let mut kept = Kept { reused, summaries: 0, findings: Vec::new() };
     for _ in 0..count {
@@ -473,8 +473,8 @@ fn keep_result(
 ) {
     let Some(cache) = request.cache else { return };
     let mut bytes = Vec::new();
-    put(&mut bytes, u64::try_from(result.0).unwrap_or(u64::MAX));
-    put(&mut bytes, u64::try_from(result.1.len()).unwrap_or(u64::MAX));
+    varint::put(&mut bytes, u64::try_from(result.0).unwrap_or(u64::MAX));
+    varint::put(&mut bytes, u64::try_from(result.1.len()).unwrap_or(u64::MAX));
     for (i, outcome) in &result.1 {
         put_bytes(&mut bytes, files[*i].path.as_bytes());
         put_bytes(&mut bytes, &outcome.encode());
@@ -482,34 +482,13 @@ fn keep_result(
     cache.offer(key, &bytes);
 }
 
-fn put(out: &mut Vec<u8>, mut n: u64) {
-    while n >= 0x80 {
-        out.push(u8::try_from(n & 0x7f).unwrap_or(0) | 0x80);
-        n >>= 7;
-    }
-    out.push(u8::try_from(n).unwrap_or(0));
-}
-
 fn put_bytes(out: &mut Vec<u8>, bytes: &[u8]) {
-    put(out, u64::try_from(bytes.len()).unwrap_or(u64::MAX));
+    varint::put(out, u64::try_from(bytes.len()).unwrap_or(u64::MAX));
     out.extend_from_slice(bytes);
 }
 
-fn take(bytes: &mut &[u8]) -> Option<u64> {
-    let mut n = 0u64;
-    for shift in (0..64).step_by(7) {
-        let (&byte, rest) = bytes.split_first()?;
-        *bytes = rest;
-        n |= u64::from(byte & 0x7f) << shift;
-        if byte & 0x80 == 0 {
-            return Some(n);
-        }
-    }
-    None
-}
-
 fn take_bytes<'b>(bytes: &mut &'b [u8]) -> Option<&'b [u8]> {
-    let len = usize::try_from(take(bytes)?).ok()?;
+    let len = usize::try_from(varint::take(bytes)?).ok()?;
     let (head, rest) = (bytes.get(..len)?, bytes.get(len..)?);
     *bytes = rest;
     Some(head)
