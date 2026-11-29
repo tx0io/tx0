@@ -218,10 +218,14 @@ fn first_run_overview_drilling_down_and_filtering() {
     ui.keep("detail");
     ui.press("n");
     ui.wait_for(&["2 of 2 in the file"]);
-    // Each Esc on its own: two at once read as Alt-Esc.
-    for _ in 0..3 {
-        ui.press("\x1b");
-    }
+    // Each Esc on its own, after the screen of the one before: two read at once are
+    // Alt-Esc, and output such as the status line can end `press` before the key was read.
+    ui.press("\x1b");
+    ui.wait_without("2 of 2 in the file");
+    ui.press("\x1b");
+    ui.wait_for(&["Overview › style/conventions"]);
+    ui.wait_without("this `break` is redundant");
+    ui.press("\x1b");
     ui.wait_for(&["Top rules"]);
 
     // All files, filtered as you type.
