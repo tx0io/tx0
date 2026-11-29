@@ -992,7 +992,6 @@ version = "0.1.0-alpha.3"
 name = "tx0-php"
 version = "0.1.0-alpha.3"
 dependencies = [
- "tx0-fingerprint",
  "tx0-syntax",
  "tx0-testkit",
 ]
@@ -1050,12 +1049,10 @@ dependencies = [
  "tx0-coverage",
  "tx0-diagnostics",
  "tx0-fingerprint",
- "tx0-go-rules",
  "tx0-index",
  "tx0-json",
  "tx0-metrics",
  "tx0-parallel",
- "tx0-python-rules",
  "tx0-rule",
  "tx0-store",
  "tx0-testkit",
@@ -1131,7 +1128,6 @@ dependencies = [
  "tx0-rule",
  "tx0-sql",
  "tx0-syntax",
- "tx0-testkit",
 ]
 
 [[package]]
