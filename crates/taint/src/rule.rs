@@ -176,13 +176,6 @@ impl Env for ProjectEnv<'_, '_> {
         Some([self.cx.check_id(), u64::from(file), resolve])
     }
 
-    fn version(&mut self, f: Fid) -> Option<Fingerprint> {
-        let mut h = tx0_fingerprint::StableHasher::new("tx0 taint record");
-        h.write(&self.cx.content_print(f.0));
-        h.write(&f.1);
-        Some(h.finish())
-    }
-
     fn resolve(&mut self, from: Fid, target: &str) -> Vec<Fid> {
         let Some(rec) = self.record(from) else { return Vec::new() };
         let mut out: Vec<Fid> = Vec::new();

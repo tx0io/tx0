@@ -25,12 +25,6 @@ pub trait Env {
     /// The functions a call of `from` with this target may reach. Nothing for a call the
     /// project does not define.
     fn resolve(&mut self, from: Fid, target: &str) -> Vec<Fid>;
-    /// Identifies the record of a function by its content, for caches; `None` if the
-    /// environment cannot tell, which keeps what is derived from the record from being kept.
-    fn version(&mut self, f: Fid) -> Option<tx0_fingerprint::Fingerprint> {
-        let _ = f;
-        None
-    }
     /// Identifies what the functions reachable from `file` and their call targets are
     /// derived from, if the environment can tell: the rules of all kinds then share one
     /// walk over them per file. The environment must have recorded the dependencies of the

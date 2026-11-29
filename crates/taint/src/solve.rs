@@ -279,8 +279,6 @@ impl Components for Sum {
 pub struct Node {
     fid: Fid,
     rec: Arc<FlowFn>,
-    /// Identifies the record by content, if the environment can tell.
-    version: Option<Fingerprint>,
     targets: Vec<Vec<FuncKey>>,
 }
 
@@ -580,13 +578,6 @@ impl<'a> Func<'a> {
     }
 }
 
-thread_local! {
-    static SUMS: std::cell::RefCell<HashMap<Fingerprint, Sum>> = std::cell::RefCell::new(HashMap::new());
-}
-
-/// Summaries kept per thread before the cache starts over.
-const SUMS_LIMIT: usize = 50_000;
-
 struct TaintDomain {
     kind: u16,
     options: Options,
@@ -610,50 +601,9 @@ impl Domain for TaintDomain {
     type Input = Node;
     type Out = Sum;
 
-    /// The summary depends only on the record, the targets of its calls and their
-    /// summaries, so it is kept per thread by their content: the checks of other files and
-    /// the other kinds' rules reach the same functions.
     fn analyze(&self, node: &Node, callees: &dyn CalleeSummaries<Sum>) -> Sum {
         let get = |k: &FuncKey| callees.summary(k, Component::Taint);
-        let key = node.version.map(|version| {
-            let mut h = StableHasher::new("tx0 taint analysis v1");
-            h.write(&self.kind);
-            h.write(&self.options.through_unknown);
-            h.write(&node.fid.0);
-            h.write(&node.fid.1);
-            h.write(&version);
-            h.write(&node.targets.len());
-            for targets in &node.targets {
-                h.write(&targets.len());
-                for k in targets {
-                    h.write(&*k.package);
-                    h.write(&*k.path);
-                    match get(k) {
-                        Some(s) => {
-                            h.write(&1u8);
-                            h.write(&s.print);
-                        }
-                        None => h.write(&0u8),
-                    }
-                }
-            }
-            h.finish()
-        });
-        if let Some(key) = key
-            && let Some(known) = SUMS.with_borrow(|sums| sums.get(&key).cloned())
-        {
-            return known;
-        }
-        let sum = self.func(node, &get).summary();
-        if let Some(key) = key {
-            SUMS.with_borrow_mut(|sums| {
-                if sums.len() >= SUMS_LIMIT {
-                    sums.clear();
-                }
-                sums.insert(key, sum.clone());
-            });
-        }
-        sum
+        self.func(node, &get).summary()
     }
 
     fn initial(&self, _: &FuncKey) -> Sum {
@@ -789,8 +739,7 @@ fn walk_uncached<E: Env>(env: &mut E, file: u32, count: u32, key: Option<[u64; 3
             }
             targets.push(keys);
         }
-        let version = env.version(f);
-        nodes.insert(key, Node { fid: f, rec, version, targets });
+        nodes.insert(key, Node { fid: f, rec, targets });
     }
 
     // One file of the call graph per file of the project.
