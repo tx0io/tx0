@@ -358,8 +358,11 @@ fn read_input(sender: &Sender<Message>, paused: &AtomicBool, parked: &AtomicBool
         match event::poll(Duration::from_millis(100)) {
             Ok(true) => match event::read() {
                 Ok(event) => {
-                    if sender.send(Message::Input(event, Instant::now())).is_err() {
-                        return;
+                    let at = Instant::now();
+                    for event in escapes_apart(event) {
+                        if sender.send(Message::Input(event, at)).is_err() {
+                            return;
+                        }
                     }
                 }
                 Err(_) => return,
@@ -367,6 +370,20 @@ fn read_input(sender: &Sender<Message>, paused: &AtomicBool, parked: &AtomicBool
             Ok(false) => {}
             Err(_) => return,
         }
+    }
+}
+
+/// The event, or two Escapes for Alt-Esc: two Escapes read together, as when Esc is pressed
+/// twice quickly or the bytes come batched over a remote connection, are decoded as Alt-Esc,
+/// which nothing is bound to.
+fn escapes_apart(event: Event) -> Vec<Event> {
+    use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+    match event {
+        Event::Key(key) if key.code == KeyCode::Esc && key.modifiers.contains(KeyModifiers::ALT) => {
+            let esc = KeyEvent { modifiers: key.modifiers - KeyModifiers::ALT, ..key };
+            vec![Event::Key(esc), Event::Key(esc)]
+        }
+        event => vec![event],
     }
 }
 

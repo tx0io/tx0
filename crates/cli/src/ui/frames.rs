@@ -734,3 +734,13 @@ fn press_one(app: &mut App, c: char) {
     };
     app.key(KeyEvent::new(code, KeyModifiers::NONE));
 }
+
+#[test]
+fn two_escapes_read_together_are_two_escapes() {
+    use crossterm::event::Event;
+    let esc = KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE);
+    let alt_esc = Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::ALT));
+    assert_eq!(super::escapes_apart(alt_esc), [Event::Key(esc), Event::Key(esc)]);
+    let alt_x = Event::Key(KeyEvent::new(KeyCode::Char('x'), KeyModifiers::ALT));
+    assert_eq!(super::escapes_apart(alt_x.clone()), [alt_x]);
+}
