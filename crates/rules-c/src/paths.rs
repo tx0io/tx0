@@ -541,6 +541,21 @@ impl<'b> Facts<'b> {
                 _ => Some(false),
             },
             Inst::Alloc { .. } => Some(false),
+            Inst::Op { op: OpKind::Neg, .. } => self.negated(value).map(|v| v == 0),
+            _ => None,
+        }
+    }
+
+    /// The value of `-c` for an integer constant `c`, which C writes for negative numbers.
+    fn negated(&self, value: ValueId) -> Option<i64> {
+        match self.body.def_inst(value)? {
+            Inst::Op { op: OpKind::Neg, args, .. } => match self.body.list(*args) {
+                [a] => match self.body.constant(*a) {
+                    Some(&Constant::Int(x)) => x.checked_neg(),
+                    _ => None,
+                },
+                _ => None,
+            },
             _ => None,
         }
     }
@@ -597,12 +612,12 @@ impl<'b> Facts<'b> {
         None
     }
 
-    /// The integer a value holds on the paths of a disjunct: an integer constant, or 0 for
-    /// a value the disjunct knows is zero.
+    /// The integer a value holds on the paths of a disjunct: an integer constant, its
+    /// negation, or 0 for a value the disjunct knows is zero.
     fn integer(&self, d: &Disjunct, value: ValueId) -> Option<i64> {
         match self.body.constant(value) {
             Some(&Constant::Int(x)) => Some(x),
-            _ => (d.get(value, Tag::Null) == Some(1)).then_some(0),
+            _ => self.negated(value).or_else(|| (d.get(value, Tag::Null) == Some(1)).then_some(0)),
         }
     }
 

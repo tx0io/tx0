@@ -151,6 +151,20 @@ int sum(struct list *l)
   return total;
 }
 
+int merge(struct list *a, struct list *b)
+{
+  int cmp;
+  if (a && b)
+    cmp = a->n - b->n;
+  else if (a)
+    cmp = -1;
+  else
+    cmp = 1;
+  if (cmp == 0)
+    return a->n + b->n;
+  return cmp;
+}
+
 int first(struct list *l)
 {
   int n = l ? l->n : 1;
