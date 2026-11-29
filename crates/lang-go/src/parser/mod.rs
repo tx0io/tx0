@@ -32,7 +32,8 @@ const DECL_START: TokenSet = TokenSet::new(&[FUNC_KW, TYPE_KW, VAR_KW, CONST_KW,
 /// Whether the current token starts a top-level declaration on a line of its own: an
 /// unindented `import`, or an unindented `func` that is not a function literal.
 fn at_item_start(p: &Parser<'_>) -> bool {
-    p.at_line_start() && (p.at(IMPORT_KW) || p.at(FUNC_KW) && !(p.nth_at(1, L_PAREN) && p.nth_at(2, R_PAREN)))
+    // The kinds first: they are in the token array, while the line start needs the text.
+    (p.at(IMPORT_KW) || p.at(FUNC_KW) && !(p.nth_at(1, L_PAREN) && p.nth_at(2, R_PAREN))) && p.at_line_start()
 }
 
 /// For the members of a brace-delimited list, such as statements or fields: whether the

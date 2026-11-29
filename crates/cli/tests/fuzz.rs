@@ -9,7 +9,7 @@
 //! ```text
 //! TX0_FUZZ_DIR=~/src/kubernetes TX0_CASES=100000 TX0_FUZZ_TRACE=1 \
 //!     cargo test --release -p tx0 --test fuzz -- --nocapture
-//! TX0_FUZZ_DIR=~/src/kubernetes TX0_SEED=4711 cargo test --release -p tx0 --test fuzz
+//! TX0_FUZZ_DIR=~/src/kubernetes TX0_SEED=4711 TX0_FUZZ_DUMP=case.go cargo test --release -p tx0 --test fuzz
 //! ```
 
 use std::env;
@@ -313,6 +313,9 @@ fn every_pack_survives_mutated_sources() {
         let (pack, effective) = (&packs[at], &effective[at]);
         let rules: Vec<(&dyn Rule, &Effective)> =
             pack.rules.iter().map(AsRef::as_ref).zip(effective.iter()).collect();
+        if let Some(dump) = env::var_os("TX0_FUZZ_DUMP") {
+            fs::write(dump, &mutated).expect("write the mutated file");
+        }
         if trace {
             eprintln!("fuzz: TX0_SEED={seed} {path} ({:?} so far)", started.elapsed());
         }

@@ -147,7 +147,12 @@ pub struct ProjectContext<'a> {
     params: &'a BTreeMap<String, ParamValue>,
     deps: &'a mut BTreeMap<DepKey, Fingerprint>,
     findings: &'a mut Vec<Pending>,
+    /// See [`ProjectContext::check_id`].
+    check: u64,
 }
+
+/// The id of the next check of a file.
+static NEXT_CHECK: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
 impl std::fmt::Debug for ProjectContext<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -185,6 +190,7 @@ pub fn with_context<R>(
         params: &params,
         deps: &mut deps,
         findings: &mut findings,
+        check: NEXT_CHECK.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
     };
     let out = f(&mut cx);
     (out, deps.into_iter().collect())
@@ -450,6 +456,15 @@ impl<'a> ProjectContext<'a> {
         self.project.summary(file).print()
     }
 
+    /// Distinguishes this check of a file from every other the process ran. The rules of one
+    /// check run one after another on one thread and share the dependencies they record, so
+    /// what one rule derived for the file, with the dependencies it recorded, may serve the
+    /// next rule of the same check.
+    #[must_use]
+    pub fn check_id(&self) -> u64 {
+        self.check
+    }
+
     /// Starts a finding at an anchor of the file being checked.
     pub fn report(&mut self, anchor: u32, message: impl Into<String>) -> PendingReport<'_, 'a> {
         PendingReport { cx: self, anchor, message: message.into(), notes: Vec::new(), labels: Vec::new() }
@@ -504,6 +519,7 @@ pub type Configured<'r> = (&'r dyn ProjectRule, &'r RuleInfo, &'r BTreeMap<Strin
 pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Outcome {
     let mut deps = BTreeMap::new();
     let mut findings = Vec::new();
+    let check = NEXT_CHECK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     for (rule, info, params) in rules {
         let before = findings.len();
         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -514,6 +530,7 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
                 params,
                 deps: &mut deps,
                 findings: &mut findings,
+                check,
             };
             rule.check_project(&mut cx);
         }));

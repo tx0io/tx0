@@ -189,7 +189,6 @@ ordered by tier.
 | recommended | `tx0/go:invisible-character-in-string` | warning | bug | a string literal contains a character that is invisible in the source |
 | recommended | `tx0/go:less-with-or-equal` | warning | bug | a sort's less function compares with `<=` or `>=`, which is not a strict order |
 | recommended | `tx0/go:listen-error-ignored` | warning | bug | the error that ends an HTTP server is dropped, so a failure to serve goes unnoticed |
-| recommended | `tx0/go:lock-held-on-return` | warning | bug, concurrency | a mutex that the function unlocks elsewhere is still locked on a path to a `return` |
 | recommended | `tx0/go:loop-runs-once` | warning | bug | a counting or conditional loop always leaves at the end of its first iteration |
 | recommended | `tx0/go:nil-check-after-use` | warning | bug | a pointer is compared with nil after a field was already read or written through it |
 | recommended | `tx0/go:nil-dereference` | warning | bug | a nil pointer, map or slice is used in a way that panics |
@@ -214,6 +213,7 @@ ordered by tier.
 | recommended | `tx0/go:zero-time-comparison` | warning | bug | a time is compared with `time.Time{}` instead of asking `IsZero` |
 | strict | `tx0/go:empty-error-check` | warning | bug | an error is checked but not handled |
 | strict | `tx0/go:invalid-regexp` | warning | bug | a constant regular expression is not valid in Go's syntax |
+| strict | `tx0/go:lock-held-on-return` | warning | bug, concurrency | a mutex that the function unlocks elsewhere is still locked on a path to a `return` |
 | strict | `tx0/go:loop-variable-address` | warning | bug | the address of a range variable is kept beyond its iteration, before Go 1.22, so all copies point to one variable |
 | strict | `tx0/go:lost-cancel` | warning | bug, resources | the cancel function of a derived context is discarded |
 | strict | `tx0/go:misdeclared-standard-method` | warning | bug | a method has the name of a standard interface's method but another signature, so it is not used |
@@ -223,6 +223,9 @@ ordered by tier.
 | strict | `tx0/go:unconditional-recursion` | warning | bug | a function calls itself before anything could stop it, so it recurses until the stack overflows |
 | strict | `tx0/go:unreachable-code` | warning | bug | code that can never run |
 | strict | `tx0/go:untyped-constant-in-group` | warning | bug | a constant in a group of typed constants has a value but no type, so it is untyped |
+| all | `tx0/go:division-by-zero-across-calls` | warning | bug, cwe-369 | an integer divisor is zero through a call: 0 passed to a parameter that divides on every path |
+| all | `tx0/go:goroutine-range-never-closed` | warning | bug, concurrency, resources | a goroutine ranges over a channel that the function sends on but never closes, so it waits forever |
+| all | `tx0/go:index-out-of-bounds-across-calls` | warning | bug, cwe-129 | an index is out of range through a call: the length or a negative number passed to a parameter that indexes on every path |
 | all | `tx0/go:unguarded-field` | warning | bug, concurrency | a struct field that is written under the struct's mutex is accessed elsewhere without it |
 
 ### Maintainability
@@ -347,6 +350,7 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
+| default | `tx0/python:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | default | `tx0/python:tempfile-mktemp` | warning | security, cwe-377 | `tempfile.mktemp` returns a name another process can take first |
 | recommended | `tx0/python:admin-port-open-to-world` | warning | security, cwe-284 | an AWS CDK security group lets any address reach SSH, RDP or another administration port |
 | recommended | `tx0/python:api-gateway-without-auth` | warning | security, cwe-306 | an AWS CDK API Gateway method is declared with `AuthorizationType.NONE`, so anyone can call it |
@@ -414,7 +418,6 @@ ordered by tier.
 | strict | `tx0/python:security-group-open-egress` | note | security | an AWS CDK security group allows all outbound traffic, which lets a compromised instance reach anything |
 | strict | `tx0/python:unencrypted-connection` | warning | security, cwe-319 | a connection is opened with FTP or Telnet, which encrypt nothing |
 | all | `tx0/python:regex-backtracking-on-input` | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
-| all | `tx0/python:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | all | `tx0/python:regex-polynomial-backtracking` | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 ### Reliability
@@ -805,6 +808,8 @@ ordered by tier.
 | default | `tx0/ts:mnemonic-phrase-literal` | error | security, cwe-798 | a wallet recovery phrase is written into the source |
 | default | `tx0/ts:policy-allows-all-actions` | warning | security, cwe-732 | an IAM policy statement allows every action with `"*"` |
 | default | `tx0/ts:public-storage-bucket` | warning | security, cwe-732 | an S3 bucket is defined so that anyone on the internet can read it |
+| default | `tx0/ts:regex-backtracking-on-input` | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| default | `tx0/ts:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | default | `tx0/ts:unencrypted-cloud-storage` | warning | security, cwe-311 | a block volume, file system, database or search domain is defined with encryption at rest turned off |
 | default | `tx0/ts:unsafe-referrer-policy` | warning | security, cwe-200 | the referrer policy sends the full URL of pages to other sites, also over plain HTTP |
 | recommended | `tx0/ts:api-without-authorization` | warning | security | an API Gateway method is defined without any authorization |
@@ -868,8 +873,6 @@ ordered by tier.
 | strict | `tx0/ts:policy-on-all-resources` | warning | security | an IAM policy statement applies its actions to every resource with `"*"` |
 | strict | `tx0/ts:request-value-logged` | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | strict | `tx0/ts:unversioned-bucket` | warning | security | an S3 bucket keeps no earlier versions of its objects |
-| all | `tx0/ts:regex-backtracking-on-input` | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
-| all | `tx0/ts:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | all | `tx0/ts:regex-polynomial-backtracking` | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 ### Reliability
@@ -1377,6 +1380,7 @@ ordered by tier.
 | default | `tx0/java:hardcoded-database-key` | warning | security, cwe-321 | an encrypted mobile database is opened with a key written into the code, which anyone with the app can read |
 | default | `tx0/java:insecure-xml-signature` | error | security, cwe-347 | the secure validation of XML signatures is switched off |
 | default | `tx0/java:ldap-unsafe-options` | warning | security, cwe-502, cwe-287 | an LDAP search turns entries into objects, or a connection binds anonymously |
+| default | `tx0/java:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | default | `tx0/java:rpc-object-extensions` | error | security, cwe-502 | the vendor extensions of Apache XML-RPC are switched on, which lets requests deserialize objects |
 | default | `tx0/java:security-debug-enabled` | error | security, cwe-489 | the debug mode of Spring Security is switched on |
 | default | `tx0/java:session-fixation-off` | error | security, cwe-384 | the protection against session fixation is switched off |
@@ -1444,7 +1448,6 @@ ordered by tier.
 | strict | `tx0/java:unencrypted-url` | warning | security, cwe-319 | a connection address uses a protocol without encryption |
 | strict | `tx0/java:webview-javascript-enabled` | warning | security, cwe-79 | JavaScript is switched on for a WebView |
 | all | `tx0/java:regex-backtracking-on-input` | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
-| all | `tx0/java:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | all | `tx0/java:regex-polynomial-backtracking` | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 ### Reliability
@@ -1597,7 +1600,6 @@ ordered by tier.
 | recommended | `tx0/java:integer-division` | warning | bug | an integer division is converted to a floating-point number after the fraction is lost |
 | recommended | `tx0/java:iterator-next-without-end` | warning | bug | next() of an iterator neither checks for the end nor delegates, so it fails with the wrong exception |
 | recommended | `tx0/java:local-time-duration` | warning | bug | a duration is measured between local date-times, which ignore daylight saving changes and come out an hour off around them |
-| recommended | `tx0/java:lock-held-on-return` | warning | bug, concurrency, cwe-667 | a lock the method releases on some paths is still held on a path that returns |
 | recommended | `tx0/java:lock-on-get-class` | warning | bug, concurrency | a `synchronized` block locks `getClass()`, which differs between subclasses |
 | recommended | `tx0/java:method-misses-override` | warning | bug | a method has the name and arity of an inherited method but does not override it |
 | recommended | `tx0/java:misleading-indentation` | warning | bug | the indentation around a body without braces suggests other statements belong to it than do |
@@ -1663,6 +1665,7 @@ ordered by tier.
 | strict | `tx0/java:index-of-positive` | warning | bug | the result of indexOf is compared with > 0, which misses a match at the start |
 | strict | `tx0/java:invisible-annotation-lookup` | error | bug | reflection looks for an annotation that is not retained at run time, so it is never found |
 | strict | `tx0/java:locale-free-case-change` | warning | bug | a string changes case without a locale, so the result depends on the default locale of the machine |
+| strict | `tx0/java:lock-held-on-return` | warning | bug, concurrency, cwe-667 | a lock the method releases on some paths is still held on a path that returns |
 | strict | `tx0/java:lock-on-value` | warning | bug, concurrency | a `synchronized` block locks a string or a boxed primitive, which other code may share |
 | strict | `tx0/java:logger-of-other-class` | warning | bug | a logger is named after another class than the one it is declared in |
 | strict | `tx0/java:method-named-like-class` | warning | bug | a `void` method is named like its class, so it is not the constructor it looks like |
@@ -1688,6 +1691,8 @@ ordered by tier.
 | strict | `tx0/java:value-based-identity` | error | bug | values of a value-based class such as LocalDate or Optional are compared with == or != |
 | strict | `tx0/java:wrong-loop-direction` | warning | bug | a loop steps its counter away from the bound of its condition |
 | strict | `tx0/java:zero-core-threads` | warning | bug, concurrency | a scheduled executor is built with a core pool size of 0, so its delayed tasks lack a thread |
+| all | `tx0/java:division-by-zero-across-calls` | warning | bug, cwe-369 | an integer divisor is zero through a call: 0 passed to a parameter that divides on every path |
+| all | `tx0/java:index-out-of-bounds-across-calls` | warning | bug, cwe-129 | an index is out of range through a call: the length or a negative number passed to a parameter that indexes on every path |
 | all | `tx0/java:lock-order-inversion` | error | bug, concurrency | two methods take the same two locks in opposite orders, so two threads can deadlock |
 | all | `tx0/java:protocol-violation` | error | bug | a method is called on an object in a state where its type's protocol forbids it, such as a cipher before `init` or a result set after `close` |
 
@@ -2545,6 +2550,11 @@ ordered by tier.
 | strict | `tx0/c:unsigned-negation` | warning | bug, cwe-191 | an unsigned value is negated, which gives a large positive number |
 | strict | `tx0/c:use-after-free` | warning | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
 | strict | `tx0/c:wrong-loop-direction` | warning | bug, cwe-835 | a `for` loop steps its counter away from the bound its condition tests |
+| all | `tx0/c:division-by-zero-across-calls` | warning | bug, cwe-369 | a divisor is zero through a call: 0 passed to a parameter that divides on every path |
+| all | `tx0/c:double-free-across-calls` | warning | bug, cwe-415 | memory is freed again after a function the code calls freed it, or the other way round |
+| all | `tx0/c:index-out-of-bounds-across-calls` | warning | bug, cwe-129 | an index is out of bounds through a call: a negative number passed to a parameter that indexes on every path |
+| all | `tx0/c:leak-across-calls` | warning | bug, cwe-401 | a new allocation returned by a function the code calls is lost when the caller returns |
+| all | `tx0/c:use-after-free-across-calls` | warning | bug, cwe-416 | memory is used after a function the code calls freed it |
 
 ### Maintainability
 
@@ -2725,6 +2735,7 @@ ordered by tier.
 | default | `tx0/php:parse-str-without-result` | error | bug, security, cwe-621 | `parse_str` is called without the array for its result |
 | default | `tx0/php:prepare-without-placeholders` | error | security, cwe-89 | `$wpdb->prepare` is called without placeholders or values |
 | default | `tx0/php:regex-eval-modifier` | error | bug, security, cwe-95 | a preg_replace pattern uses the removed modifier that evaluates the replacement as code |
+| default | `tx0/php:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | default | `tx0/php:remote-include-enabled` | error | security, cwe-98 | including files from URLs is turned on |
 | default | `tx0/php:response-from-request` | error | security, cwe-79 | a response body is built from request input without escaping |
 | default | `tx0/php:rest-route-without-permission` | error | security, cwe-862 | a REST route is registered without a permission check |
@@ -2796,7 +2807,6 @@ ordered by tier.
 | strict | `tx0/php:unrestricted-unserialize` | warning | security, cwe-502 | data is unserialized without limiting the classes it may create |
 | strict | `tx0/php:weak-hash-function` | warning | security, cwe-328 | data is hashed with MD5 or SHA-1 |
 | all | `tx0/php:regex-backtracking-on-input` | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
-| all | `tx0/php:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | all | `tx0/php:regex-polynomial-backtracking` | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 ### Reliability
@@ -3255,6 +3265,7 @@ ordered by tier.
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
 | default | `tx0/csharp:ecb-mode` | warning | security, cwe-327 | a block cipher is used in ECB mode, which shows patterns of the plaintext |
+| default | `tx0/csharp:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | default | `tx0/csharp:short-rsa-key` | warning | security, cwe-326 | an RSA or DSA key shorter than 2048 bits is created |
 | default | `tx0/csharp:unsafe-type-resolver` | warning | security, cwe-502 | `JavaScriptSerializer` is given a `SimpleTypeResolver`, which lets the input choose types |
 | recommended | `tx0/csharp:antiforgery-disabled` | warning | security, cwe-352 | the antiforgery check is switched off for an action, controller or endpoint |
@@ -3305,7 +3316,6 @@ ordered by tier.
 | strict | `tx0/csharp:request-value-in-header` | warning | security, cwe-113 | a response header is set from a value taken from an HTTP request |
 | strict | `tx0/csharp:request-value-logged` | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | all | `tx0/csharp:regex-backtracking-on-input` | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
-| all | `tx0/csharp:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | all | `tx0/csharp:regex-polynomial-backtracking` | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 ### Reliability

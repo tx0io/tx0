@@ -93,6 +93,8 @@ fn unchecked_null_result_used() {
 size_t home_length(char *line)
 {
   *strchr(line, '\n') = '\0'; // want "`strchr` may return a null pointer, which is used here without a check"
+  strcpy(strchr(line, '\0'), "*");
+  *strrchr(line, 0) = '.';
   return strlen(getenv("HOME")); // want "`getenv` may return a null pointer"
 }
 "#,

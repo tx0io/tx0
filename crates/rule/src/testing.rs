@@ -112,6 +112,10 @@ impl Rule for Untriggered<'_> {
     fn project_file(&self) -> Option<ProjectFile> {
         self.0.project_file()
     }
+
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        self.0.as_any()
+    }
 }
 
 /// Checks the findings of `rule` on an annotated example.
