@@ -1186,7 +1186,20 @@ impl Writer {
                 }));
             }
             // Full, or a crash left the sidecar behind the segment: seal what the segment holds.
-            let (entries, end) = catalog::scan(&file, SEGMENT_HEADER, file_len)?;
+            // A scan stops at the first damaged record; records the sidecar lists after it
+            // that still verify are kept as well, as readers found them through the sidecar.
+            let (mut entries, mut end) = catalog::scan(&file, SEGMENT_HEADER, file_len)?;
+            let mut offset = SEGMENT_HEADER;
+            for &(name, len) in &records {
+                let location = Location { segment: id, ordinal: 0, offset, len };
+                let next = len.checked_add(RECORD_OVERHEAD).and_then(|size| offset.checked_add(size));
+                let Some(next) = next.filter(|&next| next <= file_len) else { break };
+                if offset >= end && catalog::read_record(&file, location, name)?.is_some() {
+                    entries.push(Entry { name, offset, len });
+                    end = next;
+                }
+                offset = next;
+            }
             // Windows syncs only through a handle that may write.
             disk::sync(&disk::open_append(&catalog::segment_path(&view.dir, id, SEGMENT))?)?;
             let row = write_run_of(&view.dir, id, end, &entries)?;

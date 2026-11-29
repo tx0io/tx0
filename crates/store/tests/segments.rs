@@ -380,36 +380,46 @@ fn truncation_at_every_offset_never_returns_wrong_data() {
     }
 }
 
+/// Damages a few files of a small store at random, five times over, and opens each copy.
+fn random_damage(seed: u64) {
+    let mut rng = Rng::new(seed);
+    let dir = TempDir::new();
+    let original = dir.path().join("original");
+    let objects = 5 + rng.index(60);
+    let known = small_store(&original, &mut rng, objects);
+    for _ in 0..5 {
+        let copy = dir.path().join("copy");
+        copy_store(&original, &copy);
+        let names = files(&copy);
+        for _ in 0..=rng.below(3) {
+            let path = copy.join(rng.pick(&names));
+            let mut bytes = fs::read(&path).unwrap();
+            if bytes.is_empty() {
+                continue;
+            }
+            if rng.chance(1, 2) {
+                bytes.truncate(rng.index(bytes.len()));
+            } else {
+                let at = rng.index(bytes.len());
+                bytes[at] ^= 1 << rng.below(8);
+            }
+            fs::write(&path, bytes).unwrap();
+        }
+        open_damaged(&copy, &known);
+        fs::remove_dir_all(&copy).unwrap();
+    }
+}
+
 #[test]
 fn random_damage_never_returns_wrong_data() {
-    for_each_seed(cases(40), |seed| {
-        let mut rng = Rng::new(seed);
-        let dir = TempDir::new();
-        let original = dir.path().join("original");
-        let objects = 5 + rng.index(60);
-        let known = small_store(&original, &mut rng, objects);
-        for _ in 0..5 {
-            let copy = dir.path().join("copy");
-            copy_store(&original, &copy);
-            let names = files(&copy);
-            for _ in 0..=rng.below(3) {
-                let path = copy.join(rng.pick(&names));
-                let mut bytes = fs::read(&path).unwrap();
-                if bytes.is_empty() {
-                    continue;
-                }
-                if rng.chance(1, 2) {
-                    bytes.truncate(rng.index(bytes.len()));
-                } else {
-                    let at = rng.index(bytes.len());
-                    bytes[at] ^= 1 << rng.below(8);
-                }
-                fs::write(&path, bytes).unwrap();
-            }
-            open_damaged(&copy, &known);
-            fs::remove_dir_all(&copy).unwrap();
-        }
-    });
+    for_each_seed(cases(40), random_damage);
+}
+
+/// A segment whose sidecar was cut and one of whose records was damaged was sealed with only
+/// the records before the damaged one, though readers had found the later ones.
+#[test]
+fn sealing_a_damaged_segment_keeps_the_records_after_the_damage() {
+    random_damage(146);
 }
 
 #[test]
