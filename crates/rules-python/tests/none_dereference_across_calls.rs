@@ -220,3 +220,38 @@ class Network:
 ",
     );
 }
+
+#[test]
+fn repeated_tests_filters_and_exits() {
+    example(
+        "none-dereference-across-calls",
+        r#"
+import re
+import sys
+
+
+def layer(key):
+    if re.match(r"layers\.(\d+)", key):
+        return int(re.match(r"layers\.(\d+)", key).group(1))
+    return 0
+
+
+def moved(key, other):
+    if re.match(r"layers\.(\d+)", key):
+        key = other
+        return int(re.match(r"layers\.(\d+)", key).group(1))  # want "`re.match(...)` can return `None`"
+    return 0
+
+
+def blocks(keys):
+    return max(int(m.group(1)) for k in keys if (m := re.match(r"blocks\.(\d+)", k)))
+
+
+def version(text):
+    major = re.search(r"^MAJOR = (\d+)", text, re.M)
+    if not major:
+        sys.exit("no version")
+    return int(major[1])
+"#,
+    );
+}

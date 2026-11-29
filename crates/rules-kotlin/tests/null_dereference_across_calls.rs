@@ -115,3 +115,25 @@ fun platform(): String {
 "#,
     );
 }
+
+#[test]
+fn servlet_methods_only_on_requests() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+import javax.servlet.http.HttpServletRequest
+
+interface Part {
+    fun getHeader(name: String): Array<String>
+}
+
+fun encoding(part: Part): String {
+    return part.getHeader("Content-Transfer-Encoding")[0]
+}
+
+fun agent(request: HttpServletRequest): Int {
+    return request.getHeader("User-Agent").length // want "`getHeader(...)` can return `null`"
+}
+"#,
+    );
+}

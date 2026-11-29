@@ -398,6 +398,15 @@ impl<'s, 'a> Fn<'s, 'a> {
                     self.block = ok;
                 }
             }
+            EXPR_STMT if self.mode == Mode::Values && stmt.first_child().is_some_and(exits) => {
+                if let Some(e) = stmt.first_child() {
+                    let v = self.expr(e);
+                    if !self.b.is_terminated(self.block) {
+                        self.b.terminate(self.block, Terminator::Throw(v), at);
+                    }
+                    self.dead(at);
+                }
+            }
             EXPR_STMT | ASSERT_STMT => {
                 if let Some(e) = stmt.first_child() {
                     self.expr(e);
@@ -858,6 +867,8 @@ impl<'s, 'a> Fn<'s, 'a> {
             }
             LIST_COMP | SET_COMP | DICT_COMP | GENERATOR_EXPR => {
                 let out = self.b.alloc(self.block, None, at);
+                // The elements are evaluated only where every filter holds.
+                let skip = (self.mode == Mode::Values).then(|| self.new_block(at));
                 for clause in e.children() {
                     match clause.kind() {
                         COMP_FOR => {
@@ -870,7 +881,14 @@ impl<'s, 'a> Fn<'s, 'a> {
                         }
                         COMP_IF => {
                             if let Some(c) = clause.first_child() {
-                                self.expr(c);
+                                if let Some(skip) = skip {
+                                    let then = self.new_block(at);
+                                    self.cond(c, then, skip, at);
+                                    self.b.seal(then);
+                                    self.block = then;
+                                } else {
+                                    self.expr(c);
+                                }
                             }
                         }
                         _ => {}
@@ -888,6 +906,11 @@ impl<'s, 'a> Fn<'s, 'a> {
                         let v = self.expr(element);
                         self.b.store(self.block, Place::Index { base: out, key: None }, v, span(element));
                     }
+                }
+                if let Some(skip) = skip {
+                    self.goto(skip, at);
+                    self.b.seal(skip);
+                    self.block = skip;
                 }
                 out
             }
@@ -1274,4 +1297,11 @@ fn binary_op(kind: tx0_syntax::SyntaxKind) -> Option<OpKind> {
         SHR => OpKind::Shr,
         _ => return None,
     })
+}
+
+/// Whether an expression is a call that ends the process, as `sys.exit(...)`.
+fn exits(e: SyntaxNode<'_>) -> bool {
+    e.kind() == CALL_EXPR
+        && e.first_child()
+            .is_some_and(|f| matches!(f.text(), b"sys.exit" | b"exit" | b"quit" | b"os._exit" | b"os.abort"))
 }

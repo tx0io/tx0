@@ -696,9 +696,36 @@ impl<'s, 'a> Fn<'s, 'a> {
     fn stmt_inner(&mut self, stmt: SyntaxNode<'a>) {
         let at = span(stmt);
         let k = stmt.kind();
-        if k == EXPR_STMT {
+        if k == EXPR_STMT
+            && self.mode == Mode::Values
+            && let Some(e) = stmt.first_child()
+            && e.kind() == CALL_EXPR
+            && e.first_child().is_some_and(|f| ASSERTS.contains(&f.text()))
+            && let Some(c) = e.child(ARG_LIST).and_then(|l| l.first_child())
+        {
+            // `assert(x, "message")` throws where `x` is false.
+            let ok = self.b.new_block(at);
+            let fail = self.b.new_block(at);
+            self.cond(c, ok, fail, at);
+            self.b.seal(ok);
+            self.b.seal(fail);
+            self.block = fail;
+            let error = self.global("AssertionError", at);
+            self.b.terminate(fail, Terminator::Throw(error), at);
+            self.block = ok;
+        } else if k == EXPR_STMT {
             if let Some(e) = stmt.first_child() {
-                self.expr(e);
+                let v = self.expr(e);
+                // `process.exit(1)` does not come back.
+                if self.mode == Mode::Values
+                    && e.kind() == CALL_EXPR
+                    && e.first_child().is_some_and(|f| f.text() == b"process.exit")
+                {
+                    if !self.b.is_terminated(self.block) {
+                        self.b.terminate(self.block, Terminator::Throw(v), at);
+                    }
+                    self.dead(at);
+                }
             }
         } else if k == VAR_DECL {
             self.var_decl(stmt);
@@ -1218,6 +1245,14 @@ impl<'s, 'a> Fn<'s, 'a> {
             return self.b.intrinsic(self.block, "ts.nonnull", vec![v], at);
         }
         if k == PAREN_EXPR
+            && self.mode == Mode::Values
+            && jsdoc_cast(e)
+            && let Some(inner) = e.first_child()
+        {
+            let v = self.expr(inner);
+            return self.b.intrinsic(self.block, "ts.nonnull", vec![v], at);
+        }
+        if k == PAREN_EXPR
             || k == AWAIT_EXPR
             || k == NON_NULL_EXPR
             || k == AS_EXPR
@@ -1445,7 +1480,13 @@ impl<'s, 'a> Fn<'s, 'a> {
         self.goto(exit, at);
         self.b.seal(exit);
         self.block = exit;
-        self.b.read_var(result, self.block)
+        let value = self.b.read_var(result, self.block);
+        // What a function expression gives is the function, an object, never null.
+        if self.mode == Mode::Values {
+            let ty = self.b.intern("Function");
+            return self.b.alloc(self.block, Some(ty), at);
+        }
+        value
     }
 
     fn template(&mut self, e: SyntaxNode<'a>) -> ValueId {
@@ -1593,6 +1634,23 @@ impl<'s, 'a> Fn<'s, 'a> {
             self.cond(inner, else_, then, at);
             return true;
         }
+        if self.mode == Mode::Values
+            && let Some((subject, equal)) = typeof_test(e)
+        {
+            // `typeof x === "string"` holds only where `x` is set; where it fails, `x` may be
+            // anything.
+            let (set, other) = if equal { (then, else_) } else { (else_, then) };
+            let v = self.expr(subject);
+            let null = self.b.constant(self.block, Constant::Null, at);
+            let test = self.b.op(self.block, OpKind::Eq, vec![v, null], at);
+            let mid = self.b.new_block(at);
+            self.branch(test, other, mid, at);
+            self.b.seal(mid);
+            self.block = mid;
+            let c = self.choice(at);
+            self.branch(c, set, other, at);
+            return true;
+        }
         false
     }
 
@@ -1680,7 +1738,9 @@ impl<'s, 'a> Fn<'s, 'a> {
         self.b.seal(on_null);
         self.b.seal(go);
         self.block = on_null;
-        let undefined = self.b.constant(self.block, Constant::Null, at);
+        // The `undefined` of a short-circuit is the null side of a test, not one written in
+        // the code: an empty span says so to null flow.
+        let undefined = self.b.constant(self.block, Constant::Null, Span::new(at.start, at.start));
         self.b.write_var(result, self.block, undefined);
         self.goto(exit, at);
         self.block = go;
@@ -1802,4 +1862,60 @@ fn binary_op(op: &str) -> Option<OpKind> {
         ">>" | ">>>" => OpKind::Shr,
         _ => return None,
     })
+}
+
+/// Whether parentheses are a cast of JavaScript with JSDoc, as
+/// `/** @type {Connection} */ (graph.get(d))`, to a type without `null` or `undefined`:
+/// the counterpart of TypeScript's `x!`.
+fn jsdoc_cast(paren: SyntaxNode<'_>) -> bool {
+    let Some(open) = paren.first_token() else { return false };
+    let Some(comment) =
+        open.leading_trivia().filter(|t| t.class() == tx0_syntax::TriviaClass::Comment).last()
+    else {
+        return false;
+    };
+    let text = comment.text();
+    let Some(at) = text.windows(7).position(|w| w == b"@type {") else { return false };
+    let ty = &text[at + 7..];
+    let ty = &ty[..ty.iter().position(|&c| c == b'}').unwrap_or(ty.len())];
+    let mentions = |w: &[u8]| ty.windows(w.len()).any(|x| x == w);
+    text.starts_with(b"/**")
+        && !ty.is_empty()
+        && !mentions(b"null")
+        && !mentions(b"undefined")
+        && !mentions(b"?")
+        && !mentions(b"*")
+        && ty != b"any"
+}
+
+/// Functions that throw when their first argument is false: Node's `assert`, and the
+/// `Debug.assert` and `invariant` that compilers and frameworks define.
+const ASSERTS: &[&[u8]] = &[b"assert", b"assert.ok", b"assert.strict", b"Debug.assert", b"invariant"];
+
+/// `typeof x === "string"` and its negations, with a type that null and undefined do not
+/// have: the operand of `typeof`, and whether the test is for equality.
+fn typeof_test<'a>(e: SyntaxNode<'a>) -> Option<(SyntaxNode<'a>, bool)> {
+    if e.kind() != BINARY_EXPR {
+        return None;
+    }
+    let op = crate::syntax::operation(e)?;
+    let equal = match op.operator {
+        "===" | "==" => true,
+        "!==" | "!=" => false,
+        _ => return None,
+    };
+    let operand = |n: SyntaxNode<'a>| -> Option<SyntaxNode<'a>> {
+        let n = unparen(n);
+        (n.kind() == PREFIX_EXPR
+            && n.child_tokens().next().map(tx0_syntax::SyntaxToken::kind) == Some(TYPEOF_KW))
+        .then(|| n.first_child())
+        .flatten()
+    };
+    let (subject, ty) = match (operand(op.left), operand(op.right)) {
+        (Some(s), None) => (s, literal_string(op.right)?),
+        (None, Some(s)) => (s, literal_string(op.left)?),
+        _ => return None,
+    };
+    matches!(ty.as_str(), "string" | "number" | "boolean" | "function" | "bigint" | "symbol")
+        .then_some((subject, equal))
 }

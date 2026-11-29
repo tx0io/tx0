@@ -295,3 +295,130 @@ export function later(error: { stack: string }, items: string[]) {
 "#,
     );
 }
+
+#[test]
+fn patterns_that_always_match() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+export function indent(line: string): number {
+  return /^ */.exec(line)[0].length;
+}
+
+export function spaces(line: string): number {
+  return line.match(/^[ \t]*/)[0].length;
+}
+
+export function digits(line: string): number {
+  return /^\d+/.exec(line)[0].length; // want "`RegExp.exec(...)` can return `null` or `undefined`"
+}
+"#,
+    );
+}
+
+#[test]
+fn casts_closures_and_exits() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+function find(items, key) {
+  for (const item of items) {
+    if (item.key === key) {
+      return item;
+    }
+  }
+  return null;
+}
+
+function use(f) {
+  return f.call(null);
+}
+
+export function cast(items, key) {
+  const item = /** @type {Item} */ (find(items, key));
+  return item.name;
+}
+
+export function loose(items, key) {
+  const item = /** @type {Item | null} */ (find(items, key));
+  return item.name; // want "`find(...)` can return `null` or `undefined`"
+}
+
+export function closure(items) {
+  return use(() => items.length);
+}
+
+export function exits(items, key) {
+  const item = find(items, key);
+  if (item === null) {
+    process.exit(1);
+  }
+  return item.name;
+}
+"#,
+    );
+}
+
+#[test]
+fn assertions_and_optional_chains() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+declare function assert(value: unknown, message?: string): asserts value;
+declare const Debug: { assert(value: unknown, message?: string): asserts value };
+
+function find(items: { key: string }[], key: string): { key: string } | undefined {
+  for (const item of items) {
+    if (item.key === key) {
+      return item;
+    }
+  }
+  return undefined;
+}
+
+export function asserted(items: { key: string }[], key: string) {
+  const item = find(items, key);
+  assert(item, "missing");
+  return item.key;
+}
+
+export function debugAsserted(items: { key: string }[], key: string) {
+  const item = find(items, key);
+  Debug.assert(item !== undefined && item.key !== "", "missing");
+  return item.key;
+}
+
+export function chained(config: { views?: Record<string, string> }) {
+  if (config?.views) {
+    return Object.keys(config?.views).length;
+  }
+  return 0;
+}
+"#,
+    );
+}
+
+#[test]
+fn typeof_tests() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+function name(names: Map<string, string>, key: string): string | null {
+  return names.has(key) ? names.get(key) ?? "" : null;
+}
+
+export function typed(names: Map<string, string>, key: string) {
+  const n = name(names, key);
+  return typeof n === "string" && n.includes("://") ? n.length : 0;
+}
+
+export function untyped(names: Map<string, string>, key: string) {
+  const n = name(names, key);
+  if (typeof n !== "object") {
+    return 0;
+  }
+  return n.length; // want "`name(...)` can return `null` or `undefined`"
+}
+"#,
+    );
+}
