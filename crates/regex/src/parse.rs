@@ -586,8 +586,15 @@ impl Parser {
             self.pos += 1;
             let start = match c {
                 '[' if self.java() => {
+                    // A class inside a class nests like a group, and counts against the
+                    // same depth.
                     complex = true;
+                    self.depth += 1;
+                    if self.depth > 200 {
+                        return problem("the pattern nests too deeply to read");
+                    }
                     let _ = self.class()?;
+                    self.depth -= 1;
                     continue;
                 }
                 '[' if self.dialect == Dialect::Pcre && self.peek() == Some(':') => {

@@ -142,14 +142,21 @@ struct Compiler {
     dialect: Dialect,
     /// Inside a repeated group or a lookbehind, where Java does not remember positions.
     nested: bool,
+    /// Nodes compiled so far, against [`MAX_COMPILE_WORK`]: a repetition of a body that
+    /// emits nothing, as `(?:){4294967295}`, would otherwise loop without filling the
+    /// program.
+    work: usize,
 }
+
+/// The most nodes compiled for one pattern, copies of repeated bodies counted.
+const MAX_COMPILE_WORK: usize = 100_000;
 
 impl Program {
     /// Compiles a pattern, or `None` when it uses what the matcher does not model: back
     /// references, classes it cannot describe, lookbehinds of varying length, or a program
     /// that would be too long.
     pub(crate) fn new(node: &Node, dialect: Dialect, flags: Flags) -> Option<Self> {
-        let mut c = Compiler { insts: Vec::new(), marks: 0, memos: 0, dialect, nested: false };
+        let mut c = Compiler { insts: Vec::new(), marks: 0, memos: 0, dialect, nested: false, work: 0 };
         let mut flags = flags;
         c.node(node, &mut flags)?;
         c.insts.push(Inst::Match);
@@ -361,6 +368,10 @@ impl Compiler {
     }
 
     fn node(&mut self, node: &Node, flags: &mut Flags) -> Option<()> {
+        self.work += 1;
+        if self.work > MAX_COMPILE_WORK {
+            return None;
+        }
         match node {
             Node::Empty => {}
             Node::Char(_) | Node::Any | Node::Class(..) | Node::Set(_) => {

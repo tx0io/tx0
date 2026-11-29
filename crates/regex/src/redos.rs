@@ -161,6 +161,7 @@ pub fn analyze(pattern: &Node, dialect: Dialect, options: Options, semantics: Se
         Flags { ignore_case: options.ignore_case, dot_all: options.dot_all, multiline: options.multiline };
     let program = Program::new(pattern, dialect, flags)?;
     let nfa = Nfa::new(pattern, dialect, flags, semantics == Semantics::Search)?;
+    SPENT.set(0);
     let mut work = 0usize;
     let mut tried = 0;
     for candidate in nfa.exponential(&mut work) {
@@ -190,6 +191,28 @@ pub fn analyze(pattern: &Node, dialect: Dialect, options: Options, semantics: Se
         }
     }
     None
+}
+
+/// The most steps of the matcher one analysis takes over all its runs. Each run has its own
+/// budget; this one bounds their number times their budget, for patterns with many
+/// candidates.
+const TOTAL_BUDGET: u64 = 50_000_000;
+
+thread_local! {
+    /// Steps taken by the runs of the current analysis.
+    static SPENT: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// A run of the matcher with `budget` steps, or `None` when the analysis has too few of
+/// its [`TOTAL_BUDGET`] left for it, which ends the analysis without a verdict.
+fn run(program: &Program, input: &[u8], semantics: Semantics, budget: u64) -> Option<crate::vm::Run> {
+    let spent = SPENT.get();
+    if spent + budget > TOTAL_BUDGET {
+        return None;
+    }
+    let r = program.run(input, semantics, budget);
+    SPENT.set(spent + r.steps);
+    Some(r)
 }
 
 /// Whether a pattern has a repetition without an upper bound outside lookarounds.
@@ -233,9 +256,9 @@ fn confirm(program: &Program, semantics: Semantics, c: &Candidate, exponential: 
         .iter()
         .map(|suffix| {
             let input = format!("{}{}{}", c.prefix, c.pump.repeat(probe), suffix);
-            program.run(input.as_bytes(), semantics, EXP_BUDGET).steps
+            run(program, input.as_bytes(), semantics, EXP_BUDGET).map(|r| r.steps)
         })
-        .collect();
+        .collect::<Option<_>>()?;
     let most = steps.iter().copied().max()?;
     let suffix = c.suffixes.iter().zip(&steps).find(|(_, s)| **s * 2 >= most).map(|(x, _)| x.as_str())?;
     let make = |k: usize| format!("{}{}{}", c.prefix, c.pump.repeat(k), suffix);
@@ -259,7 +282,7 @@ fn exponential_growth(
         if input.len() > EXP_MAX_INPUT {
             return None;
         }
-        let r = program.run(input.as_bytes(), semantics, EXP_BUDGET);
+        let r = run(program, input.as_bytes(), semantics, EXP_BUDGET)?;
         if r.exhausted {
             break;
         }
@@ -298,7 +321,7 @@ fn polynomial_growth(
         if input.len() > POLY_MAX_INPUT {
             return None;
         }
-        let r = program.run(input.as_bytes(), semantics, POLY_BUDGET);
+        let r = run(program, input.as_bytes(), semantics, POLY_BUDGET)?;
         if let Some(p) = previous {
             if r.exhausted {
                 // Ran out of budget: confirmed if the growth so far was polynomial.
@@ -372,7 +395,13 @@ struct Builder {
     follow: Vec<Bits>,
     multi: Vec<Bits>,
     dialect: Dialect,
+    /// Nodes built so far, against [`MAX_BUILD_WORK`]: copies of a body without positions
+    /// fill no set, so nesting them would otherwise multiply the work without bound.
+    work: usize,
 }
+
+/// The most nodes built for one pattern, copies of repeated bodies counted.
+const MAX_BUILD_WORK: usize = 100_000;
 
 impl Builder {
     fn position(&mut self, s: Set) -> Option<Frag> {
@@ -403,6 +432,10 @@ impl Builder {
     }
 
     fn node(&mut self, node: &Node, flags: &mut Flags) -> Option<Frag> {
+        self.work += 1;
+        if self.work > MAX_BUILD_WORK {
+            return None;
+        }
         Some(match node {
             Node::Empty | Node::Anchor(_) | Node::Group(Group::Lookahead(_) | Group::Lookbehind(_), _) => {
                 EMPTY
@@ -482,7 +515,7 @@ impl Builder {
 
 impl Nfa {
     fn new(pattern: &Node, dialect: Dialect, flags: Flags, search: bool) -> Option<Self> {
-        let mut b = Builder { sets: Vec::new(), follow: Vec::new(), multi: Vec::new(), dialect };
+        let mut b = Builder { sets: Vec::new(), follow: Vec::new(), multi: Vec::new(), dialect, work: 0 };
         let mut first = 0;
         if search {
             // The positions tried one after another, as a loop on any character before the
@@ -857,6 +890,25 @@ fn tarjan(adjacency: &[Option<Vec<usize>>]) -> Vec<Vec<usize>> {
 mod tests {
     use super::{Growth, Options, Semantics, analyze};
     use crate::{Dialect, parse};
+
+    #[test]
+    fn repetitions_of_empty_bodies_and_deep_classes_come_back() {
+        let started = std::time::Instant::now();
+        for pattern in ["(?:){4294967295}x*", "((?:){1000}){1000}x*y"] {
+            if let Ok(node) = parse(pattern, Dialect::Python) {
+                let _ = analyze(&node, Dialect::Python, Options::default(), Semantics::Search);
+            }
+        }
+        let deep = format!("{}a{}", "[".repeat(100_000), "]".repeat(100_000));
+        let parsed = std::thread::Builder::new()
+            .stack_size(1 << 20)
+            .spawn(move || parse(&deep, Dialect::Java).is_err())
+            .expect("spawn")
+            .join()
+            .expect("no overflow");
+        assert!(parsed);
+        assert!(started.elapsed() < std::time::Duration::from_secs(20), "took {:?}", started.elapsed());
+    }
 
     fn growth_in(dialect: Dialect, pattern: &str, semantics: Semantics) -> Option<Growth> {
         let node = parse(pattern, dialect).expect("pattern");
