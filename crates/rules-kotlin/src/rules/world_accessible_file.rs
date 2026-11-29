@@ -35,7 +35,10 @@ impl Rule for WorldAccessibleFile {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
+        // Each finding names one of these, which the text then contains.
+        let calls = ["setReadable", "setWritable", "setExecutable"].iter().any(|n| cx.text_has(n));
+        let modes = cx.text_has("MODE_WORLD_");
+        for node in cx.nodes_of(CALL_EXPR).take_while(|_| calls) {
             let Some(call) = Call::of(node) else { continue };
             let Some(name) = call.name() else { continue };
             if !matches!(name, "setReadable" | "setWritable" | "setExecutable") || call.receiver().is_none() {
@@ -46,6 +49,9 @@ impl Rule for WorldAccessibleFile {
             if is_literal(*grant, &[TRUE_KW]) && is_literal(*owner_only, &[FALSE_KW]) {
                 cx.report(node, format!("`{name}(true, false)` grants the permission to every user")).emit();
             }
+        }
+        if !modes {
+            return;
         }
         for node in cx.nodes_of(NAME_REF) {
             let name = text(node);

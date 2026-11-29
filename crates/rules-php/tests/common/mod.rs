@@ -40,6 +40,39 @@ fn check(name: &str, text: &str, variants: &[Variant]) {
     check_variants(&pack, rule.as_ref(), text, variants);
 }
 
+/// Checks a rule of the second phase on annotated example files, which must be valid PHP,
+/// and that the variants of every file keep its findings and their identities.
+pub(crate) fn project_example(name: &str, files: &[(&str, &str)]) {
+    for (path, text) in files {
+        let tree = tx0_php::parse(text.as_bytes());
+        assert!(tree.errors().is_empty(), "{path} is not valid PHP: {:?}", tree.errors());
+    }
+    let rule = rule(name);
+    let packs = [pack_with(Vec::new())];
+    tx0_rule::testing::check_project_example(&packs, rule.as_ref(), files);
+    let identities = |files: &[(&str, &str)]| -> Vec<(String, String, String)> {
+        let mut out: Vec<_> = tx0_rule::testing::run_project(&packs, rule.as_ref(), files)
+            .into_iter()
+            .flat_map(|(path, report)| {
+                report.findings.into_iter().map(move |f| (path.clone(), f.message, f.identity.to_hex()))
+            })
+            .collect();
+        out.sort();
+        out
+    };
+    let original = identities(files);
+    for (variant, change) in VARIANTS {
+        let changed: Vec<(String, String)> =
+            files.iter().map(|(p, t)| ((*p).to_owned(), change(t))).collect();
+        let borrowed: Vec<(&str, &str)> = changed.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
+        assert_eq!(
+            identities(&borrowed),
+            original,
+            "rule {name}: the variant `{variant}` changed the findings"
+        );
+    }
+}
+
 /// Changes that keep the meaning of PHP code and must keep every finding and its
 /// identity. Examples avoid heredocs, whose bodies these changes would alter.
 const VARIANTS: &[Variant] = &[

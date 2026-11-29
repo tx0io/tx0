@@ -36,7 +36,7 @@ impl Rule for DeclarationInNamespaceStd {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("namespace std") {
+        if !cx.text_has("namespace std") {
             return;
         }
         for namespace in cx.nodes_of(NAMESPACE_DEF) {

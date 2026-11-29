@@ -36,7 +36,7 @@ impl Rule for SleepZeroCheckpoint {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("sleep(0") {
+        if !cx.text_has("sleep(0") {
             return;
         }
         let mut scopes = None;

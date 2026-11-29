@@ -38,7 +38,7 @@ impl Rule for FinalizerKeepsObject {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"runtime") || !cx.text().contains("SetFinalizer(") {
+        if !scope::imports(cx.tree(), b"runtime") || !cx.text_has("SetFinalizer(") {
             return;
         }
         let scopes = Scopes::of(cx);

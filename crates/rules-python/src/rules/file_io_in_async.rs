@@ -38,7 +38,7 @@ impl Rule for FileIoInAsync {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("async def") {
+        if !cx.text_has("async def") {
             return;
         }
         let mut scopes = None;

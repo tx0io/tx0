@@ -36,7 +36,7 @@ impl Rule for BoolIncrement {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("++") && !cx.text().contains("--") {
+        if !cx.text_has("++") && !cx.text_has("--") {
             return;
         }
         let scopes = Scopes::of(cx);

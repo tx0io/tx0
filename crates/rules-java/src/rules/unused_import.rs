@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_rule::{Context, Rule};
@@ -55,12 +57,13 @@ impl Rule for UnusedImport {
             )
             .collect();
         let mut found = Vec::new();
+        let mut docs = None;
         for decl in decls {
             if decl.on_demand {
                 continue;
             }
             let simple = decl.path.rsplit('.').next().unwrap_or(&decl.path);
-            if !used(tree, &occurrences, &skip, simple) {
+            if !used(tree, &occurrences, &skip, &mut docs, simple) {
                 found.push((decl.node, decl.path.clone()));
             }
         }
@@ -75,20 +78,56 @@ impl Rule for UnusedImport {
 
 /// Whether a simple name is used outside the imports: as an identifier, or as a word of a
 /// documentation comment.
-fn used(tree: &tx0_syntax::SyntaxTree, occurrences: &Occurrences, skip: &[(u32, u32)], name: &str) -> bool {
+fn used<'a>(
+    tree: &'a tx0_syntax::SyntaxTree,
+    occurrences: &Occurrences,
+    skip: &[(u32, u32)],
+    docs: &mut Option<Docs<'a>>,
+    name: &str,
+) -> bool {
     let text = tree.text();
     let inside: usize =
         skip.iter().map(|(from, to)| occurrences.count_in(text, name.as_bytes(), *from, *to)).sum();
     if occurrences.count(text, name.as_bytes()) > inside {
         return true;
     }
-    // Reached only for names that no identifier uses.
-    let count = u32::try_from(tree.tokens().len()).unwrap_or(u32::MAX);
-    (0..count).any(|i| {
-        tree.token(tx0_syntax::TokenId(i)).leading_trivia().any(|piece| {
-            piece.kind() == tx0_java::kind::DOC_COMMENT && has_word(piece.text(), name.as_bytes())
-        })
-    })
+    // Reached only for names that no identifier uses; the documentation comments are
+    // collected once for all of them.
+    let docs = docs.get_or_insert_with(|| Docs::of(tree));
+    let name = name.as_bytes();
+    if !name.is_empty() && name.iter().all(|b| part(*b)) {
+        return docs.words.contains(name);
+    }
+    docs.comments.iter().any(|comment| has_word(comment, name))
+}
+
+/// The documentation comments of a file, and the words they are made of: the longest runs
+/// of letters, digits, `_` and `$`.
+struct Docs<'a> {
+    comments: Vec<&'a [u8]>,
+    words: HashSet<&'a [u8]>,
+}
+
+impl<'a> Docs<'a> {
+    fn of(tree: &'a tx0_syntax::SyntaxTree) -> Self {
+        let count = u32::try_from(tree.tokens().len()).unwrap_or(u32::MAX);
+        let comments: Vec<&[u8]> = (0..count)
+            .flat_map(|i| tree.token(tx0_syntax::TokenId(i)).leading_trivia())
+            .filter(|piece| piece.kind() == tx0_java::kind::DOC_COMMENT)
+            .map(tx0_syntax::TriviaPiece::text)
+            .collect();
+        let words = comments
+            .iter()
+            .flat_map(|comment| comment.split(|b| !part(*b)))
+            .filter(|word| !word.is_empty())
+            .collect();
+        Self { comments, words }
+    }
+}
+
+/// Whether a byte can be part of a name next to a word.
+fn part(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_' || b == b'$'
 }
 
 /// Whether `word` occurs in `text` with no letter, digit or underscore on either side.
@@ -97,7 +136,6 @@ fn has_word(text: &[u8], word: &[u8]) -> bool {
         // An import being typed, such as `import a.;`, names nothing.
         return false;
     }
-    let part = |b: u8| b.is_ascii_alphanumeric() || b == b'_' || b == b'$';
     text.windows(word.len()).enumerate().any(|(i, w)| {
         w == word && (i == 0 || !part(text[i - 1])) && text.get(i + word.len()).is_none_or(|b| !part(*b))
     })

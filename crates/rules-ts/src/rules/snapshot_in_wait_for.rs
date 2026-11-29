@@ -36,7 +36,7 @@ impl Rule for SnapshotInWaitFor {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("waitFor") || !cx.text().contains("Snapshot") {
+        if !cx.text_has("waitFor") || !cx.text_has("Snapshot") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

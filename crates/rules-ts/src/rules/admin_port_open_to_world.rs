@@ -37,7 +37,7 @@ impl Rule for AdminPortOpenToWorld {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("aws-cdk") || !cx.text().contains("addIngressRule") {
+        if !cx.text_has("aws-cdk") || !cx.text_has("addIngressRule") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

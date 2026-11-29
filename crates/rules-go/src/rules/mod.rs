@@ -284,6 +284,7 @@ mod undocumented_exported;
 mod unencrypted_request;
 mod unescaped_template_content;
 mod ungrouped_parameters;
+mod unguarded_field;
 mod unknown_goos_value;
 mod unmarshal_non_pointer;
 mod unreachable_code;
@@ -436,6 +437,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(discarded_query_edit::DiscardedQueryEdit::new()),
         Box::new(benchmark_n_assigned::BenchmarkNAssigned::new()),
         Box::new(double_lock::DoubleLock::new()),
+        Box::new(unguarded_field::UnguardedField::new()),
         Box::new(error_text_comparison::ErrorTextComparison::new()),
         Box::new(shadowed_assertion_else::ShadowedAssertionElse::new()),
         Box::new(spaced_directive::SpacedDirective::new()),

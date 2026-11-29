@@ -42,7 +42,7 @@ impl Rule for ParseIntRadix {
 
     fn check(&self, cx: &mut Context<'_>) {
         // Both ways to call it spell `parseInt`.
-        if !cx.text().contains("parseInt") {
+        if !cx.text_has("parseInt") {
             return;
         }
         let mut scopes = None;

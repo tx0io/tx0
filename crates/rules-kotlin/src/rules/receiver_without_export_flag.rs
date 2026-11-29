@@ -1,5 +1,4 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_kotlin::kind::*;
 use tx0_rule::{Context, Rule};
 
 use super::info;
@@ -35,9 +34,8 @@ impl Rule for ReceiverWithoutExportFlag {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("registerReceiver") || call.arg_count() != 2 {
+        for call in calls_named(cx, &["registerReceiver"]) {
+            if call.arg_count() != 2 {
                 continue;
             }
             if call.receiver().is_some_and(|r| {

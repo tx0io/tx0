@@ -41,7 +41,7 @@ impl Rule for TsIgnoreComment {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("@ts-") {
+        if !cx.text_has("@ts-") {
             return;
         }
         let tree = cx.tree();

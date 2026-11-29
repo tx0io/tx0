@@ -35,7 +35,7 @@ impl Rule for CdkPublicNetworkAccess {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("public") || !imports_from(cx, "aws_cdk") {
+        if !cx.text_has("public") || !imports_from(cx, "aws_cdk") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

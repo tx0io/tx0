@@ -49,7 +49,13 @@ fn check(cx: &mut Context<'_>) {
         let (Some(name), Some(body)) = (function.child(NAME), function.child(BLOCK)) else { continue };
         // The name has to appear in the body for the function to call itself.
         let body_text = body.text();
-        if !body_text.windows(name.text().len()).any(|w| w.eq_ignore_ascii_case(name.text())) {
+        let needle = name.text();
+        let (lower_first, upper_first) =
+            needle.first().map_or((0, 0), |b| (b.to_ascii_lowercase(), b.to_ascii_uppercase()));
+        if !body_text
+            .windows(needle.len())
+            .any(|w| (w[0] == lower_first || w[0] == upper_first) && w.eq_ignore_ascii_case(needle))
+        {
             continue;
         }
         let lower = String::from_utf8_lossy(name.text()).to_ascii_lowercase();

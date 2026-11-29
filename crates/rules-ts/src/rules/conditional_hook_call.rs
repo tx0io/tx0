@@ -89,7 +89,7 @@ impl Rule for ConditionalHookCall {
         if !crate::syntax::imports_module(cx, crate::syntax::react_module) {
             return;
         }
-        if !cx.text().contains("use") {
+        if !cx.text_has("use") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

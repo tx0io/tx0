@@ -34,7 +34,7 @@ impl Rule for ReadCsvWithoutDtype {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("read_") {
+        if !cx.text_has("read_") {
             return;
         }
         let mut scopes = None;

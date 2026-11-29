@@ -41,7 +41,7 @@ impl Rule for StatefulGlobalRegexTest {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(".test(") {
+        if !cx.text_has(".test(") {
             return;
         }
         let scopes = Scopes::of(cx);

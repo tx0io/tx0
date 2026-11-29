@@ -18,7 +18,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("_option") && !cx.text().contains("_meta") {
+    if !cx.text_has("_option") && !cx.text_has("_meta") {
         return;
     }
     let mut sinks = Vec::new();

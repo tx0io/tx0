@@ -36,7 +36,7 @@ impl Rule for ReplaceWithGlobalRegex {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("replace(") {
+        if !cx.text_has("replace(") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

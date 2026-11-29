@@ -37,10 +37,7 @@ impl Rule for PrefixTestByHand {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("indexOf(")
-            && !cx.text().contains("slice(0")
-            && !cx.text().contains("substring(0")
-        {
+        if !cx.text_has("indexOf(") && !cx.text_has("slice(0") && !cx.text_has("substring(0") {
             return;
         }
         for expr in cx.nodes_of(BINARY_EXPR) {

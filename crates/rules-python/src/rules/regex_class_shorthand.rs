@@ -34,7 +34,7 @@ impl Rule for RegexClassShorthand {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("[0-9]") && !cx.text().contains("_]") && !cx.text().contains("[^0-9]") {
+        if !cx.text_has("[0-9]") && !cx.text_has("_]") && !cx.text_has("[^0-9]") {
             return;
         }
         for pattern in patterns(cx) {

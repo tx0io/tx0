@@ -38,7 +38,7 @@ impl Rule for UnencryptedCloudStorage {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("aws-cdk") {
+        if !cx.text_has("aws-cdk") {
             return;
         }
         let off = |v: Option<tx0_syntax::SyntaxNode<'_>>| {

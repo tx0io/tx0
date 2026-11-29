@@ -36,7 +36,7 @@ impl Rule for EstimatorInitSetsFittedAttribute {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("BaseEstimator") {
+        if !cx.text_has("BaseEstimator") {
             return;
         }
         let mut scopes = None;

@@ -35,7 +35,7 @@ impl Rule for ThisComparedWithNull {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("this") {
+        if !cx.text_has("this") {
             return;
         }
         let null = |n: tx0_syntax::SyntaxNode<'_>| {

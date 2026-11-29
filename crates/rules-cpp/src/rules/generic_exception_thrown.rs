@@ -36,7 +36,7 @@ impl Rule for GenericExceptionThrown {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("exception") {
+        if !cx.text_has("exception") {
             return;
         }
         for throw in cx.nodes_of(THROW_EXPR) {

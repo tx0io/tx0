@@ -36,10 +36,10 @@ impl Rule for RegexNamedGroupUnused {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("(?P<") && !cx.text().contains("(?<") {
+        if !cx.text_has("(?P<") && !cx.text_has("(?<") {
             return;
         }
-        if cx.text().contains("groupdict") || cx.text().contains("**") {
+        if cx.text_has("groupdict") || cx.text_has("**") {
             return;
         }
         for pattern in patterns(cx) {

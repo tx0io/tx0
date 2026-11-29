@@ -12,6 +12,7 @@ publish.workspace = true
 [dependencies]
 tx0-fingerprint.workspace = true
 tx0-ir.workspace = true
+tx0-summary.workspace = true
 
 [dev-dependencies]
 tx0-testkit = { path = "../testkit" }

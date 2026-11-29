@@ -36,7 +36,7 @@ impl Rule for ErrorsIsNil {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"errors") || !cx.text().contains("nil)") {
+        if !scope::imports(cx.tree(), b"errors") || !cx.text_has("nil)") {
             return;
         }
         let scopes = Scopes::of(cx);

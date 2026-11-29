@@ -35,7 +35,7 @@ impl Rule for DateCloneThroughTimestamp {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("new Date(") {
+        if !cx.text_has("new Date(") {
             return;
         }
         for expr in cx.nodes_of(NEW_EXPR) {

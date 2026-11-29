@@ -160,6 +160,7 @@ mod new_non_constructor;
 mod new_on_lowercase_name;
 mod no_var;
 mod node_builtin_without_protocol;
+mod null_dereference_across_calls;
 mod object_assign_copy;
 mod object_constructor_call;
 mod object_shorthand;
@@ -190,6 +191,7 @@ mod redundant_computed_key;
 mod redundant_escape;
 mod redundant_return_await;
 mod regex_anchor_scope;
+mod regex_backtracking;
 mod regex_empty_branch;
 mod regex_nested_repetition;
 mod regex_never_matches;
@@ -633,6 +635,9 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(set_lists_character_twice::SetListsCharacterTwice::new()),
         Box::new(pattern_control_code::PatternControlCode::new()),
         Box::new(regex_nested_repetition::RegexNestedRepetition::new()),
+        Box::new(regex_backtracking::RegexExponentialBacktracking::new()),
+        Box::new(regex_backtracking::RegexPolynomialBacktracking::new()),
+        Box::new(regex_backtracking::RegexBacktrackingOnInput::new()),
         Box::new(pattern_space_run::PatternSpaceRun::new()),
         Box::new(regexp_bad_argument::RegexpBadArgument::new()),
         Box::new(relational_chain::RelationalChain::new()),
@@ -699,6 +704,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(import_name_not_exported::ImportNameNotExported::new()),
         Box::new(export_never_imported::ExportNeverImported::new()),
         Box::new(import_cycle::ImportCycle::new()),
+        Box::new(null_dereference_across_calls::NullDereferenceAcrossCalls::new()),
     ];
     rules.extend(maintainability());
     rules.extend(taint_flows::rules());

@@ -14,7 +14,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("?:") && !cx.text().contains("? :") {
+    if !cx.text_has("?:") && !cx.text_has("? :") {
         return;
     }
     let found: Vec<_> = cx.nodes_of(CONDITIONAL_EXPR).filter(|e| e.children().count() == 2).collect();

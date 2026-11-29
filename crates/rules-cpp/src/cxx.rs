@@ -118,7 +118,7 @@ impl<'a> MemberCall<'a> {
 
 /// The calls of member functions with one of the given names, found from the names' text.
 pub(crate) fn member_calls<'a>(cx: &Context<'a>, names: &[&[u8]]) -> Vec<MemberCall<'a>> {
-    let text = cx.text().as_bytes();
+    let text = cx.text();
     if !names.iter().any(|n| contains(text, n)) {
         return Vec::new();
     }
@@ -216,8 +216,10 @@ fn last_identifier(name: SyntaxNode<'_>) -> Option<&[u8]> {
 }
 
 /// Whether `needle` occurs in `haystack`.
-pub(crate) fn contains(haystack: &[u8], needle: &[u8]) -> bool {
-    !needle.is_empty() && haystack.windows(needle.len()).any(|w| w == needle)
+pub(crate) fn contains(haystack: &str, needle: &[u8]) -> bool {
+    // The substring search of `str` compares many positions at once; a needle that is not
+    // text cannot occur in it.
+    !needle.is_empty() && std::str::from_utf8(needle).is_ok_and(|n| haystack.contains(n))
 }
 
 /// The function definition or lambda whose body holds a node.

@@ -44,7 +44,7 @@ impl Rule for MemsetSwapped {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("memset") {
+        if !cx.text_has("memset") {
             return;
         }
         let scopes = Scopes::of(cx);

@@ -40,7 +40,7 @@ impl Rule for ReturnStdMove {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("move") {
+        if !cx.text_has("move") {
             return;
         }
         let scopes = Scopes::of(cx);

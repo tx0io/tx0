@@ -37,7 +37,7 @@ impl Rule for SelectRunWithExec {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("Exec") {
+        if !cx.text_has("Exec") {
             return;
         }
         let scopes = Scopes::of(cx);

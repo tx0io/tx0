@@ -41,7 +41,7 @@ impl Rule for LegacyTypingGeneric {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if crate::naming::is_stub(cx.path()) || !cx.text().contains("typing") {
+        if crate::naming::is_stub(cx.path()) || !cx.text_has("typing") {
             return;
         }
         let mut scopes = None;

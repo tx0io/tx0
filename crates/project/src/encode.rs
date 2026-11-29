@@ -16,7 +16,7 @@ use crate::summary::{
 
 const MAGIC: &[u8; 4] = b"tx0s";
 /// Part of the cache keys of summaries: a change here must change it.
-pub(crate) const VERSION: u32 = 2;
+pub(crate) const VERSION: u32 = 3;
 
 struct Writer(Vec<u8>);
 

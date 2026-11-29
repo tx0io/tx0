@@ -7,7 +7,7 @@
 //! comments.
 
 use std::any::{Any, TypeId};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
@@ -16,10 +16,12 @@ use std::rc::Rc;
 mod dispatch;
 mod names;
 pub mod testing;
+mod text_filter;
 pub mod vendored;
 
 pub use dispatch::{Plan, Triggers};
 pub use names::NameIndex;
+pub use text_filter::TextFilter;
 
 use tx0_config::{Effective, Level, ParamValue, RuleInfo};
 use tx0_diagnostics::suppress::{self, Comment, Date, Directive, Problem};
@@ -231,6 +233,16 @@ pub struct Context<'a> {
 #[derive(Default)]
 struct Facts {
     computed: RefCell<Vec<(TypeId, Rc<dyn Any>)>>,
+    /// The position of the fact asked for last. Rules in a row often ask for the same one,
+    /// such as the hundreds of rules of an overlay that share one scan of the file.
+    last: Cell<usize>,
+}
+
+/// The facts of another tree of a file, see [`Context::findings_on`], with the address of
+/// the tree they belong to.
+struct OtherTree {
+    tree: usize,
+    facts: Facts,
 }
 
 impl Facts {
@@ -240,13 +252,27 @@ impl Facts {
         make: impl FnOnce(&'t SyntaxTree) -> T,
     ) -> Rc<T> {
         let id = TypeId::of::<T>();
-        let known = self.computed.borrow().iter().find(|(t, _)| *t == id).map(|(_, f)| Rc::clone(f));
+        let known = {
+            let computed = self.computed.borrow();
+            let last = self.last.get();
+            let at = if computed.get(last).is_some_and(|(t, _)| *t == id) {
+                Some(last)
+            } else {
+                computed.iter().position(|(t, _)| *t == id)
+            };
+            at.map(|at| {
+                self.last.set(at);
+                Rc::clone(&computed[at].1)
+            })
+        };
         // Facts are stored under their own type, so the cast succeeds.
         if let Some(fact) = known.and_then(|f| f.downcast::<T>().ok()) {
             return fact;
         }
         let fact = Rc::new(make(tree));
-        self.computed.borrow_mut().push((id, Rc::clone(&fact) as Rc<dyn Any>));
+        let mut computed = self.computed.borrow_mut();
+        computed.push((id, Rc::clone(&fact) as Rc<dyn Any>));
+        self.last.set(computed.len() - 1);
         fact
     }
 }
@@ -335,6 +361,15 @@ impl<'a> Context<'a> {
         NodesOf { tree: self.tree, index, next: start, end }
     }
 
+    /// Whether the text of the file contains `needle`, the usual first test of a rule that
+    /// skips files which do not mention what it looks for. One [`TextFilter`] of the file
+    /// answers most such questions without a scan of the text.
+    #[must_use]
+    pub fn text_has(&self, needle: &str) -> bool {
+        let text = self.text;
+        self.shared(|_| TextFilter::new(text.as_bytes())).contains(text, needle)
+    }
+
     /// The rules that run in this analysis of the file, for rules that share work among
     /// them through [`Context::shared`] and need do only the part of it that runs.
     pub fn running(&self) -> impl Iterator<Item = &'a RuleInfo> + use<'a> {
@@ -392,6 +427,46 @@ impl<'a> Context<'a> {
         let range = node.text_range();
         let symbol = (self.pack.symbol)(node);
         self.report_span(Span::new(range.start, range.end), symbol, message)
+    }
+
+    /// Runs `check` on another tree of the same file, such as the file's text after macro
+    /// expansion, and returns what it found there. Rules that run on the same other tree
+    /// share its facts, as rules on the file share the file's; the first tree a file is
+    /// given this way is the one whose facts are kept. The findings' spans and labels are of
+    /// the other text: the caller places each in the file, or drops it, and reports it with
+    /// [`Context::report_span`].
+    pub fn findings_on(
+        &self,
+        text: &str,
+        tree: &SyntaxTree,
+        check: impl FnOnce(&mut Context<'_>),
+    ) -> Vec<Finding> {
+        let facts =
+            self.shared(|_| OtherTree { tree: std::ptr::from_ref(tree) as usize, facts: Facts::default() });
+        let fresh;
+        let facts = if facts.tree == std::ptr::from_ref(tree) as usize {
+            &facts.facts
+        } else {
+            fresh = Facts::default();
+            &fresh
+        };
+        let mut cx = Context {
+            path: self.path,
+            text,
+            tree,
+            pack: self.pack,
+            rule: self.rule,
+            severity: self.severity,
+            params: self.params,
+            findings: Vec::new(),
+            occurrences: BTreeMap::new(),
+            facts,
+            rules: self.rules,
+            project: self.project,
+            view: None,
+        };
+        check(&mut cx);
+        cx.findings
     }
 
     /// Starts a finding at a span, with the enclosing symbol given by the caller.
@@ -516,6 +591,22 @@ pub struct FileReport {
 /// The rule id under which tx0 reports that it failed on a file, such as a rule that
 /// panicked.
 pub const INTERNAL_RULE: &str = "tx0/core:internal";
+
+/// Whether a path lies in a directory of tests or test data by its name: `test`, `tests`,
+/// `testing`, `testdata`, `__tests__`, `fixture`, `fixtures` or `__fixtures__`. For
+/// languages whose files are configuration rather than code, such as YAML or Terraform,
+/// these hold the inputs of tests, often invalid on purpose.
+#[must_use]
+pub fn in_test_directory(path: &str) -> bool {
+    let mut parts = path.split('/');
+    parts.next_back();
+    parts.any(|dir| {
+        matches!(
+            dir,
+            "test" | "tests" | "testing" | "testdata" | "__tests__" | "fixture" | "fixtures" | "__fixtures__"
+        )
+    })
+}
 
 /// The finding that says `what` (such as ``rule `tx0/go:x` ``) failed on the file `path`,
 /// with the message of the panic, so that a failure is reported rather than taking the

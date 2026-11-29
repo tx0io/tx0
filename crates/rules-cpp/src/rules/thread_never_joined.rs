@@ -37,7 +37,7 @@ impl Rule for ThreadNeverJoined {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("thread") {
+        if !cx.text_has("thread") {
             return;
         }
         let scopes = Scopes::of(cx);

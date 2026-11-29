@@ -37,7 +37,7 @@ impl Rule for PolicyAllowsAllActions {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("aws-cdk") || !cx.text().contains("\"*\"") && !cx.text().contains("'*'") {
+        if !cx.text_has("aws-cdk") || !cx.text_has("\"*\"") && !cx.text_has("'*'") {
             return;
         }
         let wildcard = |v: tx0_syntax::SyntaxNode<'_>| {

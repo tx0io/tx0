@@ -36,7 +36,7 @@ impl Rule for HookInNestedCallback {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("react") {
+        if !cx.text_has("react") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

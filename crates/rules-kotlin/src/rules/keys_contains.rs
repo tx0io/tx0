@@ -33,9 +33,9 @@ impl Rule for KeysContains {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("contains") || call.arg_count() != 1 {
+        for call in calls_named(cx, &["contains"]) {
+            let node = call.node;
+            if call.arg_count() != 1 {
                 continue;
             }
             if let Some(view) = call.receiver().and_then(map_view) {

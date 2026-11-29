@@ -11,8 +11,8 @@ use tx0_metrics::TokenStream;
 
 use crate::coverage::ranges_text;
 use crate::duplication::Duplication;
-use crate::json::{array, num, obj, percent as percent_value, text};
 use crate::{Measured, NewLines, contains, hundredths, percent};
+use tx0_json::build::{array, num, obj, percent as percent_value, text};
 
 /// Findings by level.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -453,8 +453,11 @@ pub fn human(outcome: &Outcome) -> String {
             (Scope::New, Some(since)) => {
                 let _ = writeln!(
                     out,
-                    "new code since {since}: {} lines in {} files",
-                    outcome.new_lines, outcome.new_files
+                    "new code since {since}: {} {} in {} {}",
+                    outcome.new_lines,
+                    if outcome.new_lines == 1 { "line" } else { "lines" },
+                    outcome.new_files,
+                    if outcome.new_files == 1 { "file" } else { "files" }
                 );
             }
             (Scope::New, None) => out.push_str("new code:\n"),

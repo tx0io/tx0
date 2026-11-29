@@ -40,7 +40,7 @@ impl Rule for EraseInvalidatesLoopIterator {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("erase") {
+        if !cx.text_has("erase") {
             return;
         }
         let scopes = Scopes::of(cx);
