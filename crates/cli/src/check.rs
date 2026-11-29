@@ -518,7 +518,9 @@ impl<'a> Tree<'a> {
         // still current.
         let tree = scope.is_empty().then(|| {
             timed(self.context, "tree root", || {
-                tx0_index::Tree::from_sorted(entries.iter().map(|e| (e.path.as_str(), e.content))).root()
+                let files: Vec<(&str, Fingerprint)> =
+                    entries.iter().map(|e| (e.path.as_str(), e.content)).collect();
+                tx0_index::Tree::root_of_sorted(&files)
             })
         });
         let mut checked = self.checked(report, all, scope.to_vec());

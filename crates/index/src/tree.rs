@@ -63,6 +63,18 @@ impl Tree {
         Self { nodes, root }
     }
 
+    /// The [`Tree::root`] of the tree [`Tree::from_sorted`] builds from `files`, worked out
+    /// without building it: no names are copied and no directories kept.
+    ///
+    /// # Panics
+    ///
+    /// As [`Tree::from_sorted`].
+    #[must_use]
+    pub fn root_of_sorted(files: &[(&str, Fingerprint)]) -> Fingerprint {
+        assert!(files.windows(2).all(|w| w[0].0 < w[1].0), "paths must be sorted and unique");
+        root_of(files, 0)
+    }
+
     #[must_use]
     pub fn root(&self) -> Fingerprint {
         self.nodes[self.root as usize].fingerprint
@@ -150,6 +162,38 @@ fn build(files: &[(&str, Fingerprint)], nodes: &mut Vec<Node>) -> u32 {
     let index = u32::try_from(nodes.len()).expect("fewer than 2^32 directories");
     nodes.push(Node { fingerprint: hasher.finish(), children });
     index
+}
+
+/// The fingerprint [`build`] gives the directory of `files`, whose paths all start with the
+/// same `skip` bytes, the directory's path and a slash.
+fn root_of(files: &[(&str, Fingerprint)], skip: usize) -> Fingerprint {
+    let mut children: Vec<(&str, Child, Fingerprint)> = Vec::new();
+    let mut i = 0;
+    while i < files.len() {
+        let (path, fp) = files[i];
+        let path = &path[skip..];
+        if let Some((dir, _)) = path.split_once('/') {
+            let end = i + files[i..]
+                .iter()
+                .take_while(|(p, _)| p[skip..].strip_prefix(dir).is_some_and(|rest| rest.starts_with('/')))
+                .count();
+            children.push((dir, Child::Dir(0), root_of(&files[i..end], skip + dir.len() + 1)));
+            i = end;
+        } else {
+            children.push((path, Child::File(fp), fp));
+            i += 1;
+        }
+    }
+    children.sort_unstable_by(|a, b| a.0.cmp(b.0));
+    assert!(children.windows(2).all(|w| w[0].0 != w[1].0), "a name is both a file and a directory");
+    let mut hasher = StableHasher::new(DOMAIN);
+    hasher.write(&children.len());
+    for (name, child, fp) in &children {
+        hasher.write(&u8::from(matches!(child, Child::Dir(_))));
+        hasher.write(*name);
+        hasher.write(fp);
+    }
+    hasher.finish()
 }
 
 fn diff_nodes(left: &Tree, left_node: u32, right: &Tree, right_node: u32, prefix: &str, out: &mut TreeDiff) {
