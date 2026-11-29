@@ -565,8 +565,7 @@ fn pointer_key(key: Fingerprint, print: Fingerprint) -> Fingerprint {
 /// Records that the outcome of `key` under `answers` is valid with the project of `print`.
 fn point(request: &Request<'_>, key: Fingerprint, print: Fingerprint, answers: Fingerprint) {
     if let Some(cache) = request.cache {
-        // A cache that cannot be written only makes the next check slower.
-        let _ = cache.insert(pointer_key(key, print), answers.as_bytes());
+        cache.offer(pointer_key(key, print), answers.as_bytes());
     }
 }
 
