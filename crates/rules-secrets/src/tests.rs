@@ -307,8 +307,8 @@ fn assignments_to_secret_names() {
 #[test]
 fn bare_values_count_only_in_configuration_files() {
     let text = b"API_TOKEN=q8Zr2LmXv0TbN4wK7sJd1FhY\n";
-    assert_eq!(crate::scan::scan(text, true).len(), 1);
-    assert!(crate::scan::scan(text, false).is_empty());
+    assert_eq!(crate::scan::scan(text, true, &crate::scan::Enabled::all()).len(), 1);
+    assert!(crate::scan::scan(text, false, &crate::scan::Enabled::all()).is_empty());
     assert!(crate::scan::takes_bare_values("deploy/.env.production"));
     assert!(!crate::scan::takes_bare_values("src/settings.py"));
 }
@@ -326,4 +326,22 @@ fn rules_are_well_formed() {
         assert!(id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'), "{id}");
     }
     let _ = Custom::Jwt;
+}
+
+#[test]
+fn code_is_read_only_in_its_long_tokens_and_comments() {
+    use crate::scan::{Enabled, scan, scan_tree};
+    let mut rng = Rng::new(3);
+    let token = github(&mut rng, "ghp_");
+    let text = format!(
+        "package main\n\n// the old key {token} was revoked\nfunc main() {{\n\tkey := \"{token}\"\n\tuse(key, {{}})\n}}\n"
+    );
+    let default = Enabled::of((0..SPECS.len()).filter(|&i| SPECS[i].tier == tx0_config::Tier::Default));
+    let tree = tx0_go::parse(text.as_bytes());
+    let within = scan_tree(&tree, text.as_bytes(), false, &default);
+    assert_eq!(within.len(), 2, "{within:?}");
+    assert_eq!(within, scan(text.as_bytes(), false, &default));
+    // Detectors that look at names read the whole file.
+    let all = Enabled::all();
+    assert_eq!(scan_tree(&tree, text.as_bytes(), false, &all), scan(text.as_bytes(), false, &all));
 }
