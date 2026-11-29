@@ -151,7 +151,7 @@ pub struct SyntaxTree {
     pub(crate) language: &'static Language,
     /// Distinct for every tree built in the process; a clone keeps it.
     pub(crate) id: u64,
-    pub(crate) text: Box<[u8]>,
+    pub(crate) text: Source,
     pub(crate) tokens: Vec<Token>,
     pub(crate) trivia: Vec<Trivia>,
     pub(crate) nodes: Vec<Node>,
@@ -175,7 +175,18 @@ impl SyntaxTree {
 
     #[must_use]
     pub fn text(&self) -> &[u8] {
-        &self.text
+        self.text.bytes()
+    }
+
+    /// The text in `range` as a string, if it is valid UTF-8. On a tree of a valid UTF-8
+    /// file, which is every tree a check builds, this is a slice of the text checked once
+    /// when the tree was built, not again for each call.
+    #[must_use]
+    pub fn text_str(&self, range: TextRange) -> Option<&str> {
+        match &self.text {
+            Source::Str(text) => text.get(range.to_range()),
+            Source::Bytes(text) => std::str::from_utf8(text.get(range.to_range())?).ok(),
+        }
     }
 
     /// The significant tokens, ending with EOF.
@@ -244,12 +255,12 @@ impl SyntaxTree {
     /// The text of the whole tree, rebuilt from tokens and trivia. It equals the input.
     #[must_use]
     pub fn print(&self) -> Vec<u8> {
-        let mut out = Vec::with_capacity(self.text.len());
+        let mut out = Vec::with_capacity(self.text.bytes().len());
         for index in 0..self.tokens.len() {
             for piece in self.leading_trivia(index) {
-                out.extend_from_slice(&self.text[self.trivia_range(index, piece).to_range()]);
+                out.extend_from_slice(&self.text.bytes()[self.trivia_range(index, piece).to_range()]);
             }
-            out.extend_from_slice(&self.text[self.token_range(index).to_range()]);
+            out.extend_from_slice(&self.text.bytes()[self.token_range(index).to_range()]);
         }
         out
     }
@@ -264,7 +275,7 @@ impl SyntaxTree {
     /// Text range of token `index`. It ends where the next token or its first trivia
     /// piece starts.
     pub(crate) fn token_range(&self, index: usize) -> TextRange {
-        token_range(&self.tokens, &self.trivia, index, &self.text)
+        token_range(&self.tokens, &self.trivia, index, self.text.bytes())
     }
 
     /// Text range of trivia piece `piece`, which leads token `owner`.
@@ -284,11 +295,36 @@ impl SyntaxTree {
     }
 }
 
+/// The text of a tree: a string when it is valid UTF-8, as the files a check reads are,
+/// so that the text of tokens and nodes can be had as strings without checking it again.
+#[derive(Clone)]
+pub(crate) enum Source {
+    Str(Box<str>),
+    Bytes(Box<[u8]>),
+}
+
+impl Source {
+    pub(crate) fn new(text: &[u8]) -> Self {
+        match std::str::from_utf8(text) {
+            Ok(text) => Self::Str(text.into()),
+            Err(_) => Self::Bytes(text.into()),
+        }
+    }
+
+    #[inline]
+    pub(crate) fn bytes(&self) -> &[u8] {
+        match self {
+            Self::Str(text) => text.as_bytes(),
+            Self::Bytes(text) => text,
+        }
+    }
+}
+
 /// Trees are equal if they come from the same language and have equal arrays.
 impl PartialEq for SyntaxTree {
     fn eq(&self, other: &Self) -> bool {
         std::ptr::eq(self.language, other.language)
-            && self.text == other.text
+            && self.text.bytes() == other.text.bytes()
             && self.tokens == other.tokens
             && self.trivia == other.trivia
             && self.nodes == other.nodes
@@ -303,7 +339,7 @@ impl fmt::Debug for SyntaxTree {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SyntaxTree")
             .field("language", &self.language.name)
-            .field("bytes", &self.text.len())
+            .field("bytes", &self.text.bytes().len())
             .field("tokens", &self.tokens.len())
             .field("trivia", &self.trivia.len())
             .field("nodes", &self.nodes.len())

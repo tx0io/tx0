@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::parser::{Event, TOMBSTONE};
 use crate::scratch;
-use crate::tree::index_u32;
+use crate::tree::{Source, index_u32};
 use crate::{Language, Lexed, Node, Parser, SyntaxKind, SyntaxTree};
 
 /// The id of the next tree built, see [`SyntaxTree::id`].
@@ -60,7 +60,8 @@ impl SyntaxTree {
         let tokens = scratch::exact(mem::take(&mut lexed.tokens));
         let trivia = scratch::exact(mem::take(&mut lexed.trivia));
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-        let tree = Self { language, id, text: text.into(), tokens, trivia, nodes, parents, errors };
+        let text = Source::new(text);
+        let tree = Self { language, id, text, tokens, trivia, nodes, parents, errors };
         (tree, steps)
     }
 }

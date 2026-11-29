@@ -117,9 +117,8 @@ pub(crate) fn operation(expr: SyntaxNode<'_>) -> Option<Operation<'_>> {
     if elements.next().is_some() {
         return None;
     }
-    let tree = expr.tree();
-    let range = first.text_range().start as usize..last.text_range().end as usize;
-    let operator = std::str::from_utf8(tree.text().get(range)?).ok()?;
+    let range = tx0_syntax::TextRange::new(first.text_range().start, last.text_range().end);
+    let operator = expr.tree().text_str(range)?;
     Some(Operation { left, operator, token: first, right })
 }
 
@@ -151,7 +150,7 @@ pub(crate) fn member_name_token(member: SyntaxNode<'_>) -> Option<SyntaxToken<'_
 pub(crate) fn key_text(name: SyntaxToken<'_>) -> Option<String> {
     let text = name.text();
     match name.kind() {
-        k if k == STRING => string_value(text),
+        k if k == STRING => token_string_value(name),
         k if k == NUMBER => {
             let value = number_value(text)?;
             if value.fract() != 0.0 || value.abs() >= 1e21 {
@@ -159,7 +158,7 @@ pub(crate) fn key_text(name: SyntaxToken<'_>) -> Option<String> {
             }
             Some(if value == 0.0 { "0".to_owned() } else { format!("{value}") })
         }
-        _ => String::from_utf8(text.to_vec()).ok(),
+        _ => name.text_str().map(str::to_owned),
     }
 }
 
@@ -303,7 +302,7 @@ pub(crate) fn constant(expr: SyntaxNode<'_>) -> Option<Constant> {
     }
     if kind == TEMPLATE_EXPR {
         let token = expr.first_token().filter(|t| t.kind() == NO_SUBST_TEMPLATE)?;
-        return string_value(token.text()).map(Constant::String);
+        return token_string_value(token).map(Constant::String);
     }
     if kind != LITERAL {
         return None;
@@ -311,7 +310,7 @@ pub(crate) fn constant(expr: SyntaxNode<'_>) -> Option<Constant> {
     let token = expr.first_token()?;
     match token.kind() {
         k if k == NUMBER => number_value(token.text()).map(Constant::Number),
-        k if k == STRING => string_value(token.text()).map(Constant::String),
+        k if k == STRING => token_string_value(token).map(Constant::String),
         k if k == BIGINT => bigint_value(token.text()).map(Constant::BigInt),
         k if k == TRUE_KW => Some(Constant::Bool(true)),
         k if k == FALSE_KW => Some(Constant::Bool(false)),
@@ -323,7 +322,11 @@ pub(crate) fn constant(expr: SyntaxNode<'_>) -> Option<Constant> {
 /// The digits of a numeric literal without separators, and its radix. Legacy octal
 /// literals such as `017` have radix 8.
 pub(crate) fn number_digits(text: &[u8]) -> (String, u32) {
-    let text: String = String::from_utf8_lossy(text).chars().filter(|&c| c != '_').collect();
+    let text: String = if text.is_ascii() {
+        text.iter().filter(|&&b| b != b'_').map(|&b| char::from(b)).collect()
+    } else {
+        String::from_utf8_lossy(text).chars().filter(|&c| c != '_').collect()
+    };
     let lower = text.to_ascii_lowercase();
     match lower.get(..2) {
         Some("0x") => (lower[2..].to_owned(), 16),
@@ -399,7 +402,15 @@ pub(crate) fn react_module(spec: &str) -> bool {
 /// quotes, with escapes interpreted. `None` if an escape is malformed or stands for half
 /// of a surrogate pair.
 pub(crate) fn string_value(token: &[u8]) -> Option<String> {
-    let text = std::str::from_utf8(token).ok()?;
+    string_text_value(std::str::from_utf8(token).ok()?)
+}
+
+/// [`string_value`] of a token, whose text the tree has as a string already.
+pub(crate) fn token_string_value(token: SyntaxToken<'_>) -> Option<String> {
+    string_text_value(token.text_str()?)
+}
+
+fn string_text_value(text: &str) -> Option<String> {
     let body = text.get(1..text.len().checked_sub(1)?)?;
     let mut out = String::with_capacity(body.len());
     let mut chars = body.chars().peekable();
@@ -568,7 +579,7 @@ pub(crate) fn token_span(token: SyntaxToken<'_>) -> tx0_diagnostics::Span {
 
 /// The text of a token as a string, empty if it is not UTF-8.
 pub(crate) fn token_str(token: SyntaxToken<'_>) -> &str {
-    std::str::from_utf8(token.text()).unwrap_or("")
+    token.text_str().unwrap_or("")
 }
 
 /// The callee of a call, without parentheses.
