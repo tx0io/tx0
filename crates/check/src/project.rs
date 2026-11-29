@@ -11,7 +11,9 @@
 //! When no file the second phase reads has changed, its result as a whole is kept under the
 //! paths, contents and rules of those files: a check with nothing changed takes the findings
 //! from there and neither loads every summary, builds the views, nor looks up and validates
-//! the outcome of every file.
+//! the outcome of every file. It is also kept under the summaries of those files: after an
+//! edit that leaves every summary as it was, the summaries are loaded, and the findings come
+//! from there without views or outcomes.
 
 use std::collections::HashMap;
 use std::fs;
@@ -31,6 +33,7 @@ use crate::{Checker, Request};
 const SUMMARY_DOMAIN: &str = "tx0 check summary v1";
 const OUTCOME_DOMAIN: &str = "tx0 check second phase v2";
 const PHASE_DOMAIN: &str = "tx0 check second phase result v1";
+const PHASE_PRINT_DOMAIN: &str = "tx0 check second phase result by summaries v1";
 
 /// Entries kept in memory before the memory starts over, as for analyses.
 const MEMORY_LIMIT: usize = 200_000;
@@ -178,6 +181,27 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
     }
     let summaries = gather(checker, request, files, &wanted, &mut stats);
     stats.summaries_time += started.elapsed();
+    // After an edit that left every summary as it was, as most edits inside a body do, the
+    // result is the one kept under the summaries: neither views nor outcomes are needed.
+    let print_key = (stats.unread == 0).then(|| print_key(checker, request, files, &wanted, &summaries));
+    if let Some(print_key) = print_key {
+        let started = Instant::now();
+        let by_path: HashMap<&str, &Arc<Summary>> = summaries.iter().map(|(p, s)| (&**p, s)).collect();
+        let kept = request.cache.and_then(|cache| cache.get(print_key).ok().flatten()).and_then(|bytes| {
+            decode_result(&bytes, files, |i| by_path.get(files[i].path).map(|s| Arc::clone(s)))
+        });
+        if let Some(kept) = kept {
+            stats.reused += kept.reused;
+            let mut result = (kept.reused, Vec::with_capacity(kept.findings.len()));
+            for (i, summary, outcome) in kept.findings {
+                add_findings(checker, &mut files[i], &summary, &outcome);
+                result.1.push((i, Arc::new(outcome)));
+            }
+            keep_result(request, files, key, &result);
+            stats.outcomes_time += started.elapsed();
+            return stats;
+        }
+    }
     // The result as a whole, for the next check with nothing changed: the number of files
     // checked, and the outcomes that have findings, by path.
     let mut result: (usize, Vec<(usize, Arc<Outcome>)>) = (0, Vec::new());
@@ -221,7 +245,38 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
     if stats.unread == 0 {
         keep_result(request, files, key, &result);
     }
+    if let Some(print_key) = print_key {
+        keep_result(request, files, print_key, &result);
+    }
     stats
+}
+
+/// The key of the result of the second phase by what it reads of the files: the path,
+/// language and rules of every file it covers, and the print of its summary, which is all
+/// the views and outcomes depend on. Unlike [`phase_key`], it holds across edits that leave
+/// every summary as it was; findings are placed by the summaries of this check.
+fn print_key(
+    checker: &Checker,
+    request: &Request<'_>,
+    files: &[File<'_>],
+    wanted: &[usize],
+    summaries: &[(Arc<str>, Arc<Summary>)],
+) -> Fingerprint {
+    let by_path: HashMap<&str, &Arc<Summary>> = summaries.iter().map(|(p, s)| (&**p, s)).collect();
+    let mut h = StableHasher::new(PHASE_PRINT_DOMAIN);
+    h.write(request.build);
+    h.write(&tx0_project::ENCODING_VERSION);
+    h.write(&wanted.len());
+    for &i in wanted {
+        let file = &files[i];
+        let pack = &checker.packs[file.input.pack];
+        h.write(pack.language.name);
+        h.write(&pack.language.version);
+        h.write(file.path);
+        h.write(&by_path.get(file.path).map(|s| s.print()));
+        write_rules(&mut h, pack, &file.input.rules);
+    }
+    h.finish()
 }
 
 /// The key of the result of the second phase: everything it depends on, which is the path,
@@ -263,7 +318,28 @@ fn kept_result(
     key: Fingerprint,
 ) -> Option<Kept> {
     let bytes = request.cache?.get(key).ok().flatten()?;
-    let mut rest = bytes.as_slice();
+    let mut summaries = 0;
+    let mut kept = decode_result(&bytes, files, |i| {
+        let file = &files[i];
+        if let Some(summary) = &file.input.summary {
+            return Some(Arc::clone(summary));
+        }
+        let pack = &checker.packs[file.input.pack];
+        summaries += 1;
+        cached_summary(checker, request, summary_key(request, pack, file.path, file.input.content))
+    })?;
+    kept.summaries = summaries;
+    Some(kept)
+}
+
+/// A result as [`keep_result`] keeps it, with the findings placed by the summary `summary`
+/// gives for each file; `None` if it cannot be read or a summary is missing.
+fn decode_result(
+    bytes: &[u8],
+    files: &[File<'_>],
+    mut summary: impl FnMut(usize) -> Option<Arc<Summary>>,
+) -> Option<Kept> {
+    let mut rest = bytes;
     let reused = usize::try_from(take(&mut rest)?).ok()?;
     let count = take(&mut rest)?;
     let index: HashMap<&str, usize> = files.iter().enumerate().map(|(i, f)| (f.path, i)).collect();
@@ -272,15 +348,7 @@ fn kept_result(
         let path = std::str::from_utf8(take_bytes(&mut rest)?).ok()?;
         let outcome = Outcome::decode(take_bytes(&mut rest)?)?;
         let i = *index.get(path)?;
-        let file = &files[i];
-        let summary = if let Some(summary) = &file.input.summary {
-            Arc::clone(summary)
-        } else {
-            let pack = &checker.packs[file.input.pack];
-            kept.summaries += 1;
-            cached_summary(checker, request, summary_key(request, pack, file.path, file.input.content))?
-        };
-        kept.findings.push((i, summary, outcome));
+        kept.findings.push((i, summary(i)?, outcome));
     }
     rest.is_empty().then_some(kept)
 }

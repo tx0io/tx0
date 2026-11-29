@@ -86,6 +86,7 @@ fn an_edit_in_a_body_checks_no_other_file_and_a_signature_checks_its_readers() {
     let body = run(&checker, &root, Some(&store));
     assert_eq!(body.second_phase.extracted, 1);
     assert_eq!((body.second_phase.rechecked, body.second_phase.reused), (0, 3));
+    assert_eq!(body.second_phase.files, 0, "the result kept under the summaries holds: no view is built");
 
     // A signature: the file that reads the interface is checked again and gets a finding.
     write(
