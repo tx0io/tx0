@@ -95,7 +95,7 @@ impl Rule for UnusedPrivateProperty {
                 }
             }
             for var in declared {
-                let name = String::from_utf8_lossy(&var.text()[1..]).into_owned();
+                let name = String::from_utf8_lossy(var.text().get(1..).unwrap_or_default()).into_owned();
                 if mentions.property(&name) {
                     continue;
                 }

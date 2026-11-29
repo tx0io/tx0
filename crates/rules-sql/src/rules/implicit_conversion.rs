@@ -86,7 +86,10 @@ impl Rule for ImplicitConversion {
             let number_literal = token.kind() == INT;
             let mismatch = NUMERIC.contains(&type_name.as_str())
                 && text_literal
-                && !token.text()[1..token.text().len() - 1]
+                && !token
+                    .text()
+                    .get(1..token.text().len().saturating_sub(1))
+                    .unwrap_or_default()
                     .iter()
                     .all(|c| c.is_ascii_digit() || *c == b'.' || *c == b'-')
                 || TEXT.contains(&type_name.as_str()) && number_literal;

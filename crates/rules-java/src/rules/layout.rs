@@ -30,7 +30,7 @@ pub(crate) fn starts_line(text: &[u8], offset: u32) -> bool {
 /// Whether two offsets lie on the same line.
 pub(crate) fn same_line(text: &[u8], a: u32, b: u32) -> bool {
     let (low, high) = if a <= b { (a, b) } else { (b, a) };
-    !text[low as usize..(high as usize).min(text.len())].contains(&b'\n')
+    !text.get(low as usize..(high as usize).min(text.len())).unwrap_or_default().contains(&b'\n')
 }
 
 /// Whether a token is the first on its line.

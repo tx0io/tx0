@@ -67,8 +67,10 @@ impl Rule for Fallthrough {
                     // Falling into a case that only breaks changes nothing.
                     let only_breaks = labeled_statement(*child).is_some_and(|s| s.kind() == BREAK_STMT);
                     if let Some(previous) = last.filter(|_| !only_breaks) {
-                        let between = &cx.text()
-                            [previous.text_range().start as usize..child.text_range().start as usize];
+                        let between = cx
+                            .text()
+                            .get(previous.text_range().start as usize..child.text_range().start as usize)
+                            .unwrap_or_default();
                         let leading = child
                             .first_token()
                             .map(|t| {

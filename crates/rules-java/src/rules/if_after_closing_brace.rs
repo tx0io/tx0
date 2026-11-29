@@ -50,7 +50,9 @@ impl Rule for IfAfterClosingBrace {
             if previous.kind() != IF_STMT || previous.last_token().is_none_or(|t| t.kind() != R_BRACE) {
                 continue;
             }
-            let between = &text[previous.text_range().end as usize..stmt.text_range().start as usize];
+            let between = text
+                .get(previous.text_range().end as usize..stmt.text_range().start as usize)
+                .unwrap_or_default();
             if !between.contains(&b'\n')
                 && let Some(keyword) = stmt.first_token()
             {

@@ -36,7 +36,9 @@ impl Rule for LambdaLength {
         for lambda in cx.nodes_of(LAMBDA_EXPR) {
             let Some(body) = lambda.child(COMPOUND_STMT) else { continue };
             let range = body.text_range();
-            let lines = text[range.start as usize..range.end as usize].matches('\n').count() + 1;
+            let lines =
+                text.get(range.start as usize..range.end as usize).unwrap_or_default().matches('\n').count()
+                    + 1;
             if i64::try_from(lines).unwrap_or(i64::MAX) <= max {
                 continue;
             }

@@ -58,7 +58,9 @@ impl Rule for MisleadingIndentation {
                 let Some(next) = stmt.next_sibling() else { continue };
                 let head = stmt.text_range().start;
                 let (b, n) = (body.text_range(), next.text_range());
-                let lines = |a: u32, z: u32| text[a as usize..z as usize].matches('\n').count();
+                let lines = |a: u32, z: u32| {
+                    text.get(a as usize..z as usize).unwrap_or_default().matches('\n').count()
+                };
                 if lines(head, b.start) == 0 || lines(b.end, n.start) == 0 {
                     continue;
                 }

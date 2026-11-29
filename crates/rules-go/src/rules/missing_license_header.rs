@@ -40,7 +40,8 @@ impl Rule for MissingLicenseHeader {
 
     fn check(&self, cx: &mut Context<'_>) {
         let Some(package) = cx.tree().root().child(PACKAGE_CLAUSE) else { return };
-        let header = cx.text()[..package.text_range().start as usize].to_ascii_lowercase();
+        let Some(header) = cx.text().get(..package.text_range().start as usize) else { return };
+        let header = header.to_ascii_lowercase();
         if ["copyright", "license", "spdx-license-identifier"].iter().any(|w| header.contains(w)) {
             return;
         }

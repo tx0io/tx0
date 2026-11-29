@@ -55,7 +55,9 @@ impl Rule for StringListMissingComma {
             if !parts.iter().all(|t| t.kind() == STRING_LITERAL) {
                 continue;
             }
-            let between = &text[first.text_range().end as usize..second.text_range().start as usize];
+            let between = text
+                .get(first.text_range().end as usize..second.text_range().start as usize)
+                .unwrap_or_default();
             if !between.contains('\n') {
                 continue;
             }

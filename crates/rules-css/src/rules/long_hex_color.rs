@@ -16,7 +16,7 @@ fn check(cx: &mut Context<'_>) {
     let mut found = Vec::new();
     for value in cx.nodes_of(VALUE) {
         for token in value.tokens().filter(|t| t.kind() == HASH) {
-            let d = token.text()[1..].to_ascii_lowercase();
+            let d = token.text().get(1..).unwrap_or_default().to_ascii_lowercase();
             if d.len() == 6
                 && d.iter().all(u8::is_ascii_hexdigit)
                 && d[0] == d[1]

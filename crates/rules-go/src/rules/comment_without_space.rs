@@ -57,7 +57,7 @@ impl Rule for CommentWithoutSpace {
         let all = comments(cx);
         let mut found = Vec::new();
         for &(start, end, is_directive) in &all.0 {
-            let comment = &text[start as usize..end as usize];
+            let comment = text.get(start as usize..end as usize).unwrap_or_default();
             let Some(body) = comment.strip_prefix(b"//") else { continue };
             if is_directive || !body.first().is_some_and(u8::is_ascii_alphanumeric) || directive(body) {
                 continue;

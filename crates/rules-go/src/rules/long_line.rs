@@ -69,7 +69,7 @@ impl Rule for LongLine {
         // The last token that starts on each line; a string literal there cannot be broken.
         let tree = cx.tree();
         let ids = root.token_ids();
-        let raw = &tree.tokens()[ids.start as usize..ids.end as usize];
+        let raw = tree.tokens().get(ids.start as usize..ids.end as usize).unwrap_or_default();
         found.retain(|&(start, end, _)| {
             let mut at = raw.partition_point(|t| (t.start as usize) < end);
             // Inserted tokens, such as automatic semicolons, have no text and do not count.

@@ -525,7 +525,7 @@ pub(crate) fn imports_from(cx: &tx0_rule::Context<'_>, prefix: &str) -> bool {
 /// An edit that removes a whole declaration and the line break after it.
 pub(crate) fn remove_line(text: &str, node: SyntaxNode<'_>) -> tx0_diagnostics::Edit {
     let range = node.text_range();
-    let rest = &text[range.end as usize..];
+    let rest = text.get(range.end as usize..).unwrap_or_default();
     let spaces = rest.len() - rest.trim_start_matches([' ', '\t']).len();
     let after = &rest[spaces..];
     let newline = if after.starts_with("\r\n") { 2 } else { usize::from(after.starts_with('\n')) };

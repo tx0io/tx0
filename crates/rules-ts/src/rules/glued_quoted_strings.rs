@@ -68,7 +68,11 @@ impl Rule for GluedQuotedStrings {
             }
             // Only the text from one literal to the other: in a long chain the expression is
             // the whole chain before it.
-            let between = &cx.text()[left.text_range().start as usize..op.right.text_range().end as usize];
+            let Some(between) =
+                cx.text().get(left.text_range().start as usize..op.right.text_range().end as usize)
+            else {
+                continue;
+            };
             if between.contains('\n') || recovered(expr) {
                 continue;
             }

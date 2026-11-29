@@ -119,7 +119,8 @@ fn returns_nothing(def: tx0_syntax::SyntaxNode<'_>) -> bool {
     let statements = body(def);
     // `-> NoReturn` or `-> Never`: the getter is declared to raise, through a helper.
     if let Some(first) = statements.first() {
-        let header = &def.text()[..(first.text_range().start - def.text_range().start) as usize];
+        let end = first.text_range().start.saturating_sub(def.text_range().start) as usize;
+        let header = def.text().get(..end).unwrap_or_default();
         if header.windows(8).any(|w| w == b"NoReturn") || header.windows(8).any(|w| w == b"-> Never") {
             return false;
         }

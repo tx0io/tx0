@@ -52,8 +52,10 @@ impl Rule for StaticFunctionInHeader {
                 || specifiers
                     .children()
                     .any(|c| String::from_utf8_lossy(c.text()).to_ascii_lowercase().contains("inline"));
-            let head = &cx.text()[def.text_range().start as usize
-                ..def.children().last().map_or(def.text_range().end, |b| b.text_range().start) as usize];
+            let head_end = def.children().last().map_or(def.text_range().end, |b| b.text_range().start);
+            let Some(head) = cx.text().get(def.text_range().start as usize..head_end as usize) else {
+                continue;
+            };
             if !static_ || inline || head.contains("unused") || head.contains("inline") {
                 continue;
             }

@@ -65,8 +65,11 @@ impl Rule for LongLine {
         }
         for (span, length, from) in found {
             let first = from
-                + u32::try_from(text[from as usize..].len() - text[from as usize..].trim_start().len())
-                    .unwrap_or(0);
+                + u32::try_from(
+                    text.get(from as usize..).unwrap_or_default().len()
+                        - text.get(from as usize..).unwrap_or_default().trim_start().len(),
+                )
+                .unwrap_or(0);
             let symbol = crate::symbol(tree.token_at_offset(first).parent());
             cx.report_span(span, symbol, format!("this line has {length} characters, more than {max}"))
                 .emit();
