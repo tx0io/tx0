@@ -130,6 +130,8 @@ mod imp {
             }
         }
 
+        // Only Linux and Android give the pages back; elsewhere this does nothing.
+        #[cfg_attr(not(any(target_os = "linux", target_os = "android")), allow(clippy::unused_self))]
         pub(super) fn release(&self) {
             #[cfg(any(target_os = "linux", target_os = "android"))]
             if let Self::Mapped { ptr, len } = self {
@@ -173,6 +175,7 @@ mod imp {
             &self.0
         }
 
+        #[allow(clippy::unused_self)]
         pub(super) fn release(&self) {}
     }
 }

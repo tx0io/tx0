@@ -141,6 +141,7 @@ impl Watcher {
         }
     }
 
+    #[allow(clippy::unused_self)]
     pub(super) fn descriptor(&self) -> i32 {
         -1
     }
