@@ -241,3 +241,16 @@ fn corpus() {
     }
     assert_eq!(failures, 0);
 }
+
+/// A `goto` into the body of a loop skips the code before the loop, which leaves the
+/// iterator of a `range` defined only in a block that is never reached.
+#[test]
+fn goto_into_range_loop() {
+    let source = "package p\n\nfunc f(a []*int) {\n\tx := a[0]\n\tgoto start\n\tfor _, x = range a {\n\tstart:\n\t\tprintln(*x)\n\t}\n}\n";
+    let tree = tx0_go::parse(source.as_bytes());
+    for lowered in &Lowered::new(&tree).bodies {
+        if let Err(error) = verify(&lowered.body) {
+            panic!("{error}\n{}", lowered.body.dump());
+        }
+    }
+}

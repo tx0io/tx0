@@ -8,7 +8,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 
-use tx0_store::{Config, SegmentStore, Store};
+use tx0_store::{Config, SegmentStore};
 use tx0_testkit::{Rng, TempDir, cases, for_each_seed};
 
 fn config() -> Config {
@@ -91,7 +91,7 @@ fn a_killed_writer_loses_nothing_it_synced_and_pinned() {
         ours.sync().unwrap();
         ours.refresh().unwrap();
         for i in 0..written {
-            if let Some(bytes) = ours.get(Store::name_of(&mine(i))).unwrap() {
+            if let Some(bytes) = ours.get(SegmentStore::name_of(&mine(i))).unwrap() {
                 assert_eq!(bytes, mine(i));
             }
         }
@@ -99,19 +99,19 @@ fn a_killed_writer_loses_nothing_it_synced_and_pinned() {
 
         let store = SegmentStore::open(dir.path(), config()).unwrap();
         for i in 0..synced + 1000 {
-            match store.get(Store::name_of(&content(i))).unwrap() {
+            match store.get(SegmentStore::name_of(&content(i))).unwrap() {
                 Some(bytes) => assert_eq!(bytes, content(i)),
                 None => assert!(i >= synced || !i.is_multiple_of(10), "lost object {i}"),
             }
         }
         for i in 0..written {
-            if let Some(bytes) = store.get(Store::name_of(&mine(i))).unwrap() {
+            if let Some(bytes) = store.get(SegmentStore::name_of(&mine(i))).unwrap() {
                 assert_eq!(bytes, mine(i));
             }
         }
         store.verify().unwrap();
         for i in (0..synced).step_by(10) {
-            assert!(store.contains(Store::name_of(&content(i))), "lost object {i} in maintenance");
+            assert!(store.contains(SegmentStore::name_of(&content(i))), "lost object {i} in maintenance");
         }
     });
 }

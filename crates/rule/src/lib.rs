@@ -256,6 +256,13 @@ impl Facts {
     }
 }
 
+/// The facts of another tree of a file, see [`Context::findings_on`], with the address of
+/// the tree they belong to.
+struct OtherTree {
+    tree: usize,
+    facts: Facts,
+}
+
 impl Facts {
     fn get_or_make<'t, T: 'static>(
         &self,
@@ -466,6 +473,46 @@ impl<'a> Context<'a> {
         let range = node.text_range();
         let symbol = (self.pack.symbol)(node);
         self.report_span(Span::new(range.start, range.end), symbol, message)
+    }
+
+    /// Runs `check` on another tree of the same file, such as the file's text after macro
+    /// expansion, and returns what it found there. Rules that run on the same other tree
+    /// share its facts, as rules on the file share the file's; the first tree a file is
+    /// given this way is the one whose facts are kept. The findings' spans and labels are of
+    /// the other text: the caller places each in the file, or drops it, and reports it with
+    /// [`Context::report_span`].
+    pub fn findings_on(
+        &self,
+        text: &str,
+        tree: &SyntaxTree,
+        check: impl FnOnce(&mut Context<'_>),
+    ) -> Vec<Finding> {
+        let facts =
+            self.shared(|_| OtherTree { tree: std::ptr::from_ref(tree) as usize, facts: Facts::default() });
+        let fresh;
+        let facts = if facts.tree == std::ptr::from_ref(tree) as usize {
+            &facts.facts
+        } else {
+            fresh = Facts::default();
+            &fresh
+        };
+        let mut cx = Context {
+            path: self.path,
+            text,
+            tree,
+            pack: self.pack,
+            rule: self.rule,
+            severity: self.severity,
+            params: self.params,
+            findings: Vec::new(),
+            occurrences: BTreeMap::new(),
+            facts,
+            rules: self.rules,
+            project: self.project,
+            view: None,
+        };
+        check(&mut cx);
+        cx.findings
     }
 
     /// Starts a finding at a span, with the enclosing symbol given by the caller.

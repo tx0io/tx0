@@ -31,6 +31,7 @@ mod malloc_strlen;
 mod memory;
 mod memset_swapped;
 mod not_precedence;
+mod paths;
 mod performance;
 mod return_local_address;
 mod scope;

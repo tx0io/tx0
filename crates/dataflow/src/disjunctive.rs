@@ -1,7 +1,7 @@
 //! States that keep a few sets of facts apart, one for each group of paths, instead of only
 //! the facts that hold on all paths.
 //!
-//! A [`Disjunctive`] state is a list of at most [`MAX_DISJUNCTS`] disjuncts, each a
+//! A [`Disjunctive`] state is a list of at most `MAX` disjuncts, [`MAX_DISJUNCTS`] by default, each a
 //! [`Conjunction`] of facts that hold together on some paths. Joining two states keeps the
 //! disjuncts of both, drops those another one covers, and merges the last two in their order
 //! while there are too many, keeping only the facts both have. Widening merges all into one.
@@ -22,24 +22,37 @@ pub trait Conjunction: Clone + Ord + Default {
     fn subsumes(&self, other: &Self) -> bool;
 }
 
-/// The disjuncts at a point; none means the point is not reached.
+/// The disjuncts at a point, at most `MAX`; none means the point is not reached.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct Disjunctive<D> {
+pub struct Disjunctive<D, const MAX: usize = MAX_DISJUNCTS> {
     /// Sorted and without one that another covers, after [`Disjunctive::normalize`].
     pub disjuncts: Vec<D>,
 }
 
-impl<D> Default for Disjunctive<D> {
+impl<D, const MAX: usize> Default for Disjunctive<D, MAX> {
     fn default() -> Self {
         Self { disjuncts: Vec::new() }
     }
 }
 
-impl<D: Conjunction> Disjunctive<D> {
+impl<D: Conjunction, const MAX: usize> Disjunctive<D, MAX> {
     /// The state at the start, where nothing is known yet.
     #[must_use]
     pub fn start() -> Self {
         Self { disjuncts: vec![D::default()] }
+    }
+
+    /// A state of these disjuncts, normalized.
+    #[must_use]
+    pub fn of(disjuncts: Vec<D>) -> Self {
+        let mut s = Self { disjuncts };
+        s.normalize();
+        s
+    }
+
+    /// Takes the disjuncts out, leaving the state unreached.
+    pub fn take(&mut self) -> Vec<D> {
+        std::mem::take(&mut self.disjuncts)
     }
 
     #[must_use]
@@ -65,7 +78,7 @@ impl<D: Conjunction> Disjunctive<D> {
                 i += 1;
             }
         }
-        if d.len() > MAX_DISJUNCTS {
+        if d.len() > MAX {
             let last = d.pop().unwrap_or_default();
             let merged = d.pop().unwrap_or_default().common(&last);
             d.push(merged);
@@ -74,7 +87,7 @@ impl<D: Conjunction> Disjunctive<D> {
     }
 }
 
-impl<D: Conjunction> Lattice for Disjunctive<D> {
+impl<D: Conjunction, const MAX: usize> Lattice for Disjunctive<D, MAX> {
     fn join(&mut self, other: &Self) -> bool {
         let before = self.clone();
         self.disjuncts.extend(other.disjuncts.iter().cloned());

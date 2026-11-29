@@ -646,6 +646,21 @@ impl<'a> Java<'_, 'a> {
         self.members(t, name, MemberKind::Method)
     }
 
+    /// The methods named `name` that a class type declares itself, without those it
+    /// inherits. `Unknown` if the class is not known.
+    pub fn declared_methods(&mut self, t: &JType, name: &str) -> Lookup<Vec<Method>> {
+        let JType::Class(c, args) = t else { return Lookup::Unknown };
+        let want = |n: &str, k: MemberKind| k == MemberKind::Method && n == name;
+        let Some((raw, tparams, scope)) = self.raw_members(c, &want) else { return Lookup::Unknown };
+        let env = Self::env(&tparams, args);
+        let found: Vec<Method> = raw
+            .iter()
+            .filter(|m| m.kind == MemberKind::Method && m.name == name)
+            .map(|m| self.method_of(c, m, scope, &env))
+            .collect();
+        if found.is_empty() { Lookup::Absent } else { Lookup::Found(found) }
+    }
+
     /// The constructors of a class type.
     pub fn constructors(&mut self, t: &JType) -> Lookup<Vec<Method>> {
         let JType::Class(c, args) = t else { return Lookup::Unknown };

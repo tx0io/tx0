@@ -2,37 +2,43 @@
 
 mod common;
 
-use common::example;
+use common::{example, project_example};
 
 #[test]
 fn ldap_filter_from_request() {
-    example(
+    project_example(
         "ldap-filter-from-request",
-        r#"<?php
+        &[(
+            "ldap.php",
+            r#"<?php
 function find($conn)
 {
     $user = $_GET['user'];
-    $a = ldap_search($conn, 'dc=example', "(uid=$user)"); // want "request input from `$_GET` reaches the LDAP query"
+    $a = ldap_search($conn, 'dc=example', "(uid=$user)"); // want "input reaches an LDAP filter through `ldap_search`"
     $b = ldap_search($conn, 'dc=example', '(uid=' . ldap_escape($user, '', LDAP_ESCAPE_FILTER) . ')');
     return [$a, $b];
 }
 "#,
+        )],
     );
 }
 
 #[test]
 fn xpath_from_request() {
-    example(
+    project_example(
         "xpath-from-request",
-        r#"<?php
+        &[(
+            "xpath.php",
+            r#"<?php
 function find($doc)
 {
     $xpath = new DOMXPath($doc);
-    $a = $xpath->query("//user[name='" . $_GET['name'] . "']"); // want "request input from `$_GET` reaches the XPath expression"
+    $a = $xpath->query("//user[name='" . $_GET['name'] . "']"); // want "input reaches an XPath expression through `domxpath.query`"
     $b = $xpath->query('//user');
     return [$a, $b];
 }
 "#,
+        )],
     );
 }
 

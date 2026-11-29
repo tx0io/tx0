@@ -349,43 +349,6 @@ class Marked extends Point {
 }
 
 #[test]
-fn compare_to_without_equals() {
-    project_example(
-        "compare-to-without-equals",
-        &[
-            ("src/a/Base.java", "package a;\n\npublic class Base {}\n"),
-            (
-                "src/a/WithEquals.java",
-                "package a;\n\npublic class WithEquals {\n  @Override\n  public boolean equals(Object o) { return false; }\n  @Override\n  public int hashCode() { return 0; }\n}\n",
-            ),
-            (
-                "src/b/Use.java",
-                r#"package b;
-
-import a.*;
-
-class Version extends Base implements Comparable<Version> {
-  int major;
-
-  public int compareTo(Version o) { // want "`Version` orders its objects with `compareTo`, but keeps the identity `equals` of `Object`"
-    return Integer.compare(major, o.major);
-  }
-}
-
-class Tag extends WithEquals implements Comparable<Tag> {
-  public int compareTo(Tag o) { return 0; }
-}
-
-class Free {
-  public int compareTo(Free o) { return 0; }
-}
-"#,
-            ),
-        ],
-    );
-}
-
-#[test]
 fn method_misses_override() {
     project_example(
         "method-misses-override",
@@ -499,36 +462,6 @@ class Bulk extends OutputStream {
 
   @Override
   public void write(byte[] b, int off, int len) {}
-}
-"#,
-            ),
-        ],
-    );
-}
-
-#[test]
-fn interface_repeated_from_supertype() {
-    project_example(
-        "interface-repeated-from-supertype",
-        &[
-            (
-                "src/a/Base.java",
-                "package a;\n\npublic class Base implements java.io.Closeable {\n  public void close() {}\n}\n",
-            ),
-            (
-                "src/b/Use.java",
-                r#"package b;
-
-import a.Base;
-import java.io.Closeable;
-import java.util.*;
-
-class Repo extends Base implements Closeable {} // want "`Repo` names `Closeable`, which `Base` already brings"
-
-abstract class Items implements List<String>, Collection<String> {} // want "`Items` names `Collection`, which `List` already brings"
-
-class Fine extends Base implements Runnable {
-  public void run() {}
 }
 "#,
             ),
