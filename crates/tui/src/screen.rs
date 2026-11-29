@@ -5,7 +5,6 @@
 //! cursor movement, erasing, attributes and colors, the alternate screen and the cursor's
 //! visibility. Other sequences are read and ignored.
 
-use crate::buffer::Buffer;
 use crate::style::{Attrs, Color, Style};
 use crate::width::{char_width, is_pictographic, is_regional_indicator, is_skin_tone, str_width};
 
@@ -136,21 +135,6 @@ impl Screen {
             out.push('\n');
         }
         out
-    }
-
-    /// The screen as a buffer, for comparing with frames.
-    #[must_use]
-    pub fn to_buffer(&self) -> Buffer {
-        let mut buffer = Buffer::new(self.width, self.height);
-        for y in 0..self.height {
-            for x in 0..self.width {
-                let slot = self.slot(x, y);
-                if slot.width > 0 {
-                    buffer.set_str(x, y, &slot.text, slot.style, u16::from(slot.width));
-                }
-            }
-        }
-        buffer
     }
 
     /// Interprets output.

@@ -20,10 +20,9 @@
 //!   dereferences of values that are null on some or every path; [`may_dereference_null`]
 //!   tells in one pass whether there can be any.
 //!
-//! [`summarize`] turns the facts about a body into a [`Summary`] of what callers can
-//! observe: the constants, nullness and parameter identity of each result, and how
-//! complete that is. Summaries are free of positions, have a fixed binary encoding and a
-//! fingerprint. Using the summaries of callees at call sites, and scheduling bodies by
+//! [`summarize`] turns the facts about a body into a [`tx0_summary::Summary`] of what
+//! callers can observe: the constants, nullness and parameter identity of each result, and
+//! how complete that is. Using the summaries of callees at call sites, and scheduling bodies by
 //! the strongly connected components of the call graph, is the next step; until then
 //! every call result is unknown.
 
@@ -45,4 +44,4 @@ pub use nullness::{
     assume_null, defined, fact, may_dereference_null, nullness, pass_arguments, take_edge,
 };
 pub use solver::{Analysis, Direction, Lattice, Limits, Results, solve, solve_in_order};
-pub use summary::{Completeness, ReturnFact, SUMMARY_DOMAIN, SUMMARY_VERSION, Summary, summarize};
+pub use summary::summarize;

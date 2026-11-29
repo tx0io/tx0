@@ -160,7 +160,9 @@ mod imp {
         // SAFETY: the block is the caller's until it is on a list.
         unsafe {
             let size = (*page).size as usize;
-            if size >= 24 && (8..24).all(|i| *block.add(i) == POISON) {
+            // A live block holds no poison but what the program wrote, since [`unmark`]
+            // clears all of it: only a block poisoned from its link to its end was freed.
+            if size >= 24 && (8..size).all(|i| *block.add(i) == POISON) {
                 corrupt("a block was freed twice", block);
             }
             // Volatile for the reason given at `set_next`.
@@ -170,8 +172,11 @@ mod imp {
         }
     }
 
-    /// Clears the bytes of a block that [`poison`] looks at, so that a block handed out is
-    /// not taken for a freed one if it is freed before they are written.
+    /// Clears the poison of a block that is being handed out, all of it: the bytes the
+    /// program does not write stay as they are, and safe code copies them along with the
+    /// rest, as a `Vec` does when it moves elements whose padding or variant leaves bytes
+    /// unwritten. Poison left there would make a later free of a live block, or of the
+    /// block it was copied to, look like a second one.
     ///
     /// # Safety
     ///
@@ -179,8 +184,13 @@ mod imp {
     unsafe fn unmark(page: *mut Page, block: *mut u8) {
         // SAFETY: the block is the caller's.
         unsafe {
-            if (*page).size >= 24 {
-                block.add(8).write_bytes(0, 16);
+            let size = (*page).size as usize;
+            if size >= 24 {
+                // Volatile for the reason given at `set_next`: the program may never read
+                // these bytes, so plain stores could be dropped as dead.
+                for i in 8..size {
+                    block.add(i).write_volatile(0);
+                }
             }
         }
     }

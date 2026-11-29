@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use tx0_kotlin::kind::*;
 use tx0_rule::Context;
-use tx0_syntax::{NodeId, SyntaxKind, SyntaxNode, SyntaxTree};
+use tx0_syntax::{NodeId, SyntaxNode, SyntaxTree};
 
 /// What declares a variable.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -544,10 +544,4 @@ enum Task<'a> {
         kind: VarKind,
         mutable: bool,
     },
-}
-
-/// Whether a node kind declares a scope of its own, for rules that walk scopes.
-#[must_use]
-pub fn opens_scope(kind: SyntaxKind) -> bool {
-    matches!(kind, BLOCK | LAMBDA_EXPR | FUN_DECL | ANON_FUN | CLASS_BODY | FOR_STMT | CATCH_CLAUSE)
 }
