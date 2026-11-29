@@ -15,6 +15,7 @@ use tx0_syntax::SyntaxNode;
 
 pub mod calls;
 mod decl;
+mod deep;
 mod hierarchy;
 pub mod lower;
 mod rules;

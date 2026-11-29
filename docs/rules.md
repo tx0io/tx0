@@ -223,7 +223,9 @@ ordered by tier.
 | strict | `tx0/go:unconditional-recursion` | warning | bug | a function calls itself before anything could stop it, so it recurses until the stack overflows |
 | strict | `tx0/go:unreachable-code` | warning | bug | code that can never run |
 | strict | `tx0/go:untyped-constant-in-group` | warning | bug | a constant in a group of typed constants has a value but no type, so it is untyped |
+| all | `tx0/go:division-by-zero-across-calls` | warning | bug, cwe-369 | an integer divisor is zero through a call: 0 passed to a parameter that divides on every path |
 | all | `tx0/go:goroutine-range-never-closed` | warning | bug, concurrency, resources | a goroutine ranges over a channel that the function sends on but never closes, so it waits forever |
+| all | `tx0/go:index-out-of-bounds-across-calls` | warning | bug, cwe-129 | an index is out of range through a call: the length or a negative number passed to a parameter that indexes on every path |
 | all | `tx0/go:unguarded-field` | warning | bug, concurrency | a struct field that is written under the struct's mutex is accessed elsewhere without it |
 
 ### Maintainability
@@ -1689,6 +1691,8 @@ ordered by tier.
 | strict | `tx0/java:value-based-identity` | error | bug | values of a value-based class such as LocalDate or Optional are compared with == or != |
 | strict | `tx0/java:wrong-loop-direction` | warning | bug | a loop steps its counter away from the bound of its condition |
 | strict | `tx0/java:zero-core-threads` | warning | bug, concurrency | a scheduled executor is built with a core pool size of 0, so its delayed tasks lack a thread |
+| all | `tx0/java:division-by-zero-across-calls` | warning | bug, cwe-369 | an integer divisor is zero through a call: 0 passed to a parameter that divides on every path |
+| all | `tx0/java:index-out-of-bounds-across-calls` | warning | bug, cwe-129 | an index is out of range through a call: the length or a negative number passed to a parameter that indexes on every path |
 | all | `tx0/java:lock-order-inversion` | error | bug, concurrency | two methods take the same two locks in opposite orders, so two threads can deadlock |
 | all | `tx0/java:protocol-violation` | error | bug | a method is called on an object in a state where its type's protocol forbids it, such as a cipher before `init` or a result set after `close` |
 
@@ -2109,7 +2113,6 @@ ordered by tier.
 | default | `tx0/kotlin:catch-after-broader-catch` | warning | bug | a `catch` clause follows one for a supertype of its exception, so it never runs |
 | default | `tx0/kotlin:compare-to-exact-value` | warning | bug | the result of `compareTo` is tested for equality with a value other than zero |
 | default | `tx0/kotlin:compared-with-nan` | error | bug | a value is compared with `NaN`, which equals nothing, itself included |
-| default | `tx0/kotlin:comparison-result-unused` | warning | bug | a comparison or type check is a statement of its own, and its result is dropped |
 | default | `tx0/kotlin:decimal-from-binary-fraction` | warning | bug | a `BigDecimal` is made from a double literal and holds its binary approximation |
 | default | `tx0/kotlin:duplicate-if-condition` | warning | bug | a condition in a chain of `if` and `else if` repeats an earlier one, so its branch never runs |
 | default | `tx0/kotlin:duplicate-key-in-literal-map` | warning | bug | `mapOf` or `setOf` lists the same literal key or element twice, so one of them is lost |
@@ -2121,7 +2124,6 @@ ordered by tier.
 | default | `tx0/kotlin:exception-not-thrown` | error | bug | an exception object is built and discarded, and nothing raises it |
 | default | `tx0/kotlin:flow-emits-from-other-context` | error | bug, concurrency | a `flow` builder emits from inside `withContext`, which the flow fails on at run time |
 | default | `tx0/kotlin:format-argument-count` | error | bug | a format string asks for more or fewer arguments than are passed |
-| default | `tx0/kotlin:fragment-transaction-not-committed` | warning | bug, android | a fragment transaction is begun and never committed |
 | default | `tx0/kotlin:has-next-calls-next` | error | bug | an iterator's `hasNext` calls `next`, which moves the iterator instead of only looking |
 | default | `tx0/kotlin:identical-operands` | warning | bug | both operands of an operator or comparison are the same |
 | default | `tx0/kotlin:literal-cast-to-other-type` | warning | bug | a string literal is cast to a number type, or a number literal to `String`, which always fails |
@@ -2130,15 +2132,11 @@ ordered by tier.
 | default | `tx0/kotlin:mutation-during-iteration` | error | bug | a collection is changed while a loop iterates over it, which throws `ConcurrentModificationException` |
 | default | `tx0/kotlin:postfix-increment-assigned-back` | warning | bug | `x = x++` assigns the old value back, so the increment is lost |
 | default | `tx0/kotlin:preferences-edit-not-applied` | warning | bug, android | changes to `SharedPreferences` are made in an editor that is never applied |
-| default | `tx0/kotlin:recursive-property-accessor` | error | bug | a property's getter reads the property, or its setter assigns it, instead of `field` |
-| default | `tx0/kotlin:return-in-finally` | warning | bug | a `finally` block returns or jumps, which discards an exception in flight |
 | default | `tx0/kotlin:run-blocking-in-coroutine` | warning | bug, concurrency | `runBlocking` is called in a coroutine and blocks the thread it runs on |
 | default | `tx0/kotlin:self-assignment` | warning | bug | an assignment writes back the value the variable already holds |
-| default | `tx0/kotlin:self-recursive-equals-or-tostring` | error | bug | `equals` uses `==` on `this`, or `toString` uses `this` in a string, and calls itself forever |
 | default | `tx0/kotlin:synchronized-suspend-function` | warning | bug, concurrency | a `suspend` function is marked `@Synchronized`, whose lock is released at every suspension |
 | default | `tx0/kotlin:thread-never-started` | warning | bug, concurrency | a `Thread` is created as a statement and never started |
 | default | `tx0/kotlin:toast-not-shown` | warning | bug, android | a `Toast` is made and never shown |
-| default | `tx0/kotlin:unary-operator-on-own-line` | warning | bug | a `-` or `+` expression on the line after an assignment is a statement of its own, and its value is dropped |
 | default | `tx0/kotlin:unconditional-self-call` | error | bug | a function calls itself with its own arguments before doing anything else, and never returns |
 | default | `tx0/kotlin:unreachable-code` | warning | bug | a statement follows a `return`, `throw`, `break` or `continue` and never runs |
 | recommended | `tx0/kotlin:abs-can-be-negative` | warning | bug | the absolute value of a hash code or random integer is taken, which is negative for the minimum value |
@@ -2147,6 +2145,7 @@ ordered by tier.
 | recommended | `tx0/kotlin:async-awaited-at-once` | warning | smell, concurrency | `async { }` is awaited right away, so nothing runs concurrently with it |
 | recommended | `tx0/kotlin:atomic-read-then-write` | warning | bug, concurrency | an atomic is set to a value computed from its own `get()`, which loses updates made in between |
 | recommended | `tx0/kotlin:char-literal-to-number` | warning | bug | a character literal is converted with `toInt()` or a similar deprecated function, which gives its code, not its digit |
+| recommended | `tx0/kotlin:comparison-result-unused` | warning | bug | a comparison or type check is a statement of its own, and its result is dropped |
 | recommended | `tx0/kotlin:concurrent-map-check-then-put` | warning | bug, concurrency | a concurrent map is checked with `containsKey` and then written, which races with other writers |
 | recommended | `tx0/kotlin:data-class-array-property` | warning | bug | a data class has an array property, which its `equals` and `hashCode` compare by identity |
 | recommended | `tx0/kotlin:date-format-without-locale` | warning | bug | a `SimpleDateFormat` is created without a locale, so the output changes with the device |
@@ -2157,6 +2156,7 @@ ordered by tier.
 | recommended | `tx0/kotlin:executor-never-shut-down` | warning | bug, concurrency, resource | a local thread pool is created and never shut down, so its threads outlive the function |
 | recommended | `tx0/kotlin:exposed-mutable-state-holder` | warning | smell, concurrency | a public property holds a `MutableStateFlow`, `MutableSharedFlow` or `MutableLiveData`, so any caller can change the state |
 | recommended | `tx0/kotlin:float-literal-equality` | warning | bug | a value is compared with `==` to a decimal fraction that no float or double holds exactly |
+| recommended | `tx0/kotlin:fragment-transaction-not-committed` | warning | bug, android | a fragment transaction is begun and never committed |
 | recommended | `tx0/kotlin:fragment-view-observed-with-fragment` | warning | bug, android | a fragment observes data for its view with itself as the lifecycle owner, which outlives the view |
 | recommended | `tx0/kotlin:global-scope-coroutine` | warning | bug | a coroutine is started in `GlobalScope`, which no caller can cancel or wait for |
 | recommended | `tx0/kotlin:handler-without-looper` | warning | bug, android | a `Handler` is created without a `Looper`, taking the current thread's implicitly |
@@ -2172,9 +2172,12 @@ ordered by tier.
 | recommended | `tx0/kotlin:loop-ends-in-first-pass` | warning | bug | the body of a loop always ends with `return`, `break` or `throw`, so it runs at most once |
 | recommended | `tx0/kotlin:loop-past-last-index` | warning | bug | a loop runs from 0 up to and including the size, one past the last index |
 | recommended | `tx0/kotlin:odd-check-with-remainder` | warning | bug | `x % 2 == 1` is false for negative odd numbers, whose remainder is -1 |
+| recommended | `tx0/kotlin:recursive-property-accessor` | error | bug | a property's getter reads the property, or its setter assigns it, instead of `field` |
 | recommended | `tx0/kotlin:return-from-for-each` | warning | bug | a `return` without a label in a `forEach` lambda returns from the enclosing function, not from the lambda |
+| recommended | `tx0/kotlin:return-in-finally` | warning | bug | a `finally` block returns or jumps, which discards an exception in flight |
 | recommended | `tx0/kotlin:run-catching-in-coroutine` | warning | bug, concurrency | `runCatching` wraps code in a coroutine and turns its cancellation into a failed result |
 | recommended | `tx0/kotlin:safe-call-then-not-null` | warning | bug | a safe call is followed by `!!`, which throws when the safe call gave `null` |
+| recommended | `tx0/kotlin:self-recursive-equals-or-tostring` | error | bug | `equals` uses `==` on `this`, or `toString` uses `this` in a string, and calls itself forever |
 | recommended | `tx0/kotlin:shared-date-format` | warning | bug, concurrency | a `SimpleDateFormat` or other `java.text` format is kept in a shared property, though it is not thread-safe |
 | recommended | `tx0/kotlin:suspend-coroutine-scope-extension` | warning | smell, concurrency | a `suspend` function extends `CoroutineScope`, mixing two ways to run concurrent work |
 | recommended | `tx0/kotlin:suspend-function-returns-flow` | warning | smell, concurrency | a `suspend` function returns a `Flow`, which is cold and needs no suspension to create |
@@ -2184,6 +2187,7 @@ ordered by tier.
 | recommended | `tx0/kotlin:throw-in-finally` | warning | bug | a `finally` block throws, which replaces an exception in flight |
 | recommended | `tx0/kotlin:throwaway-coroutine-scope` | warning | bug, concurrency | a coroutine is started in a scope created on the spot, which nothing keeps to cancel |
 | recommended | `tx0/kotlin:typed-array-not-recycled` | warning | bug, android, resource | styled attributes are obtained and the `TypedArray` is never recycled |
+| recommended | `tx0/kotlin:unary-operator-on-own-line` | warning | bug | a `-` or `+` expression on the line after an assignment is a statement of its own, and its value is dropped |
 | recommended | `tx0/kotlin:volatile-compound-update` | warning | bug, concurrency | a `@Volatile` property is updated with `++` or `+=`, which is not atomic |
 | recommended | `tx0/kotlin:wake-lock-without-timeout` | warning | bug, android | a wake lock is acquired without a timeout, so a missed release drains the battery |
 | strict | `tx0/kotlin:hardcoded-dispatcher` | warning | maintainability, concurrency | a dispatcher is named in place, which tests cannot replace |
@@ -2546,6 +2550,11 @@ ordered by tier.
 | strict | `tx0/c:unsigned-negation` | warning | bug, cwe-191 | an unsigned value is negated, which gives a large positive number |
 | strict | `tx0/c:use-after-free` | warning | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
 | strict | `tx0/c:wrong-loop-direction` | warning | bug, cwe-835 | a `for` loop steps its counter away from the bound its condition tests |
+| all | `tx0/c:division-by-zero-across-calls` | warning | bug, cwe-369 | a divisor is zero through a call: 0 passed to a parameter that divides on every path |
+| all | `tx0/c:double-free-across-calls` | warning | bug, cwe-415 | memory is freed again after a function the code calls freed it, or the other way round |
+| all | `tx0/c:index-out-of-bounds-across-calls` | warning | bug, cwe-129 | an index is out of bounds through a call: a negative number passed to a parameter that indexes on every path |
+| all | `tx0/c:leak-across-calls` | warning | bug, cwe-401 | a new allocation returned by a function the code calls is lost when the caller returns |
+| all | `tx0/c:use-after-free-across-calls` | warning | bug, cwe-416 | memory is used after a function the code calls freed it |
 
 ### Maintainability
 
@@ -2717,7 +2726,6 @@ ordered by tier.
 | default | `tx0/php:constant-random-seed` | error | security, cwe-336 | the random number generator is seeded with a constant |
 | default | `tx0/php:cors-origin-from-request` | error | security, cwe-942 | the allowed CORS origin is copied from the request |
 | default | `tx0/php:crypt-without-salt` | error | bug, security, cwe-759 | `crypt` is called without a salt |
-| default | `tx0/php:echo-request-input` | error | security, cwe-79 | request input is printed into the page without escaping |
 | default | `tx0/php:fetch-url-from-request` | error | security, cwe-918 | the server fetches a URL taken from request input |
 | default | `tx0/php:hardcoded-encryption-key` | error | security, cwe-321 | data is encrypted with a key written in the code |
 | default | `tx0/php:ldap-anonymous-bind` | error | security, cwe-287 | an LDAP bind is made without a password |
@@ -2753,6 +2761,7 @@ ordered by tier.
 | recommended | `tx0/php:csrf-protection-disabled` | warning | security, cwe-352 | protection against cross-site request forgery is turned off |
 | recommended | `tx0/php:debug-mode-enabled` | warning | security, cwe-489 | debug mode is turned on in code or as a default |
 | recommended | `tx0/php:debug-output` | warning | security, cwe-489 | debugging output such as `var_dump` or `phpinfo` is printed |
+| recommended | `tx0/php:echo-request-input` | error | security, cwe-79 | request input is printed into the page without escaping |
 | recommended | `tx0/php:eval-call` | warning | security, cwe-95 | a string built at run time is run with `eval` |
 | recommended | `tx0/php:hardcoded-credential` | warning | security, cwe-798 | a password or secret key is written into the source as a literal |
 | recommended | `tx0/php:include-from-request` | error | security, cwe-98 | a file to include is chosen by request input |
@@ -2838,7 +2847,6 @@ ordered by tier.
 | default | `tx0/php:invalid-literal-argument` | error | bug | a function is called with a literal argument it always rejects |
 | default | `tx0/php:invalid-named-arguments` | error | bug | named arguments are repeated or followed by positional ones |
 | default | `tx0/php:invalid-readonly-property` | error | bug | a readonly property has no type, a default value or is static |
-| default | `tx0/php:iso-year-with-month` | error | bug | a date format combines the ISO week year with a month or day |
 | default | `tx0/php:jump-outside-loop` | error | bug | `break` or `continue` has no loop to leave at that level |
 | default | `tx0/php:loop-condition-never-changes` | error | bug | nothing in a `while` loop changes the variables of its condition |
 | default | `tx0/php:low-precedence-assignment` | warning | bug | an assignment is combined with `and`, `or` or `xor`, which bind more loosely than `=` |
@@ -2861,8 +2869,6 @@ ordered by tier.
 | default | `tx0/php:string-arithmetic` | error | bug | a string that is not a number is an operand of `+` |
 | default | `tx0/php:this-in-static-closure` | error | bug | `$this` is used in a static closure |
 | default | `tx0/php:this-in-static-method` | error | bug | `$this` is used in a static method |
-| default | `tx0/php:twelve-hour-without-meridiem` | error | bug | a date format has a 12-hour clock hour but no am or pm |
-| default | `tx0/php:unconditional-recursion` | error | bug | a function calls itself on every path |
 | default | `tx0/php:undeclared-property-read` | error | bug | a property is read on `$this` that the class never declares or assigns |
 | default | `tx0/php:undefined-class-constant` | error | bug | a constant of the own class is used that the class does not declare |
 | default | `tx0/php:undefined-method-on-this` | error | bug | a method is called on the own class that it does not declare |
@@ -2879,6 +2885,7 @@ ordered by tier.
 | recommended | `tx0/php:dynamic-property-creation` | warning | bug | a property that the class does not declare is assigned on `$this` |
 | recommended | `tx0/php:env-outside-config` | warning | bug | `env()` is read outside the configuration files of a Laravel application |
 | recommended | `tx0/php:infinite-loop` | warning | bug | a loop with a constant true condition has no way out |
+| recommended | `tx0/php:iso-year-with-month` | error | bug | a date format combines the ISO week year with a month or day |
 | recommended | `tx0/php:loop-runs-once` | warning | bug | a loop body always leaves the loop in its first iteration |
 | recommended | `tx0/php:nested-named-function` | warning | bug | a named function is declared inside another function |
 | recommended | `tx0/php:optional-before-required` | warning | bug | a parameter with a default comes before one without, so the default is never used |
@@ -2887,6 +2894,8 @@ ordered by tier.
 | recommended | `tx0/php:switch-fallthrough` | warning | bug | a case with statements falls through into the next case |
 | recommended | `tx0/php:throw-in-destructor` | warning | bug | an exception is thrown from a destructor |
 | recommended | `tx0/php:throw-in-finally` | warning | bug | an exception is thrown in a `finally` block |
+| recommended | `tx0/php:twelve-hour-without-meridiem` | error | bug | a date format has a 12-hour clock hour but no am or pm |
+| recommended | `tx0/php:unconditional-recursion` | error | bug | a function calls itself on every path |
 | recommended | `tx0/php:unqualified-catch-in-namespace` | warning | bug | a `catch` in a namespace names a global exception class without `\` or an import |
 | strict | `tx0/php:float-equality` | warning | bug | a value is compared for equality with a floating-point literal |
 | strict | `tx0/php:loose-null-comparison` | warning | bug | a value is compared with `null` by `==` or `!=` |
@@ -3321,7 +3330,6 @@ ordered by tier.
 | default | `tx0/csharp:component-parameter-not-public` | warning | bug | a Blazor `[Parameter]` property is not public, so the component cannot receive it |
 | default | `tx0/csharp:discarded-iterator-call` | warning | bug | an iterator method is called as a statement, so none of its body runs |
 | default | `tx0/csharp:disposed-object-returned` | error | bug | a method returns the variable of a `using`, which is disposed as the method returns |
-| default | `tx0/csharp:doubled-unary` | warning | bug | a unary operator is applied twice in a row, as in `!!x` or `- -x` |
 | default | `tx0/csharp:dropped-delay` | warning | bug | `Task.Delay` is called without awaiting the task, so nothing waits |
 | default | `tx0/csharp:duplicate-condition` | warning | bug | a condition of an `if`/`else if` chain repeats an earlier one |
 | default | `tx0/csharp:equals-null` | warning | bug | `Equals(null)` is called on a value, which is either false or throws |
@@ -3332,7 +3340,6 @@ ordered by tier.
 | default | `tx0/csharp:identical-operands` | warning | bug | both operands of a binary operator are the same expression |
 | default | `tx0/csharp:ignored-immutable-result` | warning | bug | a method of a date, time span or immutable collection is called for its result, and the result is dropped |
 | default | `tx0/csharp:ignored-pure-call` | warning | bug | a static method that only computes a value, such as `Math.Max` or `Path.Combine`, is called and its result dropped |
-| default | `tx0/csharp:ignored-read-count` | warning | bug | the number of bytes or characters a `Read` call returns is ignored |
 | default | `tx0/csharp:ignored-string-result` | warning | bug | the result of a string method is ignored, although strings never change |
 | default | `tx0/csharp:impossible-mask-test` | warning | bug | a value masked with `&` or `\|` is compared with a constant that the mask can never produce |
 | default | `tx0/csharp:impossible-range` | warning | bug | two comparisons of the same value with constants are joined so that the result is always false or always true |
@@ -3349,7 +3356,6 @@ ordered by tier.
 | default | `tx0/csharp:null-task-returned` | warning | bug | a method that returns a task returns `null`, which throws when awaited |
 | default | `tx0/csharp:overwritten-before-read` | warning | bug | a local variable is assigned and then assigned again on the next statement, so the first value is never read |
 | default | `tx0/csharp:overwritten-increment` | warning | bug | a variable is assigned its own postfix increment or decrement, as in `i = i++` |
-| default | `tx0/csharp:recursive-equality-operator` | error | bug | an `==` or `!=` operator compares its own operands with `==` or `!=`, which calls itself until the stack overflows |
 | default | `tx0/csharp:recursive-method` | error | bug | a method calls itself with the same arguments on every path, which recurses forever |
 | default | `tx0/csharp:recursive-property` | error | bug | a property's accessor reads or assigns the property itself, which recurses until the stack overflows |
 | default | `tx0/csharp:reference-equals-value-type` | warning | bug | `ReferenceEquals` is given a value type, which is boxed into a new object, so the result is always false |
@@ -3370,7 +3376,6 @@ ordered by tier.
 | default | `tx0/csharp:test-data-arity` | warning | bug | a data row of a test has a different number of values than the test has parameters |
 | default | `tx0/csharp:test-method-not-public` | warning | bug | a method marked as a test is not public, so the test framework does not run it |
 | default | `tx0/csharp:test-setup-wrong-signature` | warning | bug | an MSTest setup or cleanup method has a signature the framework does not accept, so it never runs |
-| default | `tx0/csharp:theory-without-data` | warning | bug | an xUnit `[Theory]` has no data attribute, so it has no cases to run |
 | default | `tx0/csharp:thread-static-misuse` | warning | bug | a `[ThreadStatic]` field is not static, or has an initializer that runs only once |
 | default | `tx0/csharp:to-string-returns-null` | warning | bug | an override of `ToString` returns `null` |
 | default | `tx0/csharp:type-of-type` | warning | bug | `GetType()` is called on a `Type`, which gives the type of type objects |
@@ -3395,6 +3400,7 @@ ordered by tier.
 | recommended | `tx0/csharp:disposable-not-disposed` | warning | bug | a stream, reader, writer or connection created in a method is never disposed |
 | recommended | `tx0/csharp:disposable-owner-not-disposable` | warning | bug | a class creates a stream, timer, connection or similar resource in a field but does not implement `IDisposable` |
 | recommended | `tx0/csharp:dispose-without-base-call` | warning | bug | an override of `Dispose(bool)` does not call the base class's `Dispose(bool)`, so the base resources are not released |
+| recommended | `tx0/csharp:doubled-unary` | warning | bug | a unary operator is applied twice in a row, as in `!!x` or `- -x` |
 | recommended | `tx0/csharp:duplicate-test-data` | warning | bug | a test has the same data row twice, so one case runs twice and was probably meant to be another |
 | recommended | `tx0/csharp:eager-boolean-operator` | warning | bug | two comparisons are joined with `&` or `\|`, which evaluate both sides where `&&` and `\|\|` would stop early |
 | recommended | `tx0/csharp:empty-guid-created` | warning | bug | `new Guid()` creates the all-zero GUID, where `Guid.NewGuid()` was likely meant |
@@ -3403,6 +3409,7 @@ ordered by tier.
 | recommended | `tx0/csharp:equals-without-get-hash-code` | warning | bug | a type overrides `Equals` but not `GetHashCode`, so equal objects may hash differently |
 | recommended | `tx0/csharp:event-raised-without-subscribers-check` | warning | bug | an event is raised by calling it directly, which throws when nobody has subscribed |
 | recommended | `tx0/csharp:ignored-linq-result` | warning | bug | the result of a LINQ query method is ignored, so the query never runs |
+| recommended | `tx0/csharp:ignored-read-count` | warning | bug | the number of bytes or characters a `Read` call returns is ignored |
 | recommended | `tx0/csharp:index-of-above-zero` | warning | bug | the result of `IndexOf` is tested with `> 0`, which misses a match at the first position |
 | recommended | `tx0/csharp:int-product-widened` | warning | bug | two `int` values are multiplied and the product is stored as `long`, after it may have overflowed |
 | recommended | `tx0/csharp:integer-division` | warning | bug | an integer division is stored in a floating-point variable and loses its fraction |
@@ -3416,10 +3423,12 @@ ordered by tier.
 | recommended | `tx0/csharp:parallel-loop-shared-collection` | warning | bug | the body of `Parallel.For` or `Parallel.ForEach` adds to a `List`, `Dictionary` or `HashSet` declared outside it, which is not thread-safe |
 | recommended | `tx0/csharp:parameter-overwritten-unread` | warning | bug | a parameter is assigned in the first statement of its method, before its value is ever read |
 | recommended | `tx0/csharp:random-created-in-loop` | warning | bug | a `Random` is created inside a loop, so instances made in quick succession may give the same numbers |
+| recommended | `tx0/csharp:recursive-equality-operator` | error | bug | an `==` or `!=` operator compares its own operands with `==` or `!=`, which calls itself until the stack overflows |
 | recommended | `tx0/csharp:second-service-provider` | warning | bug | `BuildServiceProvider` is called while services are still being registered, which creates a second container |
 | recommended | `tx0/csharp:singleton-db-context` | warning | bug | an Entity Framework `DbContext` is registered as a singleton, though it is not thread-safe |
 | recommended | `tx0/csharp:task-returned-from-using` | warning | bug | a method that is not `async` returns a task from inside a `using`, which disposes the resource before the task ends |
 | recommended | `tx0/csharp:task-without-scheduler` | warning | bug | `ContinueWith` or `TaskFactory.StartNew` runs on whatever scheduler is current, as no scheduler is passed |
+| recommended | `tx0/csharp:theory-without-data` | warning | bug | an xUnit `[Theory]` has no data attribute, so it has no cases to run |
 | recommended | `tx0/csharp:thread-abort` | warning | bug | a thread is aborted, suspended or resumed, which can corrupt state or deadlock |
 | recommended | `tx0/csharp:throw-in-finally` | warning | bug | a `finally` block throws, which replaces any exception already on its way |
 | recommended | `tx0/csharp:throw-in-identity-member` | warning | bug | `Equals`, `GetHashCode`, `ToString`, `Dispose`, an equality operator, an implicit conversion or a static constructor throws |
@@ -3634,11 +3643,9 @@ ordered by tier.
 | default | `tx0/cpp:char-compared-with-eof` | warning | bug, cwe-197 | a `char` variable is compared with `EOF`, which a `char` cannot tell apart from a real character |
 | default | `tx0/cpp:check-after-dereference` | warning | bug, cwe-476 | a pointer is tested for NULL after it was already dereferenced |
 | default | `tx0/cpp:comparison-result-as-one` | warning | bug | the result of `strcmp` or `memcmp` is compared with 1 or -1, though only its sign is defined |
-| default | `tx0/cpp:constant-assignment-condition` | warning | bug | a condition assigns a constant where a comparison was meant |
 | default | `tx0/cpp:constant-index-out-of-bounds` | warning | bug, cwe-787 | an array is indexed with a constant outside its bounds |
 | default | `tx0/cpp:constant-overflow` | warning | bug, cwe-190 | arithmetic on `int` constants overflows the range of `int` |
 | default | `tx0/cpp:constant-size-exceeds-array` | warning | bug, cwe-787 | a constant size given with an array is larger than the array |
-| default | `tx0/cpp:container-changed-in-range-for` | error | bug | a range `for` adds or removes elements of the container it iterates, which invalidates its iterators |
 | default | `tx0/cpp:continue-in-do-while-false` | error | bug | `continue` inside `do { ... } while (false)` jumps to the condition, which ends the loop, so it acts as `break` |
 | default | `tx0/cpp:copy-onto-itself` | warning | bug | a buffer is copied onto itself with a function that requires them apart |
 | default | `tx0/cpp:delete-form-mismatch` | error | bug, cwe-762 | memory from `new[]` is freed with `delete`, or memory from `new` with `delete[]` |
@@ -3653,7 +3660,6 @@ ordered by tier.
 | default | `tx0/cpp:empty-if-body` | warning | bug | a semicolon right after the condition of an `if` is its whole body |
 | default | `tx0/cpp:empty-loop-body` | warning | bug | a semicolon right after the head of a loop is its whole body, and the block after it runs once |
 | default | `tx0/cpp:empty-result-discarded` | error | bug | the result of `empty()` is dropped, though the call only tests the container and changes nothing |
-| default | `tx0/cpp:erase-invalidates-loop-iterator` | error | bug | a loop erases the element its iterator points to and then increments that iterator, which is no longer valid |
 | default | `tx0/cpp:erase-one-after-remove` | error | bug | `erase` is given only the result of `std::remove`, so it erases one element instead of the removed ones |
 | default | `tx0/cpp:exception-not-thrown` | error | bug | an exception object is constructed as a statement of its own and dropped, where `throw` was probably meant |
 | default | `tx0/cpp:expression-without-effect` | warning | bug | an expression statement computes a value and throws it away |
@@ -3661,7 +3667,6 @@ ordered by tier.
 | default | `tx0/cpp:free-non-heap` | warning | bug | `free` is given memory that was not allocated on the heap |
 | default | `tx0/cpp:free-pointer-offset` | warning | bug, cwe-761 | `free` is given a pointer computed by adding to or subtracting from another pointer |
 | default | `tx0/cpp:identical-operands` | warning | bug | both operands of an operator are the same |
-| default | `tx0/cpp:impossible-condition` | warning | bug, cwe-570 | two comparisons of the same value with constants make a condition that is always false or always true |
 | default | `tx0/cpp:iterators-of-different-containers` | error | bug | an algorithm gets the begin of one container and the end of another as its range |
 | default | `tx0/cpp:loop-condition-never-changes` | error | bug | the condition of a `while` loop compares local variables that the loop never changes, so it runs forever or not at all |
 | default | `tx0/cpp:loop-past-array-end` | warning | bug, cwe-193 | a loop over an array runs one step past its end because its condition uses `<=` |
@@ -3677,7 +3682,6 @@ ordered by tier.
 | default | `tx0/cpp:pointer-into-temporary-string` | error | bug, cwe-416 | a pointer from `c_str()` or `data()` of a temporary string is kept, and the string is destroyed at the end of the statement |
 | default | `tx0/cpp:pointer-to-local-string-returned` | error | bug, cwe-562 | a function returns `c_str()`, `data()` or a view of a local string or vector, which is destroyed on return |
 | default | `tx0/cpp:posix-error-compared-negative` | error | bug | the result of a `pthread_` or `posix_` function is tested for a negative value, which these functions never return |
-| default | `tx0/cpp:reference-to-local-returned` | error | bug, cwe-562 | a function that returns a reference returns a local variable or by-value parameter, which is destroyed when the function returns |
 | default | `tx0/cpp:release-mismatch` | warning | bug, cwe-762 | a resource is released with the function for another kind of resource |
 | default | `tx0/cpp:remainder-by-one` | warning | bug | the remainder of a division by one is taken, which is always zero |
 | default | `tx0/cpp:remove-without-erase` | error | bug | `std::remove`, `std::remove_if` or `std::unique` is called for its effect, which leaves the container's size unchanged |
@@ -3721,15 +3725,19 @@ ordered by tier.
 | recommended | `tx0/cpp:assignment-in-condition` | warning | bug | a condition is an assignment without parentheses that mark it as meant |
 | recommended | `tx0/cpp:catch-by-value` | warning | bug | an exception of a class type is caught by value, which copies it and cuts off the parts of derived classes |
 | recommended | `tx0/cpp:condition-wait-without-predicate` | warning | bug, concurrency | a condition variable is waited on without a predicate or loop, so spurious and missed wake-ups go unnoticed |
+| recommended | `tx0/cpp:constant-assignment-condition` | warning | bug | a condition assigns a constant where a comparison was meant |
+| recommended | `tx0/cpp:container-changed-in-range-for` | error | bug | a range `for` adds or removes elements of the container it iterates, which invalidates its iterators |
 | recommended | `tx0/cpp:copy-constructor-skips-base` | warning | bug | a copy constructor of a derived class does not copy its base class, which is default-constructed instead |
 | recommended | `tx0/cpp:declaration-in-namespace-std` | error | bug | a file declares something new in namespace `std`, which the standard makes undefined behaviour |
 | recommended | `tx0/cpp:detached-thread-captures-by-reference` | warning | bug, concurrency, cwe-416 | a thread that is detached runs a lambda capturing by reference, which may outlive the variables it refers to |
+| recommended | `tx0/cpp:erase-invalidates-loop-iterator` | error | bug | a loop erases the element its iterator points to and then increments that iterator, which is no longer valid |
 | recommended | `tx0/cpp:errno-not-cleared` | warning | bug | `errno` is tested after a conversion function without being set to zero before the call |
 | recommended | `tx0/cpp:fallthrough` | warning | bug | a case of a switch falls through into the next one without saying so |
 | recommended | `tx0/cpp:feof-loop` | warning | bug | a loop tests `feof` before reading, so it runs once more after the last read fails |
 | recommended | `tx0/cpp:floating-loop-counter` | warning | bug | a loop counts with a floating variable, so rounding changes how often it runs |
 | recommended | `tx0/cpp:function-name-in-lambda` | warning | bug | `__func__` or `__FUNCTION__` is used inside a lambda, where it names the lambda's call operator and not the enclosing function |
 | recommended | `tx0/cpp:identical-branches` | warning | bug | both branches of an if-else or a conditional expression are the same |
+| recommended | `tx0/cpp:impossible-condition` | warning | bug, cwe-570 | two comparisons of the same value with constants make a condition that is always false or always true |
 | recommended | `tx0/cpp:integer-division-to-floating` | warning | bug, cwe-682 | an integer division is stored in a floating variable, after its fraction is already lost |
 | recommended | `tx0/cpp:lambda-returned-with-reference-captures` | warning | bug, cwe-562 | a function returns a lambda that captures its locals or parameters by reference, which dangle once it returns |
 | recommended | `tx0/cpp:leak-on-early-return` | warning | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
@@ -3743,6 +3751,7 @@ ordered by tier.
 | recommended | `tx0/cpp:polymorphic-parameter-by-value` | warning | bug | a parameter of a class type with virtual functions is taken by value, which slices objects of derived classes |
 | recommended | `tx0/cpp:putenv-local-buffer` | warning | bug, cwe-562 | `putenv` is given a local array, which the environment keeps using after the function returns |
 | recommended | `tx0/cpp:realloc-same-pointer` | warning | bug, cwe-401 | the result of `realloc` is assigned to the pointer it was given, which is lost if it fails |
+| recommended | `tx0/cpp:reference-to-local-returned` | error | bug, cwe-562 | a function that returns a reference returns a local variable or by-value parameter, which is destroyed when the function returns |
 | recommended | `tx0/cpp:shared-ptr-from-this` | warning | bug | a `std::shared_ptr` is created from `this`, which starts a second, independent owner count for the object |
 | recommended | `tx0/cpp:signed-one-bit-field` | warning | bug | a bit-field of one bit has a signed type, so it holds 0 and -1 rather than 0 and 1 |
 | recommended | `tx0/cpp:sizeof-container` | warning | bug | `sizeof` is applied to a standard container or string, which gives the size of the object and not of its elements |
@@ -4500,7 +4509,6 @@ ordered by tier.
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
 | default | `tx0/sql:aggregate-in-where` | error | bug | an aggregate function is used in `WHERE` or a join condition |
-| default | `tx0/sql:aggregate-without-group-by` | error | bug | a select list mixes aggregates with plain columns and the query has no `GROUP BY` |
 | default | `tx0/sql:application-error-range` | error | bug | `RAISE_APPLICATION_ERROR` is given an error number outside -20999 to -20000 |
 | default | `tx0/sql:arithmetic-with-null` | error | bug | an arithmetic or concatenation operand is the literal NULL, so the result is always NULL |
 | default | `tx0/sql:between-reversed-bounds` | error | bug | the lower bound of `BETWEEN` is greater than the upper bound, so the test is never true |
@@ -4519,11 +4527,8 @@ ordered by tier.
 | default | `tx0/sql:duplicate-set-column` | error | bug | a `SET` clause assigns the same column twice |
 | default | `tx0/sql:duplicate-table-alias` | error | bug | two tables of one `FROM` clause have the same alias or name |
 | default | `tx0/sql:duplicate-when-branch` | error | bug | a `CASE` tests the same condition twice, so the later branch is never taken |
-| default | `tx0/sql:empty-string-comparison` | error | bug | a value is compared with `''`, which Oracle treats as NULL, so the comparison is never true |
-| default | `tx0/sql:end-name-mismatch` | error | bug | the name after `END` differs from the name of the subprogram or package it ends |
 | default | `tx0/sql:executesql-non-unicode` | error | bug | `sp_executesql` is given its statement as a string literal without the `N` prefix |
 | default | `tx0/sql:format-argument-count` | error | bug | a `format` call or `RAISE` message has a different number of placeholders than arguments |
-| default | `tx0/sql:function-without-return` | error | bug | a function body has no `RETURN` statement |
 | default | `tx0/sql:identical-function-arguments` | error | bug | `NULLIF`, `COALESCE`, `NVL` or `ISNULL` is given the same expression twice |
 | default | `tx0/sql:identical-if-branches` | error | bug | the branches of an `IF` and its `ELSE` are the same code |
 | default | `tx0/sql:identical-operands` | error | bug | both operands of a comparison, logical or arithmetic operator are the same expression |
@@ -4535,16 +4540,11 @@ ordered by tier.
 | default | `tx0/sql:legacy-outer-join` | error | bug | an outer join is written with `*=` or `=*`, which SQL Server no longer accepts |
 | default | `tx0/sql:legacy-raiserror` | error | bug | `RAISERROR` is written in the old form without parentheses, which SQL Server removed |
 | default | `tx0/sql:loop-index-assigned` | error | bug | the index of a numeric `FOR` loop is assigned inside the loop |
-| default | `tx0/sql:loop-without-exit` | error | bug | a loop has no way out: no exit, return, jump or raised error, and its condition is always true |
-| default | `tx0/sql:merge-without-terminator` | error | bug | a T-SQL `MERGE` statement does not end with `;` |
 | default | `tx0/sql:nested-aggregate` | error | bug | an aggregate function is applied to another aggregate of the same query |
 | default | `tx0/sql:not-in-null-literal` | error | bug | a `NOT IN` list holds NULL, so the test is never true |
-| default | `tx0/sql:not-null-variable-without-value` | error | bug | a PL/SQL `NOT NULL` variable or constant is declared without an initial value |
 | default | `tx0/sql:null-comparison` | error | bug | a value is compared with NULL using `=` or `<>`, which is never true |
 | default | `tx0/sql:others-handler-not-last` | error | bug | a `WHEN OTHERS` handler is followed by other handlers |
-| default | `tx0/sql:reraise-outside-handler` | error | bug | a bare `RAISE` or `THROW`, which raises the current error again, is outside an error handler |
 | default | `tx0/sql:return-value-in-procedure` | error | bug | a PL/SQL or MySQL procedure returns a value |
-| default | `tx0/sql:reverse-loop-bounds` | error | bug | a numeric `FOR` loop has its lower bound above its upper bound, so it never runs |
 | default | `tx0/sql:row-reference-in-statement-trigger` | error | bug | an Oracle statement-level trigger refers to `:NEW` or `:OLD` |
 | default | `tx0/sql:rownum-before-order` | error | bug | `ROWNUM` limits rows in the same query that sorts them, so the limit applies before the sort |
 | default | `tx0/sql:rownum-never-matches` | error | bug | a test such as `ROWNUM > 1` or `ROWNUM = 2` can never be true |
@@ -4552,12 +4552,12 @@ ordered by tier.
 | default | `tx0/sql:set-operation-column-count` | error | bug | the queries of `UNION`, `INTERSECT` or `EXCEPT` return different numbers of columns |
 | default | `tx0/sql:string-addition` | error | bug | two strings are joined with `+` in a dialect where `+` adds numbers |
 | default | `tx0/sql:subquery-column-count` | error | bug | a single value is compared with a subquery that returns several columns |
-| default | `tx0/sql:undeclared-variable` | error | bug | a T-SQL variable is used in a batch or routine that does not declare it |
 | default | `tx0/sql:unreachable-code` | error | bug | a statement follows a `RETURN`, `RAISE`, `GOTO` or `EXIT` and never runs |
 | default | `tx0/sql:unterminated-before-with` | error | bug | a T-SQL statement starting with `WITH` or `THROW` follows a statement not ended by `;` |
 | default | `tx0/sql:values-row-length` | error | bug | the rows of a `VALUES` list have different numbers of values |
 | default | `tx0/sql:when-others-then-null` | error | bug | a `WHEN OTHERS` handler does nothing, so every error is silently discarded |
 | default | `tx0/sql:window-function-in-where` | error | bug | a window function is used in `WHERE`, where it cannot be computed |
+| recommended | `tx0/sql:aggregate-without-group-by` | error | bug | a select list mixes aggregates with plain columns and the query has no `GROUP BY` |
 | recommended | `tx0/sql:ambiguous-column` | error | bug | an unqualified column exists in more than one table of the query |
 | recommended | `tx0/sql:ambiguous-date-literal` | warning | bug | a date literal in day-month or month-day order is read differently by session settings |
 | recommended | `tx0/sql:ansi-nulls-off` | warning | bug | `ANSI_NULLS` or `QUOTED_IDENTIFIER` is turned off, which is deprecated and changes comparisons |
@@ -4568,7 +4568,10 @@ ordered by tier.
 | recommended | `tx0/sql:cursor-not-closed` | warning | bug | a cursor is opened in a routine that never closes it |
 | recommended | `tx0/sql:duplicate-select-alias` | warning | bug | two columns of a select list have the same alias |
 | recommended | `tx0/sql:empty-catch-block` | warning | bug | a `CATCH` block is empty, so errors are silently discarded |
+| recommended | `tx0/sql:empty-string-comparison` | error | bug | a value is compared with `''`, which Oracle treats as NULL, so the comparison is never true |
+| recommended | `tx0/sql:end-name-mismatch` | error | bug | the name after `END` differs from the name of the subprogram or package it ends |
 | recommended | `tx0/sql:exception-swallowed` | warning | bug | a `WHEN OTHERS` handler neither raises the error again nor records it |
+| recommended | `tx0/sql:function-without-return` | error | bug | a function body has no `RETURN` statement |
 | recommended | `tx0/sql:group-by-nonaggregated` | warning | bug | a selected column is neither grouped nor aggregated in a grouped query |
 | recommended | `tx0/sql:identical-case-results` | warning | bug | every branch of a `CASE` expression gives the same result |
 | recommended | `tx0/sql:identity-global` | warning | bug | `@@IDENTITY` is read, which may return an identity made by a trigger |
@@ -4579,12 +4582,17 @@ ordered by tier.
 | recommended | `tx0/sql:left-join-filtered-in-where` | warning | bug | a `WHERE` condition on the table of a `LEFT JOIN` removes the rows the join adds |
 | recommended | `tx0/sql:like-matches-everything` | warning | bug | a `LIKE` pattern of only `%` matches every value that is not NULL |
 | recommended | `tx0/sql:limit-without-order-in-change` | warning | bug | an `UPDATE` or `DELETE` limits its rows without `ORDER BY`, so which rows change is arbitrary |
+| recommended | `tx0/sql:loop-without-exit` | error | bug | a loop has no way out: no exit, return, jump or raised error, and its condition is always true |
+| recommended | `tx0/sql:merge-without-terminator` | error | bug | a T-SQL `MERGE` statement does not end with `;` |
 | recommended | `tx0/sql:mysql-utf8-charset` | warning | bug | a MySQL character set or collation is `utf8`, which holds only three bytes per character |
 | recommended | `tx0/sql:nolock-hint` | warning | bug | a query reads uncommitted data through `NOLOCK` or `READ UNCOMMITTED` |
 | recommended | `tx0/sql:not-in-nullable-subquery` | warning | bug | `NOT IN` tests a subquery whose column may be NULL, which makes the test never true |
 | recommended | `tx0/sql:not-null-column-without-default` | warning | bug | a `NOT NULL` column without a default is added to an existing table |
+| recommended | `tx0/sql:not-null-variable-without-value` | error | bug | a PL/SQL `NOT NULL` variable or constant is declared without an initial value |
 | recommended | `tx0/sql:null-test-on-not-null-column` | warning | bug | `IS NULL` tests a column that the file declares `NOT NULL`, so the test is never true |
 | recommended | `tx0/sql:order-by-in-subquery` | warning | bug | a subquery, view or common table expression is ordered without a row limit, so the order is lost |
+| recommended | `tx0/sql:reraise-outside-handler` | error | bug | a bare `RAISE` or `THROW`, which raises the current error again, is outside an error handler |
+| recommended | `tx0/sql:reverse-loop-bounds` | error | bug | a numeric `FOR` loop has its lower bound above its upper bound, so it never runs |
 | recommended | `tx0/sql:select-without-from-oracle` | warning | bug | an Oracle query has no `FROM` clause, which versions before 23 reject |
 | recommended | `tx0/sql:self-assignment` | warning | bug | a column or variable is assigned its own value |
 | recommended | `tx0/sql:string-type-without-length` | warning | bug | a T-SQL string or binary type has no length, so values are cut to 1 or 30 characters |
@@ -4593,6 +4601,7 @@ ordered by tier.
 | recommended | `tx0/sql:transaction-not-committed` | warning | bug | a routine begins a transaction and never commits or rolls it back |
 | recommended | `tx0/sql:trigger-returns-results` | warning | bug | a T-SQL trigger returns rows to the client of the statement that fired it |
 | recommended | `tx0/sql:trigger-single-row` | warning | bug | a T-SQL trigger reads `inserted` or `deleted` into a variable, as if one row changed |
+| recommended | `tx0/sql:undeclared-variable` | error | bug | a T-SQL variable is used in a batch or routine that does not declare it |
 | recommended | `tx0/sql:unguarded-rollback` | warning | bug | a `CATCH` block rolls back without checking that a transaction is open |
 | recommended | `tx0/sql:unknown-table-reference` | error | bug | a column is qualified with a name that is not a table or alias of the query |
 | recommended | `tx0/sql:view-select-star` | warning | bug | a view selects `*`, whose columns are fixed when the view is created |
@@ -4872,19 +4881,16 @@ ordered by tier.
 | default | `tx0/css:fractional-z-index` | warning | bug | a z-index is not an integer |
 | default | `tx0/css:grid-areas-not-rectangular` | warning | bug | grid template areas are not a rectangle of rectangular areas |
 | default | `tx0/css:important-in-keyframes` | warning | bug | a declaration in a keyframe is marked important and ignored |
-| default | `tx0/css:invalid-hex-color` | warning | bug | a hex color has the wrong number of digits or a letter that is not a digit |
 | default | `tx0/css:invalid-keyframe-selector` | warning | bug | a keyframe selector is not from, to or a percentage |
 | default | `tx0/css:late-charset` | warning | bug | an @charset is not at the start of the file and is ignored |
 | default | `tx0/css:late-import` | warning | bug | an @import comes after other rules and is ignored |
 | default | `tx0/css:legacy-gradient-direction` | warning | bug | a linear gradient gives its direction without to |
 | default | `tx0/css:malformed-charset` | warning | bug | an @charset is not written in the one form browsers read |
-| default | `tx0/css:media-query-missing-space` | warning | bug | a media query writes a keyword directly before a parenthesis |
 | default | `tx0/css:missing-semicolon` | warning | bug | a declaration runs into the next because a semicolon is missing |
 | default | `tx0/css:negative-value-not-allowed` | warning | bug | a property that takes no negative values is set to one |
 | default | `tx0/css:parent-selector-at-root` | warning | bug | a top-level SCSS rule refers to a parent selector |
 | default | `tx0/css:unitless-length` | warning | bug | a length is given as a number without a unit |
 | default | `tx0/css:unitless-time` | warning | bug | a duration or delay has no unit |
-| default | `tx0/css:unknown-annotation` | warning | bug | a declaration has a ! annotation that does not exist |
 | default | `tx0/css:unknown-unit` | warning | bug | a value uses a unit that does not exist |
 | default | `tx0/css:unspaced-calc-operator` | warning | bug | an operator in a math function has no spaces around it |
 | default | `tx0/css:var-without-dashes` | warning | bug | var() names a property that is not a custom property |
@@ -4894,11 +4900,14 @@ ordered by tier.
 | recommended | `tx0/css:duplicate-keyframes` | warning | bug | two keyframe animations have the same name |
 | recommended | `tx0/css:float-with-absolute-position` | warning | bug | a float has no effect on an absolutely positioned element |
 | recommended | `tx0/css:ignored-by-display` | warning | bug | a property has no effect with the display value of the same rule |
+| recommended | `tx0/css:invalid-hex-color` | warning | bug | a hex color has the wrong number of digits or a letter that is not a digit |
 | recommended | `tx0/css:invalid-keyword-value` | warning | bug | a property is set to a keyword it does not accept |
+| recommended | `tx0/css:media-query-missing-space` | warning | bug | a media query writes a keyword directly before a parenthesis |
 | recommended | `tx0/css:prefixed-without-standard` | warning | bug | a vendor-prefixed property has no standard property beside it |
 | recommended | `tx0/css:property-set-twice` | warning | bug | a block sets a property twice, apart, to different values |
 | recommended | `tx0/css:shorthand-overrides-longhand` | warning | bug | a shorthand property resets a longhand set before it |
 | recommended | `tx0/css:standard-before-prefixed` | warning | bug | a standard property comes before its vendor-prefixed form |
+| recommended | `tx0/css:unknown-annotation` | warning | bug | a declaration has a ! annotation that does not exist |
 | recommended | `tx0/css:unknown-at-rule` | warning | bug | a stylesheet uses an at-rule that does not exist |
 | recommended | `tx0/css:unknown-color-name` | warning | bug | a color property is set to a name that is not a color |
 | recommended | `tx0/css:unknown-function` | warning | bug | a value calls a function that does not exist |

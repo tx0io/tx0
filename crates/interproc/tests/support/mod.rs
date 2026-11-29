@@ -223,6 +223,7 @@ fn mix(x: u64) -> u64 {
 impl Domain for LatDomain {
     type Out = Lat;
 
+    type Input = Body;
     fn analyze(&self, body: &Body, callees: &dyn CalleeSummaries<Lat>) -> Lat {
         let s = seed(body).cast_unsigned();
         let mut out = Lat { null: (s & 3) as u8, depth: 0, mixed: mix(s) };

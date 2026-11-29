@@ -9,7 +9,7 @@ rule! {
     /// belongs with the week number `W`.
     IsoYearWithMonth,
     "iso-year-with-month",
-    Default,
+    Recommended,
     Error,
     ["bug"],
     "a date format combines the ISO week year with a month or day",

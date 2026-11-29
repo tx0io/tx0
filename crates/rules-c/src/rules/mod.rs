@@ -12,6 +12,7 @@ use crate::scope::{Decl, Scopes, Target};
 use crate::syntax::{has_directive, in_macro_use, recovered};
 
 mod abs_argument_type;
+mod across_calls;
 mod address_as_condition;
 mod alloca_call;
 mod allocation_of_zero_bytes;
@@ -368,7 +369,7 @@ mod zero_length_array;
 #[must_use]
 #[allow(clippy::too_many_lines, reason = "a list of the rules, which reads best in one piece")]
 pub fn all() -> Vec<Box<dyn Rule>> {
-    vec![
+    let mut rules: Vec<Box<dyn Rule>> = vec![
         Box::new(self_assignment::SelfAssignment::new()),
         Box::new(identical_operands::IdenticalOperands::new()),
         Box::new(duplicate_condition::DuplicateCondition::new()),
@@ -720,7 +721,9 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(literal_given_to_writing_function::LiteralGivenToWritingFunction::new()),
         Box::new(endless_loop_without_exit::EndlessLoopWithoutExit::new()),
         Box::new(literal_copy_overflows_array::LiteralCopyOverflowsArray::new()),
-    ]
+    ];
+    rules.extend(across_calls::rules());
+    rules
 }
 
 /// Metadata of a rule in the `tx0/c` package, at version 1 and without parameters.

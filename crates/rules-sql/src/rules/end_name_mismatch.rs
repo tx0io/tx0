@@ -18,7 +18,7 @@ impl EndNameMismatch {
     pub(crate) fn new() -> Self {
         Self(info(
             "end-name-mismatch",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "the name after `END` differs from the name of the subprogram or package it ends",

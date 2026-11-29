@@ -30,6 +30,7 @@ tx0-csharp-rules = { path = "crates/rules-csharp", version = "=0.1.0-alpha.3" }
 tx0-cpp = { path = "crates/lang-cpp", version = "=0.1.0-alpha.3" }
 tx0-cpp-rules = { path = "crates/rules-cpp", version = "=0.1.0-alpha.3" }
 tx0-dataflow = { path = "crates/dataflow", version = "=0.1.0-alpha.3" }
+tx0-deep = { path = "crates/deep", version = "=0.1.0-alpha.3" }
 tx0-diagnostics = { path = "crates/diagnostics", version = "=0.1.0-alpha.3" }
 tx0-dockerfile = { path = "crates/lang-dockerfile", version = "=0.1.0-alpha.3" }
 tx0-dockerfile-rules = { path = "crates/rules-dockerfile", version = "=0.1.0-alpha.3" }
@@ -83,7 +84,7 @@ tx0-interproc = { path = "crates/interproc", version = "=0.1.0-alpha.3" }
 tx0-models = { path = "crates/models", version = "=0.1.0-alpha.3" }
 tx0-summary = { path = "crates/summary", version = "=0.1.0-alpha.3" }
 tx0-nullflow = { path = "crates/nullflow", version = "=0.1.0-alpha.3" }
-tx0-sym = { path = "crates/sym" }
+tx0-sym = { path = "crates/sym", version = "=0.1.0-alpha.3" }
 tx0-typestate = { path = "crates/typestate", version = "=0.1.0-alpha.3" }
 tx0-yaml = { path = "crates/lang-yaml", version = "=0.1.0-alpha.3" }
 tx0-yaml-rules = { path = "crates/rules-yaml", version = "=0.1.0-alpha.3" }

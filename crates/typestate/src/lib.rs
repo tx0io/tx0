@@ -617,6 +617,7 @@ impl Callees for EngineCallees<'_> {
 }
 
 impl Domain for TypestateDomain<'_> {
+    type Input = Body;
     type Out = Summary;
 
     fn analyze(&self, body: &Body, callees: &dyn CalleeSummaries<Self::Out>) -> Self::Out {

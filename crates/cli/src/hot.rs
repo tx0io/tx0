@@ -389,6 +389,7 @@ mod tests {
     struct Nothing;
 
     impl tx0_interproc::Domain for Nothing {
+        type Input = tx0_ir::Body;
         type Out = tx0_summary::Summary;
         fn analyze(&self, _: &tx0_ir::Body, _: &dyn tx0_interproc::CalleeSummaries<Self::Out>) -> Self::Out {
             tx0_summary::Summary::default()

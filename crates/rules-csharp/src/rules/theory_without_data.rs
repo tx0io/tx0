@@ -16,7 +16,7 @@ impl TheoryWithoutData {
     pub(crate) fn new() -> Self {
         Self(info(
             "theory-without-data",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "an xUnit `[Theory]` has no data attribute, so it has no cases to run",

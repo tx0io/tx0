@@ -6,6 +6,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
+mod across_calls;
 mod address_compared_with_nil;
 mod address_dereferenced;
 mod always_true_inequality;
@@ -615,6 +616,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(swapped_prefix_arguments::SwappedPrefixArguments::new()),
     ];
     rules.extend(taint_flows::rules());
+    rules.extend(across_calls::rules());
     rules
 }
 
