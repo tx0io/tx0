@@ -252,21 +252,18 @@ fn solve_with<A: Analysis>(
             Direction::Backward => {
                 let mut state = end[index].clone();
                 analysis.transfer_block(body, block, &mut state);
-                for &pred in preds.of(block) {
+                for &(pred, i) in preds.edges_into(block) {
                     let target = pred.index();
-                    for (i, (edge, _)) in body.block(pred).term.edges().enumerate() {
-                        if edge.block != block {
-                            continue;
-                        }
-                        let Some(carried) = analysis.transfer_edge(body, pred, i, &state) else { continue };
-                        let changed = if visits[target] >= limits.widen_after {
-                            end[target].widen(&carried)
-                        } else {
-                            end[target].join(&carried)
-                        };
-                        if changed {
-                            worklist.insert(priority[target]);
-                        }
+                    let Some(carried) = analysis.transfer_edge(body, pred, i as usize, &state) else {
+                        continue;
+                    };
+                    let changed = if visits[target] >= limits.widen_after {
+                        end[target].widen(&carried)
+                    } else {
+                        end[target].join(&carried)
+                    };
+                    if changed {
+                        worklist.insert(priority[target]);
                     }
                 }
                 start[index] = state;
