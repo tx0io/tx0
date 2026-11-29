@@ -35,7 +35,7 @@ impl Rule for S3CallWithoutBucketOwner {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("Bucket=") || !imports_from(cx, "boto3") {
+        if !cx.text_has("Bucket=") || !imports_from(cx, "boto3") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

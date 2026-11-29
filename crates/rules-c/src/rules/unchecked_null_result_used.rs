@@ -14,7 +14,8 @@ use crate::syntax::Call;
 /// The result must be dereferenced right where it is returned, with `*`, `->` or `[]`, or
 /// given as a string to `strlen`, `strcmp`, `strcpy`, `strcat`, `strdup` or `atoi`; a
 /// statement that makes the same call twice, once to test it, or that is guarded by an
-/// `if` that makes it, is left alone.
+/// `if` that makes it, is left alone, and so is `strchr(s, '\0')`, which finds the
+/// terminator of every string.
 pub(crate) struct UncheckedNullResultUsed(RuleInfo);
 
 impl UncheckedNullResultUsed {
@@ -79,7 +80,7 @@ impl Rule for UncheckedNullResultUsed {
                     .ancestors()
                     .filter(|a| a.kind() == tx0_c::kind::IF_STMT)
                     .any(|i| i.first_child().is_some_and(same_call));
-            if !used || checked {
+            if !used || checked || finds_terminator(&call) {
                 continue;
             }
             let name = String::from_utf8_lossy(call.name()).into_owned();
@@ -90,6 +91,13 @@ impl Rule for UncheckedNullResultUsed {
             .emit();
         }
     }
+}
+
+/// Whether a call searches a string for its terminator, `strchr(s, 0)` or
+/// `strrchr(s, '\0')`, which never fails.
+fn finds_terminator(call: &Call<'_>) -> bool {
+    (call.name() == b"strchr" || call.name() == b"strrchr")
+        && call.arguments().and_then(|a| a.get(1).copied()).and_then(crate::facts::constant) == Some(0)
 }
 
 /// Library functions that return a null pointer when they find or make nothing.

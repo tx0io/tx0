@@ -37,7 +37,7 @@ impl Rule for FluentMethodNamesClass {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("return this") {
+        if !cx.text_has("return this") {
             return;
         }
         for method in cx.nodes_of(METHOD) {

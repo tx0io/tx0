@@ -1,19 +1,42 @@
 //! What the tests of every Go rule share.
 
+use tx0_config::ParamValue;
 use tx0_go_rules::{pack_with, rules};
 use tx0_rule::Rule;
-use tx0_rule::testing::{Variant, check_example, check_variants};
+use tx0_rule::testing::{Setup, Variant, check_example_as, check_variants_as};
 
 fn rule(name: &str) -> Box<dyn Rule> {
     rules().into_iter().find(|r| r.info().id == format!("tx0/go:{name}")).expect("rule exists")
 }
 
+/// Checks a rule on an annotated example in a file `a.go`, and its variants.
 #[allow(dead_code)]
 pub(crate) fn example(name: &str, text: &str) {
+    example_as(name, &Setup { path: "a.go", ..Setup::default() }, &[], text);
+}
+
+/// [`example`] for a file at `path`, for rules that look at the name of the file.
+#[allow(dead_code)]
+pub(crate) fn example_at(name: &str, path: &str, text: &str) {
+    example_as(name, &Setup { path, ..Setup::default() }, &[], text);
+}
+
+/// [`example`] with the limit `max` of a metric rule set low, so that a small example
+/// goes over it.
+#[allow(dead_code)]
+pub(crate) fn example_max(name: &str, max: i64, text: &str) {
+    let params = [("max", ParamValue::Integer(max))];
+    example_as(name, &Setup { path: "a.go", params: &params, ..Setup::default() }, &[], text);
+}
+
+/// [`example`] as `setup` says, without the variants named in `skipped`.
+#[allow(dead_code)]
+pub(crate) fn example_as(name: &str, setup: &Setup<'_>, skipped: &[&str], text: &str) {
     let rule = rule(name);
     let pack = pack_with(Vec::new());
-    check_example(&pack, rule.as_ref(), text);
-    check_variants(&pack, rule.as_ref(), text, VARIANTS);
+    check_example_as(&pack, rule.as_ref(), text, setup);
+    let variants: Vec<Variant> = VARIANTS.iter().copied().filter(|(v, _)| !skipped.contains(v)).collect();
+    check_variants_as(&pack, rule.as_ref(), text, &variants, setup);
 }
 
 /// Changes that keep the meaning of Go code and must keep every finding and its identity.

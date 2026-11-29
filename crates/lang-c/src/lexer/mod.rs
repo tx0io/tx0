@@ -119,6 +119,10 @@ enum Class {
     Comment,
 }
 
+/// The flag of a whitespace piece of the first pass that holds a line break, which the
+/// second pass would otherwise look for again.
+const PIECE_NEWLINE: u8 = 1;
+
 /// A token or a trivia piece of the first pass. It ends where the next one starts.
 #[derive(Clone, Copy, Debug)]
 struct Piece {
@@ -126,6 +130,14 @@ struct Piece {
     start: u32,
     class: Class,
     flags: u8,
+}
+
+impl Piece {
+    /// Whether the trivia piece with this text holds a line break. Whitespace says so in its
+    /// flag; comments and line continuations are rarer and looked at.
+    fn has_newline(self, text: &[u8]) -> bool {
+        if self.kind == WHITESPACE { self.flags & PIECE_NEWLINE != 0 } else { text.contains(&b'\n') }
+    }
 }
 
 /// The kinds of directives the lexer has to tell apart.
@@ -230,7 +242,7 @@ impl Lexer<'_> {
             self.line_has_token = false;
         }
         self.pos = end;
-        self.push(WHITESPACE, Class::Whitespace, start, 0);
+        self.push(WHITESPACE, Class::Whitespace, start, if newline { PIECE_NEWLINE } else { 0 });
     }
 
     /// A line comment, which a backslash at the end of a line continues.
@@ -618,7 +630,7 @@ fn write(text: &[u8], lexer: Lexer<'_>) -> (Lexed, Tokens) {
                     TriviaClass::Whitespace
                 };
                 out.trivia(piece.kind, class, start);
-                newline |= text[start..end_of(index + 1)].contains(&b'\n');
+                newline |= piece.has_newline(&text[start..end_of(index + 1)]);
                 trivia_since_token = true;
             }
             Class::Token => {

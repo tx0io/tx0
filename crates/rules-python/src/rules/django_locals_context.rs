@@ -18,7 +18,7 @@ impl DjangoLocalsContext {
             "django-locals-context",
             Tier::Strict,
             Level::Warning,
-            &["security"],
+            &["security", "cwe-200"],
             "`locals()` is passed as the context of a Django template",
         ))
     }
@@ -40,6 +40,9 @@ impl Rule for DjangoLocalsContext {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !crate::api::imports_package(cx, "django") {
+            return;
+        }
         let mut scopes = None;
         for call in cx.nodes_of(CALL_EXPR) {
             let Some(callee) = call.first_child() else { continue };

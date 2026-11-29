@@ -34,7 +34,7 @@ impl Rule for ItemsPartUnused {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(".items()") {
+        if !cx.text_has(".items()") {
             return;
         }
         for stmt in cx.nodes_of(FOR_STMT) {

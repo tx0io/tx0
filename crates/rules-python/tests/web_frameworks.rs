@@ -139,6 +139,8 @@ fn preprocess_result_ignored() {
     example(
         "preprocess-result-ignored",
         r#"
+import flask
+
 def dispatch(app, view):
     app.preprocess_request()  # want "a response returned by a `before_request` handler is dropped"
     early = app.preprocess_request()

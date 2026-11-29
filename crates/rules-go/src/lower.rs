@@ -58,6 +58,9 @@ use crate::syntax::{string_value, unparen};
 /// It bounds the stack the lowering needs.
 const MAX_DEPTH: u32 = 160;
 
+/// Function literals within each other that are lowered as bodies of their own, at most.
+const MAX_LITERALS: u32 = 32;
+
 /// The bodies of one file.
 #[derive(Debug, Default)]
 pub struct Lowered {
@@ -182,6 +185,7 @@ fn with_shared<'a, R>(
         defers: Vec::new(),
         out: Vec::new(),
         spare: SPARE.with(RefCell::take),
+        literals: 0,
     };
     let result = f(&mut shared);
     shared.spare.retain(|frame| frame.b.capacity() <= KEEP_CAPACITY);
@@ -417,6 +421,8 @@ struct Shared<'a, 'r> {
     /// Frames of bodies lowered before, for the next ones; literals inside a body take
     /// one each while it is lowered.
     spare: Vec<Frame>,
+    /// Function literals around the one being lowered.
+    literals: u32,
 }
 
 impl Shared<'_, '_> {
@@ -2058,9 +2064,16 @@ impl<'a> Fn<'a, '_, '_> {
 
     /// A function literal: its own body, and a closure of it here.
     fn closure(&mut self, node: SyntaxNode<'a>) -> ValueId {
+        // Each literal is lowered within the one around it: literals nested deeper than
+        // any written by hand are read as opaque, so they cannot exhaust the stack.
+        if self.shared.literals >= MAX_LITERALS {
+            return self.reads(node);
+        }
         self.closures += 1;
         let path = format!("{}.func{}", self.path, self.closures);
+        self.shared.literals += 1;
         let (body, captures) = Fn::lower(&mut *self.shared, node, path.clone(), BodyKind::Closure);
+        self.shared.literals -= 1;
         self.shared.out.push(LoweredBody::new(node.id(), body));
         let at = span(node);
         let mark = self.stack.len();

@@ -70,7 +70,7 @@ const COLLECTIONS: [&str; 11] = [
     "ConcurrentSkipListMap",
 ];
 
-const TYPE_DECLS: [tx0_syntax::SyntaxKind; 5] =
+pub(crate) const TYPE_DECLS: [tx0_syntax::SyntaxKind; 5] =
     [CLASS_DECL, INTERFACE_DECL, ENUM_DECL, RECORD_DECL, ANNOTATION_TYPE_DECL];
 
 /// Annotations of Lombok that add members a class does not declare.
@@ -158,7 +158,8 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
         walker.type_decl(top, NONE, &[]);
     }
     walker.calls();
-    if !test && cx.wants_flows() {
+    crate::calls::record(tree, &mut walker.b, &walker.decls);
+    if !test {
         crate::taint::add_flows(cx, &mut walker.b);
     }
     walker.b.finish()
@@ -817,7 +818,7 @@ fn looks_like_type(text: &[u8]) -> bool {
 }
 
 /// The names of the type parameters a class or method declares.
-fn type_params(decl: SyntaxNode<'_>) -> Vec<Vec<u8>> {
+pub(crate) fn type_params(decl: SyntaxNode<'_>) -> Vec<Vec<u8>> {
     decl.child(TYPE_PARAMS)
         .into_iter()
         .flat_map(SyntaxNode::children)
@@ -829,7 +830,7 @@ fn type_params(decl: SyntaxNode<'_>) -> Vec<Vec<u8>> {
 
 /// A type as written, without annotations and type arguments: `Map.Entry`, `int[]`, `var`,
 /// and `'T` for a type parameter in scope.
-fn written_type(ty: SyntaxNode<'_>, params: &[Vec<u8>]) -> String {
+pub(crate) fn written_type(ty: SyntaxNode<'_>, params: &[Vec<u8>]) -> String {
     let kind = ty.kind();
     if kind == PRIMITIVE_TYPE {
         return ty.last_token().map(|t| String::from_utf8_lossy(t.text()).into_owned()).unwrap_or_default();
@@ -881,7 +882,7 @@ fn generic_or_empty(ty: SyntaxNode<'_>, params: &[Vec<u8>]) -> String {
 /// A type as written with its type arguments: `Map<String,List<'T>>`, `int[]`,
 /// `? extends Number`, and `'T` for a type parameter in scope. A member type of a
 /// parameterized type keeps only the arguments of its last part.
-fn written_generic(ty: SyntaxNode<'_>, params: &[Vec<u8>]) -> String {
+pub(crate) fn written_generic(ty: SyntaxNode<'_>, params: &[Vec<u8>]) -> String {
     let kind = ty.kind();
     if kind == WILDCARD {
         let bound = ty.children().find(|c| is_type_node(c.kind()));

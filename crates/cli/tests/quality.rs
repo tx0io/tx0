@@ -146,7 +146,7 @@ fn excluded_and_generated_files_are_not_measured() {
     project.write("tx0.toml", "exclude = [\"vendor/**\"]\n");
     let run = project.tx0(&["metrics"]);
     assert!(
-        run.stdout.contains("1 files measured, 0 from the cache, 1 generated files left out"),
+        run.stdout.contains("1 file measured, 0 from the cache, 1 generated file left out"),
         "{}",
         run.stdout
     );

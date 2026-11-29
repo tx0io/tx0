@@ -2,6 +2,8 @@
 
 use std::cell::RefCell;
 
+use tx0_rule::Context;
+
 use crate::scope::{BindingKind, Scopes, Target, index_u32};
 use tx0_syntax::{Element, NodeId, SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, shape};
 use tx0_ts::kind::{
@@ -385,6 +387,37 @@ fn bigint_value(text: &[u8]) -> Option<String> {
     u128::from_str_radix(&digits, radix).ok().map(|n| n.to_string())
 }
 
+/// Whether the file imports a module that `wanted` accepts, by its specifier: with
+/// `import`, `export ... from` or `require`. Rules for a framework check this first, so
+/// that code of the same shape for another library is left alone.
+pub(crate) fn imports_module(cx: &Context<'_>, wanted: impl Fn(&str) -> bool) -> bool {
+    use tx0_ts::kind::{EXPORT_DECL, IMPORT_DECL, STRING};
+    let declared = cx
+        .nodes_of(IMPORT_DECL)
+        .chain(cx.nodes_of(EXPORT_DECL))
+        .filter_map(|d| d.child_token(STRING))
+        .any(|s| string_value(s.text()).is_some_and(|spec| wanted(&spec)));
+    declared
+        || cx.nodes_of(CALL_EXPR).any(|call| {
+            call.first_child().is_some_and(|callee| callee.text() == b"require")
+                && call
+                    .child(ARG_LIST)
+                    .and_then(tx0_syntax::SyntaxNode::first_child)
+                    .and_then(tx0_syntax::SyntaxNode::first_token)
+                    .is_some_and(|t| {
+                        t.kind() == STRING && string_value(t.text()).is_some_and(|spec| wanted(&spec))
+                    })
+        })
+}
+
+/// Whether a module specifier names React or a library built on it, such as `react`,
+/// `react-dom/client` or `preact/hooks`.
+pub(crate) fn react_module(spec: &str) -> bool {
+    let package = spec.split('/').next().unwrap_or("");
+    matches!(package, "react" | "react-dom" | "react-native" | "preact" | "next")
+        || package.starts_with("react-")
+}
+
 /// The value of a string literal or of a template without substitutions, given with its
 /// quotes, with escapes interpreted. `None` if an escape is malformed or stands for half
 /// of a surrogate pair.
@@ -668,24 +701,39 @@ pub(crate) fn type_query_names<'a>(cx: &tx0_rule::Context<'a>) -> Vec<&'a [u8]> 
 /// The nodes inside a function body, or another node, that run as part of it: its
 /// descendants without those of nested functions, which run on their own.
 pub(crate) fn own_descendants(node: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
+    // Node ids are in preorder and a subtree is the range up to its end: one pass over the
+    // range, jumping over the inside of nested functions.
+    let tree = node.tree();
+    let end = tree.nodes()[node.id().index()].subtree_end;
     let mut out = Vec::new();
-    let mut stack: Vec<SyntaxNode<'_>> = node.children().collect();
-    stack.reverse();
-    while let Some(current) = stack.pop() {
+    let mut next = node.id().0 + 1;
+    while next < end {
+        let current = tree.node(tx0_syntax::NodeId(next));
         out.push(current);
-        if FUNCTIONS.contains(&current.kind()) {
-            continue;
-        }
-        let first = stack.len();
-        stack.extend(current.children());
-        stack[first..].reverse();
+        next = if FUNCTIONS.contains(&current.kind()) {
+            tree.nodes()[current.id().index()].subtree_end
+        } else {
+            next + 1
+        };
     }
     out
 }
 
 /// The node child of the parent that comes right before a node.
 pub(crate) fn previous_sibling(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    node.parent()?.children().take_while(|c| *c != node).last()
+    // Ids are in preorder: the node just before this one is the last node of the previous
+    // sibling's subtree, or the parent if there is no previous sibling. Climbing from it is
+    // as deep as the tree, where walking the siblings is as long as the block.
+    let parent = node.parent()?;
+    let before = node.id().0.checked_sub(1)?;
+    if before == parent.id().0 {
+        return None;
+    }
+    let mut current = node.tree().node(tx0_syntax::NodeId(before));
+    while current.parent()? != parent {
+        current = current.parent()?;
+    }
+    Some(current)
 }
 
 /// The innermost function around a node, as listed in [`FUNCTIONS`].

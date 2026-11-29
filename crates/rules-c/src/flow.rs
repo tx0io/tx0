@@ -63,6 +63,12 @@ impl<'a> Flow<'a> {
             .map(|b| (b.node, &b.body))
     }
 
+    /// Every body with its `FUNCTION_DEF` node, those with constructs the lowering did not
+    /// understand included.
+    pub(crate) fn all_lowered_bodies(&self) -> impl Iterator<Item = (tx0_syntax::NodeId, &Body)> {
+        self.lowered().bodies.iter().map(|b| (b.node, &b.body))
+    }
+
     /// The tree the bodies were lowered from.
     pub(crate) fn tree<'s>(&'s self, cx: &Context<'a>) -> &'s SyntaxTree
     where
@@ -85,6 +91,20 @@ impl<'a> Flow<'a> {
         'a: 's,
     {
         covering(self.tree(cx).root(), span.start, span.end)
+    }
+
+    /// The place in the file of a span of a body, with the symbol around it, or `None`
+    /// if the span is not in the file.
+    pub(crate) fn file_span(&self, cx: &Context<'a>, span: Span) -> Option<(Span, String)> {
+        let (start, end) = match &self.expanded {
+            Some(view) => {
+                let (start, end, _) = view.origin_of(span.start, span.end)?;
+                (start, end)
+            }
+            None => (span.start, span.end),
+        };
+        let node = covering(cx.tree().root(), start, end)?;
+        Some((Span { start, end }, crate::symbol(node)))
     }
 
     /// Starts a finding at a span of a body, in the file.

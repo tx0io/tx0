@@ -18,7 +18,7 @@ impl RedundantReturn {
     pub(crate) fn new() -> Self {
         Self(info(
             "redundant-return",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a function without results ends with a bare `return`, which it would do anyway",

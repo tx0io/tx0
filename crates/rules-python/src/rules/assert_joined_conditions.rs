@@ -38,7 +38,7 @@ impl Rule for AssertJoinedConditions {
         if !crate::pytest::is_test_module(cx) {
             return;
         }
-        if !cx.text().contains(" and ") {
+        if !cx.text_has(" and ") {
             return;
         }
         for stmt in cx.nodes_of(ASSERT_STMT) {

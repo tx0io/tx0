@@ -17,7 +17,7 @@ impl UndeclaredVariable {
     pub(crate) fn new() -> Self {
         Self(info(
             "undeclared-variable",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a T-SQL variable is used in a batch or routine that does not declare it",
@@ -43,7 +43,7 @@ impl Rule for UndeclaredVariable {
         }
         let scopes = Scopes::of(cx);
         let count = u32::try_from(tree.tokens().len()).unwrap_or(u32::MAX);
-        let mut reported: Vec<String> = Vec::new();
+        let mut reported: std::collections::HashSet<String> = std::collections::HashSet::new();
         for id in 0..count {
             let token = tree.token(TokenId(id));
             if token.kind() != VARIABLE || token.text().starts_with(b"@@") || token.text().len() < 2 {
@@ -72,7 +72,7 @@ impl Rule for UndeclaredVariable {
             if reported.contains(&key) {
                 continue;
             }
-            reported.push(key);
+            reported.insert(key);
             super::report(cx, parent, format!("`{name}` is not declared in this batch or routine")).emit();
         }
     }

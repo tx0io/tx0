@@ -18,7 +18,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("$this->") {
+    if !cx.text_has("$this->") {
         return;
     }
     let classes = classes(cx);

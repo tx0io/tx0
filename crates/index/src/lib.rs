@@ -181,6 +181,17 @@ impl Index {
             paired.push((path, stat, previous, read && !later, later));
         }
         changes.removed.extend(self.entries[next_old..].iter().map(|e| e.path.clone()));
+        // Leaving files to the caller pays when most must be read, as in a first check. When
+        // only a few changed, they are read here, so that every other answer that depends on
+        // contents, such as whether a kept report still holds, sees them at once.
+        let later_count = paired.iter().filter(|p| p.4).count();
+        if later_count <= (paired.len() / 8).max(HASH_HERE) {
+            for p in &mut paired {
+                if p.4 {
+                    (p.3, p.4) = (true, false);
+                }
+            }
+        }
 
         let to_read: Vec<&str> = paired.iter().filter(|p| p.3).map(|p| p.0.as_str()).collect();
         let mut read = walk::fingerprint_all(root, &to_read, options.threads)?.into_iter();
@@ -433,6 +444,10 @@ impl From<tx0_format::Error> for DecodeError {
         }
     }
 }
+
+/// Up to this many files that need reading are read by a refresh even when the caller asked
+/// to hash them itself (see [`Options::hash_later`]).
+const HASH_HERE: usize = 1024;
 
 /// Whether a file with this metadata, seen by a scan that began at `scanned_at_ns`, was last
 /// changed before that scan began, so that a later change must change the metadata.

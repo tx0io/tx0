@@ -34,7 +34,7 @@ impl Rule for S3BucketWithoutVersioning {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("aws_s3") {
+        if !cx.text_has("aws_s3") {
             return;
         }
         let mut scopes = None;

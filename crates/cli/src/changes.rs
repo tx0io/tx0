@@ -219,7 +219,7 @@ fn contents_at(root: &Path, revision: &str, paths: &[&String]) -> Result<BTreeMa
     Ok(contents)
 }
 
-fn git(root: &Path, args: &[&str]) -> Result<String, String> {
+pub(crate) fn git(root: &Path, args: &[&str]) -> Result<String, String> {
     text(run_git(root, args, None)?)
 }
 

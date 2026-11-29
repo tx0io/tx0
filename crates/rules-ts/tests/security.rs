@@ -3,16 +3,14 @@
 
 mod common;
 
-use common::{example, rule};
-use tx0_rule::testing::check_example;
+use common::example;
 use tx0_ts::Dialect;
-use tx0_ts_rules::pack_with;
 
 /// Checks a rule on an annotated example in TSX, for examples with JSX.
 fn tsx_example(name: &str, text: &str) {
-    let pack = pack_with(Dialect::TSX, Vec::new());
     assert!(tx0_ts::parse(text.as_bytes(), Dialect::TSX).errors().is_empty(), "the example is not valid TSX");
-    check_example(&pack, rule(name).as_ref(), text);
+    let setup = tx0_rule::testing::Setup { path: "a.tsx", ..tx0_rule::testing::Setup::default() };
+    common::example_in(name, Dialect::TSX, &setup, &[], text);
 }
 
 #[test]
@@ -195,8 +193,10 @@ fn sanitizer_bypass() {
     example(
         "sanitizer-bypass",
         r#"
+import { DomSanitizer } from "@angular/platform-browser";
+
 export class Widget {
-  constructor(private readonly sanitizer: { bypassSecurityTrustHtml(v: string): unknown }) {}
+  constructor(private readonly sanitizer: DomSanitizer) {}
   render(html: string) {
     const a = this.sanitizer.bypassSecurityTrustHtml(html); // want "skips Angular's sanitizer"
     const b = this.sanitizer.bypassSecurityTrustHtml("<b>fixed</b>");
@@ -362,9 +362,9 @@ export function send(frame: Window, worker: Worker, data: unknown) {
 }
 
 #[test]
-fn sql_string_building() {
+fn sql_built_from_strings() {
     example(
-        "sql-string-building",
+        "sql-built-from-strings",
         r#"
 export async function find(db: { query(q: string, p?: unknown[]): Promise<unknown> }, id: string, table: string) {
   await db.query(`SELECT * FROM users WHERE id = ${id}`); // want "values are written into this SQL statement"

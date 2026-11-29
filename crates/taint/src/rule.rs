@@ -8,7 +8,7 @@
 //! each flow with its trace: places in the same file as labels, the rest as notes.
 
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use tx0_config::RuleInfo;
 use tx0_fingerprint::Fingerprint;
@@ -16,17 +16,18 @@ use tx0_ir::Span;
 use tx0_project::{Builder, ProjectContext, ProjectRule};
 use tx0_rule::{Context, Rule};
 
-use crate::eval::{Env, Fid, Options, Step, findings};
+use crate::eval::{Env, Fid, Options, Step};
 use crate::flow::Spans;
 use crate::model::Kinds;
 use crate::record::FlowFn;
+use crate::solve::findings;
 
 thread_local! {
     static DECODED: std::cell::RefCell<Decoded> = std::cell::RefCell::new(HashMap::new());
 }
 
 /// Records by the fingerprint of their file's summary and their index.
-type Decoded = HashMap<(Fingerprint, u32), Option<Rc<FlowFn>>>;
+type Decoded = HashMap<(Fingerprint, u32), Option<Arc<FlowFn>>>;
 
 /// Decoded records kept per thread before the cache starts over.
 const DECODED_LIMIT: usize = 100_000;
@@ -37,7 +38,18 @@ const MAX_TARGETS: usize = 8;
 /// Adds the records of a file's bodies to its summary, turning positions into anchors.
 /// `symbol` names the code around a position for findings.
 pub fn add_flows(b: &mut Builder, flows: Vec<(FlowFn, Spans)>, symbol: &dyn Fn(Span) -> String) {
-    for (mut f, spans) in flows {
+    add_flows_aliased(b, flows.into_iter().map(|(f, s)| (f, s, Vec::new())).collect(), symbol);
+}
+
+/// [`add_flows`] for records that calls may also find by further keys, such as the method
+/// of an interface that a class implements. Each alias shares the record and its anchors,
+/// so a flow found through either key is reported once.
+pub fn add_flows_aliased(
+    b: &mut Builder,
+    flows: Vec<(FlowFn, Spans, Vec<String>)>,
+    symbol: &dyn Fn(Span) -> String,
+) {
+    for (mut f, spans, aliases) in flows {
         if f.sinks.is_empty() && f.calls.is_empty() && f.returns.iter().all(Vec::is_empty) {
             continue;
         }
@@ -47,7 +59,11 @@ pub fn add_flows(b: &mut Builder, flows: Vec<(FlowFn, Spans)>, symbol: &dyn Fn(S
         f.origin_anchors = spans.origins.iter().map(|&s| anchor(s)).collect();
         f.sink_anchors = spans.sinks.iter().map(|&s| anchor(s)).collect();
         f.call_anchors = spans.calls.iter().map(|&s| anchor(s)).collect();
-        b.flow(&f.key, &f.encode_interface(), &f.encode_local());
+        let (interface, local) = (f.encode_interface(), f.encode_local());
+        b.flow(&f.key, &interface, &local);
+        for alias in aliases {
+            b.flow(&alias, &interface, &local);
+        }
     }
 }
 
@@ -72,6 +88,9 @@ pub struct TaintRule {
     what: &'static str,
     resolve: &'static dyn Resolve,
     options: Options,
+    /// Reports only flows through calls, for a pack whose rules of one function already
+    /// report the rest.
+    across_only: bool,
 }
 
 impl std::fmt::Debug for TaintRule {
@@ -83,13 +102,23 @@ impl std::fmt::Debug for TaintRule {
 impl TaintRule {
     #[must_use]
     pub fn new(info: RuleInfo, kind: Kinds, what: &'static str, resolve: &'static dyn Resolve) -> Self {
-        Self { info, kind, what, resolve, options: Options::default() }
+        Self { info, kind, what, resolve, options: Options::default(), across_only: false }
     }
 
     /// Also follows values through calls nobody describes.
     #[must_use]
     pub fn through_unknown(mut self) -> Self {
         self.options.through_unknown = true;
+        self
+    }
+}
+
+impl TaintRule {
+    /// Reports only flows that pass through a call of the project, for packs whose rules
+    /// of one function report flows that stay inside it.
+    #[must_use]
+    pub fn across_functions_only(mut self) -> Self {
+        self.across_only = true;
         self
     }
 }
@@ -113,11 +142,11 @@ impl Rule for TaintRule {
 struct ProjectEnv<'c, 'a> {
     cx: &'c mut ProjectContext<'a>,
     resolve: &'static dyn Resolve,
-    decoded: HashMap<Fid, Option<Rc<FlowFn>>>,
+    decoded: HashMap<Fid, Option<Arc<FlowFn>>>,
 }
 
 impl Env for ProjectEnv<'_, '_> {
-    fn record(&mut self, f: Fid) -> Option<Rc<FlowFn>> {
+    fn record(&mut self, f: Fid) -> Option<Arc<FlowFn>> {
         if let Some(r) = self.decoded.get(&f) {
             return r.clone();
         }
@@ -132,7 +161,7 @@ impl Env for ProjectEnv<'_, '_> {
                 .cx
                 .flow(f.0, f.1)
                 .and_then(|(key, interface, local)| FlowFn::decode(key, interface, local))
-                .map(Rc::new);
+                .map(Arc::new);
             if cache.len() >= DECODED_LIMIT {
                 cache.clear();
             }
@@ -141,6 +170,14 @@ impl Env for ProjectEnv<'_, '_> {
         });
         self.decoded.insert(f, r.clone());
         r
+    }
+
+    /// The rules of one check of a file run one after another and share the dependencies
+    /// they record (see [`ProjectContext::check_id`]), so the walk of one serves the others;
+    /// rules that resolve differently do not share it.
+    fn walk(&mut self, file: u32) -> Option<[u64; 3]> {
+        let resolve = std::ptr::from_ref(self.resolve).cast::<()>() as usize as u64;
+        Some([self.cx.check_id(), u64::from(file), resolve])
     }
 
     fn resolve(&mut self, from: Fid, target: &str) -> Vec<Fid> {
@@ -186,6 +223,11 @@ impl ProjectRule for TaintRule {
             findings(&mut env, file, count, self.kind, self.options)
         };
         for flow in flows {
+            if self.across_only
+                && !flow.trace.iter().any(|h| matches!(h.what, Step::Call(_) | Step::Return(_)))
+            {
+                continue;
+            }
             let mut labels = Vec::new();
             let mut notes = Vec::new();
             for hop in &flow.trace {

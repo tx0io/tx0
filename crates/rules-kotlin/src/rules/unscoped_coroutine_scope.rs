@@ -38,12 +38,8 @@ impl Rule for UnscopedCoroutineScope {
         if !Imports::of(cx).uses_package("kotlinx.coroutines") {
             return;
         }
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
+        for call in calls_named(cx, &["launch", "async"]) {
             let Some(name) = call.name() else { continue };
-            if !matches!(name, "launch" | "async") {
-                continue;
-            }
             let Some(scope) = call.receiver().and_then(Call::of) else { continue };
             if scope.callee.kind() != NAME_REF
                 || !matches!(scope.name(), Some("CoroutineScope" | "MainScope"))

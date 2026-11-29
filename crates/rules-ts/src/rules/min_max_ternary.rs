@@ -19,7 +19,7 @@ impl MinMaxTernary {
     pub(crate) fn new() -> Self {
         Self(info(
             "min-max-ternary",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a conditional expression picks the smaller or larger of two values by hand",

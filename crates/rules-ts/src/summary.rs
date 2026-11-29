@@ -88,7 +88,7 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
         }
     }
     // Most files call neither, and searching the text is cheaper than looking at every call.
-    if cx.text().contains("require") || cx.text().contains("define") {
+    if cx.text_has("require") || cx.text_has("define") {
         for call in cx.nodes_of(CALL_EXPR) {
             let callee = call.first_child();
             if callee.is_some_and(|c| c.kind() == NAME_REF && c.text() == b"require")
@@ -109,7 +109,7 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
         }
     }
     // Both need a token `exports`, which most files do not have.
-    let commonjs = cx.text().contains("exports")
+    let commonjs = cx.text_has("exports")
         && (cx.nodes_of(NAME_REF).any(|n| n.text() == b"exports")
             || cx.nodes_of(MEMBER_EXPR).any(|m| {
                 m.first_child().is_some_and(|o| o.kind() == NAME_REF && o.text() == b"module")

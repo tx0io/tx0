@@ -31,7 +31,7 @@ fn coverage_reports_totals_files_and_new_code() {
     );
     let run = project.tx0(&["coverage", "--changed"]);
     assert_eq!(run.code, Some(0), "{run:?}");
-    assert!(run.stdout.starts_with("line coverage: 66.66% (4 of 6 lines) in 1 files\n"), "{}", run.stdout);
+    assert!(run.stdout.starts_with("line coverage: 66.66% (4 of 6 lines) in 1 file\n"), "{}", run.stdout);
     assert!(run.stdout.contains("new code since HEAD: 50% (1 of 2 lines)"), "{}", run.stdout);
     assert!(run.stdout.contains("src/main.go: 50% (1 of 2 lines) covered; not run: 11"), "{}", run.stdout);
     assert!(run.stdout.contains("reports: lcov.info (lcov)"), "{}", run.stdout);
@@ -64,7 +64,7 @@ fn coverage_needs_a_readable_report() {
         "<coverage><packages><package><classes><class filename=\"a.go\"><lines><line number=\"3\" hits=\"2\"/></lines></class></classes></package></packages></coverage>",
     );
     let run = project.tx0(&["coverage", "--coverage", "cobertura.xml"]);
-    assert!(run.stdout.starts_with("line coverage: 100% (1 of 1 lines) in 1 files"), "{run:?}");
+    assert!(run.stdout.starts_with("line coverage: 100% (1 of 1 lines) in 1 file"), "{run:?}");
 }
 
 #[test]

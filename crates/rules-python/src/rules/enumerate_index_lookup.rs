@@ -37,7 +37,7 @@ impl Rule for EnumerateIndexLookup {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("enumerate(") {
+        if !cx.text_has("enumerate(") {
             return;
         }
         for stmt in cx.nodes_of(FOR_STMT) {

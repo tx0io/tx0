@@ -53,7 +53,7 @@ impl Rule for AsyncComputed {
                 }
             }
         }
-        if !vue::uses_vue(cx) || !cx.text().contains("computed(") {
+        if !vue::uses_vue(cx) || !cx.text_has("computed(") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

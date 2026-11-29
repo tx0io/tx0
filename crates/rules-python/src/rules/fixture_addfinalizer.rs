@@ -37,7 +37,7 @@ impl Rule for FixtureAddfinalizer {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("addfinalizer") {
+        if !cx.text_has("addfinalizer") {
             return;
         }
         let mut scopes = None;

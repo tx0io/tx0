@@ -1,7 +1,8 @@
 //! The interprocedural scheduler.
 //!
 //! Analyses that use the summaries of callees are written as a [`Domain`]: a function from
-//! one [`Body`] and the summaries of its callees to an output. The scheduler runs a domain
+//! one function's input (normally its [`Body`], or a record derived from it) and the
+//! summaries of its callees to an output. The scheduler runs a domain
 //! over a [`CallGraph`] bottom-up:
 //!
 //! - **Cold** ([`solve_cold`]): the strongly connected components of the call graph are
@@ -25,6 +26,7 @@
 mod graph;
 mod hash;
 mod reverse;
+mod scc;
 mod solve;
 
 use tx0_fingerprint::Fingerprint;
@@ -33,6 +35,7 @@ use tx0_summary::{Component, Summary};
 
 pub use graph::{CallGraph, CallTargets, FuncNode, MAX_TARGETS, Targets};
 pub use reverse::{FileContribution, ReverseIndex};
+pub use scc::components;
 pub use solve::{ColdStats, Dep, Entry, Store, Wave, solve_cold, update};
 
 /// The iteration of a cycle from which outputs are widened.
@@ -47,10 +50,13 @@ pub const MAX_ITERATIONS: u32 = 12;
 /// return equal outputs. Callee outputs are read only through `callees`, which records each
 /// read, and only for targets of the body's call sites.
 pub trait Domain: Sync {
+    /// What the domain reads of one function: its [`Body`], or a record derived from it
+    /// that a front end caches per file.
+    type Input: ?Sized;
     type Out: Clone + Send + Sync + PartialEq + Components;
 
     /// Analyses `body`.
-    fn analyze(&self, body: &Body, callees: &dyn CalleeSummaries<Self::Out>) -> Self::Out;
+    fn analyze(&self, body: &Self::Input, callees: &dyn CalleeSummaries<Self::Out>) -> Self::Out;
 
     /// The output assumed for members of a cycle before their first iteration, normally
     /// the bottom of the domain's order.
@@ -88,10 +94,10 @@ pub trait CalleeSummaries<S> {
     fn summary(&self, callee: &FuncKey, component: Component) -> Option<&S>;
 }
 
-/// Where the scheduler gets bodies from. Bodies are not kept: a front end lowers them on
-/// demand, from a cache or from source.
-pub trait Bodies: Sync {
+/// Where the scheduler gets the inputs of a domain from, by default bodies. They are not
+/// kept: a front end lowers them on demand, from a cache or from source.
+pub trait Bodies<I: ?Sized = Body>: Sync {
     /// Calls `f` with the body of `func`. Returns `false` if there is none, in which case
     /// the function gets [`Domain::top`].
-    fn with_body(&self, func: &FuncKey, f: &mut dyn FnMut(&Body)) -> bool;
+    fn with_body(&self, func: &FuncKey, f: &mut dyn FnMut(&I)) -> bool;
 }

@@ -158,6 +158,7 @@ mod notify_data_set_changed;
 mod npe_thrown;
 mod null_check_in_require;
 mod null_check_same_value;
+mod null_dereference_across_calls;
 mod null_or_empty_check;
 mod object_deserialization;
 mod object_for_fun_interface;
@@ -307,6 +308,7 @@ fn coroutines() -> Vec<Box<dyn Rule>> {
         Box::new(executor_not_shut_down::ExecutorNotShutDown::new()),
         Box::new(concurrent_map_check_then_act::ConcurrentMapCheckThenAct::new()),
         Box::new(shared_date_format::SharedDateFormat::new()),
+        Box::new(null_dereference_across_calls::NullDereferenceAcrossCalls::new()),
     ]
 }
 

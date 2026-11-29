@@ -165,7 +165,17 @@ impl<'a> Call<'a> {
 
     /// Whether the callee's path ends with the given segments, as `["mem", "drop"]`.
     pub(crate) fn path_ends_with(&self, segments: &[&str]) -> bool {
-        self.path().is_some_and(|path| ends_with(&path, segments))
+        // Built into one buffer per thread: rules ask this of every call, often twice.
+        thread_local! {
+            static PATH: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+        }
+        if self.callee.kind() != PATH_EXPR {
+            return false;
+        }
+        PATH.with_borrow_mut(|path| {
+            write_path(self.callee, path);
+            ends_with(path, segments)
+        })
     }
 
     pub(crate) fn arguments(&self) -> impl Iterator<Item = SyntaxNode<'a>> + 'a {
@@ -175,16 +185,24 @@ impl<'a> Call<'a> {
 
 /// Whether a `::`-separated path ends with the given segments.
 pub(crate) fn ends_with(path: &str, segments: &[&str]) -> bool {
-    let parts: Vec<&str> = path.split("::").collect();
-    parts.len() >= segments.len() && parts[parts.len() - segments.len()..] == *segments
+    // Compared from the end, without collecting the parts of the path.
+    let mut parts = path.rsplit("::");
+    segments.iter().rev().all(|segment| parts.next() == Some(*segment))
 }
 
 /// The segments of the first path in a node, joined with `::`, without generic arguments
 /// and qualifiers.
 pub(crate) fn path_text(node: SyntaxNode<'_>) -> String {
-    let path = if node.kind() == PATH { Some(node) } else { node.child(PATH) };
-    let Some(path) = path else { return String::new() };
     let mut out = String::new();
+    write_path(node, &mut out);
+    out
+}
+
+/// [`path_text`] into `out`, which is cleared first.
+fn write_path(node: SyntaxNode<'_>, out: &mut String) {
+    out.clear();
+    let path = if node.kind() == PATH { Some(node) } else { node.child(PATH) };
+    let Some(path) = path else { return };
     for token in path.child_tokens() {
         match token.kind() {
             COLON2 => {
@@ -195,7 +213,6 @@ pub(crate) fn path_text(node: SyntaxNode<'_>) -> String {
             _ => out.push_str(text(token)),
         }
     }
-    out
 }
 
 /// The single identifier a path expression consists of, as `x` in `x + 1`.

@@ -37,6 +37,8 @@ int sum(int k)
   int n;
   int m;
   int total = 0;
+  const int braced{k};
+  total += braced;
   total += n; // want "`n` is read before a value is assigned to it"
   m = k;
   total += m;

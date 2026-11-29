@@ -296,7 +296,7 @@ mod tests {
     fn security_rules_are_sensitive() {
         assert!(sensitive("tx0/go:x", &["security".into()]));
         assert!(sensitive("tx0/go:x", &["cwe-798".into()]));
-        assert!(sensitive("tx0/python:hardcoded-password", &[]));
+        assert!(sensitive("tx0/python:hardcoded-credential", &[]));
         assert!(!sensitive("tx0/go:self-assignment", &["bug".into()]));
     }
 

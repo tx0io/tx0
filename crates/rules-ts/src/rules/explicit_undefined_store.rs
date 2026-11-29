@@ -37,7 +37,7 @@ impl Rule for ExplicitUndefinedStore {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("undefined") {
+        if !cx.text_has("undefined") {
             return;
         }
         let scopes = Scopes::of(cx);

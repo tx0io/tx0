@@ -146,8 +146,9 @@ fn creates(
     if let Some(class) = name.strip_suffix(".<init>") {
         let simple = class.rsplit('.').next().unwrap_or(class);
         let simple = simple.split('<').next().unwrap_or(simple);
-        let opened = OPENED.iter().any(|q| q.ends_with(&format!(".{simple}")));
-        let wrapper = WRAPPERS.iter().any(|q| q.ends_with(&format!(".{simple}")));
+        let named = |q: &&str| q.strip_suffix(simple).is_some_and(|rest| rest.ends_with('.'));
+        let opened = OPENED.iter().any(named);
+        let wrapper = WRAPPERS.iter().any(named);
         if !opened && !wrapper {
             return None;
         }

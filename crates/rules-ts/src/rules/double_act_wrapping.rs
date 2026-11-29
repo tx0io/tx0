@@ -38,7 +38,7 @@ impl Rule for DoubleActWrapping {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("@testing-library") {
+        if !cx.text_has("@testing-library") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

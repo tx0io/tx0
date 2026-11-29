@@ -64,7 +64,7 @@ impl Rule for HostPortSprintf {
 
     fn check(&self, cx: &mut Context<'_>) {
         let tree = cx.tree();
-        if !scope::imports(tree, b"fmt") || !cx.text().contains(":%") {
+        if !scope::imports(tree, b"fmt") || !cx.text_has(":%") {
             return;
         }
         let scopes = Scopes::of(cx);

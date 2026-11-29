@@ -19,7 +19,7 @@ impl SliceToLength {
     pub(crate) fn new() -> Self {
         Self(info(
             "slice-to-length",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a slice expression gives the length as its upper bound, which is the default",

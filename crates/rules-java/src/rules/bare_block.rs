@@ -13,7 +13,7 @@ impl BareBlock {
     pub(crate) fn new() -> Self {
         Self(info(
             "bare-block",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a block stands among statements without a statement that owns it",

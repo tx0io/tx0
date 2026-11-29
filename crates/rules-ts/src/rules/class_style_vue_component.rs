@@ -35,7 +35,7 @@ impl Rule for ClassStyleVueComponent {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("vue-class-component") && !cx.text().contains("vue-property-decorator") {
+        if !cx.text_has("vue-class-component") && !cx.text_has("vue-property-decorator") {
             return;
         }
         for import in cx.nodes_of(IMPORT_DECL) {

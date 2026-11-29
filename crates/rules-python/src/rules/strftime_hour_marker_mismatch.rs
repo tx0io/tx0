@@ -36,7 +36,7 @@ impl Rule for StrftimeHourMarkerMismatch {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("%I") && !cx.text().contains("%p") {
+        if !cx.text_has("%I") && !cx.text_has("%p") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

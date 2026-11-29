@@ -59,6 +59,16 @@ void guarded() {
 }
 
 #[test]
+fn rethrow_copy_fix() {
+    use tx0_diagnostics::Applicability::Unsafe;
+    let text =
+        "void run();\nvoid guarded()\n{\n  try {\n    run();\n  } catch (int &e) {\n    throw e;\n  }\n}\n";
+    let (out, applicabilities) = super::fixes::fixed("rethrow-copy", text);
+    assert_eq!(out, text.replace("throw e;", "throw;"));
+    assert_eq!(applicabilities, [Unsafe]);
+}
+
+#[test]
 fn throw_literal() {
     example(
         "throw-literal",

@@ -51,6 +51,13 @@ impl Rule for LongMethod {
         let text = cx.text();
         for kind in [METHOD_DECL, CONSTRUCTOR_DECL, OPERATOR_DECL, CONVERSION_DECL, DESTRUCTOR_DECL] {
             for decl in cx.nodes_of(kind) {
+                // No more lines can hold code than the node spans; counting its line breaks
+                // is cheaper than walking the tokens.
+                #[allow(clippy::naive_bytecount, reason = "no crates; the compiler vectorizes this count")]
+                let breaks = decl.text().iter().filter(|b| **b == b'\n').count();
+                if breaks < max {
+                    continue;
+                }
                 let lines = code_lines(text, decl);
                 if lines <= max {
                     continue;

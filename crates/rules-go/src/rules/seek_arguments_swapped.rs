@@ -50,7 +50,7 @@ impl Rule for SeekArgumentsSwapped {
 
     fn check(&self, cx: &mut Context<'_>) {
         let tree = cx.tree();
-        if (!scope::imports(tree, b"io") && !scope::imports(tree, b"os")) || !cx.text().contains("Seek(") {
+        if (!scope::imports(tree, b"io") && !scope::imports(tree, b"os")) || !cx.text_has("Seek(") {
             return;
         }
         let scopes = Scopes::of(cx);

@@ -191,13 +191,14 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
             .map(|(path, s)| ProjectFile { path: Arc::clone(path), summary: Arc::clone(s) })
             .collect();
         stats.bytes += members.iter().map(|m| m.summary.heap_size()).sum::<usize>();
+        let print = project_print(family, &members);
         let project = Project::new(family, members);
         stats.files += project.files().len();
         stats.types += project.type_count();
         stats.bytes += project.heap_size();
         stats.views_time += started.elapsed();
         let started = Instant::now();
-        let memo = DepMemo::new();
+        let memo = DepMemo::with_capacity(project.files().len() * 4);
         let todo: Vec<usize> = (0..files.len())
             .filter(|&i| {
                 !files[i].input.rules.is_empty()
@@ -205,7 +206,7 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
                     && project.file_of(files[i].path).is_some()
             })
             .collect();
-        let outcomes = check_files(checker, request, files, &todo, &project, &memo, &mut stats);
+        let outcomes = check_files(checker, request, files, &todo, (&project, print), &memo, &mut stats);
         stats.outcomes_time += started.elapsed();
         let started = Instant::now();
         result.0 += todo.len();
@@ -348,6 +349,8 @@ fn family_of(pack: &LanguagePack) -> Option<Family> {
         "go" => Family::Go,
         "python" => Family::Python,
         "c" => Family::C,
+        "php" => Family::Php,
+        "csharp" => Family::CSharp,
         _ => Family::Ecma,
     })
 }
@@ -437,7 +440,7 @@ fn check_files(
     request: &Request<'_>,
     files: &[File<'_>],
     todo: &[usize],
-    project: &Project,
+    (project, print): (&Project, Fingerprint),
     memo: &DepMemo,
     stats: &mut SecondPhase,
 ) -> Vec<Arc<Outcome>> {
@@ -460,8 +463,17 @@ fn check_files(
                         let remembered = checker.project.get_outcome(key);
                         let valid = |o: &Arc<Outcome>| tx0_project::still_valid(project, o, memo);
                         let found = remembered.filter(valid).or_else(|| {
-                            let stored = stored_outcome(request, key, project, memo).filter(valid)?;
+                            // An outcome valid with this very project needs no look at its
+                            // dependencies, which is what a check after an edit that left
+                            // every summary as it was would spend most of its time on.
+                            if let Some(known) = pointed_outcome(request, key, print) {
+                                checker.project.put_outcome(key, &known);
+                                return Some(known);
+                            }
+                            let (stored, answers) = stored_outcome(request, key, project, memo)?;
+                            let stored = Some(stored).filter(valid)?;
                             checker.project.put_outcome(key, &stored);
+                            point(request, key, print, answers);
                             Some(stored)
                         });
                         if let Some(outcome) = found {
@@ -481,7 +493,9 @@ fn check_files(
                         let outcome = Arc::new(tx0_project::check_file(project, index, &rules));
                         rechecked.fetch_add(1, Ordering::Relaxed);
                         checker.project.put_outcome(key, &outcome);
-                        store_outcome(request, key, project, memo, &outcome);
+                        if let Some(answers) = store_outcome(request, key, project, memo, &outcome) {
+                            point(request, key, print, answers);
+                        }
                         done.push((n, outcome));
                     }
                 })
@@ -520,16 +534,56 @@ fn answers_key(key: Fingerprint, manifest: &Outcome, project: &Project, memo: &D
     h.finish()
 }
 
+/// The outcome stored under `key` and the current answers to its manifest, with the key of
+/// those answers.
 fn stored_outcome(
     request: &Request<'_>,
     key: Fingerprint,
     project: &Project,
     memo: &DepMemo,
-) -> Option<Arc<Outcome>> {
+) -> Option<(Arc<Outcome>, Fingerprint)> {
     let cache = request.cache?;
     let manifest = Outcome::decode(&cache.get(manifest_key(key)).ok().flatten()?)?;
     let at = answers_key(key, &manifest, project, memo);
-    Some(Arc::new(Outcome::decode(&cache.get(at).ok().flatten()?)?))
+    Some((Arc::new(Outcome::decode(&cache.get(at).ok().flatten()?)?), at))
+}
+
+/// The print of a project: the paths and summaries of its files, positions left out, which is
+/// everything the dependencies of outcomes are read from.
+fn project_print(family: Family, members: &[ProjectFile]) -> Fingerprint {
+    let mut h = StableHasher::new("tx0 check second phase project v1");
+    h.write(&(family as u32));
+    h.write(&members.len());
+    for member in members {
+        h.write(&*member.path);
+        h.write(&member.summary.print());
+    }
+    h.finish()
+}
+
+/// Where the answers of the outcome of `key` are stored that were current with the project
+/// of print `print`: every dependency of that outcome reads the project, so with the same
+/// project the same answers hold and the outcome is valid without asking again.
+fn pointer_key(key: Fingerprint, print: Fingerprint) -> Fingerprint {
+    let mut h = StableHasher::new("tx0 check second phase pointer v1");
+    h.write(&key);
+    h.write(&print);
+    h.finish()
+}
+
+/// Records that the outcome of `key` under `answers` is valid with the project of `print`.
+fn point(request: &Request<'_>, key: Fingerprint, print: Fingerprint, answers: Fingerprint) {
+    if let Some(cache) = request.cache {
+        cache.offer(pointer_key(key, print), answers.as_bytes());
+    }
+}
+
+/// The outcome of `key` that was valid with the project of `print`, if one was recorded.
+fn pointed_outcome(request: &Request<'_>, key: Fingerprint, print: Fingerprint) -> Option<Arc<Outcome>> {
+    let cache = request.cache?;
+    let bytes = cache.get(pointer_key(key, print)).ok().flatten()?;
+    let answers = Fingerprint::from_bytes(<[u8; 32]>::try_from(bytes.as_slice()).ok()?);
+    Some(Arc::new(Outcome::decode(&cache.get(answers).ok().flatten()?)?))
 }
 
 fn store_outcome(
@@ -538,15 +592,17 @@ fn store_outcome(
     project: &Project,
     memo: &DepMemo,
     outcome: &Outcome,
-) {
-    let Some(cache) = request.cache else { return };
+) -> Option<Fingerprint> {
+    let cache = request.cache?;
     let stored = cache.get(manifest_key(key)).ok().flatten().and_then(|b| Outcome::decode(&b));
     let manifest = stored.unwrap_or_else(|| {
         let manifest = Outcome { deps: outcome.deps.clone(), findings: Vec::new() };
         cache.offer(manifest_key(key), &manifest.encode());
         manifest
     });
-    cache.offer(answers_key(key, &manifest, project, memo), &outcome.encode());
+    let answers = answers_key(key, &manifest, project, memo);
+    cache.offer(answers, &outcome.encode());
+    Some(answers)
 }
 
 /// The key of a file's outcome: its summary, positions left out, and its rules.

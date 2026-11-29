@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("query_posts") {
+    if !cx.text_has("query_posts") {
         return;
     }
     let found: Vec<_> = calls(cx).filter(|c| c.name() == "query_posts").map(|c| c.node).collect();

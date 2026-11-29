@@ -59,7 +59,7 @@ impl Rule for ChannelClosedTwice {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("close(") {
+        if !cx.text_has("close(") {
             return;
         }
         let scopes = Scopes::of(cx);

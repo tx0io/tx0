@@ -211,7 +211,7 @@ struct ExpectCalls(Vec<NodeId>);
 
 /// The `expect(...)` chains of a file.
 pub(super) fn expects<'a>(cx: &Context<'a>) -> Vec<Expect<'a>> {
-    if !cx.text().contains("expect") {
+    if !cx.text_has("expect") {
         return Vec::new();
     }
     let ids = cx.shared(|_| {

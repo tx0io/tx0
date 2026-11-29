@@ -37,7 +37,7 @@ impl Rule for MethodTakenFromLiteral {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(".call(") && !cx.text().contains(".apply(") {
+        if !cx.text_has(".call(") && !cx.text_has(".apply(") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

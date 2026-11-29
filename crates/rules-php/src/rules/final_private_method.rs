@@ -11,14 +11,14 @@ rule! {
     /// removes `final`.
     FinalPrivateMethod,
     "final-private-method",
-    Default,
+    Recommended,
     Warning,
     ["smell"],
     "a private method is declared `final`",
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("final") {
+    if !cx.text_has("final") {
         return;
     }
     let mut found = Vec::new();

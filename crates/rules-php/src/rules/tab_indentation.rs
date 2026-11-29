@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("\n\t") {
+    if !cx.text_has("\n\t") {
         return;
     }
     let first = whitespace(cx).into_iter().find_map(|(at, run)| {

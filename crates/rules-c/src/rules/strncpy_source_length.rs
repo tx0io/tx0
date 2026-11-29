@@ -17,7 +17,7 @@ impl StrncpySourceLength {
             "strncpy-source-length",
             Tier::Recommended,
             Level::Warning,
-            &["bug", "security"],
+            &["bug", "security", "cwe-805"],
             "the limit of `strncpy` is the length of its source",
         ))
     }
@@ -39,7 +39,7 @@ impl Rule for StrncpySourceLength {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("strncpy") {
+        if !cx.text_has("strncpy") {
             return;
         }
         let scopes = Scopes::of(cx);

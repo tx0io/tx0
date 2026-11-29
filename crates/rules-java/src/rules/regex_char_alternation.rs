@@ -15,7 +15,7 @@ impl RegexCharAlternation {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-char-alternation",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style", "performance"],
             "a choice between single characters in a regular expression is written with | instead of a class",

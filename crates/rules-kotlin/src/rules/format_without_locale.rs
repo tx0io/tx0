@@ -1,5 +1,4 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_kotlin::kind::*;
 use tx0_rule::{Context, Rule};
 
 use super::info;
@@ -33,11 +32,7 @@ impl Rule for FormatWithoutLocale {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("format") {
-                continue;
-            }
+        for call in calls_named(cx, &["format"]) {
             let (pattern, first_arg) = match call.receiver() {
                 Some(r) if names(r, "String") => (call.args().first().copied(), call.args().first().copied()),
                 Some(r) if string_value(r).is_some() => (Some(r), call.args().first().copied()),

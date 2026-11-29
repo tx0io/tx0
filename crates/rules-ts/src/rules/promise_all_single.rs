@@ -18,7 +18,7 @@ impl PromiseAllSingle {
     pub(crate) fn new() -> Self {
         Self(info(
             "promise-all-single",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`Promise.all` or a sibling combines a list of only one promise",

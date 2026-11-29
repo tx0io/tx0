@@ -12,7 +12,8 @@ use crate::syntax::*;
 /// ```
 ///
 /// Only `start()` belongs to the `if`; `report()` always runs, whatever the indentation
-/// suggests.
+/// suggests. Reported is the statement after an `if` without braces and without `else` that
+/// starts in the column of the branch.
 pub(crate) struct MisleadingIndentation(RuleInfo);
 
 impl MisleadingIndentation {

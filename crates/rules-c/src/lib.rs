@@ -22,11 +22,12 @@ use tx0_c::kind::{ENUM_SPEC, FUNCTION_DEF, INIT_DECLARATOR, STRUCT_SPEC, TRANSLA
 use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
+mod deep;
 mod directives;
 mod facts;
 mod flow;
 pub mod lower;
-mod paths;
+pub mod paths;
 mod rules;
 pub mod scope;
 mod syntax;
@@ -34,7 +35,7 @@ pub mod types;
 pub mod unit;
 
 pub use rules::all as rules;
-pub use unit::{environment, environment_on};
+pub use unit::{Language, UnitView, cpp_environment, cpp_environment_on, environment, environment_on};
 
 /// The C pack with all its rules.
 #[must_use]
@@ -61,7 +62,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         generated: left_alone,
         imports: None,
         rules,
-        summarize: None,
+        summarize: Some(deep::summarize),
     }
 }
 
@@ -191,12 +192,25 @@ fn marks_generated(comment: &str) -> bool {
 /// Whether a file is C++ rather than C: a line starts with `class` or `namespace` and a
 /// name or `{`, or with `template` and `<`, as declarations at the top level of C++ do, or
 /// with `extern "C++"`. In C, a line can start so only if it continues a declaration with a
-/// type named `class`, which no one writes.
+/// type named `class`, which no one writes. Three more forms are C++ only, outside the
+/// conditional sections that only a C++ compiler reads (`#ifdef __cplusplus`): `extern
+/// "C"` before a single declaration on its line, rather than before the `{` of a block;
+/// `constexpr` at the start of a line without an `=`, as a constructor or an object
+/// initialized with braces is declared, where a C23 constant always has one; and `return`
+/// followed by a type name and `{`, which builds a value in C++ and is no expression in C.
 fn cplusplus(text: &str) -> bool {
+    // For each open conditional, whether its current section and its `#else` are read
+    // only by C++.
+    let mut sections: Vec<(bool, bool)> = Vec::new();
     text.lines().any(|line| {
+        if let Some(directive) = line.trim_start().strip_prefix('#') {
+            track_section(&mut sections, directive.trim_start());
+            return false;
+        }
         let mut words = line.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'));
         let first = words.next().unwrap_or("");
         let rest = &line[first.len()..];
+        let read_by_c = !sections.iter().any(|&(only_cplusplus, _)| only_cplusplus);
         match first {
             "class" | "namespace" => {
                 let after = rest.trim_start();
@@ -204,10 +218,102 @@ fn cplusplus(text: &str) -> bool {
                 spaced && after.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_' || c == '{')
             }
             "template" => rest.trim_start().starts_with('<'),
-            "extern" => rest.trim_start().starts_with("\"C++\""),
+            "extern" => {
+                let after = rest.trim_start();
+                after.starts_with("\"C++\"")
+                    || (read_by_c
+                        && after.strip_prefix("\"C\"").is_some_and(|declaration| {
+                            declaration
+                                .trim_start()
+                                .starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+                        }))
+            }
+            "constexpr" => read_by_c && !line.contains('='),
+            "static" | "inline" => {
+                read_by_c
+                    && rest
+                        .trim_start()
+                        .strip_prefix("constexpr")
+                        .is_some_and(|after| after.starts_with([' ', '\t']))
+                    && !line.contains('=')
+            }
+            "" | "return" => read_by_c && returns_braced_value(line),
             _ => false,
         }
     })
+}
+
+/// Follows a preprocessor directive, without its `#`, in the stack of open conditionals,
+/// each with whether its current section is read only by C++ and whether its `#else`
+/// section would be. A section is read only by C++ where its condition is `__cplusplus` or
+/// `defined(__cplusplus)`, alone or joined with `&&` outside parentheses, and an `#else`
+/// section where the condition was that negated alone.
+fn track_section(sections: &mut Vec<(bool, bool)>, directive: &str) {
+    let word = directive.split(|c: char| !c.is_ascii_alphabetic()).next().unwrap_or("");
+    let condition = &directive[word.len()..];
+    let condition = condition.split("//").next().unwrap_or(condition).trim();
+    // Whether the condition is about `__cplusplus`, and whether it is negated.
+    let test = || {
+        let at = condition.find("__cplusplus")?;
+        if top_level(condition, "||") {
+            return None;
+        }
+        let before = condition[..at].trim_end_matches([' ', '\t', '(']);
+        let before = before.strip_suffix("defined").unwrap_or(before).trim_end_matches([' ', '\t', '(']);
+        Some(before.ends_with('!'))
+    };
+    let alone = || !top_level(condition, "&&");
+    let section = |negated: bool| match test() {
+        Some(false) => (!negated, negated && alone()),
+        Some(true) => (negated, !negated && alone()),
+        None => (false, false),
+    };
+    match word {
+        "if" | "ifdef" => sections.push(section(false)),
+        "ifndef" => sections.push(section(true)),
+        "elif" | "elifdef" | "elifndef" => {
+            if let Some(last) = sections.last_mut() {
+                *last = section(word == "elifndef");
+                last.1 = false;
+            }
+        }
+        "else" => {
+            if let Some(last) = sections.last_mut() {
+                *last = (last.1, false);
+            }
+        }
+        "endif" => {
+            sections.pop();
+        }
+        _ => {}
+    }
+}
+
+/// Whether `operator` appears in `condition` outside parentheses.
+fn top_level(condition: &str, operator: &str) -> bool {
+    let mut depth = 0_u32;
+    for (at, byte) in condition.bytes().enumerate() {
+        match byte {
+            b'(' => depth += 1,
+            b')' => depth = depth.saturating_sub(1),
+            _ if depth == 0 && condition.as_bytes()[at..].starts_with(operator.as_bytes()) => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Whether an indented line is `return`, a name and `{`, as in `return point_t { x, y };`.
+fn returns_braced_value(line: &str) -> bool {
+    let Some(after) = line.trim_start().strip_prefix("return") else { return false };
+    let after_space = after.trim_start();
+    if after_space.len() == after.len() {
+        return false;
+    }
+    let name = after_space.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_')).next().unwrap_or("");
+    !name.is_empty()
+        && name.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_')
+        && after_space[name.len()..].trim_start().starts_with('{')
 }
 
 #[cfg(test)]
@@ -264,6 +370,11 @@ mod tests {
             "template<class T> struct X;\n",
             "extern \"C++\" {\n}\n",
             "class Base;\nclass Derived : public Base {};\n",
+            "extern \"C\" float vec_sqr(const short* a, const short* b, int n);\n",
+            "static constexpr table SELECT{};\n",
+            "struct t {\n    constexpr t() : p() {}\n};\nconstexpr t make();\n",
+            "static inline pair_t make(int a) {\n    return pair_t { a, a };\n}\n",
+            "#ifndef __cplusplus\n#define X 1\n#else\nextern \"C++\"\n{\n}\n#endif\n",
         ] {
             assert!(cplusplus(text), "{text}");
         }
@@ -274,6 +385,17 @@ mod tests {
             "  class = 1;\n",
             "/* class Foo is not here */\n",
             "class;\n",
+            "#ifdef __cplusplus\nextern \"C\"\n{\n#endif\n",
+            "extern \"C\" { int f(void); }\n",
+            "#if !defined(__cplusplus)\n#else\nextern \"C\" int f(void);\n#endif\n",
+            "#ifndef __cplusplus\nint g(void);\n#else\nextern \"C\" int g(void);\n#endif\n",
+            "static constexpr int limit = 64;\nconstexpr double half = 0.5;\n",
+            "int f(void) {\n    return (point_t){ 1, 2 }.x;\n}\n",
+            "int g(int x) {\n    return x;\n}\n/* return value { */\n",
+            "#ifndef SKIP\n#ifdef __cplusplus\nextern \"C\" int yywrap(void);\n#endif\n#endif\n",
+            "#if X\n#elif defined(__cplusplus)\nextern \"C\" void *alloca(size_t);\n#endif\n",
+            "#if defined(__cplusplus) && !defined(_MSC_VER)\nextern \"C\" float noise(float x = 0);\n#endif\n",
+            "#if defined(__cplusplus) && (!defined(_MSC_VER) || _MSC_VER > 1400) // extern \"C\"\nextern \"C\" float noise(float x = 0);\n#endif\n",
         ] {
             assert!(!cplusplus(text), "{text}");
         }

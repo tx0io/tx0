@@ -38,10 +38,7 @@ impl Rule for JumpOutOfTaskGroup {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("TaskGroup")
-            && !cx.text().contains("nursery")
-            && !cx.text().contains("task_group")
-        {
+        if !cx.text_has("TaskGroup") && !cx.text_has("nursery") && !cx.text_has("task_group") {
             return;
         }
         for stmt in cx.nodes_of(RETURN_STMT).chain(cx.nodes_of(BREAK_STMT)).chain(cx.nodes_of(CONTINUE_STMT))

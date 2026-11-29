@@ -20,7 +20,7 @@ impl HttpStatusLiteral {
     pub(crate) fn new() -> Self {
         Self(info(
             "http-status-literal",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an HTTP status is written as a number instead of the constant `net/http` defines for it",

@@ -108,7 +108,7 @@ const C_WITH_EMOJI: &str = "long f(void) {\n  /* 😀 */ return 10l;\n}\n";
 #[test]
 fn diagnostics_use_utf16_columns_and_quick_fixes_edit_correctly() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     let uri = project.uri("a.c");
     let fixed = C_WITH_EMOJI.replace("10l", "10L");
     let messages = Session::default()
@@ -247,7 +247,7 @@ fn changes_saves_and_closes_update_the_diagnostics() {
     assert!(server.diagnostics(&p).is_empty(), "redundant-break is not in the default tier");
 
     // Saving another file changes nothing; saving the configuration reloads it.
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     let save = |uri: &str| format!(r#"{{"textDocument":{{"uri":{}}}}}"#, quoted(uri));
     session.notify("textDocument/didSave", &save(&project.uri("other.go")));
     session.notify("textDocument/didSave", &save(&project.uri("tx0.toml")));
@@ -290,7 +290,7 @@ fn documents_outside_the_root_or_of_no_language_are_left_alone() {
 #[test]
 fn the_root_comes_from_workspace_folders_with_escapes() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     let escaped = project.uri("").replace("/repo", "/r%65po");
     let uri = project.uri("a.c");
     let messages = Session::default()

@@ -107,6 +107,8 @@ pub struct Project {
     pub(crate) modules: Option<Modules>,
     /// The flow records of all files by key: file and index in the file's summary.
     flows: HashMap<Box<str>, Vec<(u32, u32)>>,
+    /// The indexes of call targets, built when first asked for.
+    pub(crate) calls: std::sync::OnceLock<crate::calls::Index>,
 }
 
 /// Public types of `java.lang`, which every Java file sees without an import.
@@ -222,6 +224,7 @@ impl Project {
             member_start,
             modules: None,
             flows: HashMap::new(),
+            calls: std::sync::OnceLock::new(),
         };
         for (file, f) in (0u32..).zip(&project.files) {
             for (i, flow) in (0u32..).zip(&f.summary.flows) {

@@ -15,7 +15,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("func_get_arg") {
+    if !cx.text_has("func_get_arg") {
         return;
     }
     let found: Vec<_> = calls(cx)

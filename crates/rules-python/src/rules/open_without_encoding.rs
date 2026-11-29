@@ -19,7 +19,7 @@ impl OpenWithoutEncoding {
         Self(info(
             "open-without-encoding",
             Tier::Strict,
-            Level::Note,
+            Level::Warning,
             &["bug"],
             "a file is opened in text mode without an encoding, so it is read with the platform's default",
         ))

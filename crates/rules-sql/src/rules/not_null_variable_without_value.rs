@@ -14,7 +14,7 @@ impl NotNullVariableWithoutValue {
     pub(crate) fn new() -> Self {
         Self(info(
             "not-null-variable-without-value",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a PL/SQL `NOT NULL` variable or constant is declared without an initial value",

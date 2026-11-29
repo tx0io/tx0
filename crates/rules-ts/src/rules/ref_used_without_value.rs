@@ -38,7 +38,7 @@ impl Rule for RefUsedWithoutValue {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !vue::uses_vue(cx) || !cx.text().contains("ref(") && !cx.text().contains("computed(") {
+        if !vue::uses_vue(cx) || !cx.text_has("ref(") && !cx.text_has("computed(") {
             return;
         }
         let scopes = Scopes::of(cx);

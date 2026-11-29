@@ -8,7 +8,13 @@ use tx0_rule::Context;
 use super::at_tag;
 use crate::doc::Doc;
 
-declare!(ObsoleteElement, "obsolete-element", Default, ["maintainability"], "an element is obsolete in HTML");
+declare!(
+    ObsoleteElement,
+    "obsolete-element",
+    Recommended,
+    ["maintainability"],
+    "an element is obsolete in HTML"
+);
 
 /// Obsolete elements with what replaces them.
 const OBSOLETE: &[(&str, &str)] = &[

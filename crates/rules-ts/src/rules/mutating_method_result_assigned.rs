@@ -37,7 +37,7 @@ impl Rule for MutatingMethodResultAssigned {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(".sort(") && !cx.text().contains(".reverse(") {
+        if !cx.text_has(".sort(") && !cx.text_has(".reverse(") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

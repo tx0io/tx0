@@ -36,7 +36,7 @@ impl Rule for TopLevelThis {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("this") {
+        if !cx.text_has("this") {
             return;
         }
         let module = cx.nodes_of(IMPORT_DECL).next().is_some()

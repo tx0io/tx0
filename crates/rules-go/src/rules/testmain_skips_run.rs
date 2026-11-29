@@ -19,7 +19,7 @@ impl TestmainSkipsRun {
             Tier::Default,
             Level::Warning,
             &["bug", "test"],
-            "`TestMain` never calls `m.Run`, so none of the package's tests run",
+            "a `TestMain` that never calls `m.Run`, so none of the package's tests run",
         ))
     }
 }
@@ -36,7 +36,7 @@ impl Rule for TestmainSkipsRun {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.path().ends_with("_test.go") || !cx.text().contains("TestMain") {
+        if !cx.path().ends_with("_test.go") || !cx.text_has("TestMain") {
             return;
         }
         for function in cx.nodes_of(FUNC_DECL) {

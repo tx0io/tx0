@@ -17,6 +17,9 @@
 //! `cargo xtask docs [--check]` writes `docs/rules.md` from the rule catalog, or checks that
 //! it is current.
 //!
+//! `cargo xtask rules-audit [--write]` checks the metadata, tests and organization of every
+//! rule of every pack, and with `--write` updates the counts in `docs/rules-audit.md`.
+//!
 //! `cargo xtask unicode <dir>` writes the width table of `crates/tui` from the Unicode
 //! Character Database files in `<dir>`.
 //! `cargo xtask release <version>` sets the workspace version in `Cargo.toml` and
@@ -47,6 +50,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 mod architecture;
+mod audit;
 mod bench;
 mod budgets;
 mod calibrate;
@@ -73,11 +77,13 @@ fn main() -> ExitCode {
     }
 }
 
-const USAGE: &str = "usage: cargo xtask policy | cargo xtask lint-architecture | cargo xtask docs [--check] | cargo xtask release <version> | \
+const USAGE: &str = "usage: cargo xtask policy | cargo xtask lint-architecture | cargo xtask docs [--check] | \
+                     cargo xtask rules-audit [--write] | cargo xtask release <version> | \
                      cargo xtask bench [<dir>...] | \
                      cargo xtask bench check [--binary PATH]... [--tier T]... [--runs N] DIR... | \
                      cargo xtask bench hook [--binary PATH] [--runs N] DIR[=FILE]... | \
                      cargo xtask bench rules [--jobs N] [--top N] [--out FILE] [--budget PERCENT] DIR... | \
+                     cargo xtask bench parse [--rounds N] [--per-file] DIR... | \
                      cargo xtask bench warm DIR [--runs N] [--budget-ms MS] | \
                      cargo xtask unicode <dir> | \
                      cargo xtask triggers [--write] [DIR...] | \
@@ -96,10 +102,27 @@ fn rule_costs(root: &Path, args: &[String]) -> Vec<String> {
     }
 }
 
+/// Builds the `parsecost` binary and runs it with `args`: parsing alone on real trees, with
+/// a hash of the trees it makes.
+fn parse_costs(root: &Path, args: &[String]) -> Vec<String> {
+    if !bench::build(root, &["xtask"]) {
+        return vec!["building the parse benchmark failed".into()];
+    }
+    match std::process::Command::new(root.join("target/release/parsecost")).args(args).status() {
+        Ok(status) if status.success() => Vec::new(),
+        Ok(_) => vec!["the parse measurement failed".into()],
+        Err(error) => vec![format!("cannot run the parse benchmark: {error}")],
+    }
+}
+
 /// Runs a task and returns its problems, or `None` if the arguments name no task.
 fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
     match args.split_first() {
         Some((command, [])) if command == "policy" => Some(policy(root)),
+        Some((command, [])) if command == "rules-audit" => Some(audit::run(root, false)),
+        Some((command, [flag])) if command == "rules-audit" && flag == "--write" => {
+            Some(audit::run(root, true))
+        }
         Some((command, rest)) if command == measure::HELPER => Some(measure::helper(rest)),
         Some((command, [])) if command == "lint-architecture" => Some(architecture::run(root)),
         Some((command, [version])) if command == "release" => Some(release::run(root, version)),
@@ -112,6 +135,9 @@ fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
         Some((command, [])) if command == "bench" => Some(budgets::run(root)),
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "rules" && !rest.is_empty() => {
             Some(rule_costs(root, rest))
+        }
+        Some((command, [sub, rest @ ..])) if command == "bench" && sub == "parse" && !rest.is_empty() => {
+            Some(parse_costs(root, rest))
         }
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "hook" => {
             hookbench::parse(rest).map(|options| hookbench::run(root, &options))

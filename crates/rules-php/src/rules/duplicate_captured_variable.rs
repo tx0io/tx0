@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("use (") && !cx.text().contains("use(") {
+    if !cx.text_has("use (") && !cx.text_has("use(") {
         return;
     }
     let mut found = Vec::new();

@@ -16,7 +16,7 @@ impl RegexRedundantGroup {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-redundant-group",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a non-capturing group of a regular expression neither holds a choice nor is repeated, so it changes nothing",

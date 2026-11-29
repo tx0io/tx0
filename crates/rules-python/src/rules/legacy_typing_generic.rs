@@ -17,7 +17,7 @@ impl LegacyTypingGeneric {
     pub(crate) fn new() -> Self {
         Self(info(
             "legacy-typing-generic",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "an annotation uses `typing.List`, `Dict` or another alias where the builtin type takes parameters",
@@ -41,7 +41,7 @@ impl Rule for LegacyTypingGeneric {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if crate::naming::is_stub(cx.path()) || !cx.text().contains("typing") {
+        if crate::naming::is_stub(cx.path()) || !cx.text_has("typing") {
             return;
         }
         let mut scopes = None;

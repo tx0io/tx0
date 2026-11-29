@@ -99,7 +99,7 @@ pub(crate) fn offer(out: &mut dyn Write) -> Result<bool, Error> {
         return Ok(false);
     }
     write(out, "tx0 is not set up in this repository yet. Set it up now? [Y/n] ")?;
-    out.flush().map_err(output)?;
+    out.flush().map_err(Error::output)?;
     let mut answer = String::new();
     io::stdin().lock().read_line(&mut answer).map_err(|e| Error::Io("<stdin>".into(), e))?;
     if !matches!(answer.trim(), "" | "y" | "Y" | "yes") {
@@ -112,12 +112,8 @@ pub(crate) fn offer(out: &mut dyn Write) -> Result<bool, Error> {
     Ok(true)
 }
 
-fn output(e: io::Error) -> Error {
-    Error::Io("<output>".into(), e)
-}
-
 fn write(out: &mut dyn Write, text: &str) -> Result<(), Error> {
-    out.write_all(text.as_bytes()).map_err(output)
+    out.write_all(text.as_bytes()).map_err(Error::output)
 }
 
 fn setup(root: &Path, options: &Options<'_>, out: &mut dyn Write) -> Result<(), Error> {

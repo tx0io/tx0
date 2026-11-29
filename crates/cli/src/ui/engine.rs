@@ -31,11 +31,11 @@ use tx0_config::Tier;
 use tx0_diagnostics::suppress::Baseline;
 use tx0_diagnostics::{Finding, finding_ids};
 use tx0_fingerprint::Fingerprint;
-use tx0_index::{Index, Options, Scope};
-use tx0_sys::watch::{Event, Watcher};
+use tx0_index::{Index, Scope};
 
-use crate::check::{BASELINE_FILE, CONFIG_FILE, Tree, checker, load_config};
-use crate::{Context, Error, State, Target, fix, last, suppress, watch_below, within};
+use crate::check::{BASELINE_FILE, CONFIG_FILE, Tree, checker, index_scope, load_config};
+use crate::watched::{Watched, changed_paths};
+use crate::{Context, Error, State, Target, fix, last, suppress, within};
 
 /// What the interface asks for.
 #[derive(Debug)]
@@ -141,18 +141,13 @@ pub(crate) fn spawn(
 /// Watches the tree and turns batches of changes into requests. When the system cannot
 /// watch it, or `TX0_UI_POLL` asks for polling, says why and ends; the engine then polls.
 fn watch(root: &std::path::Path, requests: &Sender<Request>) {
-    let options = crate::check::index_options();
-    let mut scope = Scope::new(root, options);
     let started = if std::env::var_os("TX0_UI_POLL").is_some_and(|v| !v.is_empty() && v != "0") {
         Err("TX0_UI_POLL is set".to_owned())
     } else {
-        Watcher::new(root).map_err(|e| e.to_string()).and_then(|mut watcher| {
-            watch_below(&mut watcher, &mut scope, "").map_err(|e| e.to_string())?;
-            Ok(watcher)
-        })
+        Watched::start(root).map_err(|e| e.to_string())
     };
-    let mut watcher = match started {
-        Ok(watcher) => watcher,
+    let mut watched = match started {
+        Ok(watched) => watched,
         Err(why) => {
             let _ = requests.send(Request::Watching(Err(why)));
             return;
@@ -161,26 +156,15 @@ fn watch(root: &std::path::Path, requests: &Sender<Request>) {
     if requests.send(Request::Watching(Ok(()))).is_err() {
         return;
     }
-    while let Ok(events) = watcher.wait() {
-        let structural = events.iter().any(|event| match event {
-            Event::Rescan => true,
-            Event::Changed { path, is_dir } => *is_dir || path.rsplit('/').next() == Some(".gitignore"),
-        });
+    while let Ok(events) = watched.watcher.wait() {
+        let (paths, structural) = changed_paths(events);
         if structural {
-            scope = Scope::new(root, options);
             // A directory that cannot be watched would miss its changes; polling sees them.
-            if let Err(why) = watch_below(&mut watcher, &mut scope, "") {
+            if let Err(why) = watched.rewatch() {
                 let _ = requests.send(Request::Watching(Err(why.to_string())));
                 return;
             }
         }
-        let paths = events
-            .into_iter()
-            .filter_map(|event| match event {
-                Event::Changed { path, .. } => Some(path),
-                Event::Rescan => None,
-            })
-            .collect();
         if requests.send(Request::Changed { paths, structural }).is_err() {
             return;
         }
@@ -226,7 +210,7 @@ fn serve(
     let tree = Tree::open(&target.root, &checker, context, tier)?;
     let state = State::for_root(&target.root, context);
     let index = state.load();
-    let scope = Scope::new(&target.root, Options::default());
+    let scope = index_scope(&target.root);
     let mut engine = Engine {
         tree,
         target,
@@ -346,8 +330,7 @@ impl Engine<'_> {
             Request::Tier(tier) => {
                 send(Update::Busy("checking"));
                 self.tier = Some(tier);
-                self.tree.config.tier = tier;
-                self.tree.config.tier_at = None;
+                self.tree.config.override_tier(tier);
                 send(self.check_all()?);
                 send(Update::Note(format!("Checked with tier {}.", tier.as_str())));
             }
@@ -434,8 +417,7 @@ impl Engine<'_> {
         match load_config(&self.target.root, self.tree.checker) {
             Ok(mut config) => {
                 if let Some(tier) = self.tier {
-                    config.tier = tier;
-                    config.tier_at = None;
+                    config.override_tier(tier);
                 }
                 self.tree.config = config;
                 if self.config_error.take().is_some() {
@@ -480,7 +462,7 @@ impl Engine<'_> {
         if !changes.is_empty() || changes.read > 0 {
             self.state.save(&self.index)?;
         }
-        self.scope = Scope::new(root, Options::default());
+        self.scope = index_scope(root);
         let files = self.files();
         let (mut all, mut checked, mut cached, mut done) = (Vec::new(), 0, 0, 0);
         while done < files.len() {
@@ -528,7 +510,7 @@ impl Engine<'_> {
         let io = |e| Error::Io(root.clone(), e);
         let start = Instant::now();
         let changes = if structural {
-            self.scope = Scope::new(&root, Options::default());
+            self.scope = index_scope(&root);
             self.index.refresh_with(&root, &self.state.probe, crate::check::index_options()).map_err(io)?
         } else {
             self.index.refresh_paths(&mut self.scope, paths).map_err(io)?

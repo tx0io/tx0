@@ -35,7 +35,7 @@ fn committed(project: &Project) {
 #[test]
 fn the_agent_format_is_compact_and_stable() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     project.write("src/main.go", GO_BAD);
     project.write("src/p.go", GO_STRICT);
     project.write("lib/a.py", PY_BAD);
@@ -93,7 +93,7 @@ fn paths_limit_the_check_and_the_root_is_found_above_them() {
     assert!(two.stdout.starts_with("tx0: 3 findings"), "{}", two.stdout);
     let human = project.tx0(&["check", "src/b"]);
     assert!(
-        human.stdout.contains("1 findings in 1 files; 1 files checked"),
+        human.stdout.contains("1 finding in 1 file; 1 file checked"),
         "only the scope is checked: {}",
         human.stdout
     );
@@ -233,7 +233,7 @@ fn a_renamed_file_keeps_its_ids_and_a_copy_is_new() {
 #[test]
 fn the_gate_decides_the_exit_code() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n\n[gate]\nerrors = 0\nwarnings = 2\n");
+    project.write("tx0.toml", format!("{}\n[gate]\nerrors = 0\nwarnings = 2\n", common::ALL_TIER));
     project.write("p.go", GO_STRICT);
     let pass = project.tx0(&["check"]);
     assert_eq!(pass.code, Some(0), "two warnings are allowed: {pass:?}");
@@ -258,7 +258,7 @@ fn a_baseline_keeps_known_findings_out_of_new() {
     project.write("old.go", GO_BAD);
     let written = project.tx0(&["baseline"]);
     assert_eq!(written.code, Some(0), "{written:?}");
-    assert!(written.stdout.starts_with("wrote 1 findings to "), "{}", written.stdout);
+    assert!(written.stdout.starts_with("wrote 1 finding to "), "{}", written.stdout);
     assert_eq!(project.read("tx0-baseline.txt").lines().count(), 1);
     project.write("new.go", GO_BAD.replace('x', "z"));
     let new = project.tx0(&["check", "--format", "agent", "--new"]);
@@ -276,7 +276,7 @@ fn a_baseline_keeps_known_findings_out_of_new() {
 #[test]
 fn limits_keep_the_most_severe_findings() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n[rules]\n\"tx0/go:self-assignment\" = \"error\"\n");
+    project.write("tx0.toml", format!("{}\"tx0/go:self-assignment\" = \"error\"\n", common::ALL_TIER));
     project.write("a.go", GO_STRICT);
     project.write("b.go", GO_BAD);
     let run = project.tx0(&["check", "--format", "agent", "--max-findings", "1"]);
@@ -297,7 +297,7 @@ fn limits_keep_the_most_severe_findings() {
 #[test]
 fn fixes_are_previewed_as_diffs_and_applied_by_id() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     project.write("p.go", GO_STRICT);
     let preview = project.tx0(&["fix", "--dry-run", "--diff", "--unsafe"]);
     assert_eq!(preview.code, Some(0), "{preview:?}");
@@ -305,7 +305,7 @@ fn fixes_are_previewed_as_diffs_and_applied_by_id() {
         preview.stdout,
         "--- a/p.go\n+++ b/p.go\n@@ -4,9 +4,8 @@\n \tswitch x {\n \tcase 1:\n \t\tx++\n-\t\tbreak\n \t}\n-\tif ok == true {\n+\tif ok {\n \t\treturn 1\n \t}\n \treturn x\n"
     );
-    assert_eq!(preview.stderr, "would fix 2 in p.go\n2 fixes would be applied in 1 files\n");
+    assert_eq!(preview.stderr, "would fix 2 in p.go\n2 fixes would be applied in 1 file\n");
     assert_eq!(project.read("p.go"), GO_STRICT, "a dry run writes nothing");
 
     let agent = project.tx0(&["check", "--format", "agent"]);
@@ -314,7 +314,7 @@ fn fixes_are_previewed_as_diffs_and_applied_by_id() {
     let one = project.tx0(&["fix", "--finding", comparison]);
     assert_eq!(one.code, Some(0), "{one:?}");
     assert_eq!(
-        one.stdout, "fixed 1 in p.go\n1 fixes applied in 1 files\n",
+        one.stdout, "fixed 1 in p.go\n1 fix applied in 1 file\n",
         "naming a finding applies its unsafe fix"
     );
     assert!(project.read("p.go").contains("\tif ok {\n") && project.read("p.go").contains("break"));
@@ -372,7 +372,7 @@ fn suppressions_are_written_in_the_language_of_the_file() {
 #[test]
 fn a_second_suppression_on_a_line_joins_or_goes_to_the_end() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     project.write("p.go", "package p\n\nfunc f(ok bool) bool {\n\treturn ok == true && ok == true\n}\n");
     let first = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
     assert!(first.len() >= 2, "findings of two rules on one line: {first:?}");
@@ -549,7 +549,7 @@ fn ids_survive_unrelated_edits() {
 #[test]
 fn output_is_byte_identical_across_caches() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     for i in 0..30 {
         project.write(&format!("d{}/f{i}.go", i % 4), if i % 3 == 0 { GO_STRICT } else { GO_BAD });
         project.write(&format!("d{}/m{i}.py", i % 3), PY_BAD);
@@ -580,6 +580,31 @@ fn output_is_byte_identical_across_caches() {
 /// The steps a run with `--timings` reports.
 fn steps(run: &Run) -> Vec<&str> {
     run.stderr.lines().filter_map(|line| line.split_once(": ").map(|(step, _)| step)).collect()
+}
+
+/// A check of one file keeps its findings beside the last-run record. A check of the whole
+/// tree after it, with every file as the kept report saw it, still takes the report, and
+/// leaves the record as a check of the whole tree would.
+#[test]
+fn a_check_of_one_file_leaves_the_kept_report_usable() {
+    let project = Project::new();
+    for i in 0..4 {
+        project.write(&format!("d/f{i}.go"), GO_BAD);
+    }
+    let timed = |args: &[&str]| project.tx0(&[args, &["--timings"]].concat());
+    let first = timed(&["check", "--format", "agent"]);
+    project.tx0(&["check", "d/f1.go"]);
+    let after = timed(&["check", "--format", "agent"]);
+    assert_eq!(after.stdout, first.stdout);
+    assert!(steps(&after).contains(&"load report"), "{}", after.stderr);
+    assert!(!steps(&after).contains(&"check"), "{}", after.stderr);
+    for id in ids(&first.stdout) {
+        let explained = project.tx0(&["explain", &id]);
+        assert_eq!(explained.code, Some(0), "{explained:?}");
+    }
+    let again = timed(&["check", "--format", "agent"]);
+    assert_eq!(again.stdout, first.stdout);
+    assert!(steps(&again).contains(&"load report"), "{}", again.stderr);
 }
 
 /// Unchanged trees reuse their report, ids find their file through the last run, and named

@@ -24,7 +24,7 @@ impl ReturnOfFreshVariable {
     pub(crate) fn new() -> Self {
         Self(info(
             "return-of-fresh-variable",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a value is stored in a variable only to be returned or thrown right after",

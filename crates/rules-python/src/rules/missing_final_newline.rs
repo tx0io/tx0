@@ -13,7 +13,7 @@ impl MissingFinalNewline {
     pub(crate) fn new() -> Self {
         Self(info(
             "missing-final-newline",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a file does not end with a line break",

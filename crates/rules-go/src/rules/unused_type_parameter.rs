@@ -36,7 +36,7 @@ impl Rule for UnusedTypeParameter {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("func ") || !cx.text().contains('[') {
+        if !cx.text_has("func ") || !cx.text().contains('[') {
             return;
         }
         for function in cx.nodes_of(FUNC_DECL) {

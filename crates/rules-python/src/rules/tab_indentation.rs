@@ -13,7 +13,7 @@ pub(crate) struct TabIndentation(RuleInfo);
 
 impl TabIndentation {
     pub(crate) fn new() -> Self {
-        Self(info("tab-indentation", Tier::Strict, Level::Note, &["style"], "a line is indented with tabs"))
+        Self(info("tab-indentation", Tier::All, Level::Note, &["style"], "a line is indented with tabs"))
     }
 }
 

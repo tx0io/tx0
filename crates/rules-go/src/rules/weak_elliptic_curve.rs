@@ -37,7 +37,7 @@ impl Rule for WeakEllipticCurve {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"crypto/elliptic") || !cx.text().contains("P224") {
+        if !scope::imports(cx.tree(), b"crypto/elliptic") || !cx.text_has("P224") {
             return;
         }
         let scopes = Scopes::of(cx);
