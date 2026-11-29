@@ -267,6 +267,31 @@ fn machine_formats_escape_line_separators() {
     }
 }
 
+/// Every command prints its usage for `--help` and `-h`, wherever the option stands, and
+/// does nothing else.
+#[test]
+fn every_command_takes_help() {
+    let fx = Fixture::new();
+    let commands = tx0::USAGE.split_once("commands:\n").unwrap().1.split_once("\noptions:").unwrap().0;
+    let mut names: Vec<&str> = commands
+        .lines()
+        .filter_map(|l| l.strip_prefix("  ").filter(|l| !l.starts_with(' ')))
+        .filter_map(|l| l.split(' ').next())
+        .collect();
+    names.extend(["login", "logout", "whoami", "push"]);
+    names.dedup();
+    assert!(names.len() > 25, "{names:?}");
+    for name in names {
+        for args in [vec![name, "--help"], vec![name, "-h"], vec![name, "x", "--format", "json", "--help"]] {
+            let out = fx.run(&args).unwrap_or_else(|e| panic!("{args:?}: {e}"));
+            assert!(out.starts_with("usage: tx0"), "{args:?}: {out}");
+            assert!(out.contains(name), "{args:?}: {out}");
+        }
+    }
+    assert!(fx.run(&["check", "--help"]).unwrap().contains("--format F"));
+    assert!(matches!(fx.run(&["nonsense", "--help"]), Err(Error::Usage(_))));
+}
+
 #[test]
 fn check_rejects_a_broken_configuration() {
     let fx = Fixture::new();

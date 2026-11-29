@@ -374,6 +374,7 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
     match args {
         [] if setup::offer(out)? => Ok(()),
         [] | ["help" | "--help" | "-h"] => write(out.write_all(USAGE.as_bytes())),
+        [name, rest @ ..] if wants_usage(name, rest) => command_help(name, out),
         ["setup", rest @ ..] => setup::run(rest, out),
         ["doctor", rest @ ..] => setup::doctor::run(rest, &context, out),
         ["--version"] => write(writeln!(out, "tx0 {}", env!("CARGO_PKG_VERSION"))),
@@ -464,6 +465,56 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
         ["daemon", rest @ ..] => daemon_command(rest, &context),
         [command, ..] => Err(Error::Usage(format!("unknown command or arguments: {command}"))),
     }
+}
+
+/// The usage of the commands that talk to a tx0 server, which the general usage leaves out.
+const REMOTE_USAGE: &str = "
+  login [URL] [--no-browser]
+                         log in to a tx0 server with the device login of RFC 8628
+  logout [URL]           revoke the stored token on the server and forget it
+  whoami [URL]           show who the stored token belongs to
+  push [PATH]            send the findings of the tree to a tx0 server
+    --project NAME, --branch NAME
+                         where to file them on the server
+    --dry-run            show what would be sent and send nothing
+    --root DIR           the root of the tree
+";
+
+/// Whether `tx0 NAME REST` asks for the usage of a command that has no help of its own.
+fn wants_usage(name: &str, rest: &[&str]) -> bool {
+    !matches!(name, "setup" | "doctor" | "ui") && rest.iter().any(|a| matches!(*a, "--help" | "-h"))
+}
+
+/// `tx0 NAME --help`.
+fn command_help(name: &str, out: &mut dyn Write) -> Result<(), Error> {
+    let text = command_usage(name).ok_or_else(|| Error::Usage(format!("unknown command: {name}")))?;
+    out.write_all(text.as_bytes()).map_err(Error::output)
+}
+
+/// What `tx0 COMMAND --help` prints: the entries of [`USAGE`] (or [`REMOTE_USAGE`]) for the
+/// command with their options, and the options every command takes. `None` for a name that
+/// is not a command.
+fn command_usage(name: &str) -> Option<String> {
+    let commands = USAGE.split_once("commands:\n")?.1.split_once("\noptions:")?.0;
+    let mut entries = String::new();
+    for text in [commands, REMOTE_USAGE] {
+        let mut inside = false;
+        for line in text.lines() {
+            // An entry starts with its name after two spaces; deeper lines continue it.
+            if let Some(entry) = line.strip_prefix("  ").filter(|l| !l.starts_with(' ')) {
+                inside = entry.split(' ').next() == Some(name);
+            }
+            if inside {
+                entries.push_str(line);
+                entries.push('\n');
+            }
+        }
+    }
+    if entries.is_empty() {
+        return None;
+    }
+    let options = USAGE.split_once("\noptions:\n")?.1.split_once("\n\n")?.0;
+    Some(format!("usage: tx0 {name} [options]\n\n{entries}\noptions of every command:\n{options}\n"))
 }
 
 /// The commands that talk to a tx0 server.
