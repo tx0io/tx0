@@ -242,3 +242,11 @@ fn sql_dialects_are_read_by_any_of_their_names() {
     let errors = Config::parse("[sql]\nflavor = \"tsql\"\n").unwrap_err();
     assert!(errors[0].message.contains("unknown key `flavor`"), "{}", errors[0]);
 }
+
+#[test]
+fn update_check_is_a_boolean() {
+    assert_eq!(Config::parse("update_check = false\n").unwrap().update_check, Some(false));
+    assert_eq!(Config::parse("update_check = true\n").unwrap().update_check, Some(true));
+    assert_eq!(Config::parse("tier = \"default\"\n").unwrap().update_check, None);
+    assert_eq!(Config::parse("update_check = \"no\"\n").unwrap_err().len(), 1);
+}

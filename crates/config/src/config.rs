@@ -190,6 +190,9 @@ pub struct Config {
     /// The dialect of each language family that has several, such as `sql`, from a
     /// table of that name: `[sql] dialect = "postgresql"`. Names are canonical.
     pub dialects: BTreeMap<String, String>,
+    /// `update_check`: whether the commands a person runs in a terminal look for a newer
+    /// version of tx0 once a day. Read by the command line before the configuration is.
+    pub update_check: Option<bool>,
 }
 
 impl Default for Config {
@@ -211,6 +214,7 @@ impl Default for Config {
             rules: Vec::new(),
             overrides: Vec::new(),
             dialects: BTreeMap::new(),
+            update_check: None,
         }
     }
 }
@@ -257,7 +261,7 @@ impl From<tx0_toml::Error> for ConfigError {
     }
 }
 
-const TOP_LEVEL: [&str; 14] = [
+const TOP_LEVEL: [&str; 15] = [
     "tier",
     "profile",
     "presets",
@@ -272,6 +276,7 @@ const TOP_LEVEL: [&str; 14] = [
     "rules",
     "overrides",
     "sql",
+    "update_check",
 ];
 
 /// The dialects of SQL, each with the other names it is known by.
@@ -403,6 +408,9 @@ fn read(document: &Document, errors: &mut Vec<ConfigError>) -> Config {
     }
     if let Ok(Some(item)) = root.optional("baseline") {
         note(item.as_str().map(|s| config.baseline = Some(s.to_owned())).map_err(ConfigError::from));
+    }
+    if let Ok(Some(item)) = root.optional("update_check") {
+        note(item.as_bool().map(|b| config.update_check = Some(b)).map_err(ConfigError::from));
     }
     if let Ok(Some(item)) = root.optional("packs") {
         config.packs = pack_settings(&item, errors);

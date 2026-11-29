@@ -14,6 +14,8 @@
 
 mod api;
 mod credentials;
+
+pub(crate) use credentials::config_dir;
 mod envelope;
 mod git;
 mod snippets;

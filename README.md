@@ -479,6 +479,18 @@ style = "off"
 `tx0 packs` lists the packs; [docs/configuration.md](docs/configuration.md) describes how
 the choices combine and [docs/packs.md](docs/packs.md) counts the rules of each pack.
 
+### Update check
+
+Checks never leave your machine: tx0 analyses your code locally, and findings go to a
+server only when you run `tx0 push` or `tx0 check --push`. Commands you run in a terminal
+(`tx0 check`, `tx0 ui`, `tx0 watch` and a few others) look for a new version of tx0 once
+a day. They fetch `https://tx0.io/latest.json` in the background with the user agent
+`tx0/<version>` as the only detail sent, and print one line when a newer release exists.
+Hooks, the editor and agent servers, the daemon, JSON and SARIF output, pipes and CI do
+not look. To turn it off, set `update_check = false` in `tx0.toml` (of the project, or in
+`~/.config/tx0/tx0.toml` for every project) or `TX0_NO_UPDATE_CHECK=1`. `DO_NOT_TRACK=1`
+turns it off as well.
+
 ### Suppressions
 
 ```go

@@ -139,3 +139,26 @@ tx0/go:sql-query-from-request on main.go: off
 
 `tx0 ui` shows the same in its settings, under Packs, where the tier and depth of each pack
 can be changed.
+
+## Update check
+
+```toml
+update_check = false
+```
+
+Checks never leave your machine. Commands you run in a terminal (`tx0 check`, `tx0 fix`,
+`tx0 status`, `tx0 tree`, `tx0 metrics`, `tx0 ui` and `tx0 watch`) look for a new version
+of tx0 once a day: a plain HTTPS request for `https://tx0.io/latest.json` with the
+user agent `tx0/<version>`, on a thread of its own with a timeout of two seconds, never
+waited for. The answer is kept in the cache directory, and when it names a newer
+release, the command ends with one line on standard error that says how to update.
+
+Nothing is fetched when standard output or standard error is not a terminal, with
+`--format json`, `sarif` or `agent`, with `--quiet`, when `CI` or another variable of a
+CI service is set, and never by `tx0 hook`, `tx0 lsp`, `tx0 mcp` or the daemon.
+
+To turn it off, set `update_check = false` in the project's `tx0.toml`, or in
+`tx0.toml` in the configuration directory of tx0 (`~/.config/tx0`, on macOS
+`~/Library/Application Support/tx0`, on Windows `%APPDATA%\tx0`, or `TX0_CONFIG_DIR`)
+for every project; of the settings, only `update_check` is read from there. The variables
+`TX0_NO_UPDATE_CHECK=1` and `DO_NOT_TRACK=1` turn it off as well.

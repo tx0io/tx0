@@ -24,17 +24,26 @@ fn main() -> ExitCode {
         today: today(),
         console: Console::detect(),
     };
+    // Only the commands a person runs in a terminal look for a newer version; for every
+    // other command this compares a few strings and returns.
+    let update = tx0::update::start(&args, &context);
+    let finish = |code: ExitCode| {
+        if let Some(update) = update {
+            update.finish();
+        }
+        code
+    };
     if let Some(code) = tx0::daemon::client(&args, &context) {
-        return ExitCode::from(code);
+        return finish(ExitCode::from(code));
     }
     // One buffer for all output: a report is written in a few large writes rather than one
     // per line. Commands that talk to a peer or show progress flush after each message.
     let mut out = io::BufWriter::with_capacity(64 * 1024, io::stdout().lock());
     let result = run(&args, &context, &mut out);
     let flushed = out.flush().map_err(Error::output);
-    let Err(error) = result.and(flushed) else { return ExitCode::SUCCESS };
+    let Err(error) = result.and(flushed) else { return finish(ExitCode::SUCCESS) };
     eprint!("{}", error_text(&error));
-    ExitCode::from(exit_code(&error))
+    finish(ExitCode::from(exit_code(&error)))
 }
 
 /// `TX0_CACHE`, else the platform cache directory, else a directory in the system's

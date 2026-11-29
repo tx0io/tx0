@@ -419,6 +419,7 @@ fn large_tree_latency() {
         .args(["--timings", "ui", "--tier", "all"])
         .current_dir(&tree)
         .env("TX0_CACHE", &cache)
+        .env("TX0_NO_UPDATE_CHECK", "1")
         .env("TERM", "xterm-256color")
         .env("COLORTERM", "truecolor")
         .env_remove("NO_COLOR");

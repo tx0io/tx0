@@ -39,6 +39,7 @@ mod session;
 mod setup;
 mod suppress;
 mod ui;
+pub mod update;
 mod watched;
 
 use tx0_diagnostics::suppress::Date;
@@ -176,6 +177,8 @@ options:
                          seconds print a plain line of progress now and then otherwise
 
 environment: TX0_CACHE is the cache directory, TX0_CACHE_BUDGET its size (default 20G).
+TX0_NO_UPDATE_CHECK=1 stops the commands run in a terminal from looking for a newer
+version once a day; so does update_check = false in tx0.toml.
 
 exit codes: 0 success; 1 findings fail the gate; 2 usage or configuration error;
 3 tx0 could not run. `tx0 hook` exits with 2 when it reports findings and 1 when it fails.

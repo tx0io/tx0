@@ -50,6 +50,12 @@ XML, and 313 for secrets in any text file.
   [docs/rules-audit.md](docs/rules-audit.md).
 - `docs/rules.md` lists the rules by language, area and tier.
 - `cargo xtask bench` has a speed floor for each tier of each pack.
+- Commands run in a terminal look for a new version of tx0 once a day and print one line
+  when there is one. The request is a plain GET of `https://tx0.io/latest.json`, made in
+  the background without any identifier; checks still never leave your machine. Hooks,
+  servers, the daemon, machine formats and CI never make it. `update_check = false` in
+  `tx0.toml` or `TX0_NO_UPDATE_CHECK=1` turns it off
+  ([docs/configuration.md](docs/configuration.md#update-check)).
 
 ### Changed
 

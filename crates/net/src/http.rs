@@ -15,6 +15,7 @@ use crate::Url;
 const MAX_BODY: usize = 256 << 20;
 /// The largest status line and headers.
 const MAX_HEAD: usize = 64 << 10;
+/// The longest wait for a connection; a request with a shorter timeout waits less.
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// A failure to send a request or read its answer. HTTP error statuses are answers, not
@@ -177,7 +178,7 @@ fn open(url: &Url, timeout: Duration) -> Result<Stream, Error> {
 fn connect(authority: &str, timeout: Duration) -> io::Result<TcpStream> {
     let mut last = io::Error::new(io::ErrorKind::NotFound, "the name has no address");
     for addr in authority.to_socket_addrs()? {
-        match TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT) {
+        match TcpStream::connect_timeout(&addr, CONNECT_TIMEOUT.min(timeout)) {
             Ok(stream) => {
                 stream.set_read_timeout(Some(timeout))?;
                 stream.set_write_timeout(Some(timeout))?;

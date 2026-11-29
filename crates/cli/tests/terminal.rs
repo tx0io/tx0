@@ -32,7 +32,10 @@ impl Term {
             .env_remove("CI")
             .env_remove("CLICOLOR_FORCE")
             .env("FORCE_HYPERLINK", "0")
-            .env("EDITOR", "true");
+            .env("EDITOR", "true")
+            // No request for the latest version leaves a test; the test of the notice
+            // turns this off.
+            .env("TX0_NO_UPDATE_CHECK", "1");
         for (name, value) in env {
             command.env(name, value);
         }
@@ -158,6 +161,55 @@ fn check_in_ci_or_a_pipe_is_the_plain_report() {
     // A forced color in a pipe gives the terminal layout, and only then.
     let forced = project.tx0(&["check", "--color", "always"]);
     assert!(forced.stdout.starts_with("\x1b[1mapp/greet.py"), "{:?}", forced.stdout);
+}
+
+/// The arguments and environment of one run.
+type Case<'a> = (&'a [&'a str], &'a [(&'a str, &'a str)]);
+
+/// A cache that knows of a newer version, from a request made a moment ago, so no request
+/// is made.
+fn knows_of_a_newer_version(project: &Project) {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    std::fs::create_dir_all(project.cache()).unwrap();
+    std::fs::write(project.cache().join("update-check"), format!("checked {now}\nlatest 999.0.0\n")).unwrap();
+}
+
+#[test]
+fn check_on_a_terminal_ends_with_a_newer_version_from_the_cache() {
+    let project = project(3);
+    knows_of_a_newer_version(&project);
+    let on = [("TX0_NO_UPDATE_CHECK", "")];
+    let mut term = Term::start(&project, &["check"], &on);
+    term.finish();
+    let notice = format!("tx0 999.0.0 is available (you have {}). Update: ", env!("CARGO_PKG_VERSION"));
+    assert!(term.text().contains(&notice), "{}", term.text());
+    assert!(term.text().contains("app/greet.py\n"), "{}", term.text());
+    // Not in a machine format, with the switches, in CI, or in a pipe.
+    let quiet: [Case<'_>; 6] = [
+        (&["check", "--format", "json"], &on),
+        (&["check", "--format", "agent"], &on),
+        (&["check"], &[("TX0_NO_UPDATE_CHECK", "1")]),
+        (&["check"], &[("TX0_NO_UPDATE_CHECK", ""), ("DO_NOT_TRACK", "1")]),
+        (&["check"], &[("TX0_NO_UPDATE_CHECK", ""), ("CI", "true")]),
+        (&["check"], &[("TX0_NO_UPDATE_CHECK", ""), ("GITHUB_ACTIONS", "true")]),
+    ];
+    for (args, env) in quiet {
+        let mut term = Term::start(&project, args, env);
+        term.finish();
+        assert!(!term.raw().contains("is available"), "{args:?} {env:?}: {}", term.raw());
+    }
+    let piped =
+        project.command().args(["check"]).env("TX0_NO_UPDATE_CHECK", "").env_remove("CI").output().unwrap();
+    assert!(!String::from_utf8_lossy(&piped.stderr).contains("is available"));
+    // Nor with `update_check = false` in tx0.toml.
+    project.write(
+        "tx0.toml",
+        "update_check = false\n[rules]\n\"tx0/python:fstring-without-placeholders\" = \"warning\"\n",
+    );
+    let mut term = Term::start(&project, &["check"], &on);
+    term.finish();
+    assert!(!term.raw().contains("is available"), "{}", term.raw());
+    assert!(term.text().contains("app/greet.py\n"), "the key is known: {}", term.text());
 }
 
 #[test]

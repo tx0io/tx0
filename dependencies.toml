@@ -3,8 +3,9 @@
 #
 # The rule: we write our own code, except for cryptography, where our own code would add
 # risk and nothing else: reference implementations of primitives, and TLS for talking to a
-# tx0 server (the HTTP client around TLS is our own, crates/net); and the terminal interface
-# of `tx0 ui`, which draws with ratatui and crossterm and which no other command loads.
+# tx0 server and the daily update check (the HTTP client around TLS is our own, crates/net);
+# and the terminal interface of `tx0 ui`, which draws with ratatui and crossterm and which no
+# other command loads.
 
 [blake3]
 reason = "Reference implementation of BLAKE3, used for every fingerprint."
