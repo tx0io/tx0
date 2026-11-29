@@ -3,6 +3,7 @@
 
 mod support;
 
+use std::fmt::Write as _;
 use std::thread;
 
 use tx0_sql::Dialect;
@@ -100,4 +101,22 @@ fn work_grows_linearly() {
         let large = steps(&shape(4_000), *dialect);
         assert!(large * 10 <= small * 22, "shape {index}: {small} steps, then {large} after doubling");
     }
+}
+
+/// Routine bodies inside routine bodies, each with its own tag: the lexer reads the outer
+/// ones as code and, past a few levels, the inner ones as strings, on a small stack and in
+/// linear time.
+#[test]
+fn dollar_quoted_bodies_nested_deeply() {
+    let n = 20_000;
+    let mut text = String::new();
+    for i in 0..n {
+        let _ = write!(text, "CREATE FUNCTION f() AS $t{i}$ BEGIN ");
+    }
+    for i in (0..n).rev() {
+        let _ = write!(text, " END $t{i}$;");
+    }
+    let started = std::time::Instant::now();
+    let _ = parse_with_small_stack(text, Dialect::Postgres);
+    assert!(started.elapsed() < std::time::Duration::from_secs(20), "took {:?}", started.elapsed());
 }

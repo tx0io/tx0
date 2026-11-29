@@ -28,6 +28,7 @@ pub fn lex(text: &[u8], dialect: Dialect) -> Lexed {
         delimiter: None,
         copy: Copy::None,
         body: None,
+        depth: 0,
     };
     lexer.run();
     lexer.out
@@ -56,7 +57,13 @@ struct Lexer<'a> {
     /// The closing quote of a dollar-quoted routine body that is being lexed as code, as
     /// its start and length.
     body: Option<(usize, usize)>,
+    /// Bodies lexed as code around this lexer, against [`MAX_BODY_NESTING`].
+    depth: u32,
 }
+
+/// How many dollar-quoted bodies inside one another are lexed as code; deeper ones are
+/// strings. Each level is a lexer on the stack and a search for its closing quote.
+const MAX_BODY_NESTING: u32 = 8;
 
 impl Lexer<'_> {
     fn run(&mut self) {
@@ -97,6 +104,7 @@ impl Lexer<'_> {
             delimiter: None,
             copy: Copy::None,
             body: None,
+            depth: self.depth + 1,
         };
         inner.tokens();
         self.out = inner.out;
@@ -716,6 +724,7 @@ impl Lexer<'_> {
                 if let Some(at) = close
                     && self.dialect == Dialect::Postgres
                     && after_as
+                    && self.depth < MAX_BODY_NESTING
                     && self.starts_like_code(body, at)
                 {
                     self.pos = body;
