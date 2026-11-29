@@ -5,10 +5,16 @@
 //! Both the ignore rules of the file index and the path patterns of the configuration
 //! match through this crate, so a pattern means the same in either place.
 
+/// The longest pattern that matches anything. The matcher recurses about once per byte of
+/// the pattern and keeps a table of the pattern's length times the path's, so a longer one,
+/// which only generated or hostile ignore files hold, matches nothing.
+pub const MAX_GLOB_LEN: usize = 1024;
+
 /// Matches a glob against a path in the way git does for ignore files.
 ///
 /// The matcher works on bytes and memoizes positions, so its cost is bounded by the product
-/// of the pattern and path lengths, whatever the pattern.
+/// of the pattern and path lengths, whatever the pattern. A pattern longer than
+/// [`MAX_GLOB_LEN`] that is not a literal matches nothing.
 #[must_use]
 pub fn glob_match(glob: &[u8], path: &[u8]) -> bool {
     // A literal, and `*` before a literal (as `*.rs`), need no table.
@@ -22,7 +28,7 @@ pub fn glob_match(glob: &[u8], path: &[u8]) -> bool {
     {
         return path.ends_with(suffix) && !path[..path.len() - suffix.len()].contains(&b'/');
     }
-    general(glob, path)
+    glob.len() <= MAX_GLOB_LEN && general(glob, path)
 }
 
 /// [`glob_match`] for any pattern.
@@ -139,6 +145,20 @@ fn class(glob: &[u8], start: usize) -> Option<(impl Fn(u8) -> bool + '_, usize)>
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn patterns_past_the_limit_match_nothing_and_come_back() {
+        let long = "**/".repeat(100_000) + "x";
+        let long_thread = std::thread::Builder::new().stack_size(256 << 10);
+        let matched = long_thread
+            .spawn(move || super::glob_match(long.as_bytes(), b"a/b/x"))
+            .expect("spawn")
+            .join()
+            .expect("no overflow");
+        assert!(!matched);
+        let within = "**/".repeat(100) + "x";
+        assert!(super::glob_match(within.as_bytes(), b"a/b/x"));
+    }
+
     use super::{general, glob_match};
 
     #[test]
