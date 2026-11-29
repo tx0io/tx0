@@ -30,8 +30,8 @@ pub use id::{
 };
 pub use line_index::{LineIndex, Position, positions_of};
 pub use render::{
-    Positions, RuleMeta, SourceTexts, Sources, human, json_lines, offsets_of, sarif, write_human,
-    write_json_lines, write_sarif,
+    JSON_LINE_GUESS, Positions, RuleMeta, SourceTexts, Sources, human, json_lines, offsets_of, sarif,
+    write_human, write_json_lines, write_sarif,
 };
 pub use secret::{SECRET_RULES, covers_secret, mask, mask_secrets, mask_spans};
 pub use terminal::{Look, Paint, link, paint, symbol, terminal, uri_path, write_terminal};

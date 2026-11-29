@@ -195,13 +195,18 @@ fn sort_entries(entries: &mut [Entry]) {
 
 /// Records the findings of a check, merged with the record when only part of the tree was
 /// checked. The record only helps later checks, so failing to write it is not an error.
-pub(crate) fn save(path: &Path, checked: &Checked, config: &str) {
+/// `lines`, when given, are the entries of a check of the whole tree as [`body_of`] writes
+/// them, already written for the report.
+pub(crate) fn save(path: &Path, checked: &Checked, config: &str, lines: Option<&str>) {
     if !checked.is_partial() {
         let tree = checked
             .tree
             .map(|(root, files)| (format!("b3:{}", root.to_hex()), u64::try_from(files).unwrap_or(u64::MAX)));
         let made = Made { tool: env!("CARGO_PKG_VERSION").to_owned(), config: config.to_owned(), tree };
-        write_record(path, &made, &body_of(checked));
+        match lines {
+            Some(lines) => write_record(path, &made, lines),
+            None => write_record(path, &made, &body_of(checked)),
+        }
         // There is often no part to remove.
         let _ = fs::remove_file(part_path(path));
         return;

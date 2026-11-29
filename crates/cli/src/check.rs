@@ -900,11 +900,41 @@ pub(crate) fn run(
     let digest = &tree.config_digest;
     let last = &state.last;
     let checked = &checked;
+    let outcome = timed(context, "select", || {
+        if options.delta {
+            report::select(&tree, checked, options)
+        } else {
+            report::choose(&tree, checked, options, None)
+        }
+    });
+    let outcome = match outcome {
+        Ok(outcome) => outcome,
+        Err(error) => {
+            if !options.delta {
+                crate::last::save(last, checked, digest, None);
+            }
+            return Err(error);
+        }
+    };
+    // A JSON report of every finding of the whole tree is, line for line, the body of the
+    // record: it is written once and serves both.
+    let json_body = (options.format == Format::Json
+        && !options.delta
+        && !checked.is_partial()
+        && outcome.status.is_none()
+        && outcome.gone.is_empty()
+        && outcome.shown.len() == checked.all.len())
+    .then(|| {
+        timed(context, "render lines", || {
+            tx0_diagnostics::json_lines(&checked.all, &checked.ids, None, &checked.sources())
+        })
+    });
+    let json_body = json_body.as_deref();
     let outcome = thread::scope(|scope| -> Result<report::Outcome, Error> {
         let recording = (!options.delta).then(|| {
             scope.spawn(move || {
                 let started = Instant::now();
-                crate::last::save(last, checked, digest);
+                crate::last::save(last, checked, digest, json_body);
                 started.elapsed()
             })
         });
@@ -915,29 +945,20 @@ pub(crate) fn run(
                 eprintln!("save last run: {:.1} ms, beside the rendering", took.as_secs_f64() * 1e3);
             }
         };
-        let outcome = timed(context, "select", || {
-            if options.delta {
-                report::select(&tree, checked, options)
-            } else {
-                report::choose(&tree, checked, options, None)
-            }
-        });
-        let outcome = match outcome {
-            Ok(outcome) => outcome,
-            Err(error) => {
-                recorded();
-                return Err(error);
-            }
-        };
         drop(spinner);
         if let Some(key) = key {
             // Written as it is formatted, and kept for the next run unless it is too large to
             // keep, so a large report is neither held in full nor copied.
             let mut stream = report::Stream { inner: out, error: None };
             let limit = reuse::limit(store_config(context).budget);
-            let mut keeping = report::Keeping { out: &mut stream, kept: Some(String::new()), limit };
-            let written = timed(context, "render", || {
-                report::render_to(&mut keeping, &tree, checked, &outcome, options.format)
+            // Sized for the lines of the findings, so that a large report is not copied again
+            // each time it outgrows its buffer; never beyond what would be kept.
+            let guess = checked.all.len().saturating_mul(tx0_diagnostics::JSON_LINE_GUESS).min(limit);
+            let mut keeping =
+                report::Keeping { out: &mut stream, kept: Some(String::with_capacity(guess)), limit };
+            let written = timed(context, "render", || match json_body {
+                Some(body) => keeping.write_str(body),
+                None => report::render_to(&mut keeping, &tree, checked, &outcome, options.format),
             });
             let kept = keeping.kept;
             if written.is_err() {
@@ -964,6 +985,8 @@ pub(crate) fn run(
                     let links = console.links(&tree.root);
                     let look = console.look(links.as_deref());
                     report::terminal(&mut stream, &tree, checked, &outcome, &look, start.elapsed())
+                } else if let Some(body) = json_body {
+                    stream.write_str(body)
                 } else {
                     report::render_to(&mut stream, &tree, checked, &outcome, options.format)
                 }

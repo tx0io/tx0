@@ -126,7 +126,7 @@ pub(crate) fn hook(
     }
     // The record lets `tx0 fix` and `tx0 explain` find the reported ids without checking the
     // tree; with nothing reported it is not worth the write.
-    timed(context, "save last run", || last::save(&state.last, &checked, &tree.config_digest));
+    timed(context, "save last run", || last::save(&state.last, &checked, &tree.config_digest, None));
     let rendered = timed(context, "render", || {
         introduced::render(
             rules,
