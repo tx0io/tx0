@@ -157,13 +157,15 @@ mod imp {
 #[cfg(not(unix))]
 mod imp {
     use std::fs::File;
-    use std::io::{self, Read};
+    use std::io::{self, Read, Seek, SeekFrom};
 
     pub(super) struct Inner(Vec<u8>);
 
     impl Inner {
-        pub(super) fn new(file: &File, len: usize) -> io::Result<Self> {
+        /// Reads from the start of the file, wherever its cursor is, as a map would show it.
+        pub(super) fn new(mut file: &File, len: usize) -> io::Result<Self> {
             let mut bytes = Vec::with_capacity(len);
+            file.seek(SeekFrom::Start(0))?;
             file.take(len as u64).read_to_end(&mut bytes)?;
             if bytes.len() < len {
                 return Err(io::ErrorKind::UnexpectedEof.into());
