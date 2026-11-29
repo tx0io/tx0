@@ -80,7 +80,7 @@ impl Rule for NoneDereferenceAcrossCalls {
 
     fn check(&self, cx: &mut Context<'_>) {
         let tree: &SyntaxTree = cx.tree();
-        if crate::naming::is_test_path(cx.path()) {
+        if cx.in_test_file() {
             return;
         }
         let scopes = Scopes::of(cx);

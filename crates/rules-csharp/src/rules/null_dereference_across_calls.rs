@@ -342,10 +342,9 @@ fn element_type(ty: &str) -> Option<&str> {
 fn declared_type(node: tx0_syntax::SyntaxNode<'_>, name: &[u8]) -> Option<String> {
     use tx0_csharp::kind::{FIELD_DECL, LOCAL_DECL, NAME, PARAM, PROPERTY_DECL, VAR_DECLARATOR};
     for scope in node.ancestors() {
-        for d in scope
-            .children()
-            .chain(scope.children().flat_map(tx0_syntax::SyntaxNode::children).filter(|d| d.kind() == LOCAL_DECL))
-        {
+        for d in scope.children().chain(
+            scope.children().flat_map(tx0_syntax::SyntaxNode::children).filter(|d| d.kind() == LOCAL_DECL),
+        ) {
             let k = d.kind();
             let names = if k == PARAM || k == PROPERTY_DECL {
                 d.child(NAME).into_iter().collect::<Vec<_>>()
@@ -406,11 +405,16 @@ fn of_value_type(tree: &tx0_syntax::SyntaxTree, finding: &Finding) -> bool {
         .collect();
     let declared = |t: &str| declared_structs.iter().any(|s| s == t.as_bytes());
     // The receiver, through `Where`, `OrderBy` and the like, down to a name.
-    let mut receiver =
-        invocation.first_child().filter(|m| m.kind() == MEMBER_ACCESS).and_then(tx0_syntax::SyntaxNode::first_child);
+    let mut receiver = invocation
+        .first_child()
+        .filter(|m| m.kind() == MEMBER_ACCESS)
+        .and_then(tx0_syntax::SyntaxNode::first_child);
     while let Some(r) = receiver {
         if r.kind() == INVOCATION_EXPR {
-            receiver = r.first_child().filter(|m| m.kind() == MEMBER_ACCESS).and_then(tx0_syntax::SyntaxNode::first_child);
+            receiver = r
+                .first_child()
+                .filter(|m| m.kind() == MEMBER_ACCESS)
+                .and_then(tx0_syntax::SyntaxNode::first_child);
             continue;
         }
         break;

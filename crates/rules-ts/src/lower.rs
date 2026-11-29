@@ -290,23 +290,22 @@ fn guard_of(func: SyntaxNode<'_>) -> Option<(Vec<u8>, Guard)> {
         return None;
     }
     let param = params(func).iter().position(|p| param_name(*p) == Some(subject.text()))?;
-    let name = match func
+    let declared = func
         .child(NAME)
-        .or_else(|| func.parent().filter(|p| p.kind() == DECLARATOR).and_then(|p| p.child(NAME)))
-    {
-        Some(n) => n.text().to_vec(),
+        .or_else(|| func.parent().filter(|p| p.kind() == DECLARATOR).and_then(|p| p.child(NAME)));
+    let name = if let Some(n) = declared {
+        n.text().to_vec()
+    } else {
         // A method: the name before its parameters.
-        None => {
-            let mut last = None;
-            for element in func.elements() {
-                match element {
-                    tx0_syntax::Element::Token(t) if t.kind() == IDENT => last = Some(t.text().to_vec()),
-                    tx0_syntax::Element::Node(n) if n.kind() == PARAM_LIST => break,
-                    _ => {}
-                }
+        let mut last = None;
+        for element in func.elements() {
+            match element {
+                tx0_syntax::Element::Token(t) if t.kind() == IDENT => last = Some(t.text().to_vec()),
+                tx0_syntax::Element::Node(n) if n.kind() == PARAM_LIST => break,
+                _ => {}
             }
-            last?
         }
+        last?
     };
     Some((name, Guard { param, asserts }))
 }
