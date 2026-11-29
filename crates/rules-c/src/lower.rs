@@ -1795,29 +1795,36 @@ pub fn noreturn_names<'t>(tokens: impl Iterator<Item = &'t [u8]>) -> Vec<Vec<u8>
 /// declarations and bodies are read without them, and the macros from them.
 #[must_use]
 pub fn noreturn_names_of_tree(tree: &SyntaxTree) -> Vec<Vec<u8>> {
-    let tokens: Vec<&[u8]> = tree
-        .root()
-        .tokens()
-        .filter(|t| {
-            // A conditional directive may hold the code of its branch; the others are lines.
-            let parent = t.parent();
-            !(crate::syntax::is_directive(parent.kind())
-                || parent.ancestors().any(|a| {
-                    crate::syntax::is_directive(a.kind()) && !crate::syntax::CONDITIONALS.contains(&a.kind())
-                }))
-        })
-        .map(tx0_syntax::SyntaxToken::text)
-        .collect();
-    let macros = tree
-        .root()
-        .descendants()
-        .filter_map(crate::directives::Define::of)
-        .filter_map(|d| {
-            let body = d.body_tokens();
-            let (callee, open) = (body.first()?, body.get(1)?);
-            (open.text() == b"(").then(|| (d.name.text(), callee.text()))
-        })
-        .collect::<Vec<_>>();
+    // One pass over the nodes marks the tokens of the directives: all of a line directive,
+    // and of a conditional only its own tokens, as it may hold the code of its branch.
+    let root = tree.root();
+    let all = root.token_ids();
+    let mut skip = vec![false; (all.end - all.start) as usize];
+    let mut macros = Vec::new();
+    for node in root.descendants() {
+        let kind = node.kind();
+        if !crate::syntax::is_directive(kind) {
+            continue;
+        }
+        if CONDITIONALS.contains(&kind) {
+            for token in node.child_tokens() {
+                skip[(token.id().0 - all.start) as usize] = true;
+            }
+            continue;
+        }
+        let own = node.token_ids();
+        skip[(own.start - all.start) as usize..(own.end - all.start) as usize].fill(true);
+        if let Some(define) = crate::directives::Define::of(node) {
+            let body = define.body_tokens();
+            if let (Some(callee), Some(open)) = (body.first(), body.get(1))
+                && open.text() == b"("
+            {
+                macros.push((define.name.text(), callee.text()));
+            }
+        }
+    }
+    let tokens: Vec<&[u8]> =
+        root.tokens().zip(&skip).filter(|&(_, &skipped)| !skipped).map(|(token, _)| token.text()).collect();
     inferred(&tokens, &macros)
 }
 
