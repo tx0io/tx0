@@ -35,6 +35,7 @@ mod walk;
 
 pub use scope::Scope;
 pub use tree::{Tree, TreeDiff};
+use walk::Hash;
 pub use walk::{Counts, Options};
 
 /// Domain of content fingerprints. Changing it invalidates every cache.
@@ -141,6 +142,11 @@ impl Index {
 
     /// Brings the index up to date with the files under `root`.
     ///
+    /// A file that is there but cannot be read (no permission, or locked by another program)
+    /// does not fail the refresh: it is recorded by its metadata (see
+    /// [`metadata_fingerprint`]), so whoever reads it next finds out why, and the next refresh
+    /// tries again.
+    ///
     /// # Errors
     ///
     /// On file system errors. The index is unchanged in that case.
@@ -209,7 +215,7 @@ impl Index {
         }
 
         let to_read: Vec<&str> = paired.iter().filter(|p| p.3).map(|p| p.0.as_str()).collect();
-        let mut read = walk::fingerprint_all(root, &to_read, options.threads, counts)?.into_iter();
+        let mut read = walk::fingerprint_all(root, &to_read, options.threads, counts).into_iter();
         drop(to_read);
 
         // Nothing can fail from here on, so the old entries can be moved instead of copied.
@@ -246,14 +252,23 @@ impl Index {
                 }
                 continue;
             }
-            let Some(content) = read.next().flatten() else {
-                // Removed between listing and reading: it is not part of this scan.
-                if previous.is_some() {
-                    changes.removed.push(path);
+            let content = match read.next() {
+                Some(Hash::Content(content)) => {
+                    changes.read += 1;
+                    content
                 }
-                continue;
+                // Locked or not permitted: recorded by its metadata, as a file left to the
+                // caller is, so the caller's own reading reports it and the next refresh reads
+                // it again.
+                Some(Hash::Unreadable) => metadata_fingerprint(&path, &stat),
+                // Removed between listing and reading: it is not part of this scan.
+                Some(Hash::Gone) | None => {
+                    if previous.is_some() {
+                        changes.removed.push(path);
+                    }
+                    continue;
+                }
             };
-            changes.read += 1;
             match previous {
                 Some(previous) if previous.content == content => changes.unchanged += 1,
                 Some(_) => changes.modified.push(path.clone()),
@@ -290,7 +305,8 @@ impl Index {
     ///
     /// # Errors
     ///
-    /// On file system errors other than a file that no longer exists.
+    /// On file system errors other than a file that no longer exists or cannot be read,
+    /// which is recorded as [`Index::refresh_with`] records it.
     pub fn refresh_paths(&mut self, scope: &mut Scope, paths: &[String]) -> io::Result<Changes> {
         let mut paths: Vec<&str> = paths.iter().map(String::as_str).collect();
         paths.sort_unstable();
@@ -312,25 +328,30 @@ impl Index {
                 (Err(_), None) => {}
                 (found, Some(meta)) => {
                     let stat = stat_of(&meta);
+                    // An entry recorded by its metadata (a file that could not be read) is
+                    // read again even with the same metadata: a lock goes without a trace.
                     if let Ok(i) = found
                         && self.entries[i].stat == stat
                         && self.trusted(&self.entries[i])
+                        && self.entries[i].content != metadata_fingerprint(path, &stat)
                     {
                         changes.unchanged += 1;
                         continue;
                     }
-                    let content = match fingerprint_file(&scope.root().join(path)) {
-                        Ok(content) => content,
-                        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                    let content = match Hash::of(&scope.root().join(path)) {
+                        Hash::Content(content) => {
+                            changes.read += 1;
+                            content
+                        }
+                        Hash::Unreadable => metadata_fingerprint(path, &stat),
+                        Hash::Gone => {
                             if let Ok(i) = found {
                                 self.entries.remove(i);
                                 changes.removed.push(path.to_owned());
                             }
                             continue;
                         }
-                        Err(error) => return Err(error),
                     };
-                    changes.read += 1;
                     let entry = Entry { path: path.to_owned(), stat, content };
                     match found {
                         Ok(i) => {
@@ -362,7 +383,8 @@ impl Index {
     ///
     /// # Errors
     ///
-    /// On file system errors other than a file that no longer exists.
+    /// On file system errors other than a file that no longer exists or cannot be read,
+    /// which is recorded as [`Index::refresh_with`] records it.
     pub fn entries_of(scope: &mut Scope, paths: &[String]) -> io::Result<Vec<Entry>> {
         let mut paths: Vec<&str> = paths.iter().map(String::as_str).collect();
         paths.sort_unstable();
@@ -378,12 +400,13 @@ impl Index {
             if !meta.is_file() || !scope.includes(path, false) {
                 continue;
             }
-            let content = match fingerprint_file(&full) {
-                Ok(content) => content,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
-                Err(error) => return Err(error),
+            let stat = stat_of(&meta);
+            let content = match Hash::of(&full) {
+                Hash::Content(content) => content,
+                Hash::Unreadable => metadata_fingerprint(path, &stat),
+                Hash::Gone => continue,
             };
-            entries.push(Entry { path: path.to_owned(), stat: stat_of(&meta), content });
+            entries.push(Entry { path: path.to_owned(), stat, content });
         }
         Ok(entries)
     }

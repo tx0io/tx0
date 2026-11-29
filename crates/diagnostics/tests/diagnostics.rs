@@ -338,3 +338,31 @@ impl Parser<'_> {
         }
     }
 }
+
+#[test]
+fn notes_about_the_run_are_execution_notifications_of_its_invocation() {
+    let findings = [finding("go:x", 0, 4)];
+    let ids = finding_ids(&findings);
+    let refs: Vec<&Finding> = findings.iter().collect();
+    let id_refs: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let mut with_notes = String::new();
+    let notes = ["could not read locked.go: denied, skipped".to_owned()];
+    tx0_diagnostics::write_sarif_noting(&mut with_notes, &refs, &id_refs, &sources(), "0.0.0", &[], &notes)
+        .unwrap();
+    let doc = tx0_json::parse(&with_notes).unwrap();
+    let run = &doc.get("runs").unwrap().as_array().unwrap()[0];
+    let invocation = &run.get("invocations").unwrap().as_array().unwrap()[0];
+    assert_eq!(invocation.get("executionSuccessful").and_then(tx0_json::Value::as_bool), Some(true));
+    let notification = &invocation.get("toolExecutionNotifications").unwrap().as_array().unwrap()[0];
+    assert_eq!(notification.get("level").and_then(tx0_json::Value::as_str), Some("warning"));
+    let text = notification.get("message").and_then(|m| m.get("text")).and_then(tx0_json::Value::as_str);
+    assert_eq!(text, Some(notes[0].as_str()));
+    assert_eq!(run.get("results").unwrap().as_array().unwrap().len(), 1);
+    // Without notes there is no invocation, as before.
+    let plain = sarif(&findings, &ids, &sources(), "0.0.0", &[]);
+    assert!(
+        tx0_json::parse(&plain).unwrap().get("runs").unwrap().as_array().unwrap()[0]
+            .get("invocations")
+            .is_none()
+    );
+}

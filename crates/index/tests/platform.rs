@@ -7,7 +7,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use tx0_index::{Index, Options, Scope};
+use tx0_index::{Index, Options, Scope, metadata_fingerprint};
 use tx0_testkit::TempDir;
 
 struct Fixture {
@@ -283,4 +283,70 @@ fn junctions_are_not_followed() {
     let mut index = Index::default();
     let changes = index.refresh(&fx.root, &fx.probe).unwrap();
     assert_eq!(changes.added, ["src/a.go"]);
+}
+
+/// Makes `path` unreadable for this process and returns what undoes it, or `None` where
+/// that is not possible (as root, who reads everything). On Unix the permissions are taken
+/// away; on Windows another handle holds the file open without sharing, as editors,
+/// antivirus programs and sync clients do.
+fn lock(path: &Path) -> Option<Box<dyn FnOnce()>> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(0o000)).unwrap();
+        if fs::read(path).is_ok() {
+            fs::set_permissions(path, fs::Permissions::from_mode(0o644)).unwrap();
+            eprintln!("running with the right to read every file; nothing to check");
+            return None;
+        }
+        let path = path.to_owned();
+        Some(Box::new(move || fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap()))
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let held = fs::OpenOptions::new().read(true).share_mode(0).open(path).unwrap();
+        assert!(fs::read(path).is_err(), "a file opened without sharing cannot be read");
+        Some(Box::new(move || drop(held)))
+    }
+}
+
+/// A file that cannot be read does not fail the refresh: it is recorded by its metadata, so
+/// its reader finds out why, and it is read again once it can be.
+#[test]
+fn a_file_that_cannot_be_read_is_recorded_by_its_metadata_and_read_again_later() {
+    let fx = Fixture::new();
+    fx.write("a.go", b"package a");
+    fx.write("locked.go", b"package locked");
+    let mut index = Index::default();
+    index.refresh(&fx.root, &fx.probe).unwrap();
+    let readable = index.get("locked.go").unwrap().content;
+
+    fx.write("locked.go", b"package locked // changed");
+    let Some(unlock) = lock(&fx.root.join("locked.go")) else { return };
+    let changes = index.refresh(&fx.root, &fx.probe);
+    let mut scope = Scope::new(&fx.root, Options::default());
+    let named = Index::entries_of(&mut scope, &["locked.go".to_owned()]);
+    let paths = index.clone().refresh_paths(&mut scope, &["locked.go".to_owned()]);
+    unlock();
+    let changes = changes.unwrap();
+    assert_eq!(changes.modified, ["locked.go"]);
+    let entry = index.get("locked.go").unwrap().clone();
+    assert_eq!(entry.content, metadata_fingerprint("locked.go", &entry.stat));
+    assert_ne!(entry.content, readable);
+    let named = named.unwrap();
+    assert_eq!(named.len(), 1);
+    assert_eq!(named[0].content, metadata_fingerprint("locked.go", &named[0].stat));
+    assert!(paths.unwrap().modified.is_empty(), "already recorded by its metadata");
+
+    // Readable again, with nothing else changed: the next refresh reads it, and so does a
+    // refresh of the single path.
+    let mut single = index.clone();
+    let changes = index.refresh(&fx.root, &fx.probe).unwrap();
+    assert_eq!(changes.modified, ["locked.go"]);
+    let fresh = index.get("locked.go").unwrap().content;
+    assert_eq!(fresh, tx0_index::fingerprint_file(&fx.root.join("locked.go")).unwrap());
+    let changes = single.refresh_paths(&mut scope, &["locked.go".to_owned()]).unwrap();
+    assert_eq!(changes.modified, ["locked.go"]);
+    assert_eq!(single.get("locked.go").unwrap().content, fresh);
 }

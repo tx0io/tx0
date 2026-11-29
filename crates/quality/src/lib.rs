@@ -41,7 +41,7 @@ pub struct Measured {
     pub files: Vec<MeasuredFile>,
     /// Files that say they were generated, which are not measured.
     pub generated: usize,
-    /// Files that are not valid UTF-8.
+    /// Files that are not valid UTF-8, or could not be read.
     pub unreadable: Vec<String>,
     /// Files whose measures came from the cache.
     pub cached: usize,
@@ -88,15 +88,17 @@ impl Project<'_> {
         self.packs.iter().find(|p| p.handles(path))
     }
 
-    /// Measures the files within `scope` (all for an empty scope).
+    /// Measures the files within `scope` (all for an empty scope). A file that cannot be read
+    /// is counted among the unreadable ones.
     ///
     /// # Errors
     ///
-    /// If a file cannot be read.
+    /// None at present; the result leaves room for errors of the store.
     pub fn measure(&self, scope: &[String]) -> io::Result<Measured> {
         let files: Vec<&Entry> =
             self.files.iter().filter(|e| within(scope, &e.path) && self.pack(&e.path).is_some()).collect();
-        let outcomes = tx0_parallel::try_map(&files, self.threads, |entry| self.measure_one(entry))?;
+        let outcomes =
+            tx0_parallel::try_map(&files, self.threads, |entry| Ok::<_, io::Error>(self.measure_one(entry)))?;
         let mut measured = Measured::default();
         for outcome in outcomes.into_iter().flatten() {
             match outcome {
@@ -114,8 +116,8 @@ impl Project<'_> {
         Ok(measured)
     }
 
-    fn measure_one(&self, entry: &Entry) -> io::Result<Option<Outcome>> {
-        let Some(pack) = self.pack(&entry.path) else { return Ok(None) };
+    fn measure_one(&self, entry: &Entry) -> Option<Outcome> {
+        let pack = self.pack(&entry.path)?;
         let language = pack.language;
         let file = |metrics| MeasuredFile {
             path: entry.path.clone(),
@@ -126,35 +128,37 @@ impl Project<'_> {
         if let Some(cache) = self.cache {
             let found = cache.get(cache::metrics_key(self.build, language, &entry.content)).ok().flatten();
             if let Some(metrics) = found.as_deref().and_then(cache::decode_metrics) {
-                return Ok(Some(Outcome::Measured { file: file(metrics), cached: true }));
+                return Some(Outcome::Measured { file: file(metrics), cached: true });
             }
             if cache.contains(cache::skipped_key(self.build, language, &entry.content)) {
-                return Ok(Some(Outcome::Generated));
+                return Some(Outcome::Generated);
             }
         }
-        Ok(match self.parse(pack, entry)? {
+        match self.parse(pack, entry) {
             Parsed::Measures(measures) => {
                 Some(Outcome::Measured { file: file(measures.metrics), cached: false })
             }
             Parsed::Generated => Some(Outcome::Generated),
             Parsed::Unreadable => Some(Outcome::Unreadable(entry.path.clone())),
             Parsed::Gone => None,
-        })
+        }
     }
 
     /// Reads, parses and measures a file, and stores its measures.
-    fn parse(&self, pack: &LanguagePack, entry: &Entry) -> io::Result<Parsed> {
+    fn parse(&self, pack: &LanguagePack, entry: &Entry) -> Parsed {
         let bytes = match fs::read(self.root.join(&entry.path)) {
             Ok(bytes) => bytes,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Parsed::Gone),
-            Err(error) => return Err(error),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Parsed::Gone,
+            // Not permitted, or locked by another program: not measured, and the check that
+            // reads it too says why.
+            Err(_) => return Parsed::Unreadable,
         };
-        let Ok(text) = String::from_utf8(bytes) else { return Ok(Parsed::Unreadable) };
+        let Ok(text) = String::from_utf8(bytes) else { return Parsed::Unreadable };
         if (pack.generated)(&text) {
             if let Some(cache) = self.cache {
                 cache.offer(cache::skipped_key(self.build, pack.language, &entry.content), b"");
             }
-            return Ok(Parsed::Generated);
+            return Parsed::Generated;
         }
         let tree = (pack.parse)(text.as_bytes());
         let measures = tx0_metrics::measure(&tree, &pack.symbol);
@@ -163,7 +167,7 @@ impl Project<'_> {
                 cache.offer(key, &bytes);
             }
         }
-        Ok(Parsed::Measures(measures))
+        Parsed::Measures(measures)
     }
 
     /// The token stream of a measured file, from the cache or measured again.
@@ -185,7 +189,7 @@ impl Project<'_> {
         }
         let Ok(found) = self.files.binary_search_by(|e| e.path.as_str().cmp(path)) else { return Ok(None) };
         let entry = &self.files[found];
-        Ok(match self.parse(pack, entry)? {
+        Ok(match self.parse(pack, entry) {
             Parsed::Measures(measures) => Some(measures.tokens),
             _ => None,
         })

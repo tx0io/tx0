@@ -33,7 +33,7 @@ pub use internal::{INTERNAL_RULE, failure_message, panic_text};
 pub use line_index::{LineIndex, Position, positions_of};
 pub use render::{
     JSON_LINE_GUESS, Positions, RuleMeta, SourceTexts, Sources, human, json_lines, offsets_of, sarif,
-    write_human, write_json_lines, write_sarif,
+    write_human, write_json_lines, write_sarif, write_sarif_noting,
 };
 pub use secret::{SECRET_RULES, covers_secret, mask, mask_secrets, mask_spans};
 pub use terminal::{Look, Paint, link, paint, symbol, terminal, uri_path, write_terminal};

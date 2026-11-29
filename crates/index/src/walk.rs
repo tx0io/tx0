@@ -311,16 +311,37 @@ pub(crate) fn ignored(chain: &[(usize, Arc<Rules>)], path: &str, is_dir: bool) -
     false
 }
 
-/// Results of one hashing thread: positions in the input and their fingerprints.
-type Hashed = Vec<(usize, Option<Fingerprint>)>;
+/// What reading a file for its fingerprint gave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Hash {
+    Content(Fingerprint),
+    /// Removed since it was listed.
+    Gone,
+    /// There, but it could not be read: no permission, or another program holds it locked.
+    Unreadable,
+}
 
-/// Fingerprints the given files in parallel. A file that disappeared is reported as `None`.
+impl Hash {
+    pub(crate) fn of(path: &Path) -> Self {
+        match fingerprint_file(path) {
+            Ok(fp) => Self::Content(fp),
+            Err(error) if error.kind() == ErrorKind::NotFound => Self::Gone,
+            Err(_) => Self::Unreadable,
+        }
+    }
+}
+
+/// Results of one hashing thread: positions in the input and what reading them gave.
+type Hashed = Vec<(usize, Hash)>;
+
+/// Fingerprints the given files in parallel. A file that cannot be read does not end the
+/// refresh: it is reported as [`Hash::Unreadable`], and its reader decides what that means.
 pub(crate) fn fingerprint_all(
     root: &Path,
     paths: &[&str],
     threads: usize,
     counts: Option<&Counts>,
-) -> io::Result<Vec<Option<Fingerprint>>> {
+) -> Vec<Hash> {
     if let Some(counts) = counts {
         counts.start_reading(paths.len());
     }
@@ -328,15 +349,11 @@ pub(crate) fn fingerprint_all(
         // Not worth a thread.
         return paths
             .iter()
-            .inspect(|_| {
+            .map(|path| {
                 if let Some(counts) = counts {
                     counts.read.fetch_add(1, Ordering::Relaxed);
                 }
-            })
-            .map(|path| match fingerprint_file(&root.join(path)) {
-                Ok(fp) => Ok(Some(fp)),
-                Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-                Err(error) => Err(error),
+                Hash::of(&root.join(path))
             })
             .collect();
     }
@@ -345,33 +362,29 @@ pub(crate) fn fingerprint_all(
     // same process; handing out files from them would let it take files of this one, which
     // then were never read and looked removed.
     let next = AtomicUsize::new(0);
-    let parts: Vec<io::Result<Hashed>> = thread::scope(|scope| {
+    let parts: Vec<Hashed> = thread::scope(|scope| {
         let handles: Vec<_> = (0..threads.clamp(1, paths.len()))
             .map(|_| {
                 scope.spawn(|| {
                     let mut done = Vec::new();
                     loop {
                         let i = next.fetch_add(1, Ordering::Relaxed);
-                        let Some(path) = paths.get(i) else { return Ok(done) };
+                        let Some(path) = paths.get(i) else { return done };
                         if let Some(counts) = counts {
                             counts.read.fetch_add(1, Ordering::Relaxed);
                         }
-                        match fingerprint_file(&root.join(path)) {
-                            Ok(fp) => done.push((i, Some(fp))),
-                            Err(error) if error.kind() == ErrorKind::NotFound => done.push((i, None)),
-                            Err(error) => return Err(error),
-                        }
+                        done.push((i, Hash::of(&root.join(path))));
                     }
                 })
             })
             .collect();
         handles.into_iter().map(|h| h.join().expect("hashing threads do not panic")).collect()
     });
-    let mut out = vec![None; paths.len()];
+    let mut out = vec![Hash::Gone; paths.len()];
     for part in parts {
-        for (i, fp) in part? {
-            out[i] = fp;
+        for (i, hash) in part {
+            out[i] = hash;
         }
     }
-    Ok(out)
+    out
 }

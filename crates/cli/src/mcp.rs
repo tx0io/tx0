@@ -400,7 +400,11 @@ impl Server<'_> {
             "check_changed with a larger budget",
         );
         let structured = changed_json(&tree, &checked.all, &checked.ids, &found, rendered.shown, scope.len());
-        Ok(Reply { text: rendered.text, structured: Some(structured) })
+        let mut text = rendered.text;
+        for (path, reason) in &checked.report.read_errors {
+            let _ = writeln!(text, "note: {}", crate::report::read_error(path, reason));
+        }
+        Ok(Reply { text, structured: Some(structured) })
     }
 
     /// `rules_for`: the rules that run on a file, briefly.

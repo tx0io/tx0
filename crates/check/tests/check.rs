@@ -188,23 +188,33 @@ fn unreadable_broken_removed_and_unchecked_files_are_reported_apart() {
     assert_eq!(report, Report::default(), "no rule runs, so no file is read");
 }
 
+/// A file that cannot be read is reported with the reason and not checked; the check goes
+/// on with the other files.
 #[cfg(unix)]
 #[test]
-fn a_file_that_cannot_be_read_fails_the_check() {
+fn a_file_that_cannot_be_read_is_reported_and_the_rest_checked() {
     use std::os::unix::fs::PermissionsExt;
     let dir = TempDir::new();
     write(dir.path(), "main.go", MAIN);
+    write(dir.path(), "other.go", MAIN);
     let index = refreshed(dir.path());
     let path = dir.path().join("main.go");
     fs::set_permissions(&path, fs::Permissions::from_mode(0o000)).unwrap();
     if fs::read(&path).is_ok() {
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
         eprintln!("note: running with permission to read anything; skipping");
         return;
     }
     let config = Config::default();
-    let error = checker().check(&request(dir.path(), &index, &config)).unwrap_err();
-    assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+    let report = checker().check(&request(dir.path(), &index, &config));
     fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+    let report = report.unwrap();
+    assert_eq!(report.read_errors.len(), 1, "{:?}", report.read_errors);
+    assert_eq!(report.read_errors[0].0, "main.go");
+    assert!(report.read_errors[0].1.contains("denied"), "{}", report.read_errors[0].1);
+    assert_eq!(report.checked, 1, "other.go is checked");
+    assert!(report.findings.iter().all(|f| f.path == "other.go"));
+    assert!(report.unreadable.is_empty(), "not the list of files that are not UTF-8");
 }
 
 #[test]

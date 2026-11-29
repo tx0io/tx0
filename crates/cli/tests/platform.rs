@@ -217,3 +217,85 @@ fn fixes_keep_crlf_line_endings_and_byte_order_marks() {
     assert_eq!(project.read("a.c"), "\u{feff}long f(void) {\r\n  return 10L;\r\n}\r\n");
     assert_eq!(project.tx0(&["fix"]).stdout, "0 fixes applied in 0 files\n");
 }
+
+/// Makes `path` unreadable for the binary and returns what undoes it, or `None` where that
+/// is not possible (as root, who reads everything). On Unix the permissions are taken away;
+/// on Windows this process holds the file open without sharing, as editors, antivirus
+/// programs and sync clients do.
+fn lock(path: &std::path::Path) -> Option<Box<dyn FnOnce()>> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o000)).unwrap();
+        if std::fs::read(path).is_ok() {
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o644)).unwrap();
+            eprintln!("running with the right to read every file; nothing to check");
+            return None;
+        }
+        let path = path.to_owned();
+        Some(Box::new(move || {
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        }))
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::OpenOptionsExt;
+        let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(path).unwrap();
+        Some(Box::new(move || drop(held)))
+    }
+}
+
+/// A file that cannot be read is skipped and said once, in every format; it does not fail
+/// the check, does not change its exit code, keeps no findings from before, and is checked
+/// again once it can be read.
+#[test]
+fn a_file_that_cannot_be_read_is_skipped_and_said_once() {
+    let project = Project::new();
+    project.write("a.go", GO_BAD);
+    project.write("locked.go", GO_BAD.replace("main", "locked"));
+    let before = project.tx0(&["check", "--format", "json"]);
+    assert_eq!(findings(&before).len(), 2, "{before:?}");
+
+    let Some(unlock) = lock(&project.root().join("locked.go")) else { return };
+    let human = project.tx0(&["check"]);
+    let again = project.tx0(&["check"]);
+    let machine = project.tx0(&["check", "--format", "json"]);
+    let sarif = project.tx0(&["check", "--format", "sarif"]);
+    let agent = project.tx0(&["check", "--format", "agent"]);
+    project.write("a.go", "package main\n\nfunc main() {}\n");
+    let clean = project.tx0(&["check"]);
+    let hook = project.tx0_with_input(&["hook"], edited(&project, "s", "locked.go").as_bytes());
+    unlock();
+
+    assert_eq!(human.code, Some(1), "the finding in a.go decides: {human:?}");
+    assert_eq!(human.stderr.matches("could not read locked.go: ").count(), 1, "{}", human.stderr);
+    assert!(human.stderr.contains(", skipped"), "{}", human.stderr);
+    assert!(!human.stdout.contains("locked.go"), "no finding of it is kept: {}", human.stdout);
+    assert_eq!((again.code, again.stderr.as_str()), (human.code, human.stderr.as_str()), "said on every run");
+
+    assert_eq!(machine.code, Some(1), "{machine:?}");
+    let lines: Vec<Value> = machine.stdout.lines().map(json).collect();
+    let notes: Vec<&Value> = lines.iter().filter(|l| l.get("note").is_some()).collect();
+    assert_eq!(notes.len(), 1, "{}", machine.stdout);
+    assert_eq!(str_at(notes[0], "path"), "locked.go");
+    assert!(str_at(notes[0], "note").starts_with("could not read locked.go: "));
+    let paths: Vec<&str> =
+        lines.iter().filter(|l| l.get("rule").is_some()).map(|l| str_at(l, "path")).collect();
+    assert_eq!(paths, ["a.go"]);
+
+    let doc = json(&sarif.stdout);
+    let note = str_at(&doc, "runs.0.invocations.0.toolExecutionNotifications.0.message.text");
+    assert!(note.starts_with("could not read locked.go: "), "{note}");
+    assert_eq!(common::array_at(&doc, "runs.0.results").len(), 1);
+
+    assert!(agent.stdout.contains("note: could not read locked.go: "), "{}", agent.stdout);
+    assert_eq!(clean.code, Some(0), "a file that cannot be read does not fail the check: {clean:?}");
+
+    assert_eq!(hook.code, Some(0), "{hook:?}");
+    assert!(hook.stderr.contains("could not read locked.go: "), "{}", hook.stderr);
+
+    // Readable again: checked again, with its finding.
+    let after = project.tx0(&["check", "--format", "json"]);
+    let paths: Vec<String> = findings(&after).into_iter().map(|f| f.1).collect();
+    assert_eq!(paths, ["locked.go"], "{after:?}");
+}

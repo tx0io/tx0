@@ -417,6 +417,24 @@ pub fn write_sarif(
     tool_version: &str,
     rules: &[RuleMeta<'_>],
 ) -> fmt::Result {
+    write_sarif_noting(out, findings, ids, sources, tool_version, rules, &[])
+}
+
+/// [`write_sarif`], with notes about the run (such as files that could not be read) as
+/// warnings among the tool's execution notifications of its one invocation.
+///
+/// # Errors
+///
+/// Errors of `out`.
+pub fn write_sarif_noting(
+    out: &mut dyn fmt::Write,
+    findings: &[&Finding],
+    ids: &[&str],
+    sources: &dyn SourceTexts,
+    tool_version: &str,
+    rules: &[RuleMeta<'_>],
+    notes: &[String],
+) -> fmt::Result {
     let mut current: Option<(&str, Option<Positions<'_>>)> = None;
     let used: std::collections::BTreeSet<&str> = findings.iter().map(|f| f.rule.as_str()).collect();
     let index: BTreeMap<&str, usize> = used.iter().enumerate().map(|(i, rule)| (*rule, i)).collect();
@@ -512,8 +530,26 @@ pub fn write_sarif(
         w.end_object();
         w.drain_to(out)?;
     }
-    w.end_array().end_object().end_array().end_object();
+    w.end_array();
+    sarif_notifications(&mut w, notes);
+    w.end_object().end_array().end_object();
     w.drain_to(out)
+}
+
+/// The one invocation of a run with `notes` as its warnings, if there are any.
+fn sarif_notifications(w: &mut Writer, notes: &[String]) {
+    if notes.is_empty() {
+        return;
+    }
+    w.key("invocations").begin_array().begin_object();
+    w.key("executionSuccessful").boolean(true);
+    w.key("toolExecutionNotifications").begin_array();
+    for note in notes {
+        w.begin_object().field("level", "warning");
+        w.key("message").begin_object().field("text", note).end_object();
+        w.end_object();
+    }
+    w.end_array().end_object().end_array();
 }
 
 /// A relative path as the URI reference SARIF asks for: every byte other than letters,

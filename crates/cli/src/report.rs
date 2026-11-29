@@ -307,12 +307,21 @@ pub(crate) fn render_to(
                     writeln!(out, "note: {}", incomplete(path))?;
                 }
             }
+            for (path, reason) in &checked.report.read_errors {
+                writeln!(out, "note: {}", read_error(path, reason))?;
+            }
             Ok(())
         }
         Format::Json => {
             tx0_diagnostics::write_json_lines(out, &findings, &ids, outcome.status.as_deref(), &sources)?;
             for gone in &outcome.gone {
                 out.write_str(&gone_json(gone))?;
+                out.write_char('\n')?;
+            }
+            for (path, reason) in &checked.report.read_errors {
+                let mut w = Writer::new();
+                w.begin_object().field("note", &read_error(path, reason)).field("path", path).end_object();
+                out.write_str(&w.finish())?;
                 out.write_char('\n')?;
             }
             Ok(())
@@ -330,10 +339,26 @@ pub(crate) fn render_to(
                     tags: &r.tags,
                 })
                 .collect();
-            tx0_diagnostics::write_sarif(out, &findings, &ids, &sources, env!("CARGO_PKG_VERSION"), &rules)?;
+            let notes: Vec<String> =
+                checked.report.read_errors.iter().map(|(path, reason)| read_error(path, reason)).collect();
+            tx0_diagnostics::write_sarif_noting(
+                out,
+                &findings,
+                &ids,
+                &sources,
+                env!("CARGO_PKG_VERSION"),
+                &rules,
+                &notes,
+            )?;
             out.write_char('\n')
         }
-        Format::Human => human(out, tree, checked, outcome, &findings, &ids, &sources),
+        Format::Human => {
+            // On standard error, apart from the report: the file is not part of it.
+            for (path, reason) in &checked.report.read_errors {
+                eprintln!("tx0: {}", read_error(path, reason));
+            }
+            human(out, tree, checked, outcome, &findings, &ids, &sources)
+        }
     }
 }
 
@@ -396,6 +421,11 @@ fn human(
 /// The note on a file with syntax errors, in every format.
 pub(crate) fn incomplete(path: &str) -> String {
     format!("{path} has syntax errors; its findings may be incomplete")
+}
+
+/// The note on a file that is there but could not be read, in every format.
+pub(crate) fn read_error(path: &str, reason: &str) -> String {
+    format!("could not read {path}: {reason}, skipped")
 }
 
 /// The note on a file that was not read as text, in every format.

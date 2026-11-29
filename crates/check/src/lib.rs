@@ -494,6 +494,9 @@ pub struct Report {
     pub suppressed: usize,
     /// Files that are not valid UTF-8 and were not checked.
     pub unreadable: Vec<String>,
+    /// Files that are there but could not be read (no permission, or locked by another
+    /// program), with the reason, and were not checked.
+    pub read_errors: Vec<(String, String)>,
     /// Files with syntax errors, whose findings may be incomplete.
     pub with_syntax_errors: Vec<String>,
     /// For each checked file, the fingerprint of the content its findings were made from.
@@ -768,6 +771,8 @@ struct FileOutcome {
     path: String,
     cached: bool,
     unreadable: bool,
+    /// Why the file could not be read, when it was there but could not be read at all.
+    failed: Option<String>,
     analysis: Option<Analysis>,
     /// The fingerprint of the content that was analysed.
     content: Fingerprint,
@@ -1029,7 +1034,7 @@ impl Checker {
         request: &Request<'_>,
         run: &Run<'_>,
         progress: Option<&Progress>,
-    ) -> io::Result<Vec<(usize, FileOutcome)>> {
+    ) -> Vec<(usize, FileOutcome)> {
         let (sink, received) = mpsc::sync_channel::<(Fingerprint, Vec<u8>)>(WRITE_QUEUE);
         let sink = request.cache.is_some().then_some(sink);
         let outcome = self.check_one(request, run, &request.files[0], sink.as_ref());
@@ -1039,13 +1044,12 @@ impl Checker {
                 cache.offer(key, &encoded);
             }
         }
-        let outcome = outcome?;
         let mut counts = Counts::default();
         if progress.is_some() {
             counts.add(outcome.as_ref().is_some_and(|o| o.cached), request.files[0].stat.size, progress);
             counts.flush(progress);
         }
-        Ok(outcome.map(|o| vec![(0, o)]).unwrap_or_default())
+        outcome.map(|o| vec![(0, o)]).unwrap_or_default()
     }
 
     /// [`Checker::check`], counting the files done in `progress` as it goes, for a display
@@ -1093,7 +1097,7 @@ impl Checker {
             Vec::new()
         };
         let stop = (Mutex::new(false), Condvar::new());
-        let parts: Vec<io::Result<Vec<(usize, FileOutcome)>>> = if let Some(part) = inline {
+        let parts: Vec<Vec<(usize, FileOutcome)>> = if let Some(part) = inline {
             vec![part]
         } else {
             thread::scope(|scope| {
@@ -1127,14 +1131,14 @@ impl Checker {
                             loop {
                                 let Some(claim) = schedule.next() else {
                                     counts.flush(progress);
-                                    return Ok(done);
+                                    return done;
                                 };
                                 let i = claim.index;
                                 let entry = &request.files[i];
                                 if let Some(slot) = slot {
                                     slot.store(i + 1, Ordering::Relaxed);
                                 }
-                                let outcome = self.check_one(request, run, entry, sink.as_ref())?;
+                                let outcome = self.check_one(request, run, entry, sink.as_ref());
                                 drop(claim);
                                 if progress.is_some() {
                                     counts.add(
@@ -1156,7 +1160,7 @@ impl Checker {
         };
         let mut outcomes = Vec::new();
         for part in parts {
-            outcomes.extend(part?);
+            outcomes.extend(part);
         }
         outcomes.sort_by_key(|(i, _)| *i);
         let mut report = self.report(request, outcomes, progress);
@@ -1202,7 +1206,10 @@ impl Checker {
         let finished = finish_all(&mut outcomes, request);
         for ((_, outcome), finished) in outcomes.into_iter().zip(finished) {
             if outcome.unreadable {
-                report.unreadable.push(outcome.path);
+                match outcome.failed {
+                    Some(reason) => report.read_errors.push((outcome.path, reason)),
+                    None => report.unreadable.push(outcome.path),
+                }
                 continue;
             }
             let Some((file, positions, syntax_errors)) = finished else { continue };
@@ -1344,17 +1351,16 @@ impl Checker {
         run: &Run<'_>,
         entry: &Entry,
         sink: Option<&Sink>,
-    ) -> io::Result<Option<FileOutcome>> {
+    ) -> Option<FileOutcome> {
         let Run { selections, environments, projects, shares, flows } = *run;
         let language = self.pack_at(&entry.path, shares, request.config);
-        let Some(plan) = self.plan(&entry.path, entry.stat.size, language, |slot| {
+        let plan = self.plan(&entry.path, entry.stat.size, language, |slot| {
             self.selection(selections, request.config, slot, &entry.path)
-        }) else {
-            return Ok(None);
-        };
+        })?;
         let pack = plan.pack;
         let facts = plan.facts(projects, request.root, &entry.path);
         let unreadable = || plan.reports_unreadable().then(|| FileOutcome::unreadable(entry));
+        let failed = |reason| plan.reports_unreadable().then(|| FileOutcome::failed(entry, reason));
         let environment = plan
             .language
             .and_then(|at| self.environment_in(environments, at, request.root))
@@ -1366,10 +1372,11 @@ impl Checker {
         // file is read once.
         let unhashed = entry.content == tx0_index::metadata_fingerprint(&entry.path, &entry.stat);
         if environment.is_some() || unhashed {
-            match read_text(request, entry)? {
+            match read_text(request, entry) {
                 Read::Text(t) => text = Some(t),
-                Read::Gone => return Ok(None),
-                Read::Unreadable => return Ok(unreadable()),
+                Read::Gone => return None,
+                Read::Unreadable => return unreadable(),
+                Read::Failed(reason) => return failed(reason),
             }
         }
         if let (Some(environment), Some(text)) = (environment, &text) {
@@ -1384,22 +1391,24 @@ impl Checker {
         let summarize = plan.summarizes();
         let input = |content: Fingerprint, summary| plan.project_input(content, summary);
         if let Some((analysis, weight)) = self.cached(request, &entry.path, key) {
-            return Ok(Some(FileOutcome {
+            return Some(FileOutcome {
                 path: entry.path.clone(),
                 cached: true,
                 unreadable: false,
+                failed: None,
                 analysis: Some(analysis),
                 content: indexed,
                 project: input(indexed, None),
                 remember: weight.map(|w| (key, w)),
-            }));
+            });
         }
         let text = match text {
             Some(text) => text,
-            None => match read_text(request, entry)? {
+            None => match read_text(request, entry) {
                 Read::Text(t) => t,
-                Read::Gone => return Ok(None),
-                Read::Unreadable => return Ok(unreadable()),
+                Read::Gone => return None,
+                Read::Unreadable => return unreadable(),
+                Read::Failed(reason) => return failed(reason),
             },
         };
         // The file may have changed since the index was refreshed. The analysis is stored
@@ -1449,15 +1458,16 @@ impl Checker {
             }
             s
         });
-        Ok(Some(FileOutcome {
+        Some(FileOutcome {
             path: entry.path.clone(),
             cached: false,
             unreadable: false,
+            failed: None,
             analysis: Some(analysis),
             content,
             project: input(content, summary),
             remember: weight.map(|w| (key, w)),
-        }))
+        })
     }
 }
 
@@ -1521,23 +1531,35 @@ enum Read {
     Gone,
     /// Not valid UTF-8.
     Unreadable,
+    /// There, but it could not be read (no permission, or locked by another program): why.
+    Failed(String),
 }
 
-fn read_text(request: &Request<'_>, entry: &Entry) -> io::Result<Read> {
+fn read_text(request: &Request<'_>, entry: &Entry) -> Read {
     let bytes = match fs::read(request.root.join(&entry.path)) {
         Ok(bytes) => bytes,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Read::Gone),
-        Err(error) => return Err(error),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Read::Gone,
+        Err(error) => return Read::Failed(error.to_string()),
     };
-    Ok(String::from_utf8(bytes).map_or(Read::Unreadable, Read::Text))
+    String::from_utf8(bytes).map_or(Read::Unreadable, Read::Text)
 }
 
 impl FileOutcome {
     fn unreadable(entry: &Entry) -> Self {
+        Self::not_read(entry, None)
+    }
+
+    /// A file that could not be read at all, for `reason`.
+    fn failed(entry: &Entry, reason: String) -> Self {
+        Self::not_read(entry, Some(reason))
+    }
+
+    fn not_read(entry: &Entry, failed: Option<String>) -> Self {
         Self {
             path: entry.path.clone(),
             cached: false,
             unreadable: true,
+            failed,
             analysis: None,
             content: entry.content,
             project: None,
