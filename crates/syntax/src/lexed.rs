@@ -43,7 +43,13 @@ impl Lexed {
 
     #[inline]
     pub fn token(&mut self, kind: SyntaxKind, start: usize) {
-        self.tokens.push(Token { kind, start: offset(start), trivia: self.pending });
+        self.flagged_token(kind, start, 0);
+    }
+
+    /// A token with flags for the grammar, see [`Token::flags`].
+    #[inline]
+    pub fn flagged_token(&mut self, kind: SyntaxKind, start: usize, flags: u8) {
+        self.tokens.push(Token { kind, flags, start: offset(start), trivia: self.pending });
         self.pending = offset(self.trivia.len());
     }
 
@@ -52,7 +58,7 @@ impl Lexed {
     /// text and belongs to the next real one.
     #[inline]
     pub fn insert(&mut self, kind: SyntaxKind, start: usize) {
-        self.tokens.push(Token { kind, start: offset(start), trivia: self.pending });
+        self.tokens.push(Token { kind, flags: 0, start: offset(start), trivia: self.pending });
     }
 
     pub fn error(&mut self, start: usize, end: usize, message: impl Into<String>) {
@@ -63,6 +69,11 @@ impl Lexed {
     /// Ends the token stream with EOF, which takes the trivia at the end of the file.
     pub fn finish(&mut self, text_len: usize) {
         self.token(SyntaxKind::EOF, text_len);
+    }
+
+    /// Like [`Lexed::finish`], with flags for the grammar on EOF.
+    pub fn finish_flagged(&mut self, text_len: usize, flags: u8) {
+        self.flagged_token(SyntaxKind::EOF, text_len, flags);
     }
 
     #[must_use]

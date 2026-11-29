@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ANN_ASSIGN_STMT, ASSIGN_STMT, BLOCK, CLASS_DEF, EQ, NAME};
 use tx0_rule::{Context, Rule, Triggers};
@@ -57,13 +59,13 @@ impl Rule for ClassAttributeRedefined {
     fn check(&self, cx: &mut Context<'_>) {
         for class in cx.nodes_of(CLASS_DEF) {
             let Some(body) = class.child(BLOCK) else { continue };
-            let mut seen: Vec<&[u8]> = Vec::new();
+            let mut seen: HashSet<&[u8]> = HashSet::new();
             for stmt in body.children() {
                 let Some(name) = assigned(stmt) else { continue };
                 if name.starts_with(b"__") && name.ends_with(b"__") {
                     continue;
                 }
-                if seen.contains(&name) {
+                if !seen.insert(name) {
                     let shown = String::from_utf8_lossy(name).into_owned();
                     let target = stmt.first_child().unwrap_or(stmt);
                     cx.report(
@@ -73,8 +75,6 @@ impl Rule for ClassAttributeRedefined {
                         ),
                     )
                     .emit();
-                } else {
-                    seen.push(name);
                 }
             }
         }

@@ -24,7 +24,7 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
 
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint};
 use tx0_format::{SectionsWriter, TableWriter};
 
 pub mod git;
@@ -35,7 +35,7 @@ mod walk;
 
 pub use scope::Scope;
 pub use tree::{Tree, TreeDiff};
-pub use walk::Options;
+pub use walk::{Counts, Options};
 
 /// Domain of content fingerprints. Changing it invalidates every cache.
 pub const CONTENT_DOMAIN: &str = "tx0 file content v1";
@@ -145,9 +145,24 @@ impl Index {
     ///
     /// On file system errors. The index is unchanged in that case.
     pub fn refresh_with(&mut self, root: &Path, clock_probe: &Path, options: Options) -> io::Result<Changes> {
+        self.refresh_counted(root, clock_probe, options, None)
+    }
+
+    /// [`Index::refresh_with`], counting in `counts` how far it has come.
+    ///
+    /// # Errors
+    ///
+    /// On file system errors. The index is unchanged in that case.
+    pub fn refresh_counted(
+        &mut self,
+        root: &Path,
+        clock_probe: &Path,
+        options: Options,
+        counts: Option<&Counts>,
+    ) -> io::Result<Changes> {
         let scanned_at_ns = probe_clock(clock_probe);
         let mut changes = Changes::default();
-        let walk::Walked { mut files, skipped } = walk::walk(root, options)?;
+        let walk::Walked { mut files, skipped } = walk::walk(root, options, counts)?;
         files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
         changes.skipped = skipped;
         changes.skipped.sort_unstable();
@@ -194,7 +209,7 @@ impl Index {
         }
 
         let to_read: Vec<&str> = paired.iter().filter(|p| p.3).map(|p| p.0.as_str()).collect();
-        let mut read = walk::fingerprint_all(root, &to_read, options.threads)?.into_iter();
+        let mut read = walk::fingerprint_all(root, &to_read, options.threads, counts)?.into_iter();
         drop(to_read);
 
         // Nothing can fail from here on, so the old entries can be moved instead of copied.
@@ -460,9 +475,8 @@ fn settled(stat: &Stat, scanned_at_ns: i64) -> bool {
 /// never equals a content fingerprint and a file that comes to matter is read.
 #[must_use]
 pub fn metadata_fingerprint(path: &str, stat: &Stat) -> Fingerprint {
-    // Deriving the key of the domain is a hash of its own; it is done once per process.
-    static DOMAIN: std::sync::OnceLock<StableHasher> = std::sync::OnceLock::new();
-    let mut hasher = DOMAIN.get_or_init(|| StableHasher::new("tx0 file metadata v1")).clone();
+    static DOMAIN: Domain = Domain::new("tx0 file metadata v1");
+    let mut hasher = DOMAIN.hasher();
     hasher.write(path);
     hasher.write(&(stat.size, stat.mtime_ns, stat.ctime_ns, stat.inode));
     hasher.finish()
@@ -479,8 +493,9 @@ pub fn fingerprint_file(path: &Path) -> io::Result<Fingerprint> {
         /// which costs more than hashing most source files.
         static BUFFER: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     }
+    static CONTENT: Domain = Domain::new(CONTENT_DOMAIN);
     let mut file = fs::File::open(path)?;
-    let mut hasher = StableHasher::new(CONTENT_DOMAIN);
+    let mut hasher = CONTENT.hasher();
     BUFFER.with(|buffer| {
         let mut buffer = buffer.borrow_mut();
         if buffer.is_empty() {

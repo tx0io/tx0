@@ -85,12 +85,29 @@ impl<O: Copy + Eq> Disjunct<O> {
 }
 
 impl<O: Copy + Ord> Conjunction for Disjunct<O> {
+    // Both lists are sorted by value with one fact per value, so one walk over both
+    // compares them.
     fn common(&self, other: &Self) -> Self {
-        Self(self.0.iter().filter(|(v, f)| other.get(*v) == Some(*f)).copied().collect())
+        let mut theirs = other.0.iter().peekable();
+        let mut out = Vec::new();
+        for &(v, f) in &self.0 {
+            while theirs.next_if(|(w, _)| *w < v).is_some() {}
+            if theirs.peek().is_some_and(|&&(w, g)| w == v && g == f) {
+                out.push((v, f));
+            }
+        }
+        Self(out)
     }
 
     fn subsumes(&self, other: &Self) -> bool {
-        self.0.iter().all(|(v, f)| other.get(*v) == Some(*f))
+        if self.0.len() > other.0.len() {
+            return false;
+        }
+        let mut theirs = other.0.iter();
+        self.0.iter().all(|&(v, f)| {
+            // The first of theirs at or after `v` must be the same fact.
+            theirs.find(|(w, _)| *w >= v).is_some_and(|&(w, g)| w == v && g == f)
+        })
     }
 }
 
@@ -540,4 +557,46 @@ pub fn may_dereference_null(body: &Body) -> bool {
         }
     }
     body.insts.iter().any(|inst| dereferenced(body, inst).is_some_and(|base| maybe[base.index()]))
+}
+
+#[cfg(test)]
+mod tests {
+    use tx0_ir::ValueId;
+
+    use super::{Disjunct, Fact};
+    use crate::disjunctive::Conjunction;
+
+    /// Every disjunct over three values with two possible facts each, or none.
+    fn all() -> Vec<Disjunct> {
+        let facts = [None, Some(Fact::Null(())), Some(Fact::NonNull)];
+        let mut out = Vec::new();
+        for a in facts {
+            for b in facts {
+                for c in facts {
+                    let mut d = Disjunct::default();
+                    for (v, f) in [(1, a), (4, b), (9, c)] {
+                        if let Some(f) = f {
+                            d.set(ValueId(v), f);
+                        }
+                    }
+                    out.push(d);
+                }
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn walks_agree_with_lookups() {
+        let all = all();
+        for x in &all {
+            for y in &all {
+                let looked_up = x.facts().iter().all(|&(v, f)| y.get(v) == Some(f));
+                assert_eq!(x.subsumes(y), looked_up, "{x:?} {y:?}");
+                let common: Vec<_> =
+                    x.facts().iter().copied().filter(|&(v, f)| y.get(v) == Some(f)).collect();
+                assert_eq!(x.common(y).facts(), common.as_slice(), "{x:?} {y:?}");
+            }
+        }
+    }
 }

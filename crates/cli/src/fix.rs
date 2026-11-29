@@ -17,7 +17,6 @@ use tx0_fingerprint::Fingerprint;
 
 use crate::check::{Checked, Tree, checker};
 use crate::console::{Console, count, plural};
-use crate::progress::Spinner;
 use crate::{Context, Error, Target, atomic};
 
 const ROUNDS: usize = 4;
@@ -69,11 +68,8 @@ pub(crate) fn run(
 ) -> Result<(), Error> {
     let console = &context.console;
     let checker = checker();
-    let mut tree = Tree::open(&target.root, &checker, context, None)?;
-    let spinner = console.progress().then(|| Spinner::start(console, "checking"));
-    tree.progress = spinner.as_ref().map(Spinner::progress);
+    let tree = Tree::open(&target.root, &checker, context, &crate::check::Choice::default())?;
     let fixed = compute(&tree, target, options)?;
-    drop(spinner);
     if !options.dry_run {
         write(&tree, &fixed)?;
     }
@@ -387,7 +383,7 @@ mod tests {
         fs::write(root.join("tx0.toml"), "tier = \"all\"\n").unwrap();
         let context = context(dir.path());
         let checker = checker();
-        let tree = Tree::open(&root, &checker, &context, None).unwrap();
+        let tree = Tree::open(&root, &checker, &context, &crate::check::Choice::default()).unwrap();
         let target = Target { root: root.clone(), scope: Vec::new() };
         let fixed = compute(&tree, &target, &Options::default()).unwrap();
         assert_eq!(fixed.total(), 1, "{:?}", fixed.skipped);
@@ -418,7 +414,7 @@ mod tests {
         fs::write(root.join("tx0.toml"), "tier = \"all\"\n").unwrap();
         let context = context(dir.path());
         let checker = checker();
-        let tree = Tree::open(&root, &checker, &context, None).unwrap();
+        let tree = Tree::open(&root, &checker, &context, &crate::check::Choice::default()).unwrap();
         let target = Target { root: root.clone(), scope: Vec::new() };
         let fixed = compute(&tree, &target, &Options::default()).unwrap();
         assert_eq!(fixed.total(), 0, "{:?}", fixed.texts);

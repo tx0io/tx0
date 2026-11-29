@@ -112,7 +112,7 @@ impl Lowered {
 fn lower_file(tree: &SyntaxTree, scopes: &Scopes<'_>) -> Lowered {
     let root = tree.root();
     let package = scopes.package().unwrap_or_default().to_owned();
-    let mut shared = Shared { scopes, package, out: Vec::new(), nested: 0 };
+    let mut shared = Shared { scopes, package, out: Vec::new(), builders: Vec::new(), nested: 0 };
     let mut captured = Vec::new();
     members(&mut shared, root, "", &mut captured);
     shared.out.sort_by_key(|b| b.node);
@@ -228,6 +228,9 @@ struct Shared<'a, 'r> {
     scopes: &'r Scopes<'a>,
     package: String,
     out: Vec<LoweredBody>,
+    /// Builders of finished bodies, kept for their buffers. Bodies nest, so there can be
+    /// several.
+    builders: Vec<Builder>,
     /// Lambdas and classes in bodies around the one being lowered.
     nested: u32,
 }
@@ -320,9 +323,16 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
     ) -> (Body, Vec<TokenId>) {
         let key = FuncKey { package: shared.package.as_str().into(), path: path.as_str().into() };
         let tokens = node.token_ids().len();
+        let b = match shared.builders.pop() {
+            Some(mut b) => {
+                b.reset(key.clone(), kind, span(node));
+                b
+            }
+            None => Builder::new(key.clone(), kind, span(node)),
+        };
         let mut f = Fn {
             shared,
-            b: Builder::new(key.clone(), kind, span(node)),
+            b,
             cur: BlockId::ENTRY,
             node,
             path,
@@ -367,15 +377,16 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
             f.record_fields(end);
         }
         f.terminate(Terminator::Return(Vec::new()), end);
-        let captures = f.captures.clone();
-        let body = if let Ok(body) = f.b.finish() {
+        let Fn { shared, mut b, captures, .. } = f;
+        let body = if let Ok(body) = b.build() {
             body
         } else {
-            let mut b = Builder::new(key, kind, span(node));
+            b.reset(key, kind, span(node));
             b.set_flag(BodyFlags::OPAQUE);
             b.terminate(b.entry(), Terminator::Unreachable, span(node));
-            b.finish().unwrap_or_else(|_| unreachable!("a single terminated block"))
+            b.build().unwrap_or_else(|_| unreachable!("a single terminated block"))
         };
+        shared.builders.push(b);
         (body, captures)
     }
 

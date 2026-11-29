@@ -54,6 +54,8 @@ pub struct Console {
     pub choice: ColorChoice,
     /// The host name for `file:` hyperlinks.
     pub host: String,
+    /// `--quiet`: no progress at all, also where it would be plain lines.
+    pub quiet: bool,
 }
 
 /// Columns assumed when the terminal reports none.
@@ -81,6 +83,7 @@ impl Console {
             columns,
             choice: ColorChoice::Auto,
             host: host(),
+            quiet: false,
         }
     }
 
@@ -123,7 +126,7 @@ impl Console {
     /// Whether standard error shows a live line of progress.
     #[must_use]
     pub fn progress(&self) -> bool {
-        self.stderr_tty && self.attended()
+        self.stderr_tty && self.attended() && !self.quiet
     }
 
     /// Whether the interactive views of `tx0 watch` can run: keys come from a terminal and

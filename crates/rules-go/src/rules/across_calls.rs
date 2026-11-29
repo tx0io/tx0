@@ -28,7 +28,9 @@ use crate::taint::GoResolve;
 static RESOLVE: GoResolve = GoResolve;
 
 fn rule(name: &str, tags: &[&str], summary: &str, kind: EventKind) -> Box<dyn Rule> {
-    Box::new(DeepRule::new(info(name, Tier::All, Level::Warning, tags, summary), kind, &RESOLVE))
+    // Values followed through calls into other functions and files: the deepest analysis.
+    let info = info(name, Tier::All, Level::Warning, tags, summary).at_depth(tx0_config::Depth::Deep);
+    Box::new(DeepRule::new(info, kind, &RESOLVE))
 }
 
 pub(super) fn rules() -> Vec<Box<dyn Rule>> {

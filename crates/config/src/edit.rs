@@ -721,6 +721,81 @@ fn add_override(
     Ok(out)
 }
 
+/// What of a pack entry [`set_pack`] changes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PackField {
+    /// The tier of the packs, or `off`.
+    Tier,
+    /// The deepest rules of the packs that run.
+    Depth,
+}
+
+impl PackField {
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Tier => "tier",
+            Self::Depth => "depth",
+        }
+    }
+}
+
+/// Sets the tier or the depth of the packs `pattern` names in `[packs]`, or removes it with
+/// `None`; the other field stays. An entry with only a tier is written as `"pattern" =
+/// "tier"`, one with a depth as an inline table. An entry written with the theme alone,
+/// `security = "all"`, is the entry of `security/*`.
+///
+/// # Errors
+///
+/// As [`set`], and when the entry is neither a string nor a table.
+pub fn set_pack(
+    text: &str,
+    pattern: &str,
+    field: PackField,
+    value: Option<&str>,
+) -> Result<String, EditError> {
+    let place = Place::table("packs");
+    let key = match pattern.strip_suffix("/*") {
+        Some(theme)
+            if current(text, &place, pattern)?.is_none() && current(text, &place, theme)?.is_some() =>
+        {
+            theme.to_owned()
+        }
+        _ => pattern.to_owned(),
+    };
+    let mut table = match current(text, &place, &key)? {
+        None => Table::new(),
+        Some(Value::String(tier)) => {
+            let mut t = Table::new();
+            t.insert("tier", tier);
+            t
+        }
+        Some(Value::Table(t)) => t,
+        Some(other) => {
+            return error(format!("the entry of `{key}` is {}, not a tier or a table", other.type_name()));
+        }
+    };
+    let mut out = Table::new();
+    for name in ["tier", "depth"] {
+        let kept = if name == field.key() { value.map(Value::from) } else { table.get(name).cloned() };
+        if let Some(v) = kept {
+            out.insert(name, v);
+        }
+    }
+    for (k, v) in table.iter() {
+        if k != "tier" && k != "depth" {
+            out.insert(k, v.clone());
+        }
+    }
+    table = out;
+    let entry = match table.len() {
+        0 => None,
+        1 if table.get("tier").is_some() => table.get("tier").cloned(),
+        _ => Some(Value::Table(table)),
+    };
+    set(text, &place, &key, entry.as_ref())
+}
+
 /// A unified diff of two versions of a short text, with `context` lines around changes.
 #[must_use]
 pub fn diff(before: &str, after: &str, context: usize) -> Vec<(char, String)> {
@@ -771,7 +846,7 @@ pub fn diff(before: &str, after: &str, context: usize) -> Vec<(char, String)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Place, RuleScope, diff, set, set_rule_level, set_rule_param, strings};
+    use super::{PackField, Place, RuleScope, diff, set, set_pack, set_rule_level, set_rule_param, strings};
     use crate::{Config, Level, ParamValue, Tier};
     use tx0_toml::Value;
 
@@ -946,6 +1021,31 @@ errors = 0 # never
             assert_eq!(tx0_toml::parse(&added).unwrap().table().get(key), Some(&value));
             assert_eq!(set(&added, &Place::top(), key, None).unwrap(), base);
         });
+    }
+
+    #[test]
+    fn pack_entries_in_both_forms() {
+        let text = "tier = \"recommended\"\n";
+        let all = set_pack(text, "security/*", PackField::Tier, Some("all")).unwrap();
+        assert_eq!(all, "tier = \"recommended\"\n\n[packs]\n\"security/*\" = \"all\"\n");
+        let deep = set_pack(&all, "security/*", PackField::Depth, Some("deep")).unwrap();
+        assert!(deep.ends_with("\"security/*\" = { tier = \"all\", depth = \"deep\" }\n"), "{deep}");
+        let depth_only = set_pack(&deep, "security/*", PackField::Tier, None).unwrap();
+        assert!(depth_only.ends_with("\"security/*\" = { depth = \"deep\" }\n"), "{depth_only}");
+        let emptied = set_pack(&depth_only, "security/*", PackField::Depth, None).unwrap();
+        assert_eq!(emptied, "tier = \"recommended\"\n\n[packs]\n");
+        // The theme alone is the entry of its packs, and comments stay.
+        let themed = "[packs]\nsecurity = \"all\" # for the audit\n\"style/naming\" = \"off\"\n";
+        let stricter = set_pack(themed, "security/*", PackField::Tier, Some("strict")).unwrap();
+        assert_eq!(stricter, "[packs]\nsecurity = \"strict\" # for the audit\n\"style/naming\" = \"off\"\n");
+        let capped =
+            set_pack(&stricter, "reliability/null-safety", PackField::Depth, Some("project")).unwrap();
+        let config = config(&capped);
+        let entry = config.packs.iter().find(|p| p.pattern == "reliability/null-safety").unwrap();
+        assert_eq!(entry.depth, Some(crate::Depth::Project));
+        assert_eq!(entry.selection, None);
+        assert_eq!(config.packs[0].pattern, "security/*");
+        assert_eq!(config.packs[0].selection, Some(crate::Selection::Tier(Tier::Strict)));
     }
 
     #[test]

@@ -17,13 +17,16 @@ pub(crate) struct ImportCycle(RuleInfo);
 
 impl ImportCycle {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "import-cycle",
-            Tier::Strict,
-            Level::Warning,
-            &["smell", "maintainability"],
-            "a module imports, directly or through other modules, a module that imports it",
-        ))
+        Self(
+            info(
+                "import-cycle",
+                Tier::Strict,
+                Level::Warning,
+                &["smell", "maintainability"],
+                "a module imports, directly or through other modules, a module that imports it",
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

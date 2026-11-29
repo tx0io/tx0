@@ -10,12 +10,14 @@
 //! its contents (a Merkle tree). An edit inside one function therefore changes the
 //! fingerprint of that function and of the file, and of nothing else.
 
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
 
 use crate::{NodeId, SyntaxTree, TriviaClass, WalkEvent};
 
 /// Domain of syntax fingerprints. Changing the encoding below requires a new version.
 pub const SYNTAX_DOMAIN: &str = "tx0 syntax v1";
+
+static SYNTAX: Domain = Domain::new(SYNTAX_DOMAIN);
 
 const ENTER: u8 = 0;
 const LEAVE: u8 = 1;
@@ -35,7 +37,7 @@ impl SyntaxTree {
     pub fn fingerprint(&self) -> SyntaxFingerprint {
         let language = self.language;
         let new_hasher = || {
-            let mut hasher = StableHasher::new(SYNTAX_DOMAIN);
+            let mut hasher = SYNTAX.hasher();
             hasher.write(language.name);
             hasher.write(&language.version);
             hasher

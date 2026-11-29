@@ -20,7 +20,8 @@ impl AmbiguousInheritedCall {
             Level::Note,
             &["smell"],
             "an inner class calls an inherited method without a receiver while an enclosing class declares one of the same name",
-        ))
+        )
+        .at_depth(tx0_config::Depth::Project))
     }
 }
 

@@ -64,6 +64,10 @@ commands:
     --delta              compare with the previous check: new, open and fixed findings
     --level L            only findings of level L and above: note, warning or error
     --tier T             use tier T instead of the one in tx0.toml
+    --profile P          check with the profile agent, ci or audit (or none)
+    --use LIST           choose packs and depth over tx0.toml, such as
+                         security:all,style:off,deep:off or
+                         security/injection:all:deep,depth:project
     --max-findings N     show at most N findings; 50 for --format agent, all otherwise;
                          0 shows all
     --root DIR           the root of the tree; by default the nearest directory above
@@ -103,7 +107,9 @@ commands:
                          named in tx0.toml or tx0-baseline.txt
   hook [FILE...]         check files after an edit, for the hooks of coding agents; without
                          FILE, reads the hook's JSON on standard input; prints what the
-                         agent introduced in its session on standard error and exits with 2
+                         agent introduced in its session on standard error and exits with 2;
+                         checks with the profile agent unless tx0.toml names one or
+                         --profile, --use or --tier say otherwise
     --before             note the files before an edit instead, for a hook that runs then
     --block C            the least certainty that blocks: high (default), medium or low;
                          less certain findings are hints
@@ -123,7 +129,15 @@ commands:
     --dry-run            show the changes as a diff and write nothing
     --user               also change files outside the repository
   rules [PATH] [--path FILE]
-                         list the rules, and whether each runs on FILE
+                         list the rules with their pack, depth, tier and level, and whether
+                         each runs on FILE
+    --pack P             only the rules of P: a pack such as security/injection, a theme
+                         such as security, or security/*
+    --depth D            only the rules of depth D: fast, project or deep
+    --preset NAME        only the rules a preset turns on: owasp-top-10 or cwe-top-25
+  packs [PATH]           list the packs by theme with their rules by language, tier and
+                         depth, the tier and depth tx0.toml chooses for each, and the presets
+    --format F           human (default) or json
   status [PATH]          refresh the index of PATH and show what changed since the last run
   tree [PATH] [--depth N]
                          show the fingerprints of PATH and its directories
@@ -134,7 +148,8 @@ commands:
     --live               show all current findings on the whole screen
   ui [PATH...]           browse the findings in the terminal and act on them; they follow
                          the files as they change (`tx0 ui --help` lists the keys)
-    --tier T             use tier T instead of the one in tx0.toml
+    --tier T, --profile P, --use LIST
+                         as for check
   lsp [PATH]             run a language server that shows findings in the editor as you type
   mcp [PATH]             serve tools for coding agents over stdio (Model Context Protocol)
   cache [stats|prune] [--budget SIZE]
@@ -157,6 +172,8 @@ options:
   --no-cache             analyse every file again, without reading or storing analyses
   --color WHEN           auto (default), always or never; auto uses colors and a line of
                          progress in a terminal, and follows NO_COLOR and CLICOLOR_FORCE
+  --quiet, -q            show no progress; outside a terminal, runs longer than a few
+                         seconds print a plain line of progress now and then otherwise
 
 environment: TX0_CACHE is the cache directory, TX0_CACHE_BUDGET its size (default 20G).
 
@@ -283,13 +300,20 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
     let timings = take_flag(&mut args, "--timings") || context.timings;
     let no_cache = take_flag(&mut args, "--no-cache") || context.no_cache;
     let mut context = Context { no_cache, timings, ..context.clone() };
+    if take_flag(&mut args, "--quiet") || take_flag(&mut args, "-q") {
+        context.console.quiet = true;
+    }
     if let Some(name) = take_text(&mut args, "--color")? {
         context.console.choice = console::ColorChoice::parse(name).ok_or_else(|| {
             Error::Usage(format!("unknown color choice `{name}`, expected auto, always or never"))
         })?;
     }
     let start = Instant::now();
-    let result = command(&args, &context, out);
+    if let Some(label) = activity(&args, &context.console) {
+        progress::begin(&context.console, label);
+    }
+    let result = command(&args, &context, &mut progress::Output(out));
+    progress::end();
     if timings {
         eprintln!("total: {:.1} ms", start.elapsed().as_secs_f64() * 1000.0);
         if let Some(usage) = usage() {
@@ -309,6 +333,34 @@ fn usage() -> Option<String> {
         system.as_millis(),
         peak >> 20
     ))
+}
+
+/// What a command shows progress as, for the commands that may take a while. Machine
+/// formats show none when they are written to the terminal, nor the format for agents in
+/// one, whose output is read as it is.
+fn activity(args: &[&str], console: &console::Console) -> Option<&'static str> {
+    let format = args.iter().position(|a| *a == "--format").and_then(|i| args.get(i + 1)).copied();
+    if matches!(format, Some("json" | "sarif" | "agent")) && console.stdout_tty {
+        return None;
+    }
+    Some(match args {
+        ["check" | "baseline" | "gate" | "suppress", ..] => "checking",
+        ["explain", _] => "looking it up",
+        ["fix", ..] => "fixing",
+        ["metrics", ..] => "measuring",
+        ["coverage", ..] => "reading coverage",
+        ["push", ..] => "pushing",
+        ["status" | "tree", ..] => "scanning the tree",
+        ["diff", ..] => "comparing",
+        ["cache", "prune", ..] => "pruning the cache",
+        ["cache", "export", ..] => "exporting the cache",
+        ["cache", "import", ..] => "importing the cache",
+        ["doctor", ..] => "looking at the setup",
+        ["login", ..] => "logging in",
+        ["logout", ..] => "logging out",
+        ["whoami", ..] => "asking the server",
+        _ => return None,
+    })
 }
 
 fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
@@ -375,12 +427,8 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
             Error::Feedback(_) => e,
             other => Error::Hook(Box::new(other)),
         }),
-        ["rules", rest @ ..] => {
-            let mut rest = rest.to_vec();
-            let path = take_text(&mut rest, "--path")?;
-            let listing = check::rules_listing(&canonical(&one_path(&rest)?)?, path, false)?;
-            write(out.write_all(listing.as_bytes()))
-        }
+        ["rules", rest @ ..] => rules_command(rest, out),
+        ["packs", rest @ ..] => packs_command(rest, out),
         ["init", rest @ ..] => {
             let mut rest = rest.to_vec();
             if take_flag(&mut rest, "--agents") {
@@ -459,6 +507,30 @@ fn watch_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Resul
     }
 }
 
+/// `tx0 rules` with its options.
+fn rules_command(rest: &[&str], out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    let path = take_text(&mut rest, "--path")?;
+    let filter = check::RuleFilter::parse(&mut rest)?;
+    let choice = check::Choice::parse(&mut rest)?;
+    let root = canonical(&one_path(&rest)?)?;
+    let listing = check::rules_listing(&root, path, &filter, &choice, false)?;
+    out.write_all(listing.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+}
+
+/// `tx0 packs` with its options.
+fn packs_command(rest: &[&str], out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    let json = match take_text(&mut rest, "--format")? {
+        None | Some("human") => false,
+        Some("json") => true,
+        Some(other) => return Err(Error::Usage(format!("unknown format `{other}`, expected human or json"))),
+    };
+    let choice = check::Choice::parse(&mut rest)?;
+    let listing = check::packs_listing(&canonical(&one_path(&rest)?)?, &choice, json)?;
+    out.write_all(listing.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+}
+
 /// `tx0 hook [--before] [--block C] [--budget N] [--root DIR] [FILE...]`.
 fn hook_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
     let mut rest = rest.to_vec();
@@ -472,6 +544,10 @@ fn hook_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result
         options.budget = budget;
     }
     let root = take_text(&mut rest, "--root")?;
+    let choice = check::Choice::parse(&mut rest)?;
+    if !choice.is_empty() {
+        options.choice = choice;
+    }
     let files = paths(&rest)?;
     agents::hook(&files, root, &options, context, io::stdin().lock(), out)
 }
@@ -479,16 +555,10 @@ fn hook_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result
 /// `tx0 ui` with its options.
 fn ui_command(rest: &[&str], context: &Context) -> Result<(), Error> {
     let mut rest = rest.to_vec();
-    let tier = take_text(&mut rest, "--tier")?
-        .map(|name| {
-            tx0_config::Tier::parse(name).ok_or_else(|| {
-                Error::Usage(format!("unknown tier `{name}`, expected default, recommended, strict or all"))
-            })
-        })
-        .transpose()?;
+    let choice = check::Choice::parse(&mut rest)?;
     let root = take_text(&mut rest, "--root")?;
     let target = Target::find(&paths(&rest)?, root)?;
-    ui::run(&target, &ui::Options { tier }, context)
+    ui::run(&target, &ui::Options { choice }, context)
 }
 
 /// `tx0 cache [stats|prune|export FILE|import FILE] [--budget SIZE]`.
@@ -819,9 +889,14 @@ pub(crate) fn refreshed_with(
     context: &Context,
     options: tx0_index::Options,
 ) -> Result<(Index, Changes), Error> {
+    let progress = progress::current();
+    if let Some(progress) = &progress {
+        progress.set_phase(tx0_check::Phase::Scanning);
+    }
     let state = State::for_root(root, context);
     let mut index = timed(context, "load index", || state.load());
-    let changes = timed(context, "refresh", || index.refresh_with(root, &state.probe, options))
+    let counts = progress.as_deref().map(tx0_check::Progress::scan);
+    let changes = timed(context, "refresh", || index.refresh_counted(root, &state.probe, options, counts))
         .map_err(|e| Error::Io(root.to_owned(), e))?;
     if !changes.is_empty() || changes.read > 0 {
         // The index is only a cache: the next run refreshes what it lacks.
@@ -979,8 +1054,30 @@ const CONFIG_TEMPLATE: &str = r#"# Configuration of tx0. Every setting is option
 # "recommended", "strict" or "all". Each tier includes the ones before it.
 tier = "default"
 
+# Presets turn on the rules of a published list of weaknesses, whatever their tier:
+# "owasp-top-10" (2021) and "cwe-top-25" (2024). `tx0 rules --preset NAME` lists them.
+# presets = ["owasp-top-10"]
+
+# A profile chooses packs, depth and a tier for one use: "agent" (what `tx0 hook`
+# uses), "ci" or "audit". tx0.toml wins over it.
+# profile = "ci"
+
 # Paths that are not checked, as in .gitignore.
 # exclude = ["vendor/**", "third_party/**"]
+
+# Packs choose a tier per topic, over the tier above: a theme such as "security", a
+# pack such as "security/injection", or "*". `tx0 packs` lists them. A table also
+# sets the deepest rules of the packs that run: "fast" (one file), "project"
+# (declarations across files) or "deep" (values followed across functions and files).
+# [packs]
+# security = "all"
+# style = "off"
+# "reliability/null-safety" = { tier = "strict", depth = "project" }
+
+# The deepest rules that run where no pack says, and the tier of the rules of a depth.
+# [depth]
+# default = "deep"
+# deep = "recommended"
 
 # When `tx0 check` fails: the most findings it may report, by level or in total.
 # Without this table, any finding fails it.

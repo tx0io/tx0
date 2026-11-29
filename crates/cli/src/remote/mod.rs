@@ -91,6 +91,12 @@ pub(crate) fn login(url: Option<&str>, open_browser: bool, out: &mut dyn Write) 
     writeln!(out, "waiting for the approval...").map_err(Error::output)?;
     out.flush().map_err(Error::output)?;
     let token = loop {
+        let left = expires.saturating_duration_since(Instant::now()).as_secs();
+        crate::progress::say(format!(
+            "waiting for the approval; the code expires in {} min {} s",
+            left / 60,
+            left % 60
+        ));
         std::thread::sleep(Duration::from_secs(interval));
         if Instant::now() > expires {
             return Err(Error::Invalid(
@@ -228,7 +234,7 @@ fn current(tree: &Tree<'_>, out: &mut dyn Write) -> Result<(Vec<Entry>, TreeRoot
     }
     writeln!(out, "the last check is not of the tree as it is; checking it").map_err(Error::output)?;
     let checked = tree.check_index(&index, &[])?;
-    last::save(&state.last, &checked, &tree.config_digest);
+    last::save(&state.last, &checked, &tree.config_digest, None);
     Ok((last::entries(&checked), (root, files)))
 }
 
@@ -240,7 +246,7 @@ pub(crate) fn push(
     out: &mut dyn Write,
 ) -> Result<(), Error> {
     let rules = checker();
-    let tree = Tree::open(&target.root, &rules, context, None)?;
+    let tree = Tree::open(&target.root, &rules, context, &crate::check::Choice::default())?;
     let (entries, root) = current(&tree, out)?;
     send(&tree, &entries, &root, options, out)
 }

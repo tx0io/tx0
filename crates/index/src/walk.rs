@@ -7,7 +7,7 @@
 use std::fs;
 use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 
@@ -41,6 +41,42 @@ impl Default for Options {
             relevant: None,
             hash_later: false,
         }
+    }
+}
+
+/// How far a refresh has come, for a display that reads it from another thread. The walk
+/// adds the files of each directory it lists, so counting costs one atomic addition per
+/// directory; the reading claims files from [`Counts::read`] itself, so it costs nothing.
+#[derive(Debug, Default)]
+pub struct Counts {
+    listed: AtomicUsize,
+    walked: AtomicBool,
+    to_read: AtomicUsize,
+    read: AtomicUsize,
+}
+
+impl Counts {
+    /// Files listed so far.
+    #[must_use]
+    pub fn listed(&self) -> usize {
+        self.listed.load(Ordering::Relaxed)
+    }
+
+    /// `None` while the tree is listed; then the files that are read because their metadata
+    /// changed, and how many of them were read (or are being read).
+    #[must_use]
+    pub fn reading(&self) -> Option<(usize, usize)> {
+        if !self.walked.load(Ordering::Acquire) {
+            return None;
+        }
+        let total = self.to_read.load(Ordering::Relaxed);
+        Some((self.read.load(Ordering::Relaxed).min(total), total))
+    }
+
+    pub(crate) fn start_reading(&self, total: usize) {
+        self.read.store(0, Ordering::Relaxed);
+        self.to_read.store(total, Ordering::Relaxed);
+        self.walked.store(true, Ordering::Release);
     }
 }
 
@@ -92,7 +128,7 @@ struct Queue {
 }
 
 /// Lists every file below `root`, in no particular order.
-pub(crate) fn walk(root: &Path, options: Options) -> io::Result<Walked> {
+pub(crate) fn walk(root: &Path, options: Options, counts: Option<&Counts>) -> io::Result<Walked> {
     let mut chain = Vec::new();
     if options.ignore_files {
         let exclude = Rules::read(&root.join(".git/info/exclude"));
@@ -111,6 +147,9 @@ pub(crate) fn walk(root: &Path, options: Options) -> io::Result<Walked> {
         let Some(job) = jobs.pop() else { return Ok(walked) };
         let mut found = Vec::new();
         visit(&job, &filter, options, &mut walked, &mut found)?;
+        if let Some(counts) = counts {
+            counts.listed.store(walked.files.len(), Ordering::Relaxed);
+        }
         jobs.extend(found);
         visited += 1;
     }
@@ -119,8 +158,9 @@ pub(crate) fn walk(root: &Path, options: Options) -> io::Result<Walked> {
     }
     let shared = (Mutex::new(Queue { jobs, busy: 0, error: None }), Condvar::new(), AtomicUsize::new(0));
     let results: Vec<io::Result<Walked>> = thread::scope(|scope| {
-        let handles: Vec<_> =
-            (0..options.threads.max(1)).map(|_| scope.spawn(|| worker(&shared, &filter, options))).collect();
+        let handles: Vec<_> = (0..options.threads.max(1))
+            .map(|_| scope.spawn(|| worker(&shared, &filter, options, counts)))
+            .collect();
         handles.into_iter().map(|h| h.join().expect("walker threads do not panic")).collect()
     });
     for result in results {
@@ -138,6 +178,7 @@ fn worker(
     shared: &(Mutex<Queue>, Condvar, AtomicUsize),
     filter: &Filter,
     options: Options,
+    counts: Option<&Counts>,
 ) -> io::Result<Walked> {
     let (lock, ready, idle) = shared;
     let mut out = Walked::default();
@@ -168,7 +209,11 @@ fn worker(
             }
         }
         let job = local.pop().expect("a job was taken");
+        let before = out.files.len();
         let result = visit(&job, filter, options, &mut out, &mut local);
+        if let Some(counts) = counts {
+            counts.listed.fetch_add(out.files.len() - before, Ordering::Relaxed);
+        }
         if let Err(error) = result {
             let mut queue = lock.lock().expect("queue lock");
             queue.error.get_or_insert(error);
@@ -274,7 +319,11 @@ pub(crate) fn fingerprint_all(
     root: &Path,
     paths: &[&str],
     threads: usize,
+    counts: Option<&Counts>,
 ) -> io::Result<Vec<Option<Fingerprint>>> {
+    if let Some(counts) = counts {
+        counts.start_reading(paths.len());
+    }
     if paths.len() <= 1 || threads <= 1 {
         // Not worth a thread.
         return paths
@@ -286,7 +335,9 @@ pub(crate) fn fingerprint_all(
             })
             .collect();
     }
-    let next = AtomicUsize::new(0);
+    // With counts, the counter that hands out the files is the one a display reads.
+    let own = AtomicUsize::new(0);
+    let next = counts.map_or(&own, |c| &c.read);
     let parts: Vec<io::Result<Hashed>> = thread::scope(|scope| {
         let handles: Vec<_> = (0..threads.clamp(1, paths.len()))
             .map(|_| {

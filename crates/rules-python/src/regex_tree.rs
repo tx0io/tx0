@@ -94,7 +94,7 @@ impl Node {
 /// Parses a pattern, or gives `None` for one this parser does not follow.
 pub(crate) fn parse(pattern: &str) -> Option<Node> {
     let chars: Vec<char> = pattern.chars().collect();
-    let mut parser = Parser { chars: &chars, at: 0 };
+    let mut parser = Parser { chars: &chars, at: 0, depth: 0 };
     let node = parser.alternation()?;
     (parser.at == chars.len()).then_some(node)
 }
@@ -102,7 +102,12 @@ pub(crate) fn parse(pattern: &str) -> Option<Node> {
 struct Parser<'a> {
     chars: &'a [char],
     at: usize,
+    /// Groups around the current position.
+    depth: u32,
 }
+
+/// Groups within each other in a pattern, at most; a deeper pattern is not followed.
+const MAX_GROUP_DEPTH: u32 = 256;
 
 impl Parser<'_> {
     fn peek(&self) -> Option<char> {
@@ -156,6 +161,10 @@ impl Parser<'_> {
             let possessive = !lazy && self.peek() == Some('+');
             if lazy || possessive {
                 self.at += 1;
+            }
+            if matches!(node, Node::Repeat(..)) {
+                // `a**` is an error: a repeat cannot be repeated.
+                return None;
             }
             node = Node::Repeat(Box::new(node), Quantifier { min, max, lazy, possessive });
         }
@@ -331,7 +340,13 @@ impl Parser<'_> {
         } else {
             Group::Capturing
         };
-        let inner = self.alternation()?;
+        if self.depth >= MAX_GROUP_DEPTH {
+            return None;
+        }
+        self.depth += 1;
+        let inner = self.alternation();
+        self.depth -= 1;
+        let inner = inner?;
         if self.peek() != Some(')') {
             return None;
         }
@@ -378,6 +393,21 @@ mod tests {
         assert!(parse("(a|)").is_some_and(|n| n.nullable()));
         assert!(!parse("a+").is_some_and(|n| n.nullable()));
         assert!(!parse("[ab]").is_some_and(|n| n.nullable()));
+    }
+
+    #[test]
+    fn deep_patterns_are_not_followed() {
+        let deep = format!("{}a{}", "(".repeat(100_000), ")".repeat(100_000));
+        let parsed = std::thread::Builder::new()
+            .stack_size(1 << 20)
+            .spawn(move || parse(&deep).is_none())
+            .expect("spawn a parser thread")
+            .join()
+            .expect("the parser thread finished");
+        assert!(parsed);
+        assert!(parse(&format!("{}a{}", "(".repeat(200), ")".repeat(200))).is_some());
+        assert!(parse(&format!("a{}", "+".repeat(100_000))).is_none());
+        assert!(parse("a+?b*+c{2}?").is_some());
     }
 
     #[test]

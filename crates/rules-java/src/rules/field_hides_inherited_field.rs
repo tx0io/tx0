@@ -19,13 +19,16 @@ pub(crate) struct FieldHidesInheritedField(RuleInfo);
 
 impl FieldHidesInheritedField {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "field-hides-inherited-field",
-            Tier::Recommended,
-            Level::Warning,
-            &["smell", "maintainability"],
-            "an instance field reuses the name of an instance field inherited from a superclass",
-        ))
+        Self(
+            info(
+                "field-hides-inherited-field",
+                Tier::Recommended,
+                Level::Warning,
+                &["smell", "maintainability"],
+                "an instance field reuses the name of an instance field inherited from a superclass",
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

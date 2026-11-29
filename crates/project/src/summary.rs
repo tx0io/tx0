@@ -476,6 +476,17 @@ pub(crate) struct Prints {
     pub(crate) flows: Fingerprint,
 }
 
+impl Prints {
+    fn print(&self) -> Fingerprint {
+        let mut h = StableHasher::new("tx0 project summary v2");
+        h.write(&self.interface);
+        h.write(&self.imports);
+        h.write(&self.refs);
+        h.write(&self.flows);
+        h.finish()
+    }
+}
+
 impl Summary {
     /// The text of a name.
     #[must_use]
@@ -580,12 +591,15 @@ impl Summary {
     /// Everything the second phase can read of this file, positions left out.
     #[must_use]
     pub fn print(&self) -> Fingerprint {
-        let mut h = StableHasher::new("tx0 project summary v2");
-        h.write(&self.prints.interface);
-        h.write(&self.prints.imports);
-        h.write(&self.prints.refs);
-        h.write(&self.prints.flows);
-        h.finish()
+        self.prints.print()
+    }
+
+    /// The [`Summary::print`] of the summary `bytes` encode, as [`Summary::encode`] wrote
+    /// them, read from their header without decoding the rest; `None` if they do not start
+    /// as a summary of this version does.
+    #[must_use]
+    pub fn print_of(bytes: &[u8]) -> Option<Fingerprint> {
+        crate::encode::summary_prints(bytes).map(|prints| prints.print())
     }
 
     /// The key of a flow record.

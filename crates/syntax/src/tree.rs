@@ -8,6 +8,10 @@ use crate::{Language, SyntaxKind, SyntaxNode, SyntaxToken};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Token {
     pub kind: SyntaxKind,
+    /// What the lexer noted about the token for its own grammar, such as whether a line
+    /// break comes before it; zero where a language notes nothing. It fills padding, so a
+    /// token takes no more room for it.
+    pub flags: u8,
     pub start: u32,
     /// Index of the first trivia piece before this token. The pieces up to the next
     /// token's `trivia` lead this token.

@@ -5,7 +5,7 @@
 //! A line is coverable when a report lists it, and covered when it was run at least once.
 //! Branch coverage is not read.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
 mod xml;
@@ -78,11 +78,8 @@ impl Coverage {
     #[must_use]
     pub fn map(&self, tree: &[&str], root: &str) -> Mapped {
         let set: BTreeSet<&str> = tree.iter().copied().collect();
-        // Paths by file name, for matching endings.
-        let mut by_name: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
-        for path in tree {
-            by_name.entry(path.rsplit('/').next().unwrap_or(path)).or_default().push(path);
-        }
+        // Built on the first path that needs it.
+        let mut endings = None;
         let root = root.trim_end_matches('/');
         let mut mapped = Mapped::default();
         for (raw, lines) in &self.files {
@@ -95,7 +92,7 @@ impl Coverage {
                 let relative = c.strip_prefix(root).and_then(|r| r.strip_prefix('/')).unwrap_or(c);
                 set.get(relative).copied()
             });
-            let found = found.or_else(|| by_ending(&path, &by_name));
+            let found = found.or_else(|| by_ending(&path, endings.get_or_insert_with(|| Endings::new(tree))));
             match found {
                 Some(file) => {
                     let mine = mapped.files.entry(file.to_owned()).or_default();
@@ -111,6 +108,39 @@ impl Coverage {
     }
 }
 
+/// How the lines of a file read again are combined with those read before.
+#[derive(Clone, Copy)]
+enum Combine {
+    /// The runs of both count.
+    Sum,
+    /// The larger count holds.
+    Max,
+    /// The later count holds.
+    Replace,
+}
+
+impl Coverage {
+    /// Adds the lines of a file read in one piece, as a record or a class, to those read
+    /// before for the same path. Collecting them apart first saves a lookup of the path for
+    /// every line.
+    fn add(&mut self, file: Option<(String, Lines)>, combine: Combine) {
+        let Some((path, lines)) = file else { return };
+        let mine = self.files.entry(path).or_default();
+        if mine.is_empty() {
+            *mine = lines;
+            return;
+        }
+        for (line, hits) in lines {
+            let slot = mine.entry(line).or_insert(0);
+            *slot = match combine {
+                Combine::Sum => slot.saturating_add(hits),
+                Combine::Max => (*slot).max(hits),
+                Combine::Replace => hits,
+            };
+        }
+    }
+}
+
 fn normalize(path: &str) -> String {
     let path = path.replace('\\', "/");
     let mut path = path.as_str();
@@ -120,26 +150,38 @@ fn normalize(path: &str) -> String {
     path.to_owned()
 }
 
+/// Every ending of the tree's paths at a `/` (each path itself included), with the first
+/// path that ends so and how many do.
+struct Endings<'t>(HashMap<&'t str, (&'t str, usize)>);
+
+impl<'t> Endings<'t> {
+    fn new(tree: &[&'t str]) -> Self {
+        let mut endings: HashMap<&str, (&str, usize)> = HashMap::new();
+        for &path in tree {
+            let starts = std::iter::once(0).chain(path.match_indices('/').map(|(at, _)| at + 1));
+            for start in starts {
+                endings.entry(&path[start..]).or_insert((path, 0)).1 += 1;
+            }
+        }
+        Self(endings)
+    }
+}
+
 /// The one file of the tree whose path ends with the longest ending of `path`.
-fn by_ending<'t>(path: &str, by_name: &BTreeMap<&str, Vec<&'t str>>) -> Option<&'t str> {
+fn by_ending<'t>(path: &str, endings: &Endings<'t>) -> Option<&'t str> {
     let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty() && *p != ".").collect();
-    let name = parts.last()?;
-    let same_name = by_name.get(name)?;
-    for start in 0..parts.len() {
-        let ending = parts[start..].join("/");
-        let matching: Vec<&&str> = same_name
-            .iter()
-            .filter(|p| {
-                **p == ending || (p.ends_with(&ending) && p.as_bytes()[p.len() - ending.len() - 1] == b'/')
-            })
-            .collect();
-        match matching.as_slice() {
-            [one] => return Some(one),
-            [] => {}
+    let joined = parts.join("/");
+    // Each `parts[start..].join("/")` is an ending of `joined`.
+    let mut at = 0;
+    for part in &parts {
+        match endings.0.get(&joined[at..]) {
+            Some(&(one, 1)) => return Some(one),
+            None => {}
             // Several files end the same way; a longer ending did not decide, a shorter
             // one will not either.
-            _ => return None,
+            Some(_) => return None,
         }
+        at += part.len() + 1;
     }
     None
 }
@@ -227,18 +269,19 @@ pub fn parse(text: &str) -> Result<(Format, Coverage), Error> {
 /// any file.
 pub fn lcov(text: &str) -> Result<Coverage, Error> {
     let mut coverage = Coverage::default();
-    let mut current: Option<String> = None;
+    // The file of the record being read, with its lines so far.
+    let mut current: Option<(String, Lines)> = None;
     let mut seen = false;
     for (number, line) in text.lines().enumerate() {
         let line = line.trim();
         if let Some(path) = line.strip_prefix("SF:") {
-            current = Some(path.to_owned());
-            coverage.files.entry(path.to_owned()).or_default();
+            coverage.add(current.take(), Combine::Sum);
+            current = Some((path.to_owned(), Lines::new()));
             seen = true;
         } else if let Some(data) = line.strip_prefix("DA:") {
             let bad = || Error(format!("line {}: `{line}` is not `DA:line,hits`", number + 1));
-            let path =
-                current.as_ref().ok_or_else(|| Error(format!("line {}: `DA` before `SF`", number + 1)))?;
+            let (_, lines) =
+                current.as_mut().ok_or_else(|| Error(format!("line {}: `DA` before `SF`", number + 1)))?;
             let mut fields = data.split(',');
             let at: u32 = fields.next().and_then(|f| f.trim().parse().ok()).ok_or_else(bad)?;
             // Some tools write negative or fractional counts; any run counts as one.
@@ -248,12 +291,13 @@ pub fn lcov(text: &str) -> Result<Coverage, Error> {
                 .ok()
                 .or_else(|| hits.parse::<f64>().ok().map(|f| u64::from(f > 0.0)))
                 .ok_or_else(bad)?;
-            let slot = coverage.files.entry(path.clone()).or_default().entry(at).or_insert(0);
+            let slot = lines.entry(at).or_insert(0);
             *slot = slot.saturating_add(hits);
         } else if line == "end_of_record" {
-            current = None;
+            coverage.add(current.take(), Combine::Sum);
         }
     }
+    coverage.add(current, Combine::Sum);
     if seen { Ok(coverage) } else { Err(Error("no `SF:` line; not an lcov tracefile".into())) }
 }
 
@@ -267,24 +311,22 @@ pub fn cobertura(text: &str) -> Result<Coverage, Error> {
     let mut coverage = Coverage::default();
     let mut reader = Reader::new(text);
     let mut stack: Vec<&str> = Vec::new();
-    let mut file: Option<String> = None;
+    let mut file: Option<(String, Lines)> = None;
     while let Some(event) = reader.next_event().map_err(Error)? {
         match event {
             Event::Start { name, attributes, empty } => {
                 if name == "class" {
-                    file = attribute(&attributes, "filename").map(str::to_owned);
-                    if let Some(f) = &file {
-                        coverage.files.entry(f.clone()).or_default();
-                    }
+                    coverage.add(file.take(), Combine::Max);
+                    file = attribute(&attributes, "filename").map(|f| (f.to_owned(), Lines::new()));
                 } else if name == "line"
                     && stack.last() == Some(&"lines")
                     && stack.iter().rev().nth(1) == Some(&"class")
                 {
-                    let path = file.as_ref().ok_or_else(|| Error("a `line` outside a `class`".into()))?;
+                    let (_, lines) =
+                        file.as_mut().ok_or_else(|| Error("a `line` outside a `class`".into()))?;
                     let number = number(&attributes, "number")?;
                     let hits =
                         attribute(&attributes, "hits").and_then(|h| h.parse::<u64>().ok()).unwrap_or(0);
-                    let lines = coverage.files.entry(path.clone()).or_default();
                     // Classes of one file, such as nested ones, list the same lines.
                     let slot = lines.entry(number).or_insert(0);
                     *slot = (*slot).max(hits);
@@ -296,7 +338,7 @@ pub fn cobertura(text: &str) -> Result<Coverage, Error> {
             Event::End { name } => {
                 stack.pop();
                 if name == "class" {
-                    file = None;
+                    coverage.add(file.take(), Combine::Max);
                 }
             }
             Event::Text(text) => {
@@ -309,6 +351,7 @@ pub fn cobertura(text: &str) -> Result<Coverage, Error> {
             }
         }
     }
+    coverage.add(file, Combine::Max);
     Ok(coverage)
 }
 
@@ -322,7 +365,7 @@ pub fn jacoco(text: &str) -> Result<Coverage, Error> {
     let mut coverage = Coverage::default();
     let mut reader = Reader::new(text);
     let mut package = String::new();
-    let mut file: Option<String> = None;
+    let mut file: Option<(String, Lines)> = None;
     while let Some(event) = reader.next_event().map_err(Error)? {
         match event {
             Event::Start { name: "package", attributes, .. } => {
@@ -331,23 +374,24 @@ pub fn jacoco(text: &str) -> Result<Coverage, Error> {
             Event::Start { name: "sourcefile", attributes, .. } => {
                 let name = attribute(&attributes, "name").unwrap_or("");
                 let path = if package.is_empty() { name.to_owned() } else { format!("{package}/{name}") };
-                coverage.files.entry(path.clone()).or_default();
-                file = Some(path);
+                coverage.add(file.take(), Combine::Replace);
+                file = Some((path, Lines::new()));
             }
             Event::Start { name: "line", attributes, .. } => {
-                let Some(path) = &file else { continue };
+                let Some((_, lines)) = &mut file else { continue };
                 let number = number(&attributes, "nr")?;
                 let covered = attribute(&attributes, "ci").and_then(|c| c.parse::<u64>().ok()).unwrap_or(0);
                 let missed = attribute(&attributes, "mi").and_then(|c| c.parse::<u64>().ok()).unwrap_or(0);
                 if covered + missed > 0 {
-                    coverage.files.entry(path.clone()).or_default().insert(number, covered);
+                    lines.insert(number, covered);
                 }
             }
-            Event::End { name: "sourcefile" } => file = None,
+            Event::End { name: "sourcefile" } => coverage.add(file.take(), Combine::Replace),
             Event::End { name: "package" } => package.clear(),
             _ => {}
         }
     }
+    coverage.add(file, Combine::Replace);
     Ok(coverage)
 }
 
@@ -355,4 +399,69 @@ fn number(attributes: &[(&str, String)], name: &str) -> Result<u32, Error> {
     attribute(attributes, name)
         .and_then(|n| n.trim().parse().ok())
         .ok_or_else(|| Error(format!("a `line` without a valid `{name}`")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Endings, by_ending};
+
+    /// The ending search as a scan of every path, to compare the map with.
+    fn by_scan<'t>(path: &str, tree: &[&'t str]) -> Option<&'t str> {
+        let parts: Vec<&str> = path.split('/').filter(|p| !p.is_empty() && *p != ".").collect();
+        for start in 0..parts.len() {
+            let ending = parts[start..].join("/");
+            let matching: Vec<&str> = tree
+                .iter()
+                .copied()
+                .filter(|p| {
+                    *p == ending || (p.ends_with(&ending) && p.as_bytes()[p.len() - ending.len() - 1] == b'/')
+                })
+                .collect();
+            match matching.as_slice() {
+                [one] => return Some(one),
+                [] => {}
+                _ => return None,
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn endings_find_what_a_scan_finds() {
+        let tree = [
+            "src/a.go",
+            "lib/src/a.go",
+            "x/lib/src/a.go",
+            "b.go",
+            "pkg/b.go",
+            "pkg/b.go",
+            "app/main/c.ts",
+            "test/main/c.ts",
+            "deep/one/two/d.rs",
+            "ab.go",
+        ];
+        let queries = [
+            "a.go",
+            "src/a.go",
+            "/ci/x/lib/src/a.go",
+            "y/lib/src/a.go",
+            "ci/work/src/a.go",
+            "b.go",
+            "pkg/b.go",
+            "./other/b.go",
+            "main/c.ts",
+            "/build/app/main/c.ts",
+            "two/d.rs",
+            "C:/w/deep/one/two/d.rs",
+            "zz/d.rs",
+            "b.go/",
+            "",
+            "e.go",
+            "go",
+        ];
+        let endings = Endings::new(&tree);
+        for query in queries {
+            assert_eq!(by_ending(query, &endings), by_scan(query, &tree), "{query}");
+        }
+    }
 }

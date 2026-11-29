@@ -1,0 +1,30 @@
+ tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                             ● watching
+ <enter> open <tab> pane   <F> fixable  <t> tier     <g> go to    <r> recheck  <q> quit
+ <1-7> theme  <d> new only <L> level    <:> command  <,> settings <?> help
+╭ ● Security ───────────╮╭ ● Reliability ────────╮╭ ● Performance ────────╮╭ ● Maintainability ────╮
+│ 0  nothing found      ││ 1                     ││ 0  nothing found      ││ 0  nothing found      │
+│                       ││ ▲ 1                   ││                       ││                       │
+│ ░░░░░░░░░░░░░░░░  0%  ││ ██████░░░░░░░░░░ 33%  ││ ░░░░░░░░░░░░░░░░  0%  ││ ░░░░░░░░░░░░░░░░  0%  │
+│                       ││                       ││                       ││                       │
+╰ enter opens ─────── 1 ╯╰──────────────────── 2 ╯╰──────────────────── 3 ╯╰──────────────────── 4 ╯
+╭ ● Style ──────────────╮╭ ● Accessibility ──────╮╭ ● Frameworks ─────────╮
+│ 2  +1 new             ││ 0  nothing found      ││ 0  nothing found      │
+│ ▲ 2                   ││                       ││                       │
+│ ███████████░░░░░ 66%  ││ ░░░░░░░░░░░░░░░░  0%  ││ ░░░░░░░░░░░░░░░░  0%  │
+│ 2 with a fix          ││                       ││                       │
+╰──────────────────── 5 ╯╰──────────────────── 6 ╯╰──────────────────── 7 ╯
+╭ Since the baseline ──────────────────────────────────────────────────────────────────────────────╮
+│ 1 new · 2 known  ████████░░░░░░░░░░░░░░░░   ✓ 1 safe fix, 1 that needs a look                    │
+│ Total over the checks of this session ▅  steady                                                  │
+╰──────────────────────────────────────────────────────────────────────────────────────────────────╯
+╭ Top rules of 3 ────────────────────────────────╮╭ Top files of 2 ────────────────────────────────╮
+│ ▲      1 go:self-assignment          █████████ ││ ▲      2 p.go                        █████████ │
+│ ▲      1 go:redundant-break          █████████ ││ ▲      1 main.go                     █████░░░░ │
+│ ▲      1 go:bool-literal-comparison  █████████ ││                                                │
+│                                                ││                                                │
+│                                                ││                                                │
+│                                                ││                                                │
+│                                                ││                                                │
+│                                                ││                                                │
+╰────────────────────────────────────────────────╯╰────────────────────────────────────────────────╯
+ Overview

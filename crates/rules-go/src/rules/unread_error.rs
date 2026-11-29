@@ -1,5 +1,4 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_dataflow::needed_values;
 use tx0_go::kind::{
     ASSIGN_STMT, BLOCK, CALL_EXPR, CASE_CLAUSE, COMM_CLAUSE, DEFER_STMT, EXPR_LIST, IDENT, IF_STMT, NAME,
     PARAM_DECL, RESULT, RETURN_STMT, SHORT_VAR_DECL, VAR_DECL, VAR_SPEC,
@@ -66,7 +65,6 @@ impl Rule for UnreadError {
             if body.flags.contains(BodyFlags::OPAQUE) {
                 continue;
             }
-            let mut needed: Option<Vec<bool>> = None;
             for (index, value) in body.values.iter().enumerate() {
                 let Some(name) = value.name.map(|s| body.symbol(s)) else { continue };
                 let from_call = matches!(value.def, Def::CallResult { .. })
@@ -77,7 +75,7 @@ impl Rule for UnreadError {
                 if !from_call || !error_like(name.as_bytes()) {
                     continue;
                 }
-                let needed = needed.get_or_insert_with(|| needed_values(body));
+                let needed = lowered.needed();
                 if needed[index] {
                     continue;
                 }

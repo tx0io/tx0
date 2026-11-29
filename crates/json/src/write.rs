@@ -202,19 +202,18 @@ pub fn escape_into(out: &mut String, value: &str) {
     // control characters, which are ASCII, end a run.
     let bytes = value.as_bytes();
     let mut run = 0;
-    for (i, &b) in bytes.iter().enumerate() {
-        let escape = match b {
+    while let Some(i) = next_special(bytes, run) {
+        let escape = match bytes[i] {
             b'"' => "\\\"",
             b'\\' => "\\\\",
             b'\n' => "\\n",
             b'\r' => "\\r",
             b'\t' => "\\t",
-            0..0x20 => "",
-            _ => continue,
+            _ => "",
         };
         out.push_str(&value[run..i]);
         if escape.is_empty() {
-            let _ = write!(out, "\\u{b:04x}");
+            let _ = write!(out, "\\u{:04x}", bytes[i]);
         } else {
             out.push_str(escape);
         }
@@ -222,4 +221,66 @@ pub fn escape_into(out: &mut String, value: &str) {
     }
     out.push_str(&value[run..]);
     out.push('"');
+}
+
+/// The position of the first byte at or after `from` that a JSON string must escape: a
+/// quote, a backslash or a control character. Eight bytes are tested at a time, as one
+/// word, so that the long runs of plain text in messages and paths cost a few operations
+/// per word rather than a comparison per byte; only a word that holds such a byte is
+/// searched byte by byte.
+fn next_special(bytes: &[u8], from: usize) -> Option<usize> {
+    const ONES: u64 = 0x0101_0101_0101_0101;
+    const HIGH: u64 = 0x8080_8080_8080_8080;
+    // Nonzero exactly when some byte of `word` is below `n` (for n <= 0x80); bytes of 0x80
+    // and above, which all bytes of multi-byte characters are, never count.
+    let below = |word: u64, n: u64| word.wrapping_sub(ONES * n) & !word & HIGH;
+    let mut at = from;
+    while let Some(chunk) = bytes.get(at..at + 8) {
+        let word = u64::from_le_bytes(chunk.try_into().unwrap_or([0; 8]));
+        let special = below(word, 0x20)
+            | below(word ^ (ONES * u64::from(b'"')), 1)
+            | below(word ^ (ONES * u64::from(b'\\')), 1);
+        if special != 0 {
+            break;
+        }
+        at += 8;
+    }
+    bytes[at..].iter().position(|&b| b < 0x20 || b == b'"' || b == b'\\').map(|i| at + i)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The escaped string as a loop over characters writes it.
+    fn escaped(value: &str) -> String {
+        let mut out = String::from('"');
+        for c in value.chars() {
+            match c {
+                '"' => out.push_str("\\\""),
+                '\\' => out.push_str("\\\\"),
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                c if u32::from(c) < 0x20 => {
+                    let _ = write!(out, "\\u{:04x}", u32::from(c));
+                }
+                c => out.push(c),
+            }
+        }
+        out.push('"');
+        out
+    }
+
+    #[test]
+    fn strings_are_escaped_as_byte_by_byte() {
+        tx0_testkit::check("escape words", 2000, |g| {
+            // Plain text with the bytes that need an escape, and multi-byte characters
+            // around word boundaries.
+            let value = g.string_of(0..=40, "ab\"\\\n\r\t\u{1}\u{1f}\u{7f} \u{e9}\u{20ac}\u{1f600}");
+            let mut out = String::new();
+            escape_into(&mut out, &value);
+            assert_eq!(out, escaped(&value), "{value:?}");
+        });
+    }
 }

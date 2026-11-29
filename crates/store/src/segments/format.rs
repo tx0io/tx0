@@ -30,14 +30,14 @@
 
 use std::ops::Range;
 
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
 
 /// Version 2 lists sealed segments in sorted runs and gives each writing process its own
 /// segment.
 const FORMAT: u32 = 2;
 const SEGMENT_MAGIC: &[u8; 4] = b"TX0S";
 const MARKS_MAGIC: &[u8; 4] = b"TX0R";
-const RECORD_DOMAIN: &str = "tx0 segment record v1";
+static RECORD_DOMAIN: Domain = Domain::new("tx0 segment record v1");
 const MARKS_DOMAIN: &str = "tx0 segment marks v1";
 
 pub(crate) const SEGMENT_HEADER_LEN: usize = 16;
@@ -60,7 +60,7 @@ pub(crate) struct RecordHasher(StableHasher);
 
 impl RecordHasher {
     pub(crate) fn new(name: Fingerprint, len: u64) -> Self {
-        let mut hasher = StableHasher::new(RECORD_DOMAIN);
+        let mut hasher = RECORD_DOMAIN.hasher();
         hasher.write_raw(name.as_bytes());
         hasher.write_raw(&len.to_le_bytes());
         Self(hasher)

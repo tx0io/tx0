@@ -16,13 +16,16 @@ pub(crate) struct RemovalMemberCall(RuleInfo);
 
 impl RemovalMemberCall {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "call-of-method-marked-for-removal",
-            Tier::Recommended,
-            Level::Warning,
-            &["bug"],
-            "a call resolves to a method marked `@Deprecated(forRemoval = true)`",
-        ))
+        Self(
+            info(
+                "call-of-method-marked-for-removal",
+                Tier::Recommended,
+                Level::Warning,
+                &["bug"],
+                "a call resolves to a method marked `@Deprecated(forRemoval = true)`",
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

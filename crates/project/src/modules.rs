@@ -9,7 +9,10 @@
 //! Package names, path aliases and URLs are not resolved; a module that some such
 //! specifier could name is marked as possibly aliased.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
+use std::sync::OnceLock;
+
+use tx0_fingerprint::Fingerprint;
 
 use crate::summary::{ExportKind, NONE, flag};
 use crate::view::Project;
@@ -41,6 +44,9 @@ pub(crate) struct Modules {
     /// The cycle each file is in, as an index into `cycles`, or `NONE`.
     cycle_of: Vec<u32>,
     cycles: Vec<Vec<u32>>,
+    /// The dependency print of each cycle, the same for all its members, made when first
+    /// asked for.
+    cycle_prints: Vec<OnceLock<Fingerprint>>,
     aliased: Vec<bool>,
     /// The files of each path without its extension, best extension first.
     stems: HashMap<Box<str>, Vec<u32>>,
@@ -94,6 +100,7 @@ impl Modules {
             importers: vec![Vec::new(); n],
             cycle_of: vec![NONE; n],
             cycles: Vec::new(),
+            cycle_prints: Vec::new(),
             aliased: vec![false; n],
             stems: HashMap::new(),
         };
@@ -153,6 +160,7 @@ impl Modules {
         }
         modules.exports = exports.into_iter().map(Option::unwrap_or_default).collect();
         modules.find_cycles(project);
+        modules.cycle_prints = modules.cycles.iter().map(|_| OnceLock::new()).collect();
         modules
     }
 
@@ -179,6 +187,17 @@ impl Modules {
     pub(crate) fn cycle(&self, file: u32) -> Option<&[u32]> {
         let c = *self.cycle_of.get(file as usize)?;
         self.cycles.get(c as usize).map(Vec::as_slice)
+    }
+
+    /// The print of the cycle `file` is in, made by `make` from its members the first time.
+    pub(crate) fn cycle_print(
+        &self,
+        file: u32,
+        make: impl FnOnce(&[u32]) -> Fingerprint,
+    ) -> Option<Fingerprint> {
+        let c = *self.cycle_of.get(file as usize)? as usize;
+        let members = self.cycles.get(c)?;
+        Some(*self.cycle_prints[c].get_or_init(|| make(members)))
     }
 
     /// Whether an import is an edge of the graph that cycles are found in: evaluated when
@@ -272,7 +291,7 @@ impl Modules {
         let exports: usize =
             self.exports.iter().map(|e| e.names.iter().map(|n| n.len() + 16).sum::<usize>() + 32).sum();
         let importers: usize = self.importers.iter().map(|r| r.capacity() * 8 + 24).sum();
-        let cycles: usize = self.cycles.iter().map(|c| c.capacity() * 4 + 24).sum();
+        let cycles: usize = self.cycles.iter().map(|c| c.capacity() * 4 + 24 + 40).sum();
         let stems: usize = self.stems.iter().map(|(k, v)| k.len() + v.capacity() * 4 + 48).sum();
         ranges + self.targets.capacity() * 4 + exports + importers + cycles + self.cycle_of.len() * 5 + stems
     }
@@ -443,24 +462,29 @@ impl Project {
     /// their cycle.
     #[must_use]
     pub fn import_path(&self, from: u32, to: u32) -> Option<Vec<u32>> {
-        let cycle = self.cycle(from)?;
-        let mut previous: HashMap<u32, u32> = HashMap::new();
-        let mut queue = std::collections::VecDeque::from([from]);
-        let mut seen: HashSet<u32> = HashSet::from([from]);
+        let modules = self.modules.as_ref()?;
+        let cycle = modules.cycle(from)?;
+        // The member each member was reached from, by its place in the cycle.
+        let mut previous = vec![NONE; cycle.len()];
+        let start = cycle.binary_search(&from).ok()?;
+        previous[start] = from;
+        let mut queue = VecDeque::from([from]);
         while let Some(at) = queue.pop_front() {
             if at == to {
                 let mut path = vec![to];
                 let mut cur = to;
-                while let Some(&p) = previous.get(&cur) {
-                    path.push(p);
-                    cur = p;
+                while cur != from {
+                    cur = cycle.binary_search(&cur).map_or(from, |i| previous[i]);
+                    path.push(cur);
                 }
                 path.reverse();
                 return Some(path);
             }
-            for (_, next) in self.import_edges(at) {
-                if cycle.binary_search(&next).is_ok() && seen.insert(next) {
-                    previous.insert(next, at);
+            for (_, next) in modules.edges(self, at) {
+                if let Ok(i) = cycle.binary_search(&next)
+                    && previous[i] == NONE
+                {
+                    previous[i] = at;
                     queue.push_back(next);
                 }
             }

@@ -1,7 +1,7 @@
 //! Vue components written as option objects, as the Vue rules find them.
 
 use tx0_rule::Context;
-use tx0_syntax::SyntaxNode;
+use tx0_syntax::{NodeId, SyntaxNode};
 use tx0_ts::kind::{
     CALL_EXPR, EXPORT_ASSIGNMENT, METHOD, NEW_EXPR, OBJECT_EXPR, PROPERTY, SHORTHAND_PROPERTY,
 };
@@ -9,16 +9,33 @@ use tx0_ts::kind::{
 use super::calls;
 use crate::syntax::{arguments, callee, string_value, unparen};
 
-/// Whether the file uses Vue: it imports `vue` or a package of it.
+/// Whether the file uses Vue: it imports `vue` or a package of it. Worked out once per
+/// file for all the Vue rules.
 pub(super) fn uses_vue(cx: &Context<'_>) -> bool {
-    let text = cx.text();
-    text.contains("'vue'") || text.contains("\"vue\"") || text.contains("@vue/") || text.contains("Vue.")
+    struct UsesVue(bool);
+    cx.shared(|_| {
+        let text = cx.text();
+        UsesVue(
+            text.contains("'vue'")
+                || text.contains("\"vue\"")
+                || text.contains("@vue/")
+                || text.contains("Vue."),
+        )
+    })
+    .0
 }
 
 /// The option objects of the components of a file: the arguments of `defineComponent`,
 /// `createApp`, `Vue.extend`, `Vue.component` and `new Vue`, and the object a file that
-/// uses Vue exports by default.
+/// uses Vue exports by default. Found once per file for all the Vue rules.
 pub(super) fn components<'a>(cx: &Context<'a>) -> Vec<SyntaxNode<'a>> {
+    struct Components(Vec<NodeId>);
+    let found = cx.shared(|_| Components(find_components(cx).iter().map(|o| o.id()).collect()));
+    let tree = cx.tree();
+    found.0.iter().map(|&id| tree.node(id)).collect()
+}
+
+fn find_components<'a>(cx: &Context<'a>) -> Vec<SyntaxNode<'a>> {
     if !uses_vue(cx) {
         return Vec::new();
     }

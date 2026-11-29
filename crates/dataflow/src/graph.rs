@@ -2,11 +2,11 @@
 
 use tx0_ir::{BlockId, Body, ValueId};
 
-/// The distinct predecessors of every block, in block order, as ranges of one array.
+/// The edges into every block, as ranges of one array.
 #[derive(Debug, Default)]
 pub(crate) struct Preds {
     start: Vec<u32>,
-    preds: Vec<BlockId>,
+    edges: Vec<(BlockId, u32)>,
 }
 
 impl Preds {
@@ -16,43 +16,36 @@ impl Preds {
         preds
     }
 
-    /// Recomputes for `body`, keeping the buffers.
+    /// Recomputes for `body`, keeping the buffers. Each edge is listed with its source and
+    /// index, so a switch of k arms costs k steps, not k^2 as when the edges into a block
+    /// are found by scanning the arms of each predecessor.
     pub(crate) fn compute(&mut self, body: &Body) {
         let n = body.blocks.len();
         self.start.clear();
         self.start.resize(n + 1, 0);
-        // Several edges from one block to the same target count once. The last block that
-        // reached each target is kept, so a switch of k arms costs k steps, not k^2 as when
-        // each arm is compared with the arms before it.
-        let mut last = vec![u32::MAX; n];
-        let distinct = |last: &mut [u32], id: BlockId, f: &mut dyn FnMut(BlockId)| {
-            for succ in body.block(id).term.successors() {
-                if last[succ.index()] != id.0 {
-                    last[succ.index()] = id.0;
-                    f(succ);
-                }
-            }
-        };
         for id in body.block_ids() {
-            distinct(&mut last, id, &mut |succ| self.start[succ.index() + 1] += 1);
+            for succ in body.block(id).term.successors() {
+                self.start[succ.index() + 1] += 1;
+            }
         }
         for i in 0..n {
             self.start[i + 1] += self.start[i];
         }
-        self.preds.clear();
-        self.preds.resize(self.start[n] as usize, BlockId(0));
+        self.edges.clear();
+        self.edges.resize(self.start[n] as usize, (BlockId(0), 0));
         let mut fill: Vec<u32> = self.start[..n].to_vec();
-        last.fill(u32::MAX);
         for id in body.block_ids() {
-            distinct(&mut last, id, &mut |succ| {
-                self.preds[fill[succ.index()] as usize] = id;
+            for (i, succ) in (0u32..).zip(body.block(id).term.successors()) {
+                self.edges[fill[succ.index()] as usize] = (id, i);
                 fill[succ.index()] += 1;
-            });
+            }
         }
     }
 
-    pub(crate) fn of(&self, block: BlockId) -> &[BlockId] {
-        &self.preds[self.start[block.index()] as usize..self.start[block.index() + 1] as usize]
+    /// The edges into `block` as source block and index of the edge in its
+    /// [`tx0_ir::Terminator::edges`], ordered by source block and index.
+    pub(crate) fn edges_into(&self, block: BlockId) -> &[(BlockId, u32)] {
+        &self.edges[self.start[block.index()] as usize..self.start[block.index() + 1] as usize]
     }
 }
 

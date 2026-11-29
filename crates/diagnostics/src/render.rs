@@ -281,6 +281,9 @@ fn excerpt(
     out.write_char('\n')
 }
 
+/// The bytes a finding takes as a line of JSON, about: what a buffer for many is sized for.
+pub const JSON_LINE_GUESS: usize = 256;
+
 /// One JSON object per line and finding, with its id, byte offsets and one-based lines and
 /// columns (columns in UTF-8 bytes). With `status`, each object says whether the finding is
 /// new since the previous run.
@@ -292,7 +295,9 @@ pub fn json_lines(
     sources: &dyn SourceTexts,
 ) -> String {
     let (findings, ids) = refs(findings, ids);
-    let mut out = String::new();
+    // Reserved for a typical line, so that the lines of a large tree are not copied again
+    // each time the text outgrows its buffer.
+    let mut out = String::with_capacity(findings.len().saturating_mul(JSON_LINE_GUESS));
     let _ = write_json_lines(&mut out, &findings, &ids, status, sources);
     out
 }

@@ -380,6 +380,9 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
         b.set_flags(flag::TEST_FILE);
         return b.finish();
     }
+    if !cx.wants_flows() {
+        return b.finish();
+    }
     let scopes = Scopes::of(cx);
     let (bodies, _) = lower_file(tree, &scopes);
     if bodies.is_empty() {

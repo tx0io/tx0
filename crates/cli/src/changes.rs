@@ -32,7 +32,8 @@ const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Base {
     changed: BTreeSet<String>,
-    known: BTreeSet<(String, Fingerprint)>,
+    /// The rules of the findings of each identity.
+    known: BTreeMap<Fingerprint, BTreeSet<String>>,
     /// Problems with suppressions are compared by what they say: their identity depends on
     /// where they are.
     problems: BTreeSet<String>,
@@ -49,7 +50,7 @@ impl Base {
             && if finding.rule == SUPPRESSION_RULE {
                 !self.problems.contains(&finding.message)
             } else {
-                !self.known.contains(&(finding.rule.clone(), finding.identity))
+                !self.known.get(&finding.identity).is_some_and(|rules| rules.contains(&finding.rule))
             }
     }
 }
@@ -169,7 +170,12 @@ fn of_files(tree: &Tree<'_>, revision: &str, files: &[String]) -> Result<Base, S
     let mut base = Base::default();
     for (path, text) in contents_at(&tree.root, revision, &checked)? {
         let Some(report) = tree.check_text(&path, &text) else { continue };
-        base.known.extend(report.findings.iter().map(|f| (f.rule.clone(), f.identity)));
+        for f in &report.findings {
+            let rules = base.known.entry(f.identity).or_default();
+            if !rules.contains(&f.rule) {
+                rules.insert(f.rule.clone());
+            }
+        }
         base.problems.extend(report.problems.into_iter().map(|f| f.message));
     }
     tree.sync();

@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use tx0_glob::glob_match;
 use tx0_toml::Position;
 
-use crate::{Catalog, Config, Level, ParamValue, RuleInfo, RuleSetting};
+use crate::packs::{self, Depth, Pack, Selection};
+use crate::{Catalog, Config, DepthRule, Level, Origin, ParamValue, RuleInfo, RuleSetting};
 
 /// Why a rule has the level and parameters it has. Reasons are listed in the order they
 /// were applied; the last one that set a value decided it.
@@ -15,9 +16,42 @@ pub enum Reason {
         configured: crate::Tier,
         at: Option<Position>,
     },
+    /// Part of the tier of a profile, because `tier` is not set, or not.
+    ProfileTier {
+        rule_tier: crate::Tier,
+        configured: crate::Tier,
+        profile: &'static str,
+    },
     Preset {
         name: String,
         at: Position,
+    },
+    /// An entry of `[packs]`, of a profile or of `--use` that chose the tier of the rule's
+    /// pack.
+    Pack {
+        pack: &'static str,
+        pattern: String,
+        selection: Selection,
+        rule_tier: crate::Tier,
+        at: Option<Position>,
+        origin: Origin,
+    },
+    /// An entry of `[depth]` that chose the tier of the rules of one depth.
+    DepthLevel {
+        depth: Depth,
+        selection: Selection,
+        rule_tier: crate::Tier,
+        at: Option<Position>,
+        origin: Origin,
+    },
+    /// The deepest rules that run, from an entry of `[packs]` (with its pattern) or from
+    /// `default` in `[depth]`.
+    DepthCap {
+        rule_depth: Depth,
+        cap: Depth,
+        pattern: Option<String>,
+        at: Option<Position>,
+        origin: Origin,
     },
     /// A line under `[rules]`.
     Rule {
@@ -73,7 +107,19 @@ pub fn resolve(catalog: &Catalog, config: &Config, path: &str) -> Vec<Effective>
     if config.exclude.iter().any(|glob| matches_path(glob, path)) {
         return Vec::new();
     }
-    catalog.rules().map(|rule| decide(catalog, config, path, rule)).filter(Effective::enabled).collect()
+    if config.names_packs() {
+        catalog
+            .rules_with_packs()
+            .map(|(rule, pack)| decide(catalog, config, path, rule, Some(pack)))
+            .filter(Effective::enabled)
+            .collect()
+    } else {
+        catalog
+            .rules()
+            .map(|rule| decide(catalog, config, path, rule, None))
+            .filter(Effective::enabled)
+            .collect()
+    }
 }
 
 /// The parts of the configuration that apply to `path`: whether it is excluded, and which
@@ -102,15 +148,25 @@ pub fn resolve_rule(catalog: &Catalog, config: &Config, path: &str, rule: &str) 
             because: vec![Reason::Excluded { glob: glob.clone() }],
         });
     }
-    Some(decide(catalog, config, path, info))
+    Some(decide(catalog, config, path, info, config.names_packs().then(|| info.pack())))
 }
 
-fn decide(catalog: &Catalog, config: &Config, path: &str, rule: &RuleInfo) -> Effective {
+fn decide(
+    catalog: &Catalog,
+    config: &Config,
+    path: &str,
+    rule: &RuleInfo,
+    pack: Option<&'static Pack>,
+) -> Effective {
+    let tier = match config.tier_profile {
+        Some(profile) => Reason::ProfileTier { rule_tier: rule.tier, configured: config.tier, profile },
+        None => Reason::Tier { rule_tier: rule.tier, configured: config.tier, at: config.tier_at },
+    };
     let mut effective = Effective {
         rule: rule.id.clone(),
         level: if rule.tier <= config.tier { rule.level } else { Level::Off },
         params: rule.params.iter().map(|p| (p.name.clone(), p.default.clone())).collect(),
-        because: vec![Reason::Tier { rule_tier: rule.tier, configured: config.tier, at: config.tier_at }],
+        because: vec![tier],
     };
     for (name, at) in &config.presets {
         if catalog.preset(name).is_some_and(|preset| preset.selects(rule)) {
@@ -120,6 +176,10 @@ fn decide(catalog: &Catalog, config: &Config, path: &str, rule: &RuleInfo) -> Ef
             effective.because.push(Reason::Preset { name: name.clone(), at: *at });
         }
     }
+    if let Some(pack) = pack {
+        choose_pack(&mut effective, config, rule, pack);
+    }
+    choose_depth(&mut effective, config, rule, pack);
     for setting in ordered(&config.rules, &rule.id) {
         apply(&mut effective, setting);
         effective.because.push(Reason::Rule { pattern: setting.pattern.clone(), at: setting.at });
@@ -138,6 +198,95 @@ fn decide(catalog: &Catalog, config: &Config, path: &str, rule: &RuleInfo) -> Ef
         }
     }
     effective
+}
+
+/// The entry of `[packs]` that decides for `pack` among those `wanted`: the command line
+/// over `tx0.toml` over a profile, then a pack over a theme over `*`, then the last one.
+fn deciding<'a>(
+    config: &'a Config,
+    pack: &Pack,
+    wanted: impl Fn(&crate::PackSetting) -> bool,
+) -> Option<&'a crate::PackSetting> {
+    config
+        .packs
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| wanted(s) && packs::pattern_matches(&s.pattern, pack.id))
+        .max_by_key(|(i, s)| (s.origin.rank(), packs::specificity(&s.pattern), *i))
+        .map(|(_, s)| s)
+}
+
+/// The tier the packs ask for decides whether the rule runs, whatever the tier and presets
+/// said.
+fn choose_pack(effective: &mut Effective, config: &Config, rule: &RuleInfo, pack: &'static Pack) {
+    let Some(setting) = deciding(config, pack, |s| s.selection.is_some()) else { return };
+    let Some(selection) = setting.selection else { return };
+    effective.level = if selection.includes(rule.tier) { rule.level } else { Level::Off };
+    effective.because.push(Reason::Pack {
+        pack: pack.id,
+        pattern: setting.pattern.clone(),
+        selection,
+        rule_tier: rule.tier,
+        at: setting.at,
+        origin: setting.origin.clone(),
+    });
+}
+
+/// Depth only takes rules away: those of a depth whose tier leaves them out, and those
+/// deeper than the deepest that may run.
+fn choose_depth(effective: &mut Effective, config: &Config, rule: &RuleInfo, pack: Option<&'static Pack>) {
+    if config.depth.is_empty() && pack.is_none() {
+        return;
+    }
+    let level = config
+        .depth
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| match s.rule {
+            DepthRule::Level(depth, selection) if depth == rule.depth => Some((i, s, selection)),
+            _ => None,
+        })
+        .max_by_key(|(i, s, _)| (s.origin.rank(), *i));
+    if let Some((_, setting, selection)) = level {
+        if !selection.includes(rule.tier) {
+            effective.level = Level::Off;
+        }
+        effective.because.push(Reason::DepthLevel {
+            depth: rule.depth,
+            selection,
+            rule_tier: rule.tier,
+            at: setting.at,
+            origin: setting.origin.clone(),
+        });
+    }
+    let from_pack = pack.and_then(|pack| deciding(config, pack, |s| s.depth.is_some()));
+    let cap = match from_pack {
+        Some(setting) => {
+            setting.depth.map(|cap| (cap, Some(setting.pattern.clone()), setting.at, &setting.origin))
+        }
+        None => config
+            .depth
+            .iter()
+            .enumerate()
+            .filter_map(|(i, s)| match s.rule {
+                DepthRule::Cap(cap) => Some((i, s, cap)),
+                DepthRule::Level(..) => None,
+            })
+            .max_by_key(|(i, s, _)| (s.origin.rank(), *i))
+            .map(|(_, s, cap)| (cap, None, s.at, &s.origin)),
+    };
+    if let Some((cap, pattern, at, origin)) = cap {
+        if rule.depth > cap {
+            effective.level = Level::Off;
+        }
+        effective.because.push(Reason::DepthCap {
+            rule_depth: rule.depth,
+            cap,
+            pattern,
+            at,
+            origin: origin.clone(),
+        });
+    }
 }
 
 /// Settings that match `rule`: package patterns first, then exact ids, each in file order,
