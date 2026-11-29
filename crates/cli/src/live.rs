@@ -394,8 +394,8 @@ impl Engine<'_> {
             placed.extend(if take_fresh { fresh.next() } else { kept.next() });
         }
         let hashes: Vec<_> = placed.iter().map(|p| id_hash(p.0.identity)).collect();
-        let paths: Vec<&str> = placed.iter().map(|p| p.0.path.as_str()).collect();
-        let ids = ids_of_hashes(&hashes, &paths);
+        let found_in: Vec<&str> = placed.iter().map(|p| p.0.path.as_str()).collect();
+        let ids = ids_of_hashes(&hashes, &found_in);
         let items: Vec<Item> = placed
             .into_iter()
             .zip(ids)
