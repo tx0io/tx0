@@ -1,5 +1,4 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_kotlin::kind::*;
 use tx0_rule::{Context, Rule};
 
 use super::info;
@@ -40,12 +39,7 @@ impl Rule for HardcodedDispatcher {
         if !Imports::of(cx).uses_package("kotlinx.coroutines") {
             return;
         }
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            let Some(name) = call.name() else { continue };
-            if !matches!(name, "withContext" | "launch" | "async" | "flowOn" | "CoroutineScope") {
-                continue;
-            }
+        for call in calls_named(cx, &["withContext", "launch", "async", "flowOn", "CoroutineScope"]) {
             let Some(context) = call.arg(0, "context") else { continue };
             let context = unparen(context);
             let named = ["Dispatchers.IO", "Dispatchers.Default", "Dispatchers.Unconfined"]

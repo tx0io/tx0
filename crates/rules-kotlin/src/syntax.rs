@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use tx0_kotlin::kind::*;
-use tx0_rule::Context;
+use tx0_rule::{Context, NameIndex};
 use tx0_syntax::{SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, shape};
 
 pub(crate) use tx0_syntax::shape::snippet;
@@ -58,6 +58,23 @@ pub(crate) fn annotations(decl: SyntaxNode<'_>) -> Vec<&str> {
 /// rather than at the top level or in a class body.
 pub(crate) fn is_local(decl: SyntaxNode<'_>) -> bool {
     decl.parent().is_some_and(|p| matches!(p.kind(), BLOCK | LAMBDA_EXPR | WHEN_SUBJECT))
+}
+
+/// The calls of a file by the name they call, so that a rule looking for a few names pays
+/// only for the calls of those names.
+struct CallIndex(NameIndex);
+
+/// The calls of the file whose [`Call::name`] is one of `names`, in text order.
+pub(crate) fn calls_named<'a>(cx: &Context<'a>, names: &[&str]) -> Vec<Call<'a>> {
+    let index = cx.shared(|_| {
+        CallIndex(NameIndex::new(cx.nodes_of(CALL_EXPR).filter_map(|node| {
+            let call = Call::of(node)?;
+            Some((call.name()?.as_bytes(), node.id()))
+        })))
+    });
+    let names: Vec<&[u8]> = names.iter().map(|n| n.as_bytes()).collect();
+    let tree = cx.tree();
+    index.0.named(&names).into_iter().filter_map(|id| Call::of(tree.node(id))).collect()
 }
 
 /// A call: `f(a)`, `a.f(b) { ... }`, `a?.f<T>()`.
