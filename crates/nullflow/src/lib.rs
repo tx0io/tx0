@@ -50,6 +50,11 @@ pub use state::{Disjunct, Fact, MAX_DISJUNCTS, Origin, State};
 /// How many calls a latent dereference of a parameter travels up.
 pub const LATENT_LEVELS: u8 = 3;
 
+/// The most disjuncts the walk for findings keeps within a block, more than a state of the
+/// solver keeps ([`MAX_DISJUNCTS`]), so that findings stay exact for up to five calls in a
+/// block whose result may be null.
+pub const FINDING_DISJUNCTS: usize = 32;
+
 /// What the analysis needs to know of a language.
 #[derive(Clone, Debug)]
 #[allow(clippy::struct_excessive_bools, reason = "independent facts of a language")]
@@ -589,6 +594,12 @@ fn findings(body: &Body, flow: &state::NullFlow<'_>, start: &[State]) -> Vec<Fin
                 flow.step_one(body, d, inst, &mut next);
             }
             std::mem::swap(&mut current, &mut next);
+            // Each call whose result may be null doubles the disjuncts; past the budget they
+            // are merged as the solver merges them, or a block of such calls would need two
+            // to the power of their number.
+            if current.len() > FINDING_DISJUNCTS {
+                current = tx0_dataflow::NullState::<Origin, FINDING_DISJUNCTS>::of(current).take();
+            }
         }
         let block = body.block(b);
         if let Terminator::Call { call, unwind, .. } = &block.term

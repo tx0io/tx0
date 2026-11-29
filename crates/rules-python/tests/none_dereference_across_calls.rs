@@ -255,3 +255,32 @@ def version(text):
 "#,
     );
 }
+
+/// Each call that may return `None` doubles the paths kept apart within a block; a block
+/// of many such calls, as generated scripts have, stays within a budget of paths and comes
+/// back at once instead of needing two to the power of their number.
+#[test]
+fn many_calls_that_may_return_none_in_one_block() {
+    use std::fmt::Write as _;
+    use std::time::{Duration, Instant};
+    use tx0_config::Effective;
+    let mut text =
+        String::from("import os\n\n\ndef settings():\n    home = os.getenv('HOME')\n    home.strip()\n");
+    for i in 0..64 {
+        let _ = writeln!(text, "    v{i} = os.getenv('K{i}')");
+    }
+    text.push_str("    return v0\n");
+    let rule = common::rule("none-dereference-across-calls");
+    let info = rule.info();
+    let effective = Effective {
+        rule: info.id.clone(),
+        level: info.level,
+        params: std::collections::BTreeMap::default(),
+        because: Vec::new(),
+    };
+    let pack = tx0_python_rules::pack_with(Vec::new());
+    let started = Instant::now();
+    let analysis = tx0_rule::analyze(&pack, &[(rule.as_ref(), &effective)], "a.py", &text);
+    assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
+    assert_eq!(analysis.findings.len(), 1, "{:?}", analysis.findings);
+}
