@@ -718,3 +718,50 @@ fn watch_goes_on_without_input_until_a_signal() {
     let status = child.wait().unwrap();
     assert_eq!(status.signal(), Some(15), "{status:?}");
 }
+
+/// The id of the one finding of `rule` in a JSON run.
+fn id_of(run: &common::Run, rule: &str) -> String {
+    let line =
+        run.stdout.lines().map(json).find(|f| str_at(f, "rule") == rule).expect("a finding of the rule");
+    str_at(&line, "id").to_owned()
+}
+
+/// A problem with a suppression comment is explained as such and cannot itself be
+/// suppressed; a suppression on a CRLF file keeps its line endings; dates must be dates.
+#[test]
+fn suppressing_and_explaining_problems_of_suppressions_and_crlf_files() {
+    let project = Project::new();
+    project.write("main.go", GO_BAD.replace("\tx = x\n", "\tx = x // tx0: ignore[tx0/go:self-assignment]\n"));
+    let run = project.tx0(&["check", "--format", "json"]);
+    let problem = id_of(&run, "tx0/core:suppression");
+    let card = project.tx0(&["explain", &problem]);
+    assert_eq!(card.code, Some(0), "{card:?}");
+    assert!(card.stdout.starts_with(&format!("finding {problem} in main.go\n")), "{}", card.stdout);
+    assert!(card.stdout.contains("tx0/core:suppression\nfinds: suppression comments"), "{}", card.stdout);
+    assert!(card.stdout.contains("fix: correct or remove the comment"), "{}", card.stdout);
+    let refused = project.tx0(&["suppress", &problem, "--reason", "x"]);
+    assert_eq!(refused.code, Some(2), "{refused:?}");
+    assert!(refused.stderr.contains("is a problem with a suppression comment"), "{}", refused.stderr);
+
+    project.write("main.go", GO_BAD.replace('\n', "\r\n"));
+    let id = id_of(&project.tx0(&["check", "--format", "json"]), "tx0/go:self-assignment");
+    let bad_date = project.tx0(&["suppress", &id, "--reason", "later", "--until", "next week"]);
+    assert_eq!(bad_date.code, Some(2), "{bad_date:?}");
+    assert!(
+        bad_date.stderr.contains("`next week` is not a date written as YYYY-MM-DD"),
+        "{}",
+        bad_date.stderr
+    );
+    let suppressed = project.tx0(&["suppress", &id, "--reason", "kept on purpose", "--until", "2999-01-01"]);
+    assert_eq!(suppressed.code, Some(0), "{suppressed:?}");
+    let text = project.read("main.go");
+    assert!(
+        text.contains("tx0: ignore[tx0/go:self-assignment] reason=\"kept on purpose\" until=2999-01-01"),
+        "{text}"
+    );
+    assert!(
+        text.split_inclusive('\n').all(|l| l.ends_with("\r\n")),
+        "every line still ends with CRLF: {text:?}"
+    );
+    assert_eq!(project.tx0(&["check"]).code, Some(0), "suppressed");
+}
