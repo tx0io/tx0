@@ -123,11 +123,11 @@ fn a_tracked_file_in_an_ignored_directory_is_listed_by_every_thread() {
     }
 }
 
-/// An unreadable directory deep in a large tree, found by one of many threads, fails the
-/// whole walk, and the other threads stop instead of waiting for it.
+/// An unreadable directory deep in a large tree, found by one of many threads, is named and
+/// left out; every other file is listed as the model says.
 #[cfg(unix)]
 #[test]
-fn an_error_in_one_thread_ends_the_walk() {
+fn an_unreadable_directory_found_by_any_thread_is_named_and_left_out() {
     use std::os::unix::fs::PermissionsExt;
     let mut rng = Rng::new(11);
     let tree = generate(&mut rng);
@@ -137,18 +137,24 @@ fn an_error_in_one_thread_ends_the_walk() {
     fs::set_permissions(&closed, fs::Permissions::from_mode(0o000)).unwrap();
     let readable = fs::read_dir(&closed).is_ok();
     let mut results = Vec::new();
-    for threads in [1, 8] {
+    for threads in [1, 8, 32] {
         let mut index = Index::default();
         let options = Options { threads, ..Options::default() };
-        results.push(index.refresh_with(&tree.root, &tree.probe, options).map(|_| index.entries().len()));
+        let changes = index.refresh_with(&tree.root, &tree.probe, options);
+        results.push((threads, changes, index));
     }
     fs::set_permissions(&closed, fs::Permissions::from_mode(0o755)).unwrap();
     if readable {
         eprintln!("running with the right to read every directory; nothing to check");
         return;
     }
-    for result in results {
-        assert_eq!(result.unwrap_err().kind(), std::io::ErrorKind::PermissionDenied);
+    let expected: Vec<String> = tree.expected.iter().cloned().collect();
+    for (threads, changes, index) in results {
+        let changes = changes.unwrap();
+        let unreadable: Vec<&str> = changes.unreadable.iter().map(|(dir, _)| dir.as_str()).collect();
+        assert_eq!(unreadable, ["zz/closed/"], "with {threads} threads");
+        let listed: Vec<String> = index.entries().iter().map(|e| e.path.clone()).collect();
+        assert_eq!(listed, expected, "with {threads} threads");
     }
 }
 

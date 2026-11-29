@@ -119,6 +119,8 @@ impl Filter {
 pub(crate) struct Walked {
     pub(crate) files: Vec<(String, Stat)>,
     pub(crate) skipped: Vec<String>,
+    /// Directories below the root that could not be listed, with a trailing `/`, and why.
+    pub(crate) unreadable: Vec<(String, String)>,
 }
 
 struct Queue {
@@ -167,6 +169,7 @@ pub(crate) fn walk(root: &Path, options: Options, counts: Option<&Counts>) -> io
         let part = result?;
         walked.files.extend(part.files);
         walked.skipped.extend(part.skipped);
+        walked.unreadable.extend(part.unreadable);
     }
     if let Some(error) = shared.0.into_inner().expect("queue lock").error {
         return Err(error);
@@ -249,10 +252,16 @@ fn visit(
     out: &mut Walked,
     found: &mut Vec<Job>,
 ) -> io::Result<()> {
-    let entries = match fs::read_dir(&job.dir) {
-        Ok(entries) => entries.collect::<io::Result<Vec<_>>>()?,
+    let entries = match fs::read_dir(&job.dir).and_then(Iterator::collect::<io::Result<Vec<_>>>) {
+        Ok(entries) => entries,
         // A directory removed while we walk is simply not there.
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(()),
+        // The root must be readable; a directory below it that is not (another user's, one
+        // the system protects, one a sync client holds) is left out with what is below it.
+        Err(error) if !job.prefix.is_empty() => {
+            out.unreadable.push((job.prefix.clone(), error.to_string()));
+            return Ok(());
+        }
         Err(error) => return Err(error),
     };
     // Rules of this directory apply to its own entries, so they are read first, and only if

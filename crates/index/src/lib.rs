@@ -84,6 +84,10 @@ pub struct Changes {
     pub modified: Vec<String>,
     pub removed: Vec<String>,
     pub skipped: Vec<String>,
+    /// Directories below the root that could not be listed (no permission, protected by the
+    /// system, held by another program), with a trailing `/` and the reason, sorted. Nothing
+    /// below them is in the index until they can be listed again.
+    pub unreadable: Vec<(String, String)>,
     /// Files whose content is the same as before.
     pub unchanged: usize,
     /// Files that had to be read.
@@ -145,7 +149,8 @@ impl Index {
     /// A file that is there but cannot be read (no permission, or locked by another program)
     /// does not fail the refresh: it is recorded by its metadata (see
     /// [`metadata_fingerprint`]), so whoever reads it next finds out why, and the next refresh
-    /// tries again.
+    /// tries again. A directory below the root that cannot be listed is left out with
+    /// everything below it and named in [`Changes::unreadable`].
     ///
     /// # Errors
     ///
@@ -168,7 +173,9 @@ impl Index {
     ) -> io::Result<Changes> {
         let scanned_at_ns = probe_clock(clock_probe);
         let mut changes = Changes::default();
-        let walk::Walked { mut files, skipped } = walk::walk(root, options, counts)?;
+        let walk::Walked { mut files, skipped, mut unreadable } = walk::walk(root, options, counts)?;
+        unreadable.sort_unstable();
+        changes.unreadable = unreadable;
         files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
         changes.skipped = skipped;
         changes.skipped.sort_unstable();
@@ -316,7 +323,12 @@ impl Index {
             let position = self.entries.binary_search_by(|e| e.path.as_str().cmp(path));
             let meta = match fs::symlink_metadata(scope.root().join(path)) {
                 Ok(meta) => Some(meta),
-                Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+                // Below a directory that cannot be entered, as a full refresh leaves it out.
+                Err(error)
+                    if matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied) =>
+                {
+                    None
+                }
                 Err(error) => return Err(error),
             };
             let present = meta.filter(|m| m.is_file() && scope.includes(path, false));
@@ -394,7 +406,11 @@ impl Index {
             let full = scope.root().join(path);
             let meta = match fs::symlink_metadata(&full) {
                 Ok(meta) => meta,
-                Err(error) if error.kind() == io::ErrorKind::NotFound => continue,
+                Err(error)
+                    if matches!(error.kind(), io::ErrorKind::NotFound | io::ErrorKind::PermissionDenied) =>
+                {
+                    continue;
+                }
                 Err(error) => return Err(error),
             };
             if !meta.is_file() || !scope.includes(path, false) {

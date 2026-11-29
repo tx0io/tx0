@@ -223,30 +223,82 @@ fn directories_and_ignored_files_are_not_entries_of_single_paths() {
     assert_eq!(changes.added, [".gitignore", "src/a.go"]);
 }
 
-/// A directory this process cannot list fails the refresh instead of making its files look
-/// removed. Not on Windows, where permissions are not mode bits, nor as root, who may read
-/// anything.
-#[cfg(unix)]
+/// Takes away the right to list `dir` and returns what gives it back, or `None` where that
+/// is not possible (as root). On Windows an access control entry denies this user the
+/// listing, as for another user's or a protected directory.
+fn deny(dir: &Path) -> Option<Box<dyn FnOnce()>> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(dir, fs::Permissions::from_mode(0o000)).unwrap();
+        let undo = {
+            let dir = dir.to_owned();
+            move || fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap()
+        };
+        if fs::read_dir(dir).is_ok() {
+            undo();
+            eprintln!("running with the right to read every directory; nothing to check");
+            return None;
+        }
+        Some(Box::new(undo))
+    }
+    #[cfg(windows)]
+    {
+        let user = std::env::var("USERNAME").unwrap();
+        let icacls = |args: &[&str]| {
+            let out = std::process::Command::new("icacls").arg(dir).args(args).output().unwrap();
+            assert!(out.status.success(), "icacls {args:?}: {}", String::from_utf8_lossy(&out.stdout));
+        };
+        icacls(&["/deny", &format!("{user}:(OI)(CI)(RX)")]);
+        assert!(fs::read_dir(dir).is_err(), "the listing is denied");
+        let dir = dir.to_owned();
+        Some(Box::new(move || {
+            let out =
+                std::process::Command::new("icacls").arg(&dir).args(["/remove:d", &user]).output().unwrap();
+            assert!(out.status.success());
+        }))
+    }
+}
+
+/// A directory below the root that cannot be listed is left out with everything below it
+/// and named with the reason; the rest is indexed, and it comes back once it can be listed.
+/// The root itself must be readable.
 #[test]
-fn a_directory_that_cannot_be_read_fails_the_refresh() {
-    use std::os::unix::fs::PermissionsExt;
+fn a_directory_that_cannot_be_listed_is_left_out_and_named() {
     let fx = Fixture::new();
     fx.write("open/a.go", b"package a");
     fx.write("closed/b.go", b"package b");
+    fx.write("closed/deep/c.go", b"package c");
     let mut index = Index::default();
     index.refresh(&fx.root, &fx.probe).unwrap();
-    let closed = fx.root.join("closed");
-    fs::set_permissions(&closed, fs::Permissions::from_mode(0o000)).unwrap();
-    let readable = fs::read_dir(&closed).is_ok();
-    let result = index.refresh(&fx.root, &fx.probe);
-    fs::set_permissions(&closed, fs::Permissions::from_mode(0o755)).unwrap();
-    if readable {
-        eprintln!("running with the right to read every directory; nothing to check");
-        return;
+    let Some(allow) = deny(&fx.root.join("closed")) else { return };
+    let mut scope = Scope::new(&fx.root, Options::default());
+    let single = index.clone().refresh_paths(&mut scope, &["closed/b.go".to_owned()]);
+    let changes = index.refresh(&fx.root, &fx.probe);
+    let named = Index::entries_of(&mut scope, &["closed/b.go".to_owned(), "open/a.go".to_owned()]);
+    let root_denied = deny(&fx.root).map(|undo| {
+        let result = Index::default().refresh(&fx.root, &fx.probe);
+        undo();
+        result
+    });
+    allow();
+    let changes = changes.unwrap();
+    assert_eq!(changes.unreadable.len(), 1, "{changes:?}");
+    assert_eq!(changes.unreadable[0].0, "closed/");
+    assert!(!changes.unreadable[0].1.is_empty());
+    assert_eq!(changes.removed, ["closed/b.go", "closed/deep/c.go"], "nothing below it is kept");
+    assert_eq!(Fixture::paths(&index), ["open/a.go"]);
+    // Single paths below it are not files of the tree either, and fail nothing.
+    assert_eq!(single.unwrap().removed, ["closed/b.go"]);
+    let named: Vec<String> = named.unwrap().into_iter().map(|e| e.path).collect();
+    assert_eq!(named, ["open/a.go"]);
+    if let Some(result) = root_denied {
+        assert!(result.is_err(), "an unreadable root is an error");
     }
-    let error = result.unwrap_err();
-    assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
-    assert_eq!(Fixture::paths(&index), ["closed/b.go", "open/a.go"], "a failed refresh changes nothing");
+
+    let changes = index.refresh(&fx.root, &fx.probe).unwrap();
+    assert!(changes.unreadable.is_empty());
+    assert_eq!(changes.added, ["closed/b.go", "closed/deep/c.go"]);
 }
 
 #[test]

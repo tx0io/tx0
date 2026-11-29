@@ -5,7 +5,7 @@ use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::Instant;
 
@@ -334,6 +334,9 @@ pub(crate) struct Tree<'a> {
     cache: OnceLock<Option<Cache>>,
     /// Where checks count the files they are done with, for a line of progress.
     pub(crate) progress: Option<Arc<Progress>>,
+    /// Directories the last refresh could not list, with why: the checks that follow report
+    /// them with the files that could not be read.
+    unlisted: Mutex<Vec<(String, String)>>,
 }
 
 impl<'a> Tree<'a> {
@@ -376,6 +379,7 @@ impl<'a> Tree<'a> {
             config_digest: format!("b3:{}", digest.to_hex()),
             cache,
             progress: None,
+            unlisted: Mutex::new(Vec::new()),
         })
     }
 
@@ -442,7 +446,8 @@ impl<'a> Tree<'a> {
             hash_later: !self.config.duplicates.reported(),
             ..crate::check::index_options()
         };
-        let index = crate::refreshed_with(&self.root, self.context, options)?.0;
+        let (index, changes) = crate::refreshed_with(&self.root, self.context, options)?;
+        *self.unlisted.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = changes.unreadable;
         let scoped = (!scope.is_empty()).then(|| {
             let mut sorted = scope.to_vec();
             sorted.sort();
@@ -568,6 +573,14 @@ impl<'a> Tree<'a> {
             BTreeMap::new()
         };
         report.findings.extend(crate::quality::duplicate_findings(self, all, scope)?);
+        // Directories that could not be listed, where they concern the scope.
+        let unlisted =
+            std::mem::take(&mut *self.unlisted.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
+        report.read_errors.extend(unlisted.into_iter().filter(|(dir, _)| {
+            scope.is_empty()
+                || scope.iter().any(|s| s.starts_with(dir.as_str()) || dir.starts_with(&format!("{s}/")))
+        }));
+        report.read_errors.sort();
         if let Some(progress) = progress {
             progress.set_phase(tx0_check::Phase::Report);
         }

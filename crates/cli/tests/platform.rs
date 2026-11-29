@@ -13,12 +13,13 @@ use tx0_json::Value;
 
 const GO_BAD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
 
-/// The rule, path, line and column of every finding of a JSON run.
+/// The rule, path, line and column of every finding of a JSON run; notes are left out.
 fn findings(run: &Run) -> BTreeSet<(String, String, u64, u64)> {
     run.stdout
         .lines()
-        .map(|line| {
-            let f = json(line);
+        .map(json)
+        .filter(|f| f.get("rule").is_some())
+        .map(|f| {
             (
                 str_at(&f, "rule").to_owned(),
                 str_at(&f, "path").to_owned(),
@@ -298,4 +299,88 @@ fn a_file_that_cannot_be_read_is_skipped_and_said_once() {
     let after = project.tx0(&["check", "--format", "json"]);
     let paths: Vec<String> = findings(&after).into_iter().map(|f| f.1).collect();
     assert_eq!(paths, ["locked.go"], "{after:?}");
+}
+
+/// Takes away the right to list `dir` and returns what gives it back, or `None` where that
+/// is not possible (as root). On Windows an access control entry denies this user the
+/// listing, as for another user's or a protected directory.
+fn deny(dir: &std::path::Path) -> Option<Box<dyn FnOnce()>> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o000)).unwrap();
+        let undo = {
+            let dir = dir.to_owned();
+            move || std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap()
+        };
+        if std::fs::read_dir(dir).is_ok() {
+            undo();
+            eprintln!("running with the right to read every directory; nothing to check");
+            return None;
+        }
+        Some(Box::new(undo))
+    }
+    #[cfg(windows)]
+    {
+        let user = std::env::var("USERNAME").unwrap();
+        let run = |args: &[&str]| {
+            let out = std::process::Command::new("icacls").arg(dir).args(args).output().unwrap();
+            assert!(out.status.success(), "icacls {args:?}: {}", String::from_utf8_lossy(&out.stdout));
+        };
+        run(&["/deny", &format!("{user}:(OI)(CI)(RX)")]);
+        let dir = dir.to_owned();
+        Some(Box::new(move || {
+            let out =
+                std::process::Command::new("icacls").arg(&dir).args(["/remove:d", &user]).output().unwrap();
+            assert!(out.status.success());
+        }))
+    }
+}
+
+/// A directory that cannot be listed is left out with what is below it and said once per
+/// run in every format, without changing the exit code; it is checked again once it can be
+/// listed. The root itself must be readable.
+#[test]
+fn a_directory_that_cannot_be_listed_is_skipped_and_said_once() {
+    let project = Project::new();
+    project.write("main.go", "package main\n\nfunc main() {}\n");
+    project.write("closed/b.go", GO_BAD.replace("main", "b"));
+    assert_eq!(findings(&project.tx0(&["check", "--format", "json"])).len(), 1);
+
+    let Some(allow) = deny(&project.root().join("closed")) else { return };
+    let human = project.tx0(&["check"]);
+    let again = project.tx0(&["check"]);
+    let machine = project.tx0(&["check", "--format", "json"]);
+    let status = project.tx0(&["status"]);
+    allow();
+
+    assert_eq!(human.code, Some(0), "nothing below it is kept, and it fails nothing: {human:?}");
+    assert_eq!(human.stderr.matches("could not read closed/: ").count(), 1, "{}", human.stderr);
+    assert_eq!((again.code, again.stderr.as_str()), (human.code, human.stderr.as_str()), "said on every run");
+    let notes: Vec<Value> = machine.stdout.lines().map(json).filter(|l| l.get("note").is_some()).collect();
+    assert_eq!(notes.len(), 1, "{}", machine.stdout);
+    assert_eq!(str_at(&notes[0], "path"), "closed/");
+    assert!(findings(&machine).is_empty(), "{}", machine.stdout);
+    assert!(status.stdout.contains("? closed/ (could not read: "), "{}", status.stdout);
+
+    let after = project.tx0(&["check", "--format", "json"]);
+    assert_eq!(findings(&after).len(), 1, "checked again once it can be listed: {after:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_root_that_cannot_be_listed_is_an_error() {
+    let project = Project::new();
+    project.write("main.go", GO_BAD);
+    let Some(allow) = deny(&project.root()) else { return };
+    let run: Run = project
+        .command()
+        .arg("check")
+        .arg(project.root())
+        .current_dir(project.outside(""))
+        .output()
+        .unwrap()
+        .into();
+    allow();
+    assert_eq!(run.code, Some(3), "{run:?}");
 }

@@ -924,6 +924,9 @@ fn status(path: &Path, context: &Context, out: &mut dyn Write) -> Result<(), Err
     for path in &changes.skipped {
         writeln!(out, "? {path} (name is not valid UTF-8, not indexed)").map_err(io)?;
     }
+    for (dir, reason) in &changes.unreadable {
+        writeln!(out, "? {dir} (could not read: {reason}, not indexed)").map_err(io)?;
+    }
     writeln!(
         out,
         "{} {}, {} added, {} modified, {} removed, {} read",
