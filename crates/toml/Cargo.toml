@@ -5,11 +5,13 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 publish.workspace = true
 
 [dev-dependencies]
-tx0-json.workspace = true
-tx0-testkit.workspace = true
+tx0-json = { path = "../json" }
+tx0-testkit = { path = "../testkit" }
 
 [lints]
 workspace = true

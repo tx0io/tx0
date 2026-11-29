@@ -21,11 +21,10 @@ use tx0_config::Tier;
 /// Verdicts a rule needs before calibration rather than its tier decides its certainty.
 pub(crate) const MIN_VERDICTS: u32 = 30;
 
-/// Stored verdicts per rule: true and false findings on held-out code, outside tests.
-///
-/// Filled from the calibration runs; a rule that is not listed takes its certainty from its
-/// tier. No rule has enough stored verdicts yet.
-const CALIBRATION: &[(&str, u32, u32)] = &[];
+// Stored verdicts per rule: true and false findings on held-out code, outside tests, as
+// `CALIBRATION`. Written by `cargo xtask calibrate certainty` from the calibration runs; a rule
+// that is not listed, or has fewer than `MIN_VERDICTS`, takes its certainty from its tier.
+include!("../../../docs/calibration/certainty.rs");
 
 /// The certainty of a rule's findings.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]

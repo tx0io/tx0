@@ -1068,7 +1068,7 @@ fun now(): Long {
 #[test]
 fn enum_values_call() {
     example(
-        "enum-values-copy",
+        "values-instead-of-entries",
         r#"
 enum class Color { RED, GREEN }
 

@@ -28,6 +28,9 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # "true" builds the shipped binaries with the system's allocator instead of tx0's own
+  # (the tx0-alloc feature of the tx0 crate).
+  SYSTEM_ALLOC: "false"
 
 jobs:
   verify:
@@ -171,19 +174,22 @@ jobs:
         env:
           PGO: ${{ matrix.pgo }}
         run: |
+          # With SYSTEM_ALLOC=true the binary uses the system's allocator instead of tx0's.
+          alloc_pgo=; alloc_cargo=
+          if [ "${SYSTEM_ALLOC}" = true ]; then alloc_pgo=--system-alloc; alloc_cargo=--no-default-features; fi
           if [ "${PGO}" = true ]; then
-            cargo xtask pgo --target "${TARGET}"
+            cargo xtask pgo --target "${TARGET}" ${alloc_pgo}
             mkdir -p "target/${TARGET}/dist"
             cp target/pgo/${TARGET}/dist/tx0* "target/${TARGET}/dist/"
           else
-            cargo build --profile dist --locked --bin tx0 --target "${TARGET}"
+            cargo build --profile dist --locked --package tx0 --bin tx0 --target "${TARGET}" ${alloc_cargo}
           fi
 
       - name: Package
         shell: bash
         run: |
           mkdir -p "dist/${NAME}"
-          cp README.md LICENSE-MIT LICENSE-APACHE "dist/${NAME}/"
+          cp README.md LICENSE-MIT LICENSE-APACHE THIRD_PARTY.md "dist/${NAME}/"
           cd dist
           if [ "${RUNNER_OS}" = Windows ]; then
             cp "../target/${TARGET}/dist/tx0.exe" "${NAME}/"
@@ -416,7 +422,7 @@ jobs:
       - name: Lay out the build context
         run: |
           mkdir -p context
-          cp LICENSE-MIT LICENSE-APACHE context/
+          cp LICENSE-MIT LICENSE-APACHE THIRD_PARTY.md context/
           for pair in amd64:x86_64 arm64:aarch64; do
             arch=${pair%%:*}
             name="tx0-${TAG}-${pair#*:}-unknown-linux-musl"
