@@ -14,6 +14,10 @@ use crate::solver::Lattice;
 /// The most strings a fact holds before it becomes [`Value::Unknown`].
 pub const MAX_STRINGS: usize = 8;
 
+/// The longest string a fact holds before it becomes [`Value::Unknown`]. Concatenation can
+/// double a string with every statement, as `s = s + s` does.
+pub(crate) const MAX_STRING_BYTES: usize = 4096;
+
 /// What a value can be.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub enum Value {
@@ -244,6 +248,10 @@ fn operation(op: OpKind, operands: &[&Value]) -> Value {
         (OpKind::BitNot, [Int(a)]) => Int(!a),
         (OpKind::Not, [Bool(a)]) => Bool(!a),
         (OpKind::Add, [Strings(a), Strings(b)]) => {
+            let longest = |v: &[Box<[u8]>]| v.iter().map(|x| x.len()).max().unwrap_or(0);
+            if longest(a) + longest(b) > MAX_STRING_BYTES {
+                return Unknown;
+            }
             let mut all: Vec<Box<[u8]>> =
                 a.iter().flat_map(|x| b.iter().map(move |y| [&x[..], &y[..]].concat().into())).collect();
             all.sort();
