@@ -134,6 +134,12 @@ fn kotlin_rules_survive_pathological_input() {
         ),
         ("properties initialized with each other", "val a = b\nval b = c\nval c = a\nfun f() = a.hashCode()\n".to_owned()),
         ("property initialized with itself", "class A {\n    val x = x\n    fun f() = x!!.hashCode()\n}\n".to_owned()),
+        // From expo: an overriding property of an object expression initialized with the
+        // parameter of the same name, which resolved to the property itself.
+        (
+            "overriding property copies a parameter of the same name",
+            "class R {\n    fun <I : Serializable, O> register(key: String, contract: Contract<I, O>): Launcher<I, O> {\n        return object : Launcher<I, O>() {\n            override fun launch(input: I) {\n                val code = codes[key] ?: throw IllegalStateException(\"unregistered $contract and $input\")\n                callbacks[key] = Callbacks(contract)\n                onLaunch(code, contract, input)\n            }\n\n            override val contract = contract\n        }\n    }\n}\n".to_owned(),
+        ),
         ("recursive type alias", "typealias T = List<T>\nfun f(t: T): T = t\n".to_owned()),
     ];
     survives(&tx0_kotlin_rules::pack(), "a.kt", &with_garbage(sample, specific));
