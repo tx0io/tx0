@@ -111,7 +111,7 @@ fn pack(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         tests: |_| false,
         generated: |text| text.starts_with("// Code generated"),
         imports: None,
-        rules,
+        rules: rules.into(),
         summarize: None,
     }
 }

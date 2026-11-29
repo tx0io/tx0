@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::OnceLock;
 
 mod dispatch;
 mod names;
@@ -112,10 +113,63 @@ pub struct LanguagePack {
     /// The paths a file imports, for rules whose [`Triggers`] name imports, or `None` if the
     /// pack cannot tell, in which case such rules run on every file.
     pub imports: Option<Imports>,
-    pub rules: Vec<Box<dyn Rule>>,
+    pub rules: Rules,
     /// Extracts what the file declares for the rules of the second phase, if the pack has
     /// any.
     pub summarize: Option<Summarize>,
+}
+
+/// The rules of a pack or overlay. Most runs check files of a few languages, so the rules
+/// of a pack can be made the first time they are asked for rather than when the pack is.
+pub struct Rules {
+    make: fn() -> Vec<Box<dyn Rule>>,
+    made: OnceLock<Vec<Box<dyn Rule>>>,
+}
+
+impl Rules {
+    /// Rules that `make` makes the first time they are asked for.
+    #[must_use]
+    pub const fn lazy(make: fn() -> Vec<Box<dyn Rule>>) -> Self {
+        Self { make, made: OnceLock::new() }
+    }
+
+    /// Whether the rules have been made.
+    #[must_use]
+    pub fn are_made(&self) -> bool {
+        self.made.get().is_some()
+    }
+}
+
+impl From<Vec<Box<dyn Rule>>> for Rules {
+    fn from(rules: Vec<Box<dyn Rule>>) -> Self {
+        Self { make: Vec::new, made: OnceLock::from(rules) }
+    }
+}
+
+impl std::ops::Deref for Rules {
+    type Target = [Box<dyn Rule>];
+
+    fn deref(&self) -> &[Box<dyn Rule>] {
+        self.made.get_or_init(self.make)
+    }
+}
+
+impl<'a> IntoIterator for &'a Rules {
+    type Item = &'a Box<dyn Rule>;
+    type IntoIter = std::slice::Iter<'a, Box<dyn Rule>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+impl std::fmt::Debug for Rules {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.made.get() {
+            Some(rules) => write!(f, "{} rules", rules.len()),
+            None => f.write_str("rules not made yet"),
+        }
+    }
 }
 
 impl std::fmt::Debug for LanguagePack {
@@ -166,7 +220,7 @@ pub struct Overlay {
     pub largest: u64,
     /// Reads the files no language pack handles. Its own rules are not run.
     pub plain: LanguagePack,
-    pub rules: Vec<Box<dyn Rule>>,
+    pub rules: Rules,
 }
 
 impl std::fmt::Debug for Overlay {

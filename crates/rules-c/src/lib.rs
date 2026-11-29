@@ -19,7 +19,7 @@
 //! class, a namespace or a template at the start of a line, is not checked.
 
 use tx0_c::kind::{ENUM_SPEC, FUNCTION_DEF, INIT_DECLARATOR, STRUCT_SPEC, TRANSLATION_UNIT, UNION_SPEC};
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_syntax::SyntaxNode;
 
 mod deep;
@@ -40,7 +40,7 @@ pub use unit::{Language, UnitView, cpp_environment, cpp_environment_on, environm
 /// The C pack with all its rules.
 #[must_use]
 pub fn pack() -> LanguagePack {
-    pack_with(rules::all())
+    pack_with(tx0_rule::Rules::lazy(rules::all))
 }
 
 /// Whether a path holds tests: C has no convention for it, so no file counts as one.
@@ -50,7 +50,7 @@ fn tests(_path: &str) -> bool {
 
 /// The C pack with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
     LanguagePack {
         language: &tx0_c::C,
         extensions: &["c", "h"],
@@ -61,7 +61,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         tests,
         generated: left_alone,
         imports: None,
-        rules,
+        rules: rules.into(),
         summarize: Some(deep::summarize),
     }
 }

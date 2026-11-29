@@ -90,7 +90,7 @@ pub(crate) fn of_rule(checker: &Checker, rule: &str) -> (Certainty, Basis) {
         let lower = wilson_lower(true_findings, false_findings);
         return (from_precision(lower), Basis::Calibration { true_findings, false_findings, lower });
     }
-    match checker.catalog().rule(rule) {
+    match checker.rule(rule) {
         Some(info) => (of_tier(info.tier), Basis::Tier(info.tier)),
         None => (Certainty::Medium, Basis::Unknown),
     }

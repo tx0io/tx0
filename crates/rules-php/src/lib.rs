@@ -13,7 +13,7 @@ use tx0_php::kind::{
     CLASS_DECL, CONST_ITEM, ENUM_DECL, FUNCTION_DECL, INTERFACE_DECL, METHOD_DECL, NAME, SOURCE_FILE,
     TRAIT_DECL,
 };
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_syntax::SyntaxNode;
 
 mod classes;
@@ -29,12 +29,12 @@ pub use rules::all as rules;
 /// The PHP pack with all its rules.
 #[must_use]
 pub fn pack() -> LanguagePack {
-    pack_with(rules::all())
+    pack_with(tx0_rule::Rules::lazy(rules::all))
 }
 
 /// The PHP pack with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
     LanguagePack {
         language: &tx0_php::PHP,
         extensions: &["php", "phtml"],
@@ -44,7 +44,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         skips,
         tests,
         generated,
-        rules,
+        rules: rules.into(),
         summarize: Some(flows::summarize),
         imports: None,
     }

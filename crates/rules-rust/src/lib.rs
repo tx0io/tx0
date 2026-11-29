@@ -9,7 +9,7 @@
 // Rule code names many kinds; importing them all reads better than listing them.
 #![allow(clippy::wildcard_imports)]
 
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_rust::kind::{
     CONST, ENUM, FN, IMPL, MACRO_RULES, MODULE, NAME, STATIC, STRUCT, TRAIT, TYPE_ALIAS, UNION,
 };
@@ -24,12 +24,12 @@ pub use rules::all as rules;
 /// The Rust pack with all its rules.
 #[must_use]
 pub fn pack() -> LanguagePack {
-    pack_with(rules::all())
+    pack_with(tx0_rule::Rules::lazy(rules::all))
 }
 
 /// The Rust pack with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
     LanguagePack {
         language: &tx0_rust::RUST,
         extensions: &["rs"],
@@ -39,7 +39,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         skips,
         tests,
         generated,
-        rules,
+        rules: rules.into(),
         summarize: None,
         imports: None,
     }
