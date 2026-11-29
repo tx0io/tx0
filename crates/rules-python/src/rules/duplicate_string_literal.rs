@@ -71,7 +71,7 @@ impl Rule for DuplicateStringLiteral {
         }
         for (first, count) in counts {
             if count >= min_count {
-                let text = crate::syntax::one_line(cx, first);
+                let text = cx.one_line(first);
                 cx.report(first, format!("the string {text} is written {count} times in this file")).emit();
             }
         }

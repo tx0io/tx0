@@ -1,7 +1,8 @@
 use tx0_rule::Context;
 use tx0_rust::kind::BIN_EXPR;
 
-use crate::syntax::{int_value, one_line, operation};
+use crate::syntax::one_line_cut;
+use crate::syntax::{int_value, operation};
 
 declare! {
     /// `x % 1` is always zero for integers. An integer literal `1` on the right means the
@@ -16,7 +17,7 @@ impl RemainderByOne {
         for expr in cx.nodes_of(BIN_EXPR) {
             let Some(op) = operation(expr) else { continue };
             if (op.operator == "%" || op.operator == "%=") && int_value(op.right) == Some(1) {
-                let text = one_line(cx, expr);
+                let text = one_line_cut(cx, expr);
                 cx.report(expr, format!("`{text}` is always zero")).emit();
             }
         }

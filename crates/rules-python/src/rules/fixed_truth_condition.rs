@@ -8,7 +8,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::api::keyword_constant;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `if "debug":`, `x if [] else y`: a condition that is a literal or a display has the
 /// same truth value every time, so one branch never runs. It is usually a name or a call
@@ -74,7 +74,7 @@ impl Rule for FixedTruthCondition {
         found.sort_by_key(|n| n.id());
 
         for condition in found {
-            let shown = one_line(cx, condition);
+            let shown = cx.one_line(condition);
             cx.report(condition, format!("the condition `{shown}` has the same truth value every time"))
                 .emit();
         }

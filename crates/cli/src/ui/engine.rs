@@ -167,7 +167,11 @@ fn watch(root: &std::path::Path, requests: &Sender<Request>) {
         });
         if structural {
             scope = Scope::new(root, options);
-            let _ = watch_below(&mut watcher, &mut scope, "");
+            // A directory that cannot be watched would miss its changes; polling sees them.
+            if let Err(why) = watch_below(&mut watcher, &mut scope, "") {
+                let _ = requests.send(Request::Watching(Err(why.to_string())));
+                return;
+            }
         }
         let paths = events
             .into_iter()

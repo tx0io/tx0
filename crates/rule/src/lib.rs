@@ -14,10 +14,12 @@ use std::path::Path;
 use std::rc::Rc;
 
 mod dispatch;
+mod names;
 pub mod testing;
 pub mod vendored;
 
 pub use dispatch::{Plan, Triggers};
+pub use names::NameIndex;
 
 use tx0_config::{Effective, Level, ParamValue, RuleInfo};
 use tx0_diagnostics::suppress::{self, Comment, Date, Directive, Problem};
@@ -26,7 +28,7 @@ use tx0_diagnostics::{
 };
 use tx0_fingerprint::Fingerprint;
 use tx0_project::{ProjectRule, Summary};
-use tx0_syntax::{Language, NodeId, SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, TriviaClass};
+use tx0_syntax::{Language, NodeId, SyntaxKind, SyntaxNode, SyntaxTree, TriviaClass};
 
 /// A check that looks at one file at a time.
 pub trait Rule: Send + Sync {
@@ -90,6 +92,9 @@ pub struct LanguagePack {
     pub comment_body: fn(&str) -> &str,
     /// Paths the language's own tools leave alone, such as Go's `testdata` directories.
     pub skips: fn(&str) -> bool,
+    /// Whether a path holds tests by the conventions of the language, such as Go's
+    /// `_test.go` files. Rules that do not apply to tests ask [`Context::in_test_file`].
+    pub tests: fn(&str) -> bool,
     /// Whether a file says it was generated. Its findings could not be fixed where they are,
     /// so generated files are not checked.
     pub generated: fn(&str) -> bool,
@@ -275,6 +280,12 @@ impl<'a> Context<'a> {
         self.view
     }
 
+    /// Whether the checked file holds tests, by the conventions of its language.
+    #[must_use]
+    pub fn in_test_file(&self) -> bool {
+        (self.pack.tests)(self.path)
+    }
+
     /// The symbol around a node, as the pack names it for findings.
     #[must_use]
     pub fn symbol(&self, node: SyntaxNode<'_>) -> String {
@@ -288,12 +299,21 @@ impl<'a> Context<'a> {
         self.text.get(range.start as usize..range.end as usize).unwrap_or("")
     }
 
-    /// The source text of a token, as a string slice of the file without copying, where
-    /// [`SyntaxToken::text`](tx0_syntax::SyntaxToken::text) gives bytes.
+    /// The source text of a node on one line, each run of whitespace made one space, as
+    /// messages quote code.
     #[must_use]
-    pub fn token_text(&self, token: SyntaxToken<'_>) -> &'a str {
-        let range = token.text_range();
-        self.text.get(range.start as usize..range.end as usize).unwrap_or("")
+    pub fn one_line(&self, node: SyntaxNode<'_>) -> String {
+        self.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
+    }
+
+    /// The nodes of any of `kinds`, in text order.
+    #[must_use]
+    pub fn nodes_of_kinds(&self, kinds: &[SyntaxKind]) -> Vec<SyntaxNode<'a>> {
+        let mut nodes: Vec<SyntaxNode<'a>> = kinds.iter().flat_map(|&k| self.nodes_of(k)).collect();
+        if kinds.len() > 1 {
+            nodes.sort_unstable_by_key(|n| n.id().0);
+        }
+        nodes
     }
 
     /// The nodes of one kind, in text order. The first call in a file sorts all nodes by kind

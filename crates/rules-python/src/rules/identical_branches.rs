@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{If, one_line, same_statements, same_tokens};
+use crate::syntax::{If, same_statements, same_tokens};
 
 /// `if c: f()` with `else: f()`: when every branch of an `if` does the same, the
 /// condition decides nothing. Usually one branch was copied and not changed. The same goes
@@ -66,7 +66,7 @@ impl Rule for IdenticalBranches {
                 let parts: Vec<_> = node.children().collect();
                 let [then, _, otherwise] = parts.as_slice() else { continue };
                 if same_tokens(*then, *otherwise) {
-                    let value = one_line(cx, *then);
+                    let value = cx.one_line(*then);
                     cx.report(node, format!("both outcomes of this conditional expression are `{value}`"))
                         .emit();
                 }

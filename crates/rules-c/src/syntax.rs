@@ -11,8 +11,23 @@ use tx0_c::kind::{
     STRING_LITERAL, SWITCH_STMT, TOKEN_TREE, TRANSLATION_UNIT, UNDEF_DIRECTIVE, WARNING_DIRECTIVE,
     WHILE_STMT,
 };
-use tx0_rule::Context;
-use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken};
+use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken, shape};
+
+pub(crate) use tx0_syntax::shape::same_tokens;
+
+/// An expression without the parentheses around it.
+pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    shape::innermost(node, PAREN_EXPR)
+}
+
+/// The kinds whose children are statements, declarations or members.
+const STATEMENT_LISTS: [SyntaxKind; 3] = [COMPOUND_STMT, TRANSLATION_UNIT, FIELD_LIST];
+
+/// Whether a node is part of a statement or declaration the parser had to recover around:
+/// one that contains a syntax error or comes right after one.
+pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
+    shape::recovered(node, &STATEMENT_LISTS)
+}
 
 /// The kinds of declarators, which wrap the declared name.
 pub(crate) const DECLARATORS: [SyntaxKind; 5] =
@@ -66,30 +81,6 @@ pub(crate) fn declarator_name_node(declarator: SyntaxNode<'_>) -> Option<SyntaxN
         }
         node = node.children().find(|c| DECLARATORS.contains(&c.kind()))?;
     }
-}
-
-/// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
-pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
-    fn significant(n: SyntaxNode<'_>) -> impl Iterator<Item = (SyntaxKind, &[u8])> {
-        n.tokens().filter(|t| !t.text().is_empty()).map(|t| (t.kind(), t.text()))
-    }
-    significant(a).eq(significant(b))
-}
-
-/// The node without enclosing parentheses.
-pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
-    while node.kind() == PAREN_EXPR {
-        match node.first_child() {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
-/// The source text of a node on one line, for messages.
-pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
-    cx.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Whether evaluating the expression twice may give two different values or have effects,
@@ -181,21 +172,6 @@ impl<'a> Call<'a> {
         }
         (out.is_empty() || !expect_arg).then_some(out)
     }
-}
-
-/// Whether a node is part of a statement or declaration the parser had to recover around:
-/// one that contains a syntax error or comes right after one.
-pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
-    let lists = [COMPOUND_STMT, TRANSLATION_UNIT, FIELD_LIST];
-    let statement = std::iter::once(node)
-        .chain(node.ancestors())
-        .find(|n| n.parent().is_some_and(|p| lists.contains(&p.kind())));
-    let Some(statement) = statement else { return false };
-    if statement.descendants().any(|d| d.kind() == SyntaxKind::ERROR) {
-        return true;
-    }
-    let parent = statement.parent().expect("a statement has a parent");
-    parent.children().take_while(|c| *c != statement).last().is_some_and(|c| c.kind() == SyntaxKind::ERROR)
 }
 
 /// Whether a node is an argument of a macro, or may be: it is inside the arguments of a
@@ -356,16 +332,6 @@ pub(crate) fn literal_string(node: SyntaxNode<'_>) -> Option<Vec<u8>> {
         out.extend_from_slice(string_contents(token)?);
     }
     Some(out)
-}
-
-/// The nodes of several kinds, in text order with parents before their children, as a walk
-/// of the whole tree would meet them, from the kind index.
-pub(crate) fn nodes_of_kinds<'a>(cx: &tx0_rule::Context<'a>, kinds: &[SyntaxKind]) -> Vec<SyntaxNode<'a>> {
-    let mut nodes: Vec<SyntaxNode<'a>> = kinds.iter().flat_map(|&k| cx.nodes_of(k)).collect();
-    if kinds.len() > 1 {
-        nodes.sort_unstable_by_key(|n| n.id().0);
-    }
-    nodes
 }
 
 #[cfg(test)]

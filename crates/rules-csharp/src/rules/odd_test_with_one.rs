@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::BINARY_EXPR;
 use tx0_rule::{Context, Rule};
 
-use crate::syntax::{int_value, one_line, operation, unparen};
+use crate::syntax::{int_value, operation, snippet, unparen};
 use crate::types::type_of;
 
 use super::info;
@@ -56,7 +56,7 @@ impl Rule for OddTestWithOne {
             if type_of(inner.left).is_some_and(|t| t.starts_with('u') || t == "byte" || t == "char") {
                 continue;
             }
-            let shown = one_line(cx, expr);
+            let shown = snippet(expr);
             cx.report(expr, format!("`{shown}` misses negative odd numbers"))
                 .note("compare the remainder with 0")
                 .emit();

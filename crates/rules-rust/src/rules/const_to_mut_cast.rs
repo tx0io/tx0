@@ -2,7 +2,8 @@ use tx0_rule::Context;
 use tx0_rust::kind::{CAST_EXPR, CONST_KW, MUT_KW, PTR_TYPE, REF_EXPR};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{is_type, one_line, unparen};
+use crate::syntax::one_line_cut;
+use crate::syntax::{is_type, unparen};
 
 declare! {
     /// `&x as *const T as *mut T` makes a mutable pointer out of a shared reference. Writing
@@ -34,7 +35,7 @@ impl ConstToMutCast {
                     .map(unparen)
                     .is_some_and(|r| r.kind() == REF_EXPR && r.child_token(MUT_KW).is_none());
             if from_const {
-                let text = one_line(cx, inner);
+                let text = one_line_cut(cx, inner);
                 cx.report(
                     cast,
                     format!("`{text}` points to shared data, which must not be written through `*mut`"),

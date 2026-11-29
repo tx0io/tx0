@@ -58,7 +58,7 @@ impl Rule for ConsoleOutput {
             if !printing {
                 continue;
             }
-            cx.report(call.callee, format!("`{}` writes to the console", one_line(call.callee)))
+            cx.report(call.callee, format!("`{}` writes to the console", snippet(call.callee)))
                 .note("use a logger")
                 .emit();
         }

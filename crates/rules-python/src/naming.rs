@@ -86,18 +86,6 @@ pub(crate) fn is_stub(path: &str) -> bool {
     path.rsplit_once('.').is_some_and(|(_, extension)| extension == "pyi")
 }
 
-/// Whether a path is that of a test: in a directory named `test`, `tests` or `testing`, or a
-/// file named `test_*.py`, `*_test.py` or `conftest.py`.
-pub(crate) fn is_test_path(path: &str) -> bool {
-    let mut parts = path.split('/').rev();
-    let file = parts.next().unwrap_or("");
-    let stem = file.strip_suffix(".pyi").or_else(|| file.strip_suffix(".py")).unwrap_or(file);
-    stem.starts_with("test_")
-        || stem.ends_with("_test")
-        || stem == "conftest"
-        || parts.any(|dir| matches!(dir, "test" | "tests" | "testing"))
-}
-
 /// The case styles a name can be checked against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Style {

@@ -6,7 +6,7 @@ use tx0_syntax::SyntaxNode;
 use super::info;
 use crate::api::{Args, calls_named, keyword_constant};
 use crate::scope::Scopes;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `isinstance(value, "str")`, `isinstance(items, list[int])`, `isinstance(x, [int,
 /// float])`: the second argument of `isinstance` and `issubclass` must be a class, a
@@ -63,7 +63,7 @@ impl Rule for IsinstanceBadClass {
             if under_type_checking(call) {
                 continue;
             }
-            let shown = one_line(cx, classes);
+            let shown = cx.one_line(classes);
             cx.report(classes, format!("`{name}` raises `TypeError` for `{shown}`, which is {what}")).emit();
         }
     }

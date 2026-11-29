@@ -43,7 +43,7 @@ impl Rule for ElvisNull {
                 continue;
             }
             let value = text(left).to_owned();
-            cx.report(node, format!("`{} ?: null` is the same as `{}`", one_line(left), one_line(left)))
+            cx.report(node, format!("`{} ?: null` is the same as `{}`", snippet(left), snippet(left)))
                 .fix(Applicability::Safe, "remove `?: null`", vec![tx0_rule::replace(node, value)])
                 .emit();
         }

@@ -6,7 +6,7 @@ use tx0_syntax::SyntaxNode;
 use super::facts::{element_type, int_value};
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, operation, recovered, unparen};
+use crate::syntax::{operation, recovered, unparen};
 use crate::types::{Type, type_of};
 
 /// A `byte` holds -128 to 127, so `b == 0xFF` is always false: the byte read as 255 is -1
@@ -66,7 +66,7 @@ impl Rule for OutOfRangeComparison {
             }
         }
         for (expr, message) in found {
-            let text = one_line(cx, expr);
+            let text = cx.one_line(expr);
             cx.report(expr, message.replace("{}", &text)).emit();
         }
     }

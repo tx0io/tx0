@@ -1,0 +1,13 @@
+[package]
+name = "tx0-parallel"
+description = "Work spread over threads with results in a fixed order, and the default number of threads."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

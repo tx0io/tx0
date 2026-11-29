@@ -41,8 +41,9 @@ impl Rule for RegexUnicodeCaseMissing {
         let scopes = Scopes::of(cx);
         let mut found = Vec::new();
         for site in sites(cx, &scopes) {
-            let Ok(root) = &site.parsed else { continue };
-            let _ = root;
+            if site.parsed.is_err() {
+                continue;
+            }
             let insensitive = site.has_flag("CASE_INSENSITIVE", 'i');
             let unicode = site.has_flag("UNICODE_CASE", 'u') || site.has_flag("UNICODE_CHARACTER_CLASS", 'U');
             let wide = site.source.chars().any(|c| !c.is_ascii() && c.is_alphabetic());

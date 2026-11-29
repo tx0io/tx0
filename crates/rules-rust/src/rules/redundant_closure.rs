@@ -1,7 +1,8 @@
 use tx0_rule::Context;
 use tx0_rust::kind::{CLOSURE_EXPR, CLOSURE_PARAMS, IDENT_PAT, NAME, PARAM, PATH_EXPR};
 
-use crate::syntax::{Call, one_line, simple_name, unparen};
+use crate::syntax::one_line_cut;
+use crate::syntax::{Call, simple_name, unparen};
 
 declare! {
     /// `.map(|x| parse(x))` wraps `parse` in a closure that only passes its argument on;
@@ -43,7 +44,7 @@ impl RedundantClosure {
             {
                 continue;
             }
-            let callee = one_line(cx, call.callee);
+            let callee = one_line_cut(cx, call.callee);
             cx.report(closure, format!("this closure only calls `{callee}`; pass `{callee}` itself")).emit();
         }
     }

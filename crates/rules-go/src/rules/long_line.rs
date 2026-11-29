@@ -23,11 +23,8 @@ impl LongLine {
             &["style"],
             "a line is longer than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_length".to_owned(),
-            default: ParamValue::Integer(150),
-            description: "the most characters a line may have".to_owned(),
-        }];
+        info.params =
+            vec![Param::new("max_length", ParamValue::Integer(150), "the most characters a line may have")];
         Self(info)
     }
 }

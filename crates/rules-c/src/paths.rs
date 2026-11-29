@@ -3,7 +3,7 @@
 //! reference to an allocation.
 //!
 //! The analysis runs forward over a body of the shared IR (see [`crate::lower`]) with the
-//! solver of `tx0-dataflow`. A state is a set of at most [`MAX_DISJUNCTS`] disjuncts, each
+//! solver of `tx0-dataflow`. A state is a set of at most [`MAX_DISJUNCTS`](tx0_dataflow::MAX_DISJUNCTS) disjuncts, each
 //! the facts that hold together on some of the paths to a point, as in the nullness
 //! analysis of that crate; keeping paths apart is what tells
 //! `if (err) free(p); ... if (!err) use(p);` from a real problem. Conditions count as
@@ -36,13 +36,10 @@
 
 use std::collections::HashMap;
 
-use tx0_dataflow::{Analysis, Direction, Lattice, Limits, Results, solve};
+use tx0_dataflow::{Analysis, Conjunction, Direction, Disjunctive, Limits, Results, solve};
 use tx0_ir::{
     BlockId, Body, Callee, Constant, EdgeKind, Inst, OpKind, Place, Pooled, Span, Terminator, ValueId,
 };
-
-/// The most disjuncts a state keeps.
-pub(crate) const MAX_DISJUNCTS: usize = 4;
 
 /// What a released or owned value is.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -99,7 +96,7 @@ fn unpack(payload: u32) -> (u32, Resource) {
 
 /// The facts that hold together on some paths.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
-pub(crate) struct Disjunct(Vec<(ValueId, Tag, u32)>);
+pub struct Disjunct(Vec<(ValueId, Tag, u32)>);
 
 impl Disjunct {
     fn get(&self, value: ValueId, tag: Tag) -> Option<u32> {
@@ -125,35 +122,6 @@ impl Disjunct {
         }
     }
 
-    /// The facts of both. Both lists are sorted by value and tag, with each pair once, so
-    /// one pass over them finds the shared facts.
-    fn common(&self, other: &Self) -> Self {
-        let mut out = Vec::with_capacity(self.0.len().min(other.0.len()));
-        let mut theirs = other.0.iter().peekable();
-        for &(v, t, p) in &self.0 {
-            while theirs.next_if(|&&(ov, ot, _)| (ov, ot) < (v, t)).is_some() {}
-            if theirs.peek().is_some_and(|&&(ov, ot, op)| (ov, ot, op) == (v, t, p)) {
-                out.push((v, t, p));
-            }
-        }
-        Self(out)
-    }
-
-    /// Whether every fact of this disjunct holds in `other`, in one pass as in
-    /// [`Disjunct::common`].
-    fn subsumes(&self, other: &Self) -> bool {
-        if self.0.len() > other.0.len() {
-            return false;
-        }
-        let mut theirs = other.0.iter();
-        self.0.iter().all(|&(v, t, p)| {
-            theirs
-                .by_ref()
-                .find(|&&(ov, ot, _)| (ov, ot) >= (v, t))
-                .is_some_and(|&(ov, ot, op)| (ov, ot, op) == (v, t, p))
-        })
-    }
-
     /// The values that own the allocation of a site.
     fn owners(&self, payload: u32) -> Vec<ValueId> {
         self.0.iter().filter(|&&(_, t, p)| t == Tag::Owned && p == payload).map(|&(v, _, _)| v).collect()
@@ -172,52 +140,39 @@ impl Disjunct {
     }
 }
 
-/// The disjuncts at a point; none means the point is not reached.
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
-pub struct State {
-    pub(crate) disjuncts: Vec<Disjunct>,
-}
-
-impl State {
-    fn normalize(&mut self) {
-        let d = &mut self.disjuncts;
-        d.sort();
-        d.dedup();
-        let mut i = 0;
-        while i < d.len() {
-            if (0..d.len()).any(|j| j != i && d[j].subsumes(&d[i])) {
-                d.remove(i);
-            } else {
-                i += 1;
+impl Conjunction for Disjunct {
+    /// The facts of both. Both lists are sorted by value and tag, with each pair once, so
+    /// one pass over them finds the shared facts.
+    fn common(&self, other: &Self) -> Self {
+        let mut out = Vec::with_capacity(self.0.len().min(other.0.len()));
+        let mut theirs = other.0.iter().peekable();
+        for &(v, t, p) in &self.0 {
+            while theirs.next_if(|&&(ov, ot, _)| (ov, ot) < (v, t)).is_some() {}
+            if theirs.peek().is_some_and(|&&(ov, ot, op)| (ov, ot, op) == (v, t, p)) {
+                out.push((v, t, p));
             }
         }
-        if d.len() > MAX_DISJUNCTS {
-            let last = d.pop().unwrap_or_default();
-            let merged = d.pop().unwrap_or_default().common(&last);
-            d.push(merged);
-            self.normalize();
+        Self(out)
+    }
+
+    /// Whether every fact of this disjunct holds in `other`, in one pass as in
+    /// [`Conjunction::common`].
+    fn subsumes(&self, other: &Self) -> bool {
+        if self.0.len() > other.0.len() {
+            return false;
         }
+        let mut theirs = other.0.iter();
+        self.0.iter().all(|&(v, t, p)| {
+            theirs
+                .by_ref()
+                .find(|&&(ov, ot, _)| (ov, ot) >= (v, t))
+                .is_some_and(|&(ov, ot, op)| (ov, ot, op) == (v, t, p))
+        })
     }
 }
 
-impl Lattice for State {
-    fn join(&mut self, other: &Self) -> bool {
-        let before = self.clone();
-        self.disjuncts.extend(other.disjuncts.iter().cloned());
-        self.normalize();
-        *self != before
-    }
-
-    fn widen(&mut self, other: &Self) -> bool {
-        let before = self.clone();
-        let mut all = self.disjuncts.iter().chain(&other.disjuncts);
-        if let Some(first) = all.next() {
-            let merged = all.fold(first.clone(), |acc, d| acc.common(d));
-            self.disjuncts = vec![merged];
-        }
-        *self != before
-    }
-}
+/// The disjuncts at a point; none means the point is not reached.
+pub type State = Disjunctive<Disjunct>;
 
 /// Functions that allocate what they return.
 const ALLOCATORS: &[(&str, Resource)] = &[
@@ -1077,6 +1032,8 @@ impl<'b> Paths<'b> {
 
 #[cfg(test)]
 mod tests {
+    use tx0_dataflow::Conjunction;
+
     use super::{Disjunct, Tag, ValueId};
 
     const TAGS: [Tag; 5] = [Tag::Null, Tag::Truth, Tag::Undefined, Tag::Released, Tag::Owned];

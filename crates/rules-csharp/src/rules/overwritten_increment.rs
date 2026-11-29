@@ -7,7 +7,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{one_line, operation, plain_path, same_tokens, unparen};
+use crate::syntax::{operation, plain_path, same_tokens, snippet, unparen};
 use crate::types::declaration;
 
 /// `i = i++` reads `i`, increments it and then assigns the old value back, so `i` does not
@@ -51,7 +51,7 @@ impl Rule for OverwrittenIncrement {
             }
             let Some(operand) = right.first_child() else { continue };
             if same_tokens(op.left, operand) && plain_path(operand) {
-                let shown = one_line(cx, assign);
+                let shown = snippet(assign);
                 cx.report(
                     assign,
                     format!("`{shown}` assigns the old value back, so the variable does not change"),
@@ -70,7 +70,7 @@ impl Rule for OverwrittenIncrement {
             if operand.kind() != NAME_REF || !is_local(operand) {
                 continue;
             }
-            let shown = one_line(cx, value);
+            let shown = snippet(value);
             cx.report(value, format!("the increment in `return {shown}` is lost")).emit();
         }
     }

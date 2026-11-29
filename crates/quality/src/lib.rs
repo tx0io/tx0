@@ -8,8 +8,6 @@
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::thread;
 
 use tx0_config::Config;
 use tx0_fingerprint::Fingerprint;
@@ -99,7 +97,7 @@ impl Project<'_> {
     pub fn measure(&self, scope: &[String]) -> io::Result<Measured> {
         let files: Vec<&Entry> =
             self.files.iter().filter(|e| within(scope, &e.path) && self.pack(&e.path).is_some()).collect();
-        let outcomes = parallel(&files, self.threads, |entry| self.measure_one(entry))?;
+        let outcomes = tx0_parallel::try_map(&files, self.threads, |entry| self.measure_one(entry))?;
         let mut measured = Measured::default();
         for outcome in outcomes.into_iter().flatten() {
             match outcome {
@@ -112,7 +110,7 @@ impl Project<'_> {
             }
         }
         if let Some(cache) = self.cache {
-            let _ = cache.sync();
+            cache.offer_sync();
         }
         Ok(measured)
     }
@@ -155,7 +153,7 @@ impl Project<'_> {
         let Ok(text) = String::from_utf8(bytes) else { return Ok(Parsed::Unreadable) };
         if (pack.generated)(&text) {
             if let Some(cache) = self.cache {
-                let _ = cache.insert(cache::skipped_key(self.build, pack.language, &entry.content), b"");
+                cache.offer(cache::skipped_key(self.build, pack.language, &entry.content), b"");
             }
             return Ok(Parsed::Generated);
         }
@@ -163,7 +161,7 @@ impl Project<'_> {
         let measures = tx0_metrics::measure(&tree, &pack.symbol);
         if let Some(cache) = self.cache {
             for (key, bytes) in cache::entries(self.build, pack.language, &entry.content, &measures) {
-                let _ = cache.insert(key, &bytes);
+                cache.offer(key, &bytes);
             }
         }
         Ok(Parsed::Measures(measures))
@@ -221,38 +219,6 @@ pub fn within(scope: &[String], path: &str) -> bool {
             path == s
                 || (path.len() > s.len() && path.starts_with(s.as_str()) && path.as_bytes()[s.len()] == b'/')
         })
-}
-
-/// `f` applied to every item on up to `threads` threads, with the results in the order of
-/// the items.
-pub(crate) fn parallel<T: Sync, R: Send>(
-    items: &[T],
-    threads: usize,
-    f: impl Fn(&T) -> io::Result<R> + Sync,
-) -> io::Result<Vec<R>> {
-    let next = AtomicUsize::new(0);
-    let threads = threads.clamp(1, items.len().max(1));
-    let parts: Vec<io::Result<Vec<(usize, R)>>> = thread::scope(|scope| {
-        let handles: Vec<_> = (0..threads)
-            .map(|_| {
-                scope.spawn(|| {
-                    let mut done = Vec::new();
-                    loop {
-                        let i = next.fetch_add(1, Ordering::Relaxed);
-                        let Some(item) = items.get(i) else { return Ok(done) };
-                        done.push((i, f(item)?));
-                    }
-                })
-            })
-            .collect();
-        handles.into_iter().map(|h| h.join().expect("measuring threads do not panic")).collect()
-    });
-    let mut all = Vec::with_capacity(items.len());
-    for part in parts {
-        all.extend(part?);
-    }
-    all.sort_by_key(|(i, _)| *i);
-    Ok(all.into_iter().map(|(_, r)| r).collect())
 }
 
 /// A share in hundredths of a percent, rounded down, so reports and gates never depend on

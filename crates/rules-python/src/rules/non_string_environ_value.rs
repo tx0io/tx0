@@ -5,7 +5,7 @@ use tx0_rule::{Context, Rule, Triggers};
 use super::info;
 use crate::api::{guess, qualified};
 use crate::scope::Scopes;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `os.environ["WORKERS"] = 4`: environment variables hold strings, and `os.environ`
 /// raises `TypeError: str expected, not int` for anything else. `str(4)`, or `"4"`, is
@@ -57,7 +57,7 @@ impl Rule for NonStringEnvironValue {
             if qualified(scopes, mapping).as_deref() != Some("os.environ") {
                 continue;
             }
-            let shown = one_line(cx, value);
+            let shown = cx.one_line(value);
             cx.report(
                 value,
                 format!("`os.environ` only holds strings, so assigning `{shown}` raises `TypeError`"),
