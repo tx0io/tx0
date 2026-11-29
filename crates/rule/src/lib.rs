@@ -14,6 +14,7 @@ use std::path::Path;
 use std::rc::Rc;
 use std::sync::OnceLock;
 
+pub mod backtracking;
 mod dispatch;
 mod names;
 pub mod testing;
