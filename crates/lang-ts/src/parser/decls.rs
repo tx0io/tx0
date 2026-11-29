@@ -165,6 +165,10 @@ fn can_follow_default(p: &mut P<'_, '_>, n: usize) -> bool {
 /// `@expr`, where the expression is a left-hand-side expression in which `[` does not
 /// continue it, so that `@dec [key]() {}` decorates a computed method.
 fn decorator(p: &mut P<'_, '_>) {
+    // The expression of a decorator can be a class with decorators of its own.
+    if !p.enter() {
+        return;
+    }
     let m = p.start();
     p.bump();
     if p.spec.is_some() {
@@ -174,6 +178,7 @@ fn decorator(p: &mut P<'_, '_>) {
         p.with_context(context, exprs::lhs);
     }
     m.complete(p, DECORATOR);
+    p.leave();
 }
 
 /// Skips the expression of a decorator while speculating: names, member accesses and

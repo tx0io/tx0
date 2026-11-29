@@ -74,6 +74,9 @@ fn garbage(sample: &str) -> Vec<(&'static str, String)> {
         ("long line", "a".repeat(1 << 20)),
         ("long number", "1".repeat(100_000)),
         ("non-ASCII", "äöü€𝄞\u{202e}\u{200b}".repeat(1_000)),
+        ("annotations", "@ ".repeat(20_000) + "class A {}\n"),
+        ("annotations with arguments", "@a(".repeat(5_000) + "class A {}\n"),
+        ("attributes", "#[".repeat(10_000) + &"[".repeat(10_000)),
         ("punctuation", "!@#$%^&*-+=|\\:;,.?/~".repeat(1_000)),
     ];
     // A real file cut off at every few bytes: what an editor saves halfway, or a file
@@ -175,6 +178,12 @@ fn kotlin_rules_survive_pathological_input() {
         ),
         ("nested lambdas", format!("fun f() = {}1{}\n", "run {\n".repeat(400), "}\n".repeat(400))),
         ("nested classes", format!("{}val x = 1{}\n", "class A { ".repeat(600), " }".repeat(600))),
+        // From Exposed: a property named like the constructor parameter it copies, read in
+        // string templates of the class and of a subclass.
+        (
+            "property copies a constructor parameter of the same name",
+            "abstract class SetOperation(operationName: String, val raw: List<Any>) {\n    init {\n        require(raw.isNotEmpty()) { \"$operationName is empty\" }\n    }\n    open val operationName = operationName\n    fun sql() = raw.joinToString(\" $operationName \")\n}\n\nclass Union(raw: List<Any>) : SetOperation(\"UNION\", raw) {\n    override val operationName = \"UNION ALL\"\n    fun fail(): Nothing = throw IllegalStateException(\"$operationName is unsupported\")\n}\n".to_owned(),
+        ),
         ("recursive type alias", "typealias T = List<T>\nfun f(t: T): T = t\n".to_owned()),
     ];
     survives(&tx0_kotlin_rules::pack(), "a.kt", &with_garbage(sample, specific));
