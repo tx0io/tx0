@@ -1017,7 +1017,7 @@ fn read_config(root: &Path, checker: &Checker) -> Result<(Config, String), Error
     };
     let config = Config::parse(&text)
         .map_err(|errors| Error::Config(path.clone(), errors.iter().map(ToString::to_string).collect()))?;
-    let problems = config.check(checker.catalog());
+    let problems = if config.names_rules() { config.check(checker.catalog()) } else { Vec::new() };
     if problems.is_empty() {
         Ok((config, text))
     } else {

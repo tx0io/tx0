@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, mpsc};
 use std::thread;
 
-use tx0_config::{Catalog, Config, Effective, ParamValue, resolve, resolve_key};
+use tx0_config::{Catalog, Config, Effective, ParamValue, RuleInfo, resolve, resolve_key};
 use tx0_diagnostics::Finding;
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
@@ -612,6 +612,31 @@ impl Checker {
                 make(root)
             })
             .collect()
+    }
+
+    /// What the checker knows of the rule `id`. The rules of the packs that ran are looked
+    /// at first, so that a check does not make the rules of every pack to describe its
+    /// findings.
+    #[must_use]
+    pub fn rule(&self, id: &str) -> Option<&RuleInfo> {
+        if let Some(catalog) = self.catalog.get() {
+            return catalog.rule(id);
+        }
+        let made = (0..self.slots.len()).filter(|&slot| self.rules_made(slot));
+        for slot in made {
+            if let Some(info) = self.slot(slot).catalog.rule(id) {
+                return Some(info);
+            }
+        }
+        self.catalog().rule(id)
+    }
+
+    /// Whether the rules of the pack or overlay in `slot` have been made.
+    fn rules_made(&self, slot: usize) -> bool {
+        match self.packs.get(slot) {
+            Some(pack) => pack.rules.are_made(),
+            None => self.overlays[slot - self.packs.len()].rules.are_made(),
+        }
     }
 
     #[must_use]

@@ -241,6 +241,15 @@ impl Config {
         self.tier_at = None;
     }
 
+    /// Whether the configuration names presets or rules, which [`Config::check`] checks
+    /// against the catalog; without, there is nothing to check.
+    #[must_use]
+    pub fn names_rules(&self) -> bool {
+        !self.presets.is_empty()
+            || !self.rules.is_empty()
+            || self.overrides.iter().any(|o| !o.rules.is_empty())
+    }
+
     /// Checks the configuration against the installed rules: unknown rules, presets and
     /// parameters, and parameters of the wrong type.
     #[must_use]

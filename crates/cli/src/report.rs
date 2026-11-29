@@ -414,7 +414,7 @@ pub(crate) fn terminal(
     if summary.total() > 0 {
         let mut areas = [0usize; AREAS.len()];
         for &i in &outcome.shown {
-            let tags = tree.checker.catalog().rule(&checked.all[i].rule).map(|r| r.tags.as_slice());
+            let tags = tree.checker.rule(&checked.all[i].rule).map(|r| r.tags.as_slice());
             if let Some(at) = tags.and_then(|t| AREAS.iter().position(|a| t.iter().any(|tag| tag == a))) {
                 areas[at] += 1;
             }
