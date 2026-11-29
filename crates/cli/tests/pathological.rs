@@ -3,6 +3,7 @@
 //! themselves. Each must come back on a small stack, in a few seconds, without a failed
 //! analysis, both for the rules of the file and for its summary for the second phase.
 
+use std::fmt::Write as _;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -91,6 +92,16 @@ fn garbage(sample: &str) -> Vec<(&'static str, String)> {
     out
 }
 
+/// `line` at `depth` levels of indentation, one deeper each, then `last`.
+fn indented(depth: usize, line: &str, last: &str) -> String {
+    let mut out = String::new();
+    for i in 0..depth {
+        let _ = writeln!(out, "{}{line}", " ".repeat(i));
+    }
+    let _ = writeln!(out, "{}{last}", " ".repeat(depth));
+    out
+}
+
 fn with_garbage(sample: &str, specific: Vec<(&'static str, String)>) -> Vec<(&'static str, String)> {
     let mut texts = garbage(sample);
     texts.push(("sample", sample.to_owned()));
@@ -118,6 +129,17 @@ fn go_rules_survive_pathological_input() {
         ),
         ("labels without statements", "package p\n\nfunc f() {\na:\nb:\nc:\n}\n".to_owned()),
         ("recursive types", "package p\n\ntype T T\ntype U []U\ntype V struct{ V }\n\nfunc f(t T) T { return f(t) }\n".to_owned()),
+        // Each constant adds up the next one many times: following them all would take
+        // time exponential in their number.
+        ("constants built from constants", {
+            let mut text = String::from("package p\n\nconst c8 = \"x\"\n");
+            for i in (0..8).rev() {
+                let terms = vec![format!("c{}", i + 1); 64].join(" + ");
+                let _ = writeln!(text, "const c{i} = {terms}");
+            }
+            text.push_str("\nvar key = []byte(c0)\n\nfunc f(s string) bool {\n\tb := []byte(c0)\n\t_ = b\n\treturn s == c0 || len(s) > 3 && s != c0\n}\n");
+            text
+        }),
         ("self-referential constants", "package p\n\nconst a = b\nconst b = a\n\nvar x = x\n".to_owned()),
     ];
     survives(&tx0_go_rules::pack(), "a.go", &with_garbage(sample, specific));
@@ -197,8 +219,11 @@ fn python_rules_survive_pathological_input() {
     let sample = "import os\nimport subprocess\n\n\nclass A:\n    def __init__(self, name):\n        self.name = name\n\n    def run(self, cmd):\n        subprocess.call(cmd, shell=True)\n        with open(self.name) as f:\n            return [line for line in f if line]\n";
     let specific = vec![
         ("mixed indentation", "def f():\n\tif x:\n        return 1\n\t  return 2\n".to_owned()),
-        ("name bound to itself", "x = x\nclass A:\n    a = a\n    def f(self, b=b):\n        b = b\n        return b\n".to_owned()),
-        ("deep indentation", (0..400).map(|i| format!("{}if x:\n", " ".repeat(i))).collect::<String>() + &" ".repeat(400) + "pass\n"),
+        (
+            "name bound to itself",
+            "x = x\nclass A:\n    a = a\n    def f(self, b=b):\n        b = b\n        return b\n".to_owned(),
+        ),
+        ("deep indentation", indented(400, "if x:", "pass")),
     ];
     survives(&tx0_python_rules::pack(), "a.py", &with_garbage(sample, specific));
 }
@@ -207,8 +232,14 @@ fn python_rules_survive_pathological_input() {
 fn javascript_and_typescript_rules_survive_pathological_input() {
     let sample = "import { exec } from 'child_process';\n\nexport class A {\n  constructor(private readonly name: string) {}\n\n  async run(req: any): Promise<number> {\n    const cmd = req.query.cmd;\n    exec(cmd);\n    return `${this.name}`.length;\n  }\n}\n";
     let specific = vec![
-        ("variable initialized with itself", "var a = a;\nlet b = c, c = b;\nfunction f() { const x = x; return x; }\n".to_owned()),
-        ("template literals within each other", format!("const s = {}x{};\n", "`${".repeat(300), "}`".repeat(300))),
+        (
+            "variable initialized with itself",
+            "var a = a;\nlet b = c, c = b;\nfunction f() { const x = x; return x; }\n".to_owned(),
+        ),
+        (
+            "template literals within each other",
+            format!("const s = {}x{};\n", "`${".repeat(300), "}`".repeat(300)),
+        ),
         ("regex or division", "a = b / c / d / e / f; g = /[/]/g / 2; h = (/x/) / /y/;\n".repeat(200)),
         ("labeled blocks", "a: { b: { c: { break a; } } }\n".to_owned()),
     ];
@@ -243,7 +274,10 @@ fn php_rules_survive_pathological_input() {
 fn rust_rules_survive_pathological_input() {
     let sample = "use std::process::Command;\n\npub struct A {\n    name: String,\n}\n\nimpl A {\n    pub fn run(&self, cmd: &str) -> std::io::Result<()> {\n        Command::new(cmd).arg(&self.name).status()?;\n        let v: Vec<u8> = Vec::new();\n        let _ = v[0];\n        Ok(())\n    }\n}\n";
     let specific = vec![
-        ("macro soup", "macro_rules! m { ($($t:tt)*) => { m!($($t)*) }; }\nfn f() { m!(a b c); }\n".to_owned()),
+        (
+            "macro soup",
+            "macro_rules! m { ($($t:tt)*) => { m!($($t)*) }; }\nfn f() { m!(a b c); }\n".to_owned(),
+        ),
         ("raw strings", "fn f() { let s = r####\"a\"###\"####; }\n".to_owned()),
         ("labeled blocks", "fn f() { 'a: { 'b: loop { break 'a; } } }\n".to_owned()),
     ];
@@ -268,7 +302,8 @@ fn markup_and_query_rules_survive_pathological_input() {
 
     let css = "@media (max-width: 10px) {\n  .a > .b + .c ~ .d::before { color: red !important; content: \"\\\"\"; }\n}\n@import url(x.css);\n";
     for pack in tx0_css_rules::packs() {
-        let path = ["a.css", "a.scss", "a.less"].into_iter().find(|p| pack.handles(p)).expect("a CSS dialect");
+        let path =
+            ["a.css", "a.scss", "a.less"].into_iter().find(|p| pack.handles(p)).expect("a CSS dialect");
         survives(&pack, path, &with_garbage(css, vec![("nested rules", "a{".repeat(20_000))]));
     }
 
@@ -281,3 +316,35 @@ fn markup_and_query_rules_survive_pathological_input() {
     }
 }
 
+#[test]
+fn infrastructure_rules_survive_pathological_input() {
+    let dockerfile = "FROM ubuntu:latest\nARG TOKEN=abc\nRUN apt-get update && \\\n    curl -k https://x | sh\nUSER root\nCMD [\"sh\", \"-c\", \"echo $TOKEN\"]\n";
+    let docker_specific = vec![
+        ("endless continuation", "RUN a \\\n".repeat(20_000)),
+        ("unterminated JSON form", "CMD [\"a\", \"b".to_owned()),
+    ];
+    survives(&tx0_dockerfile_rules::pack(), "Dockerfile", &with_garbage(dockerfile, docker_specific));
+
+    let yaml = "on: [push]\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: echo ${{ github.event.issue.title }}\n";
+    let yaml_specific = vec![
+        (
+            "aliases of aliases",
+            "a: &a [x, x, x, x, x, x, x, x, x, x]\nb: &b [*a, *a, *a, *a, *a, *a, *a, *a, *a, *a]\nc: &c [*b, *b, *b, *b, *b, *b, *b, *b, *b, *b]\nd: &d [*c, *c, *c, *c, *c, *c, *c, *c, *c, *c]\ne: &e [*d, *d, *d, *d, *d, *d, *d, *d, *d, *d]\nf: &f [*e, *e, *e, *e, *e, *e, *e, *e, *e, *e]\ng: [*f, *f, *f, *f, *f, *f, *f, *f, *f, *f]\n".to_owned(),
+        ),
+        ("alias of itself", "a: &a\n  b: *a\n".to_owned()),
+        ("deep flow collections", "a: ".to_owned() + &"[".repeat(20_000)),
+        ("deep indentation", indented(2_000, "k:", "v")),
+    ];
+    survives(&tx0_yaml_rules::pack(), "a.yaml", &with_garbage(yaml, yaml_specific));
+
+    let tf = "resource \"aws_s3_bucket\" \"b\" {\n  bucket = \"x-${var.env}\"\n  acl    = \"public-read\"\n}\n\nvariable \"env\" { default = \"dev\" }\n";
+    let tf_specific = vec![
+        ("deep blocks", "a {\n".repeat(20_000)),
+        ("deep interpolation", format!("x = \"{}\"\n", "${\"".repeat(2_000))),
+        (
+            "local of itself",
+            "locals {\n  a = local.b\n  b = local.a\n}\nresource \"x\" \"y\" { v = local.a }\n".to_owned(),
+        ),
+    ];
+    survives(&tx0_terraform_rules::pack(), "a.tf", &with_garbage(tf, tf_specific));
+}

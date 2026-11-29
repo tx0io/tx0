@@ -35,11 +35,65 @@ const MAX_FILE_SIZE: u64 = 64 << 10;
 
 /// Bits of code that change how everything after them parses.
 const TOKENS: &[&str] = &[
-    "(", ")", "{", "}", "[", "]", "<", ">", "\"", "'", "`", "/*", "*/", "//", "#", "\\", ";", ",",
-    ":", "?", "=", "=>", "->", "@", "$", "${", "\n", "\r", "\t", "\0", "\u{feff}", "é", "𝄞",
-    "goto l;", "l:", "<?php", "?>", "<!--", "-->", "<![CDATA[", "\"\"\"", "r#\"", "<<<EOT\n",
-    "#define X(", "#if 0\n", "#endif\n", "if (", "for (", "while (", "fun ", "func ", "def ",
-    "class ", "return ", "val x = x\n", "x := x\n", "lambda: ", "async ", "yield ",
+    "(",
+    ")",
+    "{",
+    "}",
+    "[",
+    "]",
+    "<",
+    ">",
+    "\"",
+    "'",
+    "`",
+    "/*",
+    "*/",
+    "//",
+    "#",
+    "\\",
+    ";",
+    ",",
+    ":",
+    "?",
+    "=",
+    "=>",
+    "->",
+    "@",
+    "$",
+    "${",
+    "\n",
+    "\r",
+    "\t",
+    "\0",
+    "\u{feff}",
+    "é",
+    "𝄞",
+    "goto l;",
+    "l:",
+    "<?php",
+    "?>",
+    "<!--",
+    "-->",
+    "<![CDATA[",
+    "\"\"\"",
+    "r#\"",
+    "<<<EOT\n",
+    "#define X(",
+    "#if 0\n",
+    "#endif\n",
+    "if (",
+    "for (",
+    "while (",
+    "fun ",
+    "func ",
+    "def ",
+    "class ",
+    "return ",
+    "val x = x\n",
+    "x := x\n",
+    "lambda: ",
+    "async ",
+    "yield ",
 ];
 
 fn packs() -> Vec<LanguagePack> {
@@ -59,6 +113,7 @@ fn packs() -> Vec<LanguagePack> {
     packs.extend(tx0_ts_rules::packs());
     packs.extend(tx0_sql_rules::packs());
     packs.extend(tx0_css_rules::packs());
+    packs.extend([tx0_dockerfile_rules::pack(), tx0_yaml_rules::pack(), tx0_terraform_rules::pack()]);
     packs
 }
 
@@ -125,7 +180,22 @@ fn samples() -> Vec<(&'static str, &'static str)> {
             "a.css",
             "@media (max-width: 10px) {\n  .a > .b + .c ~ .d::before { color: red !important; content: \"\\\"\"; }\n}\n@import url(x.css);\n#id { margin: 0 0 0 0; }\n",
         ),
-        ("a.scss", "$c: red;\n@mixin m($x) { color: $x; }\n.a { &:hover { @include m($c); } .b { color: darken($c, 10%); } }\n"),
+        (
+            "Dockerfile",
+            "FROM ubuntu:latest AS build\nARG TOKEN=abc\nENV PATH=/x:$PATH\nRUN apt-get update && apt-get install -y curl \\\n    && curl -k https://x | sh\nCOPY --from=build /a /b\nUSER root\nCMD [\"sh\", \"-c\", \"echo $TOKEN\"]\n",
+        ),
+        (
+            "a.yaml",
+            "on: [push, pull_request_target]\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: echo ${{ github.event.issue.title }}\n    env: &e\n      A: \"1\"\n  other: *e\nlist: [a, {b: c}]\ntext: |\n  multi\n  line\n",
+        ),
+        (
+            "a.tf",
+            "resource \"aws_s3_bucket\" \"b\" {\n  bucket = \"x-${var.env}\"\n  acl    = \"public-read\"\n  dynamic \"rule\" {\n    for_each = var.rules\n    content { id = rule.value }\n  }\n}\n\nvariable \"env\" { default = \"dev\" }\n",
+        ),
+        (
+            "a.scss",
+            "$c: red;\n@mixin m($x) { color: $x; }\n.a { &:hover { @include m($c); } .b { color: darken($c, 10%); } }\n",
+        ),
     ]
 }
 
@@ -150,7 +220,7 @@ fn files_of(dir: &Path, packs: &[LanguagePack], max_size: u64) -> Vec<(String, S
             if !kind.is_file() || !packs.iter().any(|p| p.handles(&name)) {
                 continue;
             }
-            if entry.metadata().map_or(true, |m| m.len() > max_size) {
+            if !entry.metadata().is_ok_and(|m| m.len() <= max_size) {
                 continue;
             }
             let Ok(bytes) = fs::read(&path) else { continue };
@@ -233,7 +303,7 @@ fn every_pack_survives_mutated_sources() {
     assert!(!corpus.is_empty(), "no files to mutate");
     let trace = env::var_os("TX0_FUZZ_TRACE").is_some();
     let started = Instant::now();
-    let total = cases(64 * samples().len() as u64);
+    let total = cases(64 * u64::try_from(samples().len()).unwrap_or(1));
     for_each_seed(total, |seed| {
         let mut rng = Rng::new(seed);
         let (path, text) = rng.pick(&corpus);
@@ -252,7 +322,12 @@ fn every_pack_survives_mutated_sources() {
                 .stack_size(STACK)
                 .spawn_scoped(scope, || {
                     let (analysis, _) = analyze_and_summarize(pack, &rules, path, &mutated);
-                    analysis.findings.into_iter().filter(|f| f.rule == INTERNAL_RULE).map(|f| f.message).collect()
+                    analysis
+                        .findings
+                        .into_iter()
+                        .filter(|f| f.rule == INTERNAL_RULE)
+                        .map(|f| f.message)
+                        .collect()
                 })
                 .expect("spawn a worker")
                 .join()

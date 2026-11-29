@@ -366,7 +366,10 @@ fn a_rule_that_fails_loses_only_its_own_findings() {
     let rules: Vec<&str> = outcome.findings.iter().map(|f| f.rule.as_str()).collect();
     assert_eq!(rules, ["tx0/core:internal", "tx0/java:finds"]);
     let message = &outcome.findings[0].message;
-    assert!(message.starts_with("tx0/java:fails failed on this file") && message.contains("(the rule fails)"), "{message}");
+    assert!(
+        message.starts_with("tx0/java:fails failed on this file") && message.contains("(the rule fails)"),
+        "{message}"
+    );
     let rendered = crate::render(&summary, "A.java", &outcome, |_| Some(tx0_diagnostics::Severity::Warning));
     assert_eq!(rendered.len(), 2);
     assert_eq!(rendered[0].0.span, tx0_diagnostics::Span::new(0, 0));

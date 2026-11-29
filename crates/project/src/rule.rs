@@ -450,8 +450,14 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
     for (rule, info, params) in rules {
         let before = findings.len();
         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let mut cx =
-                ProjectContext { project, file, rule: info, params, deps: &mut deps, findings: &mut findings };
+            let mut cx = ProjectContext {
+                project,
+                file,
+                rule: info,
+                params,
+                deps: &mut deps,
+                findings: &mut findings,
+            };
             rule.check_project(&mut cx);
         }));
         // A rule that fails on one file loses its findings there; the other rules and
@@ -554,7 +560,8 @@ pub fn render(
     let mut out = Vec::new();
     for pending in &outcome.findings {
         let failed = pending.rule == FAILED_RULE;
-        let Some(severity) = (if failed { Some(Severity::Warning) } else { severity_of(&pending.rule) }) else {
+        let Some(severity) = (if failed { Some(Severity::Warning) } else { severity_of(&pending.rule) })
+        else {
             continue;
         };
         // A failure is reported at the start of the file, as in the first phase.

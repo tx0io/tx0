@@ -535,9 +535,11 @@ impl View {
             }
             if wake.input {
                 let mut buffer = [0u8; 64];
-                let n = terminal.read(&mut buffer).map_err(term_error)?;
+                // At the end of the input, or when the terminal went away, the view goes on
+                // without keys, as a log under a service manager does: it ends on a signal.
+                let n = terminal.read(&mut buffer).unwrap_or(0);
                 if n == 0 {
-                    return Ok(After::Quit);
+                    terminal.close_input();
                 }
                 for &key in &buffer[..n] {
                     match key {
