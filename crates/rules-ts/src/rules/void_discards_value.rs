@@ -36,7 +36,7 @@ impl Rule for VoidDiscardsValue {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("void") {
+        if !cx.text_has("void") {
             return;
         }
         for expr in cx.nodes_of(PREFIX_EXPR) {

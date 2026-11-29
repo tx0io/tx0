@@ -36,7 +36,7 @@ impl Rule for MatchUsedAsBoolean {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("match(") && !cx.text().contains("exec(") {
+        if !cx.text_has("match(") && !cx.text_has("exec(") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

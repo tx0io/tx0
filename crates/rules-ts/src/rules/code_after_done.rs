@@ -36,7 +36,7 @@ impl Rule for CodeAfterDone {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("done") {
+        if !cx.text_has("done") {
             return;
         }
         for found in testing::test_calls(cx) {

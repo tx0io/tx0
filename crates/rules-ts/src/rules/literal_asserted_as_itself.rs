@@ -36,7 +36,7 @@ impl Rule for LiteralAssertedAsItself {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(" as ") {
+        if !cx.text_has(" as ") {
             return;
         }
         for expr in cx.nodes_of(AS_EXPR) {

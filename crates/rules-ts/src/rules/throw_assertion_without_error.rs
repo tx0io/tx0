@@ -46,7 +46,7 @@ impl Rule for ThrowAssertionWithoutError {
                 cx.report(found.end, "this accepts any error, not only the expected one").emit();
             }
         }
-        if !cx.text().contains("assert") {
+        if !cx.text_has("assert") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {
