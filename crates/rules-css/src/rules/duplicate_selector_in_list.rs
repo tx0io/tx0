@@ -8,7 +8,7 @@ use crate::syntax::collapsed;
 declare!(
     DuplicateSelectorInList,
     "duplicate-selector-in-list",
-    Default,
+    Recommended,
     ["smell"],
     "a selector list repeats a selector"
 );

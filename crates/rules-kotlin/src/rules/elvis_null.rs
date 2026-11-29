@@ -14,7 +14,7 @@ impl ElvisNull {
     pub(crate) fn new() -> Self {
         Self(info(
             "elvis-returns-null",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["smell"],
             "`?: null` gives `null` when the value is already `null`",

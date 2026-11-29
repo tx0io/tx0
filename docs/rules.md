@@ -1087,7 +1087,6 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
-| default | `tx0/ts:empty-test-title` | warning | smell | a test or suite has an empty title |
 | recommended | `tx0/ts:access-key-attribute` | warning | smell | an element defines a keyboard shortcut with `accessKey` |
 | recommended | `tx0/ts:arrow-bind` | warning | smell | `bind` is called on an arrow function, whose `this` cannot change |
 | recommended | `tx0/ts:awaited-sync-query` | warning | smell | a synchronous `getBy` or `queryBy` query is awaited, as if it waited for the element |
@@ -1104,6 +1103,7 @@ ordered by tier.
 | recommended | `tx0/ts:empty-catch` | warning | smell, cwe-390 | a `catch` block ignores the error without saying why |
 | recommended | `tx0/ts:empty-import-list` | warning | smell | an import or re-export declaration lists no names |
 | recommended | `tx0/ts:empty-lifecycle-hook` | warning | smell | an Angular lifecycle hook has an empty body |
+| recommended | `tx0/ts:empty-test-title` | warning | smell | a test or suite has an empty title |
 | recommended | `tx0/ts:expected-value-first` | warning | smell | an assertion gets the expected literal where it takes the actual value, so failures read backwards |
 | recommended | `tx0/ts:fluent-method-names-class` | warning | smell | a method that returns `this` declares the class as its return type, which subclasses then lose |
 | recommended | `tx0/ts:for-counter-changed-in-body` | warning | smell | the body of a for loop assigns the counter that its head steps |
@@ -1463,7 +1463,6 @@ ordered by tier.
 | default | `tx0/java:equals-swapped-fields` | error | bug | equals compares a field of this object with a differently named field of the other |
 | default | `tx0/java:equals-unrelated-type` | warning | bug | `equals` compares a string or box with a value of another type, which is never equal |
 | default | `tx0/java:finalizers-on-exit` | error | bug | runFinalizersOnExit is called, which is unsafe and no longer exists in current JDKs |
-| default | `tx0/java:format-arguments` | warning | bug | a format string and its arguments do not match |
 | default | `tx0/java:grapheme-in-regex-class` | warning | bug | a character class of a regular expression contains a combining mark or joiner, so it matches the parts of a character separately, not the character |
 | default | `tx0/java:has-next-calls-next` | warning | bug | `hasNext()` of an iterator calls its own `next()` |
 | default | `tx0/java:identical-operands` | warning | bug | both operands of an operator or comparison are the same |
@@ -1492,8 +1491,6 @@ ordered by tier.
 | default | `tx0/java:monitor-on-thread` | warning | bug, concurrency | `wait`, `notify` or `notifyAll` is called on a `Thread`, whose monitor the runtime uses |
 | default | `tx0/java:negative-size-check` | warning | bug | a size or length is compared with 0 in a way that is always true or always false |
 | default | `tx0/java:nested-test-class-unmarked` | error | bug | an inner class with JUnit 5 tests lacks @Nested, so its tests never run |
-| default | `tx0/java:null-into-non-null` | error | bug | null is assigned to, or returned from, something annotated as never null |
-| default | `tx0/java:out-of-range-comparison` | error | bug | a byte, short or char is compared with a constant outside its range, so the result never changes |
 | default | `tx0/java:out-of-range-date-field` | error | bug | a month, day, hour, minute or second is set to a number outside its range |
 | default | `tx0/java:override-weaker-access` | error | bug | an overriding method is less visible than the method it overrides |
 | default | `tx0/java:override-without-supermethod` | error | bug | a method marked `@Override` matches no method of its supertypes |
@@ -1530,7 +1527,6 @@ ordered by tier.
 | default | `tx0/java:unknown-time-zone-id` | warning | bug | `TimeZone.getTimeZone` is given an id it does not know, so it silently returns GMT |
 | default | `tx0/java:unordered-sorted-collection` | warning | bug | a sorted set, sorted map or priority queue is created without a comparator for elements of a class of this file that is not Comparable, so adding one throws |
 | default | `tx0/java:unproxied-annotation` | warning | bug | a transaction, async or cache annotation sits on a private or static method, where a proxy cannot apply it |
-| default | `tx0/java:unreadable-serialized-subclass` | error | bug | a serializable class extends a non-serializable class that has no constructor without parameters |
 | default | `tx0/java:unsafe-lazy-init` | warning | bug, concurrency | a field is initialized lazily with a check outside the lock, but is not `volatile` |
 | default | `tx0/java:unthrown-exception` | warning | bug | an exception is created and dropped instead of thrown |
 | default | `tx0/java:untyped-to-array-cast` | warning | bug | the `Object[]` from `toArray()` is cast to a more specific array type |
@@ -1573,6 +1569,7 @@ ordered by tier.
 | recommended | `tx0/java:float-compare-by-operators` | warning | bug | floating-point values are ordered with `<` and `>` in a three-way comparison, which treats NaN as equal to everything and -0.0 as equal to 0.0 |
 | recommended | `tx0/java:float-equality` | warning | bug | floating-point values are compared with `==` or `!=`, which rounding makes unreliable |
 | recommended | `tx0/java:float-math-into-double` | warning | bug | arithmetic on two `float` values is stored in a `double`, so it was done with float precision before the wider type could help |
+| recommended | `tx0/java:format-arguments` | warning | bug | a format string and its arguments do not match |
 | recommended | `tx0/java:fresh-get-instance` | warning | bug | a static getInstance() creates a new object on every call |
 | recommended | `tx0/java:hash-field-not-in-equals` | warning | bug | hashCode mixes in a field that equals ignores, so equal objects can hash differently |
 | recommended | `tx0/java:hashcode-without-equals` | warning | bug | a class overrides `hashCode` but not `equals` |
@@ -1599,10 +1596,12 @@ ordered by tier.
 | recommended | `tx0/java:null-check-after-dereference` | warning | bug, cwe-476 | a variable is compared with null after every path to the check has dereferenced it |
 | recommended | `tx0/java:null-from-compute` | warning | bug | a map's mapping function returns `null`, which stores nothing or removes the entry |
 | recommended | `tx0/java:null-from-to-string` | warning | bug | a method callers rely on for a description or a copy hands back `null` |
+| recommended | `tx0/java:null-into-non-null` | error | bug | null is assigned to, or returned from, something annotated as never null |
 | recommended | `tx0/java:null-varargs-argument` | warning | bug | `null` alone is passed where a reflective method expects variable arguments, so it stands for the whole array rather than one null element |
 | recommended | `tx0/java:octal-escape-ambiguous-end` | warning | bug | an octal escape in a literal is followed by a digit, so it is unclear where the escape ends |
 | recommended | `tx0/java:octal-literal` | warning | bug | an integer literal starts with `0`, which makes it octal |
 | recommended | `tx0/java:odd-remainder` | warning | bug | an odd check compares `% 2` with 1, which fails for negative numbers |
+| recommended | `tx0/java:out-of-range-comparison` | error | bug | a byte, short or char is compared with a constant outside its range, so the result never changes |
 | recommended | `tx0/java:overridable-call-in-constructor` | warning | bug | a constructor calls a method that a subclass can override before the subclass is set up |
 | recommended | `tx0/java:override-drops-synchronized` | warning | bug, concurrency | a method overrides a `synchronized` method without being `synchronized` itself |
 | recommended | `tx0/java:overwritten-entry` | warning | bug | a map entry or array element is written twice in a row, losing the first value |
@@ -1634,6 +1633,7 @@ ordered by tier.
 | recommended | `tx0/java:unknown-group-name` | warning | bug | a matcher asks for a named group that none of the regular expressions of its method defines, which throws at run time |
 | recommended | `tx0/java:unlaunchable-main` | warning | bug | a static method named `main` has a signature the launcher does not accept, so the class cannot be started through it |
 | recommended | `tx0/java:unlock-outside-finally` | warning | bug, concurrency | a lock is released outside a `finally` block, so an exception leaves it held |
+| recommended | `tx0/java:unreadable-serialized-subclass` | error | bug | a serializable class extends a non-serializable class that has no constructor without parameters |
 | recommended | `tx0/java:unstored-scoped-value` | warning | bug | a `ScopedValue` is created somewhere other than the initializer of a static final field, so code that reads it may hold another instance |
 | recommended | `tx0/java:unsynchronized-getter` | warning | bug | a setter is synchronized but the matching getter is not, so readers may see stale values |
 | recommended | `tx0/java:volatile-compound` | warning | bug, concurrency | a `volatile` field is updated with `++`, `--` or a compound assignment, which is not atomic |
@@ -1681,7 +1681,6 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
-| default | `tx0/java:loop-value-never-read` | warning | smell | a variable is updated on each pass of a loop, but only its own updates ever read it |
 | recommended | `tx0/java:approximate-math-constant` | warning | smell | pi or e is written as a literal approximation instead of Math.PI or Math.E |
 | recommended | `tx0/java:aws-client-without-credentials` | warning | maintainability | an AWS SDK client is built without a credentials provider, so the default chain searches for credentials on every start |
 | recommended | `tx0/java:aws-client-without-region` | warning | maintainability | an AWS SDK client is built without a region, so the region is looked up from the environment on every start |
@@ -1711,6 +1710,7 @@ ordered by tier.
 | recommended | `tx0/java:legacy-assertions-in-jupiter` | warning | smell | a JUnit 5 test uses the assertions of JUnit 4, whose argument order and messages differ |
 | recommended | `tx0/java:log-and-rethrow` | warning | smell | a caught exception is logged and then thrown again, so it is logged twice or more |
 | recommended | `tx0/java:lone-synchronized-write-object` | warning | smell | `writeObject` is the only synchronized code of a class, which guards serialization against changes that nothing else is guarded against |
+| recommended | `tx0/java:loop-value-never-read` | warning | smell | a variable is updated on each pass of a loop, but only its own updates ever read it |
 | recommended | `tx0/java:nullability-on-primitive` | warning | smell | a nullness annotation is put on a primitive type, which can never be null |
 | recommended | `tx0/java:overlapping-bounds` | warning | smell | two comparisons of the same variable with constants are joined so that one of them decides alone, as in `x > 5 && x > 3` |
 | recommended | `tx0/java:pointless-finalizer-cleanup` | warning | smell | finalize() sets fields to null, which does not help the garbage collector |
@@ -2181,13 +2181,13 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
-| default | `tx0/kotlin:elvis-returns-null` | warning | smell | `?: null` gives `null` when the value is already `null` |
 | recommended | `tx0/kotlin:assert-equals-with-boolean` | warning | test, style | `assertEquals` compares with `true` or `false`, which `assertTrue` and `assertFalse` say directly |
 | recommended | `tx0/kotlin:assertion-arguments-swapped` | warning | test | `assertEquals` gets the literal expected value second, so a failure reports the values the wrong way round |
 | recommended | `tx0/kotlin:async-task` | warning | smell, android | a class extends `AsyncTask`, which Android deprecated for leaking and losing work |
 | recommended | `tx0/kotlin:catch-that-only-rethrows` | warning | smell | a `catch` block only throws the caught exception again |
 | recommended | `tx0/kotlin:deprecated-coroutine-test-api` | warning | smell, test | a test uses `runBlockingTest`, `TestCoroutineDispatcher` or `TestCoroutineScope`, which the test library replaced |
 | recommended | `tx0/kotlin:documented-parameter-missing` | warning | maintainability | a documentation comment describes a `@param` that the function or class does not have |
+| recommended | `tx0/kotlin:elvis-returns-null` | warning | smell | `?: null` gives `null` when the value is already `null` |
 | recommended | `tx0/kotlin:empty-block` | warning | smell | an `if`, `else`, loop, `init`, `try` or `finally` block is empty |
 | recommended | `tx0/kotlin:empty-catch` | warning | smell | a `catch` block is empty, so the exception disappears without a trace |
 | recommended | `tx0/kotlin:if-yields-boolean-literals` | warning | style | an `if` gives `true` in one branch and `false` in the other |
@@ -2399,7 +2399,6 @@ ordered by tier.
 | default | `tx0/c:mutex-locked-twice` | warning | bug, cwe-764 | a mutex is locked a second time in the same block without being unlocked in between |
 | default | `tx0/c:nested-sizeof` | warning | bug | `sizeof` is applied to the result of another `sizeof` |
 | default | `tx0/c:overflow-check-relies-on-wrap` | warning | bug, cwe-190 | an overflow is tested by comparing `a + b` with `a`, which relies on wrapping that signed integers and pointers do not do |
-| default | `tx0/c:pointer-ordered-with-zero` | warning | bug | a pointer is compared with zero by `<`, `<=`, `>` or `>=` instead of being tested for NULL |
 | default | `tx0/c:release-mismatch` | warning | bug, cwe-762 | a resource is released with the function for another kind of resource |
 | default | `tx0/c:remainder-by-one` | warning | bug | the remainder of a division by one is taken, which is always zero |
 | default | `tx0/c:result-only-call-discarded` | warning | bug | a library function whose only effect is its result is called as a statement, so the call does nothing |
@@ -2461,6 +2460,7 @@ ordered by tier.
 | recommended | `tx0/c:null-as-integer` | warning | bug | `NULL` is assigned to, compared with or returned as an integer rather than a pointer |
 | recommended | `tx0/c:odd-test-on-signed` | warning | bug | `x % 2 == 1` tests a signed value for being odd, which is false for negative odd numbers |
 | recommended | `tx0/c:pack-pragma-not-restored` | warning | bug | a header changes the packing of structs with `#pragma pack` and does not restore it |
+| recommended | `tx0/c:pointer-ordered-with-zero` | warning | bug | a pointer is compared with zero by `<`, `<=`, `>` or `>=` instead of being tested for NULL |
 | recommended | `tx0/c:putenv-local-buffer` | warning | bug, cwe-562 | `putenv` is given a local array, which the environment keeps using after the function returns |
 | recommended | `tx0/c:realloc-same-pointer` | warning | bug, cwe-401 | the result of `realloc` is assigned to the pointer it was given, which is lost if it fails |
 | recommended | `tx0/c:realloc-to-zero` | warning | bug | `realloc` is called with a size of zero, whose result the implementation chooses |
@@ -2535,9 +2535,9 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
-| default | `tx0/c:directive-extra-tokens` | warning | smell | a directive is followed by tokens it does not take, outside a comment |
 | recommended | `tx0/c:case-label-in-nested-block` | warning | smell | a `case` or `default` label of a `switch` stands inside a nested block or statement |
 | recommended | `tx0/c:diagnostic-pragma-not-restored` | warning | smell | a header turns a compiler warning off with a pragma and does not restore it |
+| recommended | `tx0/c:directive-extra-tokens` | warning | smell | a directive is followed by tokens it does not take, outside a comment |
 | recommended | `tx0/c:duplicate-include` | warning | smell | a header is included twice in the same file |
 | recommended | `tx0/c:endif-comment-mismatch` | warning | smell | the comment after an `#endif` or `#else` names a macro that the group's condition does not test |
 | recommended | `tx0/c:implicit-int-function` | warning | smell | a function is defined without a return type, which C99 no longer allows |
@@ -2869,7 +2869,6 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
-| default | `tx0/php:final-private-method` | warning | smell | a private method is declared `final` |
 | recommended | `tx0/php:case-terminated-by-semicolon` | warning | maintainability | a `case` label ends with a semicolon |
 | recommended | `tx0/php:class-name-without-argument` | warning | maintainability | `get_class` or `get_parent_class` is called without an argument |
 | recommended | `tx0/php:constant-condition` | warning | smell | an if condition is a literal |
@@ -2881,6 +2880,7 @@ ordered by tier.
 | recommended | `tx0/php:empty-catch` | warning | smell | a catch block is empty and says nothing about why |
 | recommended | `tx0/php:exception-cause-dropped` | warning | smell | a `catch` throws a new exception without the caught one |
 | recommended | `tx0/php:fatal-user-error` | warning | maintainability | `trigger_error` is called with `E_USER_ERROR` |
+| recommended | `tx0/php:final-private-method` | warning | smell | a private method is declared `final` |
 | recommended | `tx0/php:for-counter-modified-in-body` | warning | smell | the counter of a `for` loop is also changed in its body |
 | recommended | `tx0/php:implicit-nullable-parameter` | warning | maintainability | a parameter's type is nullable only through its `null` default |
 | recommended | `tx0/php:non-canonical-cast` | warning | maintainability | a cast is written with a long name that PHP 8.5 deprecates |
@@ -3078,7 +3078,6 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
-| default | `tx0/rust:leftover-dbg` | warning | smell | a `dbg!` invocation is left in the code |
 | recommended | `tx0/rust:bool-literal-comparison` | warning | style | a boolean is compared with `true` or `false` |
 | recommended | `tx0/rust:complex-condition` | warning | maintainability | a boolean expression has more `&&` and `\|\|` operators than the configured maximum |
 | recommended | `tx0/rust:constant-assertion` | warning | smell | an assertion's condition is the literal `true` or `false` |
@@ -3087,6 +3086,7 @@ ordered by tier.
 | recommended | `tx0/rust:exit-in-library` | warning | smell | library code calls `std::process::exit` |
 | recommended | `tx0/rust:high-complexity` | warning | maintainability | a function has more decision points than the configured maximum |
 | recommended | `tx0/rust:inherent-to-string` | warning | smell | a type defines its own `to_string` method instead of implementing `Display` |
+| recommended | `tx0/rust:leftover-dbg` | warning | smell | a `dbg!` invocation is left in the code |
 | recommended | `tx0/rust:leftover-placeholder` | warning | smell | a `todo!` placeholder is left in the code |
 | recommended | `tx0/rust:long-file` | warning | maintainability | a file has more lines than the configured maximum |
 | recommended | `tx0/rust:long-function` | warning | maintainability | a function has more lines than the configured maximum |
@@ -3821,11 +3821,11 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
-| default | `tx0/cpp:return-std-move` | warning | performance | a local variable or by-value parameter is returned through `std::move`, which prevents copy elision |
 | recommended | `tx0/cpp:heavy-parameter-copied` | warning | performance | a string or container parameter is taken by value and only read, so every call copies it for nothing |
 | recommended | `tx0/cpp:move-of-const` | warning | performance | `std::move` is applied to a `const` object, which cannot be moved from and is copied instead |
 | recommended | `tx0/cpp:move-operation-without-noexcept` | warning | performance | a move constructor or move assignment is not `noexcept`, so containers copy elements instead of moving them |
 | recommended | `tx0/cpp:range-for-copies-element` | warning | performance | a range `for` copies each string or container element into a loop variable that is only read |
+| recommended | `tx0/cpp:return-std-move` | warning | performance | a local variable or by-value parameter is returned through `std::move`, which prevents copy elision |
 | strict | `tx0/cpp:const-value-return` | warning | performance | a function returns a class object by `const` value, which stops the caller from moving from it |
 | strict | `tx0/cpp:emplace-of-temporary` | note | performance | `emplace_back` or `emplace` is given a pair or tuple built in place, which constructs a temporary and moves it |
 | strict | `tx0/cpp:find-with-one-character-string` | note | performance | a string is searched for a string literal of one character, where the character itself is faster |
@@ -4475,7 +4475,6 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
-| default | `tx0/html:obsolete-element` | warning | maintainability | an element is obsolete in HTML |
 | recommended | `tx0/html:autoplay-with-sound` | warning | accessibility | media starts playing with sound on its own |
 | recommended | `tx0/html:click-without-keyboard` | warning | accessibility | an element reacts to clicks but cannot be used from the keyboard |
 | recommended | `tx0/html:control-without-label` | warning | accessibility | a form control has no label |
@@ -4487,6 +4486,7 @@ ordered by tier.
 | recommended | `tx0/html:link-without-name` | warning | accessibility | a link has no accessible name |
 | recommended | `tx0/html:object-without-alternative` | warning | accessibility | an embedded object has no fallback content or name |
 | recommended | `tx0/html:obsolete-attribute` | warning | maintainability | an element uses an obsolete attribute |
+| recommended | `tx0/html:obsolete-element` | warning | maintainability | an element is obsolete in HTML |
 | recommended | `tx0/html:page-without-title` | warning | accessibility | a page has no title element |
 | recommended | `tx0/html:positive-tabindex` | warning | accessibility | an element sets a tabindex above zero |
 | recommended | `tx0/html:presentational-attribute` | warning | maintainability | an element uses an obsolete presentational attribute |
@@ -4594,12 +4594,12 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
-| default | `tx0/css:duplicate-declaration` | warning | smell | a block repeats a declaration with the same value |
-| default | `tx0/css:duplicate-selector-in-list` | warning | smell | a selector list repeats a selector |
 | recommended | `tx0/css:debug-directive` | warning | smell | an SCSS file prints with @debug |
+| recommended | `tx0/css:duplicate-declaration` | warning | smell | a block repeats a declaration with the same value |
 | recommended | `tx0/css:duplicate-font-name` | warning | smell | a font family list names a font twice |
 | recommended | `tx0/css:duplicate-import` | warning | smell | a stylesheet imports the same file twice |
 | recommended | `tx0/css:duplicate-selector` | warning | smell | a selector is written as a rule twice at the same level |
+| recommended | `tx0/css:duplicate-selector-in-list` | warning | smell | a selector list repeats a selector |
 | recommended | `tx0/css:empty-block` | warning | smell | a rule has an empty block |
 | recommended | `tx0/css:focus-outline-removed` | warning | accessibility | the focus outline is removed with nothing to replace it |
 | recommended | `tx0/css:legacy-ie-filter` | warning | maintainability | a declaration uses a filter or behavior of old Internet Explorer |

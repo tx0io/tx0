@@ -20,7 +20,7 @@ impl ReturnStdMove {
     pub(crate) fn new() -> Self {
         Self(info(
             "return-std-move",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["performance"],
             "a local variable or by-value parameter is returned through `std::move`, which prevents copy elision",
