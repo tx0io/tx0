@@ -102,7 +102,14 @@ const BLOCK: usize = 8 << 20;
 #[must_use]
 pub(crate) fn compress_blocks(input: &[u8]) -> Vec<u8> {
     let blocks: Vec<&[u8]> = input.chunks(BLOCK).collect();
-    let packed = tx0_parallel::try_map(&blocks, tx0_parallel::threads(), |block| {
+    compress_pieces(&blocks)
+}
+
+/// Compresses `pieces`, which follow each other, each as one block of [`compress_blocks`]'s
+/// form, on all cores.
+#[must_use]
+pub(crate) fn compress_pieces(pieces: &[&[u8]]) -> Vec<u8> {
+    let packed = tx0_parallel::try_map(pieces, tx0_parallel::threads(), |block| {
         Ok::<_, std::convert::Infallible>(compress(block))
     });
     let packed = match packed {
@@ -185,7 +192,7 @@ fn read_varint(input: &[u8], at: &mut usize) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::{BLOCK, compress, compress_blocks, decompress, decompress_blocks};
+    use super::{BLOCK, compress, compress_blocks, compress_pieces, decompress, decompress_blocks};
 
     #[test]
     fn texts_come_back_as_they_were() {
@@ -240,5 +247,8 @@ mod tests {
         assert!(packed.len() < text.len() / 2);
         assert_eq!(decompress_blocks(&packed).as_deref(), Some(text.as_slice()));
         assert_eq!(decompress_blocks(&packed[..packed.len() - 1]), None);
+        // Pieces of any sizes come back as their concatenation.
+        let pieces: Vec<&[u8]> = vec![&text[..10], &text[10..10], &text[10..BLOCK + 3], &text[BLOCK + 3..]];
+        assert_eq!(decompress_blocks(&compress_pieces(&pieces)).as_deref(), Some(text.as_slice()));
     }
 }

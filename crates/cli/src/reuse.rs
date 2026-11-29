@@ -145,6 +145,29 @@ pub(crate) fn pack(output: &[u8], limit: usize) -> Option<Vec<u8>> {
     (packed.len() <= limit).then_some(packed)
 }
 
+/// [`pack`] for a report written in pieces that follow each other: each piece of a large
+/// report is compressed as a block of its own, and nothing is copied to put them together.
+pub(crate) fn pack_pieces(pieces: &[String], limit: usize) -> Option<Vec<u8>> {
+    let len: usize = pieces.iter().map(String::len).sum();
+    if len > limit {
+        return None;
+    }
+    let packed = if len > RAW_SIZE {
+        let blocks: Vec<&[u8]> = pieces.iter().map(String::as_bytes).collect();
+        let mut packed = vec![b'B'];
+        packed.extend_from_slice(&crate::lz::compress_pieces(&blocks));
+        packed
+    } else {
+        let mut raw = Vec::with_capacity(len + 1);
+        raw.push(b'R');
+        for piece in pieces {
+            raw.extend_from_slice(piece.as_bytes());
+        }
+        raw
+    };
+    (packed.len() <= limit).then_some(packed)
+}
+
 /// Keeps a report [`pack`] made under `key`, with the verdict of the gate, beside the
 /// last-run record as it is now: the record must already be the one this check wrote.
 pub(crate) fn save_packed(state: &State, key: Fingerprint, packed: &[u8], failed: Option<&[String]>) {

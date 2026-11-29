@@ -966,7 +966,25 @@ pub(crate) fn run(
             }
         };
         drop(spinner);
-        if let Some(key) = key {
+        if let (Some(key), Some(body)) = (key, json_body) {
+            // The lines are written out and packed where they are.
+            let mut stream = report::Stream { inner: out, error: None };
+            let written =
+                timed(context, "write", || body.iter().try_for_each(|piece| stream.write_str(piece)));
+            if written.is_err() {
+                recorded();
+                let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
+                return Err(Error::Io(PathBuf::from("<output>"), error));
+            }
+            let limit = reuse::limit(store_config(context).budget);
+            let packed = timed(context, "pack report", || reuse::pack_pieces(body, limit));
+            recorded();
+            if let Some(packed) = packed {
+                let failed =
+                    (!outcome.summary.passed()).then(|| outcome.summary.gate.clone().unwrap_or_default());
+                timed(context, "save report", || reuse::save_packed(&state, key, &packed, failed.as_deref()));
+            }
+        } else if let Some(key) = key {
             // Written as it is formatted, and kept for the next run unless it is too large to
             // keep, so a large report is neither held in full nor copied.
             let mut stream = report::Stream { inner: out, error: None };
@@ -976,9 +994,8 @@ pub(crate) fn run(
             let guess = checked.all.len().saturating_mul(tx0_diagnostics::JSON_LINE_GUESS).min(limit);
             let mut keeping =
                 report::Keeping { out: &mut stream, kept: Some(String::with_capacity(guess)), limit };
-            let written = timed(context, "render", || match json_body {
-                Some(body) => body.iter().try_for_each(|piece| keeping.write_str(piece)),
-                None => report::render_to(&mut keeping, &tree, checked, &outcome, options.format),
+            let written = timed(context, "render", || {
+                report::render_to(&mut keeping, &tree, checked, &outcome, options.format)
             });
             let kept = keeping.kept;
             if written.is_err() {
