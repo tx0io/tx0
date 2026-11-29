@@ -36,7 +36,7 @@ impl Rule for PreprocessResultIgnored {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("preprocess_request") {
+        if !cx.text().contains("preprocess_request") || !crate::api::imports_package(cx, "flask") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

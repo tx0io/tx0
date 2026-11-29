@@ -38,7 +38,7 @@ impl Rule for AsyncEffectCallback {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("Effect") {
+        if !cx.text().contains("Effect") || !crate::syntax::imports_module(cx, crate::syntax::react_module) {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {
