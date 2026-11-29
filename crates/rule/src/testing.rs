@@ -79,8 +79,11 @@ pub fn run_as(pack: &LanguagePack, rule: &dyn Rule, text: &str, setup: &Setup<'_
     // Triggers may only spare work: without them the rule must find the same.
     if rule.triggers() != Triggers::ALWAYS {
         let always = Untriggered(rule);
-        let untriggered =
-            finish(analyze_in(pack, &[(&always, &effective)], setup.path, text, &projects), setup.path, TODAY);
+        let untriggered = finish(
+            analyze_in(pack, &[(&always, &effective)], setup.path, text, &projects),
+            setup.path,
+            TODAY,
+        );
         assert_eq!(
             report, untriggered,
             "the triggers of {} keep it from findings it makes without them on this example:\n{text}",

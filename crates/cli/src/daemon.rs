@@ -113,7 +113,9 @@ fn private_tmp() -> Option<PathBuf> {
     let dir = PathBuf::from(format!("/tmp/tx0-{uid}"));
     let _ = std::fs::DirBuilder::new().mode(0o700).create(&dir);
     let meta = std::fs::symlink_metadata(&dir).ok()?;
-    (meta.is_dir() && meta.uid() == uid && meta.permissions().mode() & 0o077 == 0).then_some(dir)
+    // Neither group nor others may have any permission: the low six bits are zero.
+    let private = meta.permissions().mode().trailing_zeros() >= 6;
+    (meta.is_dir() && meta.uid() == uid && private).then_some(dir)
 }
 
 #[cfg(not(unix))]
