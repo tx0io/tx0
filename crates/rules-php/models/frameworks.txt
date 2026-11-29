@@ -1,0 +1,76 @@
+# Taint models of PHP frameworks. Classes are named in lowercase, with their namespace.
+
+# Laravel.
+input-type   illuminate\http\request
+input-type   illuminate\foundation\http\formrequest
+clean        illuminate\http\request.user
+clean        illuminate\http\request.session
+clean        illuminate\http\request.method
+clean        illuminate\http\request.ip
+clean        illuminate\http\request.validated
+clean        illuminate\http\request.route
+clean        illuminate\http\request.has
+clean        illuminate\http\request.filled
+clean        illuminate\http\request.boolean
+clean        illuminate\http\request.integer
+clean        illuminate\http\request.isjson
+clean        illuminate\http\request.ajax
+clean        illuminate\http\request.wantsjson
+clean        illuminate\http\request.expectsjson
+propagate    illuminate\http\request.*     receiver -> return
+source       php.request
+sink         php.redirect                  arg0 redirect
+sink         *.away                        arg0 redirect
+sink         redirect.to                   arg0 redirect
+sink         redirect.away                 arg0 redirect
+sink         illuminate\support\facades\redirect.to arg0 redirect
+sink         illuminate\support\facades\redirect.away arg0 redirect
+sink         db.select                     arg0 sql  if:arg0:sql
+sink         db.statement                  arg0 sql  if:arg0:sql
+sink         db.unprepared                 arg0 sql
+sink         db.insert                     arg0 sql  if:arg0:sql
+sink         db.update                     arg0 sql  if:arg0:sql
+sink         db.delete                     arg0 sql  if:arg0:sql
+sink         illuminate\support\facades\db.select arg0 sql  if:arg0:sql
+sink         illuminate\support\facades\db.statement arg0 sql  if:arg0:sql
+sink         illuminate\support\facades\db.unprepared arg0 sql
+sink         db.raw                        arg0 sql
+sink         illuminate\support\facades\db.raw arg0 sql
+sink         php.response                  arg0 html
+sanitize     php.e                         html
+
+# Symfony.
+input-type   symfony\component\httpfoundation\request
+clean        symfony\component\httpfoundation\request.getsession
+clean        symfony\component\httpfoundation\request.getmethod
+clean        symfony\component\httpfoundation\request.getclientip
+clean        symfony\component\httpfoundation\request.attributes
+propagate    symfony\component\httpfoundation\request.*  receiver -> return
+sink         symfony\component\httpfoundation\redirectresponse.new arg0 redirect
+sink         symfony\component\httpfoundation\response.new arg0 html
+sink         symfony\component\httpfoundation\binaryfileresponse.new arg0 path
+sink         *.redirect                    arg0 redirect
+
+# WordPress.
+sanitize     php.esc_html                  html
+sanitize     php.esc_attr                  html
+sanitize     php.esc_url                   html,redirect,url
+sanitize     php.esc_url_raw               redirect,url
+sanitize     php.esc_js                    html
+sanitize     php.esc_textarea              html
+sanitize     php.esc_sql                   sql
+sanitize     php.wp_kses                   html
+sanitize     php.wp_kses_post              html
+sanitize     php.sanitize_text_field       html,header,log
+sanitize     php.sanitize_key              all
+sanitize     php.sanitize_file_name        path,command
+sanitize     php.sanitize_title            all
+sanitize     php.sanitize_email            all
+sanitize     php.absint                    all
+sanitize     php.wp_validate_redirect      redirect
+clean        php.wp_safe_redirect
+sink         php.wp_redirect               arg0 redirect
+sink         php.wp_remote_get             arg0 url
+sink         php.wp_remote_post            arg0 url
+sink         php.wp_remote_request         arg0 url
+sanitize     *.prepare                     sql

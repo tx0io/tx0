@@ -726,8 +726,11 @@ dependencies = [
  "tx0-config",
  "tx0-csharp",
  "tx0-diagnostics",
+ "tx0-ir",
+ "tx0-project",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
 ]
 
 [[package]]
@@ -1003,9 +1006,12 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-ir",
  "tx0-php",
+ "tx0-project",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
 ]
 
 [[package]]

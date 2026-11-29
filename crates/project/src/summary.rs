@@ -32,6 +32,8 @@ pub enum Family {
     Go = 3,
     Python = 4,
     C = 5,
+    Php = 6,
+    CSharp = 7,
 }
 
 impl Family {
@@ -42,6 +44,8 @@ impl Family {
             3 => Self::Go,
             4 => Self::Python,
             5 => Self::C,
+            6 => Self::Php,
+            7 => Self::CSharp,
             _ => return None,
         })
     }
@@ -54,6 +58,8 @@ impl Family {
             Self::Go => "go",
             Self::Python => "python",
             Self::C => "c",
+            Self::Php => "php",
+            Self::CSharp => "csharp",
         }
     }
 }

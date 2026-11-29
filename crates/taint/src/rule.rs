@@ -37,7 +37,18 @@ const MAX_TARGETS: usize = 8;
 /// Adds the records of a file's bodies to its summary, turning positions into anchors.
 /// `symbol` names the code around a position for findings.
 pub fn add_flows(b: &mut Builder, flows: Vec<(FlowFn, Spans)>, symbol: &dyn Fn(Span) -> String) {
-    for (mut f, spans) in flows {
+    add_flows_aliased(b, flows.into_iter().map(|(f, s)| (f, s, Vec::new())).collect(), symbol);
+}
+
+/// [`add_flows`] for records that calls may also find by further keys, such as the method
+/// of an interface that a class implements. Each alias shares the record and its anchors,
+/// so a flow found through either key is reported once.
+pub fn add_flows_aliased(
+    b: &mut Builder,
+    flows: Vec<(FlowFn, Spans, Vec<String>)>,
+    symbol: &dyn Fn(Span) -> String,
+) {
+    for (mut f, spans, aliases) in flows {
         if f.sinks.is_empty() && f.calls.is_empty() && f.returns.iter().all(Vec::is_empty) {
             continue;
         }
@@ -47,7 +58,11 @@ pub fn add_flows(b: &mut Builder, flows: Vec<(FlowFn, Spans)>, symbol: &dyn Fn(S
         f.origin_anchors = spans.origins.iter().map(|&s| anchor(s)).collect();
         f.sink_anchors = spans.sinks.iter().map(|&s| anchor(s)).collect();
         f.call_anchors = spans.calls.iter().map(|&s| anchor(s)).collect();
-        b.flow(&f.key, &f.encode_interface(), &f.encode_local());
+        let (interface, local) = (f.encode_interface(), f.encode_local());
+        b.flow(&f.key, &interface, &local);
+        for alias in aliases {
+            b.flow(&alias, &interface, &local);
+        }
     }
 }
 
@@ -72,6 +87,9 @@ pub struct TaintRule {
     what: &'static str,
     resolve: &'static dyn Resolve,
     options: Options,
+    /// Reports only flows through calls, for a pack whose rules of one function already
+    /// report the rest.
+    across_only: bool,
 }
 
 impl std::fmt::Debug for TaintRule {
@@ -83,13 +101,23 @@ impl std::fmt::Debug for TaintRule {
 impl TaintRule {
     #[must_use]
     pub fn new(info: RuleInfo, kind: Kinds, what: &'static str, resolve: &'static dyn Resolve) -> Self {
-        Self { info, kind, what, resolve, options: Options::default() }
+        Self { info, kind, what, resolve, options: Options::default(), across_only: false }
     }
 
     /// Also follows values through calls nobody describes.
     #[must_use]
     pub fn through_unknown(mut self) -> Self {
         self.options.through_unknown = true;
+        self
+    }
+}
+
+impl TaintRule {
+    /// Reports only flows that pass through a call of the project, for packs whose rules
+    /// of one function report flows that stay inside it.
+    #[must_use]
+    pub fn across_functions_only(mut self) -> Self {
+        self.across_only = true;
         self
     }
 }
@@ -182,6 +210,11 @@ impl ProjectRule for TaintRule {
             findings(&mut env, file, count, self.kind, self.options)
         };
         for flow in flows {
+            if self.across_only
+                && !flow.trace.iter().any(|h| matches!(h.what, Step::Call(_) | Step::Return(_)))
+            {
+                continue;
+            }
             let mut labels = Vec::new();
             let mut notes = Vec::new();
             for hop in &flow.trace {
