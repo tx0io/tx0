@@ -1,6 +1,7 @@
 use tx0_rule::Context;
 use tx0_rust::kind::*;
 
+use crate::syntax::one_line_cut;
 use crate::syntax::*;
 
 declare! {
@@ -24,9 +25,12 @@ impl AtomicLoadStore {
                 .filter_map(MethodCall::of)
                 .any(|m| m.named("load") && same_tokens(m.receiver, c.receiver));
             if reads_itself {
-                cx.report(call, format!("`{}` is loaded and stored in two steps", one_line(cx, c.receiver)))
-                    .note("use `fetch_add`, `fetch_update` or `compare_exchange`")
-                    .emit();
+                cx.report(
+                    call,
+                    format!("`{}` is loaded and stored in two steps", one_line_cut(cx, c.receiver)),
+                )
+                .note("use `fetch_add`, `fetch_update` or `compare_exchange`")
+                .emit();
             }
         }
     }

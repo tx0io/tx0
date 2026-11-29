@@ -190,20 +190,12 @@ pub(super) fn is_function(node: SyntaxNode<'_>) -> bool {
 
 /// An integer parameter with its default.
 pub(super) fn integer_param(name: &str, default: i64, description: &str) -> Param {
-    Param {
-        name: name.to_owned(),
-        default: ParamValue::Integer(default),
-        description: description.to_owned(),
-    }
+    Param::new(name, ParamValue::Integer(default), description)
 }
 
 /// A string parameter with its default.
 pub(super) fn string_param(name: &str, default: &str, description: &str) -> Param {
-    Param {
-        name: name.to_owned(),
-        default: ParamValue::String(default.to_owned()),
-        description: description.to_owned(),
-    }
+    Param::new(name, ParamValue::String(default.to_owned()), description)
 }
 
 /// An integer parameter as a count, with negative values read as zero.

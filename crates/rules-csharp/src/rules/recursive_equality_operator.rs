@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::{BINARY_EXPR, EQ2, NAME, NAME_REF, NEQ, OPERATOR_DECL, PARAM, PARAM_LIST};
 use tx0_rule::{Context, Rule};
 
-use crate::syntax::{is_null, one_line, operation, unparen};
+use crate::syntax::{is_null, operation, snippet, unparen};
 
 use super::info;
 
@@ -79,7 +79,7 @@ impl Rule for RecursiveEqualityOperator {
                 let recursive = (is_param(l) && (is_null(r) || (own && is_param(unparen(r)))))
                     || (is_param(r) && is_null(l));
                 if recursive {
-                    let shown = one_line(cx, expr);
+                    let shown = snippet(expr);
                     cx.report(expr, format!("`{shown}` calls this operator again"))
                         .note("compare with `ReferenceEquals` or `is null`")
                         .emit();

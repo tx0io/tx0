@@ -5,7 +5,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info, names_resolve};
 use crate::scope::Scopes;
-use crate::syntax::{may_vary, one_line, operation, same_tokens, unparen};
+use crate::syntax::{may_vary, operation, same_tokens, unparen};
 use crate::types::type_of;
 
 /// `p->len = p->len;`, `a[i] = a[i];`: assigning something to itself does nothing, and
@@ -68,7 +68,7 @@ impl Rule for SelfAssignment {
             if volatile || !names_resolve(&scopes, target) || !as_written(&scopes, expr) {
                 continue;
             }
-            let text = one_line(cx, target);
+            let text = cx.one_line(target);
             cx.report(expr, format!("`{text}` is assigned to itself"))
                 .note("assigning a value to itself has no effect; another value was probably meant")
                 .emit();

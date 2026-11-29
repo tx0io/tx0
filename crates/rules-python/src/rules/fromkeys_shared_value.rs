@@ -8,7 +8,7 @@ use tx0_syntax::SyntaxNode;
 use super::info;
 use crate::api::{Args, callee_last, calls_named};
 use crate::scope::Scopes;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `dict.fromkeys(names, [])`: the one list is the value of every key, so appending to
 /// one key's list changes them all. `contextvars.ContextVar("v", default=[])` alike shares
@@ -82,7 +82,7 @@ impl Rule for FromkeysSharedValue {
             }
         }
         for (value, who) in found {
-            let shown = one_line(cx, value);
+            let shown = cx.one_line(value);
             cx.report(
                 value,
                 format!("{who} gets this same `{shown}`, so a change through one is seen by all"),

@@ -50,7 +50,7 @@ impl Rule for LogicalOperatorWithConstant {
             if !super::as_written(&scopes, expr) {
                 continue;
             }
-            let shown = crate::syntax::one_line(cx, constant);
+            let shown = cx.one_line(constant);
             let operator = String::from_utf8_lossy(op.operator.text()).into_owned();
             let bitwise = if op.op() == AMP2 { "&" } else { "|" };
             cx.report(expr, format!("`{operator}` treats `{shown}` as true; `{bitwise}` was likely meant"))

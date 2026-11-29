@@ -58,7 +58,7 @@ impl Rule for LockWithoutFinally {
             }
             cx.report(
                 node,
-                format!("`{}` is not followed by a `try` that unlocks in `finally`", one_line(node)),
+                format!("`{}` is not followed by a `try` that unlocks in `finally`", snippet(node)),
             )
             .note("use `withLock { }`, or put the locked code in `try` and `unlock()` in `finally`")
             .emit();

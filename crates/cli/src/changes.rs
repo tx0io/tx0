@@ -246,11 +246,14 @@ fn run_git(root: &Path, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, 
         let mut stdin = child.stdin.take().expect("stdin is piped");
         let input = input.to_vec();
         std::thread::spawn(move || {
+            // A command that exits before it has read everything says why in its output and
+            // status, which `wait` reports.
             let _ = stdin.write_all(&input);
         })
     });
     let output = wait(child, args);
     if let Some(writer) = writer {
+        // The writer only writes; how the command went is in `output`.
         let _ = writer.join();
     }
     output

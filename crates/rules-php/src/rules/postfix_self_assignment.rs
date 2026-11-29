@@ -1,7 +1,7 @@
 use tx0_php::kind::*;
 use tx0_rule::Context;
 
-use crate::syntax::{same_tokens, unparen};
+use crate::syntax::{same_tokens_any_case, unparen};
 
 rule! {
     /// `$i = $i++;`: the postfix increment returns the old value, which the assignment then
@@ -26,7 +26,8 @@ fn check(cx: &mut Context<'_>) {
         let mut children = assign.children();
         let (Some(target), Some(value)) = (children.next(), children.next()) else { continue };
         let value = unparen(value);
-        if value.kind() == POSTFIX_EXPR && value.first_child().is_some_and(|inner| same_tokens(inner, target))
+        if value.kind() == POSTFIX_EXPR
+            && value.first_child().is_some_and(|inner| same_tokens_any_case(inner, target))
         {
             found.push(assign);
         }

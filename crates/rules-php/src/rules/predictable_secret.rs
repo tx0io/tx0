@@ -8,7 +8,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::syntax::{
-    Call, FUNCTIONS, calls, declared_name, enclosing_declaration, one_line, secret_name, string_value,
+    Call, FUNCTIONS, calls, declared_name, enclosing_declaration, secret_name, snippet, string_value,
 };
 
 /// `$token = md5(uniqid())` or `$password = rand(1000, 9999)`: `rand`, `mt_rand`,
@@ -33,23 +33,21 @@ impl PredictableSecret {
 const PREDICTABLE: [&str; 6] = ["rand", "mt_rand", "uniqid", "lcg_value", "str_shuffle", "array_rand"];
 
 /// The name of what the value at `node` is stored in or returned as.
-fn destination(cx: &Context<'_>, node: SyntaxNode<'_>) -> Option<String> {
+fn destination(node: SyntaxNode<'_>) -> Option<String> {
     let mut current = node;
     while let Some(parent) = current.parent() {
         match parent.kind() {
             ASSIGN_EXPR if parent.first_child() != Some(current) => {
                 let target = parent.first_child()?;
                 return Some(match target.kind() {
-                    INDEX_EXPR => target
-                        .children()
-                        .nth(1)
-                        .and_then(string_value)
-                        .unwrap_or_else(|| one_line(cx, target)),
+                    INDEX_EXPR => {
+                        target.children().nth(1).and_then(string_value).unwrap_or_else(|| snippet(target))
+                    }
                     PROPERTY_FETCH => target
                         .child_tokens()
                         .last()
                         .map(|t| String::from_utf8_lossy(t.text()).into_owned())?,
-                    _ => one_line(cx, target),
+                    _ => snippet(target),
                 });
             }
             ARRAY_ELEMENT
@@ -77,7 +75,7 @@ impl Rule for PredictableSecret {
     fn check(&self, cx: &mut Context<'_>) {
         let found: Vec<Call<'_>> = calls(cx).filter(|c| PREDICTABLE.contains(&c.name())).collect();
         for call in found {
-            let Some(name) = destination(cx, call.node) else { continue };
+            let Some(name) = destination(call.node) else { continue };
             let lower = name.to_ascii_lowercase();
             let seeded = call.name() == "uniqid"
                 && call.args().any(|a| String::from_utf8_lossy(a.text()).contains("random_"));

@@ -5,7 +5,6 @@ use tx0_rule::{Context, Rule, Triggers};
 use super::info;
 use crate::decl::{caught_types, names_type};
 use crate::scope::Scopes;
-use crate::syntax::one_line;
 
 /// `catch (Throwable t)` and `catch (Error e)` also catch what a program cannot recover
 /// from, such as `OutOfMemoryError` and `StackOverflowError`, and failed assertions of
@@ -52,7 +51,7 @@ impl Rule for CatchThrowable {
                 if names_type(&scopes, ty, "java.lang.Throwable")
                     || names_type(&scopes, ty, "java.lang.Error")
                 {
-                    let name = one_line(cx, ty);
+                    let name = cx.one_line(ty);
                     cx.report(
                         ty,
                         format!("catching `{name}` also catches errors the program cannot recover from"),

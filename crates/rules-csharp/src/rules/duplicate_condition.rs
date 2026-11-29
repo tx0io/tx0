@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::{SyntaxKind, SyntaxNode};
 
 use super::info;
-use crate::syntax::{has_name, may_vary, one_line, same_tokens};
+use crate::syntax::{has_name, may_vary, same_tokens, snippet};
 
 /// In `if (a) ... else if (a) ...` the second branch can never run: the first one takes every
 /// case it would. Usually the second condition was meant to test something else. Conditions
@@ -45,7 +45,7 @@ impl Rule for DuplicateCondition {
                 let Some(cond) = s.children().find(|c| c.kind() != SyntaxKind::ERROR) else { break };
                 if !may_vary(cond) && has_name(cond) {
                     if let Some(first) = seen.iter().find(|c| same_tokens(**c, cond)) {
-                        let shown = one_line(cx, cond);
+                        let shown = snippet(cond);
                         let first = *first;
                         cx.report(cond, format!("the condition `{shown}` was already tested above"))
                             .label(first, "first tested here")

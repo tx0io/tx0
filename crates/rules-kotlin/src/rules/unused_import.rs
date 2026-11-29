@@ -101,7 +101,7 @@ impl Rule for UnusedImport {
                 continue;
             }
             let edit = remove_line(cx.text(), import);
-            cx.report(import, format!("`{}` is imported and not used", one_line(qualified)))
+            cx.report(import, format!("`{}` is imported and not used", snippet(qualified)))
                 .fix(Applicability::Safe, "remove the import", vec![edit])
                 .emit();
         }

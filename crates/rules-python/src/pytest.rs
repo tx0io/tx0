@@ -69,9 +69,7 @@ pub(crate) fn expecting<'a>(cx: &Context<'a>, scopes: &mut Option<Scopes<'a>>) -
 /// Whether a file holds tests: its path looks like a test module's, or it imports pytest or
 /// `unittest`.
 pub(crate) fn is_test_module(cx: &Context<'_>) -> bool {
-    crate::naming::is_test_path(cx.path())
-        || crate::api::imports_from(cx, "pytest")
-        || crate::api::imports_from(cx, "unittest")
+    cx.in_test_file() || crate::api::imports_from(cx, "pytest") || crate::api::imports_from(cx, "unittest")
 }
 
 /// Whether a statement is an assertion: `assert`, or a call of a `self.assert...` method.

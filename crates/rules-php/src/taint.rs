@@ -28,7 +28,9 @@ use tx0_php::kind::*;
 use tx0_rule::Context;
 use tx0_syntax::{NodeId, SyntaxNode, SyntaxTree};
 
-use crate::syntax::{Call, FUNCTIONS, jumps, method_name, same_tokens, string_value, unparen, variable_name};
+use crate::syntax::{
+    Call, FUNCTIONS, jumps, method_name, same_tokens_any_case, string_value, unparen, variable_name,
+};
 
 /// How many assignments a search follows back from one expression.
 const DEPTH: u32 = 6;
@@ -178,7 +180,7 @@ impl Guards {
         let tree = expr.tree();
         guards.iter().any(|g| {
             g.ranges.iter().any(|&(start, end)| start <= at && at < end)
-                && g.subjects.iter().any(|&s| same_tokens(tree.node(s), expr))
+                && g.subjects.iter().any(|&s| same_tokens_any_case(tree.node(s), expr))
         })
     }
 }
@@ -227,7 +229,7 @@ fn checked_values<'a>(condition: SyntaxNode<'a>, out: &mut Vec<SyntaxNode<'a>>) 
                     call.kind() == CALL_EXPR
                         && call
                             .child(ARG_LIST)
-                            .is_some_and(|a| a.children().any(|arg| same_tokens(arg, value)))
+                            .is_some_and(|a| a.children().any(|arg| same_tokens_any_case(arg, value)))
                 };
                 if fixed(right) || cleaned(right, left) {
                     out.push(left);

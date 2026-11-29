@@ -47,7 +47,7 @@ impl Rule for IncrementAssignedBack {
             if value.first_child().is_none_or(|v| !same_tokens(v, target)) {
                 continue;
             }
-            cx.report(node, format!("`{}` leaves the variable unchanged", one_line(node)))
+            cx.report(node, format!("`{}` leaves the variable unchanged", snippet(node)))
                 .note("write `x++` or `x += 1` alone")
                 .emit();
         }

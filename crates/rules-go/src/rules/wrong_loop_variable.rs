@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{for_clause, may_change, may_vary_besides_len, one_line, same_tokens, step};
+use crate::syntax::{for_clause, may_change, may_vary_besides_len, same_tokens, step};
 
 /// `for j := 0; j < n; i++`: a loop that declares and tests one variable but steps another
 /// never changes the one it tests. This is the typical slip in nested loops, where the step
@@ -61,7 +61,7 @@ impl Rule for WrongLoopVariable {
             {
                 continue;
             }
-            let (tested, post_text) = (one_line(cx, declared), one_line(cx, post));
+            let (tested, post_text) = (cx.one_line(declared), cx.one_line(post));
             cx.report(post, format!("the loop tests `{tested}`, but `{post_text}` steps another variable"))
                 .label(condition, "the loop condition")
                 .emit();

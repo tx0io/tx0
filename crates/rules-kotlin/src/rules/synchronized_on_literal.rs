@@ -48,7 +48,7 @@ impl Rule for SynchronizedOnLiteral {
             }
             cx.report(
                 lock,
-                format!("`{}` is shared with all code that uses the same literal", one_line(lock)),
+                format!("`{}` is shared with all code that uses the same literal", snippet(lock)),
             )
             .note("lock a private object, such as `private val lock = Any()`")
             .emit();

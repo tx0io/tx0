@@ -46,7 +46,7 @@ impl Rule for AssertSameArguments {
             if args.len() > 3 || !same_tokens(*a, *b) || may_vary(*a) {
                 continue;
             }
-            cx.report(node, format!("`{}` is compared with itself", one_line(*a))).emit();
+            cx.report(node, format!("`{}` is compared with itself", snippet(*a))).emit();
         }
     }
 }

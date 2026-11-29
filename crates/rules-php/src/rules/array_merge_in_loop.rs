@@ -2,7 +2,7 @@ use tx0_php::kind::*;
 use tx0_rule::Context;
 
 use super::loops::in_loop;
-use crate::syntax::{Call, same_tokens};
+use crate::syntax::{Call, same_tokens_any_case};
 
 rule! {
     /// `$all = array_merge($all, $rows);` in a loop: every call copies the whole array
@@ -29,7 +29,7 @@ fn check(cx: &mut Context<'_>) {
         if !matches!(call.name(), "array_merge" | "array_merge_recursive") {
             continue;
         }
-        if call.args().any(|a| same_tokens(a, target)) && in_loop(assign) {
+        if call.args().any(|a| same_tokens_any_case(a, target)) && in_loop(assign) {
             found.push((value, call.name().to_owned()));
         }
     }

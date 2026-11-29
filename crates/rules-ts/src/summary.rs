@@ -43,7 +43,7 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
     if !tree.errors().is_empty() {
         b.set_flags(flag::INCOMPLETE);
     }
-    if is_test(path) {
+    if cx.in_test_file() {
         b.set_flags(flag::TEST_FILE);
         flows = false;
     }
@@ -126,15 +126,6 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
         typed_uses(cx, &mut b);
     }
     b.finish()
-}
-
-/// Test sources, stories and mocks: their exports are read by tools, not by modules.
-fn is_test(path: &str) -> bool {
-    let lower = path.to_ascii_lowercase();
-    ["/test/", "/tests/", "/__tests__/", "/__mocks__/", "/spec/", "/fixtures/", "/__fixtures__/"]
-        .iter()
-        .any(|d| lower.contains(d) || lower.starts_with(&d[1..]))
-        || [".test.", ".spec.", ".stories.", ".story."].iter().any(|m| lower.contains(m))
 }
 
 fn anchor(cx: &Context<'_>, b: &mut Builder, node: SyntaxNode<'_>) -> u32 {

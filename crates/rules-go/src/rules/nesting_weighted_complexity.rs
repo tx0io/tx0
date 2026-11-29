@@ -33,11 +33,11 @@ impl NestingWeightedComplexity {
             &["maintainability"],
             "a function's branches, weighted by how deeply they are nested, exceed the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_complexity".to_owned(),
-            default: ParamValue::Integer(15),
-            description: "the highest nesting-weighted complexity a function may have".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_complexity",
+            ParamValue::Integer(15),
+            "the highest nesting-weighted complexity a function may have",
+        )];
         Self(info)
     }
 }

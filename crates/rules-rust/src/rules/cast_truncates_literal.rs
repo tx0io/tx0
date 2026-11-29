@@ -1,6 +1,7 @@
 use tx0_rule::Context;
 use tx0_rust::kind::*;
 
+use crate::syntax::one_line_cut;
 use crate::syntax::*;
 
 declare! {
@@ -47,7 +48,7 @@ impl CastTruncatesLiteral {
             }
             cx.report(
                 cast,
-                format!("`{}` does not fit in `{target}` and changes its value", one_line(cx, value)),
+                format!("`{}` does not fit in `{target}` and changes its value", one_line_cut(cx, value)),
             )
             .emit();
         }

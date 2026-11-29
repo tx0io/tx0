@@ -56,7 +56,7 @@ impl Rule for SnprintfResultAccumulated {
                 continue;
             }
             let name = String::from_utf8_lossy(call.name()).into_owned();
-            let target = crate::syntax::one_line(cx, op.left);
+            let target = cx.one_line(op.left);
             cx.report(parent, format!("`{target}` grows by what `{name}` would have written, past the buffer when the output is cut off")).emit();
         }
     }

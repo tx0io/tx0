@@ -1,6 +1,7 @@
 use tx0_rule::Context;
 use tx0_rust::kind::*;
 
+use crate::syntax::one_line_cut;
 use crate::syntax::*;
 
 declare! {
@@ -41,7 +42,7 @@ impl MidpointOverflow {
                 })
             };
             if bound(sum.left) && bound(sum.right) {
-                cx.report(expr, format!("`{}` can overflow before the division", one_line(cx, op.left)))
+                cx.report(expr, format!("`{}` can overflow before the division", one_line_cut(cx, op.left)))
                     .note("write `low + (high - low) / 2`")
                     .emit();
             }

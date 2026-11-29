@@ -53,7 +53,7 @@ impl Rule for JobInBuilder {
             let Some(job) = new_job(context) else { continue };
             cx.report(
                 job,
-                format!("`{}` passed to `{name}` replaces the parent job of the coroutine", one_line(job)),
+                format!("`{}` passed to `{name}` replaces the parent job of the coroutine", snippet(job)),
             )
             .note("the coroutine is no longer cancelled with its scope nor waited for by it")
             .emit();

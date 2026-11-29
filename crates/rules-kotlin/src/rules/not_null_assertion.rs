@@ -42,7 +42,7 @@ impl Rule for NotNullAssertion {
             let Some(operand) = node.first_child() else { continue };
             cx.report(
                 node,
-                format!("`{}!!` throws `NullPointerException` if the value is null", one_line(operand)),
+                format!("`{}!!` throws `NullPointerException` if the value is null", snippet(operand)),
             )
             .note("handle the null case, or say why it cannot happen with `requireNotNull` or `checkNotNull`")
             .emit();

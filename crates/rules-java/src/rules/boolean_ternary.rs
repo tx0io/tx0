@@ -9,7 +9,7 @@ use tx0_syntax::{SyntaxKind, SyntaxNode};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 use crate::types::{Type, type_of};
 
 /// `ready ? true : false` is `ready`, and `ready ? false : true` is `!ready`: the
@@ -62,7 +62,7 @@ impl Rule for BooleanTernary {
             } else {
                 continue;
             };
-            let text = one_line(cx, condition);
+            let text = cx.one_line(condition);
             let simple =
                 ![BINARY_EXPR, ASSIGN_EXPR, INSTANCEOF_EXPR, CONDITIONAL_EXPR].contains(&condition.kind());
             let replacement = match (negate, simple) {

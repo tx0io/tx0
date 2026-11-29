@@ -12,7 +12,16 @@ use tx0_csharp::kind::{
     TUPLE_EXPR, TYPE_ARGS, TYPE_BODY, USING_DIRECTIVE, VAR_DECLARATOR, WHILE_STMT,
 };
 use tx0_rule::{Context, Report};
-use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken};
+use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken, shape};
+
+pub(crate) use tx0_syntax::shape::snippet;
+
+pub(crate) use tx0_syntax::shape::same_tokens;
+
+/// An expression without the parentheses around it.
+pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    shape::innermost(node, PAREN_EXPR)
+}
 
 /// Statements that repeat their body.
 pub(crate) const LOOPS: [SyntaxKind; 4] = [FOR_STMT, FOREACH_STMT, WHILE_STMT, DO_STMT];
@@ -60,14 +69,6 @@ pub(crate) fn asserted(node: SyntaxNode<'_>) -> bool {
     })
 }
 
-/// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
-pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
-    fn significant(n: SyntaxNode<'_>) -> impl Iterator<Item = (SyntaxKind, &[u8])> {
-        n.tokens().filter(|t| !t.text().is_empty()).map(|t| (t.kind(), t.text()))
-    }
-    significant(a).eq(significant(b))
-}
-
 /// Whether evaluating the expression twice may give two different values or have effects.
 pub(crate) fn may_vary(expr: SyntaxNode<'_>) -> bool {
     expr.descendants().any(|n| {
@@ -82,23 +83,6 @@ pub(crate) fn may_vary(expr: SyntaxNode<'_>) -> bool {
 /// Whether the expression reads a name or `this`, as opposed to being made of constants.
 pub(crate) fn has_name(expr: SyntaxNode<'_>) -> bool {
     expr.descendants().any(|n| n.kind() == NAME_REF || n.kind() == THIS_EXPR)
-}
-
-/// The node without enclosing parentheses.
-pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
-    while node.kind() == PAREN_EXPR {
-        match node.first_child() {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
-/// The source text of a node on one line, for messages.
-pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
-    let text = cx.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ");
-    if text.chars().count() > 60 { format!("{}...", text.chars().take(57).collect::<String>()) } else { text }
 }
 
 /// The text of a node as a string.

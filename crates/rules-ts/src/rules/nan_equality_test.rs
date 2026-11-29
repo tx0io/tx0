@@ -6,7 +6,7 @@ use tx0_ts::kind::{BINARY_EXPR, CASE_CLAUSE, IDENT, MEMBER_EXPR, SWITCH_STMT};
 
 use super::info;
 use crate::scope::{Scopes, Target};
-use crate::syntax::{one_line, operation, recovered, unparen};
+use crate::syntax::{operation, recovered, unparen};
 
 /// `x === NaN`: NaN is not equal to anything, itself included, so a comparison with it is
 /// always false, or true for `!==`, and a `case NaN` never matches.
@@ -73,9 +73,9 @@ impl Rule for NanEqualityTest {
                 };
                 let equality = op.operator.contains('=') && !op.operator.starts_with(['<', '>']);
                 let always = if op.operator.starts_with('!') { "true" } else { "false" };
-                let message = format!("comparing with `{}` is always {always}", one_line(cx, nan));
+                let message = format!("comparing with `{}` is always {always}", cx.one_line(nan));
                 let negation = if op.operator.starts_with('!') { "!" } else { "" };
-                let test = format!("{negation}Number.isNaN({})", one_line(cx, unparen(other)));
+                let test = format!("{negation}Number.isNaN({})", cx.one_line(unparen(other)));
                 let report = cx.report(node, message).note("NaN is not equal to anything, not even to NaN");
                 if equality {
                     report
@@ -91,7 +91,7 @@ impl Rule for NanEqualityTest {
                     && is_nan(scopes, test)
                     && !recovered(test)
                 {
-                    let shown = one_line(cx, test);
+                    let shown = cx.one_line(test);
                     cx.report(test, format!("`case {shown}` never matches, since NaN equals nothing")).emit();
                 }
             }

@@ -8,7 +8,7 @@ use tx0_ts::kind::{
 };
 
 use super::info;
-use crate::syntax::{Constant, constant, one_line, operation, recovered, unparen};
+use crate::syntax::{Constant, constant, operation, recovered, unparen};
 
 /// `(user?.getName)()`, `[...list?.items]`, `const { id } = data?.user`: an optional chain
 /// gives `undefined` when it stops early, and these places throw a `TypeError` on
@@ -63,7 +63,7 @@ impl Rule for UnsafeOptionalChaining {
                 if recovered(chain) {
                     continue;
                 }
-                let shown = one_line(cx, chain);
+                let shown = cx.one_line(chain);
                 cx.report(chain, format!("`{shown}` may be `undefined`, which throws {place}")).emit();
             }
         }

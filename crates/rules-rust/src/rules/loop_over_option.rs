@@ -1,7 +1,8 @@
 use tx0_rule::Context;
 use tx0_rust::kind::FOR_EXPR;
 
-use crate::syntax::{MethodCall, one_line, unparen};
+use crate::syntax::one_line_cut;
+use crate::syntax::{MethodCall, unparen};
 
 declare! {
     /// `for x in iter.next()` loops at most once: `next` returns an `Option`, which iterates
@@ -17,7 +18,7 @@ impl LoopOverOption {
             let Some(iterable) = expr.children().nth(1).map(unparen) else { continue };
             let Some(call) = MethodCall::of(iterable) else { continue };
             if (call.named("next") || call.named("ok")) && call.arg_count() == 0 {
-                let text = one_line(cx, iterable);
+                let text = one_line_cut(cx, iterable);
                 cx.report(iterable, format!("`{text}` is an `Option`, so this loop runs at most once"))
                     .note("use `while let Some(x) = ...` or iterate over the iterator itself")
                     .emit();

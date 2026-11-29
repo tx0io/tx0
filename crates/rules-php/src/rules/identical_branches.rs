@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{if_branches, one_line, recovered, same_tokens};
+use crate::syntax::{if_branches, recovered, same_tokens_any_case, snippet};
 
 /// `if ($c) { f(); } else { f(); }` and `$c ? $a : $a`: when every branch does the same,
 /// the condition decides nothing, and one of the branches was probably meant to differ.
@@ -41,7 +41,7 @@ impl Rule for IdenticalBranches {
             if !has_else || bodies.len() < 2 || bodies.iter().any(|b| empty(*b) || b.kind() == IF_STMT) {
                 continue;
             }
-            if bodies[1..].iter().all(|b| same_tokens(bodies[0], *b)) {
+            if bodies[1..].iter().all(|b| same_tokens_any_case(bodies[0], *b)) {
                 let at = stmt.first_child().unwrap_or(stmt);
                 cx.report(at, "every branch of this `if` does the same")
                     .note("the condition makes no difference; one branch was probably meant to differ")
@@ -54,8 +54,8 @@ impl Rule for IdenticalBranches {
             if parts.len() != 3 || expr.child_tokens().filter(|t| t.kind() == QUESTION).count() != 1 {
                 continue;
             }
-            if same_tokens(parts[1], parts[2]) && !recovered(expr) {
-                let text = one_line(cx, parts[1]);
+            if same_tokens_any_case(parts[1], parts[2]) && !recovered(expr) {
+                let text = snippet(parts[1]);
                 cx.report(expr, format!("both results of the conditional are `{text}`"))
                     .note("the condition makes no difference")
                     .emit();

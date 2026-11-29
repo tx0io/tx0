@@ -7,7 +7,7 @@ use crate::expr;
 use crate::intern::sym;
 use crate::macros::{Macro, NOT_PARAM, Shape};
 use crate::map::LineMark;
-use crate::pp::{Cond, Guard, Pp};
+use crate::pp::{Cond, Frame, Guard, Pp};
 use crate::token::{DIRECTIVE, Kind, LINE_START, Loc, SPACE, Token, small};
 use crate::{Severity, Sym};
 
@@ -66,15 +66,20 @@ fn guard_name(kind: Conditional, tokens: &[Token]) -> Option<Sym> {
     }
 }
 
+/// The frame of the file whose directive is read; directives are only read inside a file.
+fn current(frames: &mut [Frame]) -> &mut Frame {
+    frames.last_mut().expect("a directive is read inside a file")
+}
+
 impl Pp<'_> {
     fn rest_of_line(&mut self) -> Vec<Token> {
-        let frame = self.frames.last_mut().expect("a frame");
+        let frame = current(&mut self.frames);
         frame.lexer.rest_of_line(&mut self.s.interner)
     }
 
     fn skip_rest_of_line(&mut self) {
-        let frame = self.frames.last_mut().expect("a frame");
-        frame.lexer.skip_rest_of_line(&mut self.s.interner);
+        let frame = current(&mut self.frames);
+        frame.lexer.skip_rest_of_line();
     }
 
     fn text_of(&self, tokens: &[Token]) -> String {
@@ -90,7 +95,7 @@ impl Pp<'_> {
 
     /// Carries out the directive that starts with `hash`.
     pub(crate) fn directive(&mut self, hash: Token) {
-        let frame = self.frames.last_mut().expect("a frame");
+        let frame = current(&mut self.frames);
         let was_start = frame.guard == Guard::Start;
         if matches!(frame.guard, Guard::Start | Guard::After(_)) {
             frame.guard = Guard::No;
@@ -197,7 +202,7 @@ impl Pp<'_> {
                         }
                     },
                 };
-                let frame = self.frames.last_mut().expect("a frame");
+                let frame = current(&mut self.frames);
                 frame.conds.push(Cond { taken: value, seen_else: false, loc: hash.loc });
                 if let Some(name) = candidate {
                     frame.guard = Guard::Inside(name, frame.conds.len() - 1);
@@ -208,7 +213,7 @@ impl Pp<'_> {
             }
             Conditional::Endif => {
                 self.skip_rest_of_line();
-                let frame = self.frames.last_mut().expect("a frame");
+                let frame = current(&mut self.frames);
                 if frame.conds.pop().is_none() {
                     self.diagnose(hash.loc, Severity::Error, "#endif without #if".into());
                     return;
@@ -222,7 +227,7 @@ impl Pp<'_> {
             _ => {
                 // The group that ends here was taken: the rest of the conditional is not.
                 self.skip_rest_of_line();
-                let frame = self.frames.last_mut().expect("a frame");
+                let frame = current(&mut self.frames);
                 let depth = frame.conds.len();
                 let Some(cond) = frame.conds.last_mut() else {
                     self.diagnose(hash.loc, Severity::Error, "#else or #elif without #if".into());
@@ -251,7 +256,7 @@ impl Pp<'_> {
     fn skip_group(&mut self) {
         let mut depth = 0usize;
         loop {
-            let frame = self.frames.last_mut().expect("a frame");
+            let frame = current(&mut self.frames);
             if !frame.lexer.next_directive_line() {
                 return;
             }
@@ -314,7 +319,7 @@ impl Pp<'_> {
                         }
                     };
                     if value {
-                        let frame = self.frames.last_mut().expect("a frame");
+                        let frame = current(&mut self.frames);
                         if let Some(cond) = frame.conds.last_mut() {
                             cond.taken = true;
                         }
@@ -519,7 +524,7 @@ impl Pp<'_> {
     }
 
     fn do_include(&mut self, hash: Token, kind: IncludeKind) {
-        let frame = self.frames.last_mut().expect("a frame");
+        let frame = current(&mut self.frames);
         let header = frame.lexer.header_name(&mut self.s.interner);
         let mut tokens: Vec<Token> = header.into_iter().collect();
         tokens.extend(self.rest_of_line());
@@ -596,7 +601,7 @@ impl Pp<'_> {
         });
         let name = name.map(|n| self.s.interner.intern(&n));
         let physical = i64::from(self.physical_line(hash.loc));
-        let frame = self.frames.last_mut().expect("a frame");
+        let frame = current(&mut self.frames);
         frame.line_delta = i64::from(line) - (physical + 1);
         if let Some(name) = name {
             frame.presumed = name;
@@ -611,7 +616,7 @@ impl Pp<'_> {
 
     /// `#embed`: the bytes of a resource as integer constants separated by commas.
     fn do_embed(&mut self, hash: Token) {
-        let frame = self.frames.last_mut().expect("a frame");
+        let frame = current(&mut self.frames);
         let header = frame.lexer.header_name(&mut self.s.interner);
         let mut tokens: Vec<Token> = header.into_iter().collect();
         tokens.extend(self.rest_of_line());

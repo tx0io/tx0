@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{calls, one_line, string_value};
+use crate::syntax::{calls, snippet, string_value};
 
 /// `$password = 'hunter2'`, `define('DB_PASSWORD', 's3cret')`, `'api_key' => 'sk_...'`: a
 /// password or key written in the source is readable by everyone who can read the code or
@@ -121,7 +121,7 @@ impl Rule for HardcodedCredential {
             if !string_value(value).is_some_and(|v| looks_secret(&v)) {
                 continue;
             }
-            let name = one_line(cx, target);
+            let name = snippet(target);
             let short = name
                 .rsplit(['>', '[', ':'])
                 .next()
