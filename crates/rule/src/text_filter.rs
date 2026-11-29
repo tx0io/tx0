@@ -6,6 +6,10 @@
 //! The filter hashes every three consecutive bytes of the text into a set of bits once; a
 //! string with a group of three bytes whose bit is clear cannot occur in the text. Only the
 //! strings that pass are searched for, so the answer is always the one a search gives.
+//! Several rules often ask for the same string; each search is made once.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
 
 /// The three-byte groups of a text, hashed into bits.
 #[derive(Debug)]
@@ -13,6 +17,8 @@ pub struct TextFilter {
     bits: Vec<u64>,
     /// The number of bits of a hash, the base 2 logarithm of the number of bits.
     shift: u32,
+    /// The answers of the searches made so far.
+    searched: RefCell<HashMap<Box<str>, bool>>,
 }
 
 impl TextFilter {
@@ -21,7 +27,8 @@ impl TextFilter {
     pub fn new(text: &[u8]) -> Self {
         let wanted = text.len().saturating_mul(8).clamp(1 << 12, 1 << 23);
         let log = usize::BITS - (wanted - 1).leading_zeros();
-        let mut filter = Self { bits: vec![0; (1usize << log) / 64], shift: 32 - log };
+        let mut filter =
+            Self { bits: vec![0; (1usize << log) / 64], shift: 32 - log, searched: RefCell::default() };
         for group in text.windows(3) {
             let at = filter.slot(group);
             filter.bits[at / 64] |= 1 << (at % 64);
@@ -46,7 +53,12 @@ impl TextFilter {
         {
             return false;
         }
-        text.contains(needle)
+        if let Some(&known) = self.searched.borrow().get(needle) {
+            return known;
+        }
+        let found = text.contains(needle);
+        self.searched.borrow_mut().insert(needle.into(), found);
+        found
     }
 }
 
