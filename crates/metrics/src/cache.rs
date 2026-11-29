@@ -9,7 +9,7 @@
 //! Every key takes `build`, which identifies the build of the tool, so that a build with
 //! another parser or other measures never reads what an older one stored.
 
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
 use tx0_syntax::Language;
 
 use crate::{FileMeasures, FileMetrics, TokenStream, encode};
@@ -18,8 +18,10 @@ use crate::{FileMeasures, FileMetrics, TokenStream, encode};
 /// misread.
 const DOMAIN: &str = "tx0 measures v2";
 
+static KEYS: Domain = Domain::new(DOMAIN);
+
 fn hasher(kind: &str, build: &str, language: &Language, content: &Fingerprint) -> StableHasher {
-    let mut hasher = StableHasher::new(DOMAIN);
+    let mut hasher = KEYS.hasher();
     hasher.write(kind);
     hasher.write(build);
     hasher.write(language.name);

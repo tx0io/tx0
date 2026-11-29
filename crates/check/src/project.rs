@@ -22,15 +22,15 @@ use std::time::{Duration, Instant};
 
 use tx0_config::{Effective, Level, ParamValue};
 use tx0_diagnostics::{Finding, Severity};
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
 use tx0_project::{DepMemo, Family, Outcome, Project, ProjectFile, Summary};
 use tx0_rule::{Analysis, LanguagePack};
 
 use crate::{Checker, Request};
 
-const SUMMARY_DOMAIN: &str = "tx0 check summary v1";
-const OUTCOME_DOMAIN: &str = "tx0 check second phase v2";
-const PHASE_DOMAIN: &str = "tx0 check second phase result v1";
+static SUMMARY_DOMAIN: Domain = Domain::new("tx0 check summary v1");
+static OUTCOME_DOMAIN: Domain = Domain::new("tx0 check second phase v2");
+static PHASE_DOMAIN: Domain = Domain::new("tx0 check second phase result v1");
 
 /// Entries kept in memory before the memory starts over, as for analyses.
 const MEMORY_LIMIT: usize = 200_000;
@@ -116,7 +116,7 @@ pub(crate) fn summary_key(
     path: &str,
     content: Fingerprint,
 ) -> Fingerprint {
-    let mut h = StableHasher::new(SUMMARY_DOMAIN);
+    let mut h = SUMMARY_DOMAIN.hasher();
     h.write(request.build);
     h.write(pack.language.name);
     h.write(&pack.language.version);
@@ -227,7 +227,7 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
 /// language, content and rules of every file whose summary it reads. Summaries follow from
 /// contents, the views from the summaries, and outcomes from the views and the rules.
 fn phase_key(checker: &Checker, request: &Request<'_>, files: &[File<'_>], wanted: &[usize]) -> Fingerprint {
-    let mut h = StableHasher::new(PHASE_DOMAIN);
+    let mut h = PHASE_DOMAIN.hasher();
     h.write(request.build);
     h.write(&tx0_project::ENCODING_VERSION);
     h.write(&wanted.len());
@@ -498,13 +498,15 @@ fn check_files(
 // there is still checked against the dependencies it recorded itself.
 
 fn manifest_key(key: Fingerprint) -> Fingerprint {
-    let mut h = StableHasher::new("tx0 check second phase manifest v1");
+    static DOMAIN: Domain = Domain::new("tx0 check second phase manifest v1");
+    let mut h = DOMAIN.hasher();
     h.write(&key);
     h.finish()
 }
 
 fn answers_key(key: Fingerprint, manifest: &Outcome, project: &Project, memo: &DepMemo) -> Fingerprint {
-    let mut h = StableHasher::new("tx0 check second phase answers v1");
+    static DOMAIN: Domain = Domain::new("tx0 check second phase answers v1");
+    let mut h = DOMAIN.hasher();
     h.write(&key);
     h.write(&manifest.deps.len());
     for (dep, _) in &manifest.deps {
@@ -550,7 +552,7 @@ fn outcome_key(
     file: &File<'_>,
     summary: &Summary,
 ) -> Fingerprint {
-    let mut h = StableHasher::new(OUTCOME_DOMAIN);
+    let mut h = OUTCOME_DOMAIN.hasher();
     h.write(request.build);
     h.write(pack.language.name);
     h.write(&pack.language.version);

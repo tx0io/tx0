@@ -31,7 +31,7 @@ use std::thread;
 use tx0_config::{Catalog, Config, Effective, ParamValue, resolve, resolve_key};
 use tx0_diagnostics::Finding;
 use tx0_diagnostics::suppress::Date;
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint};
 use tx0_index::Entry;
 use tx0_rule::{
     Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Overlay, Plan as Dispatch, Rule, View,
@@ -43,6 +43,11 @@ mod encode;
 mod project;
 
 pub use project::SecondPhase;
+
+/// The domains of the keys of analyses and of file contents, derived once (see [`Domain`]).
+static ANALYSIS_DOMAIN: Domain = Domain::new(encode::DOMAIN);
+static CONTENT_DOMAIN: Domain = Domain::new(tx0_index::CONTENT_DOMAIN);
+
 #[cfg(test)]
 mod tests;
 
@@ -177,7 +182,7 @@ impl Plan<'_> {
         if self.overlays.is_empty() {
             return None;
         }
-        let mut hasher = StableHasher::new(encode::DOMAIN);
+        let mut hasher = ANALYSIS_DOMAIN.hasher();
         hasher.write(&self.overlays.len());
         for (at, selection) in &self.overlays {
             let overlay = &checker.overlays[*at];
@@ -1190,7 +1195,7 @@ fn analyze_guarded_measured(
 /// The fingerprint of a file's content, as the index takes it.
 #[must_use]
 pub fn content_fingerprint(bytes: &[u8]) -> Fingerprint {
-    let mut hasher = StableHasher::new(tx0_index::CONTENT_DOMAIN);
+    let mut hasher = CONTENT_DOMAIN.hasher();
     hasher.write_raw(bytes);
     hasher.finish()
 }
@@ -1205,7 +1210,7 @@ fn cache_key(
     rules: RulesKey,
     facts: &[Option<String>],
 ) -> Fingerprint {
-    let mut hasher = StableHasher::new(encode::DOMAIN);
+    let mut hasher = ANALYSIS_DOMAIN.hasher();
     hasher.write(request.build);
     hasher.write(pack.language.name);
     hasher.write(&pack.language.version);
@@ -1232,7 +1237,7 @@ fn cache_key(
 
 /// The rules that run and their configuration, as part of a cache key.
 fn rules_key(rules: &[(&dyn Rule, &Effective)]) -> Fingerprint {
-    let mut hasher = StableHasher::new(encode::DOMAIN);
+    let mut hasher = ANALYSIS_DOMAIN.hasher();
     hasher.write(&rules.len());
     for (rule, effective) in rules {
         hasher.write(effective.rule.as_str());

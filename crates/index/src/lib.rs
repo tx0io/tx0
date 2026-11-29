@@ -24,7 +24,7 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
 
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
 use tx0_format::{SectionsWriter, TableWriter};
 
 pub mod git;
@@ -445,7 +445,8 @@ fn settled(stat: &Stat, scanned_at_ns: i64) -> bool {
 /// never equals a content fingerprint and a file that comes to matter is read.
 #[must_use]
 pub fn metadata_fingerprint(path: &str, stat: &Stat) -> Fingerprint {
-    let mut hasher = StableHasher::new("tx0 file metadata v1");
+    static DOMAIN: Domain = Domain::new("tx0 file metadata v1");
+    let mut hasher = DOMAIN.hasher();
     hasher.write(path);
     hasher.write(&(stat.size, stat.mtime_ns, stat.ctime_ns, stat.inode));
     hasher.finish()

@@ -13,7 +13,7 @@
 
 use std::collections::HashMap;
 
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint};
 
 /// A name in a summary's string table.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -574,7 +574,8 @@ impl Summary {
     /// Everything the second phase can read of this file, positions left out.
     #[must_use]
     pub fn print(&self) -> Fingerprint {
-        let mut h = StableHasher::new("tx0 project summary v2");
+        static DOMAIN: Domain = Domain::new("tx0 project summary v2");
+        let mut h = DOMAIN.hasher();
         h.write(&self.prints.interface);
         h.write(&self.prints.imports);
         h.write(&self.prints.refs);

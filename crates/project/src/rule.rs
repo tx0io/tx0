@@ -22,7 +22,7 @@ use std::sync::{Arc, RwLock};
 
 use tx0_config::{ParamValue, RuleInfo};
 use tx0_diagnostics::{Finding, Label, Severity, Span, identity};
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
 
 use crate::encode::Reader;
 use crate::modules::ExportSet;
@@ -573,7 +573,8 @@ fn flows_print(project: &Project, h: &mut StableHasher, key: &str) {
 
 /// See [`Project::dep_print`].
 pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
-    let mut h = StableHasher::new("tx0 project dependency v1");
+    static DOMAIN: Domain = Domain::new("tx0 project dependency v1");
+    let mut h = DOMAIN.hasher();
     h.write(&(dep.kind as u32));
     let Some(file) = project.file_of(&dep.path) else {
         h.write(&0u8);
