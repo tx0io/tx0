@@ -267,12 +267,18 @@ fn functions_that_do_not_return_are_found_by_declaration_and_by_body() {
     let source = "__dead void usage(void);\n\
                   G_NORETURN void bail(const char *why);\n\
                   int is_noreturn(int f);\n\
+                  #define THROW(L, c) longjmp((c)->b, 1)\n\
+                  #define CHECK(x) if (!(x)) abort()\n\
                   static void die(const char *m) { report(m); exit(1); }\n\
                   static void stop(void) { cleanup(); die(\"stop\"); }\n\
                   static void maybe(int x) { if (x) exit(1); }\n\
-                  static int early(int x) { if (x) return 1; abort(); }\n";
+                  static int early(int x) { if (x) return 1; abort(); }\n\
+                  static void fail(int x) { if (x) { THROW(l, j); } else { cleanup(); exit(1); } }\n\
+                  static void half(int x) { if (x) { exit(1); } else { cleanup(); } }\n\
+                  static void chain(int x) { if (x == 1) { abort(); } else if (x == 2) { exit(2); } else { stop(); } }\n\
+                  static void open_end(int x) { if (x == 1) { abort(); } else if (x == 2) { exit(2); } }\n";
     let tree = tx0_c::parse(source.as_bytes());
-    let names = tx0_c_rules::lower::noreturn_names(tree.root().tokens().map(tx0_syntax::SyntaxToken::text));
+    let names = tx0_c_rules::lower::noreturn_names_of_tree(&tree);
     let names: Vec<&str> = names.iter().map(|n| std::str::from_utf8(n).unwrap()).collect();
-    assert_eq!(names, ["bail", "die", "stop", "usage"]);
+    assert_eq!(names, ["THROW", "bail", "chain", "die", "fail", "stop", "usage"]);
 }

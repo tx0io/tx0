@@ -636,11 +636,17 @@ impl<'b> Facts<'b> {
 
     fn assume_null(&self, d: &mut Disjunct, value: ValueId, null: bool) -> bool {
         if let Some(known) = self.null(d, value) {
-            known == null
-        } else {
-            d.set(value, Tag::Null, u32::from(null));
-            true
+            return known == null;
         }
+        d.set(value, Tag::Null, u32::from(null));
+        // A null pointer owns nothing: the allocation failed, and no value holds it. Left
+        // in place, the ownership would outlive a merge that forgets the null.
+        if null && let Some(payload) = d.get(value, Tag::Owned) {
+            for owner in d.owners(payload) {
+                d.remove_tag(owner, Tag::Owned);
+            }
+        }
+        true
     }
 
     /// Assumes a condition is true or false; returns whether that can hold.
@@ -1266,9 +1272,15 @@ pub(crate) struct Hypothetical {
 
 impl<'b> Paths<'b> {
     /// Solves the analysis of [`Facts::hypothetical`] for a body; `None` if it does not
-    /// finish within its limits.
+    /// finish within its limits or could find nothing.
     pub(crate) fn solve_hypothetical(body: &'b Body) -> Option<Self> {
         let facts = Facts::hypothetical(body);
+        // Without a call that releases, allocates or reaches a function of the project, the
+        // analysis has nothing to follow and finds nothing.
+        if !facts.models.iter().any(|m| matches!(m, Model::Release(_) | Model::Allocate(_) | Model::Project))
+        {
+            return None;
+        }
         let results = solve(&PathAnalysis { facts: &facts }, body, Limits::default());
         results.complete.then_some(Self { facts, results })
     }

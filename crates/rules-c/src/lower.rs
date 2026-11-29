@@ -111,10 +111,7 @@ impl Lowered {
     /// Lowers every function definition of a tree.
     #[must_use]
     pub fn new(tree: &SyntaxTree) -> Self {
-        let options = Options {
-            expanded: false,
-            noreturn: noreturn_names(tree.root().tokens().map(tx0_syntax::SyntaxToken::text)),
-        };
+        let options = Options { expanded: false, noreturn: noreturn_names_of_tree(tree) };
         lower_tree(tree, &Scopes::new(tree), &options)
     }
 
@@ -129,10 +126,7 @@ impl Lowered {
     pub fn of(cx: &Context<'_>) -> Rc<Self> {
         let scopes = Scopes::of(cx);
         cx.shared(|tree| {
-            let options = Options {
-                expanded: false,
-                noreturn: noreturn_names(tree.root().tokens().map(tx0_syntax::SyntaxToken::text)),
-            };
+            let options = Options { expanded: false, noreturn: noreturn_names_of_tree(tree) };
             lower_tree(tree, &scopes, &options)
         })
     }
@@ -1793,12 +1787,56 @@ fn storage_of(scopes: &Scopes<'_>, def: SyntaxNode<'_>) -> HashMap<NodeId, Stora
 #[must_use]
 pub fn noreturn_names<'t>(tokens: impl Iterator<Item = &'t [u8]>) -> Vec<Vec<u8>> {
     let tokens: Vec<&[u8]> = tokens.collect();
-    let mut out = declared_noreturn(&tokens);
+    let macros = macros_calling(&tokens);
+    inferred(&tokens, &macros)
+}
+
+/// [`noreturn_names`] of a tree as written, whose directives are nodes of their own: the
+/// declarations and bodies are read without them, and the macros from them.
+#[must_use]
+pub fn noreturn_names_of_tree(tree: &SyntaxTree) -> Vec<Vec<u8>> {
+    let tokens: Vec<&[u8]> = tree
+        .root()
+        .tokens()
+        .filter(|t| {
+            // A conditional directive may hold the code of its branch; the others are lines.
+            let parent = t.parent();
+            !(crate::syntax::is_directive(parent.kind())
+                || parent.ancestors().any(|a| {
+                    crate::syntax::is_directive(a.kind()) && !crate::syntax::CONDITIONALS.contains(&a.kind())
+                }))
+        })
+        .map(tx0_syntax::SyntaxToken::text)
+        .collect();
+    let macros = tree
+        .root()
+        .descendants()
+        .filter_map(crate::directives::Define::of)
+        .filter_map(|d| {
+            let body = d.body_tokens();
+            let (callee, open) = (body.first()?, body.get(1)?);
+            (open.text() == b"(").then(|| (d.name.text(), callee.text()))
+        })
+        .collect::<Vec<_>>();
+    inferred(&tokens, &macros)
+}
+
+/// The functions and macros that do not return, by declaration, by body, and by a macro
+/// whose body starts with a call of one, given the macros as (name, first callee).
+fn inferred(tokens: &[&[u8]], macros: &[(&[u8], &[u8])]) -> Vec<Vec<u8>> {
+    let mut out = declared_noreturn(tokens);
     // A function defined here whose body has no `return` and ends in a call that does not
-    // return does not return either, as `static void die(...) { ...; exit(1); }`. Each round
-    // may find callers of the functions the round before found.
+    // return does not return either, as `static void die(...) { ...; exit(1); }`, and so
+    // does a macro whose body starts with such a call. Each round may find callers of the
+    // functions the round before found.
     for _ in 0..4 {
-        let found = ending_in_noreturn(&tokens, &out);
+        let mut found = ending_in_noreturn(tokens, &out);
+        for &(name, callee) in macros {
+            let ends = NORETURN.contains(&callee) || out.iter().any(|k| k == callee);
+            if ends && !out.iter().any(|k| k == name) && !found.iter().any(|k| k == name) {
+                found.push(name.to_vec());
+            }
+        }
         if found.is_empty() {
             break;
         }
@@ -1818,7 +1856,8 @@ fn noreturn_marker(token: &[u8]) -> bool {
 }
 
 /// The functions defined among the tokens whose body contains no `return` and whose last
-/// statement calls a function that does not return.
+/// statement calls a function that does not return, or is an `if` with an `else` whose
+/// branches all end so.
 fn ending_in_noreturn(tokens: &[&[u8]], known: &[Vec<u8>]) -> Vec<Vec<u8>> {
     let ends = |name: &[u8]| NORETURN.contains(&name) || known.iter().any(|k| k == name);
     let mut out: Vec<Vec<u8>> = Vec::new();
@@ -1858,7 +1897,7 @@ fn ending_in_noreturn(tokens: &[&[u8]], known: &[Vec<u8>]) -> Vec<Vec<u8>> {
                     && !known.iter().any(|k| k == n)
                     && !out.iter().any(|o| o == n)
                     && !body.contains(&&b"return"[..])
-                    && last_call(body).is_some_and(ends)
+                    && ends_in_noreturn(body, &ends, 0)
                 {
                     out.push(n.to_vec());
                 }
@@ -1870,6 +1909,92 @@ fn ending_in_noreturn(tokens: &[&[u8]], known: &[Vec<u8>]) -> Vec<Vec<u8>> {
         i += 1;
     }
     out
+}
+
+/// The macros defined among the tokens, as `#define LUAI_THROW(L,c) longjmp((c)->b,1)` or
+/// `#define DIE abort()`, with the function their body starts by calling.
+fn macros_calling<'t>(tokens: &[&'t [u8]]) -> Vec<(&'t [u8], &'t [u8])> {
+    let mut out = Vec::new();
+    for (i, w) in tokens.windows(3).enumerate() {
+        if w[0] != b"#" || w[1] != b"define" {
+            continue;
+        }
+        // The body starts after the parameters of a function-like macro, if any.
+        let mut body = i + 3;
+        if tokens.get(body) == Some(&&b"("[..]) {
+            let Some(close) = tokens[body..].iter().position(|t| *t == b")") else { continue };
+            body += close + 1;
+        }
+        if let (Some(&callee), Some(&open)) = (tokens.get(body), tokens.get(body + 1))
+            && open == b"("
+        {
+            out.push((w[2], callee));
+        }
+    }
+    out
+}
+
+/// Whether the statements end in a call of a function that does not return: a plain call
+/// as the last statement, or a last statement `if (..) { .. } else if (..) { .. } else
+/// { .. }` whose blocks all end so, as `luaD_throw` does with `longjmp` and `exit`.
+fn ends_in_noreturn(body: &[&[u8]], ends: &dyn std::ops::Fn(&[u8]) -> bool, depth: u32) -> bool {
+    if last_call(body).is_some_and(ends) {
+        return true;
+    }
+    if depth > 8 || body.last() != Some(&&b"}"[..]) {
+        return false;
+    }
+    // The blocks of the chain, from the last one back, with the token before each.
+    let mut end = body.len();
+    let mut after_else = false;
+    loop {
+        let Some(open) = matching_open(body, end - 1, b"{", b"}") else { return false };
+        if !ends_in_noreturn(&body[open + 1..end - 1], ends, depth + 1) {
+            return false;
+        }
+        match open.checked_sub(1).map(|k| body[k]) {
+            // `else { .. }`: the branch before it ends at its own closing brace.
+            Some(b"else") if open >= 2 && body[open - 2] == b"}" => {
+                after_else = true;
+                end = open - 1;
+            }
+            // `if (..) { .. }`, alone or after `else`.
+            Some(b")") => {
+                let Some(paren) = matching_open(body, open - 1, b"(", b")") else { return false };
+                if paren == 0 || body[paren - 1] != b"if" {
+                    return false;
+                }
+                let k = paren - 1;
+                if k >= 2 && body[k - 1] == b"else" && body[k - 2] == b"}" {
+                    end = k - 1;
+                } else {
+                    // The first `if` of the chain must start a statement, and the chain must
+                    // end in a plain `else`.
+                    let whole = k == 0 || matches!(body[k - 1], b";" | b"{" | b"}" | b":");
+                    return whole && after_else;
+                }
+            }
+            _ => return false,
+        }
+    }
+}
+
+/// The index of the token that opens the bracket closed at `close`.
+fn matching_open(tokens: &[&[u8]], close: usize, open: &[u8], shut: &[u8]) -> Option<usize> {
+    let mut depth = 0u32;
+    let mut k = close + 1;
+    while k > 0 {
+        k -= 1;
+        if tokens[k] == shut {
+            depth += 1;
+        } else if tokens[k] == open {
+            depth -= 1;
+            if depth == 0 {
+                return Some(k);
+            }
+        }
+    }
+    None
 }
 
 /// The function a body's last statement calls, if that statement is a plain call:
