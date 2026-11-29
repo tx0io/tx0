@@ -145,6 +145,7 @@ const WITH_VALUE: [&str; 27] = [
     "--output",
     "--pack",
     "--path",
+    "--preset",
     "--profile",
     "--project",
     "--reason",

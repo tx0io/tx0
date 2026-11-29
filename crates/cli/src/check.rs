@@ -1056,16 +1056,18 @@ fn read_config(root: &Path, checker: &Checker) -> Result<(Config, String), Error
     }
 }
 
-/// Which rules `tx0 rules` lists: those of some packs, and of one depth.
+/// Which rules `tx0 rules` lists: those of some packs, of one depth, and of one preset.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct RuleFilter {
     /// `*`, `theme/*` or a pack id.
     pub(crate) pack: Option<String>,
     pub(crate) depth: Option<Depth>,
+    /// The name of a preset, such as `owasp-top-10`.
+    pub(crate) preset: Option<String>,
 }
 
 impl RuleFilter {
-    /// Takes `--pack` and `--depth` out of `args`.
+    /// Takes `--pack`, `--depth` and `--preset` out of `args`.
     pub(crate) fn parse(args: &mut Vec<&str>) -> Result<Self, Error> {
         let pack = crate::take_text(args, "--pack")?
             .map(|p| packs::normalize_pattern(p).map_err(Error::Usage))
@@ -1077,12 +1079,32 @@ impl RuleFilter {
                 })
             })
             .transpose()?;
-        Ok(Self { pack, depth })
+        let preset = crate::take_text(args, "--preset")?.map(str::to_owned);
+        Ok(Self { pack, depth, preset })
     }
 
-    fn keeps(&self, rule: &tx0_config::RuleInfo, pack: &tx0_config::Pack) -> bool {
+    /// The preset the filter names, or an error that suggests the closest one.
+    fn preset<'c>(&self, catalog: &'c tx0_config::Catalog) -> Result<Option<&'c tx0_config::Preset>, Error> {
+        let Some(name) = self.preset.as_deref() else { return Ok(None) };
+        catalog.preset(name).map(Some).ok_or_else(|| {
+            let names = catalog.presets().map(|p| p.name.as_str());
+            let hint = tx0_config::closest(name, names.clone()).map_or_else(
+                || format!(", expected one of {}", names.collect::<Vec<_>>().join(", ")),
+                |close| format!("; did you mean `{close}`?"),
+            );
+            Error::Usage(format!("unknown preset `{name}`{hint}"))
+        })
+    }
+
+    fn keeps(
+        &self,
+        rule: &tx0_config::RuleInfo,
+        pack: &tx0_config::Pack,
+        preset: Option<&tx0_config::Preset>,
+    ) -> bool {
         self.pack.as_deref().is_none_or(|p| packs::pattern_matches(p, pack.id))
             && self.depth.is_none_or(|d| d == rule.depth)
+            && preset.is_none_or(|p| p.selects(rule))
     }
 }
 
@@ -1111,9 +1133,10 @@ pub(crate) fn rules_listing_with(
     choice.apply(&mut config)?;
     // A rule runs on a file only if the file is configured for it and its pack or an overlay
     // that handles the file brings it.
+    let preset = filter.preset(checker.catalog())?;
     let mut out = String::new();
     for (rule, pack) in checker.catalog().rules_with_packs() {
-        if !filter.keeps(rule, pack) {
+        if !filter.keeps(rule, pack, preset) {
             continue;
         }
         let runs = path
@@ -1299,11 +1322,44 @@ pub(crate) fn packs_listing(root: &Path, choice: &Choice, json: bool) -> Result<
             );
         }
     }
+    let chosen: Vec<&str> = config.presets.iter().map(|(name, _)| name.as_str()).collect();
+    if !json {
+        let _ = writeln!(out, "presets  Rules by the weaknesses of a published list, whatever their tier");
+    }
+    for preset in catalog.presets() {
+        let selected: Vec<&tx0_config::RuleInfo> = catalog.rules().filter(|r| preset.selects(r)).collect();
+        let runs = selected
+            .iter()
+            .filter(|r| resolve_rule(catalog, &config, "", &r.id).is_some_and(|e| e.enabled()))
+            .count();
+        let on = chosen.contains(&preset.name.as_str());
+        if json {
+            let members = vec![
+                ("preset".to_owned(), Value::String(preset.name.clone())),
+                ("description".to_owned(), Value::String(preset.description.clone())),
+                ("rules".to_owned(), count(selected.len())),
+                ("runs".to_owned(), count(runs)),
+                ("chosen".to_owned(), Value::Bool(on)),
+            ];
+            let _ = writeln!(out, "{}", Value::Object(members).to_json());
+        } else {
+            let _ = writeln!(
+                out,
+                "  {:<22} {:>4} rules {:>4} run  {:<25}  {}",
+                preset.name,
+                selected.len(),
+                runs,
+                if on { "chosen in presets" } else { "not chosen" },
+                preset.description
+            );
+        }
+    }
     if !json {
         let _ = writeln!(
             out,
             "\nby tier counts default/recommended/strict/all; by depth fast/project/deep.\n\
-             Choose packs in [packs] of {CONFIG_FILE} or with --use, such as --use security:all,style:off."
+             Choose packs in [packs] of {CONFIG_FILE} or with --use, such as --use security:all,style:off,\n\
+             and presets with a list such as presets = [\"owasp-top-10\"] at the top of {CONFIG_FILE}."
         );
     }
     Ok(out)

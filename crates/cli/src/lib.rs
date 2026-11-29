@@ -133,8 +133,9 @@ commands:
     --pack P             only the rules of P: a pack such as security/injection, a theme
                          such as security, or security/*
     --depth D            only the rules of depth D: fast, project or deep
+    --preset NAME        only the rules a preset turns on: owasp-top-10 or cwe-top-25
   packs [PATH]           list the packs by theme with their rules by language, tier and
-                         depth, and the tier and depth tx0.toml chooses for each
+                         depth, the tier and depth tx0.toml chooses for each, and the presets
     --format F           human (default) or json
   status [PATH]          refresh the index of PATH and show what changed since the last run
   tree [PATH] [--depth N]
@@ -1097,6 +1098,17 @@ const CONFIG_TEMPLATE: &str = r#"# Configuration of tx0. Every setting is option
 # "recommended", "strict" or "all". Each tier includes the ones before it.
 tier = "default"
 
+# Presets turn on the rules of a published list of weaknesses, whatever their tier:
+# "owasp-top-10" (2021) and "cwe-top-25" (2024). `tx0 rules --preset NAME` lists them.
+# presets = ["owasp-top-10"]
+
+# A profile chooses packs, depth and a tier for one use: "agent" (what `tx0 hook`
+# uses), "ci" or "audit". tx0.toml wins over it.
+# profile = "ci"
+
+# Paths that are not checked, as in .gitignore.
+# exclude = ["vendor/**", "third_party/**"]
+
 # Packs choose a tier per topic, over the tier above: a theme such as "security", a
 # pack such as "security/injection", or "*". `tx0 packs` lists them. A table also
 # sets the deepest rules of the packs that run: "fast" (one file), "project"
@@ -1110,13 +1122,6 @@ tier = "default"
 # [depth]
 # default = "deep"
 # deep = "recommended"
-
-# A profile chooses packs, depth and a tier for one use: "agent" (what `tx0 hook`
-# uses), "ci" or "audit". tx0.toml wins over it.
-# profile = "ci"
-
-# Paths that are not checked, as in .gitignore.
-# exclude = ["vendor/**", "third_party/**"]
 
 # When `tx0 check` fails: the most findings it may report, by level or in total.
 # Without this table, any finding fails it.

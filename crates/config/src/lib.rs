@@ -7,7 +7,7 @@
 //!
 //! ```toml
 //! tier = "recommended"
-//! presets = ["owasp"]
+//! presets = ["owasp-top-10"]
 //! exclude = ["vendor/**"]
 //!
 //! [rules]

@@ -184,3 +184,64 @@ fn command_line_choices_are_checked_before_any_work() {
     assert!(parse(&["--tier", "loud"]).is_err());
     assert!(parse(&["--use"]).is_err());
 }
+
+/// A directory of its own with `tx0.toml` written as given.
+fn project(name: &str, config: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("tx0-pack-tests-{}-{name}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("tx0.toml"), config).unwrap();
+    dir
+}
+
+#[test]
+fn presets_turn_on_their_rules_and_are_listed() {
+    let checker = checker();
+    let catalog = checker.catalog();
+    for name in ["owasp-top-10", "cwe-top-25"] {
+        let preset = catalog.preset(name).unwrap();
+        let selected: Vec<&RuleInfo> = catalog.rules().filter(|r| preset.selects(r)).collect();
+        assert!(selected.len() > 50, "{name} selects only {} rules", selected.len());
+        let config = Config::parse(&format!("tier = \"default\"\npresets = [\"{name}\"]\n")).unwrap();
+        for rule in &selected {
+            let effective = resolve_rule(catalog, &config, "src/a", &rule.id).unwrap();
+            assert!(effective.enabled(), "{name} leaves {} off", rule.id);
+            if rule.tier > tx0_config::Tier::Default {
+                assert!(effective.because.iter().any(|r| matches!(r, Reason::Preset { .. })), "{}", rule.id);
+            }
+        }
+        // A pack entry decides again, and depth still applies.
+        let mut agent = Config::parse(&format!("presets = [\"{name}\"]\n")).unwrap();
+        Choice::for_hook().apply(&mut agent).unwrap();
+        for rule in selected.iter().filter(|r| r.depth == Depth::Deep) {
+            assert!(!resolve_rule(catalog, &agent, "src/a", &rule.id).unwrap().enabled(), "{}", rule.id);
+        }
+    }
+
+    let dir = project("presets", "presets = [\"cwe-top-25\"]\n");
+    let filter = super::RuleFilter { preset: Some("cwe-top-25".into()), ..Default::default() };
+    let listing = super::rules_listing_with(&checker, &dir, None, &filter, &Choice::default(), true).unwrap();
+    let preset = catalog.preset("cwe-top-25").unwrap();
+    assert_eq!(listing.lines().count(), catalog.rules().filter(|r| preset.selects(r)).count());
+    let unknown = super::RuleFilter { preset: Some("cwe-top-52".into()), ..Default::default() };
+    let error = super::rules_listing_with(&checker, &dir, None, &unknown, &Choice::default(), false).unwrap_err();
+    assert!(error.to_string().contains("cwe-top-25"), "{error}");
+
+    let packs = super::packs_listing(&dir, &Choice::default(), false).unwrap();
+    let line = |name: &str| packs.lines().find(|l| l.trim_start().starts_with(name)).unwrap_or_default().to_owned();
+    assert!(line("cwe-top-25").contains("chosen in presets"), "{packs}");
+    assert!(line("owasp-top-10").contains("not chosen"), "{packs}");
+    let json = super::packs_listing(&dir, &Choice::default(), true).unwrap();
+    assert_eq!(json.lines().filter(|l| l.contains("\"preset\":")).count(), 2);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn rule_filters_take_pack_depth_and_preset() {
+    let mut args = vec!["--pack", "security", "--depth", "deep", "--preset", "owasp-top-10", "src"];
+    let filter = super::RuleFilter::parse(&mut args).unwrap();
+    assert_eq!(filter.pack.as_deref(), Some("security/*"));
+    assert_eq!(filter.depth, Some(Depth::Deep));
+    assert_eq!(filter.preset.as_deref(), Some("owasp-top-10"));
+    assert_eq!(args, ["src"]);
+}

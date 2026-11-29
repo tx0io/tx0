@@ -1,8 +1,9 @@
 # Choosing rules
 
 `tx0.toml` chooses which rules run in three ways that combine: a tier for everything,
-packs for topics, and depth for how far rules may look. A profile is a named choice of all
-three for one use. Without any of them, tx0 runs the rules of the tier `default`.
+packs for topics, and depth for how far rules may look. Presets add the rules of a
+published list of weaknesses, and a profile is a named choice of tier, packs and depth for
+one use. Without any of them, tx0 runs the rules of the tier `default`.
 
 ## Tier
 
@@ -13,6 +14,36 @@ tier = "recommended"
 `default` holds bugs and security problems with measured precision. `recommended`,
 `strict` and `all` each add rules, and each includes the ones before it. A file with only
 `tier` means what it always meant; packs and depth change nothing until they are written.
+
+## Presets
+
+A preset turns on the rules of a published list of weaknesses, whatever their tier. It is a
+list of names at the top of `tx0.toml`, before the first table such as `[packs]`:
+
+```toml
+tier = "default"
+presets = ["owasp-top-10", "cwe-top-25"]
+```
+
+| Preset | Turns on the rules tagged with a weakness of |
+|---|---|
+| `owasp-top-10` | the OWASP Top 10 (2021), by its CWE numbers or an `owasp-` tag |
+| `cwe-top-25` | the CWE Top 25 Most Dangerous Software Weaknesses (2024) |
+
+A preset only adds to the rules the tier chose. An entry of `[packs]` that names a rule's
+pack decides again, and depth still applies: under the profile `agent`, which runs nothing
+deeper than `project`, the deep rules of a preset stay off.
+
+```toml
+presets = ["owasp-top-10"]
+
+[packs]
+"security/crypto" = "default"   # of this pack only the rules of the tier default, preset or not
+```
+
+`tx0 packs` lists the presets with how many rules each turns on and how many of them run,
+`tx0 rules --preset owasp-top-10` lists those rules, and `tx0 explain RULE FILE` says when a
+preset turned a rule on. An unknown name is an error that suggests the closest one.
 
 ## Packs
 
