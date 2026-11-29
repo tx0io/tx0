@@ -329,7 +329,7 @@ pub fn imports(tree: &SyntaxTree, path: &[u8]) -> bool {
 }
 
 /// The path of an import, without the quotes.
-fn import_path(spec: SyntaxNode<'_>) -> Option<&[u8]> {
+pub(crate) fn import_path(spec: SyntaxNode<'_>) -> Option<&[u8]> {
     let text = spec.child_token(STRING)?.text();
     text.get(1..text.len().checked_sub(1)?)
 }
@@ -339,7 +339,7 @@ fn import_path(spec: SyntaxNode<'_>) -> Option<&[u8]> {
 /// imported package, which by convention is the last element of the path. That does not
 /// hold for a major version suffix such as `/v2`, or when the element is not an
 /// identifier, as in `gopkg.in/yaml.v3`; those names are not known.
-fn default_import_name(path: &[u8]) -> Option<&[u8]> {
+pub(crate) fn default_import_name(path: &[u8]) -> Option<&[u8]> {
     let last = path.rsplit(|&b| b == b'/').next()?;
     let identifier = last.first().is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_')
         && last.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_');

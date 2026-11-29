@@ -38,7 +38,7 @@ impl Rule for SwitchMissesEnumerator {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("enum class") && !cx.text().contains("enum struct") {
+        if !cx.text_has("enum class") && !cx.text_has("enum struct") {
             return;
         }
         let enums: Vec<(&[u8], Vec<&[u8]>)> = cx

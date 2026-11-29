@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("error_reporting") && !cx.text().contains("log_errors") {
+    if !cx.text_has("error_reporting") && !cx.text_has("log_errors") {
         return;
     }
     let mut found: Vec<_> = calls(cx)

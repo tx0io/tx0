@@ -9,6 +9,11 @@
 //! The search reads every byte of every file the overlay checks, so its loop is kept short:
 //! a cell holds the offset of the next state's row rather than its number, and a bit that
 //! says whether any pattern ends there, so a byte costs two loads, an addition and a test.
+//!
+//! Each of those loads needs the state the one before it found, so a single walk waits for
+//! memory at every byte. A longer text is cut into a few parts that are walked side by
+//! side, each from a little before its start so that it reaches its first byte in the state
+//! a single walk would have; the processor overlaps their loads.
 
 use std::collections::VecDeque;
 
@@ -28,10 +33,18 @@ pub(crate) struct Matcher {
     outputs: Vec<u32>,
     /// The length of each pattern.
     lengths: Vec<u32>,
+    /// The length of the longest pattern, the most bytes a state remembers.
+    longest: usize,
 }
 
 /// The bit of a cell of the table that says a pattern ends in the state it leads to.
 const ENDS: u32 = 1 << 31;
+
+/// The number of parts of a text that are walked side by side.
+const PARTS: usize = 4;
+
+/// Texts shorter than this are walked in one part.
+const SHORT: usize = 1024;
 
 /// A pattern found in a text: which one, and the offset just after its last byte.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,11 +143,13 @@ impl Matcher {
         }
         out_start.push(u32::try_from(outputs.len()).expect("fewer than 2^32 outputs"));
         let lengths = patterns.iter().map(|p| u32::try_from(p.len()).expect("short patterns")).collect();
-        Self { classes, width, next, out_start, outputs, lengths }
+        let longest = patterns.iter().map(|p| p.len()).max().unwrap_or(0);
+        Self { classes, width, next, out_start, outputs, lengths, longest }
     }
 
-    /// Calls `found` for every occurrence of every pattern in `text`, in the order of their
-    /// ends and, for equal ends, of the patterns.
+    /// Calls `found` for every occurrence of every pattern in `text`. The hits of each part
+    /// of the text come in the order of their ends and, for equal ends, of the patterns; the
+    /// parts are interleaved.
     #[cfg(test)]
     pub(crate) fn find(&self, text: &[u8], found: impl FnMut(Hit)) {
         self.find_from(text, 0, found);
@@ -142,17 +157,55 @@ impl Matcher {
 
     /// [`Matcher::find`] from the offset `from` on, as if the text started there.
     pub(crate) fn find_from(&self, text: &[u8], from: usize, mut found: impl FnMut(Hit)) {
-        let mut cell = 0u32;
-        let mut at = from;
-        while at < text.len() {
-            (at, cell) = self.run(text, at, cell);
-            if cell & ENDS != 0 {
-                let state = (cell & !ENDS) as usize / self.width;
-                let (start, end) = (self.out_start[state] as usize, self.out_start[state + 1] as usize);
-                for &pattern in &self.outputs[start..end] {
-                    found(Hit { pattern, end: at });
+        let len = text.len().saturating_sub(from);
+        if len < SHORT.max(self.longest * PARTS) {
+            self.walk(text, from, 0, from, &mut found);
+            return;
+        }
+        // Part `k` reports the hits that end after `bounds[k]` and up to `bounds[k + 1]`. It
+        // starts reading `longest` bytes earlier: a state stands for at most that many of
+        // the last bytes read, so by `bounds[k]` it is the state of a walk from `from`.
+        let size = len / PARTS;
+        let bounds: [usize; PARTS + 1] =
+            std::array::from_fn(|k| if k == PARTS { text.len() } else { from + k * size });
+        let starts: [usize; PARTS] =
+            std::array::from_fn(|k| bounds[k].saturating_sub(self.longest).max(from));
+        let together = (0..PARTS).map(|k| bounds[k + 1] - starts[k]).min().unwrap_or(0);
+        let (next, classes) = (self.next.as_slice(), &self.classes);
+        let mut rows = [0usize; PARTS];
+        for step in 0..together {
+            for k in 0..PARTS {
+                let at = starts[k] + step;
+                let cell = next[rows[k] + usize::from(classes[usize::from(text[at])])];
+                rows[k] = (cell & !ENDS) as usize;
+                if cell & ENDS != 0 && at >= bounds[k] {
+                    self.report(cell, at + 1, &mut found);
                 }
             }
+        }
+        for k in 0..PARTS {
+            let cell = u32::try_from(rows[k]).unwrap_or(0);
+            self.walk(&text[..bounds[k + 1]], starts[k] + together, cell, bounds[k], &mut found);
+        }
+    }
+
+    /// Walks `text` from `at` on in the state of `cell`, reporting the hits that end after
+    /// `after`.
+    fn walk(&self, text: &[u8], mut at: usize, mut cell: u32, after: usize, found: &mut impl FnMut(Hit)) {
+        while at < text.len() {
+            (at, cell) = self.run(text, at, cell);
+            if cell & ENDS != 0 && at > after {
+                self.report(cell, at, found);
+            }
+        }
+    }
+
+    /// Reports the patterns that end in the state `cell` leads to, at the offset `end`.
+    fn report(&self, cell: u32, end: usize, found: &mut impl FnMut(Hit)) {
+        let state = (cell & !ENDS) as usize / self.width;
+        let (start, last) = (self.out_start[state] as usize, self.out_start[state + 1] as usize);
+        for &pattern in &self.outputs[start..last] {
+            found(Hit { pattern, end });
         }
     }
 
@@ -202,6 +255,30 @@ mod tests {
         assert_eq!(hits, naive(patterns, b"uSHErs KEY"));
         assert_eq!(hits.len(), 4);
         assert_eq!(hits[0].start(&matcher), 2);
+    }
+
+    #[test]
+    fn long_texts_are_walked_in_parts_that_miss_and_repeat_nothing() {
+        for_each_seed(60, |seed| {
+            let mut rng = Rng::new(seed);
+            let alphabet = b"abcAB_-";
+            let word = |rng: &mut Rng, max: usize| -> Vec<u8> {
+                (0..=rng.index(max)).map(|_| *rng.pick(alphabet)).collect()
+            };
+            let owned: Vec<Vec<u8>> = (0..=rng.index(8)).map(|_| word(&mut rng, 6)).collect();
+            let patterns: Vec<&[u8]> = owned.iter().map(Vec::as_slice).collect();
+            let text = word(&mut rng, 5000);
+            let from = rng.index(text.len() / 4 + 1);
+            let matcher = Matcher::new(&patterns);
+            let mut hits = Vec::new();
+            matcher.find_from(&text, from, |hit| hits.push(hit));
+            hits.sort_by_key(|h| (h.end, h.pattern));
+            let mut expected = naive(&patterns, &text[from..]);
+            for hit in &mut expected {
+                hit.end += from;
+            }
+            assert_eq!(hits, expected);
+        });
     }
 
     #[test]

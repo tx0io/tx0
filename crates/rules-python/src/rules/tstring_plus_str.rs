@@ -35,7 +35,7 @@ impl Rule for TstringPlusStr {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("t\"") && !cx.text().contains("t'") {
+        if !cx.text_has("t\"") && !cx.text_has("t'") {
             return;
         }
         for expr in cx.nodes_of(BINARY_EXPR) {

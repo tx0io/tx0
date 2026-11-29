@@ -36,7 +36,7 @@ impl Rule for JavadocTestTag {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("@testng.") {
+        if !cx.text_has("@testng.") {
             return;
         }
         let tree = cx.tree();

@@ -38,7 +38,7 @@ impl Rule for SelfComparingAssertion {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("self.assert") {
+        if !cx.text_has("self.assert") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

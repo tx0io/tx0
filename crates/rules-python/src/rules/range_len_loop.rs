@@ -34,7 +34,7 @@ impl Rule for RangeLenLoop {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("range(len(") {
+        if !cx.text_has("range(len(") {
             return;
         }
         for stmt in cx.nodes_of(FOR_STMT) {

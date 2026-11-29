@@ -39,8 +39,7 @@ impl Rule for ErrorfMultipleWrap {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"fmt") || !cx.text().contains("%w") || !crate::version::before(cx, 20)
-        {
+        if !scope::imports(cx.tree(), b"fmt") || !cx.text_has("%w") || !crate::version::before(cx, 20) {
             return;
         }
         let scopes = Scopes::of(cx);

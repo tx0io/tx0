@@ -38,7 +38,7 @@ impl Rule for SetStateReadsState {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("setState") {
+        if !cx.text_has("setState") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

@@ -35,7 +35,7 @@ impl Rule for ContinueInDoWhileFalse {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("continue") {
+        if !cx.text_has("continue") {
             return;
         }
         for statement in cx.nodes_of(DO_STMT) {

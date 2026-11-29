@@ -63,7 +63,7 @@ impl Rule for NilErrorWrapped {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"fmt") || !cx.text().contains("%w") {
+        if !scope::imports(cx.tree(), b"fmt") || !cx.text_has("%w") {
             return;
         }
         let scopes = Scopes::of(cx);

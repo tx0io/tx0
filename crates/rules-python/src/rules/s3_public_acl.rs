@@ -36,7 +36,7 @@ impl Rule for S3PublicAcl {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("aws_s3") || !imports_from(cx, "aws_cdk") {
+        if !cx.text_has("aws_s3") || !imports_from(cx, "aws_cdk") {
             return;
         }
         for attr in cx.nodes_of(ATTRIBUTE_EXPR) {

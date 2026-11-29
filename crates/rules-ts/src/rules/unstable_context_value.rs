@@ -39,7 +39,7 @@ impl Rule for UnstableContextValue {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(".Provider") {
+        if !cx.text_has(".Provider") {
             return;
         }
         for opening in cx.nodes_of(JSX_OPENING_ELEMENT) {

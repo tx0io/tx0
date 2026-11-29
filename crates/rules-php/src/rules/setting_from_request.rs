@@ -17,8 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("ini_") && !cx.text().contains("putenv") && !cx.text().contains("set_include_path")
-    {
+    if !cx.text_has("ini_") && !cx.text_has("putenv") && !cx.text_has("set_include_path") {
         return;
     }
     let sinks: Vec<_> = calls(cx)

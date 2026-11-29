@@ -34,10 +34,10 @@ impl Rule for CharToCode {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
+        for call in calls_named(cx, &["toInt", "toLong", "toShort", "toByte"]) {
+            let node = call.node;
             let Some(name) = call.name() else { continue };
-            if !matches!(name, "toInt" | "toLong" | "toShort" | "toByte") || call.arg_count() != 0 {
+            if call.arg_count() != 0 {
                 continue;
             }
             let Some(receiver) = call.receiver() else { continue };

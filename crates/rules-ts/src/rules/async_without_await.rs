@@ -44,7 +44,7 @@ impl Rule for AsyncWithoutAwait {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("async") {
+        if !cx.text_has("async") {
             return;
         }
         for kind in [FUNCTION_DECL, FUNCTION_EXPR, ARROW_FUNCTION, METHOD] {

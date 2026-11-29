@@ -36,7 +36,7 @@ impl Rule for FindIndexOfValue {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("ndIndex(") {
+        if !cx.text_has("ndIndex(") {
             return;
         }
         for call in cx.nodes_of(tx0_ts::kind::CALL_EXPR) {

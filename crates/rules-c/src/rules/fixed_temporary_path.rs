@@ -35,7 +35,7 @@ impl Rule for FixedTemporaryPath {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        if !cx.text().contains("/tmp/") {
+        if !cx.text_has("/tmp/") {
             return;
         }
         for call in Calls::named(cx, &[b"fopen", b"open", b"creat", b"freopen"]) {

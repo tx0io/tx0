@@ -33,9 +33,8 @@ impl Rule for UnnecessaryLet {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("let") || call.receiver().is_none() || call.arg_count() != 0 {
+        for call in calls_named(cx, &["let"]) {
+            if call.receiver().is_none() || call.arg_count() != 0 {
                 continue;
             }
             let lambdas = call.lambdas();

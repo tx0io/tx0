@@ -40,7 +40,7 @@ impl Rule for AssertionInTryCaught {
         if !crate::pytest::is_test_module(cx) {
             return;
         }
-        if !cx.text().contains("assert") {
+        if !cx.text_has("assert") {
             return;
         }
         for stmt in cx.nodes_of(TRY_STMT) {

@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("__construct") || !cx.text().contains("extends") {
+    if !cx.text_has("__construct") || !cx.text_has("extends") {
         return;
     }
     let classes = classes(cx);

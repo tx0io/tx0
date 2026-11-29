@@ -1,5 +1,4 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_kotlin::kind::*;
 use tx0_rule::{Context, Rule};
 
 use super::info;
@@ -33,9 +32,8 @@ impl Rule for MapThenFilterNotNull {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("filterNotNull") || call.arg_count() != 0 {
+        for call in calls_named(cx, &["filterNotNull"]) {
+            if call.arg_count() != 0 {
                 continue;
             }
             let Some(map) = call.receiver().and_then(Call::of) else { continue };

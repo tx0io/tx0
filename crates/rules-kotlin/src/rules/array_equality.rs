@@ -60,9 +60,9 @@ impl Rule for ArrayEquality {
                     .emit();
             }
         }
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("equals") || call.arg_count() != 1 {
+        for call in calls_named(cx, &["equals"]) {
+            let node = call.node;
+            if call.arg_count() != 1 {
                 continue;
             }
             if call.receiver().is_some_and(is_array) {

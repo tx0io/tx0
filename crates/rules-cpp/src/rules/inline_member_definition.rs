@@ -33,7 +33,7 @@ impl Rule for InlineMemberDefinition {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("inline") {
+        if !cx.text_has("inline") {
             return;
         }
         for def in cx.nodes_of(FUNCTION_DEF) {

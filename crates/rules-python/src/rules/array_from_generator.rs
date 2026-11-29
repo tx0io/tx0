@@ -35,7 +35,7 @@ impl Rule for ArrayFromGenerator {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("array") {
+        if !cx.text_has("array") {
             return;
         }
         let mut scopes = None;

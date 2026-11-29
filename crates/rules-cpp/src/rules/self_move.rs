@@ -35,7 +35,7 @@ impl Rule for SelfMove {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("move") {
+        if !cx.text_has("move") {
             return;
         }
         for assign in cx.nodes_of(ASSIGN_EXPR) {

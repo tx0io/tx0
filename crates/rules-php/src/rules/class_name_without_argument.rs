@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("_class()") {
+    if !cx.text_has("_class()") {
         return;
     }
     let found: Vec<_> = calls(cx)

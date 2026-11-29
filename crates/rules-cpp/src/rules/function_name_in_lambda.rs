@@ -33,7 +33,7 @@ impl Rule for FunctionNameInLambda {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("__func__") && !cx.text().contains("__FUNCTION__") {
+        if !cx.text_has("__func__") && !cx.text_has("__FUNCTION__") {
             return;
         }
         for lambda in cx.nodes_of(LAMBDA_EXPR) {

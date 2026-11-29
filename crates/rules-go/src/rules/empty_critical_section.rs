@@ -45,7 +45,7 @@ impl Rule for EmptyCriticalSection {
 
     fn check(&self, cx: &mut Context<'_>) {
         // Both calls name a method that ends in `Lock`.
-        if !cx.text().contains("Lock") {
+        if !cx.text_has("Lock") {
             return;
         }
         for kind in [BLOCK, CASE_CLAUSE, COMM_CLAUSE] {

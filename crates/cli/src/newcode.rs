@@ -3,9 +3,10 @@
 
 use std::fs;
 use std::path::Path;
-use std::process::{Command, Stdio};
 
 use tx0_quality::NewLines;
+
+use crate::changes::git;
 
 /// The tree of a repository with no commits.
 const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
@@ -57,19 +58,6 @@ pub(crate) fn parse_diff(diff: &str) -> NewLines {
         }
     }
     out
-}
-
-fn git(root: &Path, args: &[&str]) -> Result<String, String> {
-    let output = Command::new("git")
-        .args(args)
-        .current_dir(root)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| format!("cannot run git: {e}"))?;
-    if !output.status.success() {
-        return Err(format!("git {}: {}", args[0], String::from_utf8_lossy(&output.stderr).trim()));
-    }
-    String::from_utf8(output.stdout).map_err(|_| "git printed a path that is not UTF-8".to_owned())
 }
 
 #[cfg(test)]

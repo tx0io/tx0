@@ -60,7 +60,7 @@ impl Rule for DurationTimesDuration {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"time") || !cx.text().contains("Duration") {
+        if !scope::imports(cx.tree(), b"time") || !cx.text_has("Duration") {
             return;
         }
         let scopes = Scopes::of(cx);

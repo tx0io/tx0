@@ -50,8 +50,6 @@ use std::time::{Duration, SystemTime};
 
 use tx0_fingerprint::Fingerprint;
 
-use crate::Store;
-
 mod catalog;
 mod disk;
 mod format;
@@ -136,7 +134,16 @@ pub struct SegmentStore {
     config: Config,
 }
 
+/// The domain of object names.
+const OBJECT_DOMAIN: &str = "tx0 store object v1";
+
 impl SegmentStore {
+    /// The name an object with these bytes has.
+    #[must_use]
+    pub fn name_of(bytes: &[u8]) -> Fingerprint {
+        Fingerprint::of_bytes(OBJECT_DOMAIN, bytes)
+    }
+
     /// Opens the store at `root`. This reads the list of files and the sidecars of unsealed
     /// segments, and nothing else: no index is loaded, and no directory or file is created
     /// until something is stored.
@@ -161,13 +168,13 @@ impl SegmentStore {
         })
     }
 
-    /// Stores bytes under [`Store::name_of`] and returns that name.
+    /// Stores bytes under [`SegmentStore::name_of`] and returns that name.
     ///
     /// # Errors
     ///
     /// On file system errors.
     pub fn put(&self, bytes: &[u8]) -> io::Result<Fingerprint> {
-        let name = Store::name_of(bytes);
+        let name = Self::name_of(bytes);
         self.insert(name, bytes)?;
         Ok(name)
     }

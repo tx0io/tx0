@@ -35,7 +35,7 @@ impl Rule for IncrementInsideExpression {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("++") && !cx.text().contains("--") {
+        if !cx.text_has("++") && !cx.text_has("--") {
             return;
         }
         for expr in cx.nodes_of(PREFIX_EXPR).chain(cx.nodes_of(POSTFIX_EXPR)) {

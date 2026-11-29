@@ -64,6 +64,24 @@ pub enum DepKind {
     Flows = 11,
     /// The imports of the file.
     Imports = 12,
+    /// The directories a Go import path `name` may mean. Like the kinds below, it does not
+    /// depend on `path`, the file that asked.
+    Package = 13,
+    /// The declarations named after the `|` of `name` in the Go package directory before it.
+    Declared = 14,
+    /// The method set of the Go type `dir|Type` in `name`.
+    MethodSet = 15,
+    /// The Go types whose method set has the method `name`.
+    Implementers = 16,
+    /// The files that create values of the type `name`: `dir|Type` for Go, a qualified name
+    /// for Java.
+    Created = 17,
+    /// The lambdas and anonymous classes for the Java type `name`, see
+    /// [`crate::calls`].
+    Functions = 18,
+    /// The Java types of the project that name the type `name` outside the project as a
+    /// direct supertype.
+    ExternalSubtypes = 19,
 }
 
 impl DepKind {
@@ -81,6 +99,13 @@ impl DepKind {
             10 => Self::Interface,
             11 => Self::Flows,
             12 => Self::Imports,
+            13 => Self::Package,
+            14 => Self::Declared,
+            15 => Self::MethodSet,
+            16 => Self::Implementers,
+            17 => Self::Created,
+            18 => Self::Functions,
+            19 => Self::ExternalSubtypes,
             _ => return None,
         })
     }
@@ -133,8 +158,40 @@ impl std::fmt::Debug for ProjectContext<'_> {
     }
 }
 
+/// Runs `f` with a context for questions about `file` outside any rule, as the call targets
+/// of the file's functions ask them, and gives its result with what it read.
+pub fn with_context<R>(
+    project: &Project,
+    file: u32,
+    f: impl FnOnce(&mut ProjectContext<'_>) -> R,
+) -> (R, Vec<(DepKey, Fingerprint)>) {
+    static INFO: std::sync::OnceLock<RuleInfo> = std::sync::OnceLock::new();
+    let info = INFO.get_or_init(|| RuleInfo {
+        id: "tx0/core:calls".to_owned(),
+        tier: tx0_config::Tier::Strict,
+        level: tx0_config::Level::Off,
+        tags: Vec::new(),
+        params: Vec::new(),
+        summary: String::new(),
+        version: 1,
+    });
+    let params = BTreeMap::new();
+    let mut deps = BTreeMap::new();
+    let mut findings = Vec::new();
+    let mut cx = ProjectContext {
+        project,
+        file,
+        rule: info,
+        params: &params,
+        deps: &mut deps,
+        findings: &mut findings,
+    };
+    let out = f(&mut cx);
+    (out, deps.into_iter().collect())
+}
+
 impl<'a> ProjectContext<'a> {
-    fn record(&mut self, kind: DepKind, file: u32, index: u32, name: &str) {
+    pub(crate) fn record(&mut self, kind: DepKind, file: u32, index: u32, name: &str) {
         let key = DepKey { kind, path: Arc::clone(self.project.path(file)), index, name: name.into() };
         if !self.deps.contains_key(&key) {
             let print = dep_print(self.project, &key);
@@ -494,7 +551,11 @@ pub const FAILED_RULE: &str = "tx0/core:internal";
 /// 28,000 Java files, most of a check's processor time went to waiting on that lock. The map
 /// is split into shards by the key's hash, each behind a lock that readers share.
 #[derive(Debug)]
-pub struct DepMemo(Box<[RwLock<HashMap<DepKey, Fingerprint>>]>);
+pub struct DepMemo(Box<[RwLock<HashMap<DepKey, Fingerprint, FnvBuild>>]>);
+
+/// Keys hash with FNV-1a: they are short and come from the project itself, and the hash is
+/// computed for every dependency of every outcome.
+type FnvBuild = std::hash::BuildHasherDefault<crate::summary::Fnv>;
 
 /// Shards of a [`DepMemo`]: enough that threads rarely meet on one.
 const MEMO_SHARDS: usize = 64;
@@ -509,6 +570,18 @@ impl DepMemo {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A memo with room for about `dependencies` dependencies, so that its maps do not grow
+    /// step by step while every thread waits on them; a project's files ask a few each.
+    #[must_use]
+    pub fn with_capacity(dependencies: usize) -> Self {
+        let each = dependencies.div_ceil(MEMO_SHARDS);
+        Self(
+            (0..MEMO_SHARDS)
+                .map(|_| RwLock::new(HashMap::with_capacity_and_hasher(each, FnvBuild::default())))
+                .collect(),
+        )
     }
 
     /// The fingerprint of a dependency in `project`, computed once.
@@ -528,12 +601,12 @@ impl DepMemo {
     }
 }
 
-/// The shard of a [`DepMemo`] that holds `key`.
+/// The shard of a [`DepMemo`] that holds `key`, from the high bits of its hash, which the
+/// maps of the shards use least.
 #[allow(clippy::cast_possible_truncation)]
 fn shard_of(key: &DepKey) -> usize {
-    use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
-    // The hash only spreads keys over shards, so a fixed one serves.
-    (BuildHasherDefault::<DefaultHasher>::default().hash_one(key) as usize) % MEMO_SHARDS
+    use std::hash::BuildHasher;
+    ((FnvBuild::default().hash_one(key) >> 40) as usize) % MEMO_SHARDS
 }
 
 /// Whether every dependency of an outcome still has the fingerprint it was recorded with.
@@ -615,6 +688,10 @@ fn flows_print(project: &Project, h: &mut StableHasher, key: &str) {
 pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
     let mut h = StableHasher::new("tx0 project dependency v1");
     h.write(&(dep.kind as u32));
+    if crate::calls::is_call_kind(dep.kind) {
+        crate::calls::print(project, dep, &mut h);
+        return h.finish();
+    }
     let Some(file) = project.file_of(&dep.path) else {
         h.write(&0u8);
         return h.finish();
@@ -703,8 +780,9 @@ pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
         },
         DepKind::Aliased => h.write(&project.possibly_aliased(file)),
         DepKind::Interface => h.write(&summary.interface_print()),
-        DepKind::Flows => {}
         DepKind::Imports => h.write(&summary.imports_print()),
+        // Answered above.
+        _ => {}
     }
     h.finish()
 }

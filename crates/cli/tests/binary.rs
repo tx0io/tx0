@@ -46,7 +46,7 @@ fn exit_codes_tell_clean_from_findings() {
     assert_eq!(clean.code, Some(0), "{clean:?}");
     assert_eq!(
         clean.stdout,
-        "0 findings in 0 files; 1 files checked, 0 from the cache, 0 findings suppressed\n"
+        "0 findings in 0 files; 1 file checked, 0 from the cache, 0 findings suppressed\n"
     );
 
     project.write("main.go", GO_BAD);
@@ -269,7 +269,7 @@ fn suppressions_need_reasons_and_expire() {
     project.write("main.go", with("tx0: ignore[tx0/go:self-assignment] reason=\"demo\" until=2999-12-31"));
     let active = project.tx0(&["check"]);
     assert_eq!(active.code, Some(0), "{active:?}");
-    assert!(active.stdout.ends_with("1 findings suppressed\n"), "{}", active.stdout);
+    assert!(active.stdout.ends_with("1 finding suppressed\n"), "{}", active.stdout);
 
     project.write("main.go", with("tx0: ignore[tx0/go:*] reason=\"demo\""));
     assert_eq!(project.tx0(&["check"]).code, Some(0));
@@ -483,8 +483,8 @@ fn status_tree_and_diff_report_the_index() {
     project.write("src/a.go", "package a\n");
     let first = project.tx0(&["status"]);
     assert_eq!(first.code, Some(0));
-    assert_eq!(first.stdout, "A src/a.go\n1 files, 1 added, 0 modified, 0 removed, 1 read\n");
-    assert_eq!(project.tx0(&["status"]).stdout, "1 files, 0 added, 0 modified, 0 removed, 0 read\n");
+    assert_eq!(first.stdout, "A src/a.go\n1 file, 1 added, 0 modified, 0 removed, 1 read\n");
+    assert_eq!(project.tx0(&["status"]).stdout, "1 file, 0 added, 0 modified, 0 removed, 0 read\n");
     project.write("src/a.go", "package a // changed\n");
     assert!(project.tx0(&["status"]).stdout.starts_with("M src/a.go\n"));
 
@@ -584,11 +584,11 @@ fn a_cache_another_process_writes_is_used() {
     for _ in 0..2 {
         let run = project.tx0(&["check"]);
         assert_eq!(run.code, Some(1), "{run:?}");
-        assert!(run.stdout.contains("1 files checked, 1 from the cache"), "{}", run.stdout);
+        assert!(run.stdout.contains("1 file checked, 1 from the cache"), "{}", run.stdout);
     }
     drop(store);
     let fresh = project.tx0(&["check", "--no-cache"]);
-    assert!(fresh.stdout.contains("1 files checked, 0 from the cache"), "{}", fresh.stdout);
+    assert!(fresh.stdout.contains("1 file checked, 0 from the cache"), "{}", fresh.stdout);
 }
 
 #[cfg(unix)]
@@ -665,7 +665,7 @@ fn watch_shows_changes_as_they_happen() {
     });
     let next = || lines.recv_timeout(Duration::from_secs(10)).expect("a line from watch");
     let first = next();
-    assert_eq!(first, "watching 1 files in 2 directories");
+    assert_eq!(first, "watching 1 file in 2 directories");
     // The watches are in place once the first line is printed.
     project.write("src/b.go", "package a\n");
     let mut seen = Vec::new();

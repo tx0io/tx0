@@ -35,7 +35,7 @@ impl Rule for GraphiqlExplorerOn {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("graphiql")
+        if !cx.text_has("graphiql")
             || !(imports_from(cx, "graphene_django")
                 || imports_from(cx, "strawberry")
                 || imports_from(cx, "graphene"))

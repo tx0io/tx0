@@ -36,7 +36,7 @@ impl Rule for PreprocessResultIgnored {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("preprocess_request") {
+        if !cx.text_has("preprocess_request") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

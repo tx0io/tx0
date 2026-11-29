@@ -38,7 +38,7 @@ impl Rule for BuiltinPrint {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if cx.path().ends_with("_test.go") || !cx.text().contains("print") {
+        if cx.path().ends_with("_test.go") || !cx.text_has("print") {
             return;
         }
         let scopes = Scopes::of(cx);

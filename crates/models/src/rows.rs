@@ -131,6 +131,162 @@ pub enum PostItem {
     Fresh,
 }
 
+/// A protocol: the states of an object of a type and what calls on it do to them, as a
+/// finite automaton (`protocol` rows).
+///
+/// ```text
+/// protocol javax.crypto.Cipher  states: New Init Done  start: New  new: getInstance
+///          New -init*-> Init   Init -update*-> Init   Init -doFinal*-> Done   Done -init*-> Init
+///          error: New -update*|doFinal*->
+/// ```
+///
+/// A method name ending in `*` stands for every overload and every name with that prefix.
+/// A call that no transition lists for the current state leaves the state as it is; an
+/// `error:` transition makes the call a violation. `new:` lists the static methods that
+/// return an object in the start state (constructors always do); `end:` the states an
+/// object may be dropped in, all of them when it is left out.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Protocol {
+    pub owner: String,
+    pub states: Vec<String>,
+    pub start: String,
+    pub ends: Vec<String>,
+    pub creators: Vec<String>,
+    pub transitions: Vec<Transition>,
+}
+
+/// A transition of a [`Protocol`]: from a state, on a call of one of the methods, to a
+/// state, or to an error when `to` is `None`.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Transition {
+    pub from: String,
+    pub methods: Vec<String>,
+    pub to: Option<String>,
+}
+
+impl Protocol {
+    /// The state after calling `method` in state `from`: `Some(Some(to))` for a
+    /// transition, `Some(None)` for an error, `None` when no transition lists the call.
+    #[must_use]
+    pub fn step(&self, from: &str, method: &str) -> Option<Option<&str>> {
+        self.transitions
+            .iter()
+            .find(|t| t.from == from && t.methods.iter().any(|m| method_matches(m, method)))
+            .map(|t| t.to.as_deref())
+    }
+
+    /// Whether a method name appears in some transition.
+    #[must_use]
+    pub fn mentions(&self, method: &str) -> bool {
+        self.transitions.iter().any(|t| t.methods.iter().any(|m| method_matches(m, method)))
+    }
+
+    /// Whether an object may be dropped in `state`.
+    #[must_use]
+    pub fn may_end(&self, state: &str) -> bool {
+        self.ends.is_empty() || self.ends.iter().any(|e| e == state)
+    }
+}
+
+fn method_matches(pattern: &str, method: &str) -> bool {
+    match pattern.strip_suffix('*') {
+        Some(prefix) => method.starts_with(prefix),
+        None => pattern == method,
+    }
+}
+
+fn parse_protocol(text: &str) -> atom::Result<Protocol> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let owner = (*words.get(1).ok_or("a protocol needs a type")?).to_owned();
+    let mut p = Protocol {
+        owner,
+        states: Vec::new(),
+        start: String::new(),
+        ends: Vec::new(),
+        creators: Vec::new(),
+        transitions: Vec::new(),
+    };
+    let arrow = |w: &str| w.starts_with('-') && w.ends_with("->") && w.len() > 3;
+    let methods = |w: &str| -> Vec<String> { w[1..w.len() - 2].split('|').map(str::to_owned).collect() };
+    let mut i = 2;
+    let mut list: Option<&str> = None;
+    while i < words.len() {
+        let w = words[i];
+        match w {
+            "states:" | "end:" | "new:" => list = Some(w),
+            "start:" => {
+                (*words.get(i + 1).ok_or("`start:` needs a state")?).clone_into(&mut p.start);
+                list = None;
+                i += 1;
+            }
+            "error:" => {
+                let (Some(from), Some(on)) = (words.get(i + 1), words.get(i + 2)) else {
+                    return Err("`error:` needs a state and `-method->`".into());
+                };
+                if !arrow(on) {
+                    return Err("`error:` needs a state and `-method->`".into());
+                }
+                p.transitions.push(Transition { from: (*from).to_owned(), methods: methods(on), to: None });
+                list = None;
+                i += 2;
+            }
+            _ if words.get(i + 1).is_some_and(|n| arrow(n)) => {
+                let to = words.get(i + 2).ok_or("a transition needs a target state")?;
+                p.transitions.push(Transition {
+                    from: w.to_owned(),
+                    methods: methods(words[i + 1]),
+                    to: Some((*to).to_owned()),
+                });
+                list = None;
+                i += 2;
+            }
+            _ => match list {
+                Some("states:") => p.states.push(w.to_owned()),
+                Some("end:") => p.ends.push(w.to_owned()),
+                Some(_) => p.creators.extend(w.split(',').filter(|c| !c.is_empty()).map(str::to_owned)),
+                None => return Err(format!("`{w}` is not part of a protocol")),
+            },
+        }
+        i += 1;
+    }
+    let known = |s: &str| p.states.iter().any(|x| x == s);
+    if p.states.is_empty() || !known(&p.start) {
+        return Err("a protocol needs `states:` and a `start:` among them".into());
+    }
+    if p.transitions.is_empty() {
+        return Err("a protocol needs transitions".into());
+    }
+    for t in &p.transitions {
+        if !known(&t.from) || t.to.as_deref().is_some_and(|to| !known(to)) {
+            return Err(format!("a transition from `{}` names a state the protocol does not list", t.from));
+        }
+        if t.methods.iter().any(String::is_empty) {
+            return Err("a transition names an empty method".into());
+        }
+    }
+    if let Some(e) = p.ends.iter().find(|e| !known(e)) {
+        return Err(format!("`end:` names `{e}`, which the protocol does not list"));
+    }
+    Ok(p)
+}
+
+fn protocol_text(p: &Protocol, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+    write!(f, "protocol {} states: {} start: {}", p.owner, p.states.join(" "), p.start)?;
+    if !p.ends.is_empty() {
+        write!(f, " end: {}", p.ends.join(" "))?;
+    }
+    if !p.creators.is_empty() {
+        write!(f, " new: {}", p.creators.join(","))?;
+    }
+    for t in &p.transitions {
+        match &t.to {
+            Some(to) => write!(f, " {} -{}-> {to}", t.from, t.methods.join("|"))?,
+            None => write!(f, " error: {} -{}->", t.from, t.methods.join("|"))?,
+        }
+    }
+    Ok(())
+}
+
 /// One row of behaviour or taint.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub enum Rule {
@@ -151,6 +307,11 @@ pub enum Rule {
     Spec { sel: Selector, pre: Vec<Atom>, post: Vec<PostItem>, latent: Option<(IssueKind, Vec<Vec<Atom>>)> },
     /// A row of [`crate::taint`], unchanged.
     Taint(taint::Line),
+    /// `protocol TYPE states: ... start: S ...`, see [`Protocol`].
+    Protocol(Protocol),
+    /// One transition of a protocol on one method, as [`expand_protocols`] writes it for
+    /// compiling: in state `from`, a call moves the receiver to `to`, or is a violation.
+    Transition { sel: Selector, protocol: String, from: String, to: Option<String> },
 }
 
 impl Rule {
@@ -164,14 +325,15 @@ impl Rule {
             | Self::Range { sel, .. }
             | Self::Pure { sel, .. }
             | Self::Lock { sel, .. }
-            | Self::Spec { sel, .. } => Some(sel.clone()),
+            | Self::Spec { sel, .. }
+            | Self::Transition { sel, .. } => Some(sel.clone()),
             Self::Taint(taint::Line::Row(r)) => Some(Selector {
                 owner: r.owner.clone(),
                 method: r.method.clone(),
                 prefix: r.prefix,
                 arity: r.arity,
             }),
-            Self::Taint(_) => None,
+            Self::Taint(_) | Self::Protocol(_) => None,
         }
     }
 
@@ -187,6 +349,7 @@ impl Rule {
             Self::Lock { .. } => 4,
             Self::Spec { .. } => 5,
             Self::Taint(_) => 6,
+            Self::Protocol(_) | Self::Transition { .. } => 7,
         }
     }
 }
@@ -357,6 +520,9 @@ fn parse_rule(text: &str) -> atom::Result<Rule> {
     if kind == "spec" {
         return parse_spec(text);
     }
+    if kind == "protocol" {
+        return parse_protocol(text).map(Rule::Protocol);
+    }
     let (head, opts) = options(text);
     let sel_text = head.get(1).ok_or("a row needs a selector")?;
     let sel = Selector::parse(sel_text).ok_or("a selector is `owner.method`")?;
@@ -449,7 +615,7 @@ fn parse_rule(text: &str) -> atom::Result<Rule> {
             };
             Ok(Rule::Lock { sel, pos: atom::parse_path(pos)?, acquire })
         }
-        "protocol" => Err("`protocol` rows are not compiled yet".into()),
+        "protocol" => unreachable!("read before"),
         _ => Err("unknown row".into()),
     }
 }
@@ -569,8 +735,40 @@ impl fmt::Display for Rule {
                 Ok(())
             }
             Self::Taint(line) => line.fmt(f),
+            Self::Protocol(p) => protocol_text(p, f),
+            Self::Transition { sel, protocol, from, to } => {
+                write!(f, "# {protocol}: {from} -{sel}-> {}", to.as_deref().unwrap_or("error"))
+            }
         }
     }
+}
+
+/// The transitions of the protocols among `rows`, one row per method name and state, for
+/// compiling into summaries of the methods. Constructors and `new:` methods are not listed:
+/// they create objects rather than move them.
+#[must_use]
+pub fn expand_protocols(rows: &[Row]) -> Vec<Row> {
+    let mut out = Vec::new();
+    for row in rows {
+        let Rule::Protocol(p) = &row.rule else { continue };
+        for t in &p.transitions {
+            for m in &t.methods {
+                let (method, prefix) = m.strip_suffix('*').map_or((m.as_str(), false), |x| (x, true));
+                let sel = Selector { owner: p.owner.clone(), method: method.to_owned(), prefix, arity: None };
+                out.push(Row {
+                    rule: Rule::Transition {
+                        sel,
+                        protocol: p.owner.clone(),
+                        from: t.from.clone(),
+                        to: t.to.clone(),
+                    },
+                    provenance: row.provenance,
+                    line: row.line,
+                });
+            }
+        }
+    }
+    out
 }
 
 /// Reads a model file: the header, then rows. A line that starts with white space
@@ -710,6 +908,7 @@ input-type net/http.Request
             ("spec a.b when: arg0 == null", 1),
             ("  latent=Leak when: arg0 == null", 1),
             ("protocol javax.crypto.Cipher states: New", 1),
+            ("protocol javax.crypto.Cipher states: New start: New New -init-> Gone", 1),
             ("frobnicate a.b", 1),
             ("provenance maybe", 1),
             ("sink a.b arg0 nothing", 1),

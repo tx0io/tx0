@@ -32,7 +32,7 @@ impl Rule for CatchOnlyRethrows {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("catch") {
+        if !cx.text_has("catch") {
             return;
         }
         for statement in cx.nodes_of(TRY_STMT) {

@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("in_array") {
+    if !cx.text_has("in_array") {
         return;
     }
     let mut found = Vec::new();

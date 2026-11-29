@@ -41,7 +41,7 @@ impl Rule for UnboundedRequestBody {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"net/http") || !cx.text().contains("ReadAll(") {
+        if !scope::imports(cx.tree(), b"net/http") || !cx.text_has("ReadAll(") {
             return;
         }
         let scopes = Scopes::of(cx);

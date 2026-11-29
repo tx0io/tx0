@@ -294,6 +294,7 @@ mod lock_held_on_return;
 mod lock_on_get_class;
 mod lock_on_lock_object;
 mod lock_on_value;
+mod lock_order_inversion;
 mod log_and_rethrow;
 mod logger_declaration;
 mod logger_of_other_class;
@@ -425,6 +426,7 @@ mod private_read_resolve;
 mod process_exit;
 mod prompt_then_readln;
 mod protected_in_final_class;
+mod protocol_violation;
 mod public_abstract_constructor;
 mod public_finalize;
 mod public_instance_field;
@@ -461,6 +463,7 @@ mod reference_comparison;
 mod reflective_class_load;
 mod regex;
 mod regex_anchor_binds_one_alternative;
+mod regex_backtracking;
 mod regex_char_alternation;
 mod regex_compiled_in_loop;
 mod regex_contradictory_lookahead;
@@ -989,6 +992,8 @@ fn local_bugs() -> Vec<Box<dyn Rule>> {
         Box::new(dereference_of_null::DereferenceOfNull::new()),
         Box::new(invisible_annotation_lookup::InvisibleAnnotationLookup::new()),
         Box::new(reassigned_lock_field::ReassignedLockField::new()),
+        Box::new(protocol_violation::ProtocolViolation::new()),
+        Box::new(lock_order_inversion::LockOrderInversion::new()),
     ]
 }
 
@@ -1003,6 +1008,9 @@ fn regular_expressions() -> Vec<Box<dyn Rule>> {
         Box::new(regex_possessive_starves::RegexPossessiveStarves::new()),
         Box::new(regex_contradictory_lookahead::RegexContradictoryLookahead::new()),
         Box::new(regex_nested_quantifier::RegexNestedQuantifier::new()),
+        Box::new(regex_backtracking::RegexExponentialBacktracking::new()),
+        Box::new(regex_backtracking::RegexPolynomialBacktracking::new()),
+        Box::new(regex_backtracking::RegexBacktrackingOnInput::new()),
         Box::new(regex_empty_repeat::RegexEmptyRepeat::new()),
         Box::new(regex_duplicate_class_member::RegexDuplicateClassMember::new()),
         Box::new(regex_single_member_class::RegexSingleMemberClass::new()),

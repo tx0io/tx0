@@ -1,0 +1,88 @@
+# Taint models of ASP.NET Core, Entity Framework Core and Dapper.
+
+# The request. A controller or page reads it as `Request` and `HttpContext`.
+input-global Request
+input-global HttpContext
+input-type   HttpRequest
+input-type   HttpContext
+input-type   IFormCollection
+input-type   IQueryCollection
+input-type   IFormFile
+input-type   IFormFileCollection
+clean        HttpContext.User
+clean        HttpContext.Session
+clean        HttpContext.Items
+clean        HttpContext.Response
+clean        HttpContext.RequestServices
+clean        HttpContext.Connection
+clean        HttpContext.Features
+clean        HttpContext.TraceIdentifier
+clean        HttpContext.RequestAborted
+clean        HttpContext.WebSockets
+clean        HttpRequest.Method
+clean        HttpRequest.Scheme
+clean        HttpRequest.IsHttps
+clean        HttpRequest.ContentLength
+clean        HttpRequest.HttpContext
+clean        HttpRequest.HasFormContentType
+clean        HttpRequest.PathBase
+clean        IFormFile.Length
+clean        *.IsAuthenticated
+returns      HttpContext.Request               HttpRequest
+returns      HttpContext.Response              HttpResponse
+clean        *.GetRequiredService
+clean        *.GetService
+
+# Redirects. `LocalRedirect` and a check with `Url.IsLocalUrl` keep them on the site.
+sink         Controller.Redirect               arg0 redirect
+sink         Controller.RedirectPermanent      arg0 redirect
+sink         Controller.RedirectPreserveMethod arg0 redirect
+sink         Controller.RedirectPermanentPreserveMethod arg0 redirect
+sink         HttpResponse.Redirect             arg0 redirect
+sink         RedirectResult.<init>             arg0 redirect
+sink         *.Redirect                        arg0 redirect  if:arg0=String
+
+# HTML written without encoding.
+sink         HtmlString.<init>                 arg0 html
+sink         MarkupString.<init>               arg0 html
+sink         *.Raw                             arg0 html
+sink         HttpResponse.WriteAsync           arg0 html
+sink         *.WriteAsync                      arg0 html  if:arg0=String
+sink         Controller.Content                arg0 html  if:arg1:const=text/html
+sink         ContentResult.set_Content         arg0 html
+
+# Files sent from a path.
+sink         Controller.PhysicalFile           arg0 path
+sink         PhysicalFileResult.<init>         arg0 path
+
+# Response headers.
+sink         IHeaderDictionary.Append          arg1 header
+sink         IHeaderDictionary.Add             arg1 header
+sink         HttpResponse.AppendHeader         arg1 header
+sink         HttpResponse.AddHeader            arg1 header
+
+# Entity Framework Core: raw SQL. `FromSqlInterpolated` and `FromSql` with an
+# interpolated string send its holes as parameters.
+sink         *.FromSqlRaw                      arg0 sql
+sink         *.ExecuteSqlRaw                   arg0 sql
+sink         *.ExecuteSqlRawAsync              arg0 sql
+sink         *.SqlQueryRaw                     arg0 sql
+sink         *.ExecuteSqlCommand               arg0 sql
+sink         *.ExecuteSqlCommandAsync          arg0 sql
+sink         *.FromSql                         arg0 sql  if:arg0:sql
+
+# Dapper: the text of a query.
+sink         *.Query                           arg0 sql  if:arg0:sql
+sink         *.QueryAsync                      arg0 sql  if:arg0:sql
+sink         *.QueryFirst                      arg0 sql  if:arg0:sql
+sink         *.QueryFirstAsync                 arg0 sql  if:arg0:sql
+sink         *.QueryFirstOrDefault             arg0 sql  if:arg0:sql
+sink         *.QueryFirstOrDefaultAsync        arg0 sql  if:arg0:sql
+sink         *.QuerySingle                     arg0 sql  if:arg0:sql
+sink         *.QuerySingleOrDefault            arg0 sql  if:arg0:sql
+sink         *.QueryMultiple                   arg0 sql  if:arg0:sql
+sink         *.Execute                         arg0 sql  if:arg0:sql
+sink         *.ExecuteAsync                    arg0 sql  if:arg0:sql
+sink         *.ExecuteScalar                   arg0 sql  if:arg0:sql
+sink         *.ExecuteScalarAsync              arg0 sql  if:arg0:sql
+sink         *.ExecuteReader                   arg0 sql  if:arg0:sql

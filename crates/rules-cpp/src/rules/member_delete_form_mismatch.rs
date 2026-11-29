@@ -42,7 +42,7 @@ impl Rule for MemberDeleteFormMismatch {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("delete") || !cx.text().contains("new") {
+        if !cx.text_has("delete") || !cx.text_has("new") {
             return;
         }
         for class in cx.nodes_of(CLASS_SPEC) {

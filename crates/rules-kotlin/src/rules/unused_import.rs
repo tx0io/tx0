@@ -1,4 +1,4 @@
-use std::collections::BTreeSet;
+use std::collections::HashSet;
 
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
@@ -42,7 +42,27 @@ impl Rule for UnusedImport {
 
     fn check(&self, cx: &mut Context<'_>) {
         let tree = cx.tree();
-        let mut used: BTreeSet<String> = BTreeSet::new();
+        // The names the imports bring in; only these are looked for among the tokens.
+        let imports: Vec<(SyntaxNode<'_>, SyntaxNode<'_>, String)> = cx
+            .nodes_of(IMPORT_DIRECTIVE)
+            .filter(|import| import.child_token(STAR).is_none())
+            .filter_map(|import| {
+                let qualified = import.child(QUALIFIED_NAME)?;
+                let name = match import.child(IMPORT_ALIAS).and_then(|a| a.child(NAME)) {
+                    Some(alias) => text(alias).trim_matches('`').to_owned(),
+                    None => qualified
+                        .last_token()
+                        .map(|t| token_text(t).trim_matches('`').to_owned())
+                        .unwrap_or_default(),
+                };
+                Some((import, qualified, name))
+            })
+            .collect();
+        if imports.is_empty() {
+            return;
+        }
+        let wanted: HashSet<&str> = imports.iter().map(|(_, _, name)| name.as_str()).collect();
+        let mut used: HashSet<&str> = HashSet::new();
         let mut documented = String::new();
         // The package header and the imports are children of the file, so their ranges are
         // enough to leave out their names without looking up the ancestors of each token.
@@ -58,30 +78,25 @@ impl Rule for UnusedImport {
                     documented.push_str(std::str::from_utf8(piece.text()).unwrap_or(""));
                 }
             }
-            let at = token.text_range().start;
-            if headers.iter().any(|r| r.start <= at && at < r.end) {
+            if !NAME_TOKENS.contains(token.kind()) {
                 continue;
             }
-            if NAME_TOKENS.contains(token.kind()) {
-                used.insert(token_text(token).trim_matches('`').to_owned());
+            // The headers are children of the file in text order, so they are sorted.
+            let at = token.text_range().start;
+            let header = headers.partition_point(|r| r.end <= at);
+            if headers.get(header).is_some_and(|r| r.start <= at && at < r.end) {
+                continue;
+            }
+            if let Some(name) = wanted.get(token_text(token).trim_matches('`')) {
+                used.insert(name);
             }
         }
-        for import in cx.nodes_of(IMPORT_DIRECTIVE) {
-            if import.child_token(STAR).is_some() {
-                continue;
-            }
-            let Some(qualified) = import.child(QUALIFIED_NAME) else { continue };
-            let name = match import.child(IMPORT_ALIAS).and_then(|a| a.child(NAME)) {
-                Some(alias) => text(alias).trim_matches('`').to_owned(),
-                None => qualified
-                    .last_token()
-                    .map(|t| token_text(t).trim_matches('`').to_owned())
-                    .unwrap_or_default(),
-            };
-            if used.contains(&name)
+        for (import, qualified, name) in &imports {
+            let (import, qualified) = (*import, *qualified);
+            if used.contains(name.as_str())
                 || CONVENTIONS.contains(&name.as_str())
                 || name.starts_with("component")
-                || mentioned_in(&documented, &name)
+                || mentioned_in(&documented, name)
             {
                 continue;
             }

@@ -18,7 +18,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("self::") && !cx.text().contains("static::") {
+    if !cx.text_has("self::") && !cx.text_has("static::") {
         return;
     }
     let classes = classes(cx);

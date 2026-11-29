@@ -36,7 +36,7 @@ impl Rule for ExitReraisesException {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("__exit__") {
+        if !cx.text_has("__exit__") {
             return;
         }
         for def in cx.nodes_of(FUNCTION_DEF) {

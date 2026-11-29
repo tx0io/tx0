@@ -35,7 +35,7 @@ impl Rule for UnseededRandomness {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("default_rng") && !cx.text().contains("train_test_split") {
+        if !cx.text_has("default_rng") && !cx.text_has("train_test_split") {
             return;
         }
         let mut scopes = None;

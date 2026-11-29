@@ -38,7 +38,7 @@ impl Rule for SessionBeforeStatic {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("session") || !cx.text().contains("static") {
+        if !cx.text_has("session") || !cx.text_has("static") {
             return;
         }
         let mut sessions: Vec<tx0_syntax::SyntaxNode<'_>> = Vec::new();
