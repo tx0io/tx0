@@ -11,8 +11,8 @@ package work
 
 func leaks(batch []int) {
 	jobs := make(chan int)
-	go func() { // want "this goroutine ranges over `jobs`, which is never closed"
-		for j := range jobs {
+	go func() {
+		for j := range jobs { // want "a goroutine ranges over `jobs` here, which is never closed"
 			_ = j
 		}
 	}()

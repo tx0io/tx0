@@ -88,7 +88,7 @@ impl Rule for GoroutineRangeNeverClosed {
                 .filter(|n| n.kind() == NAME && *n != name && scopes.resolve(*n) == target)
             {
                 match classify(use_, function) {
-                    Some(Use::GoroutineRange(go)) => ranges.push(go),
+                    Some(Use::GoroutineRange(at)) => ranges.push(at),
                     Some(Use::Send) => sends += 1,
                     None => other = true,
                 }
@@ -96,11 +96,11 @@ impl Rule for GoroutineRangeNeverClosed {
             if other || sends == 0 {
                 continue;
             }
-            let [go] = ranges.as_slice() else { continue };
+            let [at] = ranges.as_slice() else { continue };
             let channel = String::from_utf8_lossy(name.text()).into_owned();
             cx.report(
-                *go,
-                format!("this goroutine ranges over `{channel}`, which is never closed, so it waits forever after the last send"),
+                *at,
+                format!("a goroutine ranges over `{channel}` here, which is never closed, so it waits forever after the last send"),
             )
             .label(decl, "made here")
             .note(format!("close `{channel}` after the last send, as with `defer close({channel})` in the sender"))
@@ -111,8 +111,7 @@ impl Rule for GoroutineRangeNeverClosed {
 
 /// A use of the channel.
 enum Use<'a> {
-    /// The value of a `range` in a function literal that the function starts with `go`:
-    /// the `go` statement.
+    /// The value of a `range` in a function literal that the function starts with `go`.
     GoroutineRange(SyntaxNode<'a>),
     /// A send on the channel that may be the last one.
     Send,
@@ -132,7 +131,7 @@ fn classify<'a>(name: SyntaxNode<'a>, function: SyntaxNode<'a>) -> Option<Use<'a
         let literal = enclosing_function(parent).filter(|f| f.kind() == FUNC_LIT)?;
         let go = literal.parent().filter(|c| c.kind() == CALL_EXPR).and_then(SyntaxNode::parent)?;
         return (go.kind() == GO_STMT && enclosing_function(literal) == Some(function))
-            .then_some(Use::GoroutineRange(go));
+            .then_some(Use::GoroutineRange(name));
     }
     None
 }

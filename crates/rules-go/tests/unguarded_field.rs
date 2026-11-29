@@ -44,7 +44,7 @@ func (c *Cache) Name() string {
 	return c.name
 }
 
-func (c *Cache) Reset() {
+func (c *Cache) Clear() {
 	c.hits = 0 // want "`hits` is written here without the mutex"
 }
 
