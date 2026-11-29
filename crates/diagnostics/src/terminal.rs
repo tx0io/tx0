@@ -204,7 +204,7 @@ fn write_finding(
     let lines = || {
         std::iter::once((finding.span, "")).chain(finding.labels.iter().map(|l| (l.span, l.message.as_str())))
     };
-    let shown: Vec<(u32, &str, usize, usize, &str)> = located
+    let shown: Vec<(u32, std::borrow::Cow<'_, str>, usize, usize, &str)> = located
         .map(|l| {
             lines()
                 .filter_map(|(span, message)| {

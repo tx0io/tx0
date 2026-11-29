@@ -226,23 +226,51 @@ fn repeat(out: &mut dyn fmt::Write, c: char, n: usize) -> fmt::Result {
     Ok(())
 }
 
+/// Lines longer than this many bytes are shown as a window of about this size on each side
+/// of the span, so that a finding on a minified or generated line of megabytes costs as
+/// much to show as one on an ordinary line.
+pub(crate) const EXCERPT_BYTES: usize = 4096;
+
+/// The byte range of `line` to show around the byte `from`: all of it when it is at most
+/// twice `keep` bytes long, and else `keep` bytes on each side, on character boundaries.
+#[must_use]
+pub(crate) fn clip(line: &str, from: usize, keep: usize) -> (usize, usize) {
+    if line.len() <= 2 * keep {
+        return (0, line.len());
+    }
+    let from = from.min(line.len());
+    let lo = line.floor_char_boundary(from.saturating_sub(keep));
+    let hi = line.ceil_char_boundary(from.saturating_add(keep).min(line.len()));
+    (lo, hi)
+}
+
 /// What an excerpt of a span shows: the zero-based line number, the line, the width of
 /// the text before the span and the width of the span on its first line, tabs counted as
-/// [`TAB_WIDTH`]. `None` when the span cannot be shown.
+/// [`TAB_WIDTH`]. `None` when the span cannot be shown. A line longer than twice
+/// [`EXCERPT_BYTES`] is cut to a window around the span, marked with `...` where cut.
 pub(crate) fn excerpt_parts<'l>(
     located: &'l Located<'_>,
     span: Span,
-) -> Option<(u32, &'l str, usize, usize)> {
-    let start = located.index.position(&located.text, span.start);
-    let (line_start, line_end) = located.index.line_range(start.line)?;
+) -> Option<(u32, Cow<'l, str>, usize, usize)> {
+    let (line_number, _) = located.index.line_column(span.start);
+    let (line_start, line_end) = located.index.line_range(line_number)?;
     let line = located.text.get(line_start as usize..line_end as usize)?;
     let line = line.strip_suffix('\r').unwrap_or(line);
-    let from = (span.start - line_start) as usize;
-    let to = (span.end.min(line_start + u32::try_from(line.len()).ok()?) - line_start) as usize;
+    let from = (span.start.max(line_start) - line_start) as usize;
+    let to =
+        (span.end.min(line_start + u32::try_from(line.len()).ok()?).max(line_start) - line_start) as usize;
+    let (lo, hi) = clip(line, from, EXCERPT_BYTES);
     let width = |s: &str| s.chars().map(|c| if c == '\t' { TAB_WIDTH } else { 1 }).sum::<usize>();
-    let indent = width(line.get(..from)?);
-    let carets = width(line.get(from..to.max(from))?).max(1);
-    Some((start.line, line, indent, carets))
+    let (from, to) = (from - lo, to.min(hi).max(lo) - lo);
+    let piece = line.get(lo..hi)?;
+    let indent = width(piece.get(..from)?);
+    let carets = width(piece.get(from..to.max(from))?).max(1);
+    if lo == 0 && hi == line.len() {
+        return Some((line_number, Cow::Borrowed(piece), indent, carets));
+    }
+    let before = if lo > 0 { "..." } else { "" };
+    let after = if hi < line.len() { "..." } else { "" };
+    Some((line_number, Cow::Owned(format!("{before}{piece}{after}")), indent + before.len(), carets))
 }
 
 fn excerpt_line(located: &Located<'_>, span: Span) -> Option<u32> {
@@ -259,6 +287,7 @@ fn excerpt(
     gutter: usize,
 ) -> fmt::Result {
     let Some((number, line, indent, carets)) = excerpt_parts(located, span) else { return Ok(()) };
+    let line = &*line;
     write!(out, "{:>gutter$} | ", number + 1)?;
     for part in line.split_inclusive('\t') {
         match part.strip_suffix('\t') {

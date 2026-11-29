@@ -318,12 +318,18 @@ fn one_line(text: &str) -> std::borrow::Cow<'_, str> {
 /// The one-based line number, the line as it is (or a window of it), and a marker line
 /// whose whitespace before the caret repeats the line's own tabs and spaces.
 fn excerpt(located: &Located<'_>, span: Span) -> Option<(u32, String, String)> {
-    let start = located.index.position(&located.text, span.start);
-    let (line_start, line_end) = located.index.line_range(start.line)?;
-    let line = located.text.get(line_start as usize..line_end as usize)?;
-    let line = line.strip_suffix('\r').unwrap_or(line);
-    let from = (span.start - line_start) as usize;
-    let to = (span.end.min(line_start + u32::try_from(line.len()).ok()?) - line_start) as usize;
+    let (line_number, _) = located.index.line_column(span.start);
+    let (line_start, line_end) = located.index.line_range(line_number)?;
+    let whole = located.text.get(line_start as usize..line_end as usize)?;
+    let whole = whole.strip_suffix('\r').unwrap_or(whole);
+    let from = (span.start.max(line_start) - line_start) as usize;
+    let to =
+        (span.end.min(line_start + u32::try_from(whole.len()).ok()?).max(line_start) - line_start) as usize;
+    // Only the bytes around the finding are looked at, so that a line of megabytes costs no
+    // more than a short one; a window of characters always fits in them.
+    let (lo, hi) = crate::render::clip(whole, from, 4 * 4 * LINE_WINDOW);
+    let line = whole.get(lo..hi)?;
+    let (from, to) = (from - lo, to.min(hi).max(lo) - lo);
     let chars: Vec<(usize, char)> = line.char_indices().collect();
     let char_at = |byte: usize| chars.partition_point(|(i, _)| *i < byte);
     let (first, last) = (char_at(from), char_at(to.max(from)));
@@ -337,12 +343,12 @@ fn excerpt(located: &Located<'_>, span: Span) -> Option<(u32, String, String)> {
     let byte = |c: usize| chars.get(c).map_or(line.len(), |(i, _)| *i);
     let mut shown = String::new();
     let mut marker = String::new();
-    if window_start > 0 {
+    if window_start > 0 || lo > 0 {
         shown.push_str("...");
         marker.push_str("   ");
     }
     shown.push_str(&line[byte(window_start)..byte(window_end)]);
-    if window_end < chars.len() {
+    if window_end < chars.len() || hi < whole.len() {
         shown.push_str("...");
     }
     for &(_, c) in &chars[window_start..first.max(window_start)] {
@@ -350,7 +356,7 @@ fn excerpt(located: &Located<'_>, span: Span) -> Option<(u32, String, String)> {
     }
     let carets = last.min(window_end).saturating_sub(first.max(window_start)).max(1);
     marker.push_str(&"^".repeat(carets));
-    Some((start.line + 1, shown, marker))
+    Some((line_number + 1, shown, marker))
 }
 
 /// One finding in the agent format, without the summary and the path line.
