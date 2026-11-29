@@ -201,6 +201,25 @@ int newer();
     );
 }
 
+/// Each macro is looked for in the lines of `#if` and `#elif`, which are collected once:
+/// searching the whole file for each one took minutes on generated files of half a million
+/// lines.
+#[test]
+fn macro_for_constant_in_a_long_file() {
+    use std::fmt::Write as _;
+    use std::time::{Duration, Instant};
+    let mut text = String::from("#if LIMIT_7 > 0\nint seven();\n#endif\n");
+    for i in 0..100_000 {
+        let _ = writeln!(text, "#define LIMIT_{i} {i}");
+    }
+    let started = Instant::now();
+    let found = common::findings_at("macro-for-constant", "a.cpp", &text);
+    assert!(started.elapsed() < Duration::from_secs(20), "took {:?}", started.elapsed());
+    // Ten thousand per rule and file, and one that counts the rest.
+    assert_eq!(found.len(), 10_001);
+    assert!(found.iter().all(|(_, m)| !m.contains("`LIMIT_7`")));
+}
+
 #[test]
 fn function_like_macro() {
     example(

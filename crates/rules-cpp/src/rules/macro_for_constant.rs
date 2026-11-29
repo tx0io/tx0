@@ -38,6 +38,9 @@ impl Rule for MacroForConstant {
         if !cx.text_has("#define") && !cx.text_has("# define") {
             return;
         }
+        // The lines of `#if` and `#elif`, collected once: searching the whole text for each
+        // macro took time quadratic in the length of the file.
+        let mut conditions: Option<String> = None;
         for directive in cx.nodes_of(DEFINE_DIRECTIVE) {
             if directive.child(MACRO_PARAMS).is_some() {
                 continue;
@@ -54,10 +57,20 @@ impl Rule for MacroForConstant {
                 continue;
             }
             let written = String::from_utf8_lossy(name.text());
-            let referenced_by_preprocessor = cx.text().lines().any(|l| {
-                let l = l.trim_start();
-                (l.starts_with("#if") || l.starts_with("#elif")) && l.contains(&*written)
+            let conditions = conditions.get_or_insert_with(|| {
+                let mut lines = String::new();
+                for l in cx.text().lines().map(str::trim_start) {
+                    if l.starts_with("#if") || l.starts_with("#elif") {
+                        lines.push_str(l);
+                        lines.push('\n');
+                    }
+                }
+                lines
             });
+            tx0_budget::step(u32::try_from(conditions.len() / 64).unwrap_or(u32::MAX));
+            // A name has no line break, so it is in one of the lines exactly when it is in
+            // their concatenation.
+            let referenced_by_preprocessor = conditions.contains(&*written);
             if referenced_by_preprocessor {
                 continue;
             }
