@@ -609,7 +609,7 @@ pub fn analyze_planned(
         return Analysis::default();
     }
     let tree = (pack.parse)(text.as_bytes());
-    analyze_tree(pack, rules, plan, path, text, &tree, projects, view, false).0
+    analyze_tree(pack, rules, plan, path, text, &tree, projects, view, None).0
 }
 
 /// What [`analyze_measured`] gives for a file.
