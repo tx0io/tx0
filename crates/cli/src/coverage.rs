@@ -2,7 +2,6 @@
 //! overall and on new code.
 
 use std::io::Write;
-use std::path::PathBuf;
 
 use tx0_json::Value;
 use tx0_quality::coverage::{self, Loaded};
@@ -58,7 +57,7 @@ pub(crate) fn run(args: &[&str], context: &Context, out: &mut dyn Write) -> Resu
     let rules = checker();
     let tree = Tree::open(&target.root, &rules, context, None)?;
     let text = report(&tree, &given, since.as_ref(), top, json).map_err(Error::Invalid)?;
-    out.write_all(text.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+    out.write_all(text.as_bytes()).map_err(Error::output)
 }
 
 fn report(

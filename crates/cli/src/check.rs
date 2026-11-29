@@ -153,7 +153,7 @@ pub(crate) fn cache_prune(context: &Context, budget: Option<u64>, out: &mut dyn 
         collected.dropped,
         collected.kept
     )
-    .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+    .map_err(Error::output)
 }
 
 /// What archives of the cache are labelled with: analyses are keyed by the version of tx0,
@@ -177,13 +177,13 @@ pub(crate) fn cache_export(context: &Context, file: &str, out: &mut dyn Write) -
         archive.finish().map(|(_, summary)| summary)
     };
     if file == "-" {
-        return write(out).map(drop).map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+        return write(out).map(drop).map_err(Error::output);
     }
     let path = PathBuf::from(file);
     let summary =
         crate::atomic::replace_with(&path, false, |f| write(f)).map_err(|e| Error::Io(path.clone(), e))?;
     writeln!(out, "exported {} objects, {}, to {file}", summary.objects, human_size(summary.bytes))
-        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+        .map_err(Error::output)
 }
 
 /// `tx0 cache import FILE`: adds the objects of an archive to the store. The archive is
@@ -229,7 +229,7 @@ pub(crate) fn cache_import(context: &Context, file: &str, out: &mut dyn Write) -
         human_size(read.bytes),
         read.objects - added
     )
-    .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+    .map_err(Error::output)
 }
 
 fn human_size(bytes: u64) -> String {
@@ -850,7 +850,7 @@ pub(crate) fn run(
         timed(context, "report key", || reuse::key(&tree, keyed, &target.scope, options))
     });
     if let Some(stored) = key.and_then(|key| timed(context, "load report", || reuse::load(&state, key))) {
-        out.write_all(&stored.output).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+        out.write_all(&stored.output).map_err(Error::output)?;
         return stored.failed.map_or(Ok(()), |failed| Err(Error::Gate(failed)));
     }
     let spinner = (human && console.progress()).then(|| Spinner::start(console, "checking"));
@@ -886,7 +886,7 @@ pub(crate) fn run(
         let kept = keeping.kept;
         if written.is_err() {
             let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
-            return Err(Error::Io(PathBuf::from("<output>"), error));
+            return Err(Error::output(error));
         }
         // The human format says how many files came from the cache; a report that says fewer
         // than all would not be what the next run says.
@@ -911,13 +911,13 @@ pub(crate) fn run(
         });
         if written.is_err() {
             let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
-            return Err(Error::Io(PathBuf::from("<output>"), error));
+            return Err(Error::output(error));
         }
     }
     if let Some(push) = push {
         // What the push says goes to standard error, so the report stays parseable. The rule
         // tier of --tier is the check's; the push sends the findings of the configured tier.
-        out.flush().map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+        out.flush().map_err(Error::output)?;
         let mut log = std::io::stderr().lock();
         if options.tier.is_some() || !target.scope.is_empty() {
             // The cache is held by one tree at a time.
@@ -953,7 +953,7 @@ pub(crate) fn baseline(
     fs::write(&file, baseline.encode()).map_err(|e| Error::Io(file.clone(), e))?;
     if !console.rich() {
         return writeln!(out, "wrote {} findings to {}", baseline.len(), file.display())
-            .map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+            .map_err(Error::output);
     }
     let look = console.look(None);
     let mut text = String::new();
@@ -962,7 +962,7 @@ pub(crate) fn baseline(
     let _ =
         writeln!(text, " wrote {} to {shown}", crate::console::plural(baseline.len(), "finding", "findings"));
     let _ = report::hint(&mut text, &look, "`tx0 check --new` reports only the findings that are not in it");
-    out.write_all(text.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+    out.write_all(text.as_bytes()).map_err(Error::output)
 }
 
 pub(crate) fn load_config(root: &Path, checker: &Checker) -> Result<Config, Error> {

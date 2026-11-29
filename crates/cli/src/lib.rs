@@ -196,6 +196,14 @@ pub enum Error {
     Hook(Box<Error>),
 }
 
+impl Error {
+    /// A failure to write the output of a command.
+    #[must_use]
+    pub fn output(error: io::Error) -> Self {
+        Self::Io(PathBuf::from("<output>"), error)
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -304,7 +312,7 @@ fn usage() -> Option<String> {
 
 fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
     let context = context.clone();
-    let write = |r: io::Result<()>| r.map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+    let write = |r: io::Result<()>| r.map_err(Error::output);
     match args {
         [] if setup::offer(out)? => Ok(()),
         [] | ["help" | "--help" | "-h"] => write(out.write_all(USAGE.as_bytes())),
@@ -489,9 +497,9 @@ fn cache(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Er
         .map(|text| parse_size(text).ok_or_else(|| Error::Usage(format!("not a size: {text}"))))
         .transpose()?;
     match rest.as_slice() {
-        [] | ["stats"] if budget.is_none() => out
-            .write_all(check::cache_stats(context).as_bytes())
-            .map_err(|e| Error::Io(PathBuf::from("<output>"), e)),
+        [] | ["stats"] if budget.is_none() => {
+            out.write_all(check::cache_stats(context).as_bytes()).map_err(Error::output)
+        }
         ["prune"] => check::cache_prune(context, budget, out),
         ["export", file] if budget.is_none() => check::cache_export(context, file, out),
         ["import", file] if budget.is_none() => check::cache_import(context, file, out),
@@ -826,7 +834,7 @@ pub(crate) fn refreshed_with(
 fn status(path: &Path, context: &Context, out: &mut dyn Write) -> Result<(), Error> {
     let root = canonical(path)?;
     let (index, changes) = refreshed(&root, context)?;
-    let io = |e| Error::Io(PathBuf::from("<output>"), e);
+    let io = Error::output;
     for (mark, list) in [("A", &changes.added), ("M", &changes.modified), ("D", &changes.removed)] {
         for path in list {
             writeln!(out, "{mark} {path}").map_err(io)?;
@@ -860,7 +868,7 @@ fn tree(path: &Path, depth: usize, context: &Context, out: &mut dyn Write) -> Re
         .collect();
     dirs.sort_unstable();
     dirs.dedup();
-    let io = |e| Error::Io(PathBuf::from("<output>"), e);
+    let io = Error::output;
     writeln!(out, "{}  .", tree.root()).map_err(io)?;
     for dir in dirs {
         if let Some(fp) = tree.get(dir) {
@@ -874,7 +882,7 @@ fn diff(a: &Path, b: &Path, context: &Context, out: &mut dyn Write) -> Result<()
     let (left, _) = refreshed(&canonical(a)?, context)?;
     let (right, _) = refreshed(&canonical(b)?, context)?;
     let result = timed(context, "diff", || Tree::of_index(&left).diff(&Tree::of_index(&right)));
-    let io = |e| Error::Io(PathBuf::from("<output>"), e);
+    let io = Error::output;
     for path in &result.paths {
         writeln!(out, "{path}").map_err(io)?;
     }
@@ -902,7 +910,7 @@ pub fn watch(
     // The saved index only spares the next refresh work; watching goes on without it.
     let _ = state.save(&index);
     let mut watched = watched::Watched::start(&root).map_err(io_error)?;
-    let output = |e| Error::Io(PathBuf::from("<output>"), e);
+    let output = Error::output;
     writeln!(out, "watching {} files in {} directories", index.entries().len(), watched.watcher.len())
         .map_err(output)?;
     out.flush().map_err(output)?;
@@ -985,7 +993,7 @@ tier = "default"
 /// Writes `tx0.toml` if there is none, and says how to use tx0 from editors and agents.
 fn init(root: &Path, out: &mut dyn Write) -> Result<(), Error> {
     let path = root.join(check::CONFIG_FILE);
-    let output = |e| Error::Io(PathBuf::from("<output>"), e);
+    let output = Error::output;
     if path.exists() {
         writeln!(out, "{} exists; nothing written", path.display()).map_err(output)?;
     } else {
