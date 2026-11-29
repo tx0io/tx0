@@ -52,7 +52,6 @@ pub(crate) const BAD_ESCAPE: u8 = 8;
 /// token indices, EOF included.
 #[derive(Debug, Default)]
 pub(crate) struct Tokens {
-    pub(crate) flags: Vec<u8>,
     /// For a `(`, `[` or `{`, the index of the bracket that closes it, if any; `u32::MAX`
     /// for other tokens.
     pub(crate) closers: Vec<u32>,
@@ -67,12 +66,11 @@ pub(crate) struct Tokens {
 impl Tokens {
     /// Empty tables in buffers the thread kept from the last file.
     fn from_scratch() -> Self {
-        Self { flags: scratch::take(), closers: scratch::take(), unbalanced: false, module: false }
+        Self { closers: scratch::take(), unbalanced: false, module: false }
     }
 
     /// Gives the buffers back to the thread for the next file.
     pub(crate) fn recycle(self) {
-        scratch::give(self.flags);
         scratch::give(self.closers);
     }
 }
@@ -271,8 +269,6 @@ pub(crate) fn lex(text: &[u8], dialect: Dialect, relex: &[Relex]) -> (Lexed, Tok
         amd_module: None,
         generic_signatures: false,
     };
-    let estimate = text.len() / 4 + 16;
-    lexer.tokens.flags.reserve(estimate);
     lexer.run();
     let (closers, count) = (&mut lexer.tokens.closers, lexer.out.tokens().len());
     closers.resize(count, u32::MAX);
@@ -346,8 +342,9 @@ impl Lexer<'_> {
         }
         self.tokens.unbalanced |= self.stack.iter().any(|context| !matches!(context, Context::Template));
         let joined = !self.out.tokens().is_empty() && self.out.trivia_pieces().len() == self.trivia_mark;
-        self.out.finish(self.text.len());
-        self.push_info(SyntaxKind::EOF, if joined { JOINED } else { 0 });
+        self.out.finish_flagged(self.text.len(), if joined { JOINED } else { 0 });
+        self.note_module_syntax(SyntaxKind::EOF);
+        self.prev = SyntaxKind::EOF;
     }
 
     /// A byte order mark and a hashbang line are trivia of the first token.
@@ -367,19 +364,14 @@ impl Lexer<'_> {
         if !self.out.tokens().is_empty() && self.out.trivia_pieces().len() == self.trivia_mark {
             flags |= JOINED;
         }
-        self.out.token(kind, start);
+        self.out.flagged_token(kind, start, flags);
         self.trivia_mark = self.out.trivia_pieces().len();
-        self.push_info(kind, flags);
-    }
-
-    fn push_info(&mut self, kind: SyntaxKind, flags: u8) {
         self.note_module_syntax(kind);
-        self.tokens.flags.push(flags);
         self.prev = kind;
     }
 
-    /// Notes `import` and `export` declarations at the top level and `import.meta`, before
-    /// `kind` is pushed. The keyword decides together with the token after it.
+    /// Notes `import` and `export` declarations at the top level and `import.meta`, once the
+    /// token of `kind` is pushed. The keyword decides together with the token after it.
     fn note_module_syntax(&mut self, kind: SyntaxKind) {
         // Most tokens neither are nor follow `import`, `export` or `.`, and decide nothing.
         if !matches!(self.prev, IMPORT_KW | EXPORT_KW | DOT) && !matches!(kind, IMPORT_KW | EXPORT_KW) {

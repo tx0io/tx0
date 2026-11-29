@@ -49,7 +49,7 @@ fn at_heritage_element(p: &mut P<'_, '_>) -> bool {
     if p.at(L_BRACE) {
         let closer = p.tokens.closers[p.pos()];
         return closer != u32::MAX
-            && matches!(p.kinds.get(closer as usize + 1).map(|token| token.kind), Some(COMMA | L_BRACE));
+            && matches!(p.stream.get(closer as usize + 1).map(|token| token.kind), Some(COMMA | L_BRACE));
     }
     !p.at(EXTENDS_KW) && !p.at(IMPLEMENTS_KW) && exprs::at_lhs_start(p)
 }
