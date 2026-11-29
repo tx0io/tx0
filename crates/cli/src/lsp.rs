@@ -644,9 +644,15 @@ fn root_of(params: &Value) -> Option<PathBuf> {
     file_path(uri)
 }
 
-/// The local path of a `file://` URI.
+/// The local path of a `file://` URI. The authority is empty or `localhost` for a local
+/// file (`file:///home/x`, `file://localhost/home/x`); on Windows another host names a share
+/// (`file://server/share/x` is `\\server\share\x`), which other systems cannot open.
 fn file_path(uri: &str) -> Option<PathBuf> {
     let rest = uri.strip_prefix("file://")?;
+    let (host, rest) = match rest.find('/') {
+        Some(slash) => rest.split_at(slash),
+        None => (rest, ""),
+    };
     let bytes = rest.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -661,6 +667,10 @@ fn file_path(uri: &str) -> Option<PathBuf> {
         }
     }
     let path = String::from_utf8(out).ok()?;
+    if !host.is_empty() && !host.eq_ignore_ascii_case("localhost") {
+        return (cfg!(windows) && !path.is_empty())
+            .then(|| PathBuf::from(format!(r"\\{host}{}", path.replace('/', r"\"))));
+    }
     // `file:///C:/dir` names `C:/dir` on Windows; the slash before the drive is the URI's.
     let drive = path.as_bytes().get(1).is_some_and(u8::is_ascii_alphabetic) && path.get(2..3) == Some(":");
     if cfg!(windows) && path.starts_with('/') && drive {
@@ -674,4 +684,57 @@ fn path_of(uri: &str, root: &Path) -> Option<String> {
     let path = file_path(uri)?;
     let relative = path.strip_prefix(root).ok()?;
     Some(relative.to_str()?.replace('\\', "/"))
+}
+
+#[cfg(test)]
+mod uri_tests {
+    use std::path::{Path, PathBuf};
+
+    use super::{file_path, path_of};
+
+    #[test]
+    fn local_file_uris_become_paths_with_escapes_decoded() {
+        if cfg!(windows) {
+            assert_eq!(file_path("file:///C:/work/a.go"), Some(PathBuf::from("C:/work/a.go")));
+            // VS Code writes the drive letter in lower case and escapes the colon.
+            assert_eq!(file_path("file:///c%3A/work/a%20b.go"), Some(PathBuf::from("c:/work/a b.go")));
+            assert_eq!(file_path("file://localhost/C:/work/a.go"), Some(PathBuf::from("C:/work/a.go")));
+        } else {
+            assert_eq!(file_path("file:///home/u/a%20b.go"), Some(PathBuf::from("/home/u/a b.go")));
+            assert_eq!(file_path("file://localhost/home/u/a.go"), Some(PathBuf::from("/home/u/a.go")));
+            assert_eq!(file_path("file://LOCALHOST/home/u/a.go"), Some(PathBuf::from("/home/u/a.go")));
+            // A drive-like start is an ordinary directory here.
+            assert_eq!(file_path("file:///C:/a.go"), Some(PathBuf::from("/C:/a.go")));
+        }
+        assert_eq!(file_path("file:///tmp/%E2%9C%93.go"), file_path("file:///tmp/\u{2713}.go"));
+        assert_eq!(file_path("untitled:Untitled-1"), None);
+        assert_eq!(file_path("file:///a%2"), None, "a cut escape");
+        assert_eq!(file_path("file:///a%zz"), None);
+        assert_eq!(file_path("file:///a%FF"), None, "not UTF-8");
+    }
+
+    #[test]
+    fn a_host_names_a_share_on_windows_and_nothing_elsewhere() {
+        let share = file_path("file://server/share/dir/a.go");
+        if cfg!(windows) {
+            assert_eq!(share, Some(PathBuf::from(r"\\server\share\dir\a.go")));
+            let root = file_path("file://server/share/dir").unwrap();
+            assert_eq!(path_of("file://server/share/dir/sub/a.go", &root).as_deref(), Some("sub/a.go"));
+        } else {
+            assert_eq!(share, None, "a file on another machine is not a local path");
+        }
+        assert_eq!(file_path("file://server"), None);
+    }
+
+    #[test]
+    fn documents_are_named_relative_to_the_root_with_slashes() {
+        let (root, inside, outside) = if cfg!(windows) {
+            ("C:/work", "file:///c%3A/work/src/a.go", "file:///C:/other/a.go")
+        } else {
+            ("/work", "file:///work/src/a.go", "file:///other/a.go")
+        };
+        assert_eq!(path_of(inside, Path::new(root)).as_deref(), Some("src/a.go"));
+        assert_eq!(path_of(outside, Path::new(root)), None);
+        assert_eq!(path_of("untitled:Untitled-1", Path::new(root)), None);
+    }
 }
