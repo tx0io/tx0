@@ -25,7 +25,7 @@ use tx0_sys::term::{Terminal, Waker};
 
 use crate::check::{Tree, checker, index_scope};
 use crate::console::{Console, count, duration, plural};
-use crate::watched::{Watched, changed_paths};
+use crate::watched::{Gathered, Watched, changed_paths};
 use crate::{Context, Error, State, Target, fix};
 
 /// How long the engine waits for more changes before it writes the index and the cache.
@@ -56,10 +56,8 @@ struct Item {
 
 /// What the engine is asked to do.
 enum Request {
-    Changed {
-        paths: Vec<String>,
-        structural: bool,
-    },
+    /// Files changed: what changed is in the [`Gathered`] the watcher and the engine share.
+    Changed,
     Recheck,
     Fix,
     /// Write what is unsaved and say so, before the process ends.
@@ -106,10 +104,11 @@ pub(crate) fn run(path: &Path, live: bool, context: &Context) -> Result<(), Erro
     let (outgoing, updates) = channel();
     // The engine counts here and the view reads it, for the status line.
     let progress = Arc::new(Progress::default());
+    let gathered = Arc::new(Gathered::default());
     {
         let (root, requests, waker) = (root.clone(), requests.clone(), waker.clone());
-        let outgoing = outgoing.clone();
-        std::thread::spawn(move || watch_tree(&root, &requests, &outgoing, &waker));
+        let (outgoing, gathered) = (outgoing.clone(), Arc::clone(&gathered));
+        std::thread::spawn(move || watch_tree(&root, &gathered, &requests, &outgoing, &waker));
     }
     {
         let (context, waker, progress) = (context.clone(), waker.clone(), Arc::clone(&progress));
@@ -118,7 +117,7 @@ pub(crate) fn run(path: &Path, live: bool, context: &Context) -> Result<(), Erro
                 let _ = outgoing.send(update);
                 waker.wake();
             };
-            if let Err(error) = serve(&target, &context, &progress, &incoming, &send) {
+            if let Err(error) = serve(&target, &context, &progress, &gathered, &incoming, &send) {
                 send(Update::Failed(error.to_string()));
             }
         });
@@ -195,8 +194,15 @@ fn switch_to_ui(root: &Path) -> Result<(), Error> {
     }
 }
 
-/// Turns change notifications into requests.
-fn watch_tree(root: &Path, requests: &Sender<Request>, updates: &Sender<Update>, waker: &Waker) {
+/// Turns change notifications into requests: gathers what changed and tells the engine when
+/// nothing waited before.
+fn watch_tree(
+    root: &Path,
+    gathered: &Gathered,
+    requests: &Sender<Request>,
+    updates: &Sender<Update>,
+    waker: &Waker,
+) {
     let mut watched = match Watched::start(root) {
         Ok(watched) => watched,
         Err(error) => {
@@ -212,7 +218,7 @@ fn watch_tree(root: &Path, requests: &Sender<Request>, updates: &Sender<Update>,
             // is watched again at the next structural change.
             let _ = watched.rewatch();
         }
-        if requests.send(Request::Changed { paths, structural }).is_err() {
+        if gathered.add(paths, structural) && requests.send(Request::Changed).is_err() {
             return;
         }
     }
@@ -223,6 +229,7 @@ fn serve(
     target: &Target,
     context: &Context,
     progress: &Arc<Progress>,
+    gathered: &Gathered,
     incoming: &Receiver<Request>,
     send: &dyn Fn(Update),
 ) -> Result<(), Error> {
@@ -257,21 +264,24 @@ fn serve(
             }
         };
         match request {
-            Request::Changed { mut paths, mut structural } => {
-                // Changes that queued up while the last check ran are one check.
+            Request::Changed => {
+                // Changes that came while the last check ran are one check.
+                let mut recheck = false;
                 while let Ok(more) = incoming.try_recv() {
                     match more {
-                        Request::Changed { paths: more, structural: s } => {
-                            paths.extend(more);
-                            structural |= s;
-                        }
-                        Request::Recheck => structural = true,
+                        Request::Changed => {}
+                        Request::Recheck => recheck = true,
                         Request::Fix => engine.fix(send),
                         Request::Quit => return engine.quit(send),
                     }
                 }
-                send(Update::Changed(describe(&paths)));
-                engine.changed(&paths, structural, send)?;
+                let batch = gathered.take();
+                if batch.paths.is_empty() && !batch.structural && !recheck {
+                    // Taken by the check before.
+                    continue;
+                }
+                send(Update::Changed(describe(&batch.paths)));
+                engine.changed(&batch.paths, batch.structural || recheck, send)?;
             }
             Request::Recheck => engine.full(send, false)?,
             Request::Fix => engine.fix(send),
@@ -371,14 +381,20 @@ impl Engine<'_> {
     ) {
         let inside = |path: &str| within.is_none_or(|w| w.binary_search_by(|p| p.as_str().cmp(path)).is_ok());
         let root = &self.target.root;
-        // Places of the new findings, each file read once.
+        // Places of the new findings, each file read once, as far as its last finding.
         let mut fresh: Vec<(Arc<Finding>, u32, u32)> = Vec::with_capacity(found.len());
         let mut file: Option<(String, String, LineIndex)> = None;
         let mut found = found;
         tx0_diagnostics::sort_findings(&mut found);
-        for finding in found {
+        // The last offset of a finding in the file of each finding, from the end.
+        let mut last = vec![0u32; found.len()];
+        for at in (0..found.len()).rev() {
+            let same_file = found.get(at + 1).is_some_and(|next| next.path == found[at].path);
+            last[at] = if same_file { last[at + 1].max(found[at].span.start) } else { found[at].span.start };
+        }
+        for (finding, last) in found.into_iter().zip(last) {
             if file.as_ref().is_none_or(|(path, ..)| *path != finding.path) {
-                let text = std::fs::read_to_string(root.join(&finding.path)).unwrap_or_default();
+                let text = read_prefix(&root.join(&finding.path), last as usize);
                 let index = LineIndex::new(&text);
                 file = Some((finding.path.clone(), text, index));
             }
@@ -639,6 +655,12 @@ impl View {
                 self.items = Arc::clone(&checked.items);
                 for item in &checked.came {
                     self.came.insert(item.id.clone());
+                }
+                // Only current findings are marked, so the ids of those that went are let go
+                // and the set stays as large as the findings at most.
+                if self.came.len() > self.items.len() {
+                    let current: HashSet<&str> = self.items.iter().map(|i| i.id.as_str()).collect();
+                    self.came.retain(|id| current.contains(id.as_str()));
                 }
                 if let Some(item) = checked.came.last() {
                     self.latest = Some(item.clone());
@@ -1015,6 +1037,29 @@ impl View {
             Ok(_) => None,
             Err(error) => Some(format!("cannot start {program}: {error}")),
         }
+    }
+}
+
+/// The text of a file as far as `offset` and the character there, which is all the places
+/// of findings up to `offset` need; empty when it cannot be read or is not UTF-8 there.
+fn read_prefix(path: &Path, offset: usize) -> String {
+    use std::io::Read as _;
+    let mut bytes = Vec::new();
+    let read = std::fs::File::open(path)
+        .and_then(|file| file.take(offset as u64 + 4).read_to_end(&mut bytes).map(drop));
+    if read.is_err() {
+        return String::new();
+    }
+    match String::from_utf8(bytes) {
+        Ok(text) => text,
+        // Cut inside a character at the end: the part before it.
+        Err(error) if error.utf8_error().error_len().is_none() => {
+            let valid = error.utf8_error().valid_up_to();
+            let mut bytes = error.into_bytes();
+            bytes.truncate(valid);
+            String::from_utf8(bytes).unwrap_or_default()
+        }
+        Err(_) => String::new(),
     }
 }
 

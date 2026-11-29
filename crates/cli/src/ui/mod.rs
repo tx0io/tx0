@@ -240,7 +240,7 @@ fn spawn_reader(root: PathBuf, sender: Sender<Message>) -> Sender<(String, Optio
             let (text, read) = match given {
                 Some(text) => (text, false),
                 None => {
-                    if let Ok(text) = std::fs::read_to_string(root.join(&path)) {
+                    if let Some(text) = app::read_source(&root.join(&path)) {
                         (text, true)
                     } else {
                         let unreadable =

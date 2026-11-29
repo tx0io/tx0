@@ -145,6 +145,9 @@ const PASTE_START: &[u8] = b"\x1b[200~";
 const PASTE_END: &[u8] = b"\x1b[201~";
 /// Longest escape sequence kept while waiting for its end; anything longer is garbage.
 const MAX_SEQUENCE: usize = 4096;
+/// Bytes of a paste kept; the rest up to the end marker is dropped, so a paste of any size
+/// holds this much at most.
+pub const MAX_PASTE: usize = 1 << 20;
 
 /// Parses input bytes into events, across reads.
 #[derive(Clone, Debug, Default)]
@@ -172,8 +175,11 @@ impl Parser {
         loop {
             if let Some(paste) = &mut self.paste {
                 let rest = &self.pending[start..];
+                let keep_of =
+                    |paste: &Vec<u8>, part: &[u8]| part.len().min(MAX_PASTE.saturating_sub(paste.len()));
                 if let Some(end) = find(rest, PASTE_END) {
-                    paste.extend_from_slice(&rest[..end]);
+                    let kept = keep_of(paste, &rest[..end]);
+                    paste.extend_from_slice(&rest[..kept]);
                     let text = String::from_utf8_lossy(paste).into_owned();
                     self.paste = None;
                     out.push(Event::Paste(text));
@@ -185,7 +191,9 @@ impl Parser {
                     .rev()
                     .find(|&k| rest.ends_with(&PASTE_END[..k]))
                     .unwrap_or(0);
-                paste.extend_from_slice(&rest[..rest.len() - keep]);
+                let part = &rest[..rest.len() - keep];
+                let kept = keep_of(paste, part);
+                paste.extend_from_slice(&part[..kept]);
                 start = self.pending.len() - keep;
                 break;
             }
@@ -707,6 +715,22 @@ mod tests {
             ]
         );
         assert_eq!(parse_all(b"\x1b]11;rgb:f/8/0\x07"), [Event::Reply(Reply::Background(255, 136, 0))]);
+    }
+
+    #[test]
+    fn a_paste_keeps_at_most_its_limit_and_what_follows_is_read() {
+        let mut parser = Parser::new();
+        let mut out = Vec::new();
+        parser.feed(b"\x1b[200~", &mut out);
+        let chunk = vec![b'a'; 64 << 10];
+        for _ in 0..160 {
+            parser.feed(&chunk, &mut out);
+            assert!(parser.paste.as_ref().is_some_and(|p| p.len() <= super::MAX_PASTE));
+        }
+        parser.feed(b"\x1b[201~x", &mut out);
+        assert_eq!(out.len(), 2, "{:?}", out.iter().map(std::mem::discriminant).collect::<Vec<_>>());
+        assert!(matches!(&out[0], Event::Paste(text) if text.len() == super::MAX_PASTE));
+        assert_eq!(out[1], Event::Key(Key::plain(KeyCode::Char('x'))));
     }
 
     #[test]

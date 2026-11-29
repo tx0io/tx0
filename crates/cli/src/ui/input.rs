@@ -13,6 +13,9 @@ pub(crate) enum Edited {
     Ignored,
 }
 
+/// Bytes a line holds at most; what a paste brings past that is dropped.
+pub(crate) const MAX_LINE: usize = 64 << 10;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Line {
     pub(crate) text: String,
@@ -31,7 +34,16 @@ impl Line {
     }
 
     pub(crate) fn insert(&mut self, text: &str) {
-        let text: String = text.chars().filter(|c| !c.is_control()).collect();
+        let mut room = MAX_LINE.saturating_sub(self.text.len());
+        let text: String = text
+            .chars()
+            .filter(|c| !c.is_control())
+            .take_while(|c| {
+                let fits = c.len_utf8() <= room;
+                room = room.saturating_sub(c.len_utf8());
+                fits
+            })
+            .collect();
         self.text.insert_str(self.cursor, &text);
         self.cursor += text.len();
     }
@@ -129,6 +141,18 @@ mod tests {
 
     fn key(code: KeyCode) -> KeyEvent {
         KeyEvent::new(code, KeyModifiers::NONE)
+    }
+
+    #[test]
+    fn a_line_holds_at_most_its_limit() {
+        let mut line = Line::default();
+        for _ in 0..40 {
+            line.insert(&"é".repeat(10_000));
+        }
+        assert!(line.text.len() <= super::MAX_LINE && line.text.len() > super::MAX_LINE - 2);
+        assert_eq!(line.cursor, line.text.len());
+        line.insert("x");
+        assert!(line.text.len() <= super::MAX_LINE);
     }
 
     #[test]

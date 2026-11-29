@@ -475,6 +475,44 @@ fn memory_stays_within_its_budget_and_keeps_what_is_used() {
 }
 
 #[test]
+fn texts_of_editors_stay_within_half_the_budget_in_bytes() {
+    let memory = crate::Memory {
+        budget: 64 << 10,
+        generations: std::sync::Mutex::default(),
+        texts: std::sync::Mutex::default(),
+    };
+    let key = |i: u8| Fingerprint::from_bytes([i; 32]);
+    let finding = Finding {
+        rule: "tx0/x:y".into(),
+        severity: Severity::Warning,
+        path: "a.go".into(),
+        span: Span::new(0, 1),
+        message: "m".repeat(200),
+        labels: Vec::new(),
+        notes: Vec::new(),
+        fix: None,
+        identity: Fingerprint::from_bytes([0; 32]),
+    };
+    // About 4 KiB each: far fewer paths than the count allows fit in 32 KiB.
+    let analysis = Analysis { findings: vec![finding; 12], ..Analysis::default() };
+    let weight = crate::held(&analysis);
+    assert!((3 << 10..8 << 10).contains(&weight), "{weight}");
+    for i in 0..100 {
+        memory.insert_text(&format!("{i}.go"), key(i), analysis.clone());
+        let texts = memory.texts.lock().unwrap();
+        assert!(texts.bytes <= 32 << 10, "{} bytes after {i}", texts.bytes);
+        assert_eq!(texts.bytes, texts.by_path.values().map(|(.., w)| w).sum::<usize>());
+    }
+    assert!(memory.get_text("99.go", key(99)).is_some(), "the newest is kept");
+    // A newer text of a path replaces the one before and its weight.
+    memory.insert_text("99.go", key(1), Analysis::default());
+    assert!(memory.get_text("99.go", key(99)).is_none());
+    let huge = Analysis { findings: vec![analysis.findings[0].clone(); 200], ..Analysis::default() };
+    memory.insert_text("huge.go", key(2), huge);
+    assert!(memory.get_text("huge.go", key(2)).is_none(), "more than half the budget is not kept");
+}
+
+#[test]
 fn a_shared_extension_goes_to_the_pack_with_more_files_of_its_own() {
     let go = tx0_go_rules::pack;
     let first = LanguagePack { extensions: &["a", "h"], rules: Vec::new().into(), ..go() };
@@ -548,7 +586,7 @@ fn an_editor_changing_one_file_keeps_one_analysis_of_it_in_memory() {
     let sizes = || {
         let memory = checker.memory.as_ref().unwrap();
         let g = memory.generations.lock().unwrap();
-        (g.current.len() + g.previous.len(), memory.texts.lock().unwrap().len())
+        (g.current.len() + g.previous.len(), memory.texts.lock().unwrap().by_path.len())
     };
     for i in 0..5000 {
         let text = format!("package main\n\nfunc main() {{\n\tx := {i}\n\tx = x\n\t_ = x\n}}\n");

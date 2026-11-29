@@ -12,12 +12,20 @@
 //! answered from the last analysis; a code action about a text whose analysis is not done
 //! yet is answered when it is, without holding up other messages. Analyses are kept in
 //! memory by content, so undoing an edit finds its result there.
+//!
+//! What a session holds is bounded, whatever the client sends: the messages read but not
+//! handled yet ([`QUEUED_BYTES`]; past that the reader waits, so a client that stops reading
+//! answers is slowed down rather than filling the memory), the open documents
+//! ([`DOCUMENT_BYTES`], [`MAX_DOCUMENTS`]; past that the document changed least recently is
+//! no longer checked until it changes again, and the client is told), the requests waiting
+//! for an analysis ([`MAX_WAITING`], [`ASKED_BYTES`]; past that the oldest is answered with
+//! `ContentModified`) and the diagnostics of one publish ([`MAX_DIAGNOSTICS`], with one more
+//! that says how many are not shown).
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::io::{self, BufRead, Write};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -37,6 +45,23 @@ const QUICK: Duration = Duration::from_millis(100);
 /// The longest a change of a slow document waits for the next one.
 const MAX_DELAY: Duration = Duration::from_millis(250);
 
+/// Bytes of messages read and not handled yet past which the reader waits. One message is
+/// always taken, however large ([`tx0_rpc::MAX_MESSAGE`] bounds it).
+pub(crate) const QUEUED_BYTES: usize = 64 << 20;
+/// Bytes of the texts of open documents past which the one changed least recently is no
+/// longer kept.
+pub(crate) const DOCUMENT_BYTES: usize = 256 << 20;
+/// Open documents kept at most, by the same rule.
+pub(crate) const MAX_DOCUMENTS: usize = 10_000;
+/// Code actions waiting for an analysis at most; past that the oldest is answered with
+/// `ContentModified`.
+pub(crate) const MAX_WAITING: usize = 64;
+/// Bytes of older texts kept for the code actions that wait for them, by the same rule.
+pub(crate) const ASKED_BYTES: usize = 64 << 20;
+/// Diagnostics published for one document at most, in the order of the findings; one more
+/// says how many are not shown.
+pub(crate) const MAX_DIAGNOSTICS: usize = 1_000;
+
 /// How long a change waits for the next one before it is analysed, given how long the last
 /// analysis of the document took: not at all for most documents, half an analysis for slow
 /// ones, so that a slow document is not analysed for every key while typing goes on.
@@ -50,9 +75,13 @@ struct Document {
     version: i64,
     /// The analysis asked for the current text; results of earlier ones are stale.
     ticket: u64,
-    /// The findings of the current text, once `analysed` equals `ticket`.
+    /// The findings of the current text that have a fix, once `analysed` equals `ticket`:
+    /// what code actions need.
     findings: Vec<Finding>,
     analysed: Option<u64>,
+    /// When the document was last opened or changed, by the count of such events, to tell
+    /// the one changed least recently.
+    touched: u64,
 }
 
 /// A text for the analysis thread.
@@ -72,6 +101,8 @@ struct Work {
     latest: BTreeMap<String, Job>,
     /// Older texts that requests wait for, analysed first.
     asked: VecDeque<Job>,
+    /// Bytes of the texts in `asked`.
+    asked_bytes: usize,
     /// How long the last analysis of each document took.
     cost: HashMap<String, Duration>,
     config: Arc<Config>,
@@ -91,6 +122,7 @@ impl Work {
     /// The next job to analyse, or how long to wait for one to be due.
     fn take(&mut self, now: Instant) -> Result<Job, Option<Duration>> {
         if let Some(job) = self.asked.pop_front() {
+            self.asked_bytes -= job.text.len();
             return Ok(job);
         }
         let due = |job: &Job| {
@@ -107,6 +139,74 @@ impl Work {
             return Err(Some(at - now));
         }
         Ok(self.latest.remove(&uri).expect("the job was just seen"))
+    }
+}
+
+/// The events for the main thread, in order. Messages count with their size: while those
+/// queued hold [`QUEUED_BYTES`], the reader waits for room, and so does a client that
+/// writes faster than the server handles its messages, or that does not read the answers.
+/// Results of analyses never wait.
+#[derive(Default)]
+struct Queue {
+    state: Mutex<Queued>,
+    ready: Condvar,
+    room: Condvar,
+}
+
+#[derive(Default)]
+struct Queued {
+    events: VecDeque<(Event, usize)>,
+    bytes: usize,
+    /// The main thread is gone; what comes is dropped.
+    closed: bool,
+}
+
+impl Queue {
+    fn lock(&self) -> MutexGuard<'_, Queued> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Queues an event of `bytes`, waiting while the queue is full; false once the main
+    /// thread is gone.
+    fn push(&self, event: Event, bytes: usize) -> bool {
+        let mut state = self.lock();
+        while bytes > 0 && state.bytes > 0 && state.bytes + bytes > QUEUED_BYTES && !state.closed {
+            state = self.room.wait(state).unwrap_or_else(PoisonError::into_inner);
+        }
+        if state.closed {
+            return false;
+        }
+        state.bytes += bytes;
+        state.events.push_back((event, bytes));
+        drop(state);
+        self.ready.notify_one();
+        true
+    }
+
+    /// The next event, waiting for one.
+    fn pop(&self) -> Event {
+        let mut state = self.lock();
+        loop {
+            if let Some((event, bytes)) = state.events.pop_front() {
+                state.bytes -= bytes;
+                drop(state);
+                if bytes > 0 {
+                    self.room.notify_all();
+                }
+                return event;
+            }
+            state = self.ready.wait(state).unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    /// Lets the other threads go: nothing is queued from now on.
+    fn close(&self) {
+        let mut state = self.lock();
+        state.closed = true;
+        state.events.clear();
+        state.bytes = 0;
+        drop(state);
+        self.room.notify_all();
     }
 }
 
@@ -149,8 +249,16 @@ struct Server {
     root: PathBuf,
     shared: Arc<Shared>,
     documents: BTreeMap<String, Document>,
+    /// Bytes of the texts of `documents`.
+    document_bytes: usize,
+    /// Counts openings and changes, for [`Document::touched`].
+    touches: u64,
+    /// Hashes of the documents let go for the budget, the latest [`MAX_DOCUMENTS`], so that
+    /// their next change opens them again; in the order they went.
+    evicted: HashSet<u64>,
+    evicted_order: VecDeque<u64>,
     tickets: u64,
-    waiting: Vec<Waiting>,
+    waiting: VecDeque<Waiting>,
     /// The id of `shutdown` while the last analyses finish.
     shutdown: Option<Id>,
     /// The session ends once the waiting analyses are published.
@@ -172,21 +280,26 @@ pub fn serve(
     let checker = Arc::new(server_checker());
     let shared = Arc::new(Shared::default());
     shared.lock().root = Arc::new(root.to_owned());
-    let (events, received) = channel();
-    spawn_reader(input, events.clone());
-    spawn_analysis(Arc::clone(&checker), Arc::clone(&shared), context.clone(), events);
+    let queue = Arc::new(Queue::default());
+    spawn_reader(input, Arc::clone(&queue));
+    spawn_analysis(Arc::clone(&checker), Arc::clone(&shared), context.clone(), Arc::clone(&queue));
     let mut server = Server {
         checker,
         root: root.to_owned(),
         shared,
         documents: BTreeMap::new(),
+        document_bytes: 0,
+        touches: 0,
+        evicted: HashSet::new(),
+        evicted_order: VecDeque::new(),
         tickets: 0,
-        waiting: Vec::new(),
+        waiting: VecDeque::new(),
         shutdown: None,
         draining: false,
         shutting_down: false,
     };
-    let result = server.run(&received, output);
+    let result = server.run(&queue, output);
+    queue.close();
     server.shared.lock().stop = true;
     server.shared.wake.notify_all();
     result.map_err(|e| Error::Io(PathBuf::from("<lsp>"), e))
@@ -194,17 +307,18 @@ pub fn serve(
 
 /// Reads messages on a thread of its own, so that the server answers while the next message
 /// has not arrived. The thread ends with the input.
-fn spawn_reader(input: impl BufRead + Send + 'static, events: Sender<Event>) {
+fn spawn_reader(input: impl BufRead + Send + 'static, queue: Arc<Queue>) {
     thread::spawn(move || {
         let mut reader = HeaderReader::new(input);
         loop {
-            let event = match reader.read() {
-                Ok(Some(text)) => Event::Message(Message::parse(&text)),
-                Ok(None) => Event::End(None),
-                Err(error) => Event::End(Some(error)),
+            let (event, bytes) = match reader.read() {
+                // A parsed message holds about as much as its text.
+                Ok(Some(text)) => (Event::Message(Message::parse(&text)), text.len()),
+                Ok(None) => (Event::End(None), 0),
+                Err(error) => (Event::End(Some(error)), 0),
             };
             let end = matches!(event, Event::End(_));
-            if events.send(event).is_err() || end {
+            if !queue.push(event, bytes) || end {
                 return;
             }
         }
@@ -212,7 +326,7 @@ fn spawn_reader(input: impl BufRead + Send + 'static, events: Sender<Event>) {
 }
 
 /// Analyses one job at a time until told to stop.
-fn spawn_analysis(checker: Arc<Checker>, shared: Arc<Shared>, context: Context, events: Sender<Event>) {
+fn spawn_analysis(checker: Arc<Checker>, shared: Arc<Shared>, context: Context, queue: Arc<Queue>) {
     thread::spawn(move || {
         loop {
             let (job, config, root) = {
@@ -246,7 +360,7 @@ fn spawn_analysis(checker: Arc<Checker>, shared: Arc<Shared>, context: Context, 
                 Ok(findings) => Analysed { job, findings, failed: false },
                 Err(_) => Analysed { job, findings: None, failed: true },
             };
-            if events.send(Event::Analysed(result)).is_err() {
+            if !queue.push(Event::Analysed(result), 0) {
                 return;
             }
             crate::release_after(start);
@@ -281,17 +395,25 @@ fn analyse(
     Some(crate::check::merged(report.findings, report.problems))
 }
 
+/// A hash of a URI, to remember documents by in little room.
+fn uri_hash(uri: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    uri.hash(&mut hasher);
+    hasher.finish()
+}
+
 fn uri_of(params: Option<&Value>) -> Option<&str> {
     params.and_then(|p| p.get("textDocument")).and_then(|d| d.get("uri")).and_then(Value::as_str)
 }
 
 impl Server {
-    fn run(&mut self, events: &Receiver<Event>, output: &mut dyn Write) -> io::Result<()> {
+    fn run(&mut self, queue: &Queue, output: &mut dyn Write) -> io::Result<()> {
         let mut outgoing = Vec::new();
         // The input ended or `exit` came: end once the waiting analyses are published.
         let mut ending = false;
-        while let Ok(event) = events.recv() {
-            match event {
+        loop {
+            match queue.pop() {
                 Event::End(Some(error)) => return Err(error),
                 Event::End(None) => {
                     self.drain();
@@ -367,7 +489,10 @@ impl Server {
                 match self.documents.get(&uri) {
                     Some(document) if document.analysed != Some(document.ticket) => {
                         let ticket = document.ticket;
-                        self.waiting.push(Waiting { id, uri, ticket, params });
+                        if self.waiting.len() >= MAX_WAITING {
+                            self.give_up(0, out);
+                        }
+                        self.waiting.push_back(Waiting { id, uri, ticket, params });
                         return;
                     }
                     Some(document) => {
@@ -391,7 +516,7 @@ impl Server {
                 other => other.as_i64().map(Id::Number),
             });
             if let Some(at) = id.and_then(|id| self.waiting.iter().position(|w| w.id == id)) {
-                let waiting = self.waiting.remove(at);
+                let waiting = self.unwait(at);
                 let error = RpcError::new(codes::REQUEST_CANCELLED, "the request was cancelled");
                 out.push(Message::Response { id: Some(waiting.id), result: Err(error) });
             }
@@ -403,9 +528,8 @@ impl Server {
             "textDocument/didOpen" => {
                 let text = document.and_then(|d| d.get("text")).and_then(Value::as_str).unwrap_or("").into();
                 let version = document.and_then(|d| d.get("version")).and_then(Value::as_i64).unwrap_or(0);
-                let open = Document { text, version, ticket: 0, findings: Vec::new(), analysed: None };
-                self.documents.insert(uri.clone(), open);
-                self.enqueue(&[uri]);
+                self.open(&uri, text, version, out);
+                self.enqueue(&[uri], out);
             }
             "textDocument/didChange" => {
                 let version = document.and_then(|d| d.get("version")).and_then(Value::as_i64).unwrap_or(0);
@@ -415,28 +539,22 @@ impl Server {
                 let Some(text) = changes.last().and_then(|c| c.get("text")).and_then(Value::as_str) else {
                     return;
                 };
-                if let Some(open) = self.documents.get_mut(&uri) {
-                    open.text = text.into();
-                    open.version = version;
+                // A document no longer kept for its size comes back with its whole text; one
+                // never opened is not checked.
+                if !self.documents.contains_key(&uri) && !self.unevict(&uri) {
+                    return;
                 }
-                self.enqueue(&[uri]);
+                self.open(&uri, text.into(), version, out);
+                self.enqueue(&[uri], out);
             }
             "textDocument/didSave" if uri.ends_with(&format!("/{CONFIG_FILE}")) => {
                 self.reload_config();
                 let open: Vec<String> = self.documents.keys().cloned().collect();
-                self.enqueue(&open);
+                self.enqueue(&open, out);
             }
             "textDocument/didClose" => {
-                self.documents.remove(&uri);
-                self.shared.lock().latest.remove(&uri);
-                out.push(diagnostics_message(&uri, None, &[], ""));
-                // Nothing to fix in a closed document.
-                for waiting in self.waiting.extract_if(.., |w| w.uri == uri) {
-                    out.push(Message::Response {
-                        id: Some(waiting.id),
-                        result: Ok(Value::Array(Vec::new())),
-                    });
-                }
+                self.unevict(&uri);
+                self.close(&uri, out);
             }
             _ => {}
         }
@@ -451,9 +569,106 @@ impl Server {
         work.root = Arc::new(self.root.clone());
     }
 
+    /// Makes `text` the text of the document at `uri`, opening it if it is not open, and
+    /// keeps the open documents within [`DOCUMENT_BYTES`] and [`MAX_DOCUMENTS`].
+    fn open(&mut self, uri: &str, content: Arc<str>, version: i64, out: &mut Vec<Message>) {
+        self.touches += 1;
+        self.document_bytes += content.len();
+        if let Some(open) = self.documents.get_mut(uri) {
+            self.document_bytes -= open.text.len();
+            open.text = content;
+            open.version = version;
+            open.touched = self.touches;
+        } else {
+            let touched = self.touches;
+            let open =
+                Document { text: content, version, ticket: 0, findings: Vec::new(), analysed: None, touched };
+            self.documents.insert(uri.to_owned(), open);
+        }
+        while self.documents.len() > 1
+            && (self.document_bytes > DOCUMENT_BYTES || self.documents.len() > MAX_DOCUMENTS)
+        {
+            let Some(oldest) = self.documents.iter().min_by_key(|(_, d)| d.touched).map(|(u, _)| u.clone())
+            else {
+                break;
+            };
+            let message = format!(
+                "tx0 stopped checking {oldest}: the open documents hold more than {} MiB or number more \
+                 than {MAX_DOCUMENTS}; it is checked again when it changes",
+                DOCUMENT_BYTES >> 20
+            );
+            let params = obj(vec![("type", num(2u8)), ("message", text(&message))]);
+            out.push(Message::Notification { method: "window/logMessage".into(), params: Some(params) });
+            self.close(&oldest, out);
+            let hash = uri_hash(&oldest);
+            if self.evicted.insert(hash) {
+                self.evicted_order.push_back(hash);
+            }
+            while self.evicted_order.len() > MAX_DOCUMENTS {
+                let gone = self.evicted_order.pop_front().expect("more than the limit");
+                self.evicted.remove(&gone);
+            }
+        }
+    }
+
+    /// Whether the document at `uri` was let go for the budget of open documents, and is no
+    /// longer counted so.
+    fn unevict(&mut self, uri: &str) -> bool {
+        let hash = uri_hash(uri);
+        if !self.evicted.remove(&hash) {
+            return false;
+        }
+        self.evicted_order.retain(|h| *h != hash);
+        true
+    }
+
+    /// Forgets a document: its diagnostics are cleared and the code actions about it
+    /// answered with none.
+    fn close(&mut self, uri: &str, out: &mut Vec<Message>) {
+        if let Some(document) = self.documents.remove(uri) {
+            self.document_bytes -= document.text.len();
+        }
+        {
+            let mut work = self.shared.lock();
+            work.latest.remove(uri);
+            work.cost.remove(uri);
+        }
+        out.push(diagnostics_message(uri, None, &[], ""));
+        // Nothing to fix in a closed document.
+        while let Some(at) = self.waiting.iter().position(|w| w.uri == uri) {
+            let waiting = self.unwait(at);
+            out.push(Message::Response { id: Some(waiting.id), result: Ok(Value::Array(Vec::new())) });
+        }
+    }
+
+    /// Takes a request off the waiting ones, and the older text it waited for when no other
+    /// request waits for that.
+    fn unwait(&mut self, at: usize) -> Waiting {
+        let waiting = self.waiting.remove(at).expect("a waiting request");
+        if !self.waiting.iter().any(|w| w.ticket == waiting.ticket) {
+            let mut work = self.shared.lock();
+            if let Some(job) = work.asked.iter().position(|j| j.ticket == waiting.ticket) {
+                let job = work.asked.remove(job).expect("an asked job");
+                work.asked_bytes -= job.text.len();
+            }
+        }
+        waiting
+    }
+
+    /// Answers a waiting request with `ContentModified`, as the protocol has a server do
+    /// when it does not answer for a text that has changed.
+    fn give_up(&mut self, at: usize, out: &mut Vec<Message>) {
+        let waiting = self.unwait(at);
+        let error = RpcError::new(
+            codes::CONTENT_MODIFIED,
+            "the document changed; too many requests waited for older texts",
+        );
+        out.push(Message::Response { id: Some(waiting.id), result: Err(error) });
+    }
+
     /// Hands the current text of documents to the analysis thread. A text that waited and
     /// that no request is about is replaced.
-    fn enqueue(&mut self, uris: &[String]) {
+    fn enqueue(&mut self, uris: &[String], out: &mut Vec<Message>) {
         let now = Instant::now();
         let mut work = self.shared.lock();
         for uri in uris {
@@ -476,19 +691,38 @@ impl Server {
             if let Some(replaced) = work.latest.insert(uri.clone(), job)
                 && self.waiting.iter().any(|w| w.ticket == replaced.ticket)
             {
+                work.asked_bytes += replaced.text.len();
                 work.asked.push_back(replaced);
             }
         }
+        // Past the bytes for older texts, the requests that wait for the oldest are given up.
+        let mut oldest = Vec::new();
+        while work.asked_bytes > ASKED_BYTES && work.asked.len() > 1 {
+            let job = work.asked.pop_front().expect("more than one asked job");
+            work.asked_bytes -= job.text.len();
+            oldest.push(job.ticket);
+        }
         drop(work);
         self.shared.wake.notify_all();
+        for ticket in oldest {
+            while let Some(at) = self.waiting.iter().position(|w| w.ticket == ticket) {
+                self.give_up(at, out);
+            }
+        }
     }
 
     /// Publishes a result for the current text of its document and answers the requests
     /// that waited for it.
     fn analysed(&mut self, result: Analysed, out: &mut Vec<Message>) {
         let Analysed { job, findings, failed } = result;
-        self.shared.lock().taken -= 1;
-        let Some(document) = self.documents.get_mut(&job.uri) else { return };
+        let mut work = self.shared.lock();
+        work.taken -= 1;
+        let Some(document) = self.documents.get_mut(&job.uri) else {
+            // Closed meanwhile: the time its analysis took is not needed any more.
+            work.cost.remove(&job.uri);
+            return;
+        };
+        drop(work);
         let current = document.ticket == job.ticket;
         let asked = self.waiting.iter().any(|w| w.ticket == job.ticket);
         if !current && !asked {
@@ -504,12 +738,16 @@ impl Server {
         if publish {
             out.push(diagnostics_message(&job.uri, Some(job.version), &findings, &job.text));
         }
-        for waiting in self.waiting.extract_if(.., |w| w.ticket == job.ticket) {
+        let (answered, rest): (VecDeque<Waiting>, VecDeque<Waiting>) =
+            std::mem::take(&mut self.waiting).into_iter().partition(|w| w.ticket == job.ticket);
+        self.waiting = rest;
+        for waiting in answered {
             let actions = code_actions(&job.uri, &job.text, &findings, waiting.params.as_ref());
             out.push(Message::Response { id: Some(waiting.id), result: Ok(actions) });
         }
         if current {
-            document.findings = findings;
+            // Code actions are all that asks for them later.
+            document.findings = findings.into_iter().filter(|f| f.fix.is_some()).collect();
             document.analysed = Some(job.ticket);
         }
     }
@@ -561,10 +799,13 @@ fn code_actions(uri: &str, text_of_file: &str, findings: &[Finding], params: Opt
     Value::Array(actions)
 }
 
+/// The diagnostics of a document: the first [`MAX_DIAGNOSTICS`] findings, and past those one
+/// more at the start of the file that says how many are not shown.
 fn diagnostics_message(uri: &str, version: Option<i64>, findings: &[Finding], text_of_file: &str) -> Message {
     let index = LineIndex::new(text_of_file);
     let ids = tx0_diagnostics::finding_ids(findings);
-    let diagnostics = findings
+    let shown = findings.len().min(MAX_DIAGNOSTICS);
+    let mut diagnostics: Vec<Value> = findings[..shown]
         .iter()
         .zip(&ids)
         .map(|(f, id)| {
@@ -598,6 +839,18 @@ fn diagnostics_message(uri: &str, version: Option<i64>, findings: &[Finding], te
             ])
         })
         .collect();
+    if findings.len() > shown {
+        let message = format!(
+            "tx0 shows the first {shown} of {} findings in this file; `tx0 check` lists all",
+            findings.len()
+        );
+        diagnostics.push(obj(vec![
+            ("range", range(&index, text_of_file, Span::new(0, 0))),
+            ("severity", num(3u8)),
+            ("source", text("tx0")),
+            ("message", text(&message)),
+        ]));
+    }
     let mut params = vec![("uri", text(uri)), ("diagnostics", Value::Array(diagnostics))];
     if let Some(version) = version {
         params.push(("version", Value::Number(Number::from(version))));

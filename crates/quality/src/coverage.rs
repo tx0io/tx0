@@ -19,24 +19,46 @@ pub struct Loaded {
     pub reports: Vec<(String, Format)>,
 }
 
+/// Bytes of one coverage report read at most; a larger one is refused with an error rather
+/// than read whole into memory.
+pub const MAX_REPORT_BYTES: u64 = 1 << 30;
+
 /// Reads the reports at `paths` (relative to `root` or absolute) and maps them to `tree`,
 /// the paths of the files of the tree.
 ///
 /// # Errors
 ///
-/// If a report cannot be read or is in none of the formats.
+/// If a report cannot be read, is larger than [`MAX_REPORT_BYTES`] or is in none of the
+/// formats.
 pub fn load(root: &Path, paths: &[String], tree: &[&str]) -> Result<Loaded, String> {
     let mut merged = tx0_coverage::Coverage::default();
     let mut reports = Vec::new();
     for path in paths {
         let full = root.join(path);
-        let text = fs::read_to_string(&full).map_err(|e| format!("cannot read {}: {e}", full.display()))?;
+        let text = read_report(&full, MAX_REPORT_BYTES)?;
         let (format, coverage) = tx0_coverage::parse(&text).map_err(|e| format!("{path}: {e}"))?;
         merged.merge(coverage);
         reports.push((path.clone(), format));
     }
     let root = root.to_string_lossy().replace('\\', "/");
     Ok(Loaded { mapped: merged.map(tree, &root), reports })
+}
+
+/// The text of a report, if it is no larger than `limit` bytes.
+fn read_report(full: &Path, limit: u64) -> Result<String, String> {
+    use std::io::Read as _;
+    let cannot = |e: std::io::Error| format!("cannot read {}: {e}", full.display());
+    let file = fs::File::open(full).map_err(cannot)?;
+    let mut text = String::new();
+    file.take(limit + 1).read_to_string(&mut text).map_err(cannot)?;
+    if text.len() as u64 > limit {
+        return Err(format!(
+            "{} is larger than {} MiB, the most tx0 reads of a coverage report",
+            full.display(),
+            limit >> 20
+        ));
+    }
+    Ok(text)
 }
 
 /// Coverage of the new lines, overall and by file, with the new lines that were not run.
@@ -187,4 +209,20 @@ pub fn value(loaded: &Loaded, new: Option<(&str, &OnNewCode)>) -> Value {
     ));
     members.push(("unmapped", array(loaded.mapped.unmapped.iter().map(|p| text(p)))));
     obj(members)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::read_report;
+
+    #[test]
+    fn a_report_past_the_limit_is_refused_without_reading_it_whole() {
+        let dir = tx0_testkit::TempDir::new();
+        let path = dir.path().join("lcov.info");
+        std::fs::write(&path, "x".repeat((2 << 20) + 1)).unwrap();
+        let error = read_report(&path, 2 << 20).unwrap_err();
+        assert!(error.ends_with("is larger than 2 MiB, the most tx0 reads of a coverage report"), "{error}");
+        std::fs::write(&path, "x".repeat(2 << 20)).unwrap();
+        assert_eq!(read_report(&path, 2 << 20).unwrap().len(), 2 << 20);
+    }
 }

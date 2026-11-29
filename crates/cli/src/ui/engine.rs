@@ -12,7 +12,7 @@
 //! too. Where the system cannot watch the tree, the engine looks for changes every
 //! [`POLL`] while the terminal has the focus, and says so.
 
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread;
@@ -38,7 +38,7 @@ use tx0_fingerprint::Fingerprint;
 use tx0_index::{Index, Scope};
 
 use crate::check::{BASELINE_FILE, CONFIG_FILE, Choice, Tree, checker, index_scope, load_config};
-use crate::watched::{Watched, changed_paths};
+use crate::watched::{Gathered, Watched, changed_paths};
 use crate::{Context, Error, State, Target, fix, last, suppress, within};
 
 /// What the interface asks for.
@@ -54,6 +54,8 @@ pub(crate) enum Request {
     Suppress { id: String, path: String, reason: String },
     /// Paths changed on disk; `structural` when directories or ignore files did.
     Changed { paths: Vec<String>, structural: bool },
+    /// The watcher saw changes; they are in the [`Gathered`] it shares with the engine.
+    Watched,
     /// Whether the tree is watched; when it cannot be, why, and the engine polls instead.
     Watching(Result<(), String>),
     /// Whether the terminal has the focus, which polling waits for.
@@ -136,9 +138,11 @@ pub(crate) fn spawn(
     let (requests, incoming) = channel();
     let watcher_requests = requests.clone();
     let root = target.root.clone();
-    thread::spawn(move || watch(&root, &watcher_requests));
+    let gathered = Arc::new(Gathered::default());
+    let watcher_gathered = Arc::clone(&gathered);
+    thread::spawn(move || watch(&root, &watcher_gathered, &watcher_requests));
     thread::spawn(move || {
-        if let Err(error) = serve(&target, &context, choice, progress, &incoming, &deliver) {
+        if let Err(error) = serve(&target, &context, choice, progress, gathered, &incoming, &deliver) {
             deliver(Update::Failed(error.to_string()));
         }
     });
@@ -147,7 +151,7 @@ pub(crate) fn spawn(
 
 /// Watches the tree and turns batches of changes into requests. When the system cannot
 /// watch it, or `TX0_UI_POLL` asks for polling, says why and ends; the engine then polls.
-fn watch(root: &std::path::Path, requests: &Sender<Request>) {
+fn watch(root: &std::path::Path, gathered: &Gathered, requests: &Sender<Request>) {
     let started = if std::env::var_os("TX0_UI_POLL").is_some_and(|v| !v.is_empty() && v != "0") {
         Err("TX0_UI_POLL is set".to_owned())
     } else {
@@ -172,7 +176,8 @@ fn watch(root: &std::path::Path, requests: &Sender<Request>) {
                 return;
             }
         }
-        if requests.send(Request::Changed { paths, structural }).is_err() {
+        // The engine is told when nothing waited; what comes meanwhile joins what waits.
+        if gathered.add(paths, structural) && requests.send(Request::Watched).is_err() {
             return;
         }
     }
@@ -206,6 +211,10 @@ struct Engine<'a> {
     polling: Option<Instant>,
     /// Whether the terminal has the focus; polling waits for it.
     focused: bool,
+    /// What the watcher saw and the engine has not taken yet.
+    gathered: Arc<Gathered>,
+    /// A request taken while gathering changes, answered next.
+    held: VecDeque<Request>,
 }
 
 fn serve(
@@ -213,6 +222,7 @@ fn serve(
     context: &Context,
     choice: Choice,
     progress: Arc<Progress>,
+    gathered: Arc<Gathered>,
     incoming: &Receiver<Request>,
     send: &dyn Fn(Update),
 ) -> Result<(), Error> {
@@ -241,6 +251,8 @@ fn serve(
         settings_stamp: (None, None),
         polling: None,
         focused: true,
+        gathered,
+        held: VecDeque::new(),
     };
     engine.read_records();
     send(Update::Busy("checking"));
@@ -252,6 +264,10 @@ fn serve(
     // while the terminal has the focus.
     let mut unsettled = false;
     loop {
+        if let Some(request) = engine.held.pop_front() {
+            unsettled |= engine.answer(request, incoming, send)?;
+            continue;
+        }
         let poll_in = engine.polling.map(|at| POLL.saturating_sub(at.elapsed())).filter(|_| engine.focused);
         let wait = match (unsettled.then_some(QUIET), poll_in) {
             (Some(a), Some(b)) => Some(a.min(b)),
@@ -313,19 +329,43 @@ impl Engine<'_> {
         send: &dyn Fn(Update),
     ) -> Result<bool, Error> {
         match request {
-            Request::Changed { mut paths, mut structural } => {
+            Request::Changed { .. } | Request::Watched => {
+                let (mut paths, mut structural, mut overflowed) = (Vec::new(), false, false);
+                let mut add = |request: Request, engine: &mut Self| match request {
+                    Request::Changed { paths: more, structural: s } => {
+                        paths.extend(more);
+                        structural |= s;
+                    }
+                    Request::Watched => {
+                        let batch = engine.gathered.take();
+                        paths.extend(batch.paths);
+                        structural |= batch.structural;
+                        overflowed |= batch.overflowed;
+                    }
+                    other => engine.held.push_back(other),
+                };
+                add(request, self);
                 // Take every change that is already waiting, so a burst is one check.
-                while let Ok(Request::Changed { paths: more, structural: s }) = incoming.try_recv() {
-                    paths.extend(more);
-                    structural |= s;
+                while self.held.is_empty()
+                    && let Ok(more) = incoming.try_recv()
+                {
+                    add(more, self);
                 }
-                if self.names_settings(&paths) {
+                // Too many paths to keep came: whether the settings were among them is
+                // told by their times.
+                if self.names_settings(&paths) || (overflowed && self.settings_changed()) {
                     // Other rules or another baseline: everything is checked again. A file
                     // being written can be seen empty, so the writing gets a moment to end,
                     // and the changes that came meanwhile are part of this check.
                     send(Update::Busy("checking"));
                     std::thread::sleep(SETTLE);
-                    while let Ok(Request::Changed { .. }) = incoming.try_recv() {}
+                    while let Ok(more) = incoming.try_recv() {
+                        match more {
+                            Request::Changed { .. } => {}
+                            Request::Watched => drop(self.gathered.take()),
+                            other => self.held.push_back(other),
+                        }
+                    }
                     self.reread(send);
                     send(self.check_all()?);
                     return Ok(false);

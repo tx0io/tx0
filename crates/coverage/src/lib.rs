@@ -5,7 +5,7 @@
 //! A line is coverable when a report lists it, and covered when it was run at least once.
 //! Branch coverage is not read.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
 
 mod xml;
@@ -64,8 +64,9 @@ impl Coverage {
                 *slot = slot.saturating_add(hits);
             }
         }
+        let mut known: HashSet<String> = self.sources.iter().cloned().collect();
         for source in other.sources {
-            if !self.sources.contains(&source) {
+            if known.insert(source.clone()) {
                 self.sources.push(source);
             }
         }
@@ -312,6 +313,8 @@ pub fn cobertura(text: &str) -> Result<Coverage, Error> {
     let mut reader = Reader::new(text);
     let mut stack: Vec<&str> = Vec::new();
     let mut file: Option<(String, Lines)> = None;
+    // The sources so far, for a report that lists many.
+    let mut sources: HashSet<String> = HashSet::new();
     while let Some(event) = reader.next_event().map_err(Error)? {
         match event {
             Event::Start { name, attributes, empty } => {
@@ -344,7 +347,7 @@ pub fn cobertura(text: &str) -> Result<Coverage, Error> {
             Event::Text(text) => {
                 if stack.last() == Some(&"source") {
                     let source = text.trim().to_owned();
-                    if !source.is_empty() && !coverage.sources.contains(&source) {
+                    if !source.is_empty() && sources.insert(source.clone()) {
                         coverage.sources.push(source);
                     }
                 }
@@ -424,6 +427,22 @@ mod tests {
             }
         }
         None
+    }
+
+    #[test]
+    fn many_sources_are_kept_once_in_their_order() {
+        use std::fmt::Write as _;
+        let mut report = String::from("<coverage><sources>");
+        for i in 0..20_000 {
+            let _ = write!(report, "<source>src/{}</source>", i % 15_000);
+        }
+        report.push_str("</sources><packages/></coverage>");
+        let coverage = super::cobertura(&report).unwrap();
+        assert_eq!(coverage.sources.len(), 15_000);
+        assert_eq!(coverage.sources[..2], ["src/0", "src/1"]);
+        let mut merged = coverage.clone();
+        merged.merge(coverage);
+        assert_eq!(merged.sources.len(), 15_000);
     }
 
     #[test]

@@ -276,11 +276,45 @@ struct Memory {
     /// The analysis of the last text checked for each path, as an editor sends one on every
     /// change: only the newest is kept, so that a long session of edits to one file does not
     /// fill the memory with versions no one asks for again.
-    texts: Mutex<HashMap<String, (Fingerprint, Analysis)>>,
+    texts: Mutex<Texts>,
 }
 
-/// Paths whose last checked text is kept, at most; past that the texts start over.
+/// Paths whose last checked text is kept, at most; past that, or past half the budget of
+/// the memory in bytes, the texts start over.
 const TEXTS_KEPT: usize = 256;
+
+#[derive(Debug, Default)]
+struct Texts {
+    by_path: HashMap<String, (Fingerprint, Analysis, usize)>,
+    /// The sum of the weights in `by_path`, see [`held`].
+    bytes: usize,
+}
+
+/// An estimate of the bytes an analysis holds, for one that was not encoded.
+fn held(analysis: &Analysis) -> usize {
+    use std::mem::size_of;
+    let finding = |f: &Finding| {
+        size_of::<Finding>()
+            + f.rule.len()
+            + f.path.len()
+            + f.message.len()
+            + f.labels.iter().map(|l| size_of::<tx0_diagnostics::Label>() + l.message.len()).sum::<usize>()
+            + f.notes.iter().map(|n| size_of::<String>() + n.len()).sum::<usize>()
+            + f.fix.as_ref().map_or(0, |fix| {
+                fix.description.len()
+                    + fix
+                        .edits
+                        .iter()
+                        .map(|e| size_of::<tx0_diagnostics::Edit>() + e.replacement.len())
+                        .sum::<usize>()
+            })
+    };
+    256 + analysis.findings.iter().map(finding).sum::<usize>()
+        + analysis.lines.len() * size_of::<u32>()
+        + analysis.positions.len() * size_of::<(u32, tx0_diagnostics::Position)>()
+        + analysis.directives.len() * size_of::<tx0_diagnostics::suppress::Directive>()
+        + analysis.problems.len() * size_of::<tx0_diagnostics::suppress::Problem>()
+}
 
 #[derive(Debug, Default)]
 struct Generations {
@@ -304,17 +338,26 @@ impl Memory {
     /// The analysis of the text last checked for `path`, if it was the one of `key`.
     fn get_text(&self, path: &str, key: Fingerprint) -> Option<Analysis> {
         let texts = self.texts.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        texts.get(path).filter(|(known, _)| *known == key).map(|(_, analysis)| analysis.clone())
+        texts.by_path.get(path).filter(|(known, ..)| *known == key).map(|(_, analysis, _)| analysis.clone())
     }
 
     /// Keeps `analysis` as the one of the text last checked for `path`, in place of the one
     /// before.
     fn insert_text(&self, path: &str, key: Fingerprint, analysis: Analysis) {
+        let weight = held(&analysis);
         let mut texts = self.texts.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if texts.len() >= TEXTS_KEPT && !texts.contains_key(path) {
-            texts.clear();
+        if let Some((.., before)) = texts.by_path.remove(path) {
+            texts.bytes -= before;
         }
-        texts.insert(path.to_owned(), (key, analysis));
+        if weight > self.budget / 2 {
+            return;
+        }
+        if texts.by_path.len() >= TEXTS_KEPT || texts.bytes + weight > self.budget / 2 {
+            texts.by_path.clear();
+            texts.bytes = 0;
+        }
+        texts.bytes += weight;
+        texts.by_path.insert(path.to_owned(), (key, analysis, weight));
     }
 
     fn insert(&self, key: Fingerprint, analysis: Analysis, weight: usize) {

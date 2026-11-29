@@ -31,8 +31,25 @@ pub(crate) const FLASH: Duration = Duration::from_millis(1200);
 pub(crate) const NOTE: Duration = Duration::from_secs(5);
 /// Sources kept in memory.
 const SOURCES: usize = 256;
+/// Bytes the sources kept may take, by [`source_weight`]; past that the oldest go.
+const SOURCE_BYTES: usize = 256 << 20;
 /// How many totals the sparkline of the overview remembers.
 const HISTORY: usize = 60;
+
+/// An estimate of the bytes a source takes with its line index and highlighting.
+fn source_weight(text: &str) -> usize {
+    256 + text.len() * 4
+}
+
+/// The text of a file to show, if it can be read and is no larger than the checks read
+/// ([`tx0_check::MAX_FILE_BYTES`]).
+pub(crate) fn read_source(path: &std::path::Path) -> Option<String> {
+    use std::io::Read as _;
+    let file = std::fs::File::open(path).ok()?;
+    let mut text = String::new();
+    file.take(tx0_check::MAX_FILE_BYTES + 1).read_to_string(&mut text).ok()?;
+    (text.len() as u64 <= tx0_check::MAX_FILE_BYTES).then_some(text)
+}
 
 /// What the keyboard is doing.
 #[derive(Clone, Debug)]
@@ -178,6 +195,8 @@ pub(crate) struct App {
     last_click: Option<(u16, u16, Instant)>,
     sources: HashMap<String, Source>,
     source_order: VecDeque<String>,
+    /// The sum of the weights of `sources`.
+    source_bytes: usize,
     /// Where highlighting is sent to be done off this thread, with the paths sent; without
     /// it, files are highlighted when drawn.
     pub(crate) highlighter: Option<Sender<(String, Option<String>)>>,
@@ -226,6 +245,7 @@ impl App {
             last_click: None,
             sources: HashMap::new(),
             source_order: VecDeque::new(),
+            source_bytes: 0,
             highlighter: None,
             highlighting: HashSet::new(),
             unreadable: HashSet::new(),
@@ -342,6 +362,7 @@ impl App {
                 }
                 self.model.set_items(items);
                 self.sources.clear();
+                self.source_bytes = 0;
                 self.highlighting.clear();
                 self.unreadable.clear();
                 self.status.timing = Some(timing);
@@ -360,7 +381,9 @@ impl App {
                 self.status.progress = Some((done, of));
             }
             Update::Files { replaced, timing } => {
-                self.update_times.push(timing.millis);
+                if self.update_times.len() < 1_000_000 {
+                    self.update_times.push(timing.millis);
+                }
                 // A save shows that it was seen, even when its findings stay the same, but
                 // does not cover what a fix or a suppression just said.
                 let what = match replaced.as_slice() {
@@ -488,16 +511,25 @@ impl App {
     }
 
     fn load_now(&mut self, path: &str) -> Option<()> {
-        let text = std::fs::read_to_string(self.root.join(path)).ok()?;
+        let text = read_source(&self.root.join(path))?;
         self.keep_source(path, text, None);
         Some(())
     }
 
     fn keep_source(&mut self, path: &str, text: String, highlight: Option<Highlighted>) {
-        while self.sources.len() >= SOURCES {
-            let Some(oldest) = self.source_order.pop_front() else { break };
-            self.sources.remove(&oldest);
+        if let Some(before) = self.sources.remove(path) {
+            self.source_bytes -= source_weight(&before.text);
         }
+        let weight = source_weight(&text);
+        while self.sources.len() >= SOURCES
+            || (self.source_bytes + weight > SOURCE_BYTES && !self.sources.is_empty())
+        {
+            let Some(oldest) = self.source_order.pop_front() else { break };
+            if let Some(gone) = self.sources.remove(&oldest) {
+                self.source_bytes -= source_weight(&gone.text);
+            }
+        }
+        self.source_bytes += weight;
         // Secrets that findings point at are shown masked; masking keeps every offset.
         let found = self.model.items.iter().map(|i| &i.finding).filter(|f| f.path == path);
         let text = tx0_diagnostics::mask_secrets(&text, found).unwrap_or(text);
@@ -531,7 +563,9 @@ impl App {
 
     /// Forgets what is kept of a file that changed.
     fn forget_source(&mut self, path: &str) {
-        self.sources.remove(path);
+        if let Some(gone) = self.sources.remove(path) {
+            self.source_bytes -= source_weight(&gone.text);
+        }
         self.highlighting.remove(path);
         self.unreadable.remove(path);
     }
@@ -2208,5 +2242,32 @@ impl App {
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{App, SOURCE_BYTES, Theme, Tier, source_weight};
+    use tx0_tui::ColorMode;
+
+    #[test]
+    fn sources_kept_stay_within_their_bytes() {
+        let (requests, _incoming) = std::sync::mpsc::channel();
+        let theme = Theme::new(true, ColorMode::TrueColor, true);
+        let root = std::env::temp_dir().join(format!("tx0-ui-sources-{}", std::process::id()));
+        let mut app = App::new(crate::check::checker(), theme, root, Tier::Strict, requests);
+        // 2 MiB each, 8 MiB by weight: 400 of them would take 3 GiB.
+        let text = "x\n".repeat(1 << 20);
+        for i in 0..400 {
+            app.keep_source(&format!("f{i}.txt"), text.clone(), None);
+            assert!(app.source_bytes <= SOURCE_BYTES, "{} bytes after {i}", app.source_bytes);
+            let sum: usize = app.sources.values().map(|s| source_weight(&s.text)).sum();
+            assert_eq!(app.source_bytes, sum);
+        }
+        assert!(app.sources.contains_key("f399.txt"), "the newest is kept");
+        assert!(!app.sources.contains_key("f0.txt"), "the oldest went");
+        app.forget_source("f399.txt");
+        let sum: usize = app.sources.values().map(|s| source_weight(&s.text)).sum();
+        assert_eq!(app.source_bytes, sum);
     }
 }
