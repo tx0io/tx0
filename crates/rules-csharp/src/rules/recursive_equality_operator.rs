@@ -19,7 +19,7 @@ impl RecursiveEqualityOperator {
     pub(crate) fn new() -> Self {
         Self(info(
             "recursive-equality-operator",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "an `==` or `!=` operator compares its own operands with `==` or `!=`, which calls itself until the stack overflows",

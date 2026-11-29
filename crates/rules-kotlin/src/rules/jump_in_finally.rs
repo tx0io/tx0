@@ -16,7 +16,7 @@ impl JumpInFinally {
     pub(crate) fn new() -> Self {
         Self(info(
             "return-in-finally",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a `finally` block returns or jumps, which discards an exception in flight",

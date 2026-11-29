@@ -50,7 +50,14 @@ impl Rule for UninitializedRead {
         for init in cx.nodes_of(INIT_DECLARATOR) {
             // A variable bound to a register with `asm("sp")` is read for that register.
             let bound = init.children().any(|c| c.kind() == tx0_cpp::kind::ASM_LABEL);
-            if bound || init.child_token(EQ).is_some() || init.first_child().is_none_or(|d| d.kind() != NAME)
+            // `int n{0};` and `int n(0);` initialize as `int n = 0;` does.
+            let constructed = init
+                .children()
+                .any(|c| matches!(c.kind(), tx0_cpp::kind::INITIALIZER_LIST | tx0_cpp::kind::ARG_LIST));
+            if bound
+                || constructed
+                || init.child_token(EQ).is_some()
+                || init.first_child().is_none_or(|d| d.kind() != NAME)
             {
                 continue;
             }

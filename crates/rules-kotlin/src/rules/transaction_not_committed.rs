@@ -15,7 +15,7 @@ impl TransactionNotCommitted {
     pub(crate) fn new() -> Self {
         Self(info(
             "fragment-transaction-not-committed",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug", "android"],
             "a fragment transaction is begun and never committed",

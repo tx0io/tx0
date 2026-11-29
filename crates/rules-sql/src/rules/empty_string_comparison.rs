@@ -14,7 +14,7 @@ impl EmptyStringComparison {
     pub(crate) fn new() -> Self {
         Self(info(
             "empty-string-comparison",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a value is compared with `''`, which Oracle treats as NULL, so the comparison is never true",

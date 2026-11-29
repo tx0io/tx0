@@ -13,7 +13,7 @@ impl ReverseLoopBounds {
     pub(crate) fn new() -> Self {
         Self(info(
             "reverse-loop-bounds",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a numeric `FOR` loop has its lower bound above its upper bound, so it never runs",
