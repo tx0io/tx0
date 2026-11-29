@@ -505,6 +505,14 @@ def plain(output):
     return ANSI.sub(b"", output).decode("utf-8", "replace")
 
 
+# What a terminal answers to the queries programs send it.
+TERMINAL_ANSWERS = [
+    (b"\x1b]11;?", b"\x1b]11;rgb:0000/0000/0000\x1b\\"),
+    (b"\x1b[6n", b"\x1b[1;1R"),
+    (b"\x1b[c", b"\x1b[?62;22c"),
+]
+
+
 def in_terminal(command, cwd, env, wait_for=None, keys=None, timeout=60):
     """Runs a command in a pseudo-terminal of 120x36. Answers the terminal queries a program
     may wait for; once wait_for shows (or after a few seconds without it), types keys.
@@ -538,14 +546,16 @@ def in_terminal(command, cwd, env, wait_for=None, keys=None, timeout=60):
                         break
                     continue
                 output += data
-                # Device attributes, the cursor position and the colors, as a terminal answers them.
-                while answered < output.count(b"\x1b[c"):
-                    os.write(master, b"\x1b[?62;22c")
-                    answered += 1
-                if b"\x1b[6n" in data:
-                    os.write(master, b"\x1b[1;1R")
-                if b"\x1b]11;?" in data:
-                    os.write(master, b"\x1b]11;rgb:0000/0000/0000\x1b\\")
+                # The colors, the cursor position and the device attributes, answered in the
+                # order they were asked, as a terminal answers them.
+                while True:
+                    asked = [(output.find(query, answered), query, answer) for query, answer in TERMINAL_ANSWERS]
+                    asked = [found for found in asked if found[0] >= 0]
+                    if not asked:
+                        break
+                    at, query, answer = min(asked)
+                    os.write(master, answer)
+                    answered = at + len(query)
             elif process.poll() is not None:
                 break
             if not typed and ((wait_for and wait_for.encode() in plain(output).encode())

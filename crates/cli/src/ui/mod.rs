@@ -186,17 +186,20 @@ pub(crate) fn run(target: &Target, options: &Options, context: &Context) -> Resu
 
 /// Asks the terminal for its background color before the interface takes it over, and
 /// waits up to `timeout`. The primary device attributes are asked last: every terminal
-/// answers them, so their answer ends the wait early.
+/// answers them, so their answer ends the wait early. A terminal that answers them first,
+/// as a multiplexer may, gets a moment more for the color, so that its answer is not read
+/// as typed keys later.
 fn query_background(timeout: Duration) -> Option<(u8, u8, u8)> {
     use tx0_tui::input::{Parser, Reply};
     let mut terminal = tx0_sys::term::Terminal::open().ok()?;
     terminal.enable_raw().ok()?;
     terminal.write_all(b"\x1b]11;?\x1b\\\x1b[c").ok()?;
-    let deadline = Instant::now() + timeout;
+    let mut deadline = Instant::now() + timeout;
     let mut parser = Parser::new();
     let mut events = Vec::new();
     let mut buffer = [0u8; 1024];
     let mut background = None;
+    let mut attributes = false;
     loop {
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -209,8 +212,17 @@ fn query_background(timeout: Duration) -> Option<(u8, u8, u8)> {
         parser.feed(&buffer[..n], &mut events);
         for event in events.drain(..) {
             match event {
-                tx0_tui::Event::Reply(Reply::Background(r, g, b)) => background = Some((r, g, b)),
-                tx0_tui::Event::Reply(Reply::Attributes) => return background,
+                tx0_tui::Event::Reply(Reply::Background(r, g, b)) => {
+                    background = Some((r, g, b));
+                    if attributes {
+                        return background;
+                    }
+                }
+                tx0_tui::Event::Reply(Reply::Attributes) if background.is_some() => return background,
+                tx0_tui::Event::Reply(Reply::Attributes) => {
+                    attributes = true;
+                    deadline = deadline.min(Instant::now() + Duration::from_millis(50));
+                }
                 _ => {}
             }
         }
