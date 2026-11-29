@@ -393,6 +393,13 @@ impl<'a> Context<'a> {
         self.rules
     }
 
+    /// The running rule and the rules after it in this analysis of the file. The rules
+    /// before it have run already.
+    #[must_use]
+    pub fn rules_from_here(&self) -> &'a [(&'a dyn Rule, &'a Effective)] {
+        &self.rules[self.at.min(self.rules.len())..]
+    }
+
     /// Spares the rules after this one for which `skip` says yes their run on this file,
     /// for a family of rules whose first member finds out what the others would find. A
     /// skipped rule must have found nothing.
@@ -828,7 +835,7 @@ fn analyze_tree(
         let i = at as usize;
         let (rule, effective) = rules[i];
         let Some(severity) = plan.severity(i) else { continue };
-        if rule.project().is_some() || facts.is_skipped(i) {
+        if facts.is_skipped(i) || rule.project().is_some() {
             continue;
         }
         let mut cx = Context {
