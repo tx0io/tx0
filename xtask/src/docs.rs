@@ -46,6 +46,9 @@ fn languages() -> Vec<(&'static str, Vec<RuleInfo>)> {
         ("Rust", tx0_rust_rules::rules()),
         ("C#", tx0_csharp_rules::rules()),
         ("C++", tx0_cpp_rules::rules()),
+        ("Dockerfile", tx0_dockerfile_rules::rules()),
+        ("Kubernetes, GitHub Actions and Compose (YAML)", tx0_yaml_rules::rules()),
+        ("Terraform", tx0_terraform_rules::rules()),
         ("Secrets (every text file)", tx0_secrets_rules::rules()),
         ("SQL", tx0_sql_rules::rules()),
         ("HTML", tx0_html_rules::rules()),
@@ -61,6 +64,7 @@ fn short(language: &str) -> &str {
         "JavaScript and TypeScript" => "JS/TS",
         "Secrets (every text file)" => "Secrets",
         "CSS, SCSS and Less" => "CSS",
+        "Kubernetes, GitHub Actions and Compose (YAML)" => "YAML",
         other => other,
     }
 }

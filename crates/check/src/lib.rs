@@ -720,18 +720,20 @@ impl Checker {
         }
     }
 
-    /// What runs on `path`, with the selection of each slot from `select`, or `None` if no
-    /// rule does.
-    /// `language` is the language pack that checks `path`, if any (see [`Checker::pack_at`]).
+    /// What runs on `path`, a file of `size` bytes, with the selection of each slot from
+    /// `select`, or `None` if no rule does. `language` is the language pack that checks
+    /// `path`, if any (see [`Checker::pack_at`]).
     fn plan(
         &self,
         path: &str,
+        size: u64,
         language: Option<usize>,
         select: impl Fn(usize) -> Arc<Selection>,
     ) -> Option<Plan<'_>> {
         let selection = language.map(&select).filter(|s| !s.rules.is_empty());
         let overlays: Vec<(usize, Arc<Selection>)> = (0..self.overlays.len())
             .filter(|&at| (self.overlays[at].handles)(path))
+            .filter(|&at| language.is_some() || size <= self.overlays[at].largest)
             .map(|at| (at, select(self.packs.len() + at)))
             .filter(|(_, s)| !s.rules.is_empty())
             .collect();
@@ -1046,10 +1048,10 @@ impl Checker {
     /// of a file are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
+        let size = u64::try_from(text.len()).unwrap_or(u64::MAX);
+        let language = self.pack_at(path, &self.shares(request.files), request.config);
         let plan =
-            self.plan(path, self.pack_at(path, &self.shares(request.files), request.config), |slot| {
-                Arc::new(self.select(request.config, slot, path))
-            })?;
+            self.plan(path, size, language, |slot| Arc::new(self.select(request.config, slot, path)))?;
         let pack = plan.pack;
         let facts = project_facts(request.root, path, &plan.pack_rules());
         let environment = plan.language.and_then(|at| self.environments(request.root).swap_remove(at));
@@ -1140,7 +1142,8 @@ impl Checker {
         sink: Option<&Sink>,
     ) -> io::Result<Option<FileOutcome>> {
         let Run { selections, environments, projects, shares } = *run;
-        let Some(plan) = self.plan(&entry.path, self.pack_at(&entry.path, shares, request.config), |slot| {
+        let language = self.pack_at(&entry.path, shares, request.config);
+        let Some(plan) = self.plan(&entry.path, entry.stat.size, language, |slot| {
             self.selection(selections, request.config, slot, &entry.path)
         }) else {
             return Ok(None);

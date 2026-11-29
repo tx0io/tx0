@@ -44,9 +44,9 @@ pub(crate) fn run(
 }
 
 /// The comment marker of a file's language.
-fn marker(language: &str) -> &'static str {
+pub(crate) fn marker(language: &str) -> &'static str {
     match language {
-        "python" | "text" => "#",
+        "python" | "text" | "yaml" | "dockerfile" | "hcl" => "#",
         _ => "//",
     }
 }
