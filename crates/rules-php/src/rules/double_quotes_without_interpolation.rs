@@ -22,10 +22,11 @@ fn check(cx: &mut Context<'_>) {
     for literal in cx.nodes_of(LITERAL) {
         let Some(token) = literal.first_token().filter(|t| t.kind() == STRING) else { continue };
         let text = token.text();
-        if text.first() != Some(&b'"') {
+        // A string cut off by damaged input has no closing quote, and may be the lone `"`.
+        if text.len() < 2 || text.first() != Some(&b'"') || text.last() != Some(&b'"') {
             continue;
         }
-        let body = &text[1..text.len().saturating_sub(1)];
+        let body = &text[1..text.len() - 1];
         if body.iter().any(|b| matches!(b, b'\\' | b'$' | b'\'' | b'\n')) {
             continue;
         }

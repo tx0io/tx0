@@ -449,6 +449,16 @@ $c = 'Saved';
 }
 
 #[test]
+fn double_quotes_without_interpolation_on_a_string_cut_off() {
+    // Damaged input can end in a string without its closing quote, even a lone `"`.
+    let rule = common::rule("double-quotes-without-interpolation");
+    for text in ["<?php\n$d = \"", "<?php\n$d = \"Saved"] {
+        let report = run(&pack_with(Vec::new()), rule.as_ref(), text);
+        assert!(report.findings.is_empty(), "{text:?}: {:?}", report.findings);
+    }
+}
+
+#[test]
 fn sizes() {
     let class = |n: usize| {
         let mut s = String::from("<?php\nclass Big\n{\n");
