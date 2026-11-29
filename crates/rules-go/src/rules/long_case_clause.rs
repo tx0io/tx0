@@ -24,11 +24,11 @@ impl LongCaseClause {
             &["maintainability"],
             "a case of a switch has more lines of code than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_lines".to_owned(),
-            default: ParamValue::Integer(30),
-            description: "the most lines of code the body of one case may have".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_lines",
+            ParamValue::Integer(30),
+            "the most lines of code the body of one case may have",
+        )];
         Self(info)
     }
 }

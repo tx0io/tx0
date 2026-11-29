@@ -61,7 +61,7 @@ impl Rule for ConstantFunction {
                 continue;
             }
             let Some(name) = decl.child(NAME) else { continue };
-            cx.report(name, format!("`{}` only returns `{}`", text(name), one_line(value)))
+            cx.report(name, format!("`{}` only returns `{}`", text(name), snippet(value)))
                 .note("use a constant or a property")
                 .emit();
         }

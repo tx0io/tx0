@@ -22,11 +22,11 @@ impl TooManyParameters {
             &["maintainability"],
             "a function takes more parameters than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_parameters".to_owned(),
-            default: ParamValue::Integer(7),
-            description: "the most parameters a function may take".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_parameters",
+            ParamValue::Integer(7),
+            "the most parameters a function may take",
+        )];
         Self(info)
     }
 }

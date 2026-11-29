@@ -3,7 +3,7 @@ use tx0_csharp::kind::{BANG, MINUS, PREFIX_EXPR, TILDE};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::one_line;
+use crate::syntax::snippet;
 
 /// `!!done` is `done` and `~~mask` is `mask`: the doubled operator undoes itself. It is
 /// usually a typing slip, or a leftover from another language where `!!` converts to bool.
@@ -49,7 +49,7 @@ impl Rule for DoubledUnary {
             }) {
                 continue;
             }
-            let shown = one_line(cx, expr);
+            let shown = snippet(expr);
             cx.report(expr, format!("`{shown}` applies the same operator twice, which undoes itself")).emit();
         }
     }

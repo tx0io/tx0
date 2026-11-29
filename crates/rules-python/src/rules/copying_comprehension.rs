@@ -3,8 +3,6 @@ use tx0_diagnostics::Applicability;
 use tx0_python::kind::{ASYNC_KW, COMP_FOR, COMP_IF, LIST_COMP, NAME, SET_COMP};
 use tx0_rule::{Context, Rule, replace};
 
-use crate::syntax::one_line;
-
 use super::info;
 
 /// `[x for x in items]` builds a list of the items as they are; `list(items)` says the same
@@ -53,7 +51,7 @@ impl Rule for CopyingComprehension {
                     continue;
                 }
                 let call = if kind == LIST_COMP { "list" } else { "set" };
-                let fixed = format!("{call}({})", one_line(cx, iterable));
+                let fixed = format!("{call}({})", cx.one_line(iterable));
                 cx.report(
                     comp,
                     format!("this comprehension only copies its iterable; `{fixed}` says the same"),

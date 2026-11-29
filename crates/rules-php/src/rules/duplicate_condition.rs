@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{condition, may_vary, one_line, recovered, same_tokens};
+use crate::syntax::{condition, may_vary, recovered, same_tokens_any_case, snippet};
 
 /// `if ($a) ... elseif ($a) ...`: a condition repeated further down a chain of `if`,
 /// `elseif` and `else if` can never be true there, since the first one already took the
@@ -57,8 +57,8 @@ impl Rule for DuplicateCondition {
                 if may_vary(*later) || recovered(*later) {
                     continue;
                 }
-                if let Some(earlier) = conditions[..i].iter().find(|c| same_tokens(**c, *later)) {
-                    let text = one_line(cx, *later);
+                if let Some(earlier) = conditions[..i].iter().find(|c| same_tokens_any_case(**c, *later)) {
+                    let text = snippet(*later);
                     cx.report(*later, format!("the condition `{text}` was already checked above"))
                         .label(*earlier, "first checked here")
                         .note("this branch can never run")

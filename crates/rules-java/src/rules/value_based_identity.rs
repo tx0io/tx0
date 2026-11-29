@@ -6,7 +6,7 @@ use tx0_java::kind::{BINARY_EXPR, LITERAL};
 
 use super::facts::has_class;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, operation, unparen};
+use crate::syntax::{operation, unparen};
 
 /// `LocalDate`, `Instant`, `Duration`, `Optional` and the other value-based classes of the
 /// JDK make no promise about identity: two equal values may or may not be the same object,
@@ -66,8 +66,7 @@ impl Rule for ValueBasedIdentity {
             });
             if let Some(class) = class {
                 let simple = class.rsplit('.').next().unwrap_or(class);
-                found
-                    .push((expr, format!("`{}` compares `{simple}` values by identity", one_line(cx, expr))));
+                found.push((expr, format!("`{}` compares `{simple}` values by identity", cx.one_line(expr))));
             }
         }
         for (node, message) in found {

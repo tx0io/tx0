@@ -7,16 +7,15 @@ use tx0_go::kind::{
     SELECTOR_EXPR, SEMICOLON, SHORT_VAR_DECL, STRING, UNARY_EXPR,
 };
 use tx0_rule::Context;
-use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken, TriviaClass};
+use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken, TriviaClass, shape};
 
 use crate::scope::{Scopes, Target};
 
-/// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
-pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
-    fn significant(n: SyntaxNode<'_>) -> impl Iterator<Item = (SyntaxKind, &[u8])> {
-        n.tokens().filter(|t| !t.text().is_empty()).map(|t| (t.kind(), t.text()))
-    }
-    significant(a).eq(significant(b))
+pub(crate) use tx0_syntax::shape::same_tokens;
+
+/// An expression without the parentheses around it.
+pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    shape::innermost(node, PAREN_EXPR)
 }
 
 /// Whether evaluating the expression may have effects or give a different value each time,
@@ -34,17 +33,6 @@ pub(crate) fn may_vary_besides_len(expr: SyntaxNode<'_>) -> bool {
     std::iter::once(expr).chain(expr.descendants()).any(|n| {
         n.child_token(ARROW).is_some() || (n.kind() == CALL_EXPR && !n.first_child().is_some_and(builtin))
     })
-}
-
-/// The node without enclosing parentheses.
-pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
-    while node.kind() == PAREN_EXPR {
-        match node.first_child() {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
 }
 
 /// The operator token of a binary expression.
@@ -153,11 +141,6 @@ pub(crate) fn may_change(code: SyntaxNode<'_>, name: &[u8]) -> bool {
                         && p.first_child() == Some(parent)
                 }))
     })
-}
-
-/// The source text of a node on one line, for messages.
-pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
-    cx.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Whether a comment comes right before a token.
@@ -522,16 +505,6 @@ pub(crate) fn changed_besides(function: SyntaxNode<'_>, name: &[u8], declared: u
             parent.parent().is_some_and(|p| p.kind() == SHORT_VAR_DECL) && n.text_range().start == declared;
         changes && !declaration
     })
-}
-
-/// The nodes of several kinds, in text order with parents before their children, as a walk
-/// of the whole tree would meet them, from the kind index.
-pub(crate) fn nodes_of_kinds<'a>(cx: &Context<'a>, kinds: &[SyntaxKind]) -> Vec<SyntaxNode<'a>> {
-    let mut nodes: Vec<SyntaxNode<'a>> = kinds.iter().flat_map(|&k| cx.nodes_of(k)).collect();
-    if kinds.len() > 1 {
-        nodes.sort_unstable_by_key(|n| n.id().0);
-    }
-    nodes
 }
 
 /// The value a declaration gives its name: the expression paired with it, or the single

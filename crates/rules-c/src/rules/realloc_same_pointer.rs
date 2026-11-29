@@ -63,7 +63,7 @@ impl Rule for ReallocSamePointer {
             {
                 continue;
             }
-            let name = crate::syntax::one_line(cx, target);
+            let name = cx.one_line(target);
             cx.report(assign, format!("if `realloc` fails, `{name}` becomes NULL and the old block leaks"))
                 .note("assign the result to another variable and check it before replacing the pointer")
                 .emit();

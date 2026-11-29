@@ -54,7 +54,6 @@ impl Rule for ElseAfterJump {
             }
             let range = else_kw.text_range();
             let symbol = crate::symbol(stmt);
-            let _ = otherwise;
             cx.report_span(
                 tx0_diagnostics::Span::new(range.start, range.end),
                 symbol,

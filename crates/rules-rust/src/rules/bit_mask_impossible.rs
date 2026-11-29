@@ -1,6 +1,7 @@
 use tx0_rule::Context;
 use tx0_rust::kind::*;
 
+use crate::syntax::one_line_cut;
 use crate::syntax::*;
 
 declare! {
@@ -31,7 +32,7 @@ impl BitMaskImpossible {
                 continue;
             }
             let outcome = if op.operator == "==" { "false" } else { "true" };
-            cx.report(expr, format!("`{}` is always {outcome}", one_line(cx, expr))).emit();
+            cx.report(expr, format!("`{}` is always {outcome}", one_line_cut(cx, expr))).emit();
         }
     }
 }

@@ -3,7 +3,7 @@ use tx0_csharp::kind::BINARY_EXPR;
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{int_value, one_line, operation, plain_path, same_tokens, unparen};
+use crate::syntax::{int_value, operation, plain_path, same_tokens, snippet, unparen};
 
 use super::info;
 
@@ -59,7 +59,7 @@ impl Rule for ImpossibleRange {
             if !empty(a, b) {
                 continue;
             }
-            let shown = one_line(cx, expr);
+            let shown = snippet(expr);
             let answer = if and { "false" } else { "true" };
             cx.report(expr, format!("`{shown}` is always {answer}"))
                 .note("check the bounds and the operators")

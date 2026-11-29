@@ -50,11 +50,9 @@ impl Rule for VoidMain {
                 continue;
             }
             let Some(specifiers) = def.child(SPECIFIERS) else { continue };
-            let Some(void) = specifiers.child_tokens().find(|t| t.kind() == VOID_KW) else { continue };
-            if recovered(def) {
+            if !specifiers.child_tokens().any(|t| t.kind() == VOID_KW) || recovered(def) {
                 continue;
             }
-            let _ = void;
             cx.report(specifiers, "`main` is defined to return `void`")
                 .note("`main` returns `int`, the exit status of the program")
                 .emit();

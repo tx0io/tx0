@@ -21,11 +21,8 @@ impl TooManyCases {
             &["maintainability"],
             "a switch has more cases than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_cases".to_owned(),
-            default: ParamValue::Integer(30),
-            description: "the most case clauses a switch may have".to_owned(),
-        }];
+        info.params =
+            vec![Param::new("max_cases", ParamValue::Integer(30), "the most case clauses a switch may have")];
         Self(info)
     }
 }

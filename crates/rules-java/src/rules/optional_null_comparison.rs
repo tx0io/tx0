@@ -5,7 +5,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{asserted, one_line, operation, recovered, unparen};
+use crate::syntax::{asserted, operation, recovered, unparen};
 
 /// `if (result == null)` where `result` is an `Optional`: an `Optional` stands for a value
 /// that may be absent so that it is never null itself. Comparing it with `null` usually
@@ -70,7 +70,7 @@ impl Rule for OptionalNullComparison {
             {
                 continue;
             }
-            let shown = one_line(cx, unparen(value));
+            let shown = cx.one_line(unparen(value));
             let test = if op.operator == "==" { "isEmpty()" } else { "isPresent()" };
             cx.report(
                 expr,

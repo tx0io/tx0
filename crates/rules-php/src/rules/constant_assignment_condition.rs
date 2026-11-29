@@ -3,7 +3,7 @@ use tx0_php::kind::{ELSEIF_CLAUSE, EQ, IF_STMT, LITERAL, WHILE_STMT};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::{condition, one_line, operation, unparen};
+use crate::syntax::{condition, operation, snippet, unparen};
 
 /// `if ($status = 'done')`: a condition that assigns a literal is always true or always
 /// false, and was almost always meant as the comparison `==`. Assigning the result of a
@@ -36,7 +36,7 @@ impl Rule for ConstantAssignmentCondition {
             if op.op.kind() != EQ || unparen(op.right).kind() != LITERAL || cond.child_tokens().count() > 1 {
                 continue;
             }
-            let text = one_line(cx, cond);
+            let text = snippet(cond);
             cx.report(cond, format!("the condition `{text}` assigns instead of comparing"))
                 .note("an assignment of a literal is always true or always false; `==` or `===` was probably meant")
                 .emit();

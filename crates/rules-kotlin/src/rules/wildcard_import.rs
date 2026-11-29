@@ -38,7 +38,7 @@ impl Rule for WildcardImport {
                 continue;
             }
             let Some(name) = import.child(QUALIFIED_NAME) else { continue };
-            cx.report(import, format!("every name of `{}` is imported", one_line(name))).emit();
+            cx.report(import, format!("every name of `{}` is imported", snippet(name))).emit();
         }
     }
 }

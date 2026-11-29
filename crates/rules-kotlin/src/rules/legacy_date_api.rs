@@ -49,7 +49,7 @@ impl Rule for LegacyDateApi {
             if !legacy {
                 continue;
             }
-            cx.report(call.callee, format!("`{}` is a legacy date type", one_line(call.callee)))
+            cx.report(call.callee, format!("`{}` is a legacy date type", snippet(call.callee)))
                 .note("use the types of `java.time`")
                 .emit();
         }

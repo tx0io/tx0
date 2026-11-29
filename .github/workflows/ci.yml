@@ -33,6 +33,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --locked --workspace --all-targets
       - run: cargo xtask policy
+      - run: cargo xtask lint-architecture
       - run: cargo xtask docs --check
       - run: cargo xtask rules-audit
 

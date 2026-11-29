@@ -44,7 +44,7 @@ impl Rule for DiscardedComparison {
                 if !is_discarded(node) {
                     continue;
                 }
-                cx.report(node, format!("the result of `{}` is not used", one_line(node)))
+                cx.report(node, format!("the result of `{}` is not used", snippet(node)))
                     .note("assign it, test it, or remove it")
                     .emit();
             }

@@ -5,7 +5,6 @@ use tx0_rule::{Context, Rule, Triggers};
 use super::info;
 use crate::comparison::{chain_root, pairs, satisfiable};
 use crate::scope::Scopes;
-use crate::syntax::one_line;
 
 /// `if n > 10 && n < 5` or `if kind == "a" && kind == "b"`: no value is in both ranges, or
 /// equal to two different constants, so the condition is always false and its branch
@@ -54,7 +53,7 @@ impl Rule for ImpossibleConjunction {
                 if satisfiable(&a, &b) != Some(false) {
                     continue;
                 }
-                let subject = one_line(cx, a.subject);
+                let subject = cx.one_line(a.subject);
                 cx.report(
                     expr,
                     format!("no value of `{subject}` meets both comparisons, so this is always false"),

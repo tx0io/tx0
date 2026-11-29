@@ -36,7 +36,7 @@ fn check(cx: &mut Context<'_>) {
         seen.into_values().filter(|uses| uses.len() >= 3).map(|uses| (uses[0], uses.len())).collect();
     found.sort_by_key(|(n, _)| n.text_range().start);
     for (first, count) in found {
-        let text = crate::syntax::one_line(cx, first);
+        let text = crate::syntax::snippet(first);
         cx.report(first, format!("{text} is written {count} times in this file"))
             .note("name it with a constant")
             .emit();

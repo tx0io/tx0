@@ -10,7 +10,7 @@ homepage.workspace = true
 publish.workspace = true
 
 [dependencies]
-tx0-index.workspace = true
+tx0-glob.workspace = true
 tx0-toml.workspace = true
 
 [dev-dependencies]

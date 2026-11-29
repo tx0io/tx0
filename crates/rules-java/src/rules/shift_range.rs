@@ -45,7 +45,7 @@ impl Rule for ShiftRange {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for expr in crate::syntax::nodes_of_kinds(cx, &[BINARY_EXPR, ASSIGN_EXPR]) {
+        for expr in cx.nodes_of_kinds(&[BINARY_EXPR, ASSIGN_EXPR]) {
             let Some(op) = operation(expr) else { continue };
             if !matches!(op.operator, "<<" | ">>" | ">>>" | "<<=" | ">>=" | ">>>=") {
                 continue;

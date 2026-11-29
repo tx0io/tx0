@@ -5,7 +5,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, int_literal, one_line, unparen};
+use crate::syntax::{Call, int_literal, unparen};
 use crate::types::names_class;
 
 /// `Math.min(Math.max(value, 100), 10)` always gives 10: the inner call returns at least
@@ -56,7 +56,7 @@ impl Rule for InvertedClamp {
             if lower <= upper {
                 continue;
             }
-            let text = one_line(cx, expr);
+            let text = cx.one_line(expr);
             cx.report(expr, format!("`{text}` always gives the same value"))
                 .note(format!(
                     "the lower bound {lower} is above the upper bound {upper}; the bounds are swapped"

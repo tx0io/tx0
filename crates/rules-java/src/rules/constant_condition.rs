@@ -98,7 +98,7 @@ impl Rule for ConstantCondition {
             found.push((node, value));
         }
         for (node, value) in found {
-            let text = crate::syntax::one_line(cx, node);
+            let text = cx.one_line(node);
             cx.report(node, format!("`{text}` is always {value} here"))
                 .note("the values assigned before it decide it on every path")
                 .emit();

@@ -65,7 +65,7 @@ fn main() {
             stage_analyze_tier(label, pack, &catalog, tier, path, &sample);
         }
     }
-    stage_findings(&packs[0], &root);
+    stage_findings(&root);
 }
 
 fn stage_parse(label: &str, pack: &LanguagePack, text: &str) {
@@ -424,7 +424,7 @@ fn stage_analyze_tier(
 }
 
 /// What every finding costs after the analysis: sorting, ids and the JSON output.
-fn stage_findings(pack: &LanguagePack, root: &str) {
+fn stage_findings(root: &str) {
     const FILES: usize = 200;
     const PER_FILE: usize = 100;
     let sample = fs::read_to_string(Path::new(root).join(SAMPLES[0].1)).expect("read a sample");
@@ -461,7 +461,6 @@ fn stage_findings(pack: &LanguagePack, root: &str) {
     });
     let nanos = time.as_secs_f64() * 1e9 / count as f64;
     report("findings", "json", nanos, "ns-per-finding");
-    let _ = pack;
 }
 
 fn best(mut f: impl FnMut()) -> Duration {

@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::BINARY_EXPR;
 use tx0_rule::{Context, Rule};
 
-use crate::syntax::{asserted, int_value, one_line, operation};
+use crate::syntax::{asserted, int_value, operation, snippet};
 use crate::types::type_of;
 
 use super::info;
@@ -55,7 +55,7 @@ impl Rule for UnsignedSignTest {
             if !matches!(ty.as_str(), "uint" | "ulong" | "ushort" | "byte" | "nuint" | "UInt32" | "UInt64") {
                 continue;
             }
-            let shown = one_line(cx, expr);
+            let shown = snippet(expr);
             cx.report(expr, format!("`{shown}` is always {answer}, as the `{ty}` is never negative")).emit();
         }
     }

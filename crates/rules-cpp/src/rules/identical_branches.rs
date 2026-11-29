@@ -5,7 +5,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
 use crate::scope::Scopes;
-use crate::syntax::{is_directive, one_line, same_tokens};
+use crate::syntax::{is_directive, same_tokens};
 
 /// `if (c) f(x); else f(x);` and `c ? a : a`: both branches do the same, so the condition
 /// decides nothing. Usually one branch was copied and not changed.
@@ -67,7 +67,7 @@ impl Rule for IdenticalBranches {
             let what = if node.kind() == IF_STMT {
                 "both branches of the `if` do the same".to_owned()
             } else {
-                format!("both branches of the conditional expression are `{}`", one_line(cx, then))
+                format!("both branches of the conditional expression are `{}`", cx.one_line(then))
             };
             cx.report(at, what)
                 .label(otherwise, "the same as the first branch")

@@ -19,11 +19,11 @@ impl TooManyReturns {
             &["maintainability"],
             "a function has more `return` expressions than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_returns".to_owned(),
-            default: ParamValue::Integer(8),
-            description: "the most `return` expressions a function may have".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_returns",
+            ParamValue::Integer(8),
+            "the most `return` expressions a function may have",
+        )];
         Self(info)
     }
 }

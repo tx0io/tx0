@@ -42,7 +42,7 @@ impl Rule for UnderscoreName {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        let test_file = cx.path().ends_with("_test.go");
+        let test_file = cx.in_test_file();
         let mut found: Vec<(SyntaxToken<'_>, &str)> = Vec::new();
         for function in cx.nodes_of(FUNC_DECL) {
             let Some(name) = function.child_token(IDENT) else { continue };

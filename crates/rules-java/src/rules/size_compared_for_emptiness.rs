@@ -7,7 +7,7 @@ use tx0_java::kind::BINARY_EXPR;
 use super::facts::int_value;
 use super::support::{calls_named, string_value};
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, operation, unparen};
+use crate::syntax::{Call, operation, unparen};
 use crate::types::{STRING, type_of};
 
 /// `list.size() == 0`, `name.length() > 0` and `name.equals("")` ask whether something is
@@ -75,7 +75,7 @@ impl Rule for SizeComparedForEmptiness {
             if emptiness {
                 found.push((
                     expr,
-                    format!("`{}` tests for emptiness; `isEmpty()` says so directly", one_line(cx, expr)),
+                    format!("`{}` tests for emptiness; `isEmpty()` says so directly", cx.one_line(expr)),
                 ));
             }
         }
@@ -88,7 +88,7 @@ impl Rule for SizeComparedForEmptiness {
             if empty_arg || empty_receiver {
                 found.push((
                     node,
-                    format!("`{}` tests for emptiness; `isEmpty()` says so directly", one_line(cx, node)),
+                    format!("`{}` tests for emptiness; `isEmpty()` says so directly", cx.one_line(node)),
                 ));
             }
         }

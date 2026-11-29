@@ -8,7 +8,7 @@ use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{one_line, string_value, unparen};
+use crate::syntax::{string_value, unparen};
 
 /// `{"a": 1, "a": 2}`: when a dict display gives the same key twice, the later value
 /// replaces the earlier one, which is then written for nothing. Keys are compared as Python
@@ -55,7 +55,7 @@ impl Rule for DuplicateKey {
                 let Some(node) = entry.first_child() else { continue };
                 let Some(key) = key(node) else { continue };
                 if let Some(&first) = seen.get(&key) {
-                    let text = one_line(cx, node);
+                    let text = cx.one_line(node);
                     cx.report(node, format!("the key `{text}` is given again, so its earlier value is lost"))
                         .label(first, "first given here")
                         .emit();

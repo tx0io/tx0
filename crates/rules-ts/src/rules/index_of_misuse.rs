@@ -5,9 +5,7 @@ use tx0_ts::kind::{BINARY_EXPR, CALL_EXPR};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{
-    Constant, arguments, callee_name, constant, member, one_line, operation, recovered, unparen,
-};
+use crate::syntax::{Constant, arguments, callee_name, constant, member, operation, recovered, unparen};
 
 /// Two ways to get `indexOf` wrong:
 ///
@@ -63,7 +61,7 @@ impl Rule for IndexOfMisuse {
             let positive = (op.operator == ">" && is_index_of(unparen(op.left)) && zero(op.right))
                 || (op.operator == "<" && zero(op.left) && is_index_of(unparen(op.right)));
             if positive && !recovered(expr) {
-                cx.report(expr, format!("`{}` misses a match at index 0", one_line(cx, expr)))
+                cx.report(expr, format!("`{}` misses a match at index 0", cx.one_line(expr)))
                     .note("use `>= 0` or `includes` to test for any match")
                     .emit();
             }

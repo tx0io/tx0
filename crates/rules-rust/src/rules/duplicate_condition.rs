@@ -2,7 +2,8 @@ use tx0_rule::Context;
 use tx0_rust::kind::IF_EXPR;
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{may_vary, one_line, same_tokens};
+use crate::syntax::one_line_cut;
+use crate::syntax::{may_vary, same_tokens};
 
 declare! {
     /// `if a { .. } else if a { .. }`: the second branch can never run, since the first
@@ -28,7 +29,7 @@ impl DuplicateCondition {
                 let Some(condition) = current.first_child() else { break };
                 if let Some(earlier) = seen.iter().find(|e| same_tokens(**e, condition)) {
                     if !may_vary(condition) {
-                        let text = one_line(cx, condition);
+                        let text = one_line_cut(cx, condition);
                         cx.report(condition, format!("`{text}` was already tested in this chain"))
                             .label(*earlier, "tested first here")
                             .note("this branch never runs")

@@ -49,7 +49,7 @@ impl Rule for RedundantNotNullAssertion {
                 continue;
             }
             let range = bang.text_range();
-            cx.report(node, format!("`{}` can never be null, so `!!` does nothing", one_line(operand)))
+            cx.report(node, format!("`{}` can never be null, so `!!` does nothing", snippet(operand)))
                 .fix(
                     Applicability::Safe,
                     "remove `!!`",

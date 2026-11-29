@@ -34,6 +34,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
         rules,
         summarize: None,
@@ -56,6 +57,12 @@ pub(crate) fn symbol(node: SyntaxNode<'_>) -> String {
 fn comment_body(comment: &str) -> &str {
     let body = comment.strip_prefix("<!--").unwrap_or(comment);
     body.strip_suffix("-->").unwrap_or(body)
+}
+
+/// Whether a path holds tests: the pack relies on no convention for it, so no file counts
+/// as one.
+fn tests(_path: &str) -> bool {
+    false
 }
 
 /// Build output and copied packages.

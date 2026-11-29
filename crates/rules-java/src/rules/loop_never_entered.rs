@@ -7,7 +7,7 @@ use super::info;
 use super::loop_condition_never_changes::condition;
 use super::support::initializer;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, operation, recovered, unparen};
+use crate::syntax::{operation, recovered, unparen};
 
 /// `for (int i = 10; i < 5; i++)` never runs its body: the counter starts where the
 /// condition is already false. Usually the bounds or the comparison were swapped.
@@ -84,7 +84,7 @@ impl Rule for LoopNeverEntered {
             }
         }
         for test in found {
-            let text = one_line(cx, test);
+            let text = cx.one_line(test);
             cx.report(test, format!("`{text}` is false for the starting value, so the loop body never runs"))
                 .emit();
         }

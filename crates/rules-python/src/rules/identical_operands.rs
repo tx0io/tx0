@@ -7,7 +7,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::{Element, SyntaxKind, SyntaxNode};
 
 use super::info;
-use crate::syntax::{may_vary, one_line, same_tokens, unparen};
+use crate::syntax::{may_vary, same_tokens, unparen};
 
 /// `a and a`, `x < x`: an operator applied to the same operand twice gives a fixed or
 /// redundant result, which usually means one side was meant to be something else.
@@ -80,7 +80,7 @@ impl Rule for IdenticalOperands {
                 if expr.kind() == COMPARE_EXPR && asserted(expr) {
                     continue;
                 }
-                let operand = one_line(cx, left);
+                let operand = cx.one_line(left);
                 cx.report(expr, format!("both operands of `{operator}` are `{operand}`")).emit();
                 // One finding for the expression: a long chain of the same comparison would
                 // otherwise give one for every link, all at the same place.

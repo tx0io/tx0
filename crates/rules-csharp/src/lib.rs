@@ -36,6 +36,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
         rules,
         summarize: None,
@@ -90,6 +91,12 @@ fn comment_body(comment: &str) -> &str {
         .strip_prefix("//")
         .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
         .unwrap_or(comment)
+}
+
+/// Whether a path holds tests: it is in a directory named `test` or `tests`, or in a
+/// project whose name ends in `Tests`, as .NET test projects are named.
+fn tests(path: &str) -> bool {
+    path.split('/').rev().skip(1).any(|dir| matches!(dir, "test" | "tests") || dir.ends_with("Tests"))
 }
 
 /// Build output, package caches and the files that designers and code generators write

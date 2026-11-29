@@ -66,7 +66,7 @@ impl Rule for IdenticalFunctions {
             }
             let key = (count, hasher.finish());
             match groups.get(&key) {
-                Some(first) if !same_tokens(shape::body(*first), body) => {}
+                Some(first) if !same_texts(shape::body(*first), body) => {}
                 Some(first) => {
                     let Some(head) = shape::head(function) else { continue };
                     let message = format!("this body repeats the one of {}", shape::function_label(*first));
@@ -82,8 +82,8 @@ impl Rule for IdenticalFunctions {
     }
 }
 
-/// Whether two bodies have the same tokens, apart from comments and spacing.
-fn same_tokens(first: Option<SyntaxNode<'_>>, second: SyntaxNode<'_>) -> bool {
+/// Whether two bodies have tokens of the same text, apart from comments and spacing.
+fn same_texts(first: Option<SyntaxNode<'_>>, second: SyntaxNode<'_>) -> bool {
     let Some(first) = first else { return false };
     let mut a = first.tokens().filter(|t| !t.text().is_empty());
     let mut b = second.tokens().filter(|t| !t.text().is_empty());

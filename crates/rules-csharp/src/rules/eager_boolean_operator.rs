@@ -3,7 +3,7 @@ use tx0_csharp::kind::{BINARY_EXPR, IS_EXPR, PREFIX_EXPR};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{one_line, operation, unparen};
+use crate::syntax::{operation, snippet, unparen};
 
 use super::info;
 
@@ -46,7 +46,7 @@ impl Rule for EagerBooleanOperator {
                 continue;
             }
             if comparison(op.left) && comparison(op.right) {
-                let shown = one_line(cx, expr);
+                let shown = snippet(expr);
                 let short = if op.operator == "&" { "&&" } else { "||" };
                 cx.report(expr, format!("`{shown}` evaluates both sides; `{short}` stops early")).emit();
             }

@@ -6,7 +6,7 @@ use tx0_ts::kind::{BINARY_EXPR, NAME_REF};
 use super::identical_operands::asserted;
 use super::info;
 use crate::scope::{Scopes, Target};
-use crate::syntax::{has_name, may_vary, one_line, operation, recovered, same_tokens, unparen};
+use crate::syntax::{has_name, may_vary, operation, recovered, same_tokens, unparen};
 
 /// `x !== x` and `x === x`: comparing a value with itself is true, or false, for every
 /// value except NaN, so the comparison is a test for NaN. Written that way it is easy to
@@ -64,11 +64,11 @@ impl Rule for SelfComparisonForNan {
             {
                 continue;
             }
-            let operand = one_line(cx, left);
+            let operand = cx.one_line(left);
             let test = format!("{}Number.isNaN({operand})", if negated { "!" } else { "" });
             let message = format!(
                 "`{}` tests whether `{operand}` is NaN; `{test}` says so directly",
-                one_line(cx, expr)
+                cx.one_line(expr)
             );
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
             let fixable = left.kind() == NAME_REF

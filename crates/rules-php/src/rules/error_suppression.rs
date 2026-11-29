@@ -3,7 +3,7 @@ use tx0_php::kind::{AT, PREFIX_EXPR};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::one_line;
+use crate::syntax::snippet;
 
 /// `@file_get_contents($url)`: the `@` operator hides every warning and notice of the
 /// expression, including the ones that explain a failure, and makes the failure surface
@@ -31,7 +31,7 @@ impl Rule for ErrorSuppression {
         let found: Vec<_> =
             cx.nodes_of(PREFIX_EXPR).filter(|e| e.first_token().is_some_and(|t| t.kind() == AT)).collect();
         for node in found {
-            let text = node.first_child().map(|c| one_line(cx, c)).unwrap_or_default();
+            let text = node.first_child().map(|c| snippet(c)).unwrap_or_default();
             cx.report(node, format!("the errors of `{text}` are silenced"))
                 .note("check the result and handle the failure instead of hiding its warnings")
                 .emit();
