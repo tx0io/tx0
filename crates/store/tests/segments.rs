@@ -10,7 +10,7 @@ use std::time::Instant;
 
 use tx0_fingerprint::Fingerprint;
 use tx0_store::{Config, SegmentReader, SegmentStore};
-use tx0_testkit::{Rng, TempDir, cases, for_each_seed};
+use tx0_testkit::{Rng, TempDir, cases, cases_heavy, for_each_seed};
 
 fn config(segment_size: u64) -> Config {
     Config { segment_size, budget: u64::MAX }
@@ -262,7 +262,7 @@ impl Model {
 
 #[test]
 fn random_operations_match_a_model() {
-    for_each_seed(cases(60), |seed| {
+    for_each_seed(cases_heavy(60), |seed| {
         let mut rng = Rng::new(seed);
         let dir = TempDir::new();
         let segment_size = *rng.pick(&[200, 1000, 5000]);
@@ -438,7 +438,7 @@ fn random_damage(seed: u64) {
 
 #[test]
 fn random_damage_never_returns_wrong_data() {
-    for_each_seed(cases(40), random_damage);
+    for_each_seed(cases_heavy(40), random_damage);
 }
 
 /// A segment whose sidecar was cut and one of whose records was damaged was sealed with only
@@ -550,7 +550,7 @@ fn collection_keeps_read_objects_and_meets_the_budget() {
 
 #[test]
 fn collection_without_reads_or_pins_leaves_only_the_active_segment() {
-    for_each_seed(cases(30), |seed| {
+    for_each_seed(cases_heavy(30), |seed| {
         let mut rng = Rng::new(seed);
         let dir = TempDir::new();
         let segment_size = 500 + rng.below(3000);
@@ -566,7 +566,7 @@ fn collection_without_reads_or_pins_leaves_only_the_active_segment() {
 
 #[test]
 fn collection_respects_pins_and_budget() {
-    for_each_seed(cases(30), |seed| {
+    for_each_seed(cases_heavy(30), |seed| {
         let mut rng = Rng::new(seed);
         let dir = TempDir::new();
         let segment_size = 1000 + rng.below(3000);
@@ -749,7 +749,7 @@ fn concurrent_readers_see_correct_objects_while_a_writer_collects() {
 /// thread. No read returns wrong bytes, and without collections nothing written is lost.
 #[test]
 fn concurrent_writers_never_return_wrong_bytes_and_lose_nothing_uncollected() {
-    for_each_seed(cases(12), |seed| {
+    for_each_seed(cases_heavy(12), |seed| {
         let mut rng = Rng::new(seed);
         let dir = TempDir::new();
         let threads = 2 + rng.index(3);

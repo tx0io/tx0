@@ -32,9 +32,36 @@ pub fn cases(default: u64) -> u64 {
     }
 }
 
+/// How many times its default a test whose cases are expensive runs at most when
+/// `TX0_CASES` asks for more.
+const MAX_RAISE_HEAVY: u64 = 2;
+
+/// Number of generated cases for a test whose case starts processes, writes many segments or
+/// damages them: `default`, or more when `TX0_CASES` asks for more, but at most twice the
+/// default. Such a test covers depth by its seeds offline (`TX0_SEED`), not by running more
+/// cases in every CI run, where a case takes milliseconds to seconds.
+///
+/// # Panics
+///
+/// If `TX0_CASES` is set but not a number.
+#[must_use]
+pub fn cases_heavy(default: u64) -> u64 {
+    match env::var("TX0_CASES") {
+        Ok(value) => {
+            raised_towards(default, value.parse().expect("TX0_CASES must be a number"), MAX_RAISE_HEAVY)
+        }
+        Err(_) => default,
+    }
+}
+
 /// `default` raised towards `asked`, at most `MAX_RAISE` times.
 fn raised(default: u64, asked: u64) -> u64 {
-    asked.clamp(default, default.saturating_mul(MAX_RAISE))
+    raised_towards(default, asked, MAX_RAISE)
+}
+
+/// `default` raised towards `asked`, at most `raise` times.
+fn raised_towards(default: u64, asked: u64, raise: u64) -> u64 {
+    asked.clamp(default, default.saturating_mul(raise))
 }
 
 /// Runs `case` once per seed. With `TX0_SEED` set, runs only that seed. A failing seed is

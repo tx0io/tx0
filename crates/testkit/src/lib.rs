@@ -35,7 +35,7 @@ mod shrink;
 mod snapshot;
 mod temp;
 
-pub use check::{Config, Failure, cases, check, find_failure, for_each_seed};
+pub use check::{Config, Failure, cases, cases_heavy, check, find_failure, for_each_seed};
 pub use generate::{Gen, Int};
 pub use rng::Rng;
 pub use snapshot::{snapshot, snapshot_at};

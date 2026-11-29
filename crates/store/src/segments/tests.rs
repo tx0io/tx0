@@ -7,7 +7,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use tx0_testkit::{Rng, TempDir, cases, for_each_seed};
+use tx0_testkit::{Rng, TempDir, cases, cases_heavy, for_each_seed};
 
 use super::disk::kill;
 use super::*;
@@ -239,7 +239,7 @@ fn kill_at_every_step(seed: u64) {
 
 #[test]
 fn a_kill_at_any_step_loses_nothing_kept_and_returns_nothing_wrong() {
-    for_each_seed(cases(25), kill_at_every_step);
+    for_each_seed(cases_heavy(25), kill_at_every_step);
 }
 
 /// A collection whose second round copied pinned objects into the segment that held the
