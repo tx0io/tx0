@@ -13,7 +13,7 @@ use tx0_cpp::kind::{
     CLASS_SPEC, DESTRUCTOR_NAME, ENUM_SPEC, FUNCTION_DEF, NAME, NAMESPACE_DEF, OPERATOR_NAME, QUALIFIED_NAME,
     TEMPLATE_ID,
 };
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_syntax::SyntaxNode;
 
 mod cxx;
@@ -32,12 +32,12 @@ pub use unit::environment;
 /// The C++ pack with all its rules.
 #[must_use]
 pub fn pack() -> LanguagePack {
-    pack_with(rules::all())
+    pack_with(tx0_rule::Rules::lazy(rules::all))
 }
 
 /// The C++ pack with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
     LanguagePack {
         language: &tx0_cpp::CPP,
         extensions: &["cpp", "cc", "cxx", "c++", "hpp", "hh", "hxx", "h++", "h"],
@@ -47,7 +47,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         skips,
         tests,
         generated,
-        rules,
+        rules: rules.into(),
         summarize: None,
         imports: None,
     }

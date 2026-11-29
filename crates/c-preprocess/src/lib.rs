@@ -217,11 +217,6 @@ impl Session {
         self.caching = on;
     }
 
-    /// Drops all cached headers.
-    pub fn clear_cache(&mut self) {
-        self.cache.clear();
-    }
-
     /// Number of cached header entries.
     #[must_use]
     pub fn cached_headers(&self) -> usize {
@@ -258,12 +253,6 @@ impl Session {
     #[must_use]
     pub fn file_text(&self, file: FileId) -> &[u8] {
         &self.files.get(file).text
-    }
-
-    /// The content fingerprint of a file.
-    #[must_use]
-    pub fn file_fingerprint(&self, file: FileId) -> Fingerprint {
-        self.files.get(file).fingerprint
     }
 
     /// The file and byte offset of a file location; `None` for other locations.

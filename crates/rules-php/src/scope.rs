@@ -55,13 +55,6 @@ pub struct Function {
     pub references: Vec<String>,
 }
 
-impl Function {
-    #[must_use]
-    pub fn has_access(&self, name: &str, access: &[Access]) -> bool {
-        self.variables.get(name).is_some_and(|uses| uses.iter().any(|u| access.contains(&u.access)))
-    }
-}
-
 /// The variables of every function of a file, in text order.
 #[derive(Debug, Default)]
 pub struct Scopes {
