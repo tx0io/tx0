@@ -17,10 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("in_array")
-        && !cx.text().contains("array_search")
-        && !cx.text().contains("key_exists")
-    {
+    if !cx.text_has("in_array") && !cx.text_has("array_search") && !cx.text_has("key_exists") {
         return;
     }
     let mut found = Vec::new();

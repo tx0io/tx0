@@ -15,7 +15,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("__destruct") {
+    if !cx.text_has("__destruct") {
         return;
     }
     let mut found = Vec::new();

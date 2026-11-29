@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("private_key_bits") {
+    if !cx.text_has("private_key_bits") {
         return;
     }
     let mut found = Vec::new();

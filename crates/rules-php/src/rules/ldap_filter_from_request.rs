@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("ldap_") {
+    if !cx.text_has("ldap_") {
         return;
     }
     let sinks: Vec<_> = calls(cx)

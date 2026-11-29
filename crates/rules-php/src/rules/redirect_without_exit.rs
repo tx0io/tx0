@@ -40,7 +40,7 @@ fn redirects(stmt: SyntaxNode<'_>) -> bool {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("redirect") && !cx.text().contains("Location") {
+    if !cx.text_has("redirect") && !cx.text_has("Location") {
         return;
     }
     let mut found = Vec::new();

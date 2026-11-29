@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("DEBUG") && !cx.text().contains("debug") {
+    if !cx.text_has("DEBUG") && !cx.text_has("debug") {
         return;
     }
     let mut found = Vec::new();

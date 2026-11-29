@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("xpath") && !cx.text().contains("XPath") {
+    if !cx.text_has("xpath") && !cx.text_has("XPath") {
         return;
     }
     let sinks: Vec<_> = method_calls(cx)

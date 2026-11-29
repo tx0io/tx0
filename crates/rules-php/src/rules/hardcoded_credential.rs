@@ -45,8 +45,8 @@ fn credential_name(name: &str) -> bool {
     ];
     words.iter().any(|w| {
         lower == *w
-            || lower.ends_with(&format!("_{w}"))
-            || lower.starts_with(&format!("{w}_")) && !lower.contains("field")
+            || lower.strip_suffix(w).is_some_and(|rest| rest.ends_with('_'))
+            || lower.strip_prefix(w).is_some_and(|rest| rest.starts_with('_')) && !lower.contains("field")
     }) && ![
         "reset",
         "error",
@@ -117,6 +117,10 @@ impl Rule for HardcodedCredential {
             }
             let mut parts = assign.children();
             let (Some(target), Some(value)) = (parts.next(), parts.next()) else { continue };
+            // The value is the cheaper test: most assignments are not of a string.
+            if !string_value(value).is_some_and(|v| looks_secret(&v)) {
+                continue;
+            }
             let name = one_line(cx, target);
             let short = name
                 .rsplit(['>', '[', ':'])
@@ -124,7 +128,7 @@ impl Rule for HardcodedCredential {
                 .unwrap_or(&name)
                 .trim_matches(['\'', '"', ']', '$'])
                 .to_owned();
-            if credential_name(&short) && string_value(value).is_some_and(|v| looks_secret(&v)) {
+            if credential_name(&short) {
                 found.push((assign, short));
             }
         }

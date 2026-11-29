@@ -32,7 +32,7 @@ fn plain_http(url: &str) -> bool {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("http://") {
+    if !cx.text_has("http://") {
         return;
     }
     let mut found = Vec::new();

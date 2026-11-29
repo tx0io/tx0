@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_php::kind::{ARRAY_ELEMENT, ARRAY_EXPR, ASSIGN_EXPR, FAT_ARROW, FOREACH_STMT};
 use tx0_rule::{Context, Rule};
@@ -54,17 +56,20 @@ impl Rule for DuplicateArrayKey {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // The first element of each key in the array; a map, since generated arrays can
+        // have tens of thousands of keys.
+        let mut seen: HashMap<String, SyntaxNode<'_>> = HashMap::new();
         for array in cx.nodes_of(ARRAY_EXPR) {
             if destructuring(array) {
                 continue;
             }
-            let mut seen: Vec<(String, SyntaxNode<'_>)> = Vec::new();
+            seen.clear();
             for element in array.children().filter(|e| e.kind() == ARRAY_ELEMENT) {
                 if element.child_token(FAT_ARROW).is_none() {
                     continue;
                 }
                 let Some(k) = element.first_child().and_then(key) else { continue };
-                if let Some((_, first)) = seen.iter().find(|(s, _)| *s == k) {
+                if let Some(first) = seen.get(&k) {
                     let text = String::from_utf8_lossy(element.first_child().map_or(&[][..], |c| c.text()))
                         .into_owned();
                     cx.report(element, format!("the key {text} is given twice in this array"))
@@ -72,7 +77,7 @@ impl Rule for DuplicateArrayKey {
                         .note("the later value replaces the earlier one")
                         .emit();
                 } else {
-                    seen.push((k, element));
+                    seen.insert(k, element);
                 }
             }
         }

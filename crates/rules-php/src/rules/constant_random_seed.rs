@@ -15,7 +15,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("srand(") {
+    if !cx.text_has("srand(") {
         return;
     }
     let found: Vec<_> = calls(cx)
