@@ -8,6 +8,9 @@ use crate::scope::Scopes;
 use crate::syntax::{operation, unparen};
 
 /// `n % 1` is zero for every `n`; another divisor, often 2 or a size, was meant.
+///
+/// Reported is a remainder whose divisor is the literal 1, outside macro arguments and code
+/// the parser had to recover around.
 pub(crate) struct RemainderByOne(RuleInfo);
 
 impl RemainderByOne {

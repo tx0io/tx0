@@ -20,7 +20,7 @@ impl EraseInvalidatesLoopIterator {
     pub(crate) fn new() -> Self {
         Self(info(
             "erase-invalidates-loop-iterator",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a loop erases the element its iterator points to and then increments that iterator, which is no longer valid",

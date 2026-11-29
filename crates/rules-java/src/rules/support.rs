@@ -513,6 +513,15 @@ pub(crate) fn imports<'a>(cx: &tx0_rule::Context<'a>) -> Vec<ImportDecl<'a>> {
         .collect()
 }
 
+/// Whether the file imports anything from the package `prefix` or below it, such as
+/// `org.springframework`. Rules for a framework check this first, so that a class of the
+/// same simple name from elsewhere is left alone.
+pub(crate) fn imports_from(cx: &tx0_rule::Context<'_>, prefix: &str) -> bool {
+    imports(cx)
+        .iter()
+        .any(|d| d.path == prefix || d.path.strip_prefix(prefix).is_some_and(|r| r.starts_with('.')))
+}
+
 /// An edit that removes a whole declaration and the line break after it.
 pub(crate) fn remove_line(text: &str, node: SyntaxNode<'_>) -> tx0_diagnostics::Edit {
     let range = node.text_range();

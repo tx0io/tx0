@@ -18,7 +18,7 @@ impl TrivialTypeConstraint {
     pub(crate) fn new() -> Self {
         Self(info(
             "trivial-type-constraint",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a type parameter is constrained to `unknown` or `any`, which every type satisfies",

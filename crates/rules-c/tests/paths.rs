@@ -127,6 +127,104 @@ int same_test(struct config *cfg, int k)
 }
 
 #[test]
+fn null_on_some_path_with_a_length_of_zero() {
+    example(
+        "null-on-some-path",
+        r#"
+#include <stddef.h>
+#include <string.h>
+
+struct list { int n; int *items; };
+
+int global(const char *key)
+{
+  size_t len = key ? strlen(key) : 0;
+  return (len > 2) && (key[len - 1] == 'G');
+}
+
+int sum(struct list *l)
+{
+  int total = 0;
+  int n = l ? l->n : 0;
+  for (int i = 0; i < n; i++)
+    total += l->items[i];
+  return total;
+}
+
+int merge(struct list *a, struct list *b)
+{
+  int cmp;
+  if (a && b)
+    cmp = a->n - b->n;
+  else if (a)
+    cmp = -1;
+  else
+    cmp = 1;
+  if (cmp == 0)
+    return a->n + b->n;
+  return cmp;
+}
+
+int compare(struct list *a, struct list *b)
+{
+  if (!a && !b)
+    return 0;
+  if ((a == NULL) != (b == NULL))
+    return (a == NULL) - (b == NULL);
+  return a->n - b->n;
+}
+
+int first(struct list *l)
+{
+  int n = l ? l->n : 1;
+  if (n > 0)
+    return l->items[0]; // want "`l` may be NULL here"
+  return 0;
+}
+"#,
+    );
+}
+
+#[test]
+fn null_dereference_after_growing_from_zero() {
+    example(
+        "null-dereference",
+        r#"
+#include <stdlib.h>
+
+int fill(int n)
+{
+  int *items = NULL;
+  size_t size = 0, allocated = 0;
+  while (n-- > 0) {
+    if (size >= allocated) {
+      int *p = realloc(items, (allocated * 2 + 16) * sizeof(int));
+      if (!p) {
+        free(items);
+        return -1;
+      }
+      items = p;
+      allocated = allocated * 2 + 16;
+    }
+    items[size++] = n;
+  }
+  free(items);
+  return 0;
+}
+
+int empty(void)
+{
+  int *items = NULL;
+  int size = 0, allocated = 0;
+  if (size < allocated)
+    return 0;
+  return items[0]; // want "`items` is dereferenced where it is NULL"
+}
+"#,
+    );
+}
+
+#[test]
 fn maybe_uninitialized_read() {
     example(
         "maybe-uninitialized-read",

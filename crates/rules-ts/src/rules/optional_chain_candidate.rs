@@ -20,7 +20,7 @@ impl OptionalChainCandidate {
     pub(crate) fn new() -> Self {
         Self(info(
             "optional-chain-candidate",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`a && a.b` tests an object before reading from it where `?.` would",
@@ -47,7 +47,9 @@ impl Rule for OptionalChainCandidate {
         for expr in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operation(expr).filter(|op| op.operator == "&&") else { continue };
             let left = unparen(op.left);
-            if may_vary(left) || !starts_with(unparen(op.right), left) {
+            // The cheap test goes first: in a long chain the left operand is the whole chain
+            // before it, and `may_vary` looks at all of it.
+            if !starts_with(unparen(op.right), left) || may_vary(left) {
                 continue;
             }
             cx.report(expr, "this tests an object before reading from it; `?.` says the same").emit();

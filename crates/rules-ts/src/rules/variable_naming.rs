@@ -18,7 +18,7 @@ impl VariableNaming {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "variable-naming",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a variable or parameter name does not follow the configured case style",

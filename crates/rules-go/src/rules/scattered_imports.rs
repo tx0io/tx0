@@ -17,7 +17,7 @@ impl ScatteredImports {
     pub(crate) fn new() -> Self {
         Self(info(
             "scattered-imports",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a file has more than one import declaration",

@@ -38,14 +38,15 @@ pub(crate) struct RegexPolynomialBacktracking(RuleInfo);
 /// to request input: a parameter annotated as request data (`@RequestParam`,
 /// `@PathVariable`, `@QueryParam` and the like) or the result of `getParameter`,
 /// `getHeader`, `getQueryString` and the other readers of a servlet request, directly or
-/// through a local variable of the same method.
+/// through a local variable of the same method. The same readers called on a receiver named
+/// as a response read what a server sent back and are not counted.
 pub(crate) struct RegexBacktrackingOnInput(RuleInfo);
 
 impl RegexExponentialBacktracking {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-exponential-backtracking",
-            Tier::All,
+            Tier::Default,
             Level::Warning,
             &["bug", "security", "cwe-1333"],
             "a regular expression takes exponential time on some inputs, confirmed with an input that shows it",
@@ -234,6 +235,7 @@ fn request_input(expr: SyntaxNode<'_>, depth: u32) -> Option<SyntaxNode<'_>> {
     for node in std::iter::once(expr).chain(expr.descendants()) {
         if let Some(call) = Call::of(node)
             && INPUT_METHODS.iter().any(|m| call.named(m))
+            && !call.receiver.is_some_and(response)
         {
             return Some(node);
         }
@@ -267,6 +269,14 @@ fn request_input(expr: SyntaxNode<'_>, depth: u32) -> Option<SyntaxNode<'_>> {
         }
     }
     None
+}
+
+/// Whether a receiver is named as a response, as `responseEntity` in
+/// `responseEntity.getHeaders()`: the headers of a response come from the server the code
+/// called, not from the client.
+fn response(receiver: SyntaxNode<'_>) -> bool {
+    let text = String::from_utf8_lossy(receiver.text()).to_ascii_lowercase();
+    text.contains("response") || text.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| w == "resp")
 }
 
 /// The last identifier of an annotation's name, as `RequestParam` in

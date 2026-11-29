@@ -21,7 +21,7 @@ impl ApplyForSpread {
     pub(crate) fn new() -> Self {
         Self(info(
             "apply-for-spread",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`.apply` passes an array of arguments where spread syntax would",

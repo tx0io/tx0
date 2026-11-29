@@ -52,17 +52,20 @@ impl Rule for TypedefDeclaration {
             let first_token = specifiers.first_token().map(tx0_syntax::SyntaxToken::kind);
             let fix = simple
                 .filter(|_| first_token == Some(TYPEDEF_KW) && specifiers.children().count() <= 1)
-                .map(|name| {
+                .and_then(|name| {
                     let ty_start =
                         keyword.next_token().map_or(keyword.text_range().end, |t| t.text_range().start);
-                    let ty =
-                        cx.text()[ty_start as usize..specifiers.text_range().end as usize].trim().to_owned();
+                    // In broken code the specifiers can end at `typedef` itself: no type, no fix.
+                    let ty = cx.text().get(ty_start as usize..specifiers.text_range().end as usize)?.trim();
+                    if ty.is_empty() {
+                        return None;
+                    }
                     let name_text = String::from_utf8_lossy(name.text()).into_owned();
                     let range = declaration.text_range();
-                    Edit {
+                    Some(Edit {
                         span: Span::new(range.start, range.end),
                         replacement: format!("using {name_text} = {ty};"),
-                    }
+                    })
                 });
             let report = cx
                 .report(keyword.parent(), "this alias is declared with `typedef`")

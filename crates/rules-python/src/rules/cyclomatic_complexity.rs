@@ -17,7 +17,7 @@ impl CyclomaticComplexity {
     pub(crate) fn new() -> Self {
         Self(limited(
             "cyclomatic-complexity",
-            Tier::Recommended,
+            Tier::All,
             "a function has more independent paths than the limit",
             "max",
             20,

@@ -17,7 +17,7 @@ impl UndeclaredVariable {
     pub(crate) fn new() -> Self {
         Self(info(
             "undeclared-variable",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a T-SQL variable is used in a batch or routine that does not declare it",

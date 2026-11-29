@@ -83,6 +83,7 @@ import android.webkit.WebView;
 class Bridge {
   void setup(WebView view, Object api) {
     view.addJavascriptInterface(api, "app"); // want "can call the methods of this object"
+    view.loadUrl("https://example.com");
   }
 }
 "#,
@@ -139,6 +140,10 @@ class Encoders {
 
   PasswordEncoder fast() {
     return new StandardPasswordEncoder(); // want "fast digest"
+  }
+
+  PasswordEncoder strong() {
+    return new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder();
   }
 }
 "#,
@@ -301,6 +306,7 @@ import javax.servlet.http.HttpServletRequest;
 
 class Sessions {
   String id(HttpServletRequest request) {
+    String own = request.getSession().getId();
     return request.getRequestedSessionId(); // want "the session id the client claims"
   }
 }

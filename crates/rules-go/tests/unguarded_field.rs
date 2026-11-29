@@ -44,8 +44,38 @@ func (c *Cache) Name() string {
 	return c.name
 }
 
-func (c *Cache) Reset() {
+func (c *Cache) Clear() {
 	c.hits = 0 // want "`hits` is written here without the mutex"
+}
+
+func (c *Cache) Expire(tick <-chan int, done <-chan struct{}) {
+	for {
+		select {
+		case <-tick:
+			c.mu.Lock()
+			c.hits = 0
+			c.mu.Unlock()
+		case <-done:
+			return
+		}
+	}
+}
+
+func (c *Cache) Kind(k int) {
+	switch k {
+	case 1:
+		c.mu.Lock()
+		c.items = nil
+		c.mu.Unlock()
+	}
+}
+
+func (c *Cache) setName(n string) {
+	c.name = n
+}
+
+func (c *Cache) Init() {
+	c.items = map[string][]byte{}
 }
 
 func (c *Cache) Async() {

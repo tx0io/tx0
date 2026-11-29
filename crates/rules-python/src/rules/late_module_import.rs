@@ -19,7 +19,7 @@ impl LateModuleImport {
     pub(crate) fn new() -> Self {
         Self(info(
             "late-module-import",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a module-level import comes after other code",

@@ -18,7 +18,7 @@ impl GluedQuotedStrings {
     pub(crate) fn new() -> Self {
         Self(info(
             "glued-quoted-strings",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "two quoted strings on one line are glued with `+`",
@@ -56,7 +56,20 @@ impl Rule for GluedQuotedStrings {
             // the right operand of the inner `+`.
             let left = operation(op.left).filter(|o| o.operator == "+").map_or(op.left, |o| o.right);
             let (Some(a), Some(b)) = (string(left), string(op.right)) else { continue };
-            if cx.text_of(expr).contains('\n') || recovered(expr) {
+            // In a run of literals `"a" + "b" + "c"` only the first pair is reported: a finding
+            // for every pair of a long run would cost time in the square of its length.
+            let earlier = operation(op.left).filter(|o| o.operator == "+").is_some_and(|inner| {
+                let before =
+                    operation(inner.left).filter(|o| o.operator == "+").map_or(inner.left, |o| o.right);
+                string(before).is_some() && string(inner.right).is_some()
+            });
+            if earlier {
+                continue;
+            }
+            // Only the text from one literal to the other: in a long chain the expression is
+            // the whole chain before it.
+            let between = &cx.text()[left.text_range().start as usize..op.right.text_range().end as usize];
+            if between.contains('\n') || recovered(expr) {
                 continue;
             }
             let joined_ok = left == op.left

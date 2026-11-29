@@ -42,6 +42,9 @@ impl Rule for SpringAppDefaultPackage {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !super::support::imports_from(cx, "org.springframework") {
+            return;
+        }
         if cx.nodes_of(PACKAGE_DECL).next().is_some() {
             return;
         }

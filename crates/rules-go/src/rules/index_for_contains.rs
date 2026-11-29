@@ -22,7 +22,7 @@ impl IndexForContains {
     pub(crate) fn new() -> Self {
         Self(info(
             "index-for-contains",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the result of `Index` is compared with -1 or 0 only to learn whether a text contains another",

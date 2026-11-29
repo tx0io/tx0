@@ -16,7 +16,7 @@ impl LongFile {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "long-file",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a file has more lines of code than the limit",

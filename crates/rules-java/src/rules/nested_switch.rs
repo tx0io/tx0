@@ -18,7 +18,7 @@ impl NestedSwitch {
     pub(crate) fn new() -> Self {
         Self(info(
             "nested-switch",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `switch` is nested inside another `switch`",

@@ -16,7 +16,7 @@ impl NeedlessPass {
     pub(crate) fn new() -> Self {
         Self(info(
             "needless-pass",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`pass` stands in a block that has other statements",

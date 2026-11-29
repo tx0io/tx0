@@ -16,7 +16,7 @@ impl TooManyReturns {
     pub(crate) fn new() -> Self {
         Self(limited(
             "too-many-returns",
-            Tier::Strict,
+            Tier::All,
             "a function has more `return` statements than the limit",
             "max",
             6,

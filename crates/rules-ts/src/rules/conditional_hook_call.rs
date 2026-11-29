@@ -86,6 +86,9 @@ impl Rule for ConditionalHookCall {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !crate::syntax::imports_module(cx, crate::syntax::react_module) {
+            return;
+        }
         if !cx.text_has("use") {
             return;
         }

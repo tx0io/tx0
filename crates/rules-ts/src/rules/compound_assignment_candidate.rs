@@ -19,7 +19,7 @@ impl CompoundAssignmentCandidate {
     pub(crate) fn new() -> Self {
         Self(info(
             "compound-assignment-candidate",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a variable is assigned the result of an operation on itself, written out in full",

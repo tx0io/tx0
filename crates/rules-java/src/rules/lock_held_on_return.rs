@@ -41,7 +41,7 @@ impl LockHeldOnReturn {
     pub(crate) fn new() -> Self {
         Self(info(
             "lock-held-on-return",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug", "concurrency", "cwe-667"],
             "a lock the method releases on some paths is still held on a path that returns",

@@ -1,28 +1,17 @@
-//! Applying the fixes of a Python rule, for the tests of rules that offer them.
+//! Applying the fixes of a rule, for the tests of rules that offer them.
 
 use tx0_diagnostics::Applicability;
 use tx0_python_rules::{pack_with, rules};
-use tx0_rule::testing::run;
 
 /// The text after applying the fix of every finding of the rule `name`, and the
-/// applicability of each fix.
+/// applicability of each fix. The round trip is checked on the way: the fixed text
+/// parses, and the rule offers no fix on it any more.
 ///
 /// # Panics
 ///
-/// If a finding has no fix.
+/// If a finding has no fix, or the round trip fails.
 pub(crate) fn fixed(name: &str, text: &str) -> (String, Vec<Applicability>) {
     let rule =
         rules().into_iter().find(|r| r.info().id == format!("tx0/python:{name}")).expect("rule exists");
-    let report = run(&pack_with(Vec::new()), rule.as_ref(), text);
-    let mut out = text.to_owned();
-    let mut applicabilities = Vec::new();
-    for finding in report.findings.iter().rev() {
-        let fix = finding.fix.as_ref().expect("every finding has a fix");
-        applicabilities.push(fix.applicability);
-        for edit in fix.edits.iter().rev() {
-            out.replace_range(edit.span.start as usize..edit.span.end as usize, &edit.replacement);
-        }
-    }
-    applicabilities.reverse();
-    (out, applicabilities)
+    tx0_rule::testing::fixed(&pack_with(Vec::new()), rule.as_ref(), text)
 }

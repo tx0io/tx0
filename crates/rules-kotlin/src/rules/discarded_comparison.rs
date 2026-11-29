@@ -13,7 +13,7 @@ impl DiscardedComparison {
     pub(crate) fn new() -> Self {
         Self(info(
             "comparison-result-unused",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a comparison or type check is a statement of its own, and its result is dropped",

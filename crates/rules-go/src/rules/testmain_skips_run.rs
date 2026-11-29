@@ -19,7 +19,7 @@ impl TestmainSkipsRun {
             Tier::Default,
             Level::Warning,
             &["bug", "test"],
-            "`TestMain` never calls `m.Run`, so none of the package's tests run",
+            "a `TestMain` that never calls `m.Run`, so none of the package's tests run",
         ))
     }
 }

@@ -19,7 +19,7 @@ impl ContextNotFirst {
     pub(crate) fn new() -> Self {
         Self(info(
             "context-not-first",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a function takes a `context.Context` after other parameters",

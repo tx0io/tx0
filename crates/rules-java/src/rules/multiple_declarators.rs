@@ -16,7 +16,7 @@ impl MultipleDeclarators {
     pub(crate) fn new() -> Self {
         Self(info(
             "multiple-declarators",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "several variables are declared in one declaration",

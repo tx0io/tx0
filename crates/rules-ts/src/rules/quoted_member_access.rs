@@ -19,7 +19,7 @@ impl QuotedMemberAccess {
     pub(crate) fn new() -> Self {
         Self(info(
             "quoted-member-access",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a property with a plain name is read with brackets and a string",

@@ -13,7 +13,7 @@ impl DoubledUnary {
     pub(crate) fn new() -> Self {
         Self(info(
             "doubled-unary",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a unary operator is applied twice in a row, as in `!!x` or `- -x`",

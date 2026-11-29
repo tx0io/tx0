@@ -20,7 +20,7 @@ impl ParenthesizedCondition {
     pub(crate) fn new() -> Self {
         Self(info(
             "parenthesized-condition",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the condition of an `if`, `for` or `switch` is wrapped in parentheses that Go does not need",

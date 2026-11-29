@@ -45,11 +45,23 @@ XML, and 313 for secrets in any text file.
 - `tx0 doctor` checks the setup: the binary on `PATH`, the configuration files, the tool
   server, the hook and the cache, with a fix for each problem.
 - A Claude Code plugin with the skill, tool server and hook in `packaging/claude-plugin`.
+- `cargo xtask rules-audit` checks the metadata, tests and organization of every rule and
+  runs in CI. Its findings and what was changed for them are in
+  [docs/rules-audit.md](docs/rules-audit.md).
+- `docs/rules.md` lists the rules by language, area and tier.
+- `cargo xtask bench` has a speed floor for each tier of each pack.
 
 ### Changed
 
 - `tx0 init --agents` writes the configuration instead of printing it. JSON files with
   comments are extended in place.
+- 80 rules were renamed so that one concept has one name in every pack, such as
+  `long-function`, `too-many-parameters`, `deep-nesting`, `todo-comment` and
+  `commented-out-code`. The old names are listed in `xtask/src/audit/organize.rs`.
+- Style and metric rules are in the tier `all` now; `recommended` and `strict` keep the
+  rules about bugs, weaknesses and smells.
+- Rules for Spring, Django, `unittest`, React and Angular find nothing in files that do not
+  import the framework.
 
 ## 0.1.0-alpha.3 - 2026-11-28
 

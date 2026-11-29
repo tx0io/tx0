@@ -18,7 +18,7 @@ impl ElseAfterReturn {
     pub(crate) fn new() -> Self {
         Self(info(
             "else-after-return",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an `else` follows a branch that always returns, so its body could follow the `if` unindented",

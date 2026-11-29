@@ -15,7 +15,7 @@ impl SelfRecursiveMember {
     pub(crate) fn new() -> Self {
         Self(info(
             "self-recursive-equals-or-tostring",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "`equals` uses `==` on `this`, or `toString` uses `this` in a string, and calls itself forever",
