@@ -52,7 +52,7 @@ impl Rule for EqualsOverload {
             let Some(at) = decl.child(NAME) else { continue };
             cx.report(
                 at,
-                format!("`equals({})` overloads `equals(Any?)` instead of overriding it", one_line(ty)),
+                format!("`equals({})` overloads `equals(Any?)` instead of overriding it", snippet(ty)),
             )
             .note("`==` and collections call `equals(Any?)`; override that one")
             .emit();

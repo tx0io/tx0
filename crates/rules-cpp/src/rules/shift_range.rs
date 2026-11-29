@@ -9,7 +9,7 @@ use tx0_syntax::SyntaxNode;
 use super::identical_operands::unevaluated;
 use super::{as_written, info};
 use crate::scope::{Decl, DeclKind, Scopes, Target};
-use crate::syntax::{GT2, GT2_EQ, int_literal, literal_token, one_line, operation, unparen};
+use crate::syntax::{GT2, GT2_EQ, int_literal, literal_token, operation, unparen};
 use crate::types::{Base, type_of};
 
 /// `1 << 32`, `x >> -1`: shifting by a negative count, or by at least the width of the
@@ -61,7 +61,7 @@ impl Rule for ShiftRange {
                 if count < i128::from(width) {
                     continue;
                 }
-                let left = one_line(cx, op.left);
+                let left = cx.one_line(op.left);
                 format!("`{left}` has {width} bits, so shifting it by {count} is undefined")
             };
             if unevaluated(expr) || !as_written(&scopes, expr) {

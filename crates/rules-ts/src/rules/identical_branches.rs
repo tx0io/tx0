@@ -6,7 +6,7 @@ use tx0_ts::kind::{
 };
 
 use super::info;
-use crate::syntax::{Constant, constant, one_line, operation, recovered, same_tokens, unparen};
+use crate::syntax::{Constant, constant, operation, recovered, same_tokens, unparen};
 
 /// `if (c) { f(); } else { f(); }`: when every branch of an `if` does the same, the
 /// condition decides nothing. Usually one branch was copied and not changed. The same goes
@@ -64,7 +64,7 @@ impl Rule for IdenticalBranches {
                 {
                     continue;
                 }
-                let value = one_line(cx, *then);
+                let value = cx.one_line(*then);
                 cx.report(node, format!("both outcomes of this conditional expression are `{value}`")).emit();
             }
         }

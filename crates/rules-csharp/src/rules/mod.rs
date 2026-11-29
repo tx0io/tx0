@@ -736,13 +736,5 @@ fn collections_and_strings() -> Vec<Box<dyn Rule>> {
 
 /// Metadata of a rule in the `tx0/csharp` package, at version 1 and without parameters.
 fn info(name: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> RuleInfo {
-    RuleInfo {
-        id: format!("tx0/csharp:{name}"),
-        tier,
-        level,
-        tags: tags.iter().map(|t| (*t).to_owned()).collect(),
-        params: Vec::new(),
-        summary: summary.to_owned(),
-        version: 1,
-    }
+    RuleInfo::new("csharp", name, tier, level, tags, summary)
 }

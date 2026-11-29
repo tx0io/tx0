@@ -6,7 +6,7 @@ use tx0_java::kind::{CLASS_TYPE, NEW_EXPR};
 
 use super::support::calls_named;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, unparen};
+use crate::syntax::{Call, unparen};
 use crate::types::names_class;
 
 /// `Integer.valueOf(text).intValue()` boxes the parsed number only to unbox it again, and
@@ -79,10 +79,8 @@ impl Rule for NeedlessBoxing {
                 })
             };
             if boxed {
-                found.push((
-                    node,
-                    format!("`{}` creates a box only to convert its value", one_line(cx, node)),
-                ));
+                found
+                    .push((node, format!("`{}` creates a box only to convert its value", cx.one_line(node))));
             }
         }
         for (node, message) in found {

@@ -27,6 +27,7 @@ pub mod names;
 mod parser;
 pub mod scan;
 pub mod scratch;
+pub mod shape;
 mod token_set;
 mod tree;
 mod validate;

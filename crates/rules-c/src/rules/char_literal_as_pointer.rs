@@ -74,11 +74,11 @@ impl Rule for CharLiteralAsPointer {
         }
         found.sort_by_key(|(e, _, _)| e.text_range().start);
         for (expr, pointer, literal) in found {
-            let shown = crate::syntax::one_line(cx, literal);
+            let shown = cx.one_line(literal);
             let target = if pointer == expr {
                 "the pointer".to_owned()
             } else {
-                format!("`{}`", crate::syntax::one_line(cx, pointer))
+                format!("`{}`", cx.one_line(pointer))
             };
             cx.report(expr, format!("{target} is a pointer but is used with the character {shown}"))
                 .note("the character it points to was likely meant")

@@ -3,7 +3,7 @@
 //! A rule is added by writing its module, with its example in the tests, and listing it in
 //! [`all`].
 
-use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
+use tx0_config::{Level, ParamValue, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod admin_port_open_to_world;
@@ -869,15 +869,7 @@ fn limited(name: &str, tier: Tier, summary: &str, param: &str, default: i64, des
 }
 /// Metadata of a rule in the `tx0/python` package, at version 1 and without parameters.
 fn info(name: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> RuleInfo {
-    RuleInfo {
-        id: format!("tx0/python:{name}"),
-        tier,
-        level,
-        tags: tags.iter().map(|t| (*t).to_owned()).collect(),
-        params: Vec::new(),
-        summary: summary.to_owned(),
-        version: 1,
-    }
+    RuleInfo::new("python", name, tier, level, tags, summary)
 }
 
 /// Metadata of a rule with parameters, each given as name, default and description.
@@ -889,15 +881,6 @@ fn info_with(
     summary: &str,
     params: &[(&str, ParamValue, &str)],
 ) -> RuleInfo {
-    RuleInfo {
-        params: params
-            .iter()
-            .map(|(name, default, description)| Param {
-                name: (*name).to_owned(),
-                default: default.clone(),
-                description: (*description).to_owned(),
-            })
-            .collect(),
-        ..info(name, tier, level, tags, summary)
-    }
+    info(name, tier, level, tags, summary)
+        .with_params(params.iter().map(|(name, default, description)| (*name, default.clone(), *description)))
 }

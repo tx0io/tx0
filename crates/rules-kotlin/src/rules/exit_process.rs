@@ -55,7 +55,7 @@ impl Rule for ExitProcess {
             if in_main {
                 continue;
             }
-            cx.report(call.callee, format!("`{}` ends the process outside `main`", one_line(call.callee)))
+            cx.report(call.callee, format!("`{}` ends the process outside `main`", snippet(call.callee)))
                 .emit();
         }
     }

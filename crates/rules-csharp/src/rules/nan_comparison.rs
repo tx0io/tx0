@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{one_line, operation, unparen};
+use crate::syntax::{operation, snippet, unparen};
 
 /// `NaN` is not equal to anything, itself included, so `x == double.NaN` is always false and
 /// `x != double.NaN` always true. `double.IsNaN(x)` tests what was meant.
@@ -40,7 +40,7 @@ impl Rule for NanComparison {
                 continue;
             }
             let Some(nan) = [op.left, op.right].into_iter().find(|side| is_nan(*side)) else { continue };
-            let shown = one_line(cx, nan);
+            let shown = snippet(nan);
             let result = if op.operator == "==" { "false" } else { "true" };
             cx.report(expr, format!("comparing with `{shown}` is always {result}"))
                 .note("use `double.IsNaN` or `float.IsNaN` to test for NaN")

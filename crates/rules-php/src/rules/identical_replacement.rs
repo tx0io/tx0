@@ -1,6 +1,6 @@
 use tx0_rule::Context;
 
-use crate::syntax::{calls, same_tokens};
+use crate::syntax::{calls, same_tokens_any_case};
 
 rule! {
     /// `str_replace('-', '-', $s)`: the search and the replacement are the same, so the
@@ -27,7 +27,7 @@ fn check(cx: &mut Context<'_>) {
         }
         let (Some(search), Some(replacement)) = (call.arg(0), call.arg(1)) else { continue };
         // Only literals: two variables with the same name may hold anything.
-        if same_tokens(search, replacement)
+        if same_tokens_any_case(search, replacement)
             && crate::syntax::string_value(search).is_some()
             && call.name() != "preg_replace"
         {

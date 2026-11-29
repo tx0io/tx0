@@ -5,7 +5,7 @@ use tx0_rule::{Context, Rule, Triggers, replace};
 
 use super::info;
 use crate::scope::{self, Scopes};
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `strings.Replace(s, "a", "b", 0)`: the last argument is how many replacements to make
 /// at most, so 0 makes none and the call returns `s` unchanged. `-1`, or `ReplaceAll`,
@@ -62,7 +62,7 @@ impl Rule for ReplaceCountZero {
             if args.len() != 4 || !zero {
                 continue;
             }
-            let function = one_line(cx, callee);
+            let function = cx.one_line(callee);
             cx.report(count, format!("`{function}` with a count of 0 replaces nothing"))
                 .note("a count of -1 replaces every match")
                 .fix(Applicability::Unsafe, "replace every match", vec![replace(count, "-1")])

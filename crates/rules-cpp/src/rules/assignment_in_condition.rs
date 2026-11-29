@@ -5,7 +5,7 @@ use tx0_rule::{Context, Rule};
 use super::constant_assignment_condition::{condition_of, constant};
 use super::{as_written, info};
 use crate::scope::Scopes;
-use crate::syntax::{one_line, operation};
+use crate::syntax::operation;
 
 /// `if (a = b)`: an assignment as the whole condition of an `if`, `while`, `do` or `for`
 /// is often a comparison with one `=` missing. Where the assignment is meant, extra
@@ -47,7 +47,7 @@ impl Rule for AssignmentInCondition {
             if constant(op.right) || !as_written(&scopes, condition) {
                 continue;
             }
-            let (target, value) = (one_line(cx, op.left), one_line(cx, op.right));
+            let (target, value) = (cx.one_line(op.left), cx.one_line(op.right));
             cx.report(condition, format!("the condition assigns `{value}` to `{target}`"))
                 .note("write `==` for a comparison, or put the assignment in parentheses if it is meant")
                 .emit();

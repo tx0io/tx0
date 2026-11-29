@@ -469,3 +469,14 @@ pub(crate) fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>>
 pub(crate) fn is_true(expr: SyntaxNode<'_>) -> bool {
     keyword_constant(expr) == Some(Keyword::True)
 }
+
+/// Whether an expression looks like a logger: the `logging` module, or a name or attribute
+/// whose last part contains `log`, such as `logger`, `log` or `self._logger`.
+pub(crate) fn is_logger(scopes: &Scopes<'_>, receiver: SyntaxNode<'_>) -> bool {
+    if qualified(scopes, receiver).as_deref() == Some("logging") {
+        return true;
+    }
+    let text = receiver.text();
+    let last = text.rsplit(|&b| b == b'.').next().unwrap_or(text);
+    last.to_ascii_lowercase().windows(3).any(|w| w == b"log") && !last.eq_ignore_ascii_case(b"warnings")
+}

@@ -5,7 +5,8 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use tx0_index::ignore::{Rules, Verdict, glob_match};
+use tx0_glob::glob_match;
+use tx0_index::ignore::{Rules, Verdict};
 use tx0_index::{Index, Options};
 use tx0_testkit::{Rng, TempDir, for_each_seed};
 

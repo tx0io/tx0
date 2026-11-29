@@ -2,7 +2,7 @@ use tx0_php::kind::{DEFAULT_KW, MATCH_ARM, MATCH_EXPR};
 use tx0_rule::Context;
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{may_vary, same_tokens};
+use crate::syntax::{may_vary, same_tokens_any_case, snippet};
 
 rule! {
     /// `match ($s) { 'a' => 1, 'b' => 2, 'a' => 3 }`: `match` takes the first arm whose
@@ -33,7 +33,7 @@ fn check(cx: &mut Context<'_>) {
                 if may_vary(*condition) {
                     continue;
                 }
-                if seen.iter().any(|s| same_tokens(*s, *condition)) {
+                if seen.iter().any(|s| same_tokens_any_case(*s, *condition)) {
                     found.push(*condition);
                 } else {
                     seen.push(*condition);
@@ -42,7 +42,7 @@ fn check(cx: &mut Context<'_>) {
         }
     }
     for condition in found {
-        let text = crate::syntax::one_line(cx, condition);
+        let text = snippet(condition);
         cx.report(condition, format!("an earlier arm already matches `{text}`")).emit();
     }
 }

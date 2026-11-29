@@ -35,6 +35,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
         rules,
         summarize: None,
@@ -68,6 +69,12 @@ fn element_id(element: SyntaxNode<'_>) -> Option<String> {
 fn comment_body(comment: &str) -> &str {
     let body = comment.strip_prefix("<!--").unwrap_or(comment);
     body.strip_suffix("-->").unwrap_or(body)
+}
+
+/// Whether a path holds tests: the pack relies on no convention for it, so no file counts
+/// as one.
+fn tests(_path: &str) -> bool {
+    false
 }
 
 /// Directories that hold copies of other projects' code or the output of builds.

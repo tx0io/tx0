@@ -26,6 +26,11 @@ mod version;
 
 pub use rules::all as rules;
 
+/// Whether a path holds tests: Go's tools build files ending in `_test.go` only for tests.
+fn tests(path: &str) -> bool {
+    path.ends_with("_test.go")
+}
+
 /// The Go pack with all its rules.
 #[must_use]
 pub fn pack() -> LanguagePack {
@@ -36,6 +41,7 @@ pub fn pack() -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
         imports: Some(scope::import_paths),
         rules: rules::all(),

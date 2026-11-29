@@ -3,7 +3,7 @@ use tx0_python::kind::{AND_KW, BINARY_EXPR, EXCEPT_CLAUSE, OR_KW};
 use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `except ValueError or TypeError:` evaluates `ValueError or TypeError` first, which is
 /// `ValueError`, so the handler catches only that one. A tuple, `except (ValueError,
@@ -50,7 +50,7 @@ impl Rule for ExceptJoinedTypes {
             } else {
                 continue;
             };
-            let text = one_line(cx, types);
+            let text = cx.one_line(types);
             let caught = if operator == "or" { "the first" } else { "the last" };
             cx.report(types, format!("`{text}` is one exception type, {caught} of them, not all of them"))
                 .note("list the types in a tuple to catch any of them")

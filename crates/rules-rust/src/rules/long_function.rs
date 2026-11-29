@@ -20,11 +20,11 @@ impl LongFunction {
             &["maintainability"],
             "a function has more lines than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_lines".to_owned(),
-            default: ParamValue::Integer(100),
-            description: "the most lines a function body may have".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_lines",
+            ParamValue::Integer(100),
+            "the most lines a function body may have",
+        )];
         Self(info)
     }
 }

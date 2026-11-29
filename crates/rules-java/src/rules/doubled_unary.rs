@@ -4,7 +4,6 @@ use tx0_java::kind::{BANG, MINUS, PLUS, PREFIX_EXPR};
 use tx0_rule::{Context, Rule, Triggers, replace};
 
 use super::info;
-use crate::syntax::one_line;
 
 /// `!!ready` and `- -n` apply an operator twice, which cancels out: the value is the
 /// operand itself. Usually one operator was typed twice, or the operand was meant to
@@ -55,7 +54,7 @@ impl Rule for DoubledUnary {
                 continue;
             }
             let Some(operand) = inner.first_child() else { continue };
-            let text = one_line(cx, outer);
+            let text = cx.one_line(outer);
             let fix = if op == BANG { Some(replace(outer, cx.text_of(operand).to_owned())) } else { None };
             let report =
                 cx.report(outer, format!("`{text}` applies the same operator twice, which cancels out"));

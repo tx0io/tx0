@@ -616,14 +616,14 @@ commands were made, as it is on CI runners of one kind.
 | [`tx0-sym`](crates/sym) | Hash-consed terms, persistent maps and a small solver for the symbolic layer |
 | [`tx0-models`](crates/models) | Library models as rows of text, compiled into packs of summaries that are read in place |
 | [`tx0-taint`](crates/taint) | Taint analysis over the IR: models, flows within functions and their composition across functions and files |
-| [`tx0-query-reference`](crates/query-reference) | The single-threaded engine, kept as the reference the parallel one is tested against |
 | [`tx0-format`](crates/format) | Versioned binary format for artifacts, read without copying and validated once |
 | [`tx0-json`](crates/json) | Strict JSON reader and byte-stable writer |
 | [`tx0-net`](crates/net) | A small HTTP/1.1 client over TLS, and the digests and signatures of reports |
 | [`tx0-rpc`](crates/rpc) | JSON-RPC 2.0 messages, framed for language servers and for tool servers |
 | [`tx0-toml`](crates/toml) | Strict TOML 1.0 reader with located errors, and a canonical writer |
 | [`tx0-fingerprint`](crates/fingerprint) | BLAKE3 fingerprints in named domains, and a fixed encoding for hashing values |
-| [`tx0-query`](crates/query) | Incremental computation with early cutoff |
+| [`tx0-glob`](crates/glob) | Glob patterns matched against paths the way git matches ignore patterns |
+| [`tx0-parallel`](crates/parallel) | Work spread over threads with results in a fixed order |
 | [`tx0-store`](crates/store) | Content-addressed stores: append-only segments with collection to a budget, and a plain directory layout |
 | [`tx0-project`](crates/project) | Declarations of a whole project: per-file summaries, the view merged from them, and the rules that read it |
 | [`tx0-index`](crates/index) | File index that reads only changed files, git-compatible ignore rules, a Merkle tree |
@@ -652,6 +652,7 @@ cargo test
 TX0_CASES=100000 cargo test --release    # more generated cases
 TX0_SEED=1234 cargo test <name>          # replay one generated case
 cargo xtask policy                       # repository checks
+cargo xtask lint-architecture            # layers, unsafe, unwrap, shared helpers
 cargo xtask docs                         # regenerate docs/rules.md
 ```
 

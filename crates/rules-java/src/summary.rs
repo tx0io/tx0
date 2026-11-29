@@ -114,8 +114,7 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
     if !tree.errors().is_empty() {
         b.set_flags(flag::INCOMPLETE);
     }
-    let path = cx.path();
-    let test = path.contains("/test/") || path.contains("/tests/") || path.starts_with("test/");
+    let test = cx.in_test_file();
     if test {
         b.set_flags(flag::TEST_FILE);
     }

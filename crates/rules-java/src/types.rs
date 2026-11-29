@@ -476,3 +476,19 @@ pub fn class_type_of<'a>(scopes: &Scopes<'a>, expr: SyntaxNode<'a>) -> Option<Sy
 pub fn is_class(scopes: &Scopes<'_>, expr: SyntaxNode<'_>, qualified: &str) -> bool {
     class_type_of(scopes, expr).is_some_and(|ty| crate::decl::names_type(scopes, ty, qualified))
 }
+
+/// The class a primitive type boxes to, such as `java.lang.Integer` for `int`, or the type
+/// itself.
+pub(crate) fn boxed(ty: Type) -> Type {
+    match ty {
+        Type::Boolean => Type::Class("java.lang.Boolean"),
+        Type::Byte => Type::Class("java.lang.Byte"),
+        Type::Short => Type::Class("java.lang.Short"),
+        Type::Char => Type::Class("java.lang.Character"),
+        Type::Int => Type::Class("java.lang.Integer"),
+        Type::Long => Type::Class("java.lang.Long"),
+        Type::Float => Type::Class("java.lang.Float"),
+        Type::Double => Type::Class("java.lang.Double"),
+        other => other,
+    }
+}

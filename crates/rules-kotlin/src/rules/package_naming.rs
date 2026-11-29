@@ -42,7 +42,7 @@ impl Rule for PackageNaming {
             {
                 continue;
             }
-            cx.report(name, format!("the package `{}` is not all lower case", one_line(name))).emit();
+            cx.report(name, format!("the package `{}` is not all lower case", snippet(name))).emit();
         }
     }
 }

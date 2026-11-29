@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::BINARY_EXPR;
 use tx0_rule::{Context, Rule};
 
-use crate::syntax::{int_value, one_line, operation, unparen};
+use crate::syntax::{int_value, operation, snippet, unparen};
 
 use super::info;
 
@@ -57,7 +57,7 @@ impl Rule for ImpossibleMaskTest {
                 _ => false,
             };
             if impossible {
-                let shown = one_line(cx, expr);
+                let shown = snippet(expr);
                 let answer = if op.operator == "==" { "false" } else { "true" };
                 cx.report(expr, format!("`{shown}` is always {answer}: the mask cannot give that value"))
                     .emit();

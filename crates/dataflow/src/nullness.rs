@@ -1,6 +1,6 @@
 //! Nullness, path-sensitive up to a few paths.
 //!
-//! A state is a set of at most [`MAX_DISJUNCTS`] disjuncts, each the facts that hold on
+//! A state is a set of at most [`MAX_DISJUNCTS`](crate::MAX_DISJUNCTS) disjuncts, each the facts that hold on
 //! some of the paths to a point: that a value is null or not, or that a condition is true
 //! or false. Facts come from definitions (a null constant, an allocation), from branch
 //! conditions (`p == nil`), from dereferences (after `p.f` succeeds, `p` is not null) and
@@ -15,10 +15,8 @@ use tx0_ir::{BlockId, Body, Constant, EdgeKind, Inst, OpKind, Place, Pooled, Ter
 
 use crate::graph::PassedTo;
 
-use crate::solver::{Analysis, Direction, Lattice, Limits, Results, solve};
-
-/// The most disjuncts a state keeps.
-pub const MAX_DISJUNCTS: usize = 4;
+use crate::disjunctive::{Conjunction, Disjunctive};
+use crate::solver::{Analysis, Direction, Limits, Results, solve};
 
 /// How deep conditions are looked through, as in `!(p == nil)`.
 const MAX_CONDITION_DEPTH: u32 = 4;
@@ -53,75 +51,20 @@ impl Disjunct {
             self.0.remove(i);
         }
     }
+}
 
-    /// The facts both disjuncts have.
+impl Conjunction for Disjunct {
     fn common(&self, other: &Self) -> Self {
         Self(self.0.iter().filter(|(v, f)| other.get(*v) == Some(*f)).copied().collect())
     }
 
-    /// Whether every fact of `self` is in `other`, so that `self` covers more paths.
     fn subsumes(&self, other: &Self) -> bool {
         self.0.iter().all(|(v, f)| other.get(*v) == Some(*f))
     }
 }
 
 /// The disjuncts at a point; none means the point is not reached.
-#[derive(Clone, PartialEq, Eq, Hash, Debug, Default)]
-pub struct NullState {
-    disjuncts: Vec<Disjunct>,
-}
-
-impl NullState {
-    #[must_use]
-    pub fn disjuncts(&self) -> &[Disjunct] {
-        &self.disjuncts
-    }
-
-    #[must_use]
-    pub fn is_reached(&self) -> bool {
-        !self.disjuncts.is_empty()
-    }
-
-    /// Sorts, removes disjuncts covered by others, and merges down to the limit.
-    fn normalize(&mut self) {
-        let d = &mut self.disjuncts;
-        d.sort();
-        d.dedup();
-        let mut i = 0;
-        while i < d.len() {
-            if (0..d.len()).any(|j| j != i && d[j].subsumes(&d[i])) {
-                d.remove(i);
-            } else {
-                i += 1;
-            }
-        }
-        if d.len() > MAX_DISJUNCTS {
-            let last = d.pop().unwrap_or_default();
-            let merged = d.pop().unwrap_or_default().common(&last);
-            d.push(merged);
-            self.normalize();
-        }
-    }
-}
-
-impl Lattice for NullState {
-    fn join(&mut self, other: &Self) -> bool {
-        let before = self.clone();
-        self.disjuncts.extend(other.disjuncts.iter().cloned());
-        self.normalize();
-        *self != before
-    }
-
-    fn widen(&mut self, other: &Self) -> bool {
-        let before = self.clone();
-        let mut all = self.disjuncts.iter().chain(&other.disjuncts);
-        if let Some(first) = all.next() {
-            let merged = all.fold(first.clone(), |acc, d| acc.common(d));
-            self.disjuncts = vec![merged];
-        }
-        *self != before
-    }
-}
+pub type NullState = Disjunctive<Disjunct>;
 
 /// What is known of a value at a point, over all disjuncts.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
