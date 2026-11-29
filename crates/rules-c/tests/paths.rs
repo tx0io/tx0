@@ -127,6 +127,42 @@ int same_test(struct config *cfg, int k)
 }
 
 #[test]
+fn null_on_some_path_with_a_length_of_zero() {
+    example(
+        "null-on-some-path",
+        r#"
+#include <stddef.h>
+#include <string.h>
+
+struct list { int n; int *items; };
+
+int global(const char *key)
+{
+  size_t len = key ? strlen(key) : 0;
+  return (len > 2) && (key[len - 1] == 'G');
+}
+
+int sum(struct list *l)
+{
+  int total = 0;
+  int n = l ? l->n : 0;
+  for (int i = 0; i < n; i++)
+    total += l->items[i];
+  return total;
+}
+
+int first(struct list *l)
+{
+  int n = l ? l->n : 1;
+  if (n > 0)
+    return l->items[0]; // want "`l` may be NULL here"
+  return 0;
+}
+"#,
+    );
+}
+
+#[test]
 fn maybe_uninitialized_read() {
     example(
         "maybe-uninitialized-read",

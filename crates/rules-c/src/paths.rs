@@ -579,11 +579,11 @@ impl<'b> Facts<'b> {
         if !self.is_comparison(c) {
             return self.null(d, c).map(|null| null == negated);
         }
-        // An ordering of two integer constants, as in the first test of `for (i = 0; i < 6;`.
+        // An ordering of two integers known on the path, as in the first test of
+        // `for (i = 0; i < 6;` or in `n = p ? p->n : 0; if (n > 2)` where `p` is null.
         if let Some(Inst::Op { op, args, .. }) = self.body.def_inst(c)
             && let [a, b] = self.body.list(*args)
-            && let (Some(Constant::Int(x)), Some(Constant::Int(y))) =
-                (self.body.constant(*a), self.body.constant(*b))
+            && let (Some(x), Some(y)) = (self.integer(d, *a), self.integer(d, *b))
         {
             let holds = match op {
                 OpKind::Lt => x < y,
@@ -595,6 +595,15 @@ impl<'b> Facts<'b> {
             return Some(holds != negated);
         }
         None
+    }
+
+    /// The integer a value holds on the paths of a disjunct: an integer constant, or 0 for
+    /// a value the disjunct knows is zero.
+    fn integer(&self, d: &Disjunct, value: ValueId) -> Option<i64> {
+        match self.body.constant(value) {
+            Some(&Constant::Int(x)) => Some(x),
+            _ => (d.get(value, Tag::Null) == Some(1)).then_some(0),
+        }
     }
 
     fn assume_null(&self, d: &mut Disjunct, value: ValueId, null: bool) -> bool {
