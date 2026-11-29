@@ -77,7 +77,7 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use tx0_c_preprocess::builtin::{BUILTIN_INCLUDE, BUNDLES, MUSL_INCLUDE};
 use tx0_c_preprocess::{Config, Profile, Session, Severity, read_compile_commands};
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
 use tx0_rule::{Context, Environment, Report, View};
 use tx0_syntax::{SyntaxNode, SyntaxTree};
 
@@ -121,7 +121,8 @@ pub fn environment_on(root: &Path, machine: &Path) -> Option<Box<dyn Environment
             if units.commands.contains_key(&path) {
                 continue;
             }
-            let mut hasher = StableHasher::new("tx0 c unit command v1");
+            static DOMAIN: Domain = Domain::new("tx0 c unit command v1");
+            let mut hasher = DOMAIN.hasher();
             hasher.write(&profile_text);
             hasher.write(&command.directory.to_string_lossy().into_owned());
             hasher.write(&command.arguments);
@@ -276,7 +277,8 @@ impl Environment for Units {
         if self.fallback {
             self.bundled_views.fetch_add(1, Ordering::Relaxed);
         }
-        let mut hasher = StableHasher::new("tx0 c unit view v1");
+        static DOMAIN: Domain = Domain::new("tx0 c unit view v1");
+        let mut hasher = DOMAIN.hasher();
         hasher.write(&setup.fingerprint);
         hasher.write(&unit.content_fingerprint(&session));
         let mut stopped = false;

@@ -464,7 +464,8 @@ pub fn fingerprint_file(path: &Path) -> io::Result<Fingerprint> {
         static BUFFER: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     }
     let mut file = fs::File::open(path)?;
-    let mut hasher = StableHasher::new(CONTENT_DOMAIN);
+    static CONTENT: Domain = Domain::new(CONTENT_DOMAIN);
+    let mut hasher = CONTENT.hasher();
     BUFFER.with(|buffer| {
         let mut buffer = buffer.borrow_mut();
         if buffer.is_empty() {
