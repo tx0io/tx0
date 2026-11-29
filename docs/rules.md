@@ -154,7 +154,7 @@ ordered by tier.
 | default | `tx0/go:string-of-int` | warning | bug | an integer is converted to a string, which makes a character rather than its digits |
 | default | `tx0/go:struct-tag` | warning | bug | a struct tag is malformed or its fields' names conflict |
 | default | `tx0/go:swapped-assign-operator` | warning | bug | `=+`, `=-` or `=!` is written where `+=`, `-=` or `!=` was likely meant |
-| default | `tx0/go:testmain-skips-run` | warning | bug, test | `TestMain` never calls `m.Run`, so none of the package's tests run |
+| default | `tx0/go:testmain-skips-run` | warning | bug, test | a `TestMain` that never calls `m.Run`, so none of the package's tests run |
 | default | `tx0/go:trim-cutset-repeats` | warning | bug | the set of characters given to `Trim`, `TrimLeft` or `TrimRight` repeats a character, as a prefix or suffix would |
 | default | `tx0/go:unbuffered-signal-channel` | warning | bug, concurrency | `signal.Notify` is given a channel without a buffer, so signals that arrive while nobody receives are lost |
 | default | `tx0/go:uncatchable-signal` | warning | bug | a program asks to handle `SIGKILL` or `SIGSTOP`, which never reach it |
@@ -796,12 +796,12 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
-| default | `tx0/ts:admin-port-open-to-world` | warning | security | a security group lets the whole internet reach SSH, RDP or another administration port |
-| default | `tx0/ts:mnemonic-phrase-literal` | error | security | a wallet recovery phrase is written into the source |
-| default | `tx0/ts:policy-allows-all-actions` | warning | security | an IAM policy statement allows every action with `"*"` |
-| default | `tx0/ts:public-storage-bucket` | warning | security | an S3 bucket is defined so that anyone on the internet can read it |
-| default | `tx0/ts:unencrypted-cloud-storage` | warning | security | a block volume, file system, database or search domain is defined with encryption at rest turned off |
-| default | `tx0/ts:unsafe-referrer-policy` | warning | security | the referrer policy sends the full URL of pages to other sites, also over plain HTTP |
+| default | `tx0/ts:admin-port-open-to-world` | warning | security, cwe-284 | a security group lets the whole internet reach SSH, RDP or another administration port |
+| default | `tx0/ts:mnemonic-phrase-literal` | error | security, cwe-798 | a wallet recovery phrase is written into the source |
+| default | `tx0/ts:policy-allows-all-actions` | warning | security, cwe-732 | an IAM policy statement allows every action with `"*"` |
+| default | `tx0/ts:public-storage-bucket` | warning | security, cwe-732 | an S3 bucket is defined so that anyone on the internet can read it |
+| default | `tx0/ts:unencrypted-cloud-storage` | warning | security, cwe-311 | a block volume, file system, database or search domain is defined with encryption at rest turned off |
+| default | `tx0/ts:unsafe-referrer-policy` | warning | security, cwe-200 | the referrer policy sends the full URL of pages to other sites, also over plain HTTP |
 | recommended | `tx0/ts:api-without-authorization` | warning | security | an API Gateway method is defined without any authorization |
 | recommended | `tx0/ts:broken-cipher` | warning | security, cwe-327 | data is encrypted with DES, RC4, Blowfish or in ECB mode |
 | recommended | `tx0/ts:broken-hash-function` | warning | security, cwe-328 | a digest is computed with MD5, SHA-1 or another algorithm with known collisions |
@@ -1463,7 +1463,7 @@ ordered by tier.
 | default | `tx0/java:equals-swapped-fields` | error | bug | equals compares a field of this object with a differently named field of the other |
 | default | `tx0/java:equals-unrelated-type` | warning | bug | `equals` compares a string or box with a value of another type, which is never equal |
 | default | `tx0/java:finalizers-on-exit` | error | bug | runFinalizersOnExit is called, which is unsafe and no longer exists in current JDKs |
-| default | `tx0/java:grapheme-in-regex-class` | warning | bug | a character class of a regular expression contains a combining mark or joiner, so it matches the parts of a character separately, not the character |
+| default | `tx0/java:grapheme-in-regex-class` | warning | bug | a character class of a regular expression contains a combining mark or joiner, so it matches the parts of a character separately |
 | default | `tx0/java:has-next-calls-next` | warning | bug | `hasNext()` of an iterator calls its own `next()` |
 | default | `tx0/java:identical-operands` | warning | bug | both operands of an operator or comparison are the same |
 | default | `tx0/java:ignored-result` | warning | bug | the result of a method of an immutable value is not used |
@@ -1525,7 +1525,7 @@ ordered by tier.
 | default | `tx0/java:unimplemented-abstract-method` | error | bug | a concrete class lacks a method that one of its supertypes leaves abstract |
 | default | `tx0/java:unknown-path-variable` | error | bug | a path variable parameter names a variable that the path template does not have |
 | default | `tx0/java:unknown-time-zone-id` | warning | bug | `TimeZone.getTimeZone` is given an id it does not know, so it silently returns GMT |
-| default | `tx0/java:unordered-sorted-collection` | warning | bug | a sorted set, sorted map or priority queue is created without a comparator for elements of a class of this file that is not Comparable, so adding one throws |
+| default | `tx0/java:unordered-sorted-collection` | warning | bug | a sorted collection is created without a comparator for elements of a class of this file that is not `Comparable`, so adding one throws |
 | default | `tx0/java:unproxied-annotation` | warning | bug | a transaction, async or cache annotation sits on a private or static method, where a proxy cannot apply it |
 | default | `tx0/java:unsafe-lazy-init` | warning | bug, concurrency | a field is initialized lazily with a check outside the lock, but is not `volatile` |
 | default | `tx0/java:unthrown-exception` | warning | bug | an exception is created and dropped instead of thrown |
@@ -2096,7 +2096,7 @@ ordered by tier.
 | default | `tx0/kotlin:compared-with-nan` | error | bug | a value is compared with `NaN`, which equals nothing, itself included |
 | default | `tx0/kotlin:comparison-result-unused` | warning | bug | a comparison or type check is a statement of its own, and its result is dropped |
 | default | `tx0/kotlin:decimal-from-binary-fraction` | warning | bug | a `BigDecimal` is made from a double literal and holds its binary approximation |
-| default | `tx0/kotlin:duplicate-if-condition` | warning | bug | a condition in an `if`-`else if` chain repeats an earlier one, so its branch never runs |
+| default | `tx0/kotlin:duplicate-if-condition` | warning | bug | a condition in a chain of `if` and `else if` repeats an earlier one, so its branch never runs |
 | default | `tx0/kotlin:duplicate-key-in-literal-map` | warning | bug | `mapOf` or `setOf` lists the same literal key or element twice, so one of them is lost |
 | default | `tx0/kotlin:duplicate-when-condition` | warning | bug | a `when` condition repeats an earlier one, so its branch never runs for that value |
 | default | `tx0/kotlin:empty-range` | warning | bug | a range of literals is empty because its start is past its end |
@@ -2991,11 +2991,11 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
-| default | `tx0/rust:dangling-cstring-pointer` | error | bug, security | `as_ptr` is called on a temporary `CString`, whose memory is freed at once |
+| default | `tx0/rust:dangling-cstring-pointer` | error | bug, security, cwe-825 | `as_ptr` is called on a temporary `CString`, whose memory is freed at once |
 | default | `tx0/rust:rng-seeded-with-constant` | warning | security, cwe-336 | a random generator is seeded with a constant, so it produces the same numbers every run |
 | default | `tx0/rust:tls-verification-disabled` | error | security, cwe-295 | TLS certificate or host name verification is turned off |
 | default | `tx0/rust:token-signature-not-checked` | error | security, cwe-347 | a JSON web token is decoded without checking its signature |
-| default | `tx0/rust:uninitialized-memory` | error | bug, security | a value is made from uninitialized memory |
+| default | `tx0/rust:uninitialized-memory` | error | bug, security, cwe-908 | a value is made from uninitialized memory |
 | recommended | `tx0/rust:const-to-mut-cast` | warning | bug, security | a shared reference or `*const` pointer is cast to `*mut` |
 | recommended | `tx0/rust:derived-debug-shows-secret` | warning | security, cwe-532 | a struct derives `Debug` and has a field named like a password, key or token, which `{:?}` prints in clear text |
 | recommended | `tx0/rust:fixed-temp-path` | warning | security, cwe-377 | a fixed path in the shared temporary directory is used |
@@ -3552,11 +3552,11 @@ ordered by tier.
 
 | Tier | Rule | Level | Tags | Finds |
 |---|---|---|---|---|
-| default | `tx0/cpp:gets` | warning | bug, security | `gets` is called |
+| default | `tx0/cpp:gets` | warning | bug, security, cwe-242 | `gets` is called |
 | default | `tx0/cpp:getwd` | warning | security, cwe-242 | `getwd` is called |
 | default | `tx0/cpp:insecure-temporary-file` | warning | security, cwe-377 | a temporary file name is made with a function that leaves time for another process to take the name |
 | default | `tx0/cpp:scanf-unbounded-string` | warning | bug, security, cwe-120 | `scanf` reads a string into a buffer with no limit on its length |
-| default | `tx0/cpp:strncat-size` | warning | bug, security | `strncat` is given the size of its destination as the number of characters to append |
+| default | `tx0/cpp:strncat-size` | warning | bug, security, cwe-805 | `strncat` is given the size of its destination as the number of characters to append |
 | recommended | `tx0/cpp:alloca-call` | warning | security, cwe-770 | memory is taken from the stack with `alloca`, which cannot report failure |
 | recommended | `tx0/cpp:check-then-open` | warning | security, cwe-367 | a file is checked with `access` and opened by name afterwards, so it may have changed in between |
 | recommended | `tx0/cpp:chroot-without-chdir` | warning | security, cwe-243 | `chroot` is called without a `chdir` after it, so the working directory stays outside the jail |
@@ -3610,7 +3610,7 @@ ordered by tier.
 | default | `tx0/cpp:duplicate-condition` | warning | bug | a condition of an if-else chain repeats an earlier one |
 | default | `tx0/cpp:empty-if-body` | warning | bug | a semicolon right after the condition of an `if` is its whole body |
 | default | `tx0/cpp:empty-loop-body` | warning | bug | a semicolon right after the head of a loop is its whole body, and the block after it runs once |
-| default | `tx0/cpp:empty-result-discarded` | error | bug | the result of `empty()` is dropped; the call only tests the container and changes nothing |
+| default | `tx0/cpp:empty-result-discarded` | error | bug | the result of `empty()` is dropped, though the call only tests the container and changes nothing |
 | default | `tx0/cpp:erase-invalidates-loop-iterator` | error | bug | a loop erases the element its iterator points to and then increments that iterator, which is no longer valid |
 | default | `tx0/cpp:erase-one-after-remove` | error | bug | `erase` is given only the result of `std::remove`, so it erases one element instead of the removed ones |
 | default | `tx0/cpp:exception-not-thrown` | error | bug | an exception object is constructed as a statement of its own and dropped, where `throw` was probably meant |
@@ -3633,7 +3633,7 @@ ordered by tier.
 | default | `tx0/cpp:null-dereference` | warning | bug, cwe-476 | a pointer is dereferenced where it is known to be NULL |
 | default | `tx0/cpp:open-create-without-mode` | warning | bug, cwe-732 | `open` is asked to create a file but is not given the permissions for it |
 | default | `tx0/cpp:pointer-into-temporary-string` | error | bug, cwe-416 | a pointer from `c_str()` or `data()` of a temporary string is kept, and the string is destroyed at the end of the statement |
-| default | `tx0/cpp:pointer-to-local-string-returned` | error | bug, cwe-562 | a function returns `c_str()` or `data()` of a local string or vector, or a view of a local string, which is destroyed when the function returns |
+| default | `tx0/cpp:pointer-to-local-string-returned` | error | bug, cwe-562 | a function returns `c_str()`, `data()` or a view of a local string or vector, which is destroyed on return |
 | default | `tx0/cpp:posix-error-compared-negative` | error | bug | the result of a `pthread_` or `posix_` function is tested for a negative value, which these functions never return |
 | default | `tx0/cpp:reference-to-local-returned` | error | bug, cwe-562 | a function that returns a reference returns a local variable or by-value parameter, which is destroyed when the function returns |
 | default | `tx0/cpp:release-mismatch` | warning | bug, cwe-762 | a resource is released with the function for another kind of resource |
