@@ -7,7 +7,11 @@
 //! byte plus the checks of the few candidates. Where several detectors find the same text,
 //! the most specific wins.
 
-use std::sync::OnceLock;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, OnceLock};
+
+use tx0_syntax::SyntaxTree;
 
 use crate::detectors::{Custom, How, SPECS, priority};
 use crate::matcher::Matcher;
@@ -44,6 +48,10 @@ struct Compiled {
     actions: Vec<Vec<Action>>,
     /// The detector of each kind of name.
     generic: [Option<usize>; 5],
+    /// When every detector finds its credential within one token of code, such as a string
+    /// literal or a comment, and not from a name next to it: the length of the shortest
+    /// credential they find. Tokens and comments shorter than that are not read then.
+    within_tokens: Option<usize>,
 }
 
 fn kind_index(kind: NameKind) -> usize {
@@ -112,9 +120,60 @@ const GENERIC_ANCHORS: &[&str] = &[
 
 const NPM_KEYS: &[&str] = &["_authToken=", "_auth=", "_password="];
 
-fn compiled() -> &'static Compiled {
-    static COMPILED: OnceLock<Compiled> = OnceLock::new();
-    COMPILED.get_or_init(|| {
+/// The detectors that run on a file, one bit per entry of [`SPECS`]. A scan looks only for
+/// their anchors, so a project with few detectors pays for few.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(crate) struct Enabled(Vec<u64>);
+
+impl Enabled {
+    /// The detectors at the given positions of [`SPECS`].
+    pub(crate) fn of(specs: impl IntoIterator<Item = usize>) -> Self {
+        let mut bits = vec![0u64; SPECS.len().div_ceil(64)];
+        for spec in specs {
+            bits[spec / 64] |= 1 << (spec % 64);
+        }
+        Self(bits)
+    }
+
+    /// Every detector.
+    #[cfg(test)]
+    pub(crate) fn all() -> Self {
+        Self::of(0..SPECS.len())
+    }
+
+    fn has(&self, spec: usize) -> bool {
+        self.0[spec / 64] & (1 << (spec % 64)) != 0
+    }
+}
+
+/// The matcher and actions for a set of detectors, made once per process for each set.
+fn compiled(enabled: &Enabled) -> Arc<Compiled> {
+    // Each thread keeps the last set it asked for: the files of a check share one or a few.
+    thread_local! {
+        static LAST: RefCell<Option<(Enabled, Arc<Compiled>)>> = const { RefCell::new(None) };
+    }
+    if let Some(found) =
+        LAST.with_borrow(|last| last.as_ref().filter(|(e, _)| e == enabled).map(|(_, c)| Arc::clone(c)))
+    {
+        return found;
+    }
+    let found = shared_compiled(enabled);
+    LAST.set(Some((enabled.clone(), Arc::clone(&found))));
+    found
+}
+
+fn shared_compiled(enabled: &Enabled) -> Arc<Compiled> {
+    static COMPILED: OnceLock<Mutex<HashMap<Enabled, Arc<Compiled>>>> = OnceLock::new();
+    let known = COMPILED.get_or_init(Mutex::default);
+    if let Some(found) = known.lock().expect("compiled detectors").get(enabled) {
+        return Arc::clone(found);
+    }
+    let made = Arc::new(compile(enabled));
+    Arc::clone(known.lock().expect("compiled detectors").entry(enabled.clone()).or_insert(made))
+}
+
+fn compile(enabled: &Enabled) -> Compiled {
+    {
         let mut patterns: Vec<Vec<u8>> = Vec::new();
         let mut actions: Vec<Vec<Action>> = Vec::new();
         let mut add = |pattern: Vec<u8>, action: Action| {
@@ -127,15 +186,20 @@ fn compiled() -> &'static Compiled {
             }
         };
         let mut generic = [None; 5];
-        for (spec, detector) in SPECS.iter().enumerate() {
+        // The shortest credential, and whether some detector looks at names.
+        let mut shortest = usize::MAX;
+        let mut by_name = false;
+        for (spec, detector) in SPECS.iter().enumerate().filter(|(spec, _)| enabled.has(*spec)) {
             match &detector.how {
                 How::Format { templates, .. } => {
                     for text in *templates {
                         let template = Template::parse(text);
+                        shortest = shortest.min(template.min_len());
                         add(template.anchor_text().to_vec(), Action::Format { spec, template });
                     }
                 }
                 How::Named { words, value } => {
+                    by_name = true;
                     let shape = crate::pattern::pieces(value);
                     for word in *words {
                         add(word.as_bytes().to_vec(), Action::Named { spec, shape: shape.clone() });
@@ -157,22 +221,28 @@ fn compiled() -> &'static Compiled {
                         Custom::DockerAuth => vec![b"\"auth\""],
                         Custom::NpmAuth => NPM_KEYS.iter().map(|k| k.as_bytes()).collect(),
                         Custom::Generic(kind) => {
+                            by_name = true;
                             generic[kind_index(*kind)] = Some(spec);
                             Vec::new()
                         }
                     };
                     for key in keys {
+                        // The anchor is part of what the detector finds.
+                        shortest = shortest.min(key.len());
                         add(key.to_vec(), Action::Custom { spec, custom: *custom, key });
                     }
                 }
             }
         }
-        for word in GENERIC_ANCHORS {
-            add(word.as_bytes().to_vec(), Action::Generic);
+        if generic.iter().any(Option::is_some) {
+            for word in GENERIC_ANCHORS {
+                add(word.as_bytes().to_vec(), Action::Generic);
+            }
         }
         let refs: Vec<&[u8]> = patterns.iter().map(Vec::as_slice).collect();
-        Compiled { matcher: Matcher::new(&refs), actions, generic }
-    })
+        let within_tokens = (!by_name).then_some(shortest);
+        Compiled { matcher: Matcher::new(&refs), actions, generic, within_tokens }
+    }
 }
 
 fn pem_anchor(custom: Custom) -> &'static [u8] {
@@ -234,10 +304,67 @@ pub(crate) fn takes_bare_values(path: &str) -> bool {
 }
 
 /// Every secret in `text`, sorted by position, at most one per stretch of text.
-pub(crate) fn scan(text: &[u8], bare: bool) -> Vec<Found> {
-    let compiled = compiled();
-    let mut found: Vec<(Found, u8)> = Vec::new();
-    compiled.matcher.find(text, |hit| {
+pub(crate) fn scan(text: &[u8], bare: bool, enabled: &Enabled) -> Vec<Found> {
+    let compiled = compiled(enabled);
+    if compiled.actions.is_empty() {
+        return Vec::new();
+    }
+    let mut found = Vec::new();
+    find_in(&compiled, text, 0..text.len(), bare, &mut found);
+    resolve(found)
+}
+
+/// [`scan`] for a file with its syntax tree. In code, credentials are written inside a
+/// string literal or a comment, so when no detector looks at names, only the tokens and
+/// comments long enough to hold one are read: most of a file of code is names, keywords,
+/// punctuation and space.
+pub(crate) fn scan_tree(tree: &SyntaxTree, text: &[u8], bare: bool, enabled: &Enabled) -> Vec<Found> {
+    let compiled = compiled(enabled);
+    if compiled.actions.is_empty() {
+        return Vec::new();
+    }
+    let Some(shortest) = compiled.within_tokens.filter(|_| !bare && tree.language().name != "text") else {
+        return scan(text, bare, enabled);
+    };
+    let mut found = Vec::new();
+    for range in long_pieces(tree, text.len(), shortest) {
+        find_in(&compiled, text, range, bare, &mut found);
+    }
+    resolve(found)
+}
+
+/// The byte ranges of `tree` that may hold a credential of at least `shortest` bytes: each
+/// token with the trivia that follows it, comments included, where that is long enough,
+/// and the trivia before the first token. Adjacent ranges are joined.
+fn long_pieces(tree: &SyntaxTree, len: usize, shortest: usize) -> Vec<std::ops::Range<usize>> {
+    let tokens = tree.tokens();
+    let mut ranges: Vec<std::ops::Range<usize>> = Vec::new();
+    let mut start = 0;
+    for token in tokens {
+        let end = token.start as usize;
+        if end - start >= shortest {
+            match ranges.last_mut() {
+                Some(last) if last.end == start => last.end = end,
+                _ => ranges.push(start..end),
+            }
+        }
+        start = end;
+    }
+    if len - start >= shortest {
+        ranges.push(start..len);
+    }
+    ranges
+}
+
+/// Runs the matcher over `range` of `text` and adds what the actions of its hits find.
+fn find_in(
+    compiled: &Compiled,
+    text: &[u8],
+    range: std::ops::Range<usize>,
+    bare: bool,
+    found: &mut Vec<(Found, u8)>,
+) {
+    compiled.matcher.find_from(&text[..range.end], range.start, |hit| {
         let start = hit.start(&compiled.matcher);
         for action in &compiled.actions[hit.pattern as usize] {
             let extent = match action {
@@ -254,7 +381,6 @@ pub(crate) fn scan(text: &[u8], bare: bool) -> Vec<Found> {
             }
         }
     });
-    resolve(found)
 }
 
 /// Of overlapping findings, keeps the one of the highest priority, then the longest, then
@@ -381,12 +507,12 @@ fn custom_at(text: &[u8], start: usize, custom: Custom, key: &[u8]) -> Option<Ex
 
 #[cfg(test)]
 mod tests {
-    use super::{compiled, scan};
+    use super::{Enabled, compiled, scan};
     use crate::detectors::SPECS;
 
     #[test]
     fn every_detector_compiles() {
-        let compiled = compiled();
+        let compiled = compiled(&Enabled::all());
         assert!(compiled.generic.iter().all(Option::is_some));
         assert!(SPECS.len() >= 250, "{} detectors", SPECS.len());
         let mut ids: Vec<&str> = SPECS.iter().map(|s| s.id).collect();
@@ -399,6 +525,6 @@ mod tests {
     #[test]
     fn plain_text_has_nothing() {
         let text = b"The password field is required. Set token = get_token() and pass it on.\n";
-        assert!(scan(text, true).is_empty());
+        assert!(scan(text, true, &Enabled::all()).is_empty());
     }
 }
