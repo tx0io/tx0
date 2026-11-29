@@ -6,7 +6,7 @@ use tx0_syntax::{NodeId, SyntaxNode};
 
 use super::info;
 use super::regex_delimiter::PREG;
-use crate::syntax::{calls, one_line, string_value};
+use crate::syntax::{calls, string_value};
 
 /// `preg_match('/^(\w+\s?)*$/', $name)`: on an input that almost matches, such as a long run
 /// of letters followed by `!`, PCRE tries exponentially many ways to split the letters
@@ -135,7 +135,7 @@ fn report(cx: &mut Context<'_>, f: &Found) {
     if let Some(input) = f.input {
         let input = tree.node(input);
         let message =
-            format!("{message}, and it is matched against request input from `{}`", one_line(cx, input));
+            format!("{message}, and it is matched against request input from `{}`", cx.one_line(input));
         cx.report(node, message).label(input, "the input").note(f.slow.note()).emit();
     } else {
         cx.report(node, message).note(f.slow.note()).emit();

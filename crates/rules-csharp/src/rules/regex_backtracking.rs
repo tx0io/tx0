@@ -8,7 +8,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::{NodeId, SyntaxNode};
 
 use super::info;
-use crate::syntax::{Call, calls_named, enclosing_body, one_line, recovered, string_value, unparen};
+use crate::syntax::{Call, calls_named, enclosing_body, recovered, string_value, unparen};
 use crate::types::{type_child, type_text};
 
 /// `new Regex(@"^(\w+\s?)*$")`: on an input that almost matches, such as a long run of
@@ -253,7 +253,7 @@ fn report(cx: &mut Context<'_>, f: &Found) {
     if let Some(input) = f.input {
         let input = tree.node(input);
         let message =
-            format!("{message}, and it is matched against request input from `{}`", one_line(cx, input));
+            format!("{message}, and it is matched against request input from `{}`", cx.one_line(input));
         cx.report(node, message).label(input, "the input").note(f.slow.note()).emit();
     } else {
         cx.report(node, message).note(f.slow.note()).emit();

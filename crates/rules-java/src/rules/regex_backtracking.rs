@@ -12,7 +12,7 @@ use super::info;
 use super::regex::sites;
 use super::support::{enclosing_code, name_of};
 use crate::scope::Scopes;
-use crate::syntax::{Call, calls_named, one_line, unparen};
+use crate::syntax::{Call, calls_named, unparen};
 
 /// `Pattern.compile("^(\\w+\\s?)*$")`: on an input that almost matches, such as a long run of
 /// letters followed by `!`, the matcher of `java.util.regex` tries exponentially many ways
@@ -292,8 +292,7 @@ fn report(cx: &mut Context<'_>, f: &Found) {
     let mut message = f.slow.message();
     if let Some(input) = f.input {
         let input = tree.node(input);
-        message =
-            format!("{message}, and it is matched against request input from `{}`", one_line(cx, input));
+        message = format!("{message}, and it is matched against request input from `{}`", cx.one_line(input));
         cx.report(node, message).label(input, "the input").note(f.slow.note()).emit();
     } else {
         cx.report(node, message).note(f.slow.note()).emit();

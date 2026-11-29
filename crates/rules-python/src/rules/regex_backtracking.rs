@@ -8,7 +8,7 @@ use tx0_syntax::{NodeId, SyntaxNode};
 use super::info;
 use crate::api::Args;
 use crate::regex::patterns;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `re.match(r"^(\w+\s?)*$", name)`: on an input that almost matches, such as a long run of
 /// letters followed by `!`, the backtracking engine of `re` tries exponentially many ways to
@@ -211,7 +211,7 @@ fn report(cx: &mut Context<'_>, f: &Found) {
     if let Some(input) = f.input {
         let input = tree.node(input);
         let message =
-            format!("{message}, and it is matched against request input from `{}`", one_line(cx, input));
+            format!("{message}, and it is matched against request input from `{}`", cx.one_line(input));
         cx.report(node, message).label(input, "the input").note(f.slow.note()).emit();
     } else {
         cx.report(node, message).note(f.slow.note()).emit();

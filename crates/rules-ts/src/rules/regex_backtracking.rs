@@ -7,7 +7,7 @@ use tx0_ts::kind::{ARG_LIST, CALL_EXPR, DECLARATOR, MEMBER_EXPR, NAME_REF, OBJEC
 
 use super::info;
 use crate::regex::patterns;
-use crate::syntax::{arguments, enclosing_function, member, one_line, recovered, unparen};
+use crate::syntax::{arguments, enclosing_function, member, recovered, unparen};
 
 /// `/^(\w+\s?)*$/.test(name)`: on an input that almost matches, such as a long run of
 /// letters followed by `!`, the backtracking engine of JavaScript tries exponentially many
@@ -215,7 +215,7 @@ fn report(cx: &mut Context<'_>, f: &Found) {
     if let Some(input) = f.input {
         let input = tree.node(input);
         let message =
-            format!("{message}, and it is matched against request input from `{}`", one_line(cx, input));
+            format!("{message}, and it is matched against request input from `{}`", cx.one_line(input));
         cx.report(node, message).label(input, "the input").note(f.slow.note()).emit();
     } else {
         cx.report(node, message).note(f.slow.note()).emit();

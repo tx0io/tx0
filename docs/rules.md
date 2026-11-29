@@ -143,7 +143,6 @@ finds and why it is precise.
 | `tx0/go:ldap-filter-from-request` | recommended | warning | security, cwe-90 | an LDAP search filter contains a value taken from an HTTP request without escaping |
 | `tx0/go:less-with-or-equal` | recommended | warning | bug | a sort's less function compares with `<=` or `>=`, which is not a strict order |
 | `tx0/go:listen-error-ignored` | recommended | warning | bug | the error that ends an HTTP server is dropped, so a failure to serve goes unnoticed |
-| `tx0/go:lock-held-on-return` | recommended | warning | bug, concurrency | a mutex that the function unlocks elsewhere is still locked on a path to a `return` |
 | `tx0/go:long-function` | recommended | warning | maintainability | a function has more lines of code than the configured maximum |
 | `tx0/go:long-parameter-list` | recommended | warning | maintainability | a function takes more parameters than the configured maximum |
 | `tx0/go:loop-runs-once` | recommended | warning | bug | a counting or conditional loop always leaves at the end of its first iteration |
@@ -255,6 +254,7 @@ finds and why it is precise.
 | `tx0/go:large-switch` | strict | warning | maintainability | a switch has more cases than the configured maximum |
 | `tx0/go:legacy-octal-literal` | strict | warning | style | an octal number is written with a leading `0` instead of the `0o` prefix |
 | `tx0/go:listen-all-interfaces` | strict | warning | security, cwe-1327 | a server listens on the unspecified address, which accepts connections on every interface |
+| `tx0/go:lock-held-on-return` | strict | warning | bug, concurrency | a mutex that the function unlocks elsewhere is still locked on a path to a `return` |
 | `tx0/go:long-case-clause` | strict | warning | maintainability | a case of a switch has more lines of code than the configured maximum |
 | `tx0/go:long-file` | strict | warning | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/go:long-line` | strict | warning | style | a line is longer than the configured maximum |
@@ -391,6 +391,7 @@ finds and why it is precise.
 | `tx0/python:recursive-tf-function` | default | warning | bug | a function compiled with `tf.function` calls itself, which TensorFlow cannot trace |
 | `tx0/python:regex-case-range-gap` | default | warning | bug | a character class of a regular expression has the range `A-z`, which also takes in six punctuation characters |
 | `tx0/python:regex-duplicate-alternative` | default | warning | bug | a pattern lists the same alternative twice in one choice, so the second can never be what matches |
+| `tx0/python:regex-exponential-backtracking` | default | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/python:regex-flag-as-count` | default | warning | bug | an `re` flag is passed where `re.sub` or `re.split` take a count |
 | `tx0/python:regex-unmatchable-anchor` | default | warning | bug | a pattern requires a character after `$` or before `^`, which can never match without multiline mode |
 | `tx0/python:removed-numpy-alias` | default | warning | bug | a NumPy alias of a builtin type that NumPy 1.24 removed is used |
@@ -741,7 +742,6 @@ finds and why it is precise.
 | `tx0/python:redundant-return-none` | all | note | style | a function ends with `return None` although it returns no other value, so the statement repeats what falling off the end does |
 | `tx0/python:regex-backtracking-on-input` | all | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 | `tx0/python:regex-class-shorthand` | all | note | style | a pattern spells out a character class that has a shorthand, such as `[0-9]` for `\d` |
-| `tx0/python:regex-exponential-backtracking` | all | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/python:regex-hard-to-read` | all | note | maintainability | a regular expression has more groups, alternatives, classes and quantifiers than the configured limit |
 | `tx0/python:regex-needless-group` | all | note | style | a non-capturing group of a pattern has no quantifier and no alternatives, so it groups nothing |
 | `tx0/python:regex-polynomial-backtracking` | all | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
@@ -834,6 +834,8 @@ finds and why it is precise.
 | `tx0/ts:pure-component-update-check` | default | warning | bug | a `PureComponent` defines `shouldComponentUpdate`, which replaces its own comparison |
 | `tx0/ts:random-key` | default | warning | bug | a list element's `key` is a random value or the time, which differs on every render |
 | `tx0/ts:ref-used-without-value` | default | warning | bug | a Vue ref is used in arithmetic or a comparison without `.value`, so the ref object is used instead of its value |
+| `tx0/ts:regex-backtracking-on-input` | default | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| `tx0/ts:regex-exponential-backtracking` | default | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/ts:regex-never-matches` | default | warning | bug | a pattern contains `[]`, a set that no character fits |
 | `tx0/ts:regexp-bad-argument` | default | error | bug | `RegExp` is given a malformed pattern or unknown flags as literals, which throws |
 | `tx0/ts:relational-chain` | default | warning | bug | `a < b < c` compares the boolean result of `a < b` with `c` |
@@ -1292,9 +1294,7 @@ finds and why it is precise.
 | `tx0/ts:property-copied-to-same-name` | all | warning | style | a variable is declared with the value of a property of the same name, which destructuring writes once |
 | `tx0/ts:prototype-method-assignment` | all | warning | style | a method is added by assigning a function to a constructor's `prototype` |
 | `tx0/ts:ref-without-type` | all | warning | smell | a Vue `ref` is created without a type and without a value that gives one |
-| `tx0/ts:regex-backtracking-on-input` | all | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 | `tx0/ts:regex-complexity` | all | warning | maintainability | a regular expression has more groups, alternatives, classes and quantifiers than the configured maximum |
-| `tx0/ts:regex-exponential-backtracking` | all | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/ts:regex-polynomial-backtracking` | all | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 | `tx0/ts:regexp-constructor-with-literal` | all | warning | style | `new RegExp` is given a string literal where a regular expression literal says the same |
 | `tx0/ts:remove-through-parent` | all | warning | style | a node is removed with `node.parentNode.removeChild(node)` where `node.remove()` does it |
@@ -1383,6 +1383,7 @@ finds and why it is precise.
 | `tx0/java:record-serialization-hook-unused` | default | warning | bug | a record declares a serialization method or field that serialization ignores for records |
 | `tx0/java:regex-control-escape-range` | default | warning | bug | a regular expression uses `\c` with a character outside `@` to `_`, so it matches a different character than the control character meant |
 | `tx0/java:regex-duplicate-alternative` | default | warning | bug | an alternative of a regular expression repeats an earlier one, so it can never be the one that matches |
+| `tx0/java:regex-exponential-backtracking` | default | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/java:regex-impossible-lookahead` | default | error | bug | a lookahead in a regular expression contradicts the character that follows it, so the pattern never matches |
 | `tx0/java:regex-possessive-starves` | default | error | bug | a possessive quantifier takes the characters that the next part of the regular expression needs, so it never matches |
 | `tx0/java:regex-unmatchable-anchor` | default | error | bug | a ^ or $ in a regular expression stands where it can never match, so the pattern never matches |
@@ -1531,7 +1532,6 @@ finds and why it is precise.
 | `tx0/java:ldap-filter-from-request` | recommended | warning | security, cwe-90 | an LDAP search filter contains a value taken from an HTTP request without escaping |
 | `tx0/java:legacy-assertions-in-jupiter` | recommended | warning | smell | a JUnit 5 test uses the assertions of JUnit 4, whose argument order and messages differ |
 | `tx0/java:local-time-duration` | recommended | warning | bug | a duration is measured between local date-times, which ignore daylight saving changes and come out an hour off around them |
-| `tx0/java:lock-held-on-return` | recommended | warning | bug, concurrency, cwe-667 | a lock the method releases on some paths is still held on a path that returns |
 | `tx0/java:lock-on-get-class` | recommended | warning | bug, concurrency | a `synchronized` block locks `getClass()`, which differs between subclasses |
 | `tx0/java:log-and-rethrow` | recommended | warning | smell | a caught exception is logged and then thrown again, so it is logged twice or more |
 | `tx0/java:lone-synchronized-write-object` | recommended | warning | smell | `writeObject` is the only synchronized code of a class, which guards serialization against changes that nothing else is guarded against |
@@ -1792,6 +1792,7 @@ finds and why it is precise.
 | `tx0/java:local-hides-field` | strict | warning | smell | a local variable has the name of a field of its class, which it hides |
 | `tx0/java:local-naming` | strict | warning | style | the name of a local variable or parameter does not match the configured pattern |
 | `tx0/java:locale-free-case-change` | strict | warning | bug | a string changes case without a locale, so the result depends on the default locale of the machine |
+| `tx0/java:lock-held-on-return` | strict | warning | bug, concurrency, cwe-667 | a lock the method releases on some paths is still held on a path that returns |
 | `tx0/java:lock-on-value` | strict | warning | bug, concurrency | a `synchronized` block locks a string or a boxed primitive, which other code may share |
 | `tx0/java:logger-declaration` | strict | warning | style | a logger field is not `private static final`, so it is shared, replaced or created per instance where one per class is meant |
 | `tx0/java:logger-of-other-class` | strict | warning | bug | a logger is named after another class than the one it is declared in |
@@ -1978,7 +1979,6 @@ finds and why it is precise.
 | `tx0/java:lock-order-inversion` | all | error | bug, concurrency | two methods take the same two locks in opposite orders, so two threads can deadlock |
 | `tx0/java:protocol-violation` | all | error | bug | a method is called on an object in a state where its type's protocol forbids it, such as a cipher before `init` or a result set after `close` |
 | `tx0/java:regex-backtracking-on-input` | all | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
-| `tx0/java:regex-exponential-backtracking` | all | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/java:regex-polynomial-backtracking` | all | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 ## Kotlin
@@ -2663,6 +2663,7 @@ finds and why it is precise.
 | `tx0/php:prepare-without-placeholders` | default | error | security, cwe-89 | `$wpdb->prepare` is called without placeholders or values |
 | `tx0/php:regex-delimiter` | default | warning | bug | a literal pattern passed to a preg function has no valid delimiters |
 | `tx0/php:regex-eval-modifier` | default | error | bug, security, cwe-95 | a preg_replace pattern uses the removed modifier that evaluates the replacement as code |
+| `tx0/php:regex-exponential-backtracking` | default | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/php:remote-include-enabled` | default | error | security, cwe-98 | including files from URLs is turned on |
 | `tx0/php:removed-cast` | default | error | bug | a cast is used that PHP 8 removed |
 | `tx0/php:removed-function` | default | error | bug | a function is called that current PHP versions no longer have |
@@ -2863,7 +2864,6 @@ finds and why it is precise.
 | `tx0/php:position-check-for-contains` | all | note | style | a string search is written with `strpos` and a comparison |
 | `tx0/php:property-count` | all | warning | maintainability | a class has more properties than the configured maximum |
 | `tx0/php:regex-backtracking-on-input` | all | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
-| `tx0/php:regex-exponential-backtracking` | all | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/php:regex-polynomial-backtracking` | all | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 | `tx0/php:repeated-string-literal` | all | note | maintainability | the same string literal is repeated in a file |
 | `tx0/php:return-count` | all | warning | maintainability | a function has more return statements than the configured maximum |
@@ -3142,6 +3142,7 @@ finds and why it is precise.
 | `tx0/csharp:recursive-method` | default | error | bug | a method calls itself with the same arguments on every path, which recurses forever |
 | `tx0/csharp:recursive-property` | default | error | bug | a property's accessor reads or assigns the property itself, which recurses until the stack overflows |
 | `tx0/csharp:reference-equals-value-type` | default | warning | bug | `ReferenceEquals` is given a value type, which is boxed into a new object, so the result is always false |
+| `tx0/csharp:regex-exponential-backtracking` | default | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/csharp:repeated-order-by` | default | warning | bug | `OrderBy` follows `OrderBy`, which discards the first ordering |
 | `tx0/csharp:rethrow-loses-stack` | default | warning | bug | a caught exception is thrown again with `throw ex;`, which loses its stack trace |
 | `tx0/csharp:returned-postfix-increment` | default | warning | bug | a local variable is returned with a postfix `++` or `--`, so the change is lost |
@@ -3393,7 +3394,6 @@ finds and why it is precise.
 | `tx0/csharp:redundant-empty-constructor` | all | warning | style | a class has a single public parameterless constructor with an empty body, which the compiler would generate |
 | `tx0/csharp:redundant-to-string` | all | warning | style | `ToString()` is called on something that is already a string |
 | `tx0/csharp:regex-backtracking-on-input` | all | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
-| `tx0/csharp:regex-exponential-backtracking` | all | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/csharp:regex-polynomial-backtracking` | all | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 | `tx0/csharp:region-directive` | all | warning | style | code is grouped with `#region` |
 | `tx0/csharp:return-of-fresh-local` | all | warning | style | a local variable is declared and returned right away, without being used in between |
