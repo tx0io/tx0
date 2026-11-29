@@ -196,7 +196,8 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
     }
     let flow = Flow::of(cx);
     let tree = flow.tree(cx);
-    let scopes = Scopes::new(tree);
+    // The scopes of the file as written are shared with its rules.
+    let scopes = if std::ptr::eq(tree, cx.tree()) { Scopes::of(cx) } else { Scopes::new(tree) };
     let mut drafts = Vec::new();
     for (node, body) in flow.all_lowered_bodies() {
         let def = tree.node(node);
