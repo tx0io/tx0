@@ -685,10 +685,14 @@ impl<'s, 'a> Fn<'s, 'a> {
 
     /// Whether an expression names a type or object rather than a value.
     fn names_type(&self, e: SyntaxNode<'_>) -> bool {
-        let e = unparen(e);
-        if e.kind() == DOT_EXPR {
-            return e.first_child().is_some_and(|b| self.names_type(b))
-                && e.last_token().is_some_and(|t| t.text().first().is_some_and(u8::is_ascii_uppercase));
+        // A loop rather than recursion: member chains can be thousands of links deep.
+        let mut e = unparen(e);
+        while e.kind() == DOT_EXPR {
+            if !e.last_token().is_some_and(|t| t.text().first().is_some_and(u8::is_ascii_uppercase)) {
+                return false;
+            }
+            let Some(base) = e.first_child() else { return false };
+            e = unparen(base);
         }
         if e.kind() != NAME_REF {
             return false;
