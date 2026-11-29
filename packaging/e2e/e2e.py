@@ -591,7 +591,7 @@ def real_trees(ctx):
         @check(f"tx0 check --tier all, tx0 hook and tx0 mcp on {name} {tag}")
         def _(name=name, url=url, tag=tag, sources=sources):
             tree = sb.root / name
-            code, _, err = run(["git", "clone", "--quiet", "--depth", "1", "--branch", tag, url, tree], timeout=300)
+            code, _, err = run(["git", "-c", "core.longpaths=true", "clone", "--quiet", "--depth", "1", "--branch", tag, url, tree], timeout=300)
             expect(code == 0, f"git clone: {err}")
             env = dict(sb.env, TX0_CACHE=str(sb.root / f"{name}-cache"))
             for attempt in ("cold", "cached"):

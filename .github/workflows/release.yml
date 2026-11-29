@@ -291,8 +291,10 @@ jobs:
         shell: bash
         env:
           TARGET: ${{ matrix.target }}
+          VERSION: ${{ needs.verify.outputs.version }}
         run: |
-          mkdir -p real && tar -xzf dist/*.tar.gz -C real --strip-components 1
+          # dist/ also holds the previous release's archive when the update was tested.
+          mkdir -p real && tar -xzf "dist/tx0-v${VERSION}-${TARGET}.tar.gz" -C real --strip-components 1
           while read -r name url tag; do
             git clone -q --depth 1 --branch "${tag}" "${url}" "real/${name}"
             set +e
