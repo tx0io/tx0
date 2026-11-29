@@ -141,8 +141,12 @@ fn generated(text: &str) -> bool {
     if head.contains("DO NOT EDIT") || head.contains("@generated") {
         return true;
     }
-    // Dokka names no generator, but every page it writes loads its scripts and keeps its theme.
-    if head.contains("\"dokka-dark-mode\"") || head.contains("scripts/sourceset_dependencies.js") {
+    // Dokka names no generator, but every page it writes loads its scripts and keeps its theme,
+    // and its navigation fragments name declarations by their Dokka address.
+    if head.contains("\"dokka-dark-mode\"")
+        || head.contains("scripts/sourceset_dependencies.js")
+        || head.contains("::////PointingToDeclaration/")
+    {
         return true;
     }
     let comment_says = lower.match_indices("<!--").any(|(at, _)| {
@@ -177,6 +181,7 @@ mod tests {
             "<html><head><meta name=\"generator\" content=\"Hugo 0.120.0\">",
             "<head><script>var pathToRoot = \"../\";</script>\n<script>const storage = localStorage.getItem(\"dokka-dark-mode\")</script>",
             "<head><script type=\"text/javascript\" src=\"../../scripts/sourceset_dependencies.js\" async></script>",
+            "<div class=\"sideMenu\">\n <div class=\"toc--part\" pageid=\"core::////PointingToDeclaration//-14\">",
         ] {
             assert!(generated(text), "{text}");
         }
