@@ -421,3 +421,37 @@ fn memory_stays_flat_over_thousands_of_changes_to_a_growing_document() {
     assert!(after < warm + (5 << 20), "{} KiB after 500 changes, {} KiB after 5000", warm >> 10, after >> 10);
     server.finish();
 }
+
+/// The URI of a path as VS Code writes it: on Windows with the drive letter in lower case
+/// and the colon escaped (`file:///c%3A/work`), elsewhere with the `localhost` authority
+/// that some clients send.
+fn editor_uri(project: &Project, rel: &str) -> String {
+    let uri = project.uri(rel);
+    if cfg!(windows) {
+        let rest = uri.strip_prefix("file:///").unwrap();
+        let (drive, path) = rest.split_once(':').unwrap();
+        format!("file:///{}%3A{path}", drive.to_ascii_lowercase())
+    } else {
+        uri.replacen("file://", "file://localhost", 1)
+    }
+}
+
+#[test]
+fn uris_in_the_form_editors_write_them_are_analysed() {
+    let project = Project::new();
+    // Only a configuration read from the root reports this rule: the root must be found.
+    project.write("tx0.toml", common::ALL_TIER);
+    let root = editor_uri(&project, "");
+    let uri = editor_uri(&project, "src/a.c");
+    let messages = Session::default()
+        .request(1, "initialize", &format!(r#"{{"rootUri":{},"capabilities":{{}}}}"#, quoted(&root)))
+        .notify("initialized", "{}")
+        .open(&uri, "c", C_WITH_EMOJI)
+        .shutdown(2)
+        .run(&project);
+    let diagnostics = published(&messages, &uri);
+    assert!(!diagnostics.is_empty(), "{messages:?}");
+    let found = array_at(diagnostics.last().unwrap(), "params.diagnostics");
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!(str_at(&found[0], "code"), "tx0/c:lowercase-long-suffix");
+}
