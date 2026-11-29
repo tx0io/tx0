@@ -246,9 +246,17 @@ impl<'a> Scopes<'a> {
     pub fn constant_string(&self, expr: SyntaxNode<'_>) -> Option<Vec<u8>> {
         /// How many constants may refer to each other before the search gives up.
         const MAX_INDIRECTIONS: u8 = 8;
+        /// How many parts the search looks at, at most: constants that each add up several
+        /// others would otherwise take time exponential in the indirections.
+        const MAX_PARTS: usize = 10_000;
         let mut value = Vec::new();
         let mut parts = vec![(expr, 0)];
+        let mut seen = 0;
         while let Some((part, indirections)) = parts.pop() {
+            seen += 1;
+            if seen > MAX_PARTS {
+                return None;
+            }
             let part = unparen(part);
             match part.kind() {
                 k if k == LITERAL => value.extend(string_value(part.child_token(STRING)?.text())?),

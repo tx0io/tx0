@@ -111,6 +111,13 @@ impl Terminal {
         self.inner.wait(&self.waker.0, timeout)
     }
 
+    /// Stops waiting for input: after the end of the input, or a terminal that went away,
+    /// [`Terminal::wait`] would otherwise report input at once, again and again. Resizes
+    /// and wakers still end a wait.
+    pub fn close_input(&mut self) {
+        self.inner.close_input();
+    }
+
     /// Reads the input that is available, at most `buffer.len()` bytes. Blocks if there is
     /// none, so call it after [`Terminal::wait`] reported input. Returns 0 at the end of
     /// the input.
@@ -249,6 +256,8 @@ mod imp {
     #[derive(Debug)]
     pub(super) struct Terminal {
         resize: c_int,
+        /// The descriptor input is read from, or -1 once it is closed.
+        input: c_int,
     }
 
     impl Terminal {
@@ -256,7 +265,17 @@ mod imp {
             if !unix::is_terminal(INPUT) {
                 return Err(io::Error::other("standard input is not a terminal"));
             }
-            Ok(Self { resize: resize_pipe()? })
+            Ok(Self { resize: resize_pipe()?, input: INPUT })
+        }
+
+        /// A terminal that reads its input from `input`, for tests.
+        #[cfg(test)]
+        pub(super) fn reading(input: c_int) -> io::Result<Self> {
+            Ok(Self { resize: resize_pipe()?, input })
+        }
+
+        pub(super) fn close_input(&mut self) {
+            self.input = -1;
         }
 
         #[allow(clippy::unused_self)]
@@ -288,8 +307,13 @@ mod imp {
             let deadline = timeout.map(|t| Instant::now() + t);
             loop {
                 let left = deadline.map(|d| d.saturating_duration_since(Instant::now()));
-                let ready = unix::wait_readable(&[INPUT, self.resize, waker.read], left)?;
-                let wake = Wake { input: ready[0], resized: ready[1], woken: ready[2] };
+                let wake = if self.input >= 0 {
+                    let ready = unix::wait_readable(&[self.input, self.resize, waker.read], left)?;
+                    Wake { input: ready[0], resized: ready[1], woken: ready[2] }
+                } else {
+                    let ready = unix::wait_readable(&[self.resize, waker.read], left)?;
+                    Wake { input: false, resized: ready[0], woken: ready[1] }
+                };
                 if wake.resized {
                     unix::drain(self.resize);
                 }
@@ -303,9 +327,11 @@ mod imp {
             }
         }
 
-        #[allow(clippy::unused_self)]
         pub(super) fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-            unix::read_fd(INPUT, buffer)
+            if self.input < 0 {
+                return Ok(0);
+            }
+            unix::read_fd(self.input, buffer)
         }
 
         #[allow(clippy::unused_self)]
@@ -359,6 +385,8 @@ mod imp {
             Err(unsupported())
         }
 
+        pub(super) fn close_input(&mut self) {}
+
         pub(super) fn enable_raw(&mut self) -> io::Result<()> {
             Err(unsupported())
         }
@@ -395,5 +423,34 @@ mod imp {
     #[allow(clippy::unnecessary_wraps)]
     pub(super) fn restore_saved() -> io::Result<()> {
         Ok(())
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use std::time::Duration;
+
+    use super::{Terminal, Waker, imp};
+    use crate::unix;
+
+    #[test]
+    fn closed_input_no_longer_ends_a_wait() {
+        let (read, write) = unix::nonblocking_pipe().unwrap();
+        // The other end is gone: the input is at its end, and readable at once forever.
+        unix::close_fd(write);
+        let mut terminal = Terminal {
+            inner: imp::Terminal::reading(read).unwrap(),
+            waker: Waker(std::sync::Arc::new(imp::Pipe::new().unwrap())),
+        };
+        let wake = terminal.wait(Some(Duration::from_secs(5))).unwrap();
+        assert!(wake.input);
+        assert_eq!(terminal.read(&mut [0; 8]).unwrap(), 0);
+        terminal.close_input();
+        let wake = terminal.wait(Some(Duration::from_millis(50))).unwrap();
+        assert!(!wake.any(), "{wake:?}");
+        terminal.waker().wake();
+        let wake = terminal.wait(Some(Duration::from_secs(5))).unwrap();
+        assert!(wake.woken && !wake.input, "{wake:?}");
+        unix::close_fd(read);
     }
 }

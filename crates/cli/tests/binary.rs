@@ -680,3 +680,41 @@ fn watch_shows_changes_as_they_happen() {
     let _ = child.wait();
     assert_eq!(seen, ["A src/b.go"]);
 }
+
+/// Under nohup or a service manager standard input is closed or at its end: watching goes
+/// on until a signal ends it.
+#[cfg(target_os = "linux")]
+#[test]
+fn watch_goes_on_without_input_until_a_signal() {
+    use std::io::{BufRead, BufReader};
+    use std::os::unix::process::ExitStatusExt;
+    use std::process::Stdio;
+    use std::sync::mpsc;
+    use std::time::Duration;
+
+    let project = Project::new();
+    project.write("src/a.go", "package a\n");
+    let mut child =
+        project.command().arg("watch").stdin(Stdio::null()).stdout(Stdio::piped()).spawn().unwrap();
+    let stdout = child.stdout.take().unwrap();
+    let (send, lines) = mpsc::channel();
+    std::thread::spawn(move || {
+        for line in BufReader::new(stdout).lines() {
+            if send.send(line.unwrap()).is_err() {
+                break;
+            }
+        }
+    });
+    let next = || lines.recv_timeout(Duration::from_secs(10)).expect("a line from watch");
+    assert!(next().starts_with("watching "));
+    for name in ["b", "c"] {
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(child.try_wait().unwrap().is_none(), "watch ended without a signal");
+        project.write(&format!("src/{name}.go"), "package a\n");
+        while !next().starts_with("  index updated in ") {}
+    }
+    let pid = child.id().to_string();
+    assert!(std::process::Command::new("kill").args(["-TERM", &pid]).status().unwrap().success());
+    let status = child.wait().unwrap();
+    assert_eq!(status.signal(), Some(15), "{status:?}");
+}
