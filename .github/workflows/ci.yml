@@ -88,10 +88,9 @@ jobs:
           name: platform-coverage-${{ matrix.os }}
           path: coverage-${{ matrix.os }}.txt
 
-  # Every test in release mode, the generated ones with many cases. The workspace has over a
-  # thousand test binaries, and thin LTO links each in about 12 s of four cores, hours in
-  # all, so this run builds them without LTO. The tests that measure release builds then
-  # run again with the release profile as it is.
+  # Every test in release mode, the generated ones with more cases (see testkit::cases).
+  # The workspace has over a thousand test binaries, and thin LTO links each in about 12 s
+  # of four cores, hours in all, so this job builds them without LTO.
   properties:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -100,14 +99,22 @@ jobs:
         with:
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - name: Test in release mode
-        run: cargo test --locked --workspace --release
+      - run: cargo test --locked --workspace --release
         env:
           TX0_CASES: "4096"
           CARGO_PROFILE_RELEASE_LTO: "false"
           CARGO_PROFILE_RELEASE_DEBUG: "false"
-      - name: Measure with the release profile
-        run: |
+
+  # The tests that measure release builds, with the release profile as it is.
+  release-measures:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: |
           cargo test --locked --release --package tx0 --test deep_input
           cargo test --locked --release --package tx0-store --test segments
           cargo test --locked --release --test throughput \
