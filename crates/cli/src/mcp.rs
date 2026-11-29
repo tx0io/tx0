@@ -276,7 +276,7 @@ impl Server<'_> {
 
     /// Checks the files within `scope` (all for an empty scope) as `tx0 check` does, from the
     /// index in memory.
-    fn checked(&self, scope: Vec<String>) -> Result<(Tree<'_>, Checked), String> {
+    fn checked(&self, scope: &[String]) -> Result<(Tree<'_>, Checked), String> {
         let mut live = self.live.borrow_mut();
         self.refresh(&mut live)?;
         let index = &live.as_ref().expect("refreshed above").index;
@@ -284,7 +284,7 @@ impl Server<'_> {
         let files = if scope.is_empty() {
             index.entries()
         } else {
-            scoped = index.entries().iter().filter(|e| within(&scope, &e.path)).cloned().collect();
+            scoped = index.entries().iter().filter(|e| within(scope, &e.path)).cloned().collect();
             &scoped
         };
         let mut seen = self.seen.borrow_mut();
@@ -297,7 +297,7 @@ impl Server<'_> {
         if unseen > UNSEEN_FOR_STORE {
             tree = self.tree()?;
         }
-        let checked = tree.check_files(files, index.entries(), &scope).map_err(|e| describe(&e))?;
+        let checked = tree.check_files(files, index.entries(), scope).map_err(|e| describe(&e))?;
         seen.files.extend(files.iter().map(|e| (e.path.clone(), e.content)));
         Ok((tree, checked))
     }
@@ -496,7 +496,7 @@ impl Server<'_> {
             let checked = crate::report::check(&tree, &scope, &options).map_err(|e| describe(&e))?;
             (tree, checked)
         } else {
-            self.checked(scope)?
+            self.checked(&scope)?
         };
         let outcome = crate::report::select(&tree, &checked, &options).map_err(|e| describe(&e))?;
         let report = crate::report::render(&tree, &checked, &outcome, Format::Agent);
