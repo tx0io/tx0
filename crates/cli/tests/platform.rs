@@ -191,3 +191,29 @@ fn watch_follows_adds_edits_and_removals() {
     child.kill().unwrap();
     let _ = child.wait();
 }
+
+/// Whether every line of `text` ends with CRLF.
+fn all_crlf(text: &str) -> bool {
+    text.split_inclusive('\n').all(|line| line.ends_with("\r\n"))
+}
+
+/// Checkouts on Windows often have CRLF line endings, and some editors write a byte order
+/// mark: a fix changes what it fixes and keeps both.
+#[test]
+fn fixes_keep_crlf_line_endings_and_byte_order_marks() {
+    let project = Project::new();
+    project.write("tx0.toml", common::ALL_TIER);
+    let go =
+        "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
+    let go_crlf = go.replace('\n', "\r\n");
+    project.write("p.go", &go_crlf);
+    project.write("a.c", "\u{feff}long f(void) {\r\n  return 10l;\r\n}\r\n");
+    let run = project.tx0(&["fix"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert_eq!(run.stdout, "fixed 1 in a.c\nfixed 1 in p.go\n2 fixes applied in 2 files\n");
+    let fixed = project.read("p.go");
+    assert_eq!(fixed, go_crlf.replace("\t\tbreak\r\n", ""));
+    assert!(all_crlf(&fixed), "{fixed:?}");
+    assert_eq!(project.read("a.c"), "\u{feff}long f(void) {\r\n  return 10L;\r\n}\r\n");
+    assert_eq!(project.tx0(&["fix"]).stdout, "0 fixes applied in 0 files\n");
+}
