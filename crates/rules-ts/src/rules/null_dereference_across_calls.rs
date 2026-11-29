@@ -93,7 +93,7 @@ impl Rule for NullDereferenceAcrossCalls {
                 if guarded.iter().any(|&(s, e)| s <= finding.span.start && finding.span.end <= e) {
                     continue;
                 }
-                if captured(tree, finding) {
+                if captured(tree, finding) || matches_always(tree, finding) {
                     continue;
                 }
                 let (message, note) = message(finding);
@@ -218,4 +218,24 @@ fn captured(tree: &SyntaxTree, finding: &Finding) -> bool {
         let r = f.text_range();
         call.start < r.start || call.end > r.end
     })
+}
+
+/// Whether a finding is about `exec` or `match` with a regular expression literal that
+/// matches the empty string at the start, as `/^ */`, which always finds a match.
+fn matches_always(tree: &SyntaxTree, finding: &Finding) -> bool {
+    let Kind::ResultDeref { callee, source: Source::Model } = &finding.kind else { return false };
+    if !matches!(callee.as_str(), "RegExp.exec" | "String.match") {
+        return false;
+    }
+    let Some(call) = finding.call_span else { return false };
+    let mut token = Some(tree.token_at_offset(call.start));
+    while let Some(t) = token.filter(|t| t.text_range().start < call.end) {
+        if t.kind() == tx0_ts::kind::REGEX {
+            let text = t.text();
+            let Some(end) = text.iter().rposition(|&c| c == b'/').filter(|&e| e > 0) else { return false };
+            return tx0_nullflow::always_matches(&text[1..end]);
+        }
+        token = t.next_token();
+    }
+    false
 }

@@ -1389,7 +1389,9 @@ impl<'s, 'a> Fn<'s, 'a> {
         self.b.seal(on_null);
         self.b.seal(go);
         self.block = on_null;
-        let n = self.null(at);
+        // The `null` of a safe call is the null side of a test, not one written in the
+        // code: an empty span says so to null flow.
+        let n = self.null(Span::new(at.start, at.start));
         self.b.write_var(result, self.block, n);
         self.goto(exit, at);
         self.block = go;

@@ -831,3 +831,48 @@ impl Callees for FileCallees<'_> {
         CallInfo::join(infos)
     }
 }
+
+/// Whether a regular expression matches the empty string at the start, so that
+/// a match or exec with it always finds one: every part is optional, as in
+/// `^\s*` or `([ \t]*)`.
+#[must_use]
+pub fn always_matches(pattern: &[u8]) -> bool {
+    let mut i = usize::from(pattern.first() == Some(&b'^'));
+    while i < pattern.len() {
+        match pattern[i] {
+            b'(' => {
+                i += 1;
+                if pattern[i..].starts_with(b"?:") {
+                    i += 2;
+                }
+                continue;
+            }
+            b')' => {
+                i += 1;
+                continue;
+            }
+            b'|' | b'$' | b'*' | b'+' | b'?' | b'{' => return false,
+            b'\\' => i += 2,
+            b'[' => {
+                i += 1;
+                if pattern.get(i) == Some(&b']') {
+                    i += 1;
+                }
+                while i < pattern.len() && pattern[i] != b']' {
+                    i += if pattern[i] == b'\\' { 2 } else { 1 };
+                }
+                i += 1;
+            }
+            _ => i += 1,
+        }
+        // The atom must be optional.
+        match pattern.get(i) {
+            Some(b'*' | b'?') => i += 1,
+            _ => return false,
+        }
+        if pattern.get(i) == Some(&b'?') {
+            i += 1;
+        }
+    }
+    true
+}

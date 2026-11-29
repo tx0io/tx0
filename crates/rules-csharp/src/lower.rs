@@ -1498,6 +1498,11 @@ impl<'s, 'a> Fn<'s, 'a> {
             return self.global(&q, at);
         }
         let base = self.expr(base_node);
+        if k == MEMBER_ACCESS && name.text() == b"HasValue" {
+            // `x.HasValue` of a nullable value is `x != null`.
+            let null = self.null(at);
+            return self.b.op(self.block, OpKind::Ne, vec![base, null], at);
+        }
         self.chain_test(e, base, at);
         let field = self.b.intern(&lossy(name.text()));
         self.b.load(self.block, Place::Field { base, field }, at)
@@ -1676,7 +1681,9 @@ impl<'s, 'a> Fn<'s, 'a> {
         self.b.seal(on_null);
         self.b.seal(go);
         self.block = on_null;
-        let n = self.null(at);
+        // The `null` of a short-circuit is the null side of a test, not one written in the
+        // code: an empty span says so to null flow.
+        let n = self.null(Span::new(at.start, at.start));
         self.b.write_var(result, self.block, n);
         self.goto(exit, at);
         self.block = go;
