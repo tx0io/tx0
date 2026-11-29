@@ -238,6 +238,24 @@ impl P<'_, '_> {
         self.at_set(STOP) || self.at_eof() || self.at_item_start()
     }
 
+    /// Like `comma_list`, for a list that cannot be empty: an empty one gets the error
+    /// `what`.
+    fn nonempty_comma_list(
+        &mut self,
+        open: SyntaxKind,
+        close: SyntaxKind,
+        what: &str,
+        element: impl FnMut(&mut Self) -> bool,
+    ) {
+        if self.at(open) && self.nth_at(1, close) {
+            self.bump();
+            self.error(what);
+            self.expect(close);
+            return;
+        }
+        self.comma_list(open, close, element);
+    }
+
     /// Parses elements between `open` and `close`, separated by commas, with an optional
     /// trailing comma. `element` parses one element and returns whether it consumed
     /// anything; tokens it cannot use go into ERROR nodes, and the list ends early at a

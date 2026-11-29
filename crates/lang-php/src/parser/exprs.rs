@@ -64,6 +64,18 @@ const EXPR_START: TokenSet = TokenSet::new(&[
 const ASSIGNABLE: [SyntaxKind; 7] =
     [VARIABLE, VARIABLE_VARIABLE, INDEX_EXPR, PROPERTY_FETCH, STATIC_PROPERTY, LIST_EXPR, ARRAY_EXPR];
 
+/// What `++` and `--` may follow.
+const INCREMENTABLE: [SyntaxKind; 8] = [
+    VARIABLE,
+    VARIABLE_VARIABLE,
+    INDEX_EXPR,
+    PROPERTY_FETCH,
+    STATIC_PROPERTY,
+    CALL_EXPR,
+    METHOD_CALL,
+    STATIC_CALL,
+];
+
 /// Binding powers. A left-associative operator at power `n` takes its right operand at
 /// `n + 1`; a right-associative one at `n`.
 const ASSIGNMENT: u8 = 10;
@@ -134,7 +146,12 @@ fn expr_bp_inner(p: &mut P<'_, '_>, min: u8) -> Option<Done> {
         if op == INSTANCEOF_KW && INSTANCEOF >= min {
             let m = lhs.precede(p);
             p.bump();
-            expr_bp(p, INSTANCEOF + 1);
+            // `static` names a class here without `::` after it.
+            if p.at(STATIC_KW) && !p.nth_at(1, COLON2) {
+                p.bump_node(NAME_EXPR);
+            } else {
+                expr_bp(p, INSTANCEOF + 1);
+            }
             lhs = m.complete(p, INSTANCEOF_EXPR);
             continue;
         }
@@ -240,6 +257,11 @@ fn primary(p: &mut P<'_, '_>) -> Option<Done> {
         BACKTICK => quoted(p, BACKTICK, SHELL_EXEC),
         HEREDOC_START => quoted(p, HEREDOC_END, HEREDOC),
         STATIC_KW if matches!(p.nth(1), FN_KW | FUNCTION_KW) => closure(p),
+        STATIC_KW if !p.nth_at(1, COLON2) => {
+            let done = p.bump_node(NAME_EXPR);
+            p.error("expected `::` after `static`");
+            done
+        }
         IDENT | QUALIFIED_NAME | STATIC_KW => p.bump_node(NAME_EXPR),
         L_PAREN => {
             let m = p.start();
@@ -268,7 +290,7 @@ fn primary(p: &mut P<'_, '_>) -> Option<Done> {
         ISSET_KW => {
             let m = p.start();
             p.bump();
-            p.comma_list(L_PAREN, R_PAREN, |p| expr(p).is_some());
+            p.nonempty_comma_list(L_PAREN, R_PAREN, "expected a variable", |p| expr(p).is_some());
             m.complete(p, ISSET_EXPR)
         }
         EMPTY_KW | EVAL_KW => {
@@ -339,8 +361,12 @@ pub(super) fn simple_variable(p: &mut P<'_, '_>) {
     }
 }
 
-/// Member accesses, calls, indexing and `++`/`--` after an expression.
+/// Member accesses, calls, indexing and `++`/`--` after an expression. Nothing follows the
+/// language constructs that are not values to index or call, such as `isset(...)`.
 fn postfix(p: &mut P<'_, '_>, mut lhs: Done) -> Done {
+    if matches!(lhs.kind(), ISSET_EXPR | EMPTY_EXPR | EVAL_EXPR | EXIT_EXPR) {
+        return lhs;
+    }
     loop {
         lhs = match p.current() {
             L_BRACK => {
@@ -383,7 +409,9 @@ fn postfix(p: &mut P<'_, '_>, mut lhs: Done) -> Done {
                 arg_list(p);
                 m.complete(p, CALL_EXPR)
             }
-            PLUS2 | MINUS2 => {
+            // Only a variable, an element, a property or the result of a call counts up or
+            // down; `(expr)++` is not PHP.
+            PLUS2 | MINUS2 if INCREMENTABLE.contains(&lhs.kind()) => {
                 let m = lhs.precede(p);
                 p.bump();
                 m.complete(p, POSTFIX_EXPR)

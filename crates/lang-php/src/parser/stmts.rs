@@ -150,7 +150,7 @@ fn statement_inner(p: &mut P<'_, '_>) {
         UNSET_KW => {
             let m = p.start();
             p.bump();
-            p.comma_list(L_PAREN, R_PAREN, |p| exprs::expr(p).is_some());
+            p.nonempty_comma_list(L_PAREN, R_PAREN, "expected a variable", |p| exprs::expr(p).is_some());
             p.expect_end();
             m.complete(p, UNSET_STMT);
         }

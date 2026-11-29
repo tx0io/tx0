@@ -43,7 +43,7 @@ pub(super) fn at_enum(p: &P<'_, '_>, n: usize) -> bool {
 pub(super) fn attributes(p: &mut P<'_, '_>) {
     while p.at(ATTR_OPEN) {
         let m = p.start();
-        p.comma_list(ATTR_OPEN, R_BRACK, |p| {
+        p.nonempty_comma_list(ATTR_OPEN, R_BRACK, "expected an attribute name", |p| {
             let a = p.start();
             if p.at(QUALIFIED_NAME) || p.at_set(NAME_LIKE) {
                 p.bump();
@@ -161,7 +161,7 @@ pub(super) fn type_decl(p: &mut P<'_, '_>) {
             name(p);
             TRAIT_DECL
         }
-        IDENT => {
+        IDENT if p.at_contextual("enum") => {
             p.bump();
             name(p);
             if p.eat(COLON) {
