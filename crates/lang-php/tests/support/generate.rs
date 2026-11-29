@@ -2,7 +2,8 @@
 //!
 //! A program is a list of top-level items, each a list of tokens. Rendering joins the
 //! tokens with random layout: spaces, line breaks and comments, never nothing, so that two
-//! tokens are never read as one. A raw piece, such as a string with interpolation, a
+//! tokens are never read as one. After `->` and `?->` only whitespace follows, as PHP
+//! reads a keyword after a comment there as the keyword, not as a member name. A raw piece, such as a string with interpolation, a
 //! heredoc or inline HTML with its tags, is written as it is.
 //!
 //! Every program is valid for PHP's parser: operands that are themselves operations are
@@ -54,7 +55,13 @@ impl Program {
                     Tok::Text(s) | Tok::Raw(s) => s,
                 };
                 text.push_str(s);
-                text.push_str(match rng.below(12) {
+                let layout = rng.below(12);
+                let layout = if matches!(s.as_str(), "->" | "?->") && (2..=4).contains(&layout) {
+                    layout + 3
+                } else {
+                    layout
+                };
+                text.push_str(match layout {
                     0 => "\n",
                     1 => "\n    ",
                     2 => " /* note */ ",

@@ -32,6 +32,7 @@ pub(crate) fn lex(text: &[u8]) -> (Lexed, Tokens) {
         brackets: Vec::new(),
         unbalanced: false,
         last: SyntaxKind::EOF,
+        comment_after_last: false,
         halt: None,
     };
     lexer.run();
@@ -71,6 +72,8 @@ struct Lexer<'a> {
     unbalanced: bool,
     /// The last significant token.
     last: SyntaxKind,
+    /// Whether a comment came between the last significant token and the current one.
+    comment_after_last: bool,
     /// After `__halt_compiler`: how many more tokens are code before the rest of the file
     /// is data.
     halt: Option<u8>,
@@ -174,6 +177,7 @@ impl Lexer<'_> {
 
     /// Whitespace and comments before a token of code.
     fn trivia(&mut self) {
+        self.comment_after_last = false;
         loop {
             let start = self.pos;
             match self.byte(start) {
@@ -209,6 +213,7 @@ impl Lexer<'_> {
                     }
                     let kind = if doc { DOC_COMMENT } else { BLOCK_COMMENT };
                     self.out.trivia(kind, TriviaClass::Comment, start);
+                    self.comment_after_last = true;
                 }
                 _ => return,
             }
@@ -228,6 +233,7 @@ impl Lexer<'_> {
             }
         };
         self.out.trivia(LINE_COMMENT, TriviaClass::Comment, start);
+        self.comment_after_last = true;
     }
 
     /// One token of code.
@@ -406,7 +412,10 @@ impl Lexer<'_> {
         if qualified {
             return QUALIFIED_NAME;
         }
-        if matches!(self.last, ARROW | NULLSAFE_ARROW) {
+        // A keyword is a member name right after `->` or `?->`, with only whitespace
+        // between, as in PHP, whose lexer keeps looking for a property name across
+        // whitespace only. After a comment it is the keyword again.
+        if matches!(self.last, ARROW | NULLSAFE_ARROW) && !self.comment_after_last {
             return IDENT;
         }
         keyword(&self.src[start..at]).unwrap_or(IDENT)
