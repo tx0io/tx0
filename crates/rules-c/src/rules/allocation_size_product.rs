@@ -95,7 +95,7 @@ fn literal_macro(name: SyntaxNode<'_>, scopes: &Scopes<'_>, defines: &[Define<'_
     if !matches!(scopes.resolve(name), Target::Macro) {
         return false;
     }
-    let Some(text) = name.first_token().map(|t| t.text()) else { return false };
+    let Some(text) = name.first_token().map(tx0_syntax::SyntaxToken::text) else { return false };
     let mut found = defines.iter().filter(|d| d.name.text() == text).peekable();
     found.peek().is_some()
         && found.all(|d| {
