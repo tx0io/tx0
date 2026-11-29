@@ -316,6 +316,7 @@ finds and why it is precise.
 | `tx0/go:weak-hash` | strict | warning | security, cwe-328 | MD5 or SHA-1 is used, whose collisions can be produced at will |
 | `tx0/go:yoda-condition` | strict | warning | style | a comparison puts the constant before the value it tests |
 | `tx0/go:else-if-without-else` | all | warning | maintainability | an if-else-if chain has no final `else` for the case where no condition holds |
+| `tx0/go:goroutine-range-never-closed` | all | warning | bug, concurrency, resources | a goroutine ranges over a channel that the function sends on but never closes, so it waits forever |
 | `tx0/go:missing-license-header` | all | note | maintainability | a file has no copyright or license notice before its package clause |
 | `tx0/go:switch-without-default` | all | warning | maintainability | a switch has no `default` case for values that no case lists |
 | `tx0/go:unguarded-field` | all | warning | bug, concurrency | a struct field that is written under the struct's mutex is accessed elsewhere without it |
