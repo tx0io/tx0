@@ -1798,7 +1798,12 @@ pub fn noreturn_names<'t>(tokens: impl Iterator<Item = &'t [u8]>) -> Vec<Vec<u8>
     // return does not return either, as `static void die(...) { ...; exit(1); }`. Each round
     // may find callers of the functions the round before found.
     for _ in 0..4 {
-        let found = ending_in_noreturn(&tokens, &out);
+        let mut found = ending_in_noreturn(&tokens, &out);
+        for name in macros_of_noreturn(&tokens, &out) {
+            if !found.contains(&name) {
+                found.push(name);
+            }
+        }
         if found.is_empty() {
             break;
         }
@@ -1818,7 +1823,8 @@ fn noreturn_marker(token: &[u8]) -> bool {
 }
 
 /// The functions defined among the tokens whose body contains no `return` and whose last
-/// statement calls a function that does not return.
+/// statement calls a function that does not return, or is an `if` with an `else` whose
+/// branches all end so.
 fn ending_in_noreturn(tokens: &[&[u8]], known: &[Vec<u8>]) -> Vec<Vec<u8>> {
     let ends = |name: &[u8]| NORETURN.contains(&name) || known.iter().any(|k| k == name);
     let mut out: Vec<Vec<u8>> = Vec::new();
@@ -1858,7 +1864,7 @@ fn ending_in_noreturn(tokens: &[&[u8]], known: &[Vec<u8>]) -> Vec<Vec<u8>> {
                     && !known.iter().any(|k| k == n)
                     && !out.iter().any(|o| o == n)
                     && !body.contains(&&b"return"[..])
-                    && last_call(body).is_some_and(ends)
+                    && ends_in_noreturn(body, &ends, 0)
                 {
                     out.push(n.to_vec());
                 }
@@ -1870,6 +1876,98 @@ fn ending_in_noreturn(tokens: &[&[u8]], known: &[Vec<u8>]) -> Vec<Vec<u8>> {
         i += 1;
     }
     out
+}
+
+/// The macros defined among the tokens whose body starts with a call of a function that
+/// does not return, as `#define LUAI_THROW(L,c) longjmp((c)->b,1)` or
+/// `#define DIE abort()`.
+fn macros_of_noreturn(tokens: &[&[u8]], known: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    let ends = |name: &[u8]| NORETURN.contains(&name) || known.iter().any(|k| k == name);
+    let mut out: Vec<Vec<u8>> = Vec::new();
+    for (i, w) in tokens.windows(3).enumerate() {
+        if w[0] != b"#" || w[1] != b"define" {
+            continue;
+        }
+        let name = w[2];
+        // The body starts after the parameters of a function-like macro, if any.
+        let mut body = i + 3;
+        if tokens.get(body) == Some(&&b"("[..]) {
+            let Some(close) = tokens[body..].iter().position(|t| *t == b")") else { continue };
+            body += close + 1;
+        }
+        if let (Some(&callee), Some(&open)) = (tokens.get(body), tokens.get(body + 1))
+            && open == b"("
+            && ends(callee)
+            && !known.iter().any(|k| k == name)
+            && !out.iter().any(|o| o == name)
+        {
+            out.push(name.to_vec());
+        }
+    }
+    out
+}
+
+/// Whether the statements end in a call of a function that does not return: a plain call
+/// as the last statement, or a last statement `if (..) { .. } else if (..) { .. } else
+/// { .. }` whose blocks all end so, as `luaD_throw` does with `longjmp` and `exit`.
+fn ends_in_noreturn(body: &[&[u8]], ends: &dyn std::ops::Fn(&[u8]) -> bool, depth: u32) -> bool {
+    if last_call(body).is_some_and(ends) {
+        return true;
+    }
+    if depth > 8 || body.last() != Some(&&b"}"[..]) {
+        return false;
+    }
+    // The blocks of the chain, from the last one back, with the token before each.
+    let mut end = body.len();
+    let mut after_else = false;
+    loop {
+        let Some(open) = matching_open(body, end - 1, b"{", b"}") else { return false };
+        if !ends_in_noreturn(&body[open + 1..end - 1], ends, depth + 1) {
+            return false;
+        }
+        match open.checked_sub(1).map(|k| body[k]) {
+            // `else { .. }`: the branch before it ends at its own closing brace.
+            Some(b"else") if open >= 2 && body[open - 2] == b"}" => {
+                after_else = true;
+                end = open - 1;
+            }
+            // `if (..) { .. }`, alone or after `else`.
+            Some(b")") => {
+                let Some(paren) = matching_open(body, open - 1, b"(", b")") else { return false };
+                if paren == 0 || body[paren - 1] != b"if" {
+                    return false;
+                }
+                let k = paren - 1;
+                if k >= 2 && body[k - 1] == b"else" && body[k - 2] == b"}" {
+                    end = k - 1;
+                } else {
+                    // The first `if` of the chain must start a statement, and the chain must
+                    // end in a plain `else`.
+                    let whole = k == 0 || matches!(body[k - 1], b";" | b"{" | b"}" | b":");
+                    return whole && after_else;
+                }
+            }
+            _ => return false,
+        }
+    }
+}
+
+/// The index of the token that opens the bracket closed at `close`.
+fn matching_open(tokens: &[&[u8]], close: usize, open: &[u8], shut: &[u8]) -> Option<usize> {
+    let mut depth = 0u32;
+    let mut k = close + 1;
+    while k > 0 {
+        k -= 1;
+        if tokens[k] == shut {
+            depth += 1;
+        } else if tokens[k] == open {
+            depth -= 1;
+            if depth == 0 {
+                return Some(k);
+            }
+        }
+    }
+    None
 }
 
 /// The function a body's last statement calls, if that statement is a plain call:

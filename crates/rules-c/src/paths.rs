@@ -636,11 +636,17 @@ impl<'b> Facts<'b> {
 
     fn assume_null(&self, d: &mut Disjunct, value: ValueId, null: bool) -> bool {
         if let Some(known) = self.null(d, value) {
-            known == null
-        } else {
-            d.set(value, Tag::Null, u32::from(null));
-            true
+            return known == null;
         }
+        d.set(value, Tag::Null, u32::from(null));
+        // A null pointer owns nothing: the allocation failed, and no value holds it. Left
+        // in place, the ownership would outlive a merge that forgets the null.
+        if null && let Some(payload) = d.get(value, Tag::Owned) {
+            for owner in d.owners(payload) {
+                d.remove_tag(owner, Tag::Owned);
+            }
+        }
+        true
     }
 
     /// Assumes a condition is true or false; returns whether that can hold.

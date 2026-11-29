@@ -613,6 +613,31 @@ int locked(char **out, int n)
   return 0;
 }
 
+int grown(char ***out, int n)
+{
+  char **v = NULL;
+  int size = 0;
+  for (int i = 0; i < n; i++) {
+    if (i == size) {
+      char **nv;
+      size = size ? size * 2 : 8;
+      nv = realloc(v, size * sizeof(char *));
+      if (!nv)
+        goto fail;
+      v = nv;
+    }
+    char *s = malloc(4);
+    if (s == NULL)
+      goto fail;
+    v[i] = s;
+  }
+  *out = v;
+  return n;
+fail:
+  free(v);
+  return -1;
+}
+
 int listed(char **out, const char *s, size_t n)
 {
   char *p = malloc(n);
