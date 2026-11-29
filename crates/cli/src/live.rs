@@ -375,7 +375,6 @@ impl Engine<'_> {
         }
         // The findings of the other files stay as they are. Both lists are in the order of
         // `sort_findings`, so one merge keeps it; of equal ones the new come first.
-        let order = |f: &Finding| (f.path.as_str(), f.span, f.rule.as_str(), f.identity);
         let mut kept = self
             .items
             .iter()
@@ -386,7 +385,7 @@ impl Engine<'_> {
         let mut placed = Vec::with_capacity(fresh.len() + self.items.len());
         loop {
             let take_fresh = match (fresh.peek(), kept.peek()) {
-                (Some(a), Some(b)) => order(&a.0) <= order(&b.0),
+                (Some(a), Some(b)) => sort_key(&a.0) <= sort_key(&b.0),
                 (Some(_), None) => true,
                 (None, Some(_)) => false,
                 (None, None) => break,
@@ -401,18 +400,22 @@ impl Engine<'_> {
             .zip(ids)
             .map(|((finding, line, column), id)| Item { finding, id, line, column })
             .collect();
-        let key = |item: &Item| (item.finding.path.as_str(), item.finding.identity);
-        let before: HashSet<_> = self.items.iter().filter(|i| inside(&i.finding.path)).map(key).collect();
-        let after: HashSet<_> = items.iter().filter(|i| inside(&i.finding.path)).map(key).collect();
+        let before: HashSet<_> =
+            self.items.iter().filter(|i| inside(&i.finding.path)).map(place_key).collect();
+        let after: HashSet<_> = items.iter().filter(|i| inside(&i.finding.path)).map(place_key).collect();
         let came = if first {
             Vec::new()
         } else {
-            items.iter().filter(|i| inside(&i.finding.path) && !before.contains(&key(i))).cloned().collect()
+            items
+                .iter()
+                .filter(|i| inside(&i.finding.path) && !before.contains(&place_key(i)))
+                .cloned()
+                .collect()
         };
         let went = self
             .items
             .iter()
-            .filter(|i| inside(&i.finding.path) && !after.contains(&key(i)))
+            .filter(|i| inside(&i.finding.path) && !after.contains(&place_key(i)))
             .cloned()
             .collect();
         self.items = Arc::new(items);
@@ -942,4 +945,14 @@ fn visible_width(text: &str) -> usize {
         }
     }
     width
+}
+
+/// The order of [`tx0_diagnostics::sort_findings`].
+fn sort_key(f: &Finding) -> (&str, tx0_diagnostics::Span, &str, tx0_fingerprint::Fingerprint) {
+    (f.path.as_str(), f.span, f.rule.as_str(), f.identity)
+}
+
+/// What tells the findings of one check from those of the next.
+fn place_key(item: &Item) -> (&str, tx0_fingerprint::Fingerprint) {
+    (item.finding.path.as_str(), item.finding.identity)
 }
