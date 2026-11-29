@@ -727,6 +727,7 @@ dependencies = [
  "tx0-csharp",
  "tx0-diagnostics",
  "tx0-ir",
+ "tx0-nullflow",
  "tx0-project",
  "tx0-rule",
  "tx0-syntax",
@@ -758,6 +759,7 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-ir",
+ "tx0-summary",
  "tx0-testkit",
 ]
 
@@ -943,7 +945,9 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-ir",
  "tx0-kotlin",
+ "tx0-nullflow",
  "tx0-rule",
  "tx0-syntax",
 ]
@@ -985,6 +989,17 @@ dependencies = [
  "ring",
  "rustls",
  "webpki-roots",
+]
+
+[[package]]
+name = "tx0-nullflow"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-dataflow",
+ "tx0-fingerprint",
+ "tx0-interproc",
+ "tx0-ir",
+ "tx0-summary",
 ]
 
 [[package]]
@@ -1040,6 +1055,7 @@ dependencies = [
  "tx0-config",
  "tx0-diagnostics",
  "tx0-ir",
+ "tx0-nullflow",
  "tx0-project",
  "tx0-python",
  "tx0-rule",
@@ -1234,6 +1250,7 @@ dependencies = [
  "tx0-config",
  "tx0-diagnostics",
  "tx0-ir",
+ "tx0-nullflow",
  "tx0-project",
  "tx0-rule",
  "tx0-syntax",

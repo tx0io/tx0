@@ -10,50 +10,81 @@
 //! the facts they share; a block visited too often keeps a single disjunct.
 //!
 //! A value without a fact is unknown, and unknown is never a reason to report anything.
+//!
+//! The lattice and the rules for conditions are shared: a null fact may carry where the
+//! null comes from (the `O` of [`Fact`]), the disjunct limit is a parameter of
+//! [`NullState`], and [`NullRules`] says what definitions mean and how tests read facts.
+//! [`NullAnalysis`] is the plain intraprocedural analysis on top of them.
+
+use std::fmt::Debug;
+use std::hash::Hash;
 
 use tx0_ir::{BlockId, Body, Constant, EdgeKind, Inst, OpKind, Place, Pooled, Terminator, ValueId};
 
 use crate::graph::PassedTo;
 
-use crate::disjunctive::{Conjunction, Disjunctive};
+use crate::disjunctive::{Conjunction, Disjunctive, MAX_DISJUNCTS};
 use crate::solver::{Analysis, Direction, Limits, Results, solve};
+
+pub use tx0_summary::Nullness;
 
 /// How deep conditions are looked through, as in `!(p == nil)`.
 const MAX_CONDITION_DEPTH: u32 = 4;
 
+/// What holds of a value on the paths of a disjunct. A null may carry where it comes
+/// from.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub enum Fact {
-    Null,
+pub enum Fact<O = ()> {
+    Null(O),
     NonNull,
     True,
     False,
 }
 
-/// The facts that hold together on some paths, sorted by value.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug, Default)]
-pub struct Disjunct(Vec<(ValueId, Fact)>);
-
-impl Disjunct {
+impl<O> Fact<O> {
     #[must_use]
-    pub fn get(&self, value: ValueId) -> Option<Fact> {
+    pub fn is_null(&self) -> bool {
+        matches!(self, Self::Null(_))
+    }
+}
+
+/// The facts that hold together on some paths, sorted by value.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct Disjunct<O = ()>(Vec<(ValueId, Fact<O>)>);
+
+impl<O> Default for Disjunct<O> {
+    fn default() -> Self {
+        Self(Vec::new())
+    }
+}
+
+impl<O: Copy + Eq> Disjunct<O> {
+    #[must_use]
+    pub fn get(&self, value: ValueId) -> Option<Fact<O>> {
         self.0.binary_search_by_key(&value, |&(v, _)| v).ok().map(|i| self.0[i].1)
     }
 
-    fn set(&mut self, value: ValueId, fact: Fact) {
+    pub fn set(&mut self, value: ValueId, fact: Fact<O>) {
         match self.0.binary_search_by_key(&value, |&(v, _)| v) {
             Ok(i) => self.0[i].1 = fact,
             Err(i) => self.0.insert(i, (value, fact)),
         }
     }
 
-    fn remove(&mut self, value: ValueId) {
+    pub fn remove(&mut self, value: ValueId) {
         if let Ok(i) = self.0.binary_search_by_key(&value, |&(v, _)| v) {
             self.0.remove(i);
         }
     }
+
+    /// The facts, sorted by value.
+    #[must_use]
+    pub fn facts(&self) -> &[(ValueId, Fact<O>)] {
+        &self.0
+    }
 }
 
-impl Conjunction for Disjunct {
+impl<O: Copy + Ord> Conjunction for Disjunct<O> {
     fn common(&self, other: &Self) -> Self {
         Self(self.0.iter().filter(|(v, f)| other.get(*v) == Some(*f)).copied().collect())
     }
@@ -63,29 +94,211 @@ impl Conjunction for Disjunct {
     }
 }
 
-/// The disjuncts at a point; none means the point is not reached.
-pub type NullState = Disjunctive<Disjunct>;
+/// The disjuncts at a point, at most `MAX`; none means the point is not reached.
+pub type NullState<O = (), const MAX: usize = MAX_DISJUNCTS> = Disjunctive<Disjunct<O>, MAX>;
 
-/// What is known of a value at a point, over all disjuncts.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub enum Nullness {
-    /// Null on every path.
-    Null,
-    NonNull,
-    /// Null on some paths, not null on others.
-    MaybeNull,
+/// What a test learns from a fact about the value it tests for truth.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Truth {
+    /// The test goes this way.
+    Is(bool),
+    /// The test may go either way, and the fact stays as it is.
+    Either,
+    /// Nothing is known.
     Unknown,
 }
 
-/// The nullness analysis.
-#[derive(Debug, Default)]
-pub struct NullAnalysis;
+/// What facts mean in a language: what definitions give, and how comparisons, negation
+/// and tests for truth read facts. The defaults are those of languages without truthiness,
+/// in which only booleans are tested and `!` applies only to them.
+pub trait NullRules {
+    /// Where a null comes from, carried by [`Fact::Null`].
+    type Origin: Copy + Ord + Hash + Debug;
 
-/// What a value is by its definition alone.
-fn defined(body: &Body, value: ValueId) -> Option<Fact> {
+    /// What a value is by its definition alone.
+    fn defined(&self, body: &Body, value: ValueId) -> Option<Fact<Self::Origin>>;
+
+    /// The origin of a null that a test assumes, as on the null side of `p == nil`.
+    fn tested(&self) -> Self::Origin;
+
+    /// Whether two values with these facts are equal, if that is known.
+    fn equal(&self, a: Fact<Self::Origin>, b: Fact<Self::Origin>) -> Option<bool> {
+        match (a, b) {
+            (Fact::Null(_), Fact::Null(_)) => Some(true),
+            (Fact::Null(_), Fact::NonNull) | (Fact::NonNull, Fact::Null(_)) => Some(false),
+            _ => None,
+        }
+    }
+
+    /// The fact of `!v` where `v` has this fact.
+    fn not(&self, fact: Fact<Self::Origin>) -> Option<Fact<Self::Origin>> {
+        match fact {
+            Fact::True => Some(Fact::False),
+            Fact::False => Some(Fact::True),
+            _ => None,
+        }
+    }
+
+    /// What testing a value with this fact for truth gives.
+    fn truth(&self, fact: Fact<Self::Origin>) -> Truth {
+        match fact {
+            Fact::True => Truth::Is(true),
+            Fact::False => Truth::Is(false),
+            _ => Truth::Unknown,
+        }
+    }
+
+    /// Whether a value with this fact is null, if that is known.
+    fn is_null(&self, fact: Fact<Self::Origin>) -> Option<bool> {
+        match fact {
+            Fact::Null(_) => Some(true),
+            Fact::NonNull => Some(false),
+            _ => None,
+        }
+    }
+}
+
+/// The fact about a value in a disjunct: recorded, implied by its definition, or
+/// computed from a comparison with null or a negation.
+pub fn fact<R: NullRules + ?Sized>(
+    rules: &R,
+    body: &Body,
+    d: &Disjunct<R::Origin>,
+    value: ValueId,
+    depth: u32,
+) -> Option<Fact<R::Origin>> {
+    if let Some(fact) = d.get(value).or_else(|| rules.defined(body, value)) {
+        return Some(fact);
+    }
+    if depth >= MAX_CONDITION_DEPTH {
+        return None;
+    }
+    match body.def_inst(value)? {
+        Inst::Op { op: op @ (OpKind::Eq | OpKind::Ne), args, .. } if args.len() == 2 => {
+            let args = body.list(*args);
+            let a = fact(rules, body, d, args[0], depth + 1)?;
+            let b = fact(rules, body, d, args[1], depth + 1)?;
+            let equal = rules.equal(a, b)?;
+            Some(if equal == (*op == OpKind::Eq) { Fact::True } else { Fact::False })
+        }
+        Inst::Op { op: OpKind::Not, args, .. } if args.len() == 1 => {
+            rules.not(fact(rules, body, d, body.list(*args)[0], depth + 1)?)
+        }
+        _ => None,
+    }
+}
+
+/// Assumes that a value is null, or not. Returns whether that can hold.
+pub fn assume_null<R: NullRules + ?Sized>(
+    rules: &R,
+    body: &Body,
+    d: &mut Disjunct<R::Origin>,
+    value: ValueId,
+    null: bool,
+) -> bool {
+    if let Some(is) = fact(rules, body, d, value, 0).and_then(|f| rules.is_null(f)) {
+        return is == null;
+    }
+    d.set(value, if null { Fact::Null(rules.tested()) } else { Fact::NonNull });
+    true
+}
+
+/// Assumes that a condition is true, or false. Returns whether that can hold.
+pub fn assume<R: NullRules + ?Sized>(
+    rules: &R,
+    body: &Body,
+    d: &mut Disjunct<R::Origin>,
+    cond: ValueId,
+    truth: bool,
+    depth: u32,
+) -> bool {
+    if let Some(f) = fact(rules, body, d, cond, 0) {
+        match rules.truth(f) {
+            Truth::Is(t) => return t == truth,
+            Truth::Either => return true,
+            Truth::Unknown => {}
+        }
+    }
+    if depth < MAX_CONDITION_DEPTH {
+        match body.def_inst(cond) {
+            Some(Inst::Op { op: op @ (OpKind::Eq | OpKind::Ne), args, .. }) if args.len() == 2 => {
+                let equal = (*op == OpKind::Eq) == truth;
+                let (a, b) = (body.list(*args)[0], body.list(*args)[1]);
+                let null = |v| fact(rules, body, d, v, 0).is_some_and(|f| f.is_null());
+                let other = if null(a) {
+                    Some(b)
+                } else if null(b) {
+                    Some(a)
+                } else {
+                    None
+                };
+                if let Some(other) = other
+                    && !assume_null(rules, body, d, other, equal)
+                {
+                    return false;
+                }
+            }
+            Some(Inst::Op { op: OpKind::Not, args, .. })
+                if args.len() == 1 && !assume(rules, body, d, body.list(*args)[0], !truth, depth + 1) =>
+            {
+                return false;
+            }
+            _ => {}
+        }
+    }
+    d.set(cond, if truth { Fact::True } else { Fact::False });
+    true
+}
+
+/// Assumes what taking edge `edge` of a branch or switch requires. Returns whether the
+/// edge can be taken with the facts of the disjunct.
+pub fn take_edge<R: NullRules + ?Sized>(
+    rules: &R,
+    body: &Body,
+    term: &Terminator<Pooled>,
+    edge: usize,
+    d: &mut Disjunct<R::Origin>,
+) -> bool {
+    match term {
+        Terminator::Branch { cond, .. } => assume(rules, body, d, *cond, edge == 0, 0),
+        Terminator::Switch { on, arms, .. } => match arms.get(edge) {
+            Some((Constant::Null, _)) => assume_null(rules, body, d, *on, true),
+            Some((Constant::Bool(b), _)) => assume(rules, body, d, *on, *b, 0),
+            None if arms.iter().any(|(c, _)| *c == Constant::Null) => assume_null(rules, body, d, *on, false),
+            Some(_) | None => true,
+        },
+        _ => true,
+    }
+}
+
+/// Moves the facts of the arguments an edge passes to the parameters of its target
+/// block. `offset` is 1 on an unwind edge, whose first parameter is the exception.
+pub fn pass_arguments<R: NullRules + ?Sized>(
+    rules: &R,
+    body: &Body,
+    args: &[ValueId],
+    params: &[ValueId],
+    offset: usize,
+    d: &mut Disjunct<R::Origin>,
+) {
+    let passed: Vec<Option<Fact<R::Origin>>> = args.iter().map(|&a| fact(rules, body, d, a, 0)).collect();
+    for &param in params {
+        d.remove(param);
+    }
+    for (i, passed) in passed.into_iter().enumerate() {
+        if let (Some(fact), Some(&param)) = (passed, params.get(i + offset)) {
+            d.set(param, fact);
+        }
+    }
+}
+
+/// The meaning of constants and allocations in every language: what [`NullAnalysis`]
+/// uses, and what richer rules start from.
+#[must_use]
+pub fn defined<O>(body: &Body, value: ValueId, null: O) -> Option<Fact<O>> {
     match body.def_inst(value)? {
         Inst::Const { value: constant, .. } => match constant {
-            Constant::Null => Some(Fact::Null),
+            Constant::Null => Some(Fact::Null(null)),
             Constant::Bool(true) => Some(Fact::True),
             Constant::Bool(false) => Some(Fact::False),
             Constant::Undef | Constant::Zero => None,
@@ -98,84 +311,18 @@ fn defined(body: &Body, value: ValueId) -> Option<Fact> {
     }
 }
 
-/// The fact about a value in a disjunct: recorded, implied by its definition, or
-/// computed from a comparison with null.
-fn fact(body: &Body, d: &Disjunct, value: ValueId, depth: u32) -> Option<Fact> {
-    if let Some(fact) = d.get(value).or_else(|| defined(body, value)) {
-        return Some(fact);
-    }
-    if depth >= MAX_CONDITION_DEPTH {
-        return None;
-    }
-    match body.def_inst(value)? {
-        Inst::Op { op: op @ (OpKind::Eq | OpKind::Ne), args, .. } if args.len() == 2 => {
-            let args = body.list(*args);
-            let (a, b) = (fact(body, d, args[0], depth + 1)?, fact(body, d, args[1], depth + 1)?);
-            let equal = match (a, b) {
-                (Fact::Null, Fact::Null) => true,
-                (Fact::Null, Fact::NonNull) | (Fact::NonNull, Fact::Null) => false,
-                _ => return None,
-            };
-            Some(if equal == (*op == OpKind::Eq) { Fact::True } else { Fact::False })
-        }
-        Inst::Op { op: OpKind::Not, args, .. } if args.len() == 1 => {
-            match fact(body, d, body.list(*args)[0], depth + 1)? {
-                Fact::True => Some(Fact::False),
-                Fact::False => Some(Fact::True),
-                _ => None,
-            }
-        }
-        _ => None,
-    }
-}
+/// The nullness analysis.
+#[derive(Debug, Default)]
+pub struct NullAnalysis;
 
-/// Assumes that a value is null, or not. Returns whether that can hold.
-fn assume_null(body: &Body, d: &mut Disjunct, value: ValueId, null: bool) -> bool {
-    match fact(body, d, value, 0) {
-        Some(Fact::Null) => null,
-        Some(Fact::NonNull) => !null,
-        _ => {
-            d.set(value, if null { Fact::Null } else { Fact::NonNull });
-            true
-        }
-    }
-}
+impl NullRules for NullAnalysis {
+    type Origin = ();
 
-/// Assumes that a condition is true, or false. Returns whether that can hold.
-fn assume(body: &Body, d: &mut Disjunct, cond: ValueId, truth: bool, depth: u32) -> bool {
-    match fact(body, d, cond, 0) {
-        Some(Fact::True) => return truth,
-        Some(Fact::False) => return !truth,
-        _ => {}
+    fn defined(&self, body: &Body, value: ValueId) -> Option<Fact> {
+        defined(body, value, ())
     }
-    if depth < MAX_CONDITION_DEPTH {
-        match body.def_inst(cond) {
-            Some(Inst::Op { op: op @ (OpKind::Eq | OpKind::Ne), args, .. }) if args.len() == 2 => {
-                let equal = (*op == OpKind::Eq) == truth;
-                let (a, b) = (body.list(*args)[0], body.list(*args)[1]);
-                let other = if fact(body, d, a, 0) == Some(Fact::Null) {
-                    Some(b)
-                } else if fact(body, d, b, 0) == Some(Fact::Null) {
-                    Some(a)
-                } else {
-                    None
-                };
-                if let Some(other) = other
-                    && !assume_null(body, d, other, equal)
-                {
-                    return false;
-                }
-            }
-            Some(Inst::Op { op: OpKind::Not, args, .. })
-                if args.len() == 1 && !assume(body, d, body.list(*args)[0], !truth, depth + 1) =>
-            {
-                return false;
-            }
-            _ => {}
-        }
-    }
-    d.set(cond, if truth { Fact::True } else { Fact::False });
-    true
+
+    fn tested(&self) {}
 }
 
 /// The value an instruction requires to be not null, if any. Writing an element needs
@@ -195,7 +342,7 @@ fn dereferenced(body: &Body, inst: &Inst<Pooled>) -> Option<ValueId> {
 /// past it, because it dereferences null.
 fn step(body: &Body, d: &mut Disjunct, inst: &Inst<Pooled>) -> bool {
     if let Some(base) = dereferenced(body, inst)
-        && !assume_null(body, d, base, false)
+        && !assume_null(&NullAnalysis, body, d, base, false)
     {
         return false;
     }
@@ -215,7 +362,7 @@ impl Analysis for NullAnalysis {
     }
 
     fn boundary(&self, _: &Body) -> NullState {
-        NullState { disjuncts: vec![Disjunct::default()] }
+        NullState::start()
     }
 
     fn transfer_block(&self, body: &Body, block: BlockId, state: &mut NullState) {
@@ -245,31 +392,10 @@ impl Analysis for NullAnalysis {
         let mut out = NullState::default();
         for d in &state.disjuncts {
             let mut d = d.clone();
-            let feasible = match term {
-                Terminator::Branch { cond, .. } => assume(body, &mut d, *cond, edge == 0, 0),
-                Terminator::Switch { on, arms, .. } => match arms.get(edge) {
-                    Some((Constant::Null, _)) => assume_null(body, &mut d, *on, true),
-                    Some((Constant::Bool(b), _)) => assume(body, &mut d, *on, *b, 0),
-                    None if arms.iter().any(|(c, _)| *c == Constant::Null) => {
-                        assume_null(body, &mut d, *on, false)
-                    }
-                    Some(_) | None => true,
-                },
-                _ => true,
-            };
-            if !feasible {
+            if !take_edge(self, body, term, edge, &mut d) {
                 continue;
             }
-            let passed: Vec<Option<Fact>> =
-                body.list(target.args).iter().map(|&a| fact(body, &d, a, 0)).collect();
-            for &param in params {
-                d.remove(param);
-            }
-            for (i, passed) in passed.into_iter().enumerate() {
-                if let Some(fact) = passed {
-                    d.set(params[i + offset], fact);
-                }
-            }
+            pass_arguments(self, body, body.list(target.args), params, offset, &mut d);
             if let Terminator::Call { call, .. } = term {
                 for &dst in body.list(call.dsts) {
                     d.remove(dst);
@@ -312,12 +438,13 @@ impl Nullnesses {
         if !self.results.complete || !state.is_reached() {
             return Nullness::Unknown;
         }
-        let facts: Vec<Option<Fact>> = state.disjuncts.iter().map(|d| fact(body, d, value, 0)).collect();
-        if facts.iter().all(|f| *f == Some(Fact::Null)) {
+        let facts: Vec<Option<Fact>> =
+            state.disjuncts.iter().map(|d| fact(&NullAnalysis, body, d, value, 0)).collect();
+        if facts.iter().all(|f| *f == Some(Fact::Null(()))) {
             Nullness::Null
         } else if facts.iter().all(|f| *f == Some(Fact::NonNull)) {
             Nullness::NonNull
-        } else if facts.contains(&Some(Fact::Null)) {
+        } else if facts.contains(&Some(Fact::Null(()))) {
             Nullness::MaybeNull
         } else {
             Nullness::Unknown
@@ -339,8 +466,10 @@ pub fn nullness(body: &Body, limits: Limits) -> Nullnesses {
                     break;
                 }
                 if let Some(base) = dereferenced(body, inst) {
-                    let nulls =
-                        disjuncts.iter().filter(|d| fact(body, d, base, 0) == Some(Fact::Null)).count();
+                    let nulls = disjuncts
+                        .iter()
+                        .filter(|d| fact(&NullAnalysis, body, d, base, 0) == Some(Fact::Null(())))
+                        .count();
                     if nulls > 0 {
                         derefs.push(NullDeref {
                             block: id,

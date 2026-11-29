@@ -178,6 +178,7 @@ mod nested_conditional;
 mod new_http_client;
 mod not_implemented_thrown;
 mod null_check_wrong_operator;
+mod null_dereference_across_calls;
 mod null_dereferenced_when_null;
 mod null_or_empty_written_out;
 mod null_task_returned;
@@ -352,6 +353,7 @@ fn comparisons_and_operands() -> Vec<Box<dyn Rule>> {
         Box::new(shift_range::ShiftRange::new()),
         Box::new(index_at_length::IndexAtLength::new()),
         Box::new(null_check_wrong_operator::NullCheckWrongOperator::new()),
+        Box::new(null_dereference_across_calls::NullDereferenceAcrossCalls::new()),
     ]
 }
 
