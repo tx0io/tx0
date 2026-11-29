@@ -589,6 +589,28 @@ fn resolved_print(project: &Project, resolved: &Resolved) -> Fingerprint {
     h.finish()
 }
 
+/// The [`dep_print`] of the cycle of a file, if it is in one. What is hashed depends on the
+/// cycle only, so all its members share the print, which is made once.
+fn cycle_print(project: &Project, file: u32) -> Option<Fingerprint> {
+    let modules = project.modules.as_ref()?;
+    modules.cycle_print(file, |members| {
+        let mut h = DEPENDENCY.hasher();
+        h.write(&(DepKind::Cycle as u32));
+        h.write(&1u8);
+        h.write(&members.len());
+        for &m in members {
+            h.write(&**project.path(m));
+            for (_, t) in modules.edges(project, m) {
+                if members.binary_search(&t).is_ok() {
+                    h.write(&**project.path(t));
+                }
+            }
+            h.write(&u8::MAX);
+        }
+        h.finish()
+    })
+}
+
 /// See [`Project::dep_print`].
 pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
     let mut h = DEPENDENCY.hasher();
@@ -661,31 +683,10 @@ pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
                 h.write(&f);
             }
         }
-        DepKind::Cycle => {
-            // What is hashed depends on the cycle only, so all its members share the print.
-            let print = project.modules.as_ref().and_then(|modules| {
-                modules.cycle_print(file, |members| {
-                    let mut h = DEPENDENCY.hasher();
-                    h.write(&(DepKind::Cycle as u32));
-                    h.write(&1u8);
-                    h.write(&members.len());
-                    for &m in members {
-                        h.write(&**project.path(m));
-                        for (_, t) in modules.edges(project, m) {
-                            if members.binary_search(&t).is_ok() {
-                                h.write(&**project.path(t));
-                            }
-                        }
-                        h.write(&u8::MAX);
-                    }
-                    h.finish()
-                })
-            });
-            match print {
-                Some(print) => return print,
-                None => h.write(&0u8),
-            }
-        }
+        DepKind::Cycle => match cycle_print(project, file) {
+            Some(print) => return print,
+            None => h.write(&0u8),
+        },
         DepKind::Aliased => h.write(&project.possibly_aliased(file)),
         DepKind::Interface => h.write(&summary.interface_print()),
         DepKind::Flows => {}
