@@ -180,7 +180,7 @@ jobs:
           if [ "${PGO}" = true ]; then
             cargo xtask pgo --target "${TARGET}" ${alloc_pgo}
             mkdir -p "target/${TARGET}/dist"
-            cp target/pgo/${TARGET}/dist/tx0* "target/${TARGET}/dist/"
+            cp "target/pgo/${TARGET}/dist/"tx0* "target/${TARGET}/dist/"
           else
             cargo build --profile dist --locked --package tx0 --bin tx0 --target "${TARGET}" ${alloc_cargo}
           fi
@@ -258,9 +258,10 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
           TARGET: ${{ matrix.target }}
         run: |
+          docker=()
+          if [ "${RUNNER_OS}" = Linux ]; then docker=(--docker); fi
           python packaging/e2e/e2e.py --version "${VERSION}" --target "${TARGET}" \
-            --dist dist --npm-main npm-main --out out \
-            $([ "${RUNNER_OS}" = Linux ] && echo --docker)
+            --dist dist --npm-main npm-main --out out "${docker[@]}"
 
       # The optimized builds once crashed on real projects only, depending on how the
       # allocator was inlined; the training inputs did not show it. The archive's binary
@@ -327,8 +328,8 @@ jobs:
       - name: Check the archives and sum them up
         working-directory: dist
         run: |
-          sha256sum --check --strict *.sha256
-          sha256sum *.tar.gz *.zip > SHA256SUMS
+          sha256sum --check --strict -- *.sha256
+          sha256sum -- *.tar.gz *.zip > SHA256SUMS
           test "$(wc -l < SHA256SUMS)" -eq 6
           cat SHA256SUMS
 
@@ -373,7 +374,7 @@ jobs:
           path: wheels
           merge-multiple: true
 
-      - run: ls -l wheels && test "$(ls wheels/*.whl | wc -l)" -eq 6
+      - run: ls -l wheels && test "$(find wheels -maxdepth 1 -name '*.whl' | wc -l)" -eq 6
 
       # Trusted Publishing: PyPI accepts the workflow's OIDC token; no API token is stored.
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
@@ -410,7 +411,7 @@ jobs:
           PROVENANCE: ${{ github.event.repository.private && 'false' || 'true' }}
         run: |
           ls -l npm
-          test "$(ls npm/*.tgz | wc -l)" -eq 7
+          test "$(find npm -maxdepth 1 -name '*.tgz' | wc -l)" -eq 7
           flags=(--access public --tag "${NPM_TAG}")
           if [ "${PROVENANCE}" = true ]; then flags+=(--provenance); fi
           publish() {
