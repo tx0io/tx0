@@ -264,6 +264,23 @@ int handed_out(int v, struct node **out)
     return 0;
 }
 
+struct node *node_find(int v);
+
+int found_or_new(int v)
+{
+    struct node *n;
+    n = node_find(v);
+    if (n)
+        return 0;
+    LOCK(v);
+    n = node_new(v);
+    if (!n)
+        return -1;
+    LOCK(v);
+    keep_node(n);
+    return 0;
+}
+
 struct node *table[4];
 
 int stored_through(struct node **out)

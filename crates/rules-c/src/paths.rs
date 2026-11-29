@@ -761,10 +761,16 @@ impl<'b> Facts<'b> {
                 if body.symbol(*name) == "macro" && body.list(*args).is_empty() =>
             {
                 let named = body.value(*dst).name;
-                let held = d
-                    .0
-                    .iter()
-                    .find(|&&(v, t, _)| t == Tag::Owned && named.is_some() && body.value(v).name == named);
+                // The variable holds what it was given last, of what is not null.
+                let held =
+                    d.0.iter()
+                        .filter(|&&(v, t, _)| {
+                            t == Tag::Owned
+                                && named.is_some()
+                                && body.value(v).name == named
+                                && self.null(d, v) != Some(true)
+                        })
+                        .max_by_key(|&&(v, _, _)| v);
                 if let Some(&(owner, _, payload)) = held {
                     let null = self.null(d, owner);
                     d.set(*dst, Tag::Owned, payload);
