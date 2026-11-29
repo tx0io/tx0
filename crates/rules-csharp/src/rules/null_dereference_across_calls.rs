@@ -100,6 +100,9 @@ impl Rule for NullDereferenceAcrossCalls {
         let tree = cx.tree();
         for analysis in &results {
             for finding in &analysis.findings {
+                if of_value_type(tree, finding) {
+                    continue;
+                }
                 let (message, note) = message(finding);
                 let symbol = cx.symbol(tree.token_at_offset(finding.span.start).parent());
                 cx.report_span(Span::new(finding.span.start, finding.span.end), symbol, message)
@@ -242,4 +245,187 @@ fn span_overload(body: &Body, call: &Call<Pooled>, selector: &str) -> bool {
 
 fn model(selector: &str, arity: usize) -> Vec<Target> {
     models().call(selector, arity, false).map(Target::Known).into_iter().collect()
+}
+
+/// Structs of the base class library and common packages, whose `default` is not null.
+const STRUCTS: &[&str] = &[
+    "bool",
+    "byte",
+    "sbyte",
+    "char",
+    "decimal",
+    "double",
+    "float",
+    "int",
+    "uint",
+    "long",
+    "ulong",
+    "short",
+    "ushort",
+    "nint",
+    "nuint",
+    "Guid",
+    "DateTime",
+    "DateTimeOffset",
+    "DateOnly",
+    "TimeOnly",
+    "TimeSpan",
+    "KeyValuePair",
+    "StringValues",
+    "StringSegment",
+    "Memory",
+    "ReadOnlyMemory",
+    "Span",
+    "ReadOnlySpan",
+    "CancellationToken",
+    "ValueTask",
+    "ValueTuple",
+    "Index",
+    "Range",
+    "JsonElement",
+    "JsonProperty",
+    "SyntaxTrivia",
+    "SyntaxToken",
+    "SyntaxNodeOrToken",
+    "TypedConstant",
+    "ImmutableArray",
+    "Color",
+    "Point",
+    "Size",
+    "Rect",
+    "Vector2",
+    "Vector3",
+    "Thickness",
+    "PixelPoint",
+    "PixelSize",
+];
+
+/// Whether a type, as written, is a struct whose `default` is not null: a built-in value
+/// type, a tuple, a struct of [`STRUCTS`], or a struct or enum declared in the file.
+fn is_struct(ty: &str, declared: &dyn Fn(&str) -> bool) -> bool {
+    let ty = ty.trim();
+    if ty.ends_with('?') {
+        return false;
+    }
+    if ty.starts_with('(') {
+        return true;
+    }
+    let base = ty.split('<').next().unwrap_or(ty).trim();
+    let base = base.rsplit('.').next().unwrap_or(base);
+    STRUCTS.contains(&base) || declared(base)
+}
+
+/// The element type of a collection type as written: `T` of `List<T>`, the last argument
+/// of `Dictionary<K, V>`, `T` of `T[]`.
+fn element_type(ty: &str) -> Option<&str> {
+    let ty = ty.trim();
+    if let Some(elem) = ty.strip_suffix("[]") {
+        return Some(elem);
+    }
+    let open = ty.find('<')?;
+    let inner = ty.get(open + 1..ty.rfind('>')?)?;
+    let mut depth = 0i32;
+    let mut last = 0;
+    for (i, c) in inner.char_indices() {
+        match c {
+            '<' | '(' => depth += 1,
+            '>' | ')' => depth -= 1,
+            ',' if depth == 0 => last = i + 1,
+            _ => {}
+        }
+    }
+    Some(inner[last..].trim())
+}
+
+/// The type written in the declaration of `name` that is visible at `node`: a parameter
+/// or local of an enclosing member, or a field or property of an enclosing type.
+fn declared_type(node: tx0_syntax::SyntaxNode<'_>, name: &[u8]) -> Option<String> {
+    use tx0_csharp::kind::{FIELD_DECL, LOCAL_DECL, NAME, PARAM, PROPERTY_DECL, VAR_DECLARATOR};
+    for scope in node.ancestors() {
+        for d in scope
+            .children()
+            .chain(scope.children().flat_map(tx0_syntax::SyntaxNode::children).filter(|d| d.kind() == LOCAL_DECL))
+        {
+            let k = d.kind();
+            let names = if k == PARAM || k == PROPERTY_DECL {
+                d.child(NAME).into_iter().collect::<Vec<_>>()
+            } else if k == LOCAL_DECL || k == FIELD_DECL {
+                d.children().filter(|v| v.kind() == VAR_DECLARATOR).filter_map(|v| v.child(NAME)).collect()
+            } else if k == tx0_csharp::kind::PARAM_LIST {
+                for p in d.children().filter(|p| p.kind() == PARAM) {
+                    if p.child(NAME).is_some_and(|n| n.text() == name) {
+                        return crate::lower::type_node(p)
+                            .map(|t| String::from_utf8_lossy(t.text()).into_owned());
+                    }
+                }
+                continue;
+            } else {
+                continue;
+            };
+            if names.iter().any(|n| n.text() == name) {
+                let ty = crate::lower::type_node(d)?;
+                if ty.text() == b"var" {
+                    return None;
+                }
+                return Some(String::from_utf8_lossy(ty.text()).into_owned());
+            }
+        }
+    }
+    None
+}
+
+/// Whether a finding is about the `default` of a struct: the result of `FirstOrDefault`
+/// and its kind on a collection of structs, or on a collection whose element type the
+/// file does not say, which is left out because it is as often a struct as not.
+fn of_value_type(tree: &tx0_syntax::SyntaxTree, finding: &Finding) -> bool {
+    use tx0_csharp::kind::{
+        ENUM_DECL, INVOCATION_EXPR, MEMBER_ACCESS, NAME, NAME_REF, RECORD_DECL, STRUCT_DECL, STRUCT_KW,
+    };
+    let Kind::ResultDeref { callee, source: Source::Model } = &finding.kind else { return false };
+    if !callee.ends_with("OrDefault") {
+        return false;
+    }
+    let Some(call) = finding.call_span else { return false };
+    let Some(invocation) = tree
+        .token_at_offset(call.start)
+        .parent()
+        .ancestors()
+        .find(|n| n.kind() == INVOCATION_EXPR && n.text_range().start == call.start)
+    else {
+        return true;
+    };
+    let declared_structs: Vec<Vec<u8>> = tree
+        .root()
+        .descendants()
+        .filter(|n| {
+            n.kind() == STRUCT_DECL
+                || n.kind() == ENUM_DECL
+                || (n.kind() == RECORD_DECL && n.child_token(STRUCT_KW).is_some())
+        })
+        .filter_map(|n| n.child(NAME).map(|n| n.text().to_vec()))
+        .collect();
+    let declared = |t: &str| declared_structs.iter().any(|s| s == t.as_bytes());
+    // The receiver, through `Where`, `OrderBy` and the like, down to a name.
+    let mut receiver =
+        invocation.first_child().filter(|m| m.kind() == MEMBER_ACCESS).and_then(tx0_syntax::SyntaxNode::first_child);
+    while let Some(r) = receiver {
+        if r.kind() == INVOCATION_EXPR {
+            receiver = r.first_child().filter(|m| m.kind() == MEMBER_ACCESS).and_then(tx0_syntax::SyntaxNode::first_child);
+            continue;
+        }
+        break;
+    }
+    let Some(r) = receiver else { return true };
+    let name = if r.kind() == NAME_REF {
+        r.first_token().map(|t| t.text().to_vec())
+    } else if r.kind() == MEMBER_ACCESS {
+        r.last_token().map(|t| t.text().to_vec())
+    } else {
+        None
+    };
+    let Some(ty) = name.and_then(|n| declared_type(invocation, &n)) else { return true };
+    match element_type(&ty) {
+        Some(elem) => is_struct(elem, &declared),
+        None => true,
+    }
 }

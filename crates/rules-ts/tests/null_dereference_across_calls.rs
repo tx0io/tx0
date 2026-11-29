@@ -212,3 +212,86 @@ export class Reporter {
 ",
     );
 }
+
+#[test]
+fn guards_flags_finally_and_callbacks() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+interface Select { value: string; multiple: boolean }
+
+function closest(start: Element | null): Select | null {
+  while (start) {
+    if (start.tagName === "SELECT") {
+      return start as unknown as Select;
+    }
+    start = start.parentElement;
+  }
+  return null;
+}
+
+function isSelect(e: Select | null): e is Select {
+  return !!e && "value" in e;
+}
+
+function assertSelect(e: Select | null): asserts e {
+  if (!e) {
+    throw new Error("no select");
+  }
+}
+
+export function guarded(start: Element) {
+  const s = closest(start);
+  if (!isSelect(s)) {
+    return "";
+  }
+  return s.value;
+}
+
+export function asserted(start: Element) {
+  const s = closest(start);
+  assertSelect(s);
+  return s.value;
+}
+
+export function flagged(start: Element) {
+  const s = closest(start);
+  const found = s !== null;
+  if (!found) {
+    return "";
+  }
+  return s.value;
+}
+
+export function unguarded(start: Element) {
+  return closest(start).value; // want "`closest(...)` can return `null`"
+}
+
+function read(error: { stack: string }): string | null {
+  if (!error.stack) {
+    return null;
+  }
+  return error.stack;
+}
+
+export function finallyOnly(error: { stack: string }, reset: () => void) {
+  let stack;
+  try {
+    stack = String(error.stack);
+  } finally {
+    reset();
+  }
+  return stack.length;
+}
+
+export function later(error: { stack: string }, items: string[]) {
+  const s = read(error);
+  const keys = s === null ? [] : [s];
+  if (keys.length === 0) {
+    return items;
+  }
+  return items.map((i) => i + s.length);
+}
+"#,
+    );
+}

@@ -258,7 +258,7 @@ fn declared(ty: Option<SyntaxNode<'_>>, context: NullableContext) -> Declared {
 }
 
 /// The type of a declaration: its first child that is a type.
-fn type_node(decl: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+pub(crate) fn type_node(decl: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
     decl.children().find(|c| {
         matches!(c.kind(), k if k == PREDEFINED_TYPE || k == NAMED_TYPE || k == NULLABLE_TYPE || k == ARRAY_TYPE
             || k == TUPLE_TYPE || k == POINTER_TYPE || k == REF_TYPE)
@@ -1248,8 +1248,12 @@ impl<'s, 'a> Fn<'s, 'a> {
             "??" => return self.nullish(op.left, op.right, at),
             _ => {}
         }
-        let l = self.expr(op.left);
-        let r = self.expr(op.right);
+        // `x == default` tests for null where `x` is a reference, and for the empty value
+        // where it is a struct: either way the other side is not used as a reference.
+        let is_default = |n: SyntaxNode<'_>| n.kind() == DEFAULT_EXPR && n.text() == b"default";
+        let compare = matches!(op.operator, "==" | "!=");
+        let l = if compare && is_default(op.left) { self.null(at) } else { self.expr(op.left) };
+        let r = if compare && is_default(op.right) { self.null(at) } else { self.expr(op.right) };
         let kind = match op.operator {
             "==" => OpKind::Eq,
             "!=" => OpKind::Ne,
@@ -1370,6 +1374,26 @@ impl<'s, 'a> Fn<'s, 'a> {
         false
     }
 
+    /// A value that is false where `v` is null, and `then` where it is not.
+    fn non_null_and(&mut self, v: ValueId, at: Span, then: impl FnOnce(&mut Self) -> ValueId) -> ValueId {
+        let result = self.b.new_var("<is>");
+        let f = self.b.constant(self.block, Constant::Bool(false), at);
+        self.b.write_var(result, self.block, f);
+        let null = self.null(at);
+        let set = self.b.op(self.block, OpKind::Ne, vec![v, null], at);
+        let yes = self.b.new_block(at);
+        let join = self.b.new_block(at);
+        self.branch(set, yes, join, at);
+        self.b.seal(yes);
+        self.block = yes;
+        let m = then(self);
+        self.b.write_var(result, self.block, m);
+        self.goto(join, at);
+        self.b.seal(join);
+        self.block = join;
+        self.b.read_var(result, self.block)
+    }
+
     /// `v is pattern`.
     fn is_expr(&mut self, e: SyntaxNode<'a>) -> ValueId {
         let at = span(e);
@@ -1384,8 +1408,22 @@ impl<'s, 'a> Fn<'s, 'a> {
         let k = pattern.kind();
         if k == CONSTANT_PATTERN {
             let Some(c) = pattern.first_child() else { return self.opaque("pattern", vec![v], at) };
-            let c = self.expr(c);
-            return self.b.op(self.block, OpKind::Eq, vec![v, c], at);
+            if c.text() == b"null" || c.text() == b"default" {
+                let c = self.expr(c);
+                return self.b.op(self.block, OpKind::Eq, vec![v, c], at);
+            }
+            // `v is Name` may name a type or a constant; either matches only a value that
+            // is not null.
+            return self.non_null_and(v, at, |f| {
+                let c = f.expr(c);
+                f.b.op(f.block, OpKind::Eq, vec![v, c], at)
+            });
+        }
+        if matches!(k, k if k == NAMED_TYPE || k == PREDEFINED_TYPE || k == ARRAY_TYPE || k == NULLABLE_TYPE
+            || k == TUPLE_TYPE)
+        {
+            let sym = self.b.intern(&lossy(pattern.text()));
+            return self.non_null_and(v, at, |f| f.b.op(f.block, OpKind::TypeIs(sym), vec![v], at));
         }
         if k == NOT_PATTERN {
             let Some(inner) = pattern.first_child() else { return self.opaque("pattern", vec![v], at) };

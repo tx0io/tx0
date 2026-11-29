@@ -259,15 +259,73 @@ fn element_key(element: SyntaxNode<'_>) -> Option<String> {
 /// The functions of a file that become bodies, with their paths.
 pub(crate) struct Names {
     paths: HashMap<NodeId, String>,
+    /// Functions of the file whose return type is a type guard or assertion on a
+    /// parameter, by name: `isUser(x): x is User`, `assert(x): asserts x`.
+    guards: HashMap<Vec<u8>, Guard>,
+}
+
+/// What a function's return type says of one of its parameters.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) struct Guard {
+    /// The position of the parameter.
+    pub(crate) param: usize,
+    /// `asserts x`: after the call the parameter is not null. Otherwise `x is T`: where the
+    /// call returns true, it is not.
+    pub(crate) asserts: bool,
+}
+
+/// The guard a function's return type declares, if it is about a parameter and the type
+/// it asserts excludes `null` and `undefined`.
+fn guard_of(func: SyntaxNode<'_>) -> Option<(Vec<u8>, Guard)> {
+    let predicate = func.child(TYPE_ANNOTATION)?.child(TYPE_PREDICATE)?;
+    let asserts = predicate.child_token(ASSERTS_KW).is_some();
+    let subject = predicate.child_token(IDENT)?;
+    if let Some(ty) = predicate.first_child() {
+        let text = ty.text();
+        let mentions = |w: &[u8]| text.windows(w.len()).any(|x| x == w);
+        if mentions(b"null") || mentions(b"undefined") || mentions(b"any") || mentions(b"unknown") {
+            return None;
+        }
+    } else if !asserts {
+        return None;
+    }
+    let param = params(func).iter().position(|p| param_name(*p) == Some(subject.text()))?;
+    let name = match func
+        .child(NAME)
+        .or_else(|| func.parent().filter(|p| p.kind() == DECLARATOR).and_then(|p| p.child(NAME)))
+    {
+        Some(n) => n.text().to_vec(),
+        // A method: the name before its parameters.
+        None => {
+            let mut last = None;
+            for element in func.elements() {
+                match element {
+                    tx0_syntax::Element::Token(t) if t.kind() == IDENT => last = Some(t.text().to_vec()),
+                    tx0_syntax::Element::Node(n) if n.kind() == PARAM_LIST => break,
+                    _ => {}
+                }
+            }
+            last?
+        }
+    };
+    Some((name, Guard { param, asserts }))
 }
 
 impl Names {
     fn new(tree: &SyntaxTree, koa: bool) -> Self {
         let mut paths = HashMap::new();
+        let mut guards: HashMap<Vec<u8>, Option<Guard>> = HashMap::new();
         let mut anonymous = 0usize;
         for node in tree.root().descendants() {
             if !is_function(node.kind()) {
                 continue;
+            }
+            if let Some((name, guard)) = guard_of(node) {
+                // Two different guards of one name: neither is used.
+                let entry = guards.entry(name).or_insert(Some(guard));
+                if *entry != Some(guard) {
+                    *entry = None;
+                }
             }
             let outer = node.ancestors().find(|a| is_function(a.kind()));
             let separate = outer.is_none()
@@ -293,7 +351,8 @@ impl Names {
             };
             paths.insert(node.id(), path);
         }
-        Self { paths }
+        let guards = guards.into_iter().filter_map(|(k, g)| Some((k, g?))).collect();
+        Self { paths, guards }
     }
 
     pub(crate) fn path(&self, node: NodeId) -> Option<&str> {
@@ -915,6 +974,23 @@ impl<'s, 'a> Fn<'s, 'a> {
         self.branch(c, join, handler, at);
         self.b.seal(handler);
         self.block = handler;
+        let finally = stmt.child(FINALLY_CLAUSE).and_then(|f| f.child(BLOCK));
+        if self.mode == Mode::Values
+            && stmt.child(CATCH_CLAUSE).is_none()
+            && let Some(block) = finally
+        {
+            // Without a handler, an exception runs `finally` and goes on up: the code after
+            // the statement runs only when the body finished.
+            self.stmts(block);
+            if !self.b.is_terminated(self.block) {
+                let e = self.b.intrinsic(self.block, "js.caught", Vec::new(), at);
+                self.b.terminate(self.block, Terminator::Throw(e), at);
+            }
+            self.b.seal(join);
+            self.block = join;
+            self.stmts(block);
+            return;
+        }
         if let Some(clause) = stmt.child(CATCH_CLAUSE) {
             if let Some(binding) = clause.child(DECLARATOR).and_then(binding_of) {
                 let e = self.b.intrinsic(self.block, "js.caught", Vec::new(), span(clause));
@@ -1648,9 +1724,45 @@ impl<'s, 'a> Fn<'s, 'a> {
                 args.push(self.expr(arg));
             }
         }
+        let guard = if self.mode == Mode::Values && e.kind() == CALL_EXPR {
+            let name = match callee.kind() {
+                k if k == NAME_REF => Some(callee.text()),
+                k if k == MEMBER_EXPR => callee.last_token().map(tx0_syntax::SyntaxToken::text),
+                _ => None,
+            };
+            name.and_then(|n| self.names.guards.get(n)).and_then(|g| Some((*g, *args.get(g.param)?)))
+        } else {
+            None
+        };
         let (block, dsts) = self.b.call(self.block, target, args, 1, None, at);
         self.block = block;
-        dsts[0]
+        match guard {
+            Some((Guard { asserts: true, .. }, arg)) => {
+                self.b.intrinsic(self.block, "ts.nonnull", vec![arg], at);
+                dsts[0]
+            }
+            Some((Guard { asserts: false, .. }, arg)) => self.guarded(dsts[0], arg, at),
+            None => dsts[0],
+        }
+    }
+
+    /// The result of a type guard on `arg`: false where `arg` is null, else `result`.
+    fn guarded(&mut self, result: ValueId, arg: ValueId, at: Span) -> ValueId {
+        let var = self.b.new_var("<guard>");
+        let f = self.b.constant(self.block, Constant::Bool(false), at);
+        self.b.write_var(var, self.block, f);
+        let null = self.b.constant(self.block, Constant::Null, at);
+        let set = self.b.op(self.block, OpKind::Ne, vec![arg, null], at);
+        let then = self.b.new_block(at);
+        let join = self.b.new_block(at);
+        self.branch(set, then, join, at);
+        self.b.seal(then);
+        self.block = then;
+        self.b.write_var(var, self.block, result);
+        self.goto(join, at);
+        self.b.seal(join);
+        self.block = join;
+        self.b.read_var(var, self.block)
     }
 }
 

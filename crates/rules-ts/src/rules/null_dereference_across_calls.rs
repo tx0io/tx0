@@ -93,6 +93,9 @@ impl Rule for NullDereferenceAcrossCalls {
                 if guarded.iter().any(|&(s, e)| s <= finding.span.start && finding.span.end <= e) {
                     continue;
                 }
+                if captured(tree, finding) {
+                    continue;
+                }
                 let (message, note) = message(finding);
                 let symbol = cx.symbol(tree.token_at_offset(finding.span.start).parent());
                 cx.report_span(Span::new(finding.span.start, finding.span.end), symbol, message)
@@ -199,4 +202,20 @@ fn targets(
 
 fn model(selector: &str, arity: usize) -> Vec<Target> {
     models().call(selector, arity, false).map(Target::Known).into_iter().collect()
+}
+
+/// Whether a finding is in a callback that uses the result of a call made outside it.
+/// The callback runs later, after tests of the enclosing function that the facts of the
+/// call do not see, such as an early return when a list built from the result is empty.
+fn captured(tree: &SyntaxTree, finding: &Finding) -> bool {
+    let Some(call) = finding.call_span else { return false };
+    let inner = tree
+        .token_at_offset(finding.span.start)
+        .parent()
+        .ancestors()
+        .find(|n| crate::lower::is_function(n.kind()));
+    inner.is_some_and(|f| {
+        let r = f.text_range();
+        call.start < r.start || call.end > r.end
+    })
 }

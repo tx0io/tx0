@@ -212,3 +212,58 @@ public class Package
 ",
     );
 }
+
+#[test]
+fn struct_defaults_and_type_patterns() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+using System.Collections.Generic;
+using System.Linq;
+
+public struct Trivia
+{
+    public int Width;
+}
+
+public class Comparers
+{
+    private readonly List<object> _comparers = new List<object>();
+    private readonly List<Trivia> _trivia = new List<Trivia>();
+    private readonly List<string> _names = new List<string>();
+
+    public string Find(int name)
+    {
+        var comparer = _comparers.FirstOrDefault(c => c.GetHashCode() == name);
+        if (comparer is IComparer<int>)
+        {
+            return comparer.ToString();
+        }
+        return "";
+    }
+
+    public int Width()
+    {
+        var t = _trivia.Where(t => t.Width > 0).LastOrDefault();
+        return t.Width;
+    }
+
+    public string Indent()
+    {
+        var t = _trivia.LastOrDefault();
+        return t == default ? "" : t.ToString();
+    }
+
+    public int First()
+    {
+        return _names.FirstOrDefault().Length; // want "`FirstOrDefault(...)` can return `null`"
+    }
+
+    public int Unknown(IEnumerable<KeyValuePair<string, int>> pairs)
+    {
+        return pairs.FirstOrDefault().Value;
+    }
+}
+"#,
+    );
+}
