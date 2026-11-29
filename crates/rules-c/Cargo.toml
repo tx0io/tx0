@@ -24,8 +24,8 @@ tx0-syntax.workspace = true
 tx0-taint.workspace = true
 
 [dev-dependencies]
-tx0-interproc.workspace = true
-tx0-summary.workspace = true
+tx0-interproc = { path = "../interproc" }
+tx0-summary = { path = "../summary" }
 tx0-testkit = { path = "../testkit" }
 
 [lints]
