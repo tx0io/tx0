@@ -3672,6 +3672,232 @@ finds and why it is precise.
 | `tx0/cpp:virtual-with-override` | all | note | style | a member function says both `virtual` and `override` or `final`, and `virtual` adds nothing |
 | `tx0/cpp:void-parameter-list` | all | note | style | a parameter list is written `(void)`, which in C++ means the same as `()` |
 
+## Dockerfile
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/dockerfile:copy-from-unknown-stage` | default | error | bug | COPY --from names a stage that no earlier FROM defines |
+| `tx0/dockerfile:copy-sources-to-file` | default | error | bug | COPY or ADD has several sources and a destination that does not end with `/`, which fails |
+| `tx0/dockerfile:duplicate-stage-name` | default | error | bug | Two stages have the same name |
+| `tx0/dockerfile:invalid-exposed-port` | default | error | bug | EXPOSE names a port outside 1 to 65535 or a protocol other than tcp, udp and sctp |
+| `tx0/dockerfile:repeated-cmd` | default | error | bug | A stage has several CMD instructions and only the last takes effect |
+| `tx0/dockerfile:repeated-entrypoint` | default | error | bug | A stage has several ENTRYPOINT instructions and only the last takes effect |
+| `tx0/dockerfile:repeated-healthcheck` | default | error | bug | A stage has several HEALTHCHECK instructions and only the last takes effect |
+| `tx0/dockerfile:unknown-instruction` | default | error | bug | A line starts with a word that is no Dockerfile instruction |
+| `tx0/dockerfile:add-from-url` | recommended | warning | security, cwe-494 | ADD downloads a file from a URL without a checksum |
+| `tx0/dockerfile:apt-install-without-yes` | recommended | error | bug | apt-get installs packages without `-y`, so it waits for a confirmation that a build cannot give |
+| `tx0/dockerfile:apt-update-in-own-step` | recommended | warning | bug | `apt-get update` runs in a step of its own, so later installs can use a stale cached index |
+| `tx0/dockerfile:base-image-latest` | recommended | warning | maintainability | A stage starts from the `latest` tag of an image, which points at a new image after each release |
+| `tx0/dockerfile:base-image-untagged` | recommended | warning | maintainability | A stage starts from an image named without a tag, which means its `latest` tag |
+| `tx0/dockerfile:global-arg-not-redeclared` | recommended | warning | bug | A stage uses an argument declared only before the first FROM, which is empty inside stages |
+| `tx0/dockerfile:last-user-root` | recommended | warning | security, cwe-250 | The final stage switches back to root after its last USER, so the container runs as root |
+| `tx0/dockerfile:package-signature-check-off` | recommended | warning | security, cwe-347 | A package manager in the build installs packages without checking their signatures or source |
+| `tx0/dockerfile:path-replaced` | recommended | warning | bug | ENV sets PATH without the previous PATH, which drops the directories of the base image |
+| `tx0/dockerfile:relative-workdir` | recommended | warning | maintainability | WORKDIR is a relative path before any absolute one, so it depends on the base image's directory |
+| `tx0/dockerfile:remote-script-into-shell` | recommended | warning | security, cwe-494 | A RUN instruction pipes a download into a shell, which runs whatever the server sends |
+| `tx0/dockerfile:secret-in-build-variable` | recommended | warning | security, cwe-798 | An ENV or ARG with a credential's name has a value written into the Dockerfile, which stays in the image |
+| `tx0/dockerfile:shell-form-entrypoint` | recommended | warning | bug | ENTRYPOINT is in shell form, so the program runs under `sh -c` and does not get stop signals |
+| `tx0/dockerfile:ssh-port-exposed` | recommended | warning | security | The image exposes port 22, the port of an SSH server |
+| `tx0/dockerfile:sudo-in-run` | recommended | warning | security | A RUN instruction uses sudo, which builds do not need and which leaves sudo in the image |
+| `tx0/dockerfile:tls-verification-off` | recommended | warning | security, cwe-295 | A download in the build or a setting of the image turns off the check of server certificates |
+| `tx0/dockerfile:world-writable-permissions` | recommended | warning | security, cwe-732 | A RUN instruction makes files writable by every user of the container |
+| `tx0/dockerfile:yum-install-without-yes` | recommended | error | bug | yum, dnf or zypper installs packages without assuming yes, so it waits for a confirmation |
+| `tx0/dockerfile:apk-cache-kept` | strict | note | performance | `apk add` keeps the package index in the layer |
+| `tx0/dockerfile:apt-installs-recommends` | strict | note | performance | apt-get installs recommended packages as well as the ones named |
+| `tx0/dockerfile:apt-lists-kept` | strict | note | performance | A step installs with apt-get and leaves the package lists in its layer |
+| `tx0/dockerfile:apt-upgrade` | strict | note | maintainability | A step upgrades all packages of the base image, which a newer base image does better |
+| `tx0/dockerfile:apt-version-unpinned` | strict | note | maintainability | apt-get installs packages without a version, so the image changes with the archive |
+| `tx0/dockerfile:base-image-without-digest` | strict | note | security, cwe-1357 | A stage starts from an image named by tag alone, which its publisher can point at other content |
+| `tx0/dockerfile:cd-in-run` | strict | note | maintainability | A RUN instruction changes directory with `cd`, which lasts only for that step |
+| `tx0/dockerfile:dnf-cache-kept` | strict | note | performance | yum or dnf installs packages and leaves its cache in the layer |
+| `tx0/dockerfile:fixed-platform` | strict | note | maintainability | A FROM instruction fixes the platform of its stage to one architecture |
+| `tx0/dockerfile:maintainer-instruction` | strict | note | style | MAINTAINER is deprecated in favor of a label |
+| `tx0/dockerfile:missing-healthcheck` | strict | note | maintainability | The image has no HEALTHCHECK, so a running but stuck container counts as healthy |
+| `tx0/dockerfile:no-user` | strict | note | security, cwe-250 | The final stage never sets a user, so the container runs as the base image's user, often root |
+| `tx0/dockerfile:npm-install-in-build` | strict | note | maintainability | `npm install` resolves dependencies anew in the build instead of installing the lock file |
+| `tx0/dockerfile:pip-cache-kept` | strict | note | performance | pip installs packages and keeps its download cache in the layer |
+| `tx0/dockerfile:pip-version-unpinned` | strict | note | maintainability | pip installs a package by name alone, so the image changes with each release of the package |
+| `tx0/dockerfile:pipe-without-pipefail` | strict | note | bug | A RUN instruction pipes commands under `sh`, so the failure of a command before the last goes unnoticed |
+| `tx0/dockerfile:shell-form-cmd` | strict | note | maintainability | CMD is in shell form, so the program runs under `sh -c` and does not get stop signals |
+
+## Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/actions:condition-always-true` | default | error | bug | An `if:` mixes `${{ }}` with other text, which makes it a non-empty string that is always true |
+| `tx0/actions:disabled-workflow-command` | default | error | bug | A script uses the `set-env` or `add-path` workflow command, which GitHub disabled |
+| `tx0/actions:duplicate-step-id` | default | error | bug | Two steps of a job have the same id |
+| `tx0/actions:script-injection` | default | error | security, cwe-94 | A script interpolates text that the author of an issue, pull request or commit controls |
+| `tx0/actions:unknown-needs` | default | error | bug | A job needs a job that the workflow does not define |
+| `tx0/compose:duplicate-host-port` | default | error | bug | Two services publish the same host port, and the second cannot start |
+| `tx0/kubernetes:duplicate-container-name` | default | error | bug | Two containers of a pod have the same name, which the API server rejects |
+| `tx0/kubernetes:duplicate-container-port` | default | error | bug | A container lists the same port and protocol twice |
+| `tx0/kubernetes:duplicate-env-name` | default | error | bug | A container defines the same environment variable twice, and the later value wins |
+| `tx0/kubernetes:invalid-port` | default | error | bug | A port number is outside 1 to 65535 |
+| `tx0/kubernetes:removed-api-version` | default | error | bug | An object uses an API version that current Kubernetes releases no longer serve |
+| `tx0/kubernetes:selector-mismatch` | default | error | bug | The selector of a workload does not match the labels of its pod template |
+| `tx0/kubernetes:unknown-volume-mount` | default | error | bug | A container mounts a volume that its pod does not define |
+| `tx0/yaml:duplicate-key` | default | error | bug | A mapping has the same key twice, and one of the values is lost |
+| `tx0/actions:action-on-branch` | recommended | warning | security, cwe-829 | A workflow runs an action from a branch such as `main`, which changes with every push |
+| `tx0/actions:docker-action-floating-tag` | recommended | warning | security, cwe-829 | A step runs a container image by its `latest` tag or by no tag |
+| `tx0/actions:input-injection` | recommended | warning | security, cwe-94 | A step of a composite action interpolates an input into its script |
+| `tx0/actions:privileged-checkout-of-pull-request` | recommended | error | security, cwe-829 | A workflow triggered with the base repository's rights checks out the code of a pull request |
+| `tx0/actions:remote-script-into-shell` | recommended | warning | security, cwe-494 | A script pipes a download straight into a shell |
+| `tx0/actions:secret-printed` | recommended | warning | security, cwe-532 | A script prints a secret to the log |
+| `tx0/actions:self-hosted-runner-on-pull-requests` | recommended | warning | security | A job runs pull request code on a self-hosted runner, which keeps state between jobs |
+| `tx0/actions:unpinned-action` | recommended | warning | security, cwe-829 | A workflow runs a third-party action by a tag or branch, which its owner can move to other code |
+| `tx0/actions:unsecure-commands-allowed` | recommended | error | security, cwe-94 | A workflow turns the disabled `set-env` and `add-path` commands back on |
+| `tx0/actions:write-all-permissions` | recommended | warning | security, cwe-250 | A workflow or job grants its token write access to everything |
+| `tx0/compose:container-runtime-socket` | recommended | error | security, cwe-250 | A service mounts the socket of the container runtime, which controls every container of the host |
+| `tx0/compose:dangerous-capability` | recommended | warning | security, cwe-250 | A service adds a Linux capability that lets it act on the host, such as SYS_ADMIN |
+| `tx0/compose:host-ipc` | recommended | warning | security | A service shares the IPC namespace of the host |
+| `tx0/compose:host-network` | recommended | warning | security | A service shares the network namespace of the host |
+| `tx0/compose:host-pid` | recommended | warning | security | A service shares the process namespace of the host |
+| `tx0/compose:host-user-namespace` | recommended | warning | security | A service turns off user namespace remapping |
+| `tx0/compose:image-latest-tag` | recommended | warning | maintainability | A service runs an image by its `latest` tag or by no tag |
+| `tx0/compose:privileged-service` | recommended | warning | security, cwe-250 | A service runs privileged, with all devices and capabilities of the host |
+| `tx0/compose:secret-in-environment` | recommended | warning | security, cwe-798 | A service's environment has a credential written into the Compose file |
+| `tx0/compose:security-profile-disabled` | recommended | warning | security | A service turns off seccomp, AppArmor or SELinux confinement |
+| `tx0/compose:sensitive-host-mount` | recommended | warning | security | A service mounts a system directory of the host, such as `/`, `/etc` or `/proc` |
+| `tx0/compose:unknown-dependency` | recommended | error | bug | A service depends on a service that the file does not define |
+| `tx0/kubernetes:apparmor-unconfined` | recommended | warning | security | A pod or container runs without an AppArmor profile |
+| `tx0/kubernetes:cluster-admin-binding` | recommended | warning | security, cwe-269 | A binding grants the cluster-admin role |
+| `tx0/kubernetes:container-runtime-socket` | recommended | error | security, cwe-250 | A pod mounts the socket of the container runtime, which controls every container of the node |
+| `tx0/kubernetes:dangerous-capability` | recommended | warning | security, cwe-250 | A container adds a Linux capability that lets it act on the node, such as SYS_ADMIN or NET_ADMIN |
+| `tx0/kubernetes:host-ipc` | recommended | warning | security | A pod shares the IPC namespace of its node |
+| `tx0/kubernetes:host-network` | recommended | warning | security | A pod shares the network namespace of its node |
+| `tx0/kubernetes:host-path-volume` | recommended | warning | security | A pod mounts a directory of the node through a hostPath volume |
+| `tx0/kubernetes:host-pid` | recommended | warning | security | A pod shares the process namespace of its node and sees all its processes |
+| `tx0/kubernetes:host-port` | recommended | warning | security | A container binds a port of the node itself |
+| `tx0/kubernetes:host-process-container` | recommended | warning | security, cwe-250 | A Windows container runs as a process of the host |
+| `tx0/kubernetes:image-latest-tag` | recommended | warning | maintainability | A container image is named by the `latest` tag or by no tag, so each pull may run other code |
+| `tx0/kubernetes:node-port-service` | recommended | warning | security | A Service of type NodePort opens a port on every node of the cluster |
+| `tx0/kubernetes:privilege-escalation-allowed` | recommended | warning | security, cwe-269 | A container allows its processes to gain more privileges than their parent |
+| `tx0/kubernetes:privileged-container` | recommended | warning | security, cwe-250 | A container runs privileged, with all the devices and capabilities of the node |
+| `tx0/kubernetes:proc-mount-unmasked` | recommended | warning | security | A container sees /proc of the node unmasked |
+| `tx0/kubernetes:rbac-escalation` | recommended | warning | security, cwe-269 | An RBAC rule grants `escalate`, `bind` or `impersonate`, which let its subjects gain more rights |
+| `tx0/kubernetes:rbac-reads-secrets` | recommended | warning | security | An RBAC rule lets its subjects read Secrets |
+| `tx0/kubernetes:rbac-wildcard` | recommended | warning | security, cwe-269 | An RBAC rule grants every verb or every resource with `*` |
+| `tx0/kubernetes:runs-as-root` | recommended | warning | security, cwe-250 | A container is set to run as root, by `runAsUser: 0` or `runAsNonRoot: false` |
+| `tx0/kubernetes:seccomp-unconfined` | recommended | warning | security | A pod or container runs without a seccomp profile |
+| `tx0/kubernetes:secret-in-env` | recommended | warning | security, cwe-798 | An environment variable with a credential's name has its value written into the manifest |
+| `tx0/kubernetes:shared-process-namespace` | recommended | warning | security | The containers of a pod share one process namespace and can see and signal each other |
+| `tx0/kubernetes:unsafe-sysctl` | recommended | warning | security | A pod sets a sysctl outside the safe set, which can affect other pods of the node |
+| `tx0/actions:checkout-persists-credentials` | strict | note | security | actions/checkout leaves the job's token in the repository's git configuration |
+| `tx0/actions:continue-on-error` | strict | note | maintainability | A job or step continues when it fails, so its failure does not fail the workflow |
+| `tx0/actions:deprecated-workflow-command` | strict | note | maintainability | A script uses the deprecated `set-output` or `save-state` workflow command |
+| `tx0/actions:missing-permissions` | strict | note | security | A workflow does not set the permissions of its token, so it gets the repository's default |
+| `tx0/actions:missing-timeout` | strict | note | performance | A job sets no timeout, so a hung job runs for six hours |
+| `tx0/actions:secrets-inherit` | strict | note | security | A job passes every secret of the repository to a reusable workflow |
+| `tx0/compose:database-port-published` | strict | note | security | A service publishes a database port on every interface of the host |
+| `tx0/compose:obsolete-version` | strict | note | maintainability | A Compose file has a top-level `version`, which current Compose ignores |
+| `tx0/kubernetes:capabilities-not-dropped` | strict | note | security | A container keeps the default Linux capabilities instead of dropping ALL |
+| `tx0/kubernetes:default-namespace` | strict | note | maintainability | An object is placed in the `default` namespace |
+| `tx0/kubernetes:ingress-without-tls` | strict | note | security, cwe-319 | An Ingress serves its hosts without TLS |
+| `tx0/kubernetes:missing-liveness-probe` | strict | note | maintainability | A long-running container has no liveness probe, so a hung process is never restarted |
+| `tx0/kubernetes:missing-readiness-probe` | strict | note | maintainability | A long-running container has no readiness probe, so it gets traffic before it is ready |
+| `tx0/kubernetes:missing-resource-limits` | strict | note | performance | A container sets no memory limit, so it can take the memory of its node |
+| `tx0/kubernetes:missing-resource-requests` | strict | note | performance | A container requests no CPU or memory, so the scheduler places it blindly |
+| `tx0/kubernetes:privilege-escalation-not-blocked` | strict | note | security, cwe-269 | A container does not set `allowPrivilegeEscalation: false` |
+| `tx0/kubernetes:run-as-non-root-unset` | strict | note | security | Neither a container nor its pod requires a non-root user |
+| `tx0/kubernetes:service-account-token-mounted` | strict | note | security | A pod gets its service account token mounted without saying it needs it |
+| `tx0/kubernetes:writable-root-filesystem` | strict | note | security | A container can write to its root filesystem |
+
+## Terraform
+
+| Rule | Tier | Level | Tags | Finds |
+|---|---|---|---|---|
+| `tx0/terraform:duplicate-address` | default | error | bug | Two resources, data sources, modules, variables or outputs of a file have the same address |
+| `tx0/terraform:duplicate-attribute` | default | error | bug | A block sets the same attribute twice, which Terraform rejects |
+| `tx0/terraform:aws-cloudfront-allows-http` | recommended | warning | security, cwe-319 | A CloudFront distribution serves viewers over plain HTTP |
+| `tx0/terraform:aws-cloudfront-old-tls` | recommended | warning | security, cwe-326 | A CloudFront distribution accepts outdated TLS versions |
+| `tx0/terraform:aws-cloudtrail-validation-off` | recommended | warning | security, cwe-354 | A CloudTrail trail does not validate its log files |
+| `tx0/terraform:aws-ebs-unencrypted` | recommended | warning | security, cwe-311 | An EBS volume is not encrypted |
+| `tx0/terraform:aws-efs-unencrypted` | recommended | warning | security, cwe-311 | An EFS file system is not encrypted |
+| `tx0/terraform:aws-eks-public-endpoint` | recommended | warning | security, cwe-284 | The API endpoint of an EKS cluster is open to the whole internet |
+| `tx0/terraform:aws-iam-admin-policy` | recommended | warning | security, cwe-269 | A policy statement allows every action on every resource |
+| `tx0/terraform:aws-iam-not-action-allow` | recommended | warning | security, cwe-269 | A policy statement allows by `NotAction`, which grants every action not listed, new ones included |
+| `tx0/terraform:aws-iam-pass-role-any` | recommended | warning | security, cwe-269 | A policy statement lets its holder pass any role to a service, and so gain that role's rights |
+| `tx0/terraform:aws-imdsv1-allowed` | recommended | warning | security, cwe-918 | An EC2 instance allows the version 1 metadata service, which needs no session token |
+| `tx0/terraform:aws-instance-disk-unencrypted` | recommended | warning | security, cwe-311 | A disk of an EC2 instance is created unencrypted |
+| `tx0/terraform:aws-instance-public-ip` | recommended | warning | security | An EC2 instance gets a public IP address |
+| `tx0/terraform:aws-kms-rotation-off` | recommended | warning | security, cwe-324 | A symmetric KMS key is never rotated |
+| `tx0/terraform:aws-lambda-url-public` | recommended | warning | security, cwe-306 | A Lambda function URL needs no authentication |
+| `tx0/terraform:aws-lb-http-listener` | recommended | warning | security, cwe-319 | A load balancer listener serves plain HTTP instead of redirecting to HTTPS |
+| `tx0/terraform:aws-lb-old-tls-policy` | recommended | warning | security, cwe-326 | A load balancer listener accepts TLS 1.0 or 1.1 |
+| `tx0/terraform:aws-open-admin-port` | recommended | warning | security, cwe-284 | A security group lets any address reach an administration or database port |
+| `tx0/terraform:aws-open-all-ports` | recommended | warning | security, cwe-284 | A security group lets any address reach every port |
+| `tx0/terraform:aws-policy-public-principal` | recommended | warning | security, cwe-284 | A resource policy grants access to any principal without a condition |
+| `tx0/terraform:aws-rds-backups-off` | recommended | warning | maintainability | An RDS database keeps no automated backups |
+| `tx0/terraform:aws-rds-public` | recommended | warning | security, cwe-284 | An RDS database instance is reachable from the internet |
+| `tx0/terraform:aws-rds-unencrypted` | recommended | warning | security, cwe-311 | An RDS, DocumentDB or Neptune database stores its data unencrypted |
+| `tx0/terraform:aws-redshift-public` | recommended | warning | security, cwe-284 | A Redshift cluster is reachable from the internet |
+| `tx0/terraform:aws-redshift-unencrypted` | recommended | warning | security, cwe-311 | A Redshift cluster is not encrypted |
+| `tx0/terraform:aws-s3-public-access-block-off` | recommended | warning | security, cwe-284 | A public access block of S3 turns one of its protections off |
+| `tx0/terraform:aws-s3-public-acl` | recommended | warning | security, cwe-284 | An S3 bucket's ACL lets anyone, or any AWS account, read it |
+| `tx0/terraform:aws-search-unencrypted` | recommended | warning | security, cwe-311 | An OpenSearch or Elasticsearch domain is not encrypted at rest |
+| `tx0/terraform:aws-sqs-unencrypted` | recommended | warning | security, cwe-311 | An SQS queue turns its server-side encryption off |
+| `tx0/terraform:azure-aks-rbac-off` | recommended | warning | security, cwe-284 | An AKS cluster turns Kubernetes RBAC off |
+| `tx0/terraform:azure-app-ftp-allowed` | recommended | warning | security, cwe-319 | An App Service app accepts deployments over plain FTP |
+| `tx0/terraform:azure-app-https-off` | recommended | warning | security, cwe-319 | An App Service app accepts plain HTTP |
+| `tx0/terraform:azure-app-old-tls` | recommended | warning | security, cwe-326 | An App Service app accepts TLS 1.0 or 1.1 |
+| `tx0/terraform:azure-container-public` | recommended | warning | security, cwe-284 | A storage container can be read anonymously |
+| `tx0/terraform:azure-database-firewall-open` | recommended | warning | security, cwe-284 | A database firewall rule allows every IPv4 address |
+| `tx0/terraform:azure-database-ssl-off` | recommended | warning | security, cwe-319 | A PostgreSQL or MySQL server accepts unencrypted connections |
+| `tx0/terraform:azure-open-admin-port` | recommended | warning | security, cwe-284 | A network security rule lets any address reach an administration or database port |
+| `tx0/terraform:azure-open-all-ports` | recommended | warning | security, cwe-284 | A network security rule lets any address reach every port |
+| `tx0/terraform:azure-redis-plain-port` | recommended | warning | security, cwe-319 | An Azure Cache for Redis opens its port without TLS |
+| `tx0/terraform:azure-sql-old-tls` | recommended | warning | security, cwe-326 | A SQL server accepts TLS 1.0 or 1.1 |
+| `tx0/terraform:azure-storage-https-off` | recommended | warning | security, cwe-319 | A storage account accepts plain HTTP |
+| `tx0/terraform:azure-storage-old-tls` | recommended | warning | security, cwe-326 | A storage account accepts TLS 1.0 or 1.1 |
+| `tx0/terraform:azure-storage-public-blobs` | recommended | warning | security, cwe-284 | A storage account lets containers allow anonymous reads |
+| `tx0/terraform:azure-vm-password-login` | recommended | warning | security, cwe-287 | A Linux virtual machine accepts password logins |
+| `tx0/terraform:gcp-gke-basic-auth` | recommended | warning | security, cwe-287 | A GKE cluster accepts a static user name and password |
+| `tx0/terraform:gcp-gke-legacy-abac` | recommended | warning | security, cwe-284 | A GKE cluster uses legacy attribute-based access control |
+| `tx0/terraform:gcp-open-admin-port` | recommended | warning | security, cwe-284 | A firewall rule lets any address reach an administration or database port |
+| `tx0/terraform:gcp-open-all-ports` | recommended | warning | security, cwe-284 | A firewall rule lets any address reach every port |
+| `tx0/terraform:gcp-primitive-role` | recommended | warning | security, cwe-269 | A project grants the basic Owner or Editor role |
+| `tx0/terraform:gcp-public-member` | recommended | warning | security, cwe-284 | A Cloud Storage bucket or BigQuery dataset grants access to all users |
+| `tx0/terraform:gcp-serial-port-enabled` | recommended | warning | security | A Compute Engine instance enables its interactive serial console |
+| `tx0/terraform:gcp-sql-backups-off` | recommended | warning | maintainability | A Cloud SQL instance keeps no backups |
+| `tx0/terraform:gcp-sql-unencrypted-allowed` | recommended | warning | security, cwe-319 | A Cloud SQL instance accepts unencrypted connections |
+| `tx0/terraform:module-source-unpinned` | recommended | warning | security, cwe-829 | A module comes from a registry or repository without a version, so it changes under the configuration |
+| `tx0/terraform:provider-credentials` | recommended | error | security, cwe-798 | A provider block has a credential written into it |
+| `tx0/terraform:sensitive-output-unmarked` | recommended | warning | security, cwe-532 | An output with a credential's name is not marked `sensitive`, so it is printed after each apply |
+| `tx0/terraform:sensitive-variable-unmarked` | recommended | warning | security, cwe-532 | A variable with a credential's name is not marked `sensitive`, so plans print its value |
+| `tx0/terraform:variable-secret-default` | recommended | warning | security, cwe-798 | A variable with a credential's name has a default value written into the configuration |
+| `tx0/terraform:aws-api-gateway-method-open` | strict | note | security, cwe-306 | An API Gateway method needs no authorization |
+| `tx0/terraform:aws-cloudtrail-single-region` | strict | note | security, cwe-778 | A CloudTrail trail records one region only |
+| `tx0/terraform:aws-cloudtrail-unencrypted` | strict | note | security, cwe-311 | A CloudTrail trail has no KMS key for its logs |
+| `tx0/terraform:aws-dynamodb-recovery-off` | strict | note | maintainability | A DynamoDB table has no point-in-time recovery |
+| `tx0/terraform:aws-ecr-mutable-tags` | strict | note | security | An ECR repository lets tags be pushed again with other images |
+| `tx0/terraform:aws-ecr-scan-off` | strict | note | security | An ECR repository does not scan images when they are pushed |
+| `tx0/terraform:aws-eks-secrets-unencrypted` | strict | note | security, cwe-311 | An EKS cluster does not encrypt Kubernetes secrets with a KMS key |
+| `tx0/terraform:aws-elasticache-rest-unencrypted` | strict | note | security, cwe-311 | An ElastiCache replication group stores data unencrypted |
+| `tx0/terraform:aws-elasticache-transit-unencrypted` | strict | note | security, cwe-319 | An ElastiCache replication group sends data unencrypted |
+| `tx0/terraform:aws-iam-service-wildcard` | strict | note | security, cwe-269 | A policy statement allows every action of a service on every resource |
+| `tx0/terraform:aws-imds-tokens-not-required` | strict | note | security, cwe-918 | An EC2 instance does not require tokens for its metadata service |
+| `tx0/terraform:aws-lb-invalid-headers-kept` | strict | note | security | An application load balancer passes on HTTP headers that are not valid |
+| `tx0/terraform:aws-rds-deletion-protection-off` | strict | note | maintainability | An RDS database can be deleted without turning a protection off first |
+| `tx0/terraform:aws-s3-access-logging-missing` | strict | note | security, cwe-778 | An S3 bucket has no access logging in the file that creates it |
+| `tx0/terraform:aws-s3-versioning-off` | strict | note | maintainability | Versioning of an S3 bucket is suspended, so overwritten objects are lost |
+| `tx0/terraform:aws-search-node-traffic-unencrypted` | strict | note | security, cwe-319 | The nodes of an OpenSearch or Elasticsearch domain talk unencrypted |
+| `tx0/terraform:aws-sns-unencrypted` | strict | note | security, cwe-311 | An SNS topic has no KMS key, so messages are not encrypted with a key you control |
+| `tx0/terraform:aws-subnet-public-ip` | strict | note | security | A subnet gives every instance launched in it a public IP address |
+| `tx0/terraform:aws-vpc-flow-logs-missing` | strict | note | security, cwe-778 | A file creates a VPC and no flow log |
+| `tx0/terraform:azure-aks-local-accounts` | strict | note | security | An AKS cluster keeps its local accounts |
+| `tx0/terraform:azure-key-vault-network-open` | strict | note | security | A key vault accepts connections from any network |
+| `tx0/terraform:azure-key-vault-purge-protection-off` | strict | note | security | A key vault can be purged before its retention period ends |
+| `tx0/terraform:azure-sql-public` | strict | note | security | A database server accepts connections from public networks |
+| `tx0/terraform:azure-storage-network-open` | strict | note | security | A storage account accepts connections from any network |
+| `tx0/terraform:gcp-bucket-uniform-access-off` | strict | note | security | A Cloud Storage bucket uses object ACLs instead of uniform bucket-level access |
+| `tx0/terraform:gcp-gke-network-policy-off` | strict | note | security | A GKE cluster enforces no network policies |
+| `tx0/terraform:gcp-gke-public-nodes` | strict | note | security | The nodes of a GKE cluster have public addresses |
+| `tx0/terraform:gcp-ip-forwarding` | strict | note | security | A Compute Engine instance forwards packets for other addresses |
+| `tx0/terraform:gcp-kms-rotation-missing` | strict | note | security, cwe-324 | A Cloud KMS key has no rotation period |
+| `tx0/terraform:gcp-os-login-off` | strict | note | security | A Compute Engine instance turns OS Login off |
+| `tx0/terraform:provider-version-unconstrained` | strict | note | maintainability | A required provider has no version constraint |
+
 ## Secrets (every text file)
 
 | Rule | Tier | Level | Tags | Finds |
