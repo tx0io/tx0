@@ -318,6 +318,7 @@ finds and why it is precise.
 | `tx0/go:else-if-without-else` | all | warning | maintainability | an if-else-if chain has no final `else` for the case where no condition holds |
 | `tx0/go:missing-license-header` | all | note | maintainability | a file has no copyright or license notice before its package clause |
 | `tx0/go:switch-without-default` | all | warning | maintainability | a switch has no `default` case for values that no case lists |
+| `tx0/go:unguarded-field` | all | warning | bug, concurrency | a struct field that is written under the struct's mutex is accessed elsewhere without it |
 
 ## Python
 
@@ -738,9 +739,12 @@ finds and why it is precise.
 | `tx0/python:range-len-loop` | all | note | style | a loop runs over `range(len(xs))` and uses the index only to read `xs[i]`, where iterating `xs` gives the items |
 | `tx0/python:redundant-response-model` | all | note | style | a FastAPI route gives `response_model` the same type as its return annotation, which FastAPI already uses |
 | `tx0/python:redundant-return-none` | all | note | style | a function ends with `return None` although it returns no other value, so the statement repeats what falling off the end does |
+| `tx0/python:regex-backtracking-on-input` | all | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 | `tx0/python:regex-class-shorthand` | all | note | style | a pattern spells out a character class that has a shorthand, such as `[0-9]` for `\d` |
+| `tx0/python:regex-exponential-backtracking` | all | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/python:regex-hard-to-read` | all | note | maintainability | a regular expression has more groups, alternatives, classes and quantifiers than the configured limit |
 | `tx0/python:regex-needless-group` | all | note | style | a non-capturing group of a pattern has no quantifier and no alternatives, so it groups nothing |
+| `tx0/python:regex-polynomial-backtracking` | all | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 | `tx0/python:router-prefix-at-include` | all | note | style | a FastAPI router gets its prefix where it is included, away from the routes that it applies to |
 | `tx0/python:single-task-group` | all | note | style | a task group or nursery starts only one task, which awaiting the coroutine directly does without the group |
 | `tx0/python:sleep-zero-checkpoint` | all | note | style | `trio.sleep(0)` or `anyio.sleep(0)` is awaited to yield to other tasks, where the checkpoint function says so |
@@ -1288,7 +1292,10 @@ finds and why it is precise.
 | `tx0/ts:property-copied-to-same-name` | all | warning | style | a variable is declared with the value of a property of the same name, which destructuring writes once |
 | `tx0/ts:prototype-method-assignment` | all | warning | style | a method is added by assigning a function to a constructor's `prototype` |
 | `tx0/ts:ref-without-type` | all | warning | smell | a Vue `ref` is created without a type and without a value that gives one |
+| `tx0/ts:regex-backtracking-on-input` | all | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 | `tx0/ts:regex-complexity` | all | warning | maintainability | a regular expression has more groups, alternatives, classes and quantifiers than the configured maximum |
+| `tx0/ts:regex-exponential-backtracking` | all | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
+| `tx0/ts:regex-polynomial-backtracking` | all | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 | `tx0/ts:regexp-constructor-with-literal` | all | warning | style | `new RegExp` is given a string literal where a regular expression literal says the same |
 | `tx0/ts:remove-through-parent` | all | warning | style | a node is removed with `node.parentNode.removeChild(node)` where `node.remove()` does it |
 | `tx0/ts:replace-with-global-regex` | all | warning | style | `replace` is given a regular expression with only the `g` flag and no special characters, where `replaceAll` with a string does the same |
@@ -1968,6 +1975,11 @@ finds and why it is precise.
 | `tx0/java:zero-core-threads` | strict | warning | bug, concurrency | a scheduled executor is built with a core pool size of 0, so its delayed tasks lack a thread |
 | `tx0/java:deep-class-hierarchy` | all | note | maintainability | a class has more superclasses than the configured limit |
 | `tx0/java:interface-repeated-from-supertype` | all | note | smell | a type names an interface that another of its supertypes already brings |
+| `tx0/java:lock-order-inversion` | all | error | bug, concurrency | two methods take the same two locks in opposite orders, so two threads can deadlock |
+| `tx0/java:protocol-violation` | all | error | bug | a method is called on an object in a state where its type's protocol forbids it, such as a cipher before `init` or a result set after `close` |
+| `tx0/java:regex-backtracking-on-input` | all | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| `tx0/java:regex-exponential-backtracking` | all | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
+| `tx0/java:regex-polynomial-backtracking` | all | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 ## Kotlin
 
@@ -2850,6 +2862,9 @@ finds and why it is precise.
 | `tx0/php:parameter-reassigned` | all | note | maintainability | a parameter is assigned a new value |
 | `tx0/php:position-check-for-contains` | all | note | style | a string search is written with `strpos` and a comparison |
 | `tx0/php:property-count` | all | warning | maintainability | a class has more properties than the configured maximum |
+| `tx0/php:regex-backtracking-on-input` | all | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| `tx0/php:regex-exponential-backtracking` | all | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
+| `tx0/php:regex-polynomial-backtracking` | all | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 | `tx0/php:repeated-string-literal` | all | note | maintainability | the same string literal is repeated in a file |
 | `tx0/php:return-count` | all | warning | maintainability | a function has more return statements than the configured maximum |
 | `tx0/php:short-ternary` | all | note | style | the short conditional operator `?:` is used |
@@ -3377,6 +3392,9 @@ finds and why it is precise.
 | `tx0/csharp:null-or-empty-written-out` | all | warning | style | a string is tested for `null` and then for emptiness by hand, which `string.IsNullOrEmpty` does |
 | `tx0/csharp:redundant-empty-constructor` | all | warning | style | a class has a single public parameterless constructor with an empty body, which the compiler would generate |
 | `tx0/csharp:redundant-to-string` | all | warning | style | `ToString()` is called on something that is already a string |
+| `tx0/csharp:regex-backtracking-on-input` | all | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| `tx0/csharp:regex-exponential-backtracking` | all | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
+| `tx0/csharp:regex-polynomial-backtracking` | all | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 | `tx0/csharp:region-directive` | all | warning | style | code is grouped with `#region` |
 | `tx0/csharp:return-of-fresh-local` | all | warning | style | a local variable is declared and returned right away, without being used in between |
 | `tx0/csharp:several-declarators` | all | warning | style | one declaration introduces several fields or local variables |

@@ -37,9 +37,11 @@ protocol java.util.stream.Stream  states: Live Used  start: Live  new: .stream,.
          Live -filter|map|flatMap|mapMulti|distinct|sorted|peek|limit|skip|takeWhile|dropWhile|forEach|forEachOrdered|toArray|reduce|collect|toList|min|max|count|anyMatch|allMatch|noneMatch|findFirst|findAny|iterator|spliterator|mapToInt|mapToLong|mapToDouble|mapToObj|flatMapToInt|boxed-> Used
          error: Used -filter|map|flatMap|mapMulti|distinct|sorted|peek|limit|skip|takeWhile|dropWhile|forEach|forEachOrdered|toArray|reduce|collect|toList|min|max|count|anyMatch|allMatch|noneMatch|findFirst|findAny|iterator|spliterator|mapToInt|mapToLong|mapToDouble|mapToObj|flatMapToInt|boxed->
 
-# An iterator removes at most once per `next`, and not before the first.
+# An iterator removes at most once per `next` (or `previous` of a list iterator), and not
+# before the first.
 protocol java.util.Iterator  states: Fresh Ready Removed  start: Fresh  new: .iterator,.listIterator
-         Fresh -next-> Ready   Ready -next-> Ready   Ready -remove-> Removed   Removed -next-> Ready
+         Fresh -next|previous-> Ready   Ready -next|previous-> Ready   Ready -remove-> Removed
+         Removed -next|previous-> Ready
          error: Fresh -remove->
          error: Removed -remove->
 

@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{
     BLOCK, CLASS_BODY, CLASS_LITERAL, CONSTRUCTOR_DECL, DECLARATOR, EXPR_STMT, FIELD_ACCESS, FIELD_DECL,
-    LAMBDA_EXPR, METHOD_CALL, METHOD_DECL, NAME_REF, PARAM_LIST, STATIC_KW, SYNCHRONIZED_KW,
-    SYNCHRONIZED_STMT, THIS_EXPR,
+    FINALLY_CLAUSE, LAMBDA_EXPR, METHOD_CALL, METHOD_DECL, NAME_REF, PARAM_LIST, STATIC_KW, SYNCHRONIZED_KW,
+    SYNCHRONIZED_STMT, THIS_EXPR, TRY_STMT,
 };
 use tx0_rule::{Context, Rule};
 use tx0_syntax::{NodeId, SyntaxNode};
@@ -138,6 +138,19 @@ impl Walker<'_> {
                     continue;
                 }
                 self.walk(stmt, held);
+                // `lock(); try { ... } finally { unlock(); }` holds the lock up to the end of
+                // the `try` statement.
+                if stmt.kind() == TRY_STMT
+                    && let Some(fin) = stmt.child(FINALLY_CLAUSE).and_then(|f| f.child(BLOCK))
+                {
+                    for s in fin.children() {
+                        if let Some(lock) = self.lock_call(s, "unlock")
+                            && let Some(i) = held[depth..].iter().rposition(|h| *h == lock)
+                        {
+                            held.remove(depth + i);
+                        }
+                    }
+                }
             }
             held.truncate(depth);
             return;
@@ -167,6 +180,17 @@ impl Walker<'_> {
         }
         lock_name(call.receiver?, &self.class, self.fields)
     }
+}
+
+/// Whether two locks are the read and the write lock of one `ReadWriteLock`, by their
+/// names: `readLock` and `writeLock`, `dbReadLock` and `dbWriteLock`. Taking one inside the
+/// other is a downgrade or an upgrade of one lock, not an order of two.
+fn read_write_pair(a: &str, b: &str) -> bool {
+    let lower = |s: &str| s.to_ascii_lowercase();
+    let (a, b) = (lower(a), lower(b));
+    let strip = |s: &str| s.replacen("read", "", 1).replacen("write", "", 1);
+    (a.contains("read") && b.contains("write") || a.contains("write") && b.contains("read"))
+        && strip(&a) == strip(&b)
 }
 
 /// The acquisitions of a class, with those inside calls of its own methods.
@@ -271,7 +295,7 @@ impl Rule for LockOrderInversion {
             let mut reported: BTreeSet<(String, String)> = BTreeSet::new();
             for a in &all {
                 for outer in &a.held {
-                    if *outer == a.lock {
+                    if *outer == a.lock || read_write_pair(outer, &a.lock) {
                         continue;
                     }
                     let key = if *outer < a.lock {

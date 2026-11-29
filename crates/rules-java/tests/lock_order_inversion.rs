@@ -90,6 +90,50 @@ class Account {
     }
   }
 
+  private final java.util.concurrent.locks.ReentrantReadWriteLock rw = new java.util.concurrent.locks.ReentrantReadWriteLock();
+  private final java.util.concurrent.locks.Lock readLock = rw.readLock();
+  private final java.util.concurrent.locks.Lock writeLock = rw.writeLock();
+
+  void downgrade() {
+    writeLock.lock();
+    try {
+      readLock.lock();
+    } finally {
+      writeLock.unlock();
+    }
+    readLock.unlock();
+  }
+
+  private final java.util.concurrent.locks.Lock third = new java.util.concurrent.locks.ReentrantLock();
+  private final java.util.concurrent.locks.Lock fourth = new java.util.concurrent.locks.ReentrantLock();
+
+  void released() {
+    third.lock();
+    try {
+      move();
+    } finally {
+      third.unlock();
+    }
+    fourth.lock();
+    try {
+      third.lock();
+      third.unlock();
+    } finally {
+      fourth.unlock();
+    }
+  }
+
+  void releasedToo() {
+    third.lock();
+    try {
+      move();
+    } finally {
+      third.unlock();
+    }
+    fourth.lock();
+    fourth.unlock();
+  }
+
   private void move() {
   }
 }

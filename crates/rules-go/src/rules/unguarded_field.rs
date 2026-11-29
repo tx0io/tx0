@@ -29,10 +29,12 @@ use crate::syntax::{arguments, method_call, statement_call, unparen};
 /// Per struct of the file with a `sync.Mutex` or `sync.RWMutex` field (named or embedded),
 /// the accesses of its methods to the other fields are recorded with the mutexes held:
 /// after `Lock` or `RLock` on the receiver's mutex, up to `Unlock` or `RUnlock` in the same
-/// block, or to the end of the method after a deferred unlock. A method whose every call in
-/// the file is made with the mutex held counts as holding it, which covers helpers such as
-/// `removeLocked`. Reported is an access without any of the struct's mutexes to a field
-/// that some method writes with one held, in the style of `RacerD` (Blackshear et al. 2018),
+/// block, or to the end of the method after a deferred unlock. Reported is an access
+/// without any of the struct's mutexes to a field that some method writes with one held,
+/// in a method that is responsible for its own locking: an exported method whose comment
+/// does not say that the caller holds a lock, or an unexported one that the file calls
+/// without the mutex. Unexported methods that the file never calls, or calls only with the
+/// mutex held, and methods named `...Locked` are assumed to run with it held, in the style of `RacerD` (Blackshear et al. 2018),
 /// which reports only on classes that show by their own locking that they are shared.
 /// Fields of `sync/atomic` types, channels and mutexes are left out, and so are function
 /// literals, which may run on another goroutine with locks of their own.
@@ -246,6 +248,8 @@ impl Rule for UnguardedField {
             return;
         }
         let mut accesses: BTreeMap<String, Vec<Access>> = BTreeMap::new();
+        // Methods whose comment says that the caller holds a lock.
+        let mut assumes_lock: BTreeSet<String> = BTreeSet::new();
         let mut calls: BTreeMap<String, Vec<(String, bool)>> = BTreeMap::new();
         for func in cx.nodes_of(FUNC_DECL) {
             let Some(receiver) =
@@ -261,6 +265,15 @@ impl Rule for UnguardedField {
                 .child_token(IDENT)
                 .map(|t| String::from_utf8_lossy(t.text()).into_owned())
                 .unwrap_or_default();
+            let doc: String = func
+                .first_token()
+                .into_iter()
+                .flat_map(tx0_syntax::SyntaxToken::leading_trivia)
+                .map(|p| String::from_utf8_lossy(p.text()).to_ascii_lowercase())
+                .collect();
+            if ["lock", "held", "hold", "mutex"].iter().any(|w| doc.contains(w)) {
+                assumes_lock.insert(format!("{ty}.{method}"));
+            }
             let mut w = Walk {
                 receiver: String::from_utf8_lossy(rname.text()).into_owned(),
                 method,
@@ -275,14 +288,19 @@ impl Rule for UnguardedField {
         let tree = cx.tree();
         let mut found = Vec::new();
         for (ty, list) in &accesses {
-            // Methods every call of which in the file holds a mutex.
+            // Methods assumed to run with the mutex held: unexported ones that the file calls
+            // only with it held or not at all, those named so, and those whose comment says so.
             let sites = calls.get(ty).map(Vec::as_slice).unwrap_or_default();
             let locked: BTreeSet<&str> = list
                 .iter()
                 .map(|a| a.method.as_str())
                 .filter(|m| {
+                    let exported = m.starts_with(|c: char| c.is_ascii_uppercase());
                     let mine: Vec<bool> = sites.iter().filter(|(c, _)| c == m).map(|(_, g)| *g).collect();
-                    !mine.is_empty() && mine.iter().all(|g| *g)
+                    (!exported && mine.iter().all(|g| *g))
+                        || m.ends_with("Locked")
+                        || m.ends_with("locked")
+                        || assumes_lock.contains(&format!("{ty}.{m}"))
                 })
                 .collect();
             let guarded = |a: &Access| a.guarded || locked.contains(a.method.as_str());
