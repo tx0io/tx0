@@ -34,7 +34,7 @@ impl Rule for MergeWithoutValidate {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("merge") {
+        if !cx.text_has("merge") {
             return;
         }
         let mut scopes = None;

@@ -34,7 +34,7 @@ impl Rule for Bs4WithoutParser {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("BeautifulSoup") {
+        if !cx.text_has("BeautifulSoup") {
             return;
         }
         let mut scopes = None;

@@ -34,7 +34,7 @@ impl Rule for LoopCopiesItems {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(".append(") && !cx.text().contains(".add(") {
+        if !cx.text_has(".append(") && !cx.text_has(".add(") {
             return;
         }
         for stmt in cx.nodes_of(FOR_STMT) {

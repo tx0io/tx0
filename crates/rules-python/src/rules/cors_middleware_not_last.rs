@@ -36,9 +36,7 @@ impl Rule for CorsMiddlewareNotLast {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("CORSMiddleware")
-            || !(imports_from(cx, "fastapi") || imports_from(cx, "starlette"))
-        {
+        if !cx.text_has("CORSMiddleware") || !(imports_from(cx, "fastapi") || imports_from(cx, "starlette")) {
             return;
         }
         let mut cors: Option<(tx0_syntax::SyntaxNode<'_>, &[u8])> = None;

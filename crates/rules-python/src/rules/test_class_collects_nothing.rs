@@ -39,7 +39,7 @@ impl Rule for TestClassCollectsNothing {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("TestCase") {
+        if !cx.text_has("TestCase") {
             return;
         }
         let mut scopes = None;

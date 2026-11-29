@@ -35,7 +35,7 @@ impl Rule for PandasInplace {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("inplace") || !imports_from(cx, "pandas") {
+        if !cx.text_has("inplace") || !imports_from(cx, "pandas") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {
