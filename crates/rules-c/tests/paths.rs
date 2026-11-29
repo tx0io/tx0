@@ -165,6 +165,15 @@ int merge(struct list *a, struct list *b)
   return cmp;
 }
 
+int compare(struct list *a, struct list *b)
+{
+  if (!a && !b)
+    return 0;
+  if ((a == NULL) != (b == NULL))
+    return (a == NULL) - (b == NULL);
+  return a->n - b->n;
+}
+
 int first(struct list *l)
 {
   int n = l ? l->n : 1;

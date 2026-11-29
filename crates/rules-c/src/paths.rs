@@ -593,6 +593,10 @@ impl<'b> Facts<'b> {
             let equal = match (self.null(d, a), self.null(d, b)) {
                 (Some(true), Some(true)) => Some(true),
                 (Some(true), Some(false)) | (Some(false), Some(true)) => Some(false),
+                // Two tests compared with each other, as in `(a == NULL) != (b == NULL)`.
+                _ if self.is_comparison(a) && self.is_comparison(b) => {
+                    self.truth(d, a).zip(self.truth(d, b)).map(|(x, y)| x == y)
+                }
                 _ => match (self.body.constant(a), self.body.constant(b)) {
                     (Some(Constant::Int(x)), Some(Constant::Int(y))) => Some(x == y),
                     _ => None,
