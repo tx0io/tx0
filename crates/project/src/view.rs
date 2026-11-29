@@ -97,6 +97,12 @@ pub struct Project {
     roots: Vec<Box<str>>,
     /// The resolved supertypes of each type, in the order they are written.
     supers: Vec<Vec<Resolved>>,
+    /// Declarations by the type they are declared in, each run sorted by name and then
+    /// index: run `type_base[file] + file` holds the top-level types of a file, the runs
+    /// after it the member types of each of its declarations. See [`Self::member_named`].
+    members: Vec<u32>,
+    /// Where each run of `members` starts, and one past the last.
+    member_start: Vec<u32>,
     subtypes: Vec<Vec<TypeId>>,
     pub(crate) modules: Option<Modules>,
     /// The flow records of all files by key: file and index in the file's summary.
@@ -200,6 +206,7 @@ impl Project {
         let count = type_ids.len();
         let roots =
             files.iter().map(|f| source_root(&f.path, f.summary.str(f.summary.module)).into()).collect();
+        let (members, member_start) = members_by_name(&files, &type_base);
         let mut project = Self {
             family,
             files,
@@ -211,6 +218,8 @@ impl Project {
             roots,
             supers: vec![Vec::new(); count],
             subtypes: vec![Vec::new(); count],
+            members,
+            member_start,
             modules: None,
             flows: HashMap::new(),
         };
@@ -223,22 +232,25 @@ impl Project {
             project.modules = Some(Modules::new(&project));
         } else {
             // Twice: the second round sees the supertypes of the first, for names of member
-            // types inherited from a supertype.
-            for _ in 0..2 {
-                let supers: Vec<Vec<Resolved>> = (0..count)
-                    .map(|g| {
-                        let TypeId { file, decl } = project.type_ids[g];
-                        let summary = &project.files[file as usize].summary;
-                        let t = &summary.types[decl as usize];
-                        summary
-                            .supers_of(t)
-                            .iter()
-                            .map(|s| project.resolve(file, t.outer, summary.str(s.name)))
-                            .collect()
-                    })
-                    .collect();
-                project.supers = supers;
+            // types inherited from a supertype. A second round can only change the
+            // supertypes of a type if its first looked for member types in a type that has
+            // supertypes now; the others keep what the first found.
+            let mut visited = Vec::new();
+            let mut first = Vec::with_capacity(count);
+            for g in 0..count {
+                let start = visited.len();
+                let supers = project.resolve_supers(g, &mut visited);
+                first.push((supers, start..visited.len()));
             }
+            project.supers = first.iter().map(|(supers, _)| supers.clone()).collect();
+            let second: Vec<Vec<Resolved>> = (0..count)
+                .zip(first)
+                .map(|(g, (supers, range))| {
+                    let changed = visited[range].iter().any(|&t| !project.supertypes(t).is_empty());
+                    if changed { project.resolve_supers(g, &mut Vec::new()) } else { supers }
+                })
+                .collect();
+            project.supers = second;
             let mut subtypes = vec![Vec::new(); count];
             for (g, supers) in project.supers.iter().enumerate() {
                 for s in supers {
@@ -291,6 +303,37 @@ impl Project {
     #[must_use]
     pub fn type_count(&self) -> usize {
         self.type_ids.len()
+    }
+
+    /// The supertypes of the type with global index `g`, resolved with the supertypes known
+    /// so far. Adds the types searched for member types to `visited`.
+    fn resolve_supers(&self, g: usize, visited: &mut Vec<TypeId>) -> Vec<Resolved> {
+        let TypeId { file, decl } = self.type_ids[g];
+        let summary = &self.files[file as usize].summary;
+        let t = &summary.types[decl as usize];
+        summary
+            .supers_of(t)
+            .iter()
+            .map(|s| self.resolve_at(file, t.outer, summary.str(s.name), visited))
+            .collect()
+    }
+
+    /// The declaration named `name` that `outer` declares in `file` (a top-level one with
+    /// [`NONE`]), the first one if several are.
+    fn member_named(&self, file: u32, outer: u32, name: &str) -> Option<u32> {
+        let summary = self.summary(file);
+        let run = if outer == NONE {
+            0
+        } else if (outer as usize) < summary.types.len() {
+            outer + 1
+        } else {
+            return None;
+        };
+        let run = (self.type_base[file as usize] + file + run) as usize;
+        let decls = &self.members[self.member_start[run] as usize..self.member_start[run + 1] as usize];
+        let name_of = |decl: u32| summary.str(summary.types[decl as usize].name);
+        let at = decls.partition_point(|&decl| name_of(decl) < name);
+        decls.get(at).copied().filter(|&decl| name_of(decl) == name)
     }
 
     fn global(&self, t: TypeId) -> u32 {
@@ -382,23 +425,20 @@ impl Project {
 
     /// The member types of `t` named `name`, declared in it.
     fn nested(&self, t: TypeId, name: &str) -> Option<TypeId> {
-        let summary = self.summary(t.file);
-        (0u32..)
-            .zip(&summary.types)
-            .find(|(_, d)| d.outer == t.decl && summary.str(d.name) == name)
-            .map(|(decl, _)| TypeId { file: t.file, decl })
+        self.member_named(t.file, t.decl, name).map(|decl| TypeId { file: t.file, decl })
     }
 
     /// A member type named `name` that `t` declares or inherits from a supertype in the
-    /// project.
-    fn member_type(&self, t: TypeId, name: &str) -> Option<TypeId> {
-        let mut seen = Vec::new();
+    /// project. Adds the types it searches to `visited`.
+    fn member_type(&self, t: TypeId, name: &str, visited: &mut Vec<TypeId>) -> Option<TypeId> {
+        let start = visited.len();
         let mut queue = vec![t];
         while let Some(at) = queue.pop() {
+            let seen = &visited[start..];
             if seen.contains(&at) || seen.len() > 64 {
                 continue;
             }
-            seen.push(at);
+            visited.push(at);
             if let Some(found) = self.nested(at, name) {
                 // A private member type is not inherited, but it hides the member types of
                 // the same name that its class inherits.
@@ -419,6 +459,11 @@ impl Project {
     /// in `file` inside the type `ctx` (or at the top level, with [`NONE`]).
     #[must_use]
     pub fn resolve(&self, file: u32, ctx: u32, written: &str) -> Resolved {
+        self.resolve_at(file, ctx, written, &mut Vec::new())
+    }
+
+    /// [`Self::resolve`], adding the types searched for member types to `visited`.
+    fn resolve_at(&self, file: u32, ctx: u32, written: &str, visited: &mut Vec<TypeId>) -> Resolved {
         if self.family != Family::Java || written.is_empty() || written.starts_with('\'') {
             return Resolved::Unknown;
         }
@@ -426,7 +471,7 @@ impl Project {
         let mut segments = written.split('.');
         let first = segments.next().unwrap_or("");
         let rest: Vec<&str> = segments.collect();
-        let start = self.resolve_simple(file, summary, ctx, first, !rest.is_empty());
+        let start = self.resolve_simple(file, summary, ctx, first, !rest.is_empty(), visited);
         let mut at = match start {
             Some(Resolved::Type(t)) => t,
             Some(Resolved::External(name)) => {
@@ -458,7 +503,7 @@ impl Project {
             }
         };
         for r in rest {
-            match self.member_type(at, r) {
+            match self.member_type(at, r, visited) {
                 Some(t) => at = t,
                 None => return Resolved::Unknown,
             }
@@ -475,6 +520,7 @@ impl Project {
         ctx: u32,
         name: &str,
         qualified: bool,
+        visited: &mut Vec<TypeId>,
     ) -> Option<Resolved> {
         // Types around the use, their member types and those they inherit.
         let mut at = ctx;
@@ -485,14 +531,12 @@ impl Project {
             if summary.str(decl.name) == name {
                 return Some(Resolved::Type(TypeId { file, decl: at }));
             }
-            if let Some(t) = self.member_type(TypeId { file, decl: at }, name) {
+            if let Some(t) = self.member_type(TypeId { file, decl: at }, name, visited) {
                 return Some(Resolved::Type(t));
             }
             at = decl.outer;
         }
-        if let Some((decl, _)) =
-            (0u32..).zip(&summary.types).find(|(_, d)| d.outer == NONE && summary.str(d.name) == name)
-        {
+        if let Some(decl) = self.member_named(file, NONE, name) {
             return Some(Resolved::Type(TypeId { file, decl }));
         }
         // Single-type imports.
@@ -579,8 +623,52 @@ impl Project {
         let supers: usize = self.supers.iter().map(|s| s.capacity() * size_of::<Resolved>() + 24).sum();
         let subs: usize = self.subtypes.iter().map(|s| s.capacity() * size_of::<TypeId>() + 24).sum();
         let modules = self.modules.as_ref().map_or(0, Modules::heap_size);
-        names + supers + subs + self.type_ids.capacity() * 8 + self.files.len() * 64 + modules
+        let members = (self.members.capacity() + self.member_start.capacity()) * 4;
+        names + supers + subs + members + self.type_ids.capacity() * 8 + self.files.len() * 64 + modules
     }
+}
+
+/// The runs of [`Project::members`] and where they start.
+fn members_by_name(files: &[ProjectFile], type_base: &[u32]) -> (Vec<u32>, Vec<u32>) {
+    let run_of = |file: usize, summary: &Summary, outer: u32| {
+        let run = if outer == NONE {
+            0
+        } else if (outer as usize) < summary.types.len() {
+            outer as usize + 1
+        } else {
+            return None;
+        };
+        Some(type_base[file] as usize + file + run)
+    };
+    let runs = type_base.len() + files.iter().map(|f| f.summary.types.len()).sum::<usize>();
+    let mut start = vec![0u32; runs + 1];
+    for (file, f) in files.iter().enumerate() {
+        for d in &f.summary.types {
+            if let Some(run) = run_of(file, &f.summary, d.outer) {
+                start[run + 1] += 1;
+            }
+        }
+    }
+    for run in 0..runs {
+        start[run + 1] += start[run];
+    }
+    let mut next = start.clone();
+    let mut members = vec![0u32; start[runs] as usize];
+    for (file, f) in files.iter().enumerate() {
+        for (decl, d) in (0u32..).zip(&f.summary.types) {
+            if let Some(run) = run_of(file, &f.summary, d.outer) {
+                members[next[run] as usize] = decl;
+                next[run] += 1;
+            }
+        }
+        let summary = &f.summary;
+        let first = type_base[file] as usize + file;
+        for run in first..=first + summary.types.len() {
+            members[start[run] as usize..start[run + 1] as usize]
+                .sort_unstable_by_key(|&decl| (summary.str(summary.types[decl as usize].name), decl));
+        }
+    }
+    (members, start)
 }
 
 /// The directory of a file without the trailing directories that its package names, as

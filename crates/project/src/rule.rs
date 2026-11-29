@@ -216,14 +216,21 @@ impl<'a> ProjectContext<'a> {
 
     /// What a type name as written means in this file inside the type `ctx`.
     pub fn resolve(&mut self, ctx: u32, written: &str) -> Resolved {
-        self.record(DepKind::Resolve, self.file, ctx, written);
-        self.project.resolve(self.file, ctx, written)
+        self.resolve_in(self.file, ctx, written)
     }
 
     /// What a type name as written means in another file inside its type `ctx`.
     pub fn resolve_in(&mut self, file: u32, ctx: u32, written: &str) -> Resolved {
-        self.record(DepKind::Resolve, file, ctx, written);
-        self.project.resolve(file, ctx, written)
+        let resolved = self.project.resolve(file, ctx, written);
+        let key = DepKey {
+            kind: DepKind::Resolve,
+            path: Arc::clone(self.project.path(file)),
+            index: ctx,
+            name: written.into(),
+        };
+        // The print of a resolution is that of its result, so it is not resolved again.
+        self.deps.entry(key).or_insert_with(|| resolved_print(self.project, &resolved));
+        resolved
     }
 
     /// The summary and declaration of a type, with its members.
@@ -571,10 +578,20 @@ fn flows_print(project: &Project, h: &mut StableHasher, key: &str) {
     }
 }
 
+static DEPENDENCY: Domain = Domain::new("tx0 project dependency v1");
+
+/// The [`dep_print`] of a resolution in a file of the project, given its result.
+fn resolved_print(project: &Project, resolved: &Resolved) -> Fingerprint {
+    let mut h = DEPENDENCY.hasher();
+    h.write(&(DepKind::Resolve as u32));
+    h.write(&1u8);
+    project.hash_resolved(&mut h, resolved);
+    h.finish()
+}
+
 /// See [`Project::dep_print`].
 pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
-    static DOMAIN: Domain = Domain::new("tx0 project dependency v1");
-    let mut h = DOMAIN.hasher();
+    let mut h = DEPENDENCY.hasher();
     h.write(&(dep.kind as u32));
     let Some(file) = project.file_of(&dep.path) else {
         h.write(&0u8);
@@ -609,10 +626,7 @@ pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
             }
         }
         DepKind::Decl | DepKind::Supers | DepKind::Subtypes => h.write(&2u8),
-        DepKind::Resolve => {
-            let r = project.resolve(file, dep.index, &dep.name);
-            project.hash_resolved(&mut h, &r);
-        }
+        DepKind::Resolve => return resolved_print(project, &project.resolve(file, dep.index, &dep.name)),
         DepKind::Targets => {
             let targets = project.import_targets(file, dep.index);
             h.write(&targets.len());
