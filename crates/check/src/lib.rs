@@ -561,7 +561,6 @@ impl Checker {
         })
     }
 
-    /// The rules of the pack or overlay in `slot`.
     /// Whether summaries record the flows of their functions in a check with `config`: a
     /// rule that reads flows (see [`Rule::reads_flows`]) may run on some file. The flows of
     /// a file serve such rules on other files, so this is decided once per check. Overrides
@@ -570,14 +569,20 @@ impl Checker {
         if !config.overrides.is_empty() {
             return true;
         }
-        (0..self.pack_catalogs.len()).any(|at| {
-            self.rules_at(at).iter().filter(|rule| rule.reads_flows()).any(|rule| {
-                tx0_config::resolve_rule(&self.pack_catalogs[at], config, "", &rule.info().id)
-                    .is_some_and(|e| e.enabled())
-            })
-        })
+        // A catalog of those rules alone decides as the catalogs of their packs do, without
+        // indexing every pack.
+        let mut catalog = Catalog::new();
+        let rules =
+            self.packs.iter().flat_map(|p| &p.rules).chain(self.overlays.iter().flat_map(|o| &o.rules));
+        for rule in rules.filter(|rule| rule.reads_flows()) {
+            catalog.add_rule(rule.info().clone());
+        }
+        catalog
+            .rules()
+            .any(|rule| tx0_config::resolve_rule(&catalog, config, "", &rule.id).is_some_and(|e| e.enabled()))
     }
 
+    /// The rules of the pack or overlay in `slot`.
     fn rules_at(&self, slot: usize) -> &[Box<dyn Rule>] {
         match self.packs.get(slot) {
             Some(pack) => &pack.rules,
