@@ -43,6 +43,9 @@ impl Rule for ReleaseMismatch {
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         let releasers: [&[u8]; 4] = [b"free", b"fclose", b"pclose", b"closedir"];
+        // The source of each variable is looked up once per function, so that a function
+        // with thousands of releases does not walk itself once per release.
+        let mut sources = std::collections::HashMap::new();
         for call in Calls::named(cx, &releasers) {
             if !library_function(&scopes, call.name()) {
                 continue;
@@ -54,7 +57,9 @@ impl Rule for ReleaseMismatch {
                 continue;
             }
             let Some(function) = function_of(call.node) else { continue };
-            let Some(source) = only_source(&scopes, function, decl) else { continue };
+            let key = (function.text_range().start, decl.node.text_range().start);
+            let source = *sources.entry(key).or_insert_with(|| only_source(&scopes, function, decl));
+            let Some(source) = source else { continue };
             let Some(expected) = releaser(source) else { continue };
             if expected == call.name()
                 || !library_function(&scopes, source)

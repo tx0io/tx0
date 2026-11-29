@@ -65,14 +65,22 @@ impl Rule for IdenticalCaseBodies {
                     _ => c.as_slice(),
                 })
                 .collect();
+            // Clauses are found among the earlier ones with the same hash of their tokens, so
+            // that a switch of thousands of clauses is not compared pair by pair.
+            let mut by_hash: std::collections::HashMap<u64, Vec<usize>> = std::collections::HashMap::new();
             for (i, clause) in significant.iter().enumerate() {
                 if clause.len() < 2 {
                     continue;
                 }
-                let same = significant[..i].iter().find(|other| {
+                let hash = clause
+                    .iter()
+                    .fold(clause.len() as u64, |h, n| h.rotate_left(5) ^ tx0_syntax::shape::tokens_hash(*n));
+                let earlier = by_hash.entry(hash).or_default();
+                let same = earlier.iter().map(|&j| significant[j]).find(|other| {
                     other.len() == clause.len()
                         && other.iter().zip(clause.iter()).all(|(a, b)| same_tokens(*a, *b))
                 });
+                earlier.push(i);
                 if let Some(other) = same {
                     cx.report(clause[0], "this clause runs the same statements as an earlier one")
                         .label(other[0], "the earlier clause")
