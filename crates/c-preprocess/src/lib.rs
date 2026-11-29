@@ -113,6 +113,7 @@ mod intern;
 mod lex;
 mod macros;
 mod map;
+mod noreturn;
 mod pp;
 pub mod profile;
 mod render;
@@ -132,6 +133,7 @@ pub use config::{
 pub use files::FileId;
 pub use intern::Sym;
 pub use map::{ExpansionMap, Inclusion, LineMark, Step};
+pub use noreturn::{NoreturnScanner, noreturn_names};
 pub use profile::Profile;
 pub use render::Rendered;
 pub use token::{DIRECTIVE, Kind, LINE_START, Loc, SPACE, Token};
@@ -298,6 +300,10 @@ pub struct Unit {
     pub stats: Stats,
     /// The main file, if it could be read.
     pub main: Option<FileId>,
+    /// With [`Config::main_tokens_only`], the functions that declarations in the headers
+    /// say do not return, sorted, since their tokens are not kept (see
+    /// [`noreturn_names`]).
+    pub noreturn: Vec<Vec<u8>>,
     /// How the main file was lexed, which rendering follows.
     pub(crate) dialect: lex::Dialect,
 }

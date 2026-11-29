@@ -3452,7 +3452,8 @@ finds and why it is precise.
 | `tx0/cpp:delete-void-pointer` | default | error | bug | a `void *` is deleted, which is undefined behaviour and runs no destructor |
 | `tx0/cpp:discarded-allocation` | default | warning | bug, cwe-401 | the result of a function that allocates is discarded, so it can never be released |
 | `tx0/cpp:division-by-zero` | default | warning | bug, cwe-369 | an integer is divided by a constant zero |
-| `tx0/cpp:double-free` | default | warning | bug | memory is freed twice in a row |
+| `tx0/cpp:double-close` | default | warning | bug, cwe-1341 | a stream or directory is closed twice |
+| `tx0/cpp:double-free` | default | warning | bug, cwe-415 | memory is freed twice |
 | `tx0/cpp:duplicate-case` | default | warning | bug | two case labels have the same value |
 | `tx0/cpp:duplicate-condition` | default | warning | bug | a condition of an if-else chain repeats an earlier one |
 | `tx0/cpp:empty-if-body` | default | warning | bug | a semicolon right after the condition of an `if` is its whole body |
@@ -3480,7 +3481,7 @@ finds and why it is precise.
 | `tx0/cpp:misleading-indentation` | default | warning | bug | a statement is indented as if it belonged to the body of an `if` or loop without braces, but runs after it |
 | `tx0/cpp:move-result-discarded` | default | warning | bug | `std::move(x)` stands alone as a statement and has no effect |
 | `tx0/cpp:nested-sizeof` | default | warning | bug | `sizeof` is applied to the result of another `sizeof` |
-| `tx0/cpp:null-dereference` | default | warning | bug, cwe-476 | a pointer is dereferenced where it is known to be NULL |
+| `tx0/cpp:null-dereference` | default | warning | bug, cwe-476 | a pointer is dereferenced where it is NULL on every path |
 | `tx0/cpp:open-create-without-mode` | default | warning | bug, cwe-732 | `open` is asked to create a file but is not given the permissions for it |
 | `tx0/cpp:pointer-into-temporary-string` | default | error | bug, cwe-416 | a pointer from `c_str()` or `data()` of a temporary string is kept, and the string is destroyed at the end of the statement |
 | `tx0/cpp:pointer-to-local-string-returned` | default | error | bug, cwe-562 | a function returns `c_str()` or `data()` of a local string or vector, or a view of a local string, which is destroyed when the function returns |
@@ -3490,6 +3491,7 @@ finds and why it is precise.
 | `tx0/cpp:remainder-by-one` | default | warning | bug | the remainder of a division by one is taken, which is always zero |
 | `tx0/cpp:remove-without-erase` | default | error | bug | `std::remove`, `std::remove_if` or `std::unique` is called for its effect, which leaves the container's size unchanged |
 | `tx0/cpp:rethrow-copy` | default | warning | bug | a handler throws the exception it caught by name, which throws a copy of its static type instead of the original |
+| `tx0/cpp:return-freed-pointer` | default | warning | bug, cwe-416 | a function returns a pointer to memory it has freed |
 | `tx0/cpp:return-local-address` | default | warning | bug | a function returns the address of one of its local variables |
 | `tx0/cpp:return-std-move` | default | warning | performance | a local variable or by-value parameter is returned through `std::move`, which prevents copy elision |
 | `tx0/cpp:reversed-compound-assignment` | default | warning | bug | an assignment is written `=+` or `=-` where `+=` or `-=` was probably meant |
@@ -3522,6 +3524,7 @@ finds and why it is precise.
 | `tx0/cpp:unreachable-handler` | default | error | bug | an exception handler comes after a handler for one of its base classes, which catches everything it would |
 | `tx0/cpp:unsequenced-modification` | default | warning | bug | a variable is changed twice, or changed and read, in one expression without a sequence point between |
 | `tx0/cpp:unsigned-zero-comparison` | default | warning | bug | an unsigned value is tested for being negative |
+| `tx0/cpp:use-after-close` | default | warning | bug, cwe-672 | a stream or directory is used after it was closed |
 | `tx0/cpp:use-after-free` | default | warning | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
 | `tx0/cpp:view-of-temporary-string` | default | error | bug, cwe-416 | a `std::string_view` is initialized from a temporary string, which is destroyed at the end of the statement |
 | `tx0/cpp:alloca-call` | recommended | warning | security, cwe-770 | memory is taken from the stack with `alloca`, which cannot report failure |
@@ -3637,6 +3640,7 @@ finds and why it is precise.
 | `tx0/cpp:negative-left-shift` | strict | warning | bug | a negative value is shifted left |
 | `tx0/cpp:nested-conditional` | strict | warning | smell | a conditional expression is nested in another one |
 | `tx0/cpp:non-reentrant-function` | strict | warning | smell | a library function that returns a pointer to shared static storage is called |
+| `tx0/cpp:null-on-some-path` | strict | warning | bug, cwe-476 | a pointer that a test found NULL on some path is dereferenced on that path |
 | `tx0/cpp:overloaded-logical-operator` | strict | warning | smell | `operator&&`, `operator||` or `operator,` is overloaded, which loses the evaluation order and short-circuiting of the built-in operator |
 | `tx0/cpp:owning-raw-pointer` | strict | note | maintainability | a variable of raw pointer type is initialized with `new`, so the code has to remember to delete it |
 | `tx0/cpp:postfix-increment-of-iterator` | strict | note | performance | the step of a `for` loop increments an iterator with `it++`, which copies the iterator for a value nobody uses |

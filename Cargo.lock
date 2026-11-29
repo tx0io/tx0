@@ -703,9 +703,11 @@ dependencies = [
 name = "tx0-cpp-rules"
 version = "0.1.0-alpha.3"
 dependencies = [
+ "tx0-c-rules",
  "tx0-config",
  "tx0-cpp",
  "tx0-diagnostics",
+ "tx0-ir",
  "tx0-rule",
  "tx0-syntax",
 ]
