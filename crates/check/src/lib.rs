@@ -1629,15 +1629,15 @@ fn read_capped(path: &Path) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// Runs `f` with the time budget of one file, and gives the budget it reached instead of
-/// its result if it reached one. Other panics go on.
+/// Runs `f` with the budgets of one file, and gives the budget it reached instead of its
+/// result if it reached one. Other panics go on.
 fn within_budget<R>(f: impl FnOnce() -> R) -> Result<R, String> {
-    panic::catch_unwind(AssertUnwindSafe(|| tx0_budget::scope(tx0_budget::file_time(), f))).map_err(
-        |payload| match tx0_budget::exceeded(&*payload) {
+    panic::catch_unwind(AssertUnwindSafe(|| tx0_budget::scope(f))).map_err(|payload| {
+        match tx0_budget::exceeded(&*payload) {
             Some(budget) => budget.to_owned(),
             None => panic::resume_unwind(payload),
-        },
-    )
+        }
+    })
 }
 
 /// The analysis of a text that was not analysed, with `note` as its only finding, where
@@ -1675,7 +1675,7 @@ impl FileOutcome {
     }
 }
 
-/// [`analyze_planned`] within the time budget of one file, with a panic outside the rules,
+/// [`analyze_planned`] within the budgets of one file, with a panic outside the rules,
 /// which it catches itself, as in a parser, reported as a finding of the file instead of
 /// ending the check. Gives the budget instead if the analysis reached it.
 fn analyze_guarded(
@@ -1724,10 +1724,27 @@ fn analyze_guarded_measured(
     Ok(done.unwrap_or_else(|failed| (failed, None, None)))
 }
 
-/// Runs `f` within the time budget of one file. Gives the budget if it reached it, and
+/// The most units of work (see `tx0_budget`) one analysis of a file has taken in this
+/// process, which measures how far real files stay from [`tx0_budget::FILE_STEPS`].
+static MOST_STEPS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The most units of work one analysis of a file has taken in this process.
+#[must_use]
+pub fn most_steps() -> u64 {
+    MOST_STEPS.load(Ordering::Relaxed)
+}
+
+/// Runs `f` within the budgets of one file. Gives the budget if it reached it, and
 /// otherwise its result, or the analysis that reports its panic.
 fn guarded<R>(path: &str, f: impl FnOnce() -> R) -> Result<Result<R, Analysis>, String> {
-    match panic::catch_unwind(AssertUnwindSafe(|| tx0_budget::scope(tx0_budget::file_time(), f))) {
+    let counted = || {
+        tx0_budget::scope(|| {
+            let done = f();
+            MOST_STEPS.fetch_max(tx0_budget::spent(), Ordering::Relaxed);
+            done
+        })
+    };
+    match panic::catch_unwind(AssertUnwindSafe(counted)) {
         Ok(done) => Ok(Ok(done)),
         Err(payload) => match tx0_budget::exceeded(&*payload) {
             Some(budget) => Err(budget.to_owned()),

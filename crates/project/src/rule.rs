@@ -532,7 +532,7 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
         let before = findings.len();
         // Each rule has the time budget of a file here, which it gives up as a failure.
         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            tx0_budget::scope(tx0_budget::file_time(), || {
+            tx0_budget::scope(|| {
                 let mut cx = ProjectContext {
                     project,
                     file,

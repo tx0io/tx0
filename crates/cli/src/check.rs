@@ -598,6 +598,11 @@ impl<'a> Tree<'a> {
             for note in &report.notes {
                 eprintln!("{note}");
             }
+            eprintln!(
+                "most work in the analysis of one file: {} of {} steps",
+                tx0_check::most_steps(),
+                tx0_budget::FILE_STEPS
+            );
         }
         if self.context.timings && (report.second_phase.files > 0 || report.second_phase.reused > 0) {
             let s = report.second_phase;

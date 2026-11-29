@@ -578,6 +578,7 @@ version = "0.1.0"
 dependencies = [
  "crossterm",
  "ratatui",
+ "tx0-budget",
  "tx0-c-rules",
  "tx0-check",
  "tx0-config",

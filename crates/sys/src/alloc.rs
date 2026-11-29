@@ -48,11 +48,15 @@ pub struct Allocator;
 
 #[cfg(not(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64"))))]
 mod imp {
-    use super::{Allocator, GlobalAlloc, Layout};
+    use super::{GlobalAlloc, Layout};
+
+    /// The allocator itself, which [`super::Allocator`] counts for.
+    #[derive(Clone, Copy, Debug)]
+    pub(super) struct Inner;
     use std::alloc::System;
 
     // SAFETY: every method forwards to the system allocator with the same arguments.
-    unsafe impl GlobalAlloc for Allocator {
+    unsafe impl GlobalAlloc for Inner {
         unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
             unsafe { System.alloc(layout) }
         }
@@ -74,6 +78,61 @@ mod imp {
     }
 }
 
+thread_local! {
+    /// Bytes this thread has allocated through [`Allocator`] and not freed itself. Memory one
+    /// thread allocates and another frees stays counted in the first, so only the change
+    /// over a stretch of work in one thread says what that work holds.
+    static LIVE: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
+}
+
+#[inline]
+fn count(bytes: i64) {
+    // A constant-initialized cell neither allocates nor registers a destructor; while the
+    // thread is torn down it may be gone, and then nothing is counted.
+    let _ = LIVE.try_with(|live| live.set(live.get().wrapping_add(bytes)));
+}
+
+/// Bytes the calling thread has allocated through [`Allocator`] and not freed itself, for
+/// a budget of memory per piece of work (see `tx0_budget::set_meter`). Zero while another
+/// allocator is installed.
+#[must_use]
+pub fn thread_live() -> i64 {
+    LIVE.try_with(std::cell::Cell::get).unwrap_or(0)
+}
+
+#[allow(clippy::cast_possible_wrap, reason = "no allocation is larger than isize::MAX")]
+// SAFETY: every method forwards to the allocator of this platform with the arguments it was
+// given; counting touches a thread-local cell and never allocates.
+unsafe impl GlobalAlloc for Allocator {
+    #[inline]
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        count(layout.size() as i64);
+        // SAFETY: forwarded unchanged.
+        unsafe { imp::Inner.alloc(layout) }
+    }
+
+    #[inline]
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        count(layout.size() as i64);
+        // SAFETY: forwarded unchanged.
+        unsafe { imp::Inner.alloc_zeroed(layout) }
+    }
+
+    #[inline]
+    unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        count(-(layout.size() as i64));
+        // SAFETY: forwarded unchanged; the block came from `imp::Inner` through this type.
+        unsafe { imp::Inner.dealloc(ptr, layout) }
+    }
+
+    #[inline]
+    unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
+        count(new_size as i64 - layout.size() as i64);
+        // SAFETY: forwarded unchanged.
+        unsafe { imp::Inner.realloc(ptr, layout, new_size) }
+    }
+}
+
 /// Hands memory that the calling thread's heap and the heaps of ended threads no longer use
 /// back to the operating system. Long-running servers call it when they become idle.
 pub fn trim() {
@@ -90,7 +149,11 @@ pub fn mapped() -> usize {
 
 #[cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))]
 mod imp {
-    use super::{Allocator, GlobalAlloc, Layout};
+    use super::{GlobalAlloc, Layout};
+
+    /// The allocator itself, which [`super::Allocator`] counts for.
+    #[derive(Clone, Copy, Debug)]
+    pub(super) struct Inner;
     use std::cell::Cell;
     use std::ptr::{self, null_mut};
     use std::sync::atomic::Ordering::{Acquire, Relaxed, Release, SeqCst};
@@ -1232,7 +1295,7 @@ mod imp {
 
     // SAFETY: blocks are disjoint, aligned as asked, and live until freed; see the module
     // documentation for how threads share segments.
-    unsafe impl GlobalAlloc for Allocator {
+    unsafe impl GlobalAlloc for Inner {
         #[inline]
         unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
             alloc(layout, false)

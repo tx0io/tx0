@@ -14,6 +14,9 @@ use tx0::{Context, Error, error_text, exit_code, parse_size, run, today};
 static ALLOCATOR: tx0_sys::alloc::Allocator = tx0_sys::alloc::Allocator;
 
 fn main() -> ExitCode {
+    // The budget of memory of each file counts what the thread analysing it holds.
+    #[cfg(feature = "tx0-alloc")]
+    tx0_budget::set_meter(tx0_sys::alloc::thread_live);
     let args: Vec<String> = env::args().skip(1).collect();
     let cache_budget = env::var("TX0_CACHE_BUDGET").ok().and_then(|text| parse_size(&text));
     let context = Context {

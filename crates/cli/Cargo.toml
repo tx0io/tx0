@@ -17,6 +17,7 @@ name = "tx0"
 path = "src/main.rs"
 
 [dependencies]
+tx0-budget.workspace = true
 tx0-parallel.workspace = true
 tx0-check.workspace = true
 tx0-config.workspace = true

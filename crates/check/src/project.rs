@@ -570,9 +570,7 @@ fn gather(
                         // A pack that panics on the file has reported it in the first phase;
                         // the file then has no summary.
                         let summary = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            tx0_budget::scope(tx0_budget::file_time(), || {
-                                tx0_rule::summarize(pack, file.path, &text, flows)
-                            })
+                            tx0_budget::scope(|| tx0_rule::summarize(pack, file.path, &text, flows))
                         }))
                         .ok()
                         .flatten();

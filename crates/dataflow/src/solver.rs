@@ -220,10 +220,11 @@ fn solve_with<A: Analysis>(
     }
     let mut steps = 0u64;
     while let Some(p) = worklist.pop_first() {
-        tx0_budget::check();
         let block = BlockId(by_priority[p as usize]);
         let index = block.index();
-        steps += 1 + u64::from(body.block(block).len);
+        let visit = 1 + body.block(block).len;
+        tx0_budget::step(visit);
+        steps += u64::from(visit);
         if steps > limits.steps {
             return Results { start, end, complete: false, steps };
         }
