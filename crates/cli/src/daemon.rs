@@ -131,6 +131,7 @@ fn owned(_: &Path) -> bool {
 /// `/tmp/tx0-<uid>`, created for this user alone, or `None` if it belongs to someone else or
 /// cannot be made.
 #[cfg(unix)]
+#[allow(clippy::verbose_bit_mask, reason = "the permission bits of group and others, as chmod names them")]
 fn private_tmp() -> Option<PathBuf> {
     use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
     let uid = own_uid()?;

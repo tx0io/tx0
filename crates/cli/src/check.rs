@@ -374,16 +374,35 @@ impl<'a> Tree<'a> {
 
     /// Records in the saved index the contents the check hashed for entries the refresh left
     /// unhashed, so that the next refresh trusts them.
-    fn record_contents(&self, contents: &BTreeMap<String, tx0_fingerprint::Fingerprint>) {
+    /// Files the check did not read, such as those no rule runs on, are hashed here, so that
+    /// every entry the next refresh trusts holds a content fingerprint. Gives the contents of
+    /// every entry of `files` that was left unhashed.
+    fn record_contents(
+        &self,
+        files: &[tx0_index::Entry],
+        contents: &BTreeMap<String, tx0_fingerprint::Fingerprint>,
+    ) -> BTreeMap<String, tx0_fingerprint::Fingerprint> {
+        let hashed: BTreeMap<String, tx0_fingerprint::Fingerprint> = files
+            .iter()
+            .filter(|e| unhashed(e))
+            .filter_map(|e| {
+                let content = match contents.get(&e.path) {
+                    Some(content) => *content,
+                    None => tx0_index::fingerprint_file(&self.root.join(&e.path)).ok()?,
+                };
+                Some((e.path.clone(), content))
+            })
+            .collect();
         let state = State::for_root(&self.root, self.context);
         let mut index = state.load();
         let mut recorded = false;
-        for (path, content) in contents {
+        for (path, content) in &hashed {
             recorded |= index.record_content(path, *content);
         }
         if recorded && let Err(error) = state.save(&index) {
             eprintln!("tx0: warning: the index was not saved: {error}");
         }
+        hashed
     }
 
     /// The entries of a scope that names only files, made without the index; `None` for
@@ -460,9 +479,11 @@ impl<'a> Tree<'a> {
         let mut report =
             timed(self.context, "check", || self.checker.check_with(&self.request(files), progress))
                 .map_err(|e| Error::Io(self.root.clone(), e))?;
-        if files.iter().any(|e| unhashed(e) && report.contents.contains_key(&e.path)) {
-            timed(self.context, "record contents", || self.record_contents(&report.contents));
-        }
+        let hashed = if files.iter().any(unhashed) {
+            timed(self.context, "record contents", || self.record_contents(files, &report.contents))
+        } else {
+            BTreeMap::new()
+        };
         report.findings.extend(crate::quality::duplicate_findings(self, all, scope)?);
         if self.context.timings {
             for note in &report.notes {
@@ -505,6 +526,7 @@ impl<'a> Tree<'a> {
         });
         let mut checked = self.checked(report, all, scope.to_vec());
         checked.tree = tree.map(|root| (root, entries.len()));
+        checked.hashed = hashed;
         Ok(checked)
     }
 
@@ -528,6 +550,7 @@ impl<'a> Tree<'a> {
             scope,
             since: None,
             tree: None,
+            hashed: BTreeMap::new(),
         }
     }
 
@@ -739,6 +762,9 @@ pub(crate) struct Checked {
     /// The root fingerprint and file count of the index that was checked, when the check
     /// covered the whole of it.
     pub(crate) tree: Option<(Fingerprint, usize)>,
+    /// The contents of the files the index left unhashed, as the check recorded them in the
+    /// index (see `tx0_index::Options::hash_later`).
+    pub(crate) hashed: BTreeMap<String, tx0_fingerprint::Fingerprint>,
 }
 
 impl Checked {
@@ -809,7 +835,7 @@ fn with_contents(
     entries: &[tx0_index::Entry],
     contents: &BTreeMap<String, tx0_fingerprint::Fingerprint>,
 ) -> Option<Vec<tx0_index::Entry>> {
-    entries.iter().any(|e| unhashed(e) && contents.contains_key(&e.path)).then(|| {
+    entries.iter().any(unhashed).then(|| {
         entries
             .iter()
             .map(|entry| match contents.get(&entry.path) {
@@ -845,6 +871,7 @@ pub(crate) fn run(
         timed(context, "report key", || reuse::key(&tree, keyed, &target.scope, options))
     });
     if let Some(stored) = key.and_then(|key| timed(context, "load report", || reuse::load(&state, key))) {
+        reuse::drop_parts(&state);
         out.write_all(&stored.output).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
         return stored.failed.map_or(Ok(()), |failed| Err(Error::Gate(failed)));
     }
@@ -859,7 +886,7 @@ pub(crate) fn run(
     let key = match (&files, key) {
         (Some(files), Some(_)) => {
             let keyed = if tree.config.duplicates.reported() { files.all() } else { files.entries() };
-            match with_contents(keyed, &checked.report.contents) {
+            match with_contents(keyed, &checked.hashed) {
                 Some(hashed) => reuse::key(&tree, &hashed, &target.scope, options),
                 None => key,
             }

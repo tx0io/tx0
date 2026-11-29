@@ -582,6 +582,31 @@ fn steps(run: &Run) -> Vec<&str> {
     run.stderr.lines().filter_map(|line| line.split_once(": ").map(|(step, _)| step)).collect()
 }
 
+/// A check of one file keeps its findings beside the last-run record. A check of the whole
+/// tree after it, with every file as the kept report saw it, still takes the report, and
+/// leaves the record as a check of the whole tree would.
+#[test]
+fn a_check_of_one_file_leaves_the_kept_report_usable() {
+    let project = Project::new();
+    for i in 0..4 {
+        project.write(&format!("d/f{i}.go"), GO_BAD);
+    }
+    let timed = |args: &[&str]| project.tx0(&[args, &["--timings"]].concat());
+    let first = timed(&["check", "--format", "agent"]);
+    project.tx0(&["check", "d/f1.go"]);
+    let after = timed(&["check", "--format", "agent"]);
+    assert_eq!(after.stdout, first.stdout);
+    assert!(steps(&after).contains(&"load report"), "{}", after.stderr);
+    assert!(!steps(&after).contains(&"check"), "{}", after.stderr);
+    for id in ids(&first.stdout) {
+        let explained = project.tx0(&["explain", &id]);
+        assert_eq!(explained.code, Some(0), "{explained:?}");
+    }
+    let again = timed(&["check", "--format", "agent"]);
+    assert_eq!(again.stdout, first.stdout);
+    assert!(steps(&again).contains(&"load report"), "{}", again.stderr);
+}
+
 /// Unchanged trees reuse their report, ids find their file through the last run, and named
 /// files are checked without walking the tree; every answer is the one a full check gives.
 #[test]

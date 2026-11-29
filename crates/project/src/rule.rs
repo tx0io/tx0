@@ -551,7 +551,11 @@ pub const FAILED_RULE: &str = "tx0/core:internal";
 /// 28,000 Java files, most of a check's processor time went to waiting on that lock. The map
 /// is split into shards by the key's hash, each behind a lock that readers share.
 #[derive(Debug)]
-pub struct DepMemo(Box<[RwLock<HashMap<DepKey, Fingerprint>>]>);
+pub struct DepMemo(Box<[RwLock<HashMap<DepKey, Fingerprint, FnvBuild>>]>);
+
+/// Keys hash with FNV-1a: they are short and come from the project itself, and the hash is
+/// computed for every dependency of every outcome.
+type FnvBuild = std::hash::BuildHasherDefault<crate::summary::Fnv>;
 
 /// Shards of a [`DepMemo`]: enough that threads rarely meet on one.
 const MEMO_SHARDS: usize = 64;
@@ -566,6 +570,18 @@ impl DepMemo {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A memo with room for about `dependencies` dependencies, so that its maps do not grow
+    /// step by step while every thread waits on them; a project's files ask a few each.
+    #[must_use]
+    pub fn with_capacity(dependencies: usize) -> Self {
+        let each = dependencies.div_ceil(MEMO_SHARDS);
+        Self(
+            (0..MEMO_SHARDS)
+                .map(|_| RwLock::new(HashMap::with_capacity_and_hasher(each, FnvBuild::default())))
+                .collect(),
+        )
     }
 
     /// The fingerprint of a dependency in `project`, computed once.
@@ -585,12 +601,12 @@ impl DepMemo {
     }
 }
 
-/// The shard of a [`DepMemo`] that holds `key`.
+/// The shard of a [`DepMemo`] that holds `key`, from the high bits of its hash, which the
+/// maps of the shards use least.
 #[allow(clippy::cast_possible_truncation)]
 fn shard_of(key: &DepKey) -> usize {
-    use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
-    // The hash only spreads keys over shards, so a fixed one serves.
-    (BuildHasherDefault::<DefaultHasher>::default().hash_one(key) as usize) % MEMO_SHARDS
+    use std::hash::BuildHasher;
+    ((FnvBuild::default().hash_one(key) >> 40) as usize) % MEMO_SHARDS
 }
 
 /// Whether every dependency of an outcome still has the fingerprint it was recorded with.
