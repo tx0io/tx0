@@ -2,6 +2,8 @@
 
 use std::cell::RefCell;
 
+use tx0_rule::Context;
+
 use crate::scope::{BindingKind, Scopes, Target, index_u32};
 use tx0_syntax::{Element, NodeId, SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, shape};
 use tx0_ts::kind::{
