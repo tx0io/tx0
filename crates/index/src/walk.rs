@@ -46,7 +46,7 @@ impl Default for Options {
 
 /// How far a refresh has come, for a display that reads it from another thread. The walk
 /// adds the files of each directory it lists, so counting costs one atomic addition per
-/// directory; the reading claims files from [`Counts::read`] itself, so it costs nothing.
+/// directory, and the reading one per file it reads.
 #[derive(Debug, Default)]
 pub struct Counts {
     listed: AtomicUsize,
@@ -335,9 +335,11 @@ pub(crate) fn fingerprint_all(
             })
             .collect();
     }
-    // With counts, the counter that hands out the files is the one a display reads.
-    let own = AtomicUsize::new(0);
-    let next = counts.map_or(&own, |c| &c.read);
+    // The files are handed out by a counter of this call. The counts may be shared with
+    // another refresh that runs at the same time, such as one of another command of the
+    // same process; handing out files from them would let it take files of this one, which
+    // then were never read and looked removed.
+    let next = AtomicUsize::new(0);
     let parts: Vec<io::Result<Hashed>> = thread::scope(|scope| {
         let handles: Vec<_> = (0..threads.clamp(1, paths.len()))
             .map(|_| {
@@ -346,6 +348,9 @@ pub(crate) fn fingerprint_all(
                     loop {
                         let i = next.fetch_add(1, Ordering::Relaxed);
                         let Some(path) = paths.get(i) else { return Ok(done) };
+                        if let Some(counts) = counts {
+                            counts.read.fetch_add(1, Ordering::Relaxed);
+                        }
                         match fingerprint_file(&root.join(path)) {
                             Ok(fp) => done.push((i, Some(fp))),
                             Err(error) if error.kind() == ErrorKind::NotFound => done.push((i, None)),
