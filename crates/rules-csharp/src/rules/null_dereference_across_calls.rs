@@ -100,7 +100,7 @@ impl Rule for NullDereferenceAcrossCalls {
         let tree = cx.tree();
         for analysis in &results {
             for finding in &analysis.findings {
-                if of_value_type(tree, finding) {
+                if of_value_type(tree, finding) || not_reflection(tree, finding) {
                     continue;
                 }
                 let (message, note) = message(finding);
@@ -315,12 +315,17 @@ fn is_struct(ty: &str, declared: &dyn Fn(&str) -> bool) -> bool {
     STRUCTS.contains(&base) || declared(base)
 }
 
-/// The element type of a collection type as written: `T` of `List<T>`, the last argument
-/// of `Dictionary<K, V>`, `T` of `T[]`.
+/// The element type of a collection type as written: `T` of `List<T>`, `KeyValuePair` of
+/// a dictionary, `T` of `T[]`.
 fn element_type(ty: &str) -> Option<&str> {
     let ty = ty.trim();
     if let Some(elem) = ty.strip_suffix("[]") {
         return Some(elem);
+    }
+    let base = ty.split('<').next().unwrap_or(ty).trim();
+    let base = base.rsplit('.').next().unwrap_or(base);
+    if base.ends_with("Dictionary") || base == "SortedList" {
+        return Some("KeyValuePair");
     }
     let open = ty.find('<')?;
     let inner = ty.get(open + 1..ty.rfind('>')?)?;
@@ -431,5 +436,28 @@ fn of_value_type(tree: &tx0_syntax::SyntaxTree, finding: &Finding) -> bool {
     match element_type(&ty) {
         Some(elem) => is_struct(elem, &declared),
         None => true,
+    }
+}
+
+/// Whether a finding is about a `GetMethod`, `GetField` or `GetProperty` that is not the
+/// reflection of the base class library, which always takes a name: one without
+/// arguments, or one that takes a predicate, as the type systems of compilers have.
+fn not_reflection(tree: &tx0_syntax::SyntaxTree, finding: &Finding) -> bool {
+    use tx0_csharp::kind::{ARG, ARG_LIST, INVOCATION_EXPR, LAMBDA_EXPR};
+    let Kind::ResultDeref { callee, source: Source::Model } = &finding.kind else { return false };
+    if !matches!(callee.rsplit('.').next(), Some("GetMethod" | "GetField" | "GetProperty")) {
+        return false;
+    }
+    let Some(call) = finding.call_span else { return false };
+    let Some(invocation) = tree.token_at_offset(call.start).parent().ancestors().find(|n| {
+        n.kind() == INVOCATION_EXPR && n.text_range().start == call.start && n.text_range().end == call.end
+    }) else {
+        return false;
+    };
+    let Some(args) = invocation.child(ARG_LIST) else { return false };
+    let mut args = args.children().filter(|a| a.kind() == ARG);
+    match args.next() {
+        None => true,
+        Some(first) => first.descendants().any(|d| d.kind() == LAMBDA_EXPR),
     }
 }
