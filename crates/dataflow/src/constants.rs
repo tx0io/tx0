@@ -143,7 +143,7 @@ pub fn constants(body: &Body, max_steps: u64) -> Constants {
                 return Constants { values, reachable, complete: false };
             }
             if id != BlockId::ENTRY {
-                changed |= join_params(body, id, preds.of(id), &taken, &mut values);
+                changed |= join_params(body, id, preds.edges_into(id), &taken, &mut values);
             }
             for inst in body.insts_of(id) {
                 if let Inst::Call(call) = inst {
@@ -176,30 +176,25 @@ pub fn constants(body: &Body, max_steps: u64) -> Constants {
 fn join_params(
     body: &Body,
     block: BlockId,
-    preds: &[BlockId],
+    edges: &[(BlockId, u32)],
     taken: &[Vec<bool>],
     values: &mut [Value],
 ) -> bool {
     let params = body.params_of(block);
     let mut changed = false;
-    let mut last = None;
-    for &pred in preds {
-        if last == Some(pred) {
+    for &(pred, i) in edges {
+        let i = i as usize;
+        let Some((edge, kind)) = body.block(pred).term.edge(i) else { continue };
+        if !taken[pred.index()][i] {
             continue;
         }
-        last = Some(pred);
-        for (i, (edge, kind)) in body.block(pred).term.edges().enumerate() {
-            if edge.block != block || !taken[pred.index()][i] {
-                continue;
-            }
-            let offset = usize::from(kind == tx0_ir::EdgeKind::Unwind);
-            if offset == 1 {
-                changed |= values[params[0].index()].join(&Value::Unknown);
-            }
-            for (j, &arg) in body.list(edge.args).iter().enumerate() {
-                let value = values[arg.index()].clone();
-                changed |= values[params[j + offset].index()].join(&value);
-            }
+        let offset = usize::from(kind == tx0_ir::EdgeKind::Unwind);
+        if offset == 1 {
+            changed |= values[params[0].index()].join(&Value::Unknown);
+        }
+        for (j, &arg) in body.list(edge.args).iter().enumerate() {
+            let value = values[arg.index()].clone();
+            changed |= values[params[j + offset].index()].join(&value);
         }
     }
     changed

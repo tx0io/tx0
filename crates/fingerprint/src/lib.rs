@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::rc::Rc;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// A 256-bit fingerprint.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -99,6 +99,31 @@ impl fmt::Debug for Fingerprint {
 /// Incremental hasher with a fixed encoding. A clone continues from the same state.
 #[derive(Clone)]
 pub struct StableHasher(blake3::Hasher);
+
+/// A domain of fingerprints whose hasher is derived once and cloned for each use.
+///
+/// Deriving a hasher from its domain costs as much as hashing a short value, and many
+/// fingerprints (cache keys, dependency prints, summary prints) are short and taken once
+/// per file or per dependency. `Domain::hasher` gives the same hasher as
+/// [`StableHasher::new`] with the same name, so the fingerprints are unchanged.
+#[derive(Debug)]
+pub struct Domain {
+    name: &'static str,
+    base: OnceLock<StableHasher>,
+}
+
+impl Domain {
+    #[must_use]
+    pub const fn new(name: &'static str) -> Self {
+        Self { name, base: OnceLock::new() }
+    }
+
+    /// A hasher of this domain with nothing written to it.
+    #[must_use]
+    pub fn hasher(&self) -> StableHasher {
+        self.base.get_or_init(|| StableHasher::new(self.name)).clone()
+    }
+}
 
 impl StableHasher {
     #[must_use]

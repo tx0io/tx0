@@ -89,7 +89,7 @@ fn corpus() {
     let summaries: Vec<Option<ProjectFile>> = parallel(paths.clone(), |p| {
         let text = std::fs::read_to_string(&p).ok()?;
         let path = rel(&p);
-        let summary = tx0_rule::summarize(&pack, &path, &text)?;
+        let summary = tx0_rule::summarize(&pack, &path, &text, true)?;
         Some(ProjectFile { path: path.into(), summary: Arc::new(summary) })
     });
     let files: Vec<ProjectFile> = summaries.into_iter().flatten().collect();

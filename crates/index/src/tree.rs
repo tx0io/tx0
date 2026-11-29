@@ -9,11 +9,11 @@
 
 use std::cmp::Ordering;
 
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint};
 
 use crate::Index;
 
-const DOMAIN: &str = "tx0 tree v1";
+static DOMAIN: Domain = Domain::new("tx0 tree v1");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Child {
@@ -143,7 +143,7 @@ fn build(files: &[(&str, Fingerprint)], nodes: &mut Vec<Node>) -> u32 {
     children.sort_unstable_by(|a, b| a.0.cmp(&b.0));
     assert!(children.windows(2).all(|w| w[0].0 != w[1].0), "a name is both a file and a directory");
 
-    let mut hasher = StableHasher::new(DOMAIN);
+    let mut hasher = DOMAIN.hasher();
     hasher.write(&children.len());
     for (name, child) in &children {
         match child {

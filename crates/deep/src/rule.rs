@@ -62,6 +62,11 @@ impl Rule for DeepRule {
     fn project(&self) -> Option<&dyn ProjectRule> {
         Some(self)
     }
+
+    /// The deep records live among the flow records of summaries.
+    fn reads_flows(&self) -> bool {
+        true
+    }
 }
 
 struct ProjectEnv<'c, 'a> {

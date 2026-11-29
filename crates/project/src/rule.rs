@@ -22,7 +22,7 @@ use std::sync::{Arc, RwLock};
 
 use tx0_config::{ParamValue, RuleInfo};
 use tx0_diagnostics::{Finding, Label, Severity, Span, identity};
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
 
 use crate::encode::Reader;
 use crate::modules::ExportSet;
@@ -280,14 +280,21 @@ impl<'a> ProjectContext<'a> {
 
     /// What a type name as written means in this file inside the type `ctx`.
     pub fn resolve(&mut self, ctx: u32, written: &str) -> Resolved {
-        self.record(DepKind::Resolve, self.file, ctx, written);
-        self.project.resolve(self.file, ctx, written)
+        self.resolve_in(self.file, ctx, written)
     }
 
     /// What a type name as written means in another file inside its type `ctx`.
     pub fn resolve_in(&mut self, file: u32, ctx: u32, written: &str) -> Resolved {
-        self.record(DepKind::Resolve, file, ctx, written);
-        self.project.resolve(file, ctx, written)
+        let resolved = self.project.resolve(file, ctx, written);
+        let key = DepKey {
+            kind: DepKind::Resolve,
+            path: Arc::clone(self.project.path(file)),
+            index: ctx,
+            name: written.into(),
+        };
+        // The print of a resolution is that of its result, so it is not resolved again.
+        self.deps.entry(key).or_insert_with(|| resolved_print(self.project, &resolved));
+        resolved
     }
 
     /// The summary and declaration of a type, with its members.
@@ -702,9 +709,42 @@ fn flows_print(project: &Project, h: &mut StableHasher, key: &str) {
     }
 }
 
+static DEPENDENCY: Domain = Domain::new("tx0 project dependency v1");
+
+/// The [`dep_print`] of a resolution in a file of the project, given its result.
+fn resolved_print(project: &Project, resolved: &Resolved) -> Fingerprint {
+    let mut h = DEPENDENCY.hasher();
+    h.write(&(DepKind::Resolve as u32));
+    h.write(&1u8);
+    project.hash_resolved(&mut h, resolved);
+    h.finish()
+}
+
+/// The [`dep_print`] of the cycle of a file, if it is in one. What is hashed depends on the
+/// cycle only, so all its members share the print, which is made once.
+fn cycle_print(project: &Project, file: u32) -> Option<Fingerprint> {
+    let modules = project.modules.as_ref()?;
+    modules.cycle_print(file, |members| {
+        let mut h = DEPENDENCY.hasher();
+        h.write(&(DepKind::Cycle as u32));
+        h.write(&1u8);
+        h.write(&members.len());
+        for &m in members {
+            h.write(&**project.path(m));
+            for (_, t) in modules.edges(project, m) {
+                if members.binary_search(&t).is_ok() {
+                    h.write(&**project.path(t));
+                }
+            }
+            h.write(&u8::MAX);
+        }
+        h.finish()
+    })
+}
+
 /// See [`Project::dep_print`].
 pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
-    let mut h = StableHasher::new("tx0 project dependency v1");
+    let mut h = DEPENDENCY.hasher();
     h.write(&(dep.kind as u32));
     if crate::calls::is_call_kind(dep.kind) {
         crate::calls::print(project, dep, &mut h);
@@ -743,10 +783,7 @@ pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
             }
         }
         DepKind::Decl | DepKind::Supers | DepKind::Subtypes => h.write(&2u8),
-        DepKind::Resolve => {
-            let r = project.resolve(file, dep.index, &dep.name);
-            project.hash_resolved(&mut h, &r);
-        }
+        DepKind::Resolve => return resolved_print(project, &project.resolve(file, dep.index, &dep.name)),
         DepKind::Targets => {
             let targets = project.import_targets(file, dep.index);
             h.write(&targets.len());
@@ -781,20 +818,9 @@ pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
                 h.write(&f);
             }
         }
-        DepKind::Cycle => match project.cycle(file) {
+        DepKind::Cycle => match cycle_print(project, file) {
+            Some(print) => return print,
             None => h.write(&0u8),
-            Some(members) => {
-                h.write(&members.len());
-                for &m in members {
-                    h.write(&**project.path(m));
-                    for (_, t) in project.import_edges(m) {
-                        if members.binary_search(&t).is_ok() {
-                            h.write(&**project.path(t));
-                        }
-                    }
-                    h.write(&u8::MAX);
-                }
-            }
         },
         DepKind::Aliased => h.write(&project.possibly_aliased(file)),
         DepKind::Interface => h.write(&summary.interface_print()),

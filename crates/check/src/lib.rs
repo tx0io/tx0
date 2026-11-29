@@ -31,7 +31,7 @@ use std::thread;
 use tx0_config::{Catalog, Config, Effective, ParamValue, RuleInfo, resolve, resolve_key};
 use tx0_diagnostics::Finding;
 use tx0_diagnostics::suppress::Date;
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint};
 use tx0_index::Entry;
 use tx0_rule::{
     Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Overlay, Plan as Dispatch, Rule, View,
@@ -43,6 +43,11 @@ mod encode;
 mod project;
 
 pub use project::SecondPhase;
+
+/// The domains of the keys of analyses and of file contents, derived once (see [`Domain`]).
+static ANALYSIS_DOMAIN: Domain = Domain::new(encode::DOMAIN);
+static CONTENT_DOMAIN: Domain = Domain::new(tx0_index::CONTENT_DOMAIN);
+
 #[cfg(test)]
 mod tests;
 
@@ -222,7 +227,7 @@ impl Plan<'_> {
         if self.overlays.is_empty() {
             return None;
         }
-        let mut hasher = StableHasher::new(encode::DOMAIN);
+        let mut hasher = ANALYSIS_DOMAIN.hasher();
         hasher.write(&self.overlays.len());
         for (at, selection) in &self.overlays {
             let overlay = &checker.overlays[*at];
@@ -257,6 +262,8 @@ struct Run<'r> {
     environments: &'r Environments,
     projects: &'r ProjectFiles,
     shares: &'r [usize],
+    /// Whether summaries record flows, see [`Checker::wants_flows`].
+    flows: bool,
 }
 
 /// Recently used analyses within a budget of bytes, in two generations: new and used ones go
@@ -804,6 +811,27 @@ impl Checker {
         })
     }
 
+    /// Whether summaries record the flows of their functions in a check with `config`: a
+    /// rule that reads flows (see [`Rule::reads_flows`]) may run on some file. The flows of
+    /// a file serve such rules on other files, so this is decided once per check. Overrides
+    /// can turn rules on for some paths, so a configuration with any wants flows.
+    pub(crate) fn wants_flows(&self, config: &Config) -> bool {
+        if !config.overrides.is_empty() {
+            return true;
+        }
+        // A catalog of those rules alone decides as the catalogs of their packs do, without
+        // indexing every pack.
+        let mut catalog = Catalog::new();
+        let rules =
+            self.packs.iter().flat_map(|p| &p.rules).chain(self.overlays.iter().flat_map(|o| &o.rules));
+        for rule in rules.filter(|rule| rule.reads_flows()) {
+            catalog.add_rule(rule.info().clone());
+        }
+        catalog
+            .rules()
+            .any(|rule| tx0_config::resolve_rule(&catalog, config, "", &rule.id).is_some_and(|e| e.enabled()))
+    }
+
     /// The rules of the pack or overlay in `slot`.
     fn rules_at(&self, slot: usize) -> &[Box<dyn Rule>] {
         match self.packs.get(slot) {
@@ -1041,6 +1069,7 @@ impl Checker {
             environments: &environments,
             projects: &projects,
             shares: &shares,
+            flows: self.wants_flows(request.config),
         };
         // One file, as a hook or an editor asks: checked on this thread, without starting
         // any, which costs more than the check on a busy machine.
@@ -1306,7 +1335,7 @@ impl Checker {
         entry: &Entry,
         sink: Option<&Sink>,
     ) -> io::Result<Option<FileOutcome>> {
-        let Run { selections, environments, projects, shares } = *run;
+        let Run { selections, environments, projects, shares, flows } = *run;
         let language = self.pack_at(&entry.path, shares, request.config);
         let Some(plan) = self.plan(&entry.path, entry.stat.size, language, |slot| {
             self.selection(selections, request.config, slot, &entry.path)
@@ -1389,6 +1418,7 @@ impl Checker {
                 view.as_ref(),
                 request.measures,
                 wants_summary,
+                flows,
             )
         } else {
             (analyze_guarded(pack, &rules, &dispatch, &entry.path, &text, &facts, None), None, None)
@@ -1402,7 +1432,7 @@ impl Checker {
         }
         let summary = summary.map(|s| {
             let s = std::sync::Arc::new(s);
-            let summary_key = project::summary_key(request, pack, &entry.path, content);
+            let summary_key = project::summary_key(request, pack, &entry.path, content, flows);
             self.project.put_summary(summary_key, &s);
             if request.cache.is_some() {
                 put(request, sink, summary_key, s.encode());
@@ -1538,6 +1568,7 @@ fn analyze_guarded_measured(
     view: Option<&View>,
     with_measures: bool,
     with_summary: bool,
+    flows: bool,
 ) -> (Analysis, Option<tx0_metrics::FileMeasures>, Option<tx0_project::Summary>) {
     panic::catch_unwind(AssertUnwindSafe(|| {
         let analyzed = tx0_rule::analyze_planned_measured(
@@ -1550,6 +1581,7 @@ fn analyze_guarded_measured(
             view,
             with_measures,
             with_summary,
+            flows,
         );
         (analyzed.analysis, analyzed.measures, analyzed.summary)
     }))
@@ -1566,7 +1598,7 @@ fn analyze_guarded_measured(
 /// The fingerprint of a file's content, as the index takes it.
 #[must_use]
 pub fn content_fingerprint(bytes: &[u8]) -> Fingerprint {
-    let mut hasher = StableHasher::new(tx0_index::CONTENT_DOMAIN);
+    let mut hasher = CONTENT_DOMAIN.hasher();
     hasher.write_raw(bytes);
     hasher.finish()
 }
@@ -1581,7 +1613,7 @@ fn cache_key(
     rules: RulesKey,
     facts: &[Option<String>],
 ) -> Fingerprint {
-    let mut hasher = StableHasher::new(encode::DOMAIN);
+    let mut hasher = ANALYSIS_DOMAIN.hasher();
     hasher.write(request.build);
     hasher.write(pack.language.name);
     hasher.write(&pack.language.version);
@@ -1623,7 +1655,7 @@ fn facts_bytes(facts: &[Option<String>]) -> Vec<u8> {
 
 /// The rules that run and their configuration, as part of a cache key.
 fn rules_key(rules: &[(&dyn Rule, &Effective)]) -> Fingerprint {
-    let mut hasher = StableHasher::new(encode::DOMAIN);
+    let mut hasher = ANALYSIS_DOMAIN.hasher();
     hasher.write(&rules.len());
     for (rule, effective) in rules {
         hasher.write(effective.rule.as_str());

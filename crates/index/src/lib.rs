@@ -24,7 +24,7 @@ use std::fs;
 use std::io::{self, Read};
 use std::path::Path;
 
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint};
 use tx0_format::{SectionsWriter, TableWriter};
 
 pub mod git;
@@ -475,9 +475,8 @@ fn settled(stat: &Stat, scanned_at_ns: i64) -> bool {
 /// never equals a content fingerprint and a file that comes to matter is read.
 #[must_use]
 pub fn metadata_fingerprint(path: &str, stat: &Stat) -> Fingerprint {
-    // Deriving the key of the domain is a hash of its own; it is done once per process.
-    static DOMAIN: std::sync::OnceLock<StableHasher> = std::sync::OnceLock::new();
-    let mut hasher = DOMAIN.get_or_init(|| StableHasher::new("tx0 file metadata v1")).clone();
+    static DOMAIN: Domain = Domain::new("tx0 file metadata v1");
+    let mut hasher = DOMAIN.hasher();
     hasher.write(path);
     hasher.write(&(stat.size, stat.mtime_ns, stat.ctime_ns, stat.inode));
     hasher.finish()
@@ -494,8 +493,9 @@ pub fn fingerprint_file(path: &Path) -> io::Result<Fingerprint> {
         /// which costs more than hashing most source files.
         static BUFFER: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     }
+    static CONTENT: Domain = Domain::new(CONTENT_DOMAIN);
     let mut file = fs::File::open(path)?;
-    let mut hasher = StableHasher::new(CONTENT_DOMAIN);
+    let mut hasher = CONTENT.hasher();
     BUFFER.with(|buffer| {
         let mut buffer = buffer.borrow_mut();
         if buffer.is_empty() {

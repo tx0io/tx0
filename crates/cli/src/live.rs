@@ -19,7 +19,7 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
 use tx0_check::{Phase, Progress};
-use tx0_diagnostics::{Finding, LineIndex, Look, Paint, Severity, finding_ids, paint, symbol};
+use tx0_diagnostics::{Finding, LineIndex, Look, Paint, Severity, id_hash, ids_of_hashes, paint, symbol};
 use tx0_index::{Index, Scope};
 use tx0_sys::term::{Terminal, Waker};
 
@@ -47,7 +47,8 @@ pub(crate) const KEYS: &str = "q quit  r recheck  c clear  f fix  o open  u ui";
 /// A finding with its id and its place, as the views show it.
 #[derive(Clone, Debug)]
 struct Item {
-    finding: Finding,
+    /// Shared with the items of earlier checks while the file is unchanged.
+    finding: Arc<Finding>,
     id: String,
     line: u32,
     column: u32,
@@ -371,7 +372,7 @@ impl Engine<'_> {
         let inside = |path: &str| within.is_none_or(|w| w.binary_search_by(|p| p.as_str().cmp(path)).is_ok());
         let root = &self.target.root;
         // Places of the new findings, each file read once.
-        let mut placed: Vec<(Finding, u32, u32)> = Vec::with_capacity(found.len());
+        let mut fresh: Vec<(Arc<Finding>, u32, u32)> = Vec::with_capacity(found.len());
         let mut file: Option<(String, String, LineIndex)> = None;
         let mut found = found;
         tx0_diagnostics::sort_findings(&mut found);
@@ -383,42 +384,51 @@ impl Engine<'_> {
             }
             let (_, text, index) = file.as_ref().expect("read above");
             let at = index.position(text, finding.span.start);
-            placed.push((finding, at.line + 1, at.column_utf8 + 1));
+            fresh.push((Arc::new(finding), at.line + 1, at.column_utf8 + 1));
         }
-        // The findings of the other files stay as they are.
-        placed.extend(
-            self.items
-                .iter()
-                .filter(|i| !inside(&i.finding.path))
-                .map(|i| (i.finding.clone(), i.line, i.column)),
-        );
-        placed.sort_by(|(a, ..), (b, ..)| {
-            (a.path.as_str(), a.span, a.rule.as_str(), a.identity).cmp(&(
-                b.path.as_str(),
-                b.span,
-                b.rule.as_str(),
-                b.identity,
-            ))
-        });
-        let findings: Vec<Finding> = placed.iter().map(|p| p.0.clone()).collect();
-        let ids = finding_ids(&findings);
+        // The findings of the other files stay as they are. Both lists are in the order of
+        // `sort_findings`, so one merge keeps it; of equal ones the new come first.
+        let mut kept = self
+            .items
+            .iter()
+            .filter(|i| !inside(&i.finding.path))
+            .map(|i| (Arc::clone(&i.finding), i.line, i.column))
+            .peekable();
+        let mut fresh = fresh.into_iter().peekable();
+        let mut placed = Vec::with_capacity(fresh.len() + self.items.len());
+        loop {
+            let take_fresh = match (fresh.peek(), kept.peek()) {
+                (Some(a), Some(b)) => sort_key(&a.0) <= sort_key(&b.0),
+                (Some(_), None) => true,
+                (None, Some(_)) => false,
+                (None, None) => break,
+            };
+            placed.extend(if take_fresh { fresh.next() } else { kept.next() });
+        }
+        let hashes: Vec<_> = placed.iter().map(|p| id_hash(p.0.identity)).collect();
+        let found_in: Vec<&str> = placed.iter().map(|p| p.0.path.as_str()).collect();
+        let ids = ids_of_hashes(&hashes, &found_in);
         let items: Vec<Item> = placed
             .into_iter()
             .zip(ids)
             .map(|((finding, line, column), id)| Item { finding, id, line, column })
             .collect();
-        let key = |item: &Item| (item.finding.path.clone(), item.finding.identity);
-        let before: HashSet<_> = self.items.iter().filter(|i| inside(&i.finding.path)).map(key).collect();
-        let after: HashSet<_> = items.iter().filter(|i| inside(&i.finding.path)).map(key).collect();
+        let before: HashSet<_> =
+            self.items.iter().filter(|i| inside(&i.finding.path)).map(place_key).collect();
+        let after: HashSet<_> = items.iter().filter(|i| inside(&i.finding.path)).map(place_key).collect();
         let came = if first {
             Vec::new()
         } else {
-            items.iter().filter(|i| inside(&i.finding.path) && !before.contains(&key(i))).cloned().collect()
+            items
+                .iter()
+                .filter(|i| inside(&i.finding.path) && !before.contains(&place_key(i)))
+                .cloned()
+                .collect()
         };
         let went = self
             .items
             .iter()
-            .filter(|i| inside(&i.finding.path) && !after.contains(&key(i)))
+            .filter(|i| inside(&i.finding.path) && !after.contains(&place_key(i)))
             .cloned()
             .collect();
         self.items = Arc::new(items);
@@ -905,6 +915,10 @@ impl View {
         let mut body: Vec<String> = Vec::new();
         let mut path: Option<&str> = None;
         for item in self.items.iter() {
+            // One line past the room shows that the rest does not fit.
+            if body.len() > room {
+                break;
+            }
             if path != Some(item.finding.path.as_str()) {
                 path = Some(item.finding.path.as_str());
                 let mut header = String::new();
@@ -1026,6 +1040,16 @@ fn visible_width(text: &str) -> usize {
         }
     }
     width
+}
+
+/// The order of [`tx0_diagnostics::sort_findings`].
+fn sort_key(f: &Finding) -> (&str, tx0_diagnostics::Span, &str, tx0_fingerprint::Fingerprint) {
+    (f.path.as_str(), f.span, f.rule.as_str(), f.identity)
+}
+
+/// What tells the findings of one check from those of the next.
+fn place_key(item: &Item) -> (&str, tx0_fingerprint::Fingerprint) {
+    (item.finding.path.as_str(), item.finding.identity)
 }
 
 #[cfg(test)]

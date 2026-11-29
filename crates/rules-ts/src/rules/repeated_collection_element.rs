@@ -1,10 +1,12 @@
+use std::collections::HashSet;
+
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{ARRAY_EXPR, NEW_EXPR};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{arguments, callee, constant, recovered, unparen};
+use crate::syntax::{Constant, arguments, callee, constant, recovered, unparen};
 
 /// `new Set(["read", "write", "read"])`: a set keeps each value once, so a literal listed
 /// twice in its initial values is dropped. It is usually a copy-paste slip that hides a
@@ -52,16 +54,11 @@ impl Rule for RepeatedCollectionElement {
             if !matches!(callee(new).and_then(|c| scopes.global(c)), Some("Set" | "WeakSet")) {
                 continue;
             }
-            let mut seen = Vec::new();
+            let mut seen = HashSet::new();
             for element in array.children() {
-                let Some(value) = constant(element) else { continue };
-                if seen.contains(&value) {
-                    if !recovered(element) {
-                        cx.report(element, format!("`{}` is already in this set", cx.text_of(element)))
-                            .emit();
-                    }
-                } else {
-                    seen.push(value);
+                let Some(key) = constant(element).and_then(Constant::into_key) else { continue };
+                if !seen.insert(key) && !recovered(element) {
+                    cx.report(element, format!("`{}` is already in this set", cx.text_of(element))).emit();
                 }
             }
         }

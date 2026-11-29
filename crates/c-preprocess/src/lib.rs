@@ -124,7 +124,7 @@ use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint};
 use tx0_syntax::SyntaxTree;
 
 pub use config::{
@@ -350,7 +350,8 @@ impl Unit {
     /// included it.
     #[must_use]
     pub fn content_fingerprint(&self, session: &Session) -> Fingerprint {
-        let mut hasher = StableHasher::new("tx0 c unit content v1");
+        static DOMAIN: Domain = Domain::new("tx0 c unit content v1");
+        let mut hasher = DOMAIN.hasher();
         for file in self.main.iter().chain(&self.files) {
             hasher.write(session.files.get(*file).fingerprint.as_bytes());
         }

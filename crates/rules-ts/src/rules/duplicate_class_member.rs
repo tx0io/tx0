@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_rule::{Context, Rule};
@@ -53,15 +55,16 @@ impl Rule for DuplicateClassMember {
     fn check(&self, cx: &mut Context<'_>) {
         let bodies = cx.nodes_of(CLASS_BODY);
         for body in bodies.filter(|b| b.parent().is_none_or(|c| c.child_token(DECLARE_KW).is_none())) {
-            let mut seen: Vec<(bool, String, Part, SyntaxNode<'_>)> = Vec::new();
+            // The definitions so far of each name, static or not, in the order of the class.
+            let mut seen: HashMap<(bool, String), Vec<(Part, SyntaxNode<'_>)>> = HashMap::new();
             for member in body.children() {
                 let Some((name, token, part)) = definition(member) else { continue };
                 let is_static = member.child_token(STATIC_KW).is_some_and(|s| s != token);
                 let pair = |p: Part| {
                     (part == Part::Getter && p == Part::Setter) || (part == Part::Setter && p == Part::Getter)
                 };
-                let first =
-                    seen.iter().find(|(s, n, p, _)| *s == is_static && *n == name && !pair(*p)).map(|e| e.3);
+                let earlier = seen.entry((is_static, name)).or_default();
+                let first = earlier.iter().find(|(p, _)| !pair(*p)).map(|e| e.1);
                 if let Some(first) = first.filter(|_| !recovered(member)) {
                     let text = String::from_utf8_lossy(token.text()).into_owned();
                     let range = token.text_range();
@@ -73,7 +76,7 @@ impl Rule for DuplicateClassMember {
                     .label(first, "first defined here")
                     .emit();
                 }
-                seen.push((is_static, name, part, member));
+                earlier.push((part, member));
             }
         }
     }

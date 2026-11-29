@@ -1,5 +1,4 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_dataflow::needed_values;
 use tx0_diagnostics::Span;
 use tx0_go::kind::{ASSIGN_STMT, EXPR_LIST, INC_DEC_STMT, NAME, RANGE_CLAUSE, SHORT_VAR_DECL};
 use tx0_ir::{BlockId, BodyFlags, Def};
@@ -60,7 +59,6 @@ impl Rule for OverwrittenParameter {
                 continue;
             }
             let params = body.params.len();
-            let mut needed: Option<Vec<bool>> = None;
             for (index, value) in body.values.iter().enumerate() {
                 let Def::Param { block: BlockId::ENTRY, index: at } = value.def else { continue };
                 let Some(name) = value.name else { continue };
@@ -71,7 +69,7 @@ impl Rule for OverwrittenParameter {
                 if !assigns(&scopes, function, value.span.start, body.symbol(name)) {
                     continue;
                 }
-                let needed = needed.get_or_insert_with(|| needed_values(body));
+                let needed = lowered.needed();
                 if !needed[index] {
                     found.push((value.span, body.symbol(name).to_owned()));
                 }
