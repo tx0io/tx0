@@ -120,6 +120,7 @@ pub(crate) fn load(state: &State, key: Fingerprint) -> Option<Stored> {
     let output = match output.split_first()? {
         (b'R', raw) => raw.to_vec(),
         (b'Z', packed) => crate::lz::decompress(packed)?,
+        (b'B', packed) => crate::lz::decompress_blocks(packed)?,
         _ => return None,
     };
     Some(Stored { output, failed })
@@ -132,8 +133,8 @@ pub(crate) fn pack(output: &[u8], limit: usize) -> Option<Vec<u8>> {
     // which takes a third of its size or less. A smaller one is kept as it is, so that
     // taking it costs no more than reading it.
     let packed = if output.len() > RAW_SIZE {
-        let mut packed = vec![b'Z'];
-        packed.extend_from_slice(&crate::lz::compress(output));
+        let mut packed = vec![b'B'];
+        packed.extend_from_slice(&crate::lz::compress_blocks(output));
         packed
     } else {
         let mut raw = Vec::with_capacity(output.len() + 1);
