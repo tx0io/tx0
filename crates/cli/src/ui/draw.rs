@@ -571,7 +571,11 @@ fn overview(app: &mut App, frame: &mut Frame<'_>, body: Rect) {
                 body,
                 "No findings match the filters.",
                 &[
-                    &format!("{} findings are hidden by them.", num(stats.unfiltered)),
+                    &if stats.unfiltered == 1 {
+                        "1 finding is hidden by them.".to_owned()
+                    } else {
+                        format!("{} findings are hidden by them.", num(stats.unfiltered))
+                    },
                     "x clears the filters.",
                 ],
             );

@@ -842,8 +842,9 @@ fn status(path: &Path, context: &Context, out: &mut dyn Write) -> Result<(), Err
     }
     writeln!(
         out,
-        "{} files, {} added, {} modified, {} removed, {} read",
+        "{} {}, {} added, {} modified, {} removed, {} read",
         index.entries().len(),
+        crate::console::noun(index.entries().len(), "file", "files"),
         changes.added.len(),
         changes.modified.len(),
         changes.removed.len(),
@@ -910,8 +911,15 @@ pub fn watch(
     let mut watcher = Watcher::new(&root).map_err(io_error)?;
     watch_below(&mut watcher, &mut scope, "").map_err(io_error)?;
     let output = |e| Error::Io(PathBuf::from("<output>"), e);
-    writeln!(out, "watching {} files in {} directories", index.entries().len(), watcher.len())
-        .map_err(output)?;
+    let (files, dirs) = (index.entries().len(), watcher.len());
+    let noun = crate::console::noun;
+    writeln!(
+        out,
+        "watching {files} {} in {dirs} {}",
+        noun(files, "file", "files"),
+        noun(dirs, "directory", "directories")
+    )
+    .map_err(output)?;
     out.flush().map_err(output)?;
     // The scan read and hashed every file on all cores; what it freed is not needed while
     // waiting.

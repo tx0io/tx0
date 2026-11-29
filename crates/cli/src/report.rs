@@ -334,14 +334,18 @@ fn human(
 ) -> fmt::Result {
     tx0_diagnostics::write_human(out, findings, ids, sources)?;
     let (summary, report) = (&outcome.summary, &checked.report);
+    let noun = crate::console::noun;
+    let (total, files) = (summary.total(), summary.files);
     writeln!(
         out,
-        "{} findings in {} files; {} files checked, {} from the cache, {} findings suppressed",
-        summary.total(),
-        summary.files,
+        "{total} {} in {files} {}; {} {} checked, {} from the cache, {} {} suppressed",
+        noun(total, "finding", "findings"),
+        noun(files, "file", "files"),
         report.checked,
+        noun(report.checked, "file", "files"),
         report.cached,
-        report.suppressed
+        report.suppressed,
+        noun(report.suppressed, "finding", "findings")
     )?;
     if summary.omitted > 0 {
         writeln!(out, "{} more findings not shown (--max-findings {})", summary.omitted, summary.limit)?;

@@ -93,7 +93,7 @@ fn paths_limit_the_check_and_the_root_is_found_above_them() {
     assert!(two.stdout.starts_with("tx0: 3 findings"), "{}", two.stdout);
     let human = project.tx0(&["check", "src/b"]);
     assert!(
-        human.stdout.contains("1 findings in 1 files; 1 files checked"),
+        human.stdout.contains("1 finding in 1 file; 1 file checked"),
         "only the scope is checked: {}",
         human.stdout
     );
@@ -258,7 +258,7 @@ fn a_baseline_keeps_known_findings_out_of_new() {
     project.write("old.go", GO_BAD);
     let written = project.tx0(&["baseline"]);
     assert_eq!(written.code, Some(0), "{written:?}");
-    assert!(written.stdout.starts_with("wrote 1 findings to "), "{}", written.stdout);
+    assert!(written.stdout.starts_with("wrote 1 finding to "), "{}", written.stdout);
     assert_eq!(project.read("tx0-baseline.txt").lines().count(), 1);
     project.write("new.go", GO_BAD.replace('x', "z"));
     let new = project.tx0(&["check", "--format", "agent", "--new"]);
@@ -305,7 +305,7 @@ fn fixes_are_previewed_as_diffs_and_applied_by_id() {
         preview.stdout,
         "--- a/p.go\n+++ b/p.go\n@@ -4,9 +4,8 @@\n \tswitch x {\n \tcase 1:\n \t\tx++\n-\t\tbreak\n \t}\n-\tif ok == true {\n+\tif ok {\n \t\treturn 1\n \t}\n \treturn x\n"
     );
-    assert_eq!(preview.stderr, "would fix 2 in p.go\n2 fixes would be applied in 1 files\n");
+    assert_eq!(preview.stderr, "would fix 2 in p.go\n2 fixes would be applied in 1 file\n");
     assert_eq!(project.read("p.go"), GO_STRICT, "a dry run writes nothing");
 
     let agent = project.tx0(&["check", "--format", "agent"]);
@@ -314,7 +314,7 @@ fn fixes_are_previewed_as_diffs_and_applied_by_id() {
     let one = project.tx0(&["fix", "--finding", comparison]);
     assert_eq!(one.code, Some(0), "{one:?}");
     assert_eq!(
-        one.stdout, "fixed 1 in p.go\n1 fixes applied in 1 files\n",
+        one.stdout, "fixed 1 in p.go\n1 fix applied in 1 file\n",
         "naming a finding applies its unsafe fix"
     );
     assert!(project.read("p.go").contains("\tif ok {\n") && project.read("p.go").contains("break"));

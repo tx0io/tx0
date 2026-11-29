@@ -944,8 +944,14 @@ pub(crate) fn baseline(
     let baseline = Baseline::of(&checked.all);
     fs::write(&file, baseline.encode()).map_err(|e| Error::Io(file.clone(), e))?;
     if !console.rich() {
-        return writeln!(out, "wrote {} findings to {}", baseline.len(), file.display())
-            .map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+        let n = baseline.len();
+        return writeln!(
+            out,
+            "wrote {n} {} to {}",
+            crate::console::noun(n, "finding", "findings"),
+            file.display()
+        )
+        .map_err(|e| Error::Io(PathBuf::from("<output>"), e));
     }
     let look = console.look(None);
     let mut text = String::new();
