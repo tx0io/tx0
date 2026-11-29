@@ -35,6 +35,7 @@ const LAYERS: &[(&str, &[&str])] = &[
             "coverage",
             "net",
             "parallel",
+            "budget",
             "sym",
             "regex",
         ],

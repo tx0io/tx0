@@ -132,6 +132,7 @@ pub fn constants(body: &Body, max_steps: u64) -> Constants {
     let mut steps = 0u64;
     let mut changed = true;
     while changed {
+        tx0_budget::check();
         changed = false;
         for id in body.block_ids() {
             if !reachable[id.index()] {

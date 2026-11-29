@@ -561,14 +561,18 @@ fn gather(
                             Known::Absent => continue,
                             Known::Unknown => {}
                         }
-                        let Ok(text) = fs::read_to_string(request.root.join(file.path)) else {
+                        let full = request.root.join(file.path);
+                        let small = fs::metadata(&full).is_ok_and(|m| m.len() <= crate::MAX_FILE_BYTES);
+                        let Some(text) = small.then(|| fs::read_to_string(&full).ok()).flatten() else {
                             unread.fetch_add(1, Ordering::Relaxed);
                             continue;
                         };
                         // A pack that panics on the file has reported it in the first phase;
                         // the file then has no summary.
                         let summary = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            tx0_rule::summarize(pack, file.path, &text, flows)
+                            tx0_budget::scope(tx0_budget::file_time(), || {
+                                tx0_rule::summarize(pack, file.path, &text, flows)
+                            })
                         }))
                         .ok()
                         .flatten();

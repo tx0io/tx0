@@ -10,6 +10,7 @@ homepage.workspace = true
 publish.workspace = true
 
 [dependencies]
+tx0-budget.workspace = true
 tx0-config.workspace = true
 tx0-diagnostics.workspace = true
 tx0-fingerprint.workspace = true

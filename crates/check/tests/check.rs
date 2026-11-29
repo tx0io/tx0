@@ -209,12 +209,37 @@ fn a_file_that_cannot_be_read_is_reported_and_the_rest_checked() {
     let report = checker().check(&request(dir.path(), &index, &config));
     fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
     let report = report.unwrap();
-    assert_eq!(report.read_errors.len(), 1, "{:?}", report.read_errors);
-    assert_eq!(report.read_errors[0].0, "main.go");
-    assert!(report.read_errors[0].1.contains("denied"), "{}", report.read_errors[0].1);
+    assert_eq!(report.skipped.len(), 1, "{:?}", report.skipped);
+    assert_eq!(report.skipped[0].path, "main.go");
+    assert!(report.skipped[0].note().contains("denied"), "{}", report.skipped[0].note());
     assert_eq!(report.checked, 1, "other.go is checked");
     assert!(report.findings.iter().all(|f| f.path == "other.go"));
     assert!(report.unreadable.is_empty(), "not the list of files that are not UTF-8");
+}
+
+/// A file larger than the limit is skipped with a note before it is read, keeps no
+/// findings, and the check goes on with the other files; once it is small again it is
+/// checked.
+#[test]
+fn a_file_larger_than_the_limit_is_skipped_with_a_note() {
+    let dir = TempDir::new();
+    write(dir.path(), "other.go", MAIN);
+    let mut large = String::from(MAIN);
+    let size = usize::try_from(tx0_check::MAX_FILE_BYTES).unwrap() + 1;
+    large.push_str(&"/".repeat(size - large.len()));
+    write(dir.path(), "main.go", &large);
+    let config = Config::default();
+    let report = run(dir.path(), &config, None, TODAY);
+    assert_eq!(report.skipped.len(), 1, "{:?}", report.skipped);
+    assert_eq!(report.skipped[0].path, "main.go");
+    assert_eq!(report.skipped[0].reason, tx0_check::Skip::TooLarge(size as u64));
+    assert!(report.skipped[0].note().contains("is larger than 32 MiB"), "{}", report.skipped[0].note());
+    assert_eq!(report.checked, 1, "other.go is checked");
+    assert!(report.findings.iter().all(|f| f.path == "other.go"));
+    write(dir.path(), "main.go", MAIN);
+    let report = run(dir.path(), &config, None, TODAY);
+    assert!(report.skipped.is_empty());
+    assert_eq!(report.checked, 2);
 }
 
 #[test]

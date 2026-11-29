@@ -578,6 +578,7 @@ fn findings(body: &Body, flow: &state::NullFlow<'_>, start: &[State]) -> Vec<Fin
         }
     };
     for b in body.block_ids() {
+        tx0_budget::check();
         let mut current = start[b.index()].disjuncts().to_vec();
         let mut next = Vec::new();
         for (inst, span) in body.insts_of(b).iter().zip(body.spans_of(b)) {

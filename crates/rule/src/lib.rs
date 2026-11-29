@@ -988,8 +988,11 @@ fn analyze_tree(
         };
         // A rule that panics loses its findings in this file, not the check: the others
         // keep theirs, and the failure is reported where it happened.
+        // A file over its budget of time is given up as a whole (see `tx0_budget`).
+        tx0_budget::check_now();
         match panic::catch_unwind(AssertUnwindSafe(|| rule.check(&mut cx))) {
             Ok(()) => findings.append(&mut cx.findings),
+            Err(payload) if tx0_budget::is_exceeded(&*payload) => panic::resume_unwind(payload),
             Err(payload) => findings.push(failure(path, &format!("rule `{}`", rule.info().id), &*payload)),
         }
     }

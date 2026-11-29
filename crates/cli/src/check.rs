@@ -576,11 +576,21 @@ impl<'a> Tree<'a> {
         // Directories that could not be listed, where they concern the scope.
         let unlisted =
             std::mem::take(&mut *self.unlisted.lock().unwrap_or_else(std::sync::PoisonError::into_inner));
-        report.read_errors.extend(unlisted.into_iter().filter(|(dir, _)| {
-            scope.is_empty()
-                || scope.iter().any(|s| s.starts_with(dir.as_str()) || dir.starts_with(&format!("{s}/")))
-        }));
-        report.read_errors.sort();
+        report.skipped.extend(
+            unlisted
+                .into_iter()
+                .filter(|(dir, _)| {
+                    scope.is_empty()
+                        || scope
+                            .iter()
+                            .any(|s| s.starts_with(dir.as_str()) || dir.starts_with(&format!("{s}/")))
+                })
+                .map(|(path, reason)| tx0_check::Skipped {
+                    path,
+                    reason: tx0_check::Skip::Unreadable(reason),
+                }),
+        );
+        report.skipped.sort();
         if let Some(progress) = progress {
             progress.set_phase(tx0_check::Phase::Report);
         }
@@ -1025,7 +1035,7 @@ pub(crate) fn run(
     };
     // A report with files that could not be read is not kept: each run says so again, on
     // standard error, which a kept report does not hold.
-    let key = key.filter(|_| checked.report.read_errors.is_empty());
+    let key = key.filter(|_| checked.report.skipped.is_empty());
     drop(files);
     // Without `--delta` the report does not depend on the last-run record, so the record is
     // written on another thread while the report is rendered and packed. A kept report is
@@ -1058,7 +1068,7 @@ pub(crate) fn run(
         && outcome.gone.is_empty()
         && outcome.shown.len() == checked.all.len()
         // Notes about files that could not be read are no lines of the record.
-        && checked.report.read_errors.is_empty())
+        && checked.report.skipped.is_empty())
     .then(|| timed(context, "render lines", || crate::last::json_pieces(checked)));
     let json_body = json_body.as_deref();
     let outcome = thread::scope(|scope| -> Result<report::Outcome, Error> {

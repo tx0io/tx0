@@ -494,9 +494,10 @@ pub struct Report {
     pub suppressed: usize,
     /// Files that are not valid UTF-8 and were not checked.
     pub unreadable: Vec<String>,
-    /// Files that are there but could not be read (no permission, or locked by another
-    /// program), with the reason, and were not checked.
-    pub read_errors: Vec<(String, String)>,
+    /// Files that were not checked, and why: they could not be read, are larger than
+    /// [`MAX_FILE_BYTES`], or their analysis reached a budget. They keep no findings from
+    /// before and are checked again by the next check.
+    pub skipped: Vec<Skipped>,
     /// Files with syntax errors, whose findings may be incomplete.
     pub with_syntax_errors: Vec<String>,
     /// For each checked file, the fingerprint of the content its findings were made from.
@@ -511,6 +512,47 @@ pub struct Report {
     /// What the environments of the packs had to say about the check, see
     /// [`Environment::notes`].
     pub notes: Vec<String>,
+}
+
+/// The largest file that is checked. Parsing and analysing take memory several times the
+/// size of a file, and source files this large are generated data; larger ones are
+/// skipped with a note.
+pub const MAX_FILE_BYTES: u64 = 32 << 20;
+
+/// A file that was not checked, and why.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Skipped {
+    pub path: String,
+    pub reason: Skip,
+}
+
+/// Why a file was not checked.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Skip {
+    /// There, but it could not be read (no permission, or locked by another program, or a
+    /// directory that could not be listed), with the reason the system gives.
+    Unreadable(String),
+    /// Larger than [`MAX_FILE_BYTES`]: its size in bytes.
+    TooLarge(u64),
+    /// Its analysis reached a budget, named here (see `tx0_budget`).
+    Budget(String),
+}
+
+impl Skipped {
+    /// The note on the file, the same in every format.
+    #[must_use]
+    pub fn note(&self) -> String {
+        let path = &self.path;
+        match &self.reason {
+            Skip::Unreadable(reason) => format!("could not read {path}: {reason}, skipped"),
+            Skip::TooLarge(size) => format!(
+                "{path} is larger than {} MiB ({} MiB), skipped",
+                MAX_FILE_BYTES >> 20,
+                size.div_ceil(1 << 20)
+            ),
+            Skip::Budget(budget) => format!("{path}: {budget}, skipped"),
+        }
+    }
 }
 
 /// The step a check is in, for a display.
@@ -771,8 +813,9 @@ struct FileOutcome {
     path: String,
     cached: bool,
     unreadable: bool,
-    /// Why the file could not be read, when it was there but could not be read at all.
-    failed: Option<String>,
+    /// Why the file was not checked, when it was there but could not be read at all, is
+    /// too large, or its analysis reached a budget.
+    failed: Option<Skip>,
     analysis: Option<Analysis>,
     /// The fingerprint of the content that was analysed.
     content: Fingerprint,
@@ -1207,7 +1250,7 @@ impl Checker {
         for ((_, outcome), finished) in outcomes.into_iter().zip(finished) {
             if outcome.unreadable {
                 match outcome.failed {
-                    Some(reason) => report.read_errors.push((outcome.path, reason)),
+                    Some(reason) => report.skipped.push(Skipped { path: outcome.path, reason }),
                     None => report.unreadable.push(outcome.path),
                 }
                 continue;
@@ -1243,8 +1286,16 @@ impl Checker {
             self.plan(path, size, language, |slot| Arc::new(self.select(request.config, slot, path)))?;
         let pack = plan.pack;
         let facts = project_facts(request.root, path, &plan.pack_rules());
+        if size > MAX_FILE_BYTES {
+            let note = Skipped { path: path.to_owned(), reason: Skip::TooLarge(size) }.note();
+            return Some(finish(skipped_analysis(path, &note), path, request.today));
+        }
         let environment = plan.language.and_then(|at| self.environment(at, request.root));
-        let view = environment.filter(|e| e.covers(path)).and_then(|e| e.view(path, text));
+        let view =
+            match within_budget(|| environment.filter(|e| e.covers(path)).and_then(|e| e.view(path, text))) {
+                Ok(view) => view,
+                Err(budget) => return Some(finish(skipped_analysis(path, &budget), path, request.today)),
+            };
         let content = content_fingerprint(text.as_bytes());
         let key = cache_key(request, pack, path, content, view.as_ref(), plan.key(self), &facts);
         // An editor sends a new text on every change. The newest analysis of each path is kept
@@ -1254,7 +1305,12 @@ impl Checker {
             let (analysis, _) = self.cached(request, path, key).unwrap_or_else(|| {
                 let rules = plan.rules(self);
                 let dispatch = plan.dispatch(&rules);
-                let analysis = analyze_guarded(pack, &rules, &dispatch, path, text, &facts, view.as_ref());
+                let analysis =
+                    match analyze_guarded(pack, &rules, &dispatch, path, text, &facts, view.as_ref()) {
+                        Ok(analysis) => analysis,
+                        // Not kept: the next text tries again.
+                        Err(budget) => return (skipped_analysis(path, &budget), None),
+                    };
                 if request.cache.is_some() {
                     put(request, None, key, encode::analysis(&analysis));
                 }
@@ -1361,6 +1417,9 @@ impl Checker {
         let facts = plan.facts(projects, request.root, &entry.path);
         let unreadable = || plan.reports_unreadable().then(|| FileOutcome::unreadable(entry));
         let failed = |reason| plan.reports_unreadable().then(|| FileOutcome::failed(entry, reason));
+        if entry.stat.size > MAX_FILE_BYTES {
+            return failed(Skip::TooLarge(entry.stat.size));
+        }
         let environment = plan
             .language
             .and_then(|at| self.environment_in(environments, at, request.root))
@@ -1380,7 +1439,10 @@ impl Checker {
             }
         }
         if let (Some(environment), Some(text)) = (environment, &text) {
-            view = environment.view(&entry.path, text);
+            match within_budget(|| environment.view(&entry.path, text)) {
+                Ok(v) => view = v,
+                Err(budget) => return failed(Skip::Budget(budget)),
+            }
         }
         let indexed = match &text {
             Some(text) if unhashed => content_fingerprint(text.as_bytes()),
@@ -1426,7 +1488,7 @@ impl Checker {
         // serves only the rules of the second phase; without one among the file's rules it is
         // not made, and made later from the file if another file needs it.
         let wants_summary = summarize && plan.selection.as_ref().is_some_and(|s| !s.project_rules.is_empty());
-        let (analysis, measures, summary) = if plan.language.is_some() {
+        let analysed = if plan.language.is_some() {
             analyze_guarded_measured(
                 pack,
                 &rules,
@@ -1440,7 +1502,14 @@ impl Checker {
                 flows,
             )
         } else {
-            (analyze_guarded(pack, &rules, &dispatch, &entry.path, &text, &facts, None), None, None)
+            analyze_guarded(pack, &rules, &dispatch, &entry.path, &text, &facts, None)
+                .map(|a| (a, None, None))
+        };
+        // Reaching a budget depends on the machine, so the file is not cached and the next
+        // check tries it again.
+        let (analysis, measures, summary) = match analysed {
+            Ok(analysed) => analysed,
+            Err(budget) => return failed(Skip::Budget(budget)),
         };
         let weight = self.store(request, key, &analysis, sink);
         if let (Some(_), Some(measures)) = (request.cache, measures) {
@@ -1531,17 +1600,55 @@ enum Read {
     Gone,
     /// Not valid UTF-8.
     Unreadable,
-    /// There, but it could not be read (no permission, or locked by another program): why.
-    Failed(String),
+    /// There, but it was not read: it could not be (no permission, or locked by another
+    /// program), or it is too large.
+    Failed(Skip),
 }
 
 fn read_text(request: &Request<'_>, entry: &Entry) -> Read {
-    let bytes = match fs::read(request.root.join(&entry.path)) {
+    let bytes = match read_capped(&request.root.join(&entry.path)) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Read::Gone,
-        Err(error) => return Read::Failed(error.to_string()),
+        Err(error) => return Read::Failed(Skip::Unreadable(error.to_string())),
     };
+    if bytes.len() as u64 > MAX_FILE_BYTES {
+        // Grown since the index saw it.
+        return Read::Failed(Skip::TooLarge(bytes.len() as u64));
+    }
     String::from_utf8(bytes).map_or(Read::Unreadable, Read::Text)
+}
+
+/// The bytes of a file, at most one more than [`MAX_FILE_BYTES`], so that a file that grew
+/// past it is noticed without reading it all.
+fn read_capped(path: &Path) -> io::Result<Vec<u8>> {
+    use std::io::Read as _;
+    let file = fs::File::open(path)?;
+    let hint = file.metadata().map_or(0, |m| m.len()).min(MAX_FILE_BYTES + 1);
+    let mut bytes = Vec::with_capacity(usize::try_from(hint).unwrap_or(0));
+    file.take(MAX_FILE_BYTES + 1).read_to_end(&mut bytes)?;
+    Ok(bytes)
+}
+
+/// Runs `f` with the time budget of one file, and gives the budget it reached instead of
+/// its result if it reached one. Other panics go on.
+fn within_budget<R>(f: impl FnOnce() -> R) -> Result<R, String> {
+    panic::catch_unwind(AssertUnwindSafe(|| tx0_budget::scope(tx0_budget::file_time(), f))).map_err(
+        |payload| match tx0_budget::exceeded(&*payload) {
+            Some(budget) => budget.to_owned(),
+            None => panic::resume_unwind(payload),
+        },
+    )
+}
+
+/// The analysis of a text that was not analysed, with `note` as its only finding, where
+/// there is no other way to say so, as for the texts of an editor.
+fn skipped_analysis(path: &str, note: &str) -> Analysis {
+    let payload: Box<dyn std::any::Any + Send> = Box::new(note.to_owned());
+    Analysis {
+        findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
+        lines: vec![0],
+        ..Analysis::default()
+    }
 }
 
 impl FileOutcome {
@@ -1550,11 +1657,11 @@ impl FileOutcome {
     }
 
     /// A file that could not be read at all, for `reason`.
-    fn failed(entry: &Entry, reason: String) -> Self {
+    fn failed(entry: &Entry, reason: Skip) -> Self {
         Self::not_read(entry, Some(reason))
     }
 
-    fn not_read(entry: &Entry, failed: Option<String>) -> Self {
+    fn not_read(entry: &Entry, failed: Option<Skip>) -> Self {
         Self {
             path: entry.path.clone(),
             cached: false,
@@ -1568,8 +1675,9 @@ impl FileOutcome {
     }
 }
 
-/// [`analyze_planned`], with a panic outside the rules, which it catches itself, as
-/// in a parser, reported as a finding of the file instead of ending the check.
+/// [`analyze_planned`] within the time budget of one file, with a panic outside the rules,
+/// which it catches itself, as in a parser, reported as a finding of the file instead of
+/// ending the check. Gives the budget instead if the analysis reached it.
 fn analyze_guarded(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
@@ -1578,13 +1686,9 @@ fn analyze_guarded(
     text: &str,
     facts: &[Option<String>],
     view: Option<&View>,
-) -> Analysis {
-    panic::catch_unwind(AssertUnwindSafe(|| analyze_planned(pack, rules, plan, path, text, facts, view)))
-        .unwrap_or_else(|payload| Analysis {
-            findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
-            lines: vec![0],
-            ..Analysis::default()
-        })
+) -> Result<Analysis, String> {
+    guarded(path, || analyze_planned(pack, rules, plan, path, text, facts, view))
+        .map(|done| done.unwrap_or_else(|failed| failed))
 }
 
 /// [`analyze_guarded`], with the measures of the file and its summary for the second phase
@@ -1601,8 +1705,8 @@ fn analyze_guarded_measured(
     with_measures: bool,
     with_summary: bool,
     flows: bool,
-) -> (Analysis, Option<tx0_metrics::FileMeasures>, Option<tx0_project::Summary>) {
-    panic::catch_unwind(AssertUnwindSafe(|| {
+) -> Result<(Analysis, Option<tx0_metrics::FileMeasures>, Option<tx0_project::Summary>), String> {
+    let done = guarded(path, || {
         let analyzed = tx0_rule::analyze_planned_measured(
             pack,
             rules,
@@ -1616,15 +1720,24 @@ fn analyze_guarded_measured(
             flows,
         );
         (analyzed.analysis, analyzed.measures, analyzed.summary)
-    }))
-    .unwrap_or_else(|payload| {
-        let failed = Analysis {
-            findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
-            lines: vec![0],
-            ..Analysis::default()
-        };
-        (failed, None, None)
-    })
+    })?;
+    Ok(done.unwrap_or_else(|failed| (failed, None, None)))
+}
+
+/// Runs `f` within the time budget of one file. Gives the budget if it reached it, and
+/// otherwise its result, or the analysis that reports its panic.
+fn guarded<R>(path: &str, f: impl FnOnce() -> R) -> Result<Result<R, Analysis>, String> {
+    match panic::catch_unwind(AssertUnwindSafe(|| tx0_budget::scope(tx0_budget::file_time(), f))) {
+        Ok(done) => Ok(Ok(done)),
+        Err(payload) => match tx0_budget::exceeded(&*payload) {
+            Some(budget) => Err(budget.to_owned()),
+            None => Ok(Err(Analysis {
+                findings: vec![tx0_rule::failure(path, "the analysis", &*payload)],
+                lines: vec![0],
+                ..Analysis::default()
+            })),
+        },
+    }
 }
 
 /// The fingerprint of a file's content, as the index takes it.

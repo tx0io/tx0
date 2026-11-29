@@ -530,23 +530,27 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
     let check = NEXT_CHECK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     for (rule, info, params) in rules {
         let before = findings.len();
+        // Each rule has the time budget of a file here, which it gives up as a failure.
         let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let mut cx = ProjectContext {
-                project,
-                file,
-                rule: info,
-                params,
-                deps: &mut deps,
-                findings: &mut findings,
-                check,
-            };
-            rule.check_project(&mut cx);
+            tx0_budget::scope(tx0_budget::file_time(), || {
+                let mut cx = ProjectContext {
+                    project,
+                    file,
+                    rule: info,
+                    params,
+                    deps: &mut deps,
+                    findings: &mut findings,
+                    check,
+                };
+                rule.check_project(&mut cx);
+            });
         }));
         // A rule that fails on one file loses its findings there; the other rules and
         // files go on.
         if let Err(payload) = ran {
             findings.truncate(before);
-            let reason = tx0_diagnostics::panic_text(&*payload);
+            let reason = tx0_budget::exceeded(&*payload)
+                .map_or_else(|| tx0_diagnostics::panic_text(&*payload), str::to_owned);
             findings.push(Pending {
                 rule: INTERNAL_RULE.to_owned(),
                 anchor: NONE,

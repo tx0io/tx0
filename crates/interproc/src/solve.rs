@@ -374,6 +374,7 @@ fn solve_comp<D: Domain>(
     let mut missing = vec![false; members.len()];
     let mut iteration = 0u32;
     loop {
+        tx0_budget::check();
         iteration += 1;
         let mut next: Vec<D::Out> = Vec::with_capacity(members.len());
         for (i, &m) in members.iter().enumerate() {

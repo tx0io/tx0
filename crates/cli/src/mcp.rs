@@ -418,8 +418,8 @@ impl Server<'_> {
         );
         let structured = changed_json(&tree, &checked.all, &checked.ids, &found, rendered.shown, scope.len());
         let mut text = rendered.text;
-        for (path, reason) in &checked.report.read_errors {
-            let _ = writeln!(text, "note: {}", crate::report::read_error(path, reason));
+        for skipped in &checked.report.skipped {
+            let _ = writeln!(text, "note: {}", skipped.note());
         }
         Ok(Reply { text, structured: Some(structured) })
     }

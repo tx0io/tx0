@@ -1124,6 +1124,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
             }
         }
         loop {
+            tx0_budget::check();
             let mut changed = false;
             for (i, (c, _, _)) in calls.iter().enumerate() {
                 if keep[i] {

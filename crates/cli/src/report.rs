@@ -307,8 +307,8 @@ pub(crate) fn render_to(
                     writeln!(out, "note: {}", incomplete(path))?;
                 }
             }
-            for (path, reason) in &checked.report.read_errors {
-                writeln!(out, "note: {}", read_error(path, reason))?;
+            for skipped in &checked.report.skipped {
+                writeln!(out, "note: {}", skipped.note())?;
             }
             Ok(())
         }
@@ -318,9 +318,9 @@ pub(crate) fn render_to(
                 out.write_str(&gone_json(gone))?;
                 out.write_char('\n')?;
             }
-            for (path, reason) in &checked.report.read_errors {
+            for skipped in &checked.report.skipped {
                 let mut w = Writer::new();
-                w.begin_object().field("note", &read_error(path, reason)).field("path", path).end_object();
+                w.begin_object().field("note", &skipped.note()).field("path", &skipped.path).end_object();
                 out.write_str(&w.finish())?;
                 out.write_char('\n')?;
             }
@@ -339,8 +339,7 @@ pub(crate) fn render_to(
                     tags: &r.tags,
                 })
                 .collect();
-            let notes: Vec<String> =
-                checked.report.read_errors.iter().map(|(path, reason)| read_error(path, reason)).collect();
+            let notes: Vec<String> = checked.report.skipped.iter().map(tx0_check::Skipped::note).collect();
             tx0_diagnostics::write_sarif_noting(
                 out,
                 &findings,
@@ -354,8 +353,8 @@ pub(crate) fn render_to(
         }
         Format::Human => {
             // On standard error, apart from the report: the file is not part of it.
-            for (path, reason) in &checked.report.read_errors {
-                eprintln!("tx0: {}", read_error(path, reason));
+            for skipped in &checked.report.skipped {
+                eprintln!("tx0: {}", skipped.note());
             }
             human(out, tree, checked, outcome, &findings, &ids, &sources)
         }
@@ -421,11 +420,6 @@ fn human(
 /// The note on a file with syntax errors, in every format.
 pub(crate) fn incomplete(path: &str) -> String {
     format!("{path} has syntax errors; its findings may be incomplete")
-}
-
-/// The note on a file that is there but could not be read, in every format.
-pub(crate) fn read_error(path: &str, reason: &str) -> String {
-    format!("could not read {path}: {reason}, skipped")
 }
 
 /// The note on a file that was not read as text, in every format.
@@ -507,6 +501,9 @@ pub(crate) fn terminal(
     }
     for path in &report.unreadable {
         note(out, look, &unreadable(path))?;
+    }
+    for skipped in &report.skipped {
+        note(out, look, &skipped.note())?;
     }
     if tree.config.gate.at.is_some() {
         match &summary.gate {

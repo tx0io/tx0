@@ -80,7 +80,7 @@ jobs:
         shell: bash
         run: |
           cargo llvm-cov report --summary-only \
-            --ignore-filename-regex '[/\\](lang|rules)-[a-z]+[/\\]|[/\\](check|syntax|ir|dataflow|interproc|summary|taint|nullflow|typestate|deep|quality|metrics|models|regex|json|toml|glob|fingerprint|format|diagnostics|config|rule|sym|c-preprocess|coverage|net|rpc|tui|parallel|project)[/\\]src' \
+            --ignore-filename-regex '[/\\](lang|rules)-[a-z]+[/\\]|[/\\](check|syntax|ir|dataflow|interproc|summary|taint|nullflow|typestate|deep|quality|metrics|models|regex|json|toml|glob|fingerprint|budget|format|diagnostics|config|rule|sym|c-preprocess|coverage|net|rpc|tui|parallel|project)[/\\]src' \
             > coverage-${{ matrix.os }}.txt
           { echo '```'; cat coverage-${{ matrix.os }}.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

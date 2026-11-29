@@ -709,6 +709,7 @@ fn walk_uncached<E: Env>(env: &mut E, file: u32, count: u32, key: Option<[u64; 3
         return Walk { key, nodes: Nodes(HashMap::new()), starts, graph: CallGraph::new() };
     }
     while let Some(f) = work.pop() {
+        tx0_budget::check();
         let key = key_of(f);
         if nodes.contains_key(&key) {
             continue;

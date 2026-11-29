@@ -681,6 +681,7 @@ commands were made, as it is on CI runners of one kind.
 | [`tx0-toml`](crates/toml) | Strict TOML 1.0 reader with located errors, and a canonical writer |
 | [`tx0-fingerprint`](crates/fingerprint) | BLAKE3 fingerprints in named domains, and a fixed encoding for hashing values |
 | [`tx0-glob`](crates/glob) | Glob patterns matched against paths the way git matches ignore patterns |
+| [`tx0-budget`](crates/budget) | The budget of time one file may take, enforced from inside long computations |
 | [`tx0-parallel`](crates/parallel) | Work spread over threads with results in a fixed order |
 | [`tx0-store`](crates/store) | Content-addressed stores: append-only segments with collection to a budget, and a plain directory layout |
 | [`tx0-project`](crates/project) | Declarations of a whole project: per-file summaries, the view merged from them, and the rules that read it |

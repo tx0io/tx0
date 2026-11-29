@@ -276,6 +276,7 @@ fn run(
     let mut rounds = 0;
     let follow_value = follow.map(|f| f.0);
     while let Some(b) = work.pop() {
+        tx0_budget::check();
         rounds += 1;
         if rounds > MAX_ROUNDS * n.max(1) {
             return Run { escaped: true, ..Run::default() };

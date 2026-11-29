@@ -112,8 +112,8 @@ pub(crate) fn hook(
     let checked = tree.check(&scope)?;
     // Locked by another program or not permitted: nothing could be checked, and the agent
     // should know rather than take the silence for a clean file.
-    for (path, reason) in &checked.report.read_errors {
-        eprintln!("tx0: {}", crate::report::read_error(path, reason));
+    for skipped in &checked.report.skipped {
+        eprintln!("tx0: {}", skipped.note());
     }
     let missing: Vec<String> = scope.iter().filter(|p| !bases.contains_key(*p)).cloned().collect();
     if !missing.is_empty() {
