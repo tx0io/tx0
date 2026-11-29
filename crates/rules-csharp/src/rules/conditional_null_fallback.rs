@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::CONDITIONAL_EXPR;
 use tx0_rule::{Context, Rule};
 
-use crate::syntax::{is_null, one_line, operation, same_tokens, unparen};
+use crate::syntax::{is_null, operation, same_tokens, snippet, unparen};
 
 use super::info;
 
@@ -56,7 +56,7 @@ impl Rule for ConditionalNullFallback {
                 _ => continue,
             };
             if same_tokens(unparen(kept), unparen(tested)) {
-                let shown = one_line(cx, tested);
+                let shown = snippet(tested);
                 cx.report(expr, format!("this falls back when `{shown}` is null, which `??` says directly"))
                     .emit();
             }

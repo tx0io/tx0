@@ -10,7 +10,7 @@ use super::info;
 use crate::api::{Keyword, keyword_constant};
 use crate::exceptions::is_builtin_exception;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `raise "failed"`, `except int:`: only classes deriving from `BaseException`, and their
 /// instances, can be raised, and only such classes can be caught. Raising anything else
@@ -66,12 +66,12 @@ impl Rule for NotAnException {
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
             if let Some(raised) = raised.filter(|r| what(scopes, *r, false).is_some()) {
-                let shown = one_line(cx, raised);
+                let shown = cx.one_line(raised);
                 cx.report(raised, format!("`{shown}` is not an exception, so raising it raises `TypeError`"))
                     .emit();
             }
             if let Some(cause) = cause.filter(|c| what(scopes, *c, true).is_some()) {
-                let shown = one_line(cx, cause);
+                let shown = cx.one_line(cause);
                 cx.report(cause, format!("`{shown}` is not an exception or `None`, so it cannot be a cause"))
                     .emit();
             }
@@ -85,7 +85,7 @@ impl Rule for NotAnException {
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
             for item in items {
                 if what(scopes, item, false).is_some() || is_call_of_builtin(scopes, item) {
-                    let shown = one_line(cx, item);
+                    let shown = cx.one_line(item);
                     cx.report(
                         item,
                         format!("`{shown}` is not an exception class, so this clause raises `TypeError`"),

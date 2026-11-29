@@ -674,7 +674,6 @@ mod zero_divisor;
 
 /// Every rule of the pack.
 #[must_use]
-#[allow(clippy::too_many_lines, reason = "one line per rule")]
 pub fn all() -> Vec<Box<dyn Rule>> {
     let mut rules = Vec::new();
     rules.extend(basics());
@@ -1497,13 +1496,5 @@ fn typed() -> Vec<Box<dyn Rule>> {
 
 /// Metadata of a rule in the `tx0/java` package, at version 1 and without parameters.
 fn info(name: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> RuleInfo {
-    RuleInfo {
-        id: format!("tx0/java:{name}"),
-        tier,
-        level,
-        tags: tags.iter().map(|t| (*t).to_owned()).collect(),
-        params: Vec::new(),
-        summary: summary.to_owned(),
-        version: 1,
-    }
+    RuleInfo::new("java", name, tier, level, tags, summary)
 }

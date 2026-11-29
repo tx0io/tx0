@@ -2,7 +2,8 @@ use tx0_rule::Context;
 use tx0_rust::kind::{BIN_EXPR, CAST_EXPR, LITERAL, PAREN_EXPR, PATH, PATH_EXPR, PREFIX_EXPR};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{is_type, may_vary, one_line, operation, path_text, recovered, same_tokens};
+use crate::syntax::one_line_cut;
+use crate::syntax::{is_type, may_vary, operation, path_text, recovered, same_tokens};
 
 declare! {
     /// `a == a`, `x - x`, `done && done`: an operator applied to two copies of the same
@@ -43,7 +44,7 @@ impl IdenticalOperands {
             if recovered(expr) || constant(op.left) {
                 continue;
             }
-            let operand = one_line(cx, op.left);
+            let operand = one_line_cut(cx, op.left);
             let operator = op.operator;
             cx.report(expr, format!("both sides of `{operator}` are `{operand}`"))
                 .note("one side was probably meant to be something else")

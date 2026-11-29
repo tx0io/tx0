@@ -1,7 +1,8 @@
 use tx0_rule::Context;
 use tx0_rust::kind::{ASSIGN_EXPR, FIELD_EXPR, INDEX_EXPR, MACRO_ARGS, PATH_EXPR};
 
-use crate::syntax::{may_vary, one_line, operation, recovered, same_tokens, unparen};
+use crate::syntax::one_line_cut;
+use crate::syntax::{may_vary, operation, recovered, same_tokens, unparen};
 
 declare! {
     /// `x = x`, `self.len = self.len`: assigning something to itself does nothing, and
@@ -31,7 +32,7 @@ impl SelfAssignment {
             {
                 continue;
             }
-            let text = one_line(cx, target);
+            let text = one_line_cut(cx, target);
             cx.report(expr, format!("`{text}` is assigned to itself"))
                 .note("an assignment of a place to itself has no effect")
                 .emit();

@@ -161,7 +161,7 @@ pub fn constants(body: &Body, max_steps: u64) -> Constants {
                 }
             }
             for (i, (edge, _)) in block.term.edges().enumerate() {
-                if !taken[id.index()][i] && can_take(body, &block.term, i, &values) {
+                if !taken[id.index()][i] && can_take(&block.term, i, &values) {
                     taken[id.index()][i] = true;
                     reachable[edge.block.index()] = true;
                     changed = true;
@@ -205,7 +205,7 @@ fn join_params(
     changed
 }
 
-fn can_take(body: &Body, term: &Terminator<Pooled>, edge: usize, values: &[Value]) -> bool {
+fn can_take(term: &Terminator<Pooled>, edge: usize, values: &[Value]) -> bool {
     match term {
         Terminator::Branch { cond, .. } => match &values[cond.index()] {
             Value::Bool(b) => *b == (edge == 0),
@@ -223,10 +223,7 @@ fn can_take(body: &Body, term: &Terminator<Pooled>, edge: usize, values: &[Value
                 None => !(on.is_single() && arms.iter().any(|(c, _)| Value::of_constant(c) == *on)),
             }
         }
-        _ => {
-            let _ = body;
-            true
-        }
+        _ => true,
     }
 }
 

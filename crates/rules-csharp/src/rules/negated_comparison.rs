@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::PREFIX_EXPR;
 use tx0_rule::{Context, Rule};
 
-use crate::syntax::{one_line, operation, unparen};
+use crate::syntax::{operation, snippet, unparen};
 use crate::types::type_of;
 
 use super::info;
@@ -65,7 +65,7 @@ impl Rule for NegatedComparison {
                 }
                 _ => continue,
             };
-            let shown = one_line(cx, expr);
+            let shown = snippet(expr);
             cx.report(expr, format!("`{shown}` can use `{opposite}` instead of negating")).emit();
         }
     }

@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{one_line, recovered, same_tokens, unparen};
+use crate::syntax::{recovered, same_tokens, unparen};
 
 /// `if (c) { f(); } else { f(); }`: when every branch of an `if` does the same, the
 /// condition decides nothing. Usually one branch was copied and not changed. The same goes
@@ -51,7 +51,7 @@ impl Rule for IdenticalBranches {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in crate::syntax::nodes_of_kinds(cx, &[IF_STMT, CONDITIONAL_EXPR]) {
+        for node in cx.nodes_of_kinds(&[IF_STMT, CONDITIONAL_EXPR]) {
             if node.kind() == IF_STMT && !is_else_if(node) {
                 check_if(cx, node);
             } else if node.kind() == CONDITIONAL_EXPR {
@@ -61,7 +61,7 @@ impl Rule for IdenticalBranches {
                 if !same_tokens(*then, *otherwise) || literal || deliberate(*condition) || recovered(node) {
                     continue;
                 }
-                let value = one_line(cx, *then);
+                let value = cx.one_line(*then);
                 cx.report(node, format!("both outcomes of this conditional expression are `{value}`")).emit();
             }
         }

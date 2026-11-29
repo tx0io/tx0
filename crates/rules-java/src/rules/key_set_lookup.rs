@@ -5,7 +5,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::{Scopes, Target};
-use crate::syntax::{Call, one_line, same_tokens, unparen};
+use crate::syntax::{Call, same_tokens, unparen};
 
 /// `for (String key : counts.keySet()) { use(counts.get(key)); }` looks every key up
 /// again to get its value. Iterating over `counts.entrySet()` gives key and value together,
@@ -64,7 +64,7 @@ impl Rule for KeySetLookup {
                     && call.arguments().next().is_some_and(|a| is_key(&scopes, a, declarator))
             });
             let Some(lookup) = lookup else { continue };
-            let text = one_line(cx, map);
+            let text = cx.one_line(map);
             cx.report(lookup, format!("each value of `{text}` is looked up again by its key"))
                 .note("iterate over `entrySet()` to get keys and values together")
                 .emit();

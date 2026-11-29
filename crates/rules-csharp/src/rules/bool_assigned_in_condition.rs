@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::{CONDITIONAL_EXPR, DO_STMT, FOR_STMT, IF_STMT, WHILE_STMT};
 use tx0_rule::{Context, Rule};
 
-use crate::syntax::{bool_value, condition, one_line, operation, unparen};
+use crate::syntax::{bool_value, condition, operation, snippet, unparen};
 
 use super::info;
 
@@ -54,7 +54,7 @@ impl Rule for BoolAssignedInCondition {
             if bool_value(op.right).is_none() {
                 continue;
             }
-            let shown = one_line(cx, cond);
+            let shown = snippet(cond);
             cx.report(cond, format!("`{shown}` assigns in a condition")).note("compare with `==`").emit();
         }
     }

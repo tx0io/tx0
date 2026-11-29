@@ -2,7 +2,7 @@ use tx0_diagnostics::Applicability;
 use tx0_php::kind::{CONDITIONAL_EXPR, ISSET_EXPR};
 use tx0_rule::{Context, replace};
 
-use crate::syntax::{same_tokens, unparen};
+use crate::syntax::{same_tokens_any_case, unparen};
 
 rule! {
     /// `isset($opts['k']) ? $opts['k'] : 'x'`: the null coalescing operator says the same,
@@ -29,7 +29,7 @@ fn check(cx: &mut Context<'_>) {
         }
         let tested: Vec<_> = condition.children().collect();
         let [tested] = tested[..] else { continue };
-        if same_tokens(tested, unparen(then)) {
+        if same_tokens_any_case(tested, unparen(then)) {
             found.push((expr, format!("{} ?? {}", cx.text_of(then).trim(), cx.text_of(otherwise).trim())));
         }
     }

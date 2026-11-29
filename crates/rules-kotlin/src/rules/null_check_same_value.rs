@@ -55,7 +55,7 @@ impl Rule for NullCheckSameValue {
                 continue;
             }
             let replacement = text(value).to_owned();
-            cx.report(node, format!("the null check gives `{}` either way", one_line(value)))
+            cx.report(node, format!("the null check gives `{}` either way", snippet(value)))
                 .fix(Applicability::Safe, "use the value itself", vec![tx0_rule::replace(node, replacement)])
                 .emit();
         }

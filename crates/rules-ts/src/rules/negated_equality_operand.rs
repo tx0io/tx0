@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_ts::kind::{BANG, BINARY_EXPR, PREFIX_EXPR};
 
 use super::info;
-use crate::syntax::{one_line, operation, recovered};
+use crate::syntax::{operation, recovered};
 
 /// `!status === "done"`: `!` binds tighter than `===`, so this compares the boolean
 /// `!status` with a string, which is never equal. `status !== "done"` was meant.
@@ -62,10 +62,10 @@ impl Rule for NegatedEqualityOperand {
             if boolean_right || recovered(expr) {
                 continue;
             }
-            let meant = format!("!({} {} {})", one_line(cx, operand), op.operator, one_line(cx, op.right));
+            let meant = format!("!({} {} {})", cx.one_line(operand), op.operator, cx.one_line(op.right));
             cx.report(
                 expr,
-                format!("`!` applies to `{}` only; did you mean `{meant}`?", one_line(cx, operand)),
+                format!("`!` applies to `{}` only; did you mean `{meant}`?", cx.one_line(operand)),
             )
             .fix(Applicability::Unsafe, "negate the whole comparison", vec![replace(expr, meant)])
             .emit();

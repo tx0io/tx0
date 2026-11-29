@@ -44,11 +44,18 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
         imports: None,
         rules,
         summarize: Some(summary::summarize),
     }
+}
+
+/// Whether a path holds tests: it is in a directory named `test` or `tests`, as in the
+/// layout of Maven and Gradle.
+fn tests(path: &str) -> bool {
+    path.contains("/test/") || path.contains("/tests/") || path.starts_with("test/")
 }
 
 /// The names of the declarations around a node, outermost first, joined with dots:

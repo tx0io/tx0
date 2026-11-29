@@ -3,7 +3,7 @@ use tx0_java::kind::{BYTE_KW, CAST_EXPR, CHAR_KW, PRIMITIVE_TYPE};
 use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
-use crate::syntax::{Call, one_line, unparen};
+use crate::syntax::{Call, unparen};
 
 /// `(char) reader.read()` and `(byte) in.read()` convert the result before it can be
 /// compared with -1, the value that means the end of the input. After the cast, the end
@@ -55,7 +55,7 @@ impl Rule for UncheckedReadCast {
             if !call.named("read") || call.arg_count() != 0 || call.receiver.is_none() {
                 continue;
             }
-            let text = one_line(cx, operand);
+            let text = cx.one_line(operand);
             cx.report(cast, format!("`{text}` is cast to `{target}` before it is compared with -1"))
                 .note("keep the result in an `int`, compare it with -1, and cast afterwards")
                 .emit();

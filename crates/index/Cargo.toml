@@ -10,8 +10,10 @@ homepage.workspace = true
 publish.workspace = true
 
 [dependencies]
+tx0-parallel.workspace = true
 tx0-fingerprint.workspace = true
 tx0-format.workspace = true
+tx0-glob.workspace = true
 
 [dev-dependencies]
 tx0-testkit = { path = "../testkit" }

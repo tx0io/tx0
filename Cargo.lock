@@ -595,6 +595,7 @@ dependencies = [
  "tx0-json",
  "tx0-kotlin-rules",
  "tx0-net",
+ "tx0-parallel",
  "tx0-php-rules",
  "tx0-python-rules",
  "tx0-quality",
@@ -682,7 +683,7 @@ dependencies = [
 name = "tx0-config"
 version = "0.1.0-alpha.3"
 dependencies = [
- "tx0-index",
+ "tx0-glob",
  "tx0-testkit",
  "tx0-toml",
 ]
@@ -800,6 +801,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-glob"
+version = "0.1.0-alpha.3"
+
+[[package]]
 name = "tx0-go"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -853,6 +858,8 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-format",
+ "tx0-glob",
+ "tx0-parallel",
  "tx0-testkit",
 ]
 
@@ -967,6 +974,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-parallel"
+version = "0.1.0-alpha.3"
+
+[[package]]
 name = "tx0-php"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -1032,26 +1043,10 @@ dependencies = [
  "tx0-index",
  "tx0-json",
  "tx0-metrics",
+ "tx0-parallel",
  "tx0-python-rules",
  "tx0-rule",
  "tx0-store",
- "tx0-testkit",
-]
-
-[[package]]
-name = "tx0-query"
-version = "0.1.0-alpha.3"
-dependencies = [
- "tx0-fingerprint",
- "tx0-query-reference",
- "tx0-testkit",
-]
-
-[[package]]
-name = "tx0-query-reference"
-version = "0.1.0-alpha.3"
-dependencies = [
- "tx0-fingerprint",
  "tx0-testkit",
 ]
 
@@ -1433,6 +1428,7 @@ dependencies = [
  "tx0-json",
  "tx0-kotlin-rules",
  "tx0-metrics",
+ "tx0-parallel",
  "tx0-php-rules",
  "tx0-python-rules",
  "tx0-rule",

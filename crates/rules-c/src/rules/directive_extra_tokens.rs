@@ -66,7 +66,7 @@ impl Rule for DirectiveExtraTokens {
         found.sort_by_key(|(d, _)| d.text_range().start);
         for (directive, extra) in found {
             let what = String::from_utf8_lossy(word(directive)).into_owned();
-            let tokens = crate::syntax::one_line(cx, extra);
+            let tokens = cx.one_line(extra);
             cx.report(extra, format!("`#{what}` takes no `{tokens}` here"))
                 .note("put the text in a comment")
                 .emit();

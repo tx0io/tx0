@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::{MINUS2, PLUS2, POSTFIX_EXPR, RETURN_STMT};
 use tx0_rule::{Context, Rule};
 
-use crate::syntax::{is_local, one_line, unparen};
+use crate::syntax::{is_local, snippet, unparen};
 
 use super::info;
 
@@ -50,7 +50,7 @@ impl Rule for ReturnedPostfixIncrement {
             if !is_local(target) {
                 continue;
             }
-            let shown = one_line(cx, expr);
+            let shown = snippet(expr);
             cx.report(expr, format!("`return {shown}` returns the old value and loses the change")).emit();
         }
     }

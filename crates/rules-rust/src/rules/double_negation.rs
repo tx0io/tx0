@@ -1,7 +1,6 @@
+use crate::syntax::one_line_cut;
 use tx0_rule::Context;
 use tx0_rust::kind::{BANG, MINUS, PREFIX_EXPR};
-
-use crate::syntax::one_line;
 
 declare! {
     /// `!!x` is `x` for a `bool`, and `- -x` is `x`: two negations cancel. Written on
@@ -26,7 +25,7 @@ impl DoubleNegation {
             }) {
                 continue;
             }
-            let text = one_line(cx, expr);
+            let text = one_line_cut(cx, expr);
             cx.report(expr, format!("`{text}` negates twice")).emit();
         }
     }

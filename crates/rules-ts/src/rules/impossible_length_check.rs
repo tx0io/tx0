@@ -4,7 +4,7 @@ use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{AS_EXPR, BINARY_EXPR, TYPE_ASSERTION};
 
 use super::info;
-use crate::syntax::{Constant, constant, member, one_line, operation, recovered, unparen};
+use crate::syntax::{Constant, constant, member, operation, recovered, unparen};
 
 /// `items.length >= 0`, `list.size >= 0`: a length or size is never negative, so the test
 /// always holds. Usually `> 0` was meant.
@@ -73,7 +73,7 @@ impl Rule for ImpossibleLengthCheck {
             if recovered(expr) {
                 continue;
             }
-            let shown = one_line(cx, expr);
+            let shown = cx.one_line(expr);
             cx.report(expr, format!("`{shown}` is always {always}, since a length is never negative")).emit();
         }
     }

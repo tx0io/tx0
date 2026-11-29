@@ -5,7 +5,7 @@ use super::info;
 use tx0_java::kind::{BINARY_EXPR, METHOD_CALL};
 
 use crate::scope::Scopes;
-use crate::syntax::{one_line, operation};
+use crate::syntax::operation;
 use crate::types::{Type, type_of, unbox};
 
 /// `if (user != null & user.isActive())` evaluates both sides, so it throws a
@@ -62,7 +62,7 @@ impl Rule for NonShortCircuitLogic {
                 let short = if op.operator == "&" { "&&" } else { "||" };
                 found.push((
                     expr,
-                    format!("`{}` always evaluates both sides; `{short}` stops early", one_line(cx, expr)),
+                    format!("`{}` always evaluates both sides; `{short}` stops early", cx.one_line(expr)),
                 ));
             }
         }

@@ -43,6 +43,11 @@ pub fn pack() -> LanguagePack {
     pack_with(rules::all())
 }
 
+/// Whether a path holds tests: C has no convention for it, so no file counts as one.
+fn tests(_path: &str) -> bool {
+    false
+}
+
 /// The C pack with only the given rules, for tests.
 #[must_use]
 pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
@@ -53,6 +58,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated: left_alone,
         imports: None,
         rules,

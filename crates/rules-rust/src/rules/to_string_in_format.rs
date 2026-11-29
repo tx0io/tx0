@@ -1,7 +1,8 @@
 use tx0_rule::Context;
 use tx0_rust::kind::MACRO_CALL;
 
-use crate::syntax::{MethodCall, macro_args, macro_name, one_line, unparen};
+use crate::syntax::one_line_cut;
+use crate::syntax::{MethodCall, macro_args, macro_name, unparen};
 
 declare! {
     /// `format!("{}", x.to_string())` builds a `String` only for the formatting machinery
@@ -25,7 +26,7 @@ impl ToStringInFormat {
             for arg in args.iter().skip(skip) {
                 let Some(c) = MethodCall::of(unparen(*arg)) else { continue };
                 if c.named("to_string") && c.arg_count() == 0 {
-                    let text = one_line(cx, c.receiver);
+                    let text = one_line_cut(cx, c.receiver);
                     cx.report(*arg, format!("`{text}` can be formatted directly, without `to_string()`"))
                         .emit();
                 }

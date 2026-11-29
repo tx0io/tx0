@@ -3,7 +3,7 @@ use tx0_csharp::kind::BINARY_EXPR;
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::{Call, one_line, operation, unparen};
+use crate::syntax::{Call, operation, snippet, unparen};
 
 /// `items.Count() > 0` enumerates the whole sequence to count it, only to learn whether it is
 /// empty. `items.Any()` stops at the first element. Collections with a `Count` property make
@@ -52,7 +52,7 @@ impl Rule for CountInsteadOfAny {
                 _ => false,
             };
             if tests_empty {
-                let shown = one_line(cx, expr);
+                let shown = snippet(expr);
                 cx.report(expr, format!("`{shown}` counts every element to test for emptiness"))
                     .note("use `Any()`")
                     .emit();

@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{If, may_vary_besides_len, one_line, same_tokens, unparen};
+use crate::syntax::{If, may_vary_besides_len, same_tokens, unparen};
 
 /// `if a {} else if a {}`: a condition that repeats an earlier one of the same chain is
 /// false whenever it is reached, so its branch never runs. Usually one of the two was meant
@@ -55,7 +55,7 @@ impl Rule for DuplicateCondition {
                 }
                 match seen.iter().find(|earlier| same_tokens(**earlier, condition)) {
                     Some(&earlier) => {
-                        let text = one_line(cx, condition);
+                        let text = cx.one_line(condition);
                         cx.report(
                             condition,
                             format!("`{text}` is tested earlier in this chain, so this branch never runs"),

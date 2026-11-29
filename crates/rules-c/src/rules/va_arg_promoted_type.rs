@@ -46,7 +46,7 @@ impl Rule for VaArgPromotedType {
                 continue;
             };
             let promoted = if keyword.kind() == FLOAT_KW { "double" } else { "int" };
-            let shown = crate::syntax::one_line(cx, ty);
+            let shown = cx.one_line(ty);
             cx.report(ty, format!("`{shown}` arrives promoted to `{promoted}`, so `va_arg` cannot read it"))
                 .emit();
         }
