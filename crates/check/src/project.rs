@@ -32,8 +32,9 @@ use crate::{Checker, Request};
 
 const SUMMARY_DOMAIN: &str = "tx0 check summary v1";
 const OUTCOME_DOMAIN: &str = "tx0 check second phase v2";
-const PHASE_DOMAIN: &str = "tx0 check second phase result v1";
+const PHASE_DOMAIN: &str = "tx0 check second phase result v2";
 const PHASE_PRINT_DOMAIN: &str = "tx0 check second phase result by summaries v1";
+const RULES_DOMAIN: &str = "tx0 check second phase rules v1";
 
 /// Entries kept in memory before the memory starts over, as for analyses.
 const MEMORY_LIMIT: usize = 200_000;
@@ -251,6 +252,7 @@ fn print_key(
     wanted: &[usize],
     print: impl Fn(usize) -> Option<Fingerprint>,
 ) -> Fingerprint {
+    let mut rules = RulesPrints::default();
     let mut h = StableHasher::new(PHASE_PRINT_DOMAIN);
     h.write(request.build);
     h.write(&tx0_project::ENCODING_VERSION);
@@ -262,7 +264,7 @@ fn print_key(
         h.write(&pack.language.version);
         h.write(file.path);
         h.write(&print(n));
-        write_rules(&mut h, pack, &file.input.rules);
+        h.write(&rules.print(pack, &file.input.rules));
     }
     h.finish()
 }
@@ -366,6 +368,7 @@ fn take_by_prints(
 /// language, content and rules of every file whose summary it reads. Summaries follow from
 /// contents, the views from the summaries, and outcomes from the views and the rules.
 fn phase_key(checker: &Checker, request: &Request<'_>, files: &[File<'_>], wanted: &[usize]) -> Fingerprint {
+    let mut rules = RulesPrints::default();
     let mut h = StableHasher::new(PHASE_DOMAIN);
     h.write(request.build);
     h.write(&tx0_project::ENCODING_VERSION);
@@ -377,7 +380,7 @@ fn phase_key(checker: &Checker, request: &Request<'_>, files: &[File<'_>], wante
         h.write(&pack.language.version);
         h.write(file.path);
         h.write(&file.input.content);
-        write_rules(&mut h, pack, &file.input.rules);
+        h.write(&rules.print(pack, &file.input.rules));
     }
     h.finish()
 }
@@ -762,6 +765,22 @@ fn outcome_key(
     h.write(&summary.print());
     write_rules(&mut h, pack, &file.input.rules);
     h.finish()
+}
+
+/// The prints of the rules of the second phase of files, as [`write_rules`] writes them,
+/// made once for the files that share them: files of the same selection share one list.
+#[derive(Default)]
+struct RulesPrints(HashMap<(usize, *const (usize, Effective)), Fingerprint>);
+
+impl RulesPrints {
+    fn print(&mut self, pack: &LanguagePack, rules: &Arc<[(usize, Effective)]>) -> Fingerprint {
+        let at = (std::ptr::from_ref(pack).addr(), rules.as_ptr());
+        *self.0.entry(at).or_insert_with(|| {
+            let mut h = StableHasher::new(RULES_DOMAIN);
+            write_rules(&mut h, pack, rules);
+            h.finish()
+        })
+    }
 }
 
 /// The rules of the second phase of a file and their configuration, as part of a key.
