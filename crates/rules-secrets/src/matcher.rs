@@ -15,7 +15,10 @@ pub(crate) struct Matcher {
     classes: [u8; 256],
     /// Number of classes, the width of a row of `next`.
     width: usize,
-    /// `next[state * width + class]` is the state after reading a byte of `class`.
+    /// `next[state * width + class]` is the state after reading a byte of `class`, stored
+    /// as the start of its row, `state * width`, so that a step needs no multiplication;
+    /// [`OUTPUT`] is set when patterns end in that state, so that a step that ends none
+    /// looks at nothing else.
     next: Vec<u32>,
     /// `outputs[out_start[s]..out_start[s + 1]]` are the patterns that end in state `s`.
     out_start: Vec<u32>,
@@ -23,6 +26,9 @@ pub(crate) struct Matcher {
     /// The length of each pattern.
     lengths: Vec<u32>,
 }
+
+/// The bit of a transition that says patterns end in the state it leads to.
+const OUTPUT: u32 = 1 << 31;
 
 /// A pattern found in a text: which one, and the offset just after its last byte.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,18 +116,31 @@ impl Matcher {
         }
         out_start.push(u32::try_from(outputs.len()).expect("fewer than 2^32 outputs"));
         let lengths = patterns.iter().map(|p| u32::try_from(p.len()).expect("short patterns")).collect();
+        assert!(states * width < OUTPUT as usize, "the rows fit below the output bit");
+        let next = next
+            .iter()
+            .map(|&state| {
+                let state = state as usize;
+                let row = u32::try_from(state * width).expect("rows fit in 32 bits");
+                if out_start[state + 1] > out_start[state] { row | OUTPUT } else { row }
+            })
+            .collect();
         Self { classes, width, next, out_start, outputs, lengths }
     }
 
     /// Calls `found` for every occurrence of every pattern in `text`, in the order of their
     /// ends and, for equal ends, of the patterns.
     pub(crate) fn find(&self, text: &[u8], mut found: impl FnMut(Hit)) {
-        let mut state = 0usize;
+        let mut row = 0usize;
         for (i, &byte) in text.iter().enumerate() {
-            state = self.next[state * self.width + usize::from(self.classes[usize::from(byte)])] as usize;
-            let (start, end) = (self.out_start[state] as usize, self.out_start[state + 1] as usize);
-            for &pattern in &self.outputs[start..end] {
-                found(Hit { pattern, end: i + 1 });
+            let step = self.next[row + usize::from(self.classes[usize::from(byte)])];
+            row = (step & !OUTPUT) as usize;
+            if step & OUTPUT != 0 {
+                let state = row / self.width;
+                let (start, end) = (self.out_start[state] as usize, self.out_start[state + 1] as usize);
+                for &pattern in &self.outputs[start..end] {
+                    found(Hit { pattern, end: i + 1 });
+                }
             }
         }
     }
