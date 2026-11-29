@@ -128,7 +128,7 @@ const SERVED: [&str; 6] = ["check", "hook", "fix", "suppress", "explain", "basel
 /// The options of any command that take a value, so that the value is not read as a path.
 /// A test checks that every option the parsers take a value for is listed.
 #[cfg_attr(not(unix), allow(dead_code))]
-const WITH_VALUE: [&str; 27] = [
+const WITH_VALUE: [&str; 28] = [
     "--baseline",
     "--block",
     "--branch",

@@ -1087,9 +1087,9 @@ impl RuleFilter {
     fn preset<'c>(&self, catalog: &'c tx0_config::Catalog) -> Result<Option<&'c tx0_config::Preset>, Error> {
         let Some(name) = self.preset.as_deref() else { return Ok(None) };
         catalog.preset(name).map(Some).ok_or_else(|| {
-            let names = catalog.presets().map(|p| p.name.as_str());
-            let hint = tx0_config::closest(name, names.clone()).map_or_else(
-                || format!(", expected one of {}", names.collect::<Vec<_>>().join(", ")),
+            let names: Vec<&str> = catalog.presets().map(|p| p.name.as_str()).collect();
+            let hint = tx0_config::closest(name, names.iter().copied()).map_or_else(
+                || format!(", expected one of {}", names.join(", ")),
                 |close| format!("; did you mean `{close}`?"),
             );
             Error::Usage(format!("unknown preset `{name}`{hint}"))

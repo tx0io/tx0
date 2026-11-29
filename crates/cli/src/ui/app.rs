@@ -132,6 +132,8 @@ pub(crate) struct Status {
     pub(crate) progress: Option<(usize, usize)>,
     /// What the engine counts while it works, read for each frame.
     pub(crate) counts: Option<std::sync::Arc<tx0_check::Progress>>,
+    /// The rate of the analysis over the last frames, for the time left.
+    pub(crate) clock: crate::progress::Clock,
     pub(crate) note: Option<(String, Instant)>,
     pub(crate) failed: Option<String>,
     pub(crate) watch: Watch,

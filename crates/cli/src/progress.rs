@@ -263,8 +263,8 @@ struct Look {
 }
 
 /// What the drawing thread remembers between frames.
-#[derive(Default)]
-struct Clock {
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Clock {
     tick: usize,
     /// The phase of the last frame and when it began.
     phase: Option<(Phase, Instant)>,
@@ -277,7 +277,7 @@ struct Clock {
 }
 
 impl Clock {
-    fn note(&mut self, progress: &Progress, now: Instant) {
+    pub(crate) fn note(&mut self, progress: &Progress, now: Instant) {
         let phase = progress.phase();
         if self.phase.is_none_or(|(p, _)| p != phase) {
             self.phase = Some((phase, now));
@@ -301,6 +301,19 @@ impl Clock {
             let millis = (now - at).as_millis().max(1);
             u64::try_from(u128::from(done.saturating_sub(before)) * 1000 / millis).unwrap_or(u64::MAX)
         })
+    }
+
+    /// About how long the analysis of files takes still, once the rate can be told: after two
+    /// seconds and a twentieth of the work.
+    pub(crate) fn time_left(&self, progress: &Progress, now: Instant) -> Option<Duration> {
+        let (since, _) = self.analysing?;
+        let (work_done, work_total) = work(progress);
+        let recent = self.recent_rate(work_done, now).unwrap_or(0);
+        (now - since >= Duration::from_secs(2)
+            && recent > 0
+            && work_done < work_total
+            && work_done * 20 >= work_total)
+            .then(|| Duration::from_secs((work_total - work_done) / recent + 1))
     }
 
     fn in_phase(&self, now: Instant) -> Duration {
@@ -458,14 +471,7 @@ fn draw(
                 let spent = now - since;
                 let speed = rate(done.saturating_sub(before), spent);
                 parts.push((format!("{}/s", count(speed)), "2"));
-                // Said once the rate can be told: after two seconds and a twentieth of the work.
-                let recent = clock.recent_rate(work_done, now).unwrap_or(0);
-                if spent >= Duration::from_secs(2)
-                    && recent > 0
-                    && work_done < work_total
-                    && work_done * 20 >= work_total
-                {
-                    let left = Duration::from_secs((work_total - work_done) / recent + 1);
+                if let Some(left) = clock.time_left(progress, now) {
                     parts.push((format!("about {} left", duration(left)), "2"));
                 }
             }

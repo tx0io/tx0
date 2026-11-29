@@ -3,11 +3,11 @@
  <esc> back   <o> group by <L> level    <g> go to    <r> recheck  <q> quit
 ╭ Themes 2 ────────────────────────────────────────────────╮╭ About ───────────────────────────────────────────────────────────────╮
 │ ▲      1 Reliability                            ████░░░░ ││ Reliability                                                          │
-│ ▲      2 Style +1                               ████████ ││                                                                      │
+│ ▲      2 Style +1                               ████████ ││ Code that does not do what it appears to do.                         │
+│                                                          ││                                                                      │
 │                                                          ││ ● 0 ▲ 1 ◆ 0                                                          │
 │                                                          ││                                                                      │
 │                                                          ││ Enter shows them by pack.                                            │
-│                                                          ││                                                                      │
 │                                                          ││                                                                      │
 │                                                          ││                                                                      │
 │                                                          ││                                                                      │

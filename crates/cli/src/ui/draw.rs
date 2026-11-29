@@ -35,6 +35,7 @@ pub(crate) fn draw(app: &mut App, frame: &mut Frame<'_>) {
     frame.buffer_mut().set_style(area, theme.base());
     app.hits = super::app::Hits::default();
     app.status.frames = app.status.frames.wrapping_add(1);
+    note_rate(app);
     if area.width < MIN.0 || area.height < MIN.1 {
         let text =
             format!("tx0 ui needs {}x{}; this terminal is {}x{}.", MIN.0, MIN.1, area.width, area.height);
@@ -287,6 +288,16 @@ fn status_spans(app: &App, short: bool) -> Vec<Span<'static>> {
     spans
 }
 
+/// Notes the work done for the rate of the analysis, which starts anew with every check.
+fn note_rate(app: &mut App) {
+    match app.status.counts.as_deref() {
+        Some(counts) if app.status.busy.is_some() && counts.phase() == tx0_check::Phase::Analysing => {
+            app.status.clock.note(counts, std::time::Instant::now());
+        }
+        _ => app.status.clock = crate::progress::Clock::default(),
+    }
+}
+
 /// What the engine does while it is busy, from what it counts: the tree being scanned or
 /// read, the files being analysed with the one that takes long, the pass across files.
 fn busy_text(app: &App, what: &str) -> String {
@@ -305,6 +316,9 @@ fn busy_text(app: &App, what: &str) -> String {
             let mut text = format!("{what} {}/{} files", num(counts.done().min(total)), num(total));
             if let Some(slow) = counts.slow_file() {
                 let _ = write!(text, " · at {slow}");
+            }
+            if let Some(left) = app.status.clock.time_left(counts, std::time::Instant::now()) {
+                let _ = write!(text, " · about {} left", crate::console::duration(left));
             }
             Some(text)
         }
@@ -965,6 +979,9 @@ fn groups(app: &mut App, frame: &mut Frame<'_>, body: Rect, key: Key) {
         lines.extend(rule_card(app, &id, group.counts[0..3].iter().sum(), usize::from(side_inner.width)));
     } else {
         lines.push(Line::from(Span::styled(app.model.label(key, group.value), theme.strong())));
+        if let Some(about) = super::model::Model::about(key, group.value) {
+            lines.push(Line::from(Span::styled(about, theme.muted())));
+        }
         lines.push(Line::default());
     }
     lines.push(Line::from(counts_spans(&theme, group.counts, true)));

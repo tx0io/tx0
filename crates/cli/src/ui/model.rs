@@ -566,6 +566,16 @@ impl Model {
         }
     }
 
+    /// What a theme, a pack or a depth is about, for the side of a grouped list.
+    pub(crate) fn about(key: Key, value: u32) -> Option<String> {
+        match key {
+            Key::Theme => THEMES.get(value as usize).map(|t| t.description.to_owned()),
+            Key::Pack => PACKS.get(value as usize).map(|p| super::words::sentence(p.description)),
+            Key::Depth => Depth::ALL.get(value as usize).map(|d| d.description().to_owned()),
+            _ => None,
+        }
+    }
+
     pub(crate) fn index_of_id(&self, id: &str) -> Option<usize> {
         self.items.iter().position(|i| i.id == id)
     }

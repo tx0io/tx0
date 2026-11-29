@@ -3,14 +3,14 @@
  <esc> back   <o> group by <L> level    <g> go to    <r> recheck  <q> quit
 ╭ Depths 1 ────────────────────────────────────────────────╮╭ About ───────────────────────────────────────────────────────────────╮
 │ ▲      3 fast +1                                ████████ ││ fast                                                                 │
+│                                                          ││ One file at a time, including the flow of values within its          │
+│                                                          ││ functions.                                                           │
 │                                                          ││                                                                      │
 │                                                          ││ ● 0 ▲ 3 ◆ 0                                                          │
 │                                                          ││ 1 new since the baseline                                             │
 │                                                          ││ ✓ 2 with an automatic fix                                            │
 │                                                          ││                                                                      │
 │                                                          ││ Enter shows them by rule.                                            │
-│                                                          ││                                                                      │
-│                                                          ││                                                                      │
 │                                                          ││                                                                      │
 │                                                          ││                                                                      │
 │                                                          ││                                                                      │

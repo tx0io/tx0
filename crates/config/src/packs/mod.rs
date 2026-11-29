@@ -49,6 +49,16 @@ impl Depth {
     pub fn parse(text: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|d| d.as_str() == text)
     }
+
+    /// What the rules of this depth look at, in one sentence.
+    #[must_use]
+    pub const fn description(self) -> &'static str {
+        match self {
+            Self::Fast => "One file at a time, including the flow of values within its functions.",
+            Self::Project => "The declarations of the whole project: types, imports and members across files.",
+            Self::Deep => "Values followed across functions and files, such as input that reaches a query.",
+        }
+    }
 }
 
 impl fmt::Display for Depth {

@@ -3,13 +3,13 @@
  <esc> back   <o> group by <L> level    <g> go to    <r> recheck  <q> quit
 ╭ Packs 2 ─────────────────────────────────────────────────╮╭ About ───────────────────────────────────────────────────────────────╮
 │ ▲      2 style/conventions +1                   ████████ ││ style/conventions                                                    │
-│ ▲      1 reliability/logic                      ████░░░░ ││                                                                      │
+│ ▲      1 reliability/logic                      ████░░░░ ││ Idioms of the language and shorter ways to write the same.           │
+│                                                          ││                                                                      │
 │                                                          ││ ● 0 ▲ 2 ◆ 0                                                          │
 │                                                          ││ 1 new since the baseline                                             │
 │                                                          ││ ✓ 2 with an automatic fix                                            │
 │                                                          ││                                                                      │
 │                                                          ││ Enter shows them by rule.                                            │
-│                                                          ││                                                                      │
 │                                                          ││                                                                      │
 │                                                          ││                                                                      │
 │                                                          ││                                                                      │

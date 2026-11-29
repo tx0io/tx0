@@ -558,6 +558,16 @@ fn while_busy_the_status_says_what_the_engine_does() {
     let screen = frame(&mut app, 132, 36);
     assert!(screen.contains("checking 1,200/24,000 files"), "the planned total, not the batch: {screen}");
     snapshot("ui/busy-analysing-132x36", &screen);
+    // Once the rate can be told, the time left is said as well.
+    let now = Instant::now();
+    app.status.clock = crate::progress::Clock::default();
+    app.status.clock.note(&counts, now.checked_sub(Duration::from_secs(3)).unwrap());
+    counts.add_done(1_200, 0);
+    app.status.clock.note(&counts, now.checked_sub(Duration::from_secs(1)).unwrap());
+    counts.add_done(1_200, 0);
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains("checking 3,600/24,000 files · about "), "{screen}");
+    assert!(screen.contains(" s left"), "{screen}");
     counts.set_phase(Phase::CrossFile);
     counts.set_step_total(9_000);
     counts.add_step(3_000);
