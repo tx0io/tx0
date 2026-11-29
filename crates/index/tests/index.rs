@@ -295,3 +295,33 @@ fn probe_outside_root_is_not_indexed() {
     assert!(index.entries().is_empty());
     assert!(Path::new(&fx.probe).exists());
 }
+
+/// Refreshes that run at the same time and count their progress in the same counts, as two
+/// commands of one process do, must each read all of their own files.
+#[test]
+fn refreshes_sharing_counts_read_all_their_files() {
+    let trees: Vec<Fixture> = (0..2).map(|_| Fixture::new()).collect();
+    for tree in &trees {
+        for i in 0..400 {
+            tree.write(&format!("src/f{i:03}.go"), format!("package p // {i}\n").as_bytes());
+        }
+    }
+    let counts = tx0_index::Counts::default();
+    let options = Options { threads: 4, ..reading_only_go() };
+    for _ in 0..20 {
+        thread::scope(|scope| {
+            for tree in &trees {
+                let counts = &counts;
+                scope.spawn(move || {
+                    let mut index = Index::default();
+                    let changes =
+                        index.refresh_counted(&tree.root, &tree.probe, options, Some(counts)).unwrap();
+                    assert_eq!(index.entries().len(), 400, "{changes:?}");
+                    assert!(
+                        index.entries().iter().all(|e| e.content != metadata_fingerprint(&e.path, &e.stat))
+                    );
+                });
+            }
+        });
+    }
+}
