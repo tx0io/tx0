@@ -48,6 +48,9 @@ pub enum Resource {
     File,
     Pipe,
     Directory,
+    /// The result of a call of a function of the project, which owns an allocation if the
+    /// function returns one: only in the analysis of [`Facts::hypothetical`].
+    Returned,
 }
 
 impl Resource {
@@ -57,6 +60,7 @@ impl Resource {
             Self::File => 1,
             Self::Pipe => 2,
             Self::Directory => 3,
+            Self::Returned => 4,
         }
     }
 
@@ -65,6 +69,7 @@ impl Resource {
             1 => Self::File,
             2 => Self::Pipe,
             3 => Self::Directory,
+            4 => Self::Returned,
             _ => Self::Memory,
         }
     }
@@ -82,6 +87,20 @@ enum Tag {
     Released,
     /// The call site of the allocation, with the resource in the top bits.
     Owned,
+    /// The last call of a function of the project that the value was given to, with the
+    /// argument position in the low 8 bits: only in the analysis of
+    /// [`Facts::hypothetical`], where it stands for "released, if that function releases
+    /// its argument".
+    Handed,
+}
+
+/// The payload of [`Tag::Handed`].
+fn hand(site: u32, arg: usize) -> u32 {
+    (site << 8) | u32::try_from(arg.min(255)).unwrap_or(255)
+}
+
+fn unhand(payload: u32) -> (u32, u16) {
+    (payload >> 8, u16::try_from(payload & 0xff).unwrap_or(0))
 }
 
 const SITE_BITS: u32 = 28;
@@ -201,6 +220,72 @@ const RELEASERS: &[(&str, Resource)] = &[
     ("pclose", Resource::Pipe),
     ("closedir", Resource::Directory),
 ];
+
+/// Allocators and deallocators that projects and libraries name by convention, as redis's
+/// `zmalloc`, glib's `g_free` or the kernel's `kfree`. Only the analysis of
+/// [`Facts::hypothetical`] knows them: there they stand at the bottom of the wrappers a
+/// project builds on them, whose own definitions are often hidden behind conditional
+/// directives.
+const CONVENTION_ALLOCATORS: &[&str] = &[
+    "zmalloc",
+    "zcalloc",
+    "ztrymalloc",
+    "zstrdup",
+    "sdsnew",
+    "sdsnewlen",
+    "sdsempty",
+    "sdsdup",
+    "xmalloc",
+    "xcalloc",
+    "xzalloc",
+    "xstrdup",
+    "xstrndup",
+    "xmemdupz",
+    "g_malloc",
+    "g_malloc0",
+    "g_strdup",
+    "g_strndup",
+    "av_malloc",
+    "av_mallocz",
+    "av_strdup",
+    "CRYPTO_malloc",
+    "CRYPTO_zalloc",
+    "CRYPTO_strdup",
+    "sqlite3_malloc",
+    "sqlite3_malloc64",
+    "sqlite3_mprintf",
+    "kmalloc",
+    "kzalloc",
+    "kcalloc",
+    "kstrdup",
+    "vmalloc",
+    "vzalloc",
+    "kvmalloc",
+    "kvzalloc",
+    "PyMem_Malloc",
+    "PyMem_RawMalloc",
+];
+
+/// Deallocators by convention, see [`CONVENTION_ALLOCATORS`].
+const CONVENTION_RELEASERS: &[&str] = &[
+    "zfree",
+    "sdsfree",
+    "xfree",
+    "g_free",
+    "av_free",
+    "CRYPTO_free",
+    "curl_free",
+    "sqlite3_free",
+    "kfree",
+    "kvfree",
+    "vfree",
+    "kfree_sensitive",
+    "PyMem_Free",
+    "PyMem_RawFree",
+];
+
+/// Functions of the C library that return their first argument.
+const RETURN_FIRST: &[&str] = &["memset", "memcpy", "memmove", "strcpy", "strncpy", "strcat", "strncat"];
 
 /// Functions known to neither keep nor release their pointer arguments.
 const LEAVE_ALONE: &[&str] = &[
@@ -323,6 +408,8 @@ enum Model {
     Allocate(Resource),
     /// Neither keeps nor releases its arguments.
     Alone,
+    /// A function of the project, by name: only in the analysis of [`Facts::hypothetical`].
+    Project,
     Other,
 }
 
@@ -334,9 +421,37 @@ pub(crate) struct Facts<'b> {
     models: Vec<Model>,
     /// The canonical condition of each value, with whether it is negated.
     canon: Vec<(ValueId, bool)>,
+    hypothetical: bool,
 }
 
 impl<'b> Facts<'b> {
+    /// The facts of the analysis that also follows what is given to functions of the
+    /// project and what they return, as [`Tag::Handed`] and [`Resource::Returned`], for
+    /// the checks across calls. The plain analysis never has these facts, so what it finds
+    /// does not change.
+    pub(crate) fn hypothetical(body: &'b Body) -> Self {
+        let mut facts = Self::new(body);
+        facts.hypothetical = true;
+        for block in &body.blocks {
+            for inst in &body.insts[block.range()] {
+                if let Inst::Call(call) = inst
+                    && let Callee::Static(sym) = call.callee
+                    && facts.models.get(call.site as usize) == Some(&Model::Other)
+                {
+                    let name = body.symbol(sym);
+                    facts.models[call.site as usize] = if CONVENTION_RELEASERS.contains(&name) {
+                        Model::Release(Resource::Memory)
+                    } else if CONVENTION_ALLOCATORS.contains(&name) {
+                        Model::Allocate(Resource::Memory)
+                    } else {
+                        Model::Project
+                    };
+                }
+            }
+        }
+        facts
+    }
+
     pub(crate) fn new(body: &'b Body) -> Self {
         let mut canon: Vec<(ValueId, bool)> =
             (0..body.values.len()).map(|i| (ValueId(u32::try_from(i).unwrap_or(u32::MAX)), false)).collect();
@@ -394,7 +509,7 @@ impl<'b> Facts<'b> {
                 };
             }
         }
-        Self { body, models, canon }
+        Self { body, models, canon, hypothetical: false }
     }
 
     fn canonical(&self, value: ValueId) -> (ValueId, bool) {
@@ -435,6 +550,21 @@ impl<'b> Facts<'b> {
                 _ => Some(false),
             },
             Inst::Alloc { .. } => Some(false),
+            Inst::Op { op: OpKind::Neg, .. } => self.negated(value).map(|v| v == 0),
+            _ => None,
+        }
+    }
+
+    /// The value of `-c` for an integer constant `c`, which C writes for negative numbers.
+    fn negated(&self, value: ValueId) -> Option<i64> {
+        match self.body.def_inst(value)? {
+            Inst::Op { op: OpKind::Neg, args, .. } => match self.body.list(*args) {
+                [a] => match self.body.constant(*a) {
+                    Some(&Constant::Int(x)) => x.checked_neg(),
+                    _ => None,
+                },
+                _ => None,
+            },
             _ => None,
         }
     }
@@ -473,22 +603,31 @@ impl<'b> Facts<'b> {
         if !self.is_comparison(c) {
             return self.null(d, c).map(|null| null == negated);
         }
-        // An ordering of two integer constants, as in the first test of `for (i = 0; i < 6;`.
+        // An ordering of two integers known on the path, as in the first test of
+        // `for (i = 0; i < 6;` or in `n = p ? p->n : 0; if (n > 2)` where `p` is null. The
+        // canonical condition stands for `a < b` of its operands in the order of `<`, as
+        // [`Facts::new`] builds it, whatever its own operator: `a >= b` is its negation.
         if let Some(Inst::Op { op, args, .. }) = self.body.def_inst(c)
             && let [a, b] = self.body.list(*args)
-            && let (Some(Constant::Int(x)), Some(Constant::Int(y))) =
-                (self.body.constant(*a), self.body.constant(*b))
         {
-            let holds = match op {
-                OpKind::Lt => x < y,
-                OpKind::Le => x <= y,
-                OpKind::Gt => x > y,
-                OpKind::Ge => x >= y,
+            let (low, high) = match op {
+                OpKind::Lt | OpKind::Ge => (*a, *b),
+                OpKind::Gt | OpKind::Le => (*b, *a),
                 _ => return None,
             };
-            return Some(holds != negated);
+            let (Some(x), Some(y)) = (self.integer(d, low), self.integer(d, high)) else { return None };
+            return Some((x < y) != negated);
         }
         None
+    }
+
+    /// The integer a value holds on the paths of a disjunct: an integer constant, its
+    /// negation, or 0 for a value the disjunct knows is zero.
+    fn integer(&self, d: &Disjunct, value: ValueId) -> Option<i64> {
+        match self.body.constant(value) {
+            Some(&Constant::Int(x)) => Some(x),
+            _ => self.negated(value).or_else(|| (d.get(value, Tag::Null) == Some(1)).then_some(0)),
+        }
     }
 
     fn assume_null(&self, d: &mut Disjunct, value: ValueId, null: bool) -> bool {
@@ -535,6 +674,27 @@ impl<'b> Facts<'b> {
         }
     }
 
+    /// Makes a value own what another owns, and be null when it is.
+    fn alias(&self, d: &mut Disjunct, value: ValueId, of: ValueId) {
+        if let Some(payload) = d.get(of, Tag::Owned) {
+            d.set(value, Tag::Owned, payload);
+        }
+        if let Some(null) = self.null(d, of) {
+            d.set(value, Tag::Null, u32::from(null));
+        }
+    }
+
+    /// The value that last gave the variable of a value an allocation that is not null.
+    fn holder(&self, d: &Disjunct, value: ValueId) -> Option<ValueId> {
+        let named = self.body.value(value).name?;
+        d.0.iter()
+            .filter(|&&(v, t, _)| {
+                t == Tag::Owned && self.body.value(v).name == Some(named) && self.null(d, v) != Some(true)
+            })
+            .map(|&(v, _, _)| v)
+            .max()
+    }
+
     /// The name of a static callee.
     pub(crate) fn callee(&self, callee: &Callee) -> Option<&'b str> {
         match callee {
@@ -563,6 +723,8 @@ impl<'b> Facts<'b> {
                     Some(Model::Alone) => (None, None, true),
                     _ => (None, None, false),
                 };
+                let project =
+                    self.hypothetical && self.models.get(call.site as usize) == Some(&Model::Project);
                 for (i, &arg) in body.list(call.args).iter().enumerate() {
                     match release {
                         Some(((), resource)) if i == 0 => {
@@ -575,19 +737,53 @@ impl<'b> Facts<'b> {
                             if self.null(d, arg) != Some(true) {
                                 d.set(arg, Tag::Released, payload);
                             }
+                            // `free(p - HEADER)` gives back the block `p` points into.
+                            if self.hypothetical
+                                && let Some(Inst::Op { op: OpKind::Add | OpKind::Sub, args, .. }) =
+                                    body.def_inst(arg)
+                                && let Some(&base) = body.list(*args).first()
+                                && self.null(d, base) != Some(true)
+                            {
+                                d.set(base, Tag::Released, payload);
+                            }
                         }
                         _ if alone => {}
-                        _ => Self::escape(d, arg),
+                        _ => {
+                            Self::escape(d, arg);
+                            if project {
+                                d.set(arg, Tag::Handed, hand(call.site, i));
+                            }
+                        }
                     }
+                }
+                // `return memcpy(p, src, n);` returns `p` itself, which keeps what `p` owns.
+                if alone
+                    && self.callee(&call.callee).is_some_and(|n| RETURN_FIRST.contains(&n))
+                    && let ([dst], Some(&first)) = (body.list(call.dsts), body.list(call.args).first())
+                {
+                    self.alias(d, *dst, first);
                 }
                 if let (Some(((), resource)), [dst]) = (allocate, body.list(call.dsts)) {
                     d.set(*dst, Tag::Owned, pack(call.site, *resource));
+                }
+                if let (true, [dst]) = (project, body.list(call.dsts)) {
+                    d.set(*dst, Tag::Owned, pack(call.site, Resource::Returned));
                 }
             }
             Inst::Store { value, .. } => Self::escape(d, *value),
             Inst::Op { op, args, .. } if !matches!(op, OpKind::Eq | OpKind::Ne | OpKind::Not) => {
                 for &arg in body.list(*args) {
                     Self::escape(d, arg);
+                }
+            }
+            // The lowering lets a macro of a header, by its name in capitals, assign the
+            // variables declared without a value: what such a variable owned, it still
+            // owns as far as the analysis can tell.
+            Inst::Intrinsic { dst: Some(dst), name, args }
+                if body.symbol(*name) == "macro" && body.list(*args).is_empty() =>
+            {
+                if let Some(owner) = self.holder(d, *dst) {
+                    self.alias(d, *dst, owner);
                 }
             }
             Inst::Intrinsic { args, .. } | Inst::MakeClosure { captures: args, .. } => {
@@ -1026,6 +1222,191 @@ impl<'b> Paths<'b> {
                 }
             }
         });
+        out
+    }
+}
+
+/// What a function's own release or allocation depends on: that a function of the project
+/// releases its argument, or returns a new allocation.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub(crate) enum Needed {
+    /// The function of the call with this site releases the argument at this position.
+    Released { site: u32, arg: u16 },
+    /// The function of the call with this site returns a new allocation.
+    Fresh { site: u32 },
+}
+
+/// What becomes a finding once the functions of the project it names do their part.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Across {
+    UseAfterFree,
+    DoubleFree,
+    Leak,
+}
+
+/// What the analysis of [`Facts::hypothetical`] finds in a body.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Hypothetical {
+    /// Events with what they need, where they are, and the variable.
+    pub(crate) events: Vec<(Across, Vec<Needed>, Span, String)>,
+    /// Parameters, by number, released on every path that returns, with what that needs.
+    pub(crate) releases: Vec<(u16, Vec<Needed>)>,
+    /// What returning a new allocation, or null, on every path needs; `None` if the
+    /// function does not.
+    pub(crate) fresh: Option<Vec<Needed>>,
+}
+
+impl<'b> Paths<'b> {
+    /// Solves the analysis of [`Facts::hypothetical`] for a body; `None` if it does not
+    /// finish within its limits.
+    pub(crate) fn solve_hypothetical(body: &'b Body) -> Option<Self> {
+        let facts = Facts::hypothetical(body);
+        let results = solve(&PathAnalysis { facts: &facts }, body, Limits::default());
+        results.complete.then_some(Self { facts, results })
+    }
+
+    /// The events, released parameters and returned allocations of a body solved with
+    /// [`Paths::solve_hypothetical`]. `params` gives the number of each parameter value.
+    #[allow(clippy::too_many_lines, reason = "one pass for every kind of fact")]
+    pub(crate) fn hypothetical(&self, body: &'b Body, params: &[(ValueId, u16)]) -> Hypothetical {
+        let facts = &self.facts;
+        let mut out = Hypothetical::default();
+        let looped = loop_carried(body);
+        // Per parameter: what its release needs so far, or `None` once a return does not
+        // release it.
+        let mut releases: Vec<Option<Vec<Needed>>> = vec![Some(Vec::new()); params.len()];
+        let mut released_somewhere = vec![false; params.len()];
+        let mut fresh: Option<Vec<Needed>> = Some(Vec::new());
+        let mut fresh_somewhere = false;
+        let mut returns = 0usize;
+        let handed = |d: &Disjunct, v: ValueId| {
+            d.get(v, Tag::Handed).map(|p| {
+                let (site, arg) = unhand(p);
+                Needed::Released { site, arg }
+            })
+        };
+        let push = |out: &mut Hypothetical, kind: Across, needs: Vec<Needed>, span: Span, value: ValueId| {
+            let Some(name) = name_of(body, value) else { return };
+            if !out.events.iter().any(|e| e.0 == kind && e.2 == span) {
+                out.events.push((kind, needs, span, name));
+            }
+        };
+        self.visit(body, |point, disjuncts| match point {
+            Point::Inst { block, index, inst } => {
+                let span = body.spans_of(block)[index];
+                if let Some(base) = dereferenced(body, inst)
+                    && let Some(need) = disjuncts.iter().find_map(|d| handed(d, base))
+                {
+                    push(&mut out, Across::UseAfterFree, vec![need], span, base);
+                }
+                let Inst::Call(call) = inst else { return };
+                let model = facts.models.get(call.site as usize).copied();
+                let callee = facts.callee(&call.callee).unwrap_or("");
+                for (i, &arg) in body.list(call.args).iter().enumerate() {
+                    let need = disjuncts.iter().find_map(|d| handed(d, arg));
+                    match model {
+                        Some(Model::Release(Resource::Memory)) if i == 0 => {
+                            if let Some(need) = need {
+                                push(&mut out, Across::DoubleFree, vec![need], span, arg);
+                            }
+                        }
+                        Some(Model::Project) => {
+                            let second =
+                                Needed::Released { site: call.site, arg: u16::try_from(i).unwrap_or(0) };
+                            if let Some(need) = need {
+                                push(&mut out, Across::DoubleFree, vec![need, second], span, arg);
+                            } else if disjuncts
+                                .iter()
+                                .any(|d| matches!(Facts::released(d, arg), Some((_, Resource::Memory))))
+                            {
+                                push(&mut out, Across::DoubleFree, vec![second], span, arg);
+                            }
+                        }
+                        _ if READERS.contains(&callee) => {
+                            if let Some(need) = need {
+                                push(&mut out, Across::UseAfterFree, vec![need], span, arg);
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            Point::End { block, term } => {
+                let Terminator::Return(values) = term else { return };
+                let span = body.block(block).term_span;
+                let values = body.list(*values);
+                returns += 1;
+                for d in disjuncts {
+                    for (value, site, resource) in leaked(facts, d, values) {
+                        if resource != Resource::Returned {
+                            continue;
+                        }
+                        let carried =
+                            d.owners(pack(site, resource)).iter().any(|o| looped.binary_search(o).is_ok());
+                        // A variable of the name of what is returned may hold it on paths
+                        // the merge of disjuncts no longer tells apart.
+                        let returned = name_of(body, value).is_some_and(|n| {
+                            values.iter().any(|&v| name_of(body, v).as_deref() == Some(n.as_str()))
+                        });
+                        // The caller must know the allocation succeeded on this path, by a
+                        // test or a dereference: a function that reports failure through an
+                        // out-parameter returns null then, and the caller tests that instead.
+                        let known =
+                            d.owners(pack(site, resource)).iter().any(|o| facts.null(d, *o) == Some(false));
+                        if !carried && !returned && known {
+                            push(&mut out, Across::Leak, vec![Needed::Fresh { site }], span, value);
+                        }
+                    }
+                    for (slot, (&(value, _), somewhere)) in
+                        releases.iter_mut().zip(params.iter().zip(released_somewhere.iter_mut()))
+                    {
+                        let Some(needs) = slot else { continue };
+                        if matches!(Facts::released(d, value), Some((_, Resource::Memory))) {
+                            *somewhere = true;
+                        } else if let Some(need) = handed(d, value) {
+                            *somewhere = true;
+                            if !needs.contains(&need) {
+                                needs.push(need);
+                            }
+                        } else if facts.null(d, value) != Some(true) {
+                            *slot = None;
+                        }
+                    }
+                    if let Some(needs) = &mut fresh {
+                        match values {
+                            [v] if facts.null(d, *v) == Some(true) => {}
+                            [v] => match d.get(*v, Tag::Owned).map(unpack) {
+                                Some((_, Resource::Memory)) => fresh_somewhere = true,
+                                Some((site, Resource::Returned)) => {
+                                    fresh_somewhere = true;
+                                    let need = Needed::Fresh { site };
+                                    if !needs.contains(&need) {
+                                        needs.push(need);
+                                    }
+                                }
+                                _ => fresh = None,
+                            },
+                            _ => fresh = None,
+                        }
+                    }
+                }
+            }
+        });
+        if returns == 0 {
+            return out;
+        }
+        for ((slot, &(_, number)), somewhere) in releases.into_iter().zip(params).zip(released_somewhere) {
+            if let (Some(mut needs), true) = (slot, somewhere) {
+                needs.sort_unstable();
+                out.releases.push((number, needs));
+            }
+        }
+        if fresh_somewhere {
+            out.fresh = fresh.map(|mut n| {
+                n.sort_unstable();
+                n
+            });
+        }
         out
     }
 }
