@@ -41,10 +41,10 @@ impl Rule for UninitializedMocks {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("@Mock")
-            && !cx.text().contains("@Spy")
-            && !cx.text().contains("@InjectMocks")
-            && !cx.text().contains("@Captor")
+        if !cx.text_has("@Mock")
+            && !cx.text_has("@Spy")
+            && !cx.text_has("@InjectMocks")
+            && !cx.text_has("@Captor")
         {
             return;
         }
