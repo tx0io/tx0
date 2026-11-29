@@ -22,9 +22,9 @@ use tx0_diagnostics::{Finding, LineIndex, Look, Paint, Severity, finding_ids, pa
 use tx0_index::{Index, Scope};
 use tx0_sys::term::{Terminal, Waker};
 
-use crate::check::{Tree, checker};
+use crate::check::{Tree, checker, index_scope};
 use crate::console::{Console, count, duration, plural};
-use crate::watched::{self, Watched, changed_paths};
+use crate::watched::{Watched, changed_paths};
 use crate::{Context, Error, State, Target, fix};
 
 /// How long the engine waits for more changes before it writes the index and the cache.
@@ -225,7 +225,7 @@ fn serve(
         target,
         index: state.load(),
         state,
-        scope: watched::scope(&target.root),
+        scope: index_scope(&target.root),
         items: Arc::new(Vec::new()),
         unsaved: false,
     };
@@ -289,7 +289,7 @@ impl Engine<'_> {
     fn full(&mut self, send: &dyn Fn(Update), first: bool) -> Result<(), Error> {
         let start = Instant::now();
         let root = self.target.root.clone();
-        self.scope = watched::scope(&root);
+        self.scope = index_scope(&root);
         let changes = self
             .index
             .refresh_with(&root, &self.state.probe, crate::check::index_options())

@@ -32,8 +32,8 @@ use tx0_diagnostics::suppress::Baseline;
 use tx0_diagnostics::{Finding, finding_ids};
 use tx0_index::{Index, Scope};
 
-use crate::check::{BASELINE_FILE, CONFIG_FILE, Tree, checker, load_config};
-use crate::watched::{self, Watched, changed_paths};
+use crate::check::{BASELINE_FILE, CONFIG_FILE, Tree, checker, index_scope, load_config};
+use crate::watched::{Watched, changed_paths};
 use crate::{Context, Error, State, Target, fix, last, suppress, within};
 
 /// What the interface asks for.
@@ -208,7 +208,7 @@ fn serve(
     let tree = Tree::open(&target.root, &checker, context, tier)?;
     let state = State::for_root(&target.root, context);
     let index = state.load();
-    let scope = watched::scope(&target.root);
+    let scope = index_scope(&target.root);
     let mut engine = Engine {
         tree,
         target,
@@ -461,7 +461,7 @@ impl Engine<'_> {
         if !changes.is_empty() || changes.read > 0 {
             self.state.save(&self.index)?;
         }
-        self.scope = watched::scope(root);
+        self.scope = index_scope(root);
         let files = self.files();
         let (mut all, mut checked, mut cached, mut done) = (Vec::new(), 0, 0, 0);
         while done < files.len() {
@@ -509,7 +509,7 @@ impl Engine<'_> {
         let io = |e| Error::Io(root.clone(), e);
         let start = Instant::now();
         let changes = if structural {
-            self.scope = watched::scope(&root);
+            self.scope = index_scope(&root);
             self.index.refresh_with(&root, &self.state.probe, crate::check::index_options()).map_err(io)?
         } else {
             self.index.refresh_paths(&mut self.scope, paths).map_err(io)?

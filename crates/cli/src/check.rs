@@ -96,6 +96,11 @@ pub(crate) fn index_options() -> tx0_index::Options {
     tx0_index::Options { relevant: Some(relevant), ..tx0_index::Options::default() }
 }
 
+/// What belongs to the tree at `root`, decided path by path, with the options of the index.
+pub(crate) fn index_scope(root: &Path) -> tx0_index::Scope {
+    tx0_index::Scope::new(root, index_options())
+}
+
 /// What a long-running server keeps of analyses in memory, at most.
 const SERVER_MEMORY: usize = 64 << 20;
 
@@ -391,7 +396,7 @@ impl<'a> Tree<'a> {
         {
             return Ok(None);
         }
-        let mut tree = tx0_index::Scope::new(&self.root, tx0_index::Options::default());
+        let mut tree = index_scope(&self.root);
         tx0_index::Index::entries_of(&mut tree, scope).map(Some).map_err(|e| Error::Io(self.root.clone(), e))
     }
 

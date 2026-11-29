@@ -10,7 +10,7 @@ use tx0_diagnostics::suppress::Baseline;
 use tx0_diagnostics::{
     AgentRefs, Finding, Gone, Look, Paint, RuleMeta, Severity, Status, Summary, paint, symbol,
 };
-use tx0_index::{Index, Options as IndexOptions, Scope};
+use tx0_index::Index;
 use tx0_json::Writer;
 
 use crate::changes;
@@ -165,7 +165,7 @@ pub(crate) fn check(tree: &Tree<'_>, scope: &[String], options: &Options) -> Res
     // The same files a full refresh would index, decided path by path without a walk.
     let mut index = Index::default();
     let paths: Vec<String> = changed.all().iter().cloned().collect();
-    let mut walk = Scope::new(&tree.root, IndexOptions::default());
+    let mut walk = crate::check::index_scope(&tree.root);
     timed(tree.context, "refresh changed", || index.refresh_paths(&mut walk, &paths))
         .map_err(|e| Error::Io(tree.root.clone(), e))?;
     let mut checked = tree.check_index(&index, scope)?;

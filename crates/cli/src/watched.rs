@@ -12,10 +12,7 @@ use std::path::Path;
 use tx0_index::{Changes, Index, Scope};
 use tx0_sys::watch::{Event, Watcher};
 
-/// The scope of the tree at `root`, with the options of the index.
-pub(crate) fn scope(root: &Path) -> Scope {
-    Scope::new(root, crate::check::index_options())
-}
+use crate::check::index_scope;
 
 /// A watcher of a tree and the scope that says which of its directories are watched.
 pub(crate) struct Watched {
@@ -26,7 +23,7 @@ pub(crate) struct Watched {
 impl Watched {
     /// Watches every directory of the tree at `root`.
     pub(crate) fn start(root: &Path) -> io::Result<Self> {
-        let mut watched = Self { watcher: Watcher::new(root)?, scope: scope(root) };
+        let mut watched = Self { watcher: Watcher::new(root)?, scope: index_scope(root) };
         watch_below(&mut watched.watcher, &mut watched.scope, "")?;
         Ok(watched)
     }
@@ -34,7 +31,7 @@ impl Watched {
     /// Reads the scope again and watches the directories that belong to the tree now, after
     /// a structural batch.
     pub(crate) fn rewatch(&mut self) -> io::Result<()> {
-        self.scope = scope(self.scope.root());
+        self.scope = index_scope(self.scope.root());
         watch_below(&mut self.watcher, &mut self.scope, "")
     }
 
