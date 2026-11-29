@@ -674,7 +674,7 @@ fn mcp_root(args: &[&str]) -> Result<PathBuf, Error> {
         return one_path(args);
     }
     let root = Target::find(&[], None)?.root;
-    let home = std::env::var_os("HOME").and_then(|home| fs::canonicalize(home).ok());
+    let home = std::env::var_os("HOME").and_then(|home| tx0_sys::path::canonicalize(Path::new(&home)).ok());
     if root.parent().is_none() || home.as_deref() == Some(root.as_path()) {
         return Err(Error::Invalid(format!(
             "{} is not a project; start `tx0 mcp /path/to/project`, or start it in the project",

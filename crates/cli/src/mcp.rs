@@ -314,7 +314,7 @@ impl Server<'_> {
             if let Ok(inside) = path.strip_prefix(&self.root) {
                 inside
             } else {
-                canonical = std::fs::canonicalize(path).map_err(|_| outside())?;
+                canonical = tx0_sys::path::canonicalize(path).map_err(|_| outside())?;
                 canonical.strip_prefix(&self.root).map_err(|_| outside())?
             }
         } else {

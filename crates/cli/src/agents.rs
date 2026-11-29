@@ -225,9 +225,11 @@ fn named_files(paths: &[PathBuf], root: &Path, rules: &tx0_check::Checker) -> Ve
         } else {
             std::env::current_dir().unwrap_or_default().join(path)
         };
-        // A file that does not exist yet is found through its directory.
-        let full = std::fs::canonicalize(&full).unwrap_or_else(|_| {
-            match (full.parent().and_then(|d| std::fs::canonicalize(d).ok()), full.file_name()) {
+        // A file that does not exist yet is found through its directory. The root is in the
+        // ordinary form (`C:\work`, not `\\?\C:\work` on Windows), and so must the path be for
+        // it to be found below the root.
+        let full = tx0_sys::path::canonicalize(&full).unwrap_or_else(|_| {
+            match (full.parent().and_then(|d| tx0_sys::path::canonicalize(d).ok()), full.file_name()) {
                 (Some(dir), Some(name)) => dir.join(name),
                 _ => full.clone(),
             }
@@ -316,4 +318,44 @@ fn read_input(text: &str) -> Result<Input, Error> {
     }
     let event = value.get("hook_event_name").and_then(Value::as_str).map(str::to_owned);
     Ok(Input { paths: found, session: crate::session::id_of(Some(&value)), event })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::named_files;
+
+    /// Hooks name files in whatever form the client has: relative, absolute, through the
+    /// verbatim prefix on Windows, or not created yet. Each is found below the root, which is
+    /// in the ordinary form.
+    #[test]
+    fn named_files_are_found_below_the_root_in_every_form() {
+        let dir = tx0_testkit::TempDir::new();
+        let root = tx0_sys::path::canonicalize(dir.path()).unwrap();
+        std::fs::create_dir_all(root.join("src")).unwrap();
+        std::fs::write(root.join("src/a.go"), "package a\n").unwrap();
+        let outside = tx0_testkit::TempDir::new();
+        std::fs::write(outside.path().join("b.go"), "package b\n").unwrap();
+        let mut paths = vec![
+            root.join("src/a.go"),
+            root.join("src").join("..").join("src").join("a.go"),
+            root.join("src/new.go"),
+            outside.path().join("b.go"),
+        ];
+        // What `std::fs::canonicalize` returns on Windows, and some clients send.
+        let verbatim = std::fs::canonicalize(root.join("src/a.go")).unwrap();
+        if cfg!(windows) {
+            assert!(verbatim.to_string_lossy().starts_with(r"\\?\"), "{}", verbatim.display());
+        }
+        paths.push(verbatim);
+        paths.push(std::fs::canonicalize(root.join("src")).unwrap().join("other.go"));
+        let named = named_files(&paths, &root, crate::check::shared_checker());
+        assert_eq!(
+            named,
+            [
+                ("src/a.go".to_owned(), true),
+                ("src/new.go".to_owned(), false),
+                ("src/other.go".to_owned(), false)
+            ]
+        );
+    }
 }

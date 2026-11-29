@@ -325,3 +325,19 @@ fn refreshes_sharing_counts_read_all_their_files() {
         });
     }
 }
+
+/// The progress of the reading counts every file read, whether one thread or many read them.
+#[test]
+fn reading_progress_counts_files_read_on_one_thread_and_on_many() {
+    for threads in [1, 4] {
+        let fx = Fixture::new();
+        for i in 0..20 {
+            fx.write(&format!("f{i}.go"), format!("package p // {i}\n").as_bytes());
+        }
+        let counts = tx0_index::Counts::default();
+        let mut index = Index::default();
+        let options = Options { threads, ..Options::default() };
+        index.refresh_counted(&fx.root, &fx.probe, options, Some(&counts)).unwrap();
+        assert_eq!(counts.reading(), Some((20, 20)), "with {threads} threads");
+    }
+}

@@ -328,6 +328,11 @@ pub(crate) fn fingerprint_all(
         // Not worth a thread.
         return paths
             .iter()
+            .inspect(|_| {
+                if let Some(counts) = counts {
+                    counts.read.fetch_add(1, Ordering::Relaxed);
+                }
+            })
             .map(|path| match fingerprint_file(&root.join(path)) {
                 Ok(fp) => Ok(Some(fp)),
                 Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
