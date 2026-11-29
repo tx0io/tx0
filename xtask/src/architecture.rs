@@ -27,7 +27,7 @@ const LAYERS: &[(&str, &[&str])] = &[
         "support",
         &["testkit", "fingerprint", "glob", "json", "toml", "sys", "coverage", "net", "parallel", "sym"],
     ),
-    ("formats", &["format", "syntax", "ir", "store", "diagnostics", "rpc", "tui"]),
+    ("formats", &["format", "syntax", "ir", "store", "diagnostics", "rpc", "tui", "summary"]),
     (
         "files and front ends",
         &[
@@ -48,7 +48,6 @@ const LAYERS: &[(&str, &[&str])] = &[
             "lang-sql",
             "lang-ts",
             "lang-xml",
-            "summary",
         ],
     ),
     ("configuration", &["config", "c-preprocess", "interproc", "models"]),

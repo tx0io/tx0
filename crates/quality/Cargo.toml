@@ -22,8 +22,6 @@ tx0-rule.workspace = true
 tx0-store.workspace = true
 
 [dev-dependencies]
-tx0-go-rules = { path = "../rules-go" }
-tx0-python-rules = { path = "../rules-python" }
 tx0-testkit = { path = "../testkit" }
 
 [lints]

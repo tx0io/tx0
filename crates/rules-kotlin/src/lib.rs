@@ -13,7 +13,7 @@ use tx0_kotlin::kind::{
     CLASS_DECL, ENUM_ENTRY, FUN_DECL, NAME, OBJECT_DECL, PROPERTY_ACCESSOR, PROPERTY_DECL,
     SECONDARY_CONSTRUCTOR, TYPEALIAS_DECL,
 };
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_syntax::SyntaxNode;
 
 pub mod lower;
@@ -26,12 +26,12 @@ pub use rules::all as rules;
 /// The Kotlin pack with all its rules.
 #[must_use]
 pub fn pack() -> LanguagePack {
-    pack_with(rules::all())
+    pack_with(tx0_rule::Rules::lazy(rules::all))
 }
 
 /// The Kotlin pack with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
     LanguagePack {
         language: &tx0_kotlin::KOTLIN,
         extensions: &["kt", "kts"],
@@ -41,7 +41,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         skips,
         tests,
         generated,
-        rules,
+        rules: rules.into(),
         summarize: None,
         imports: None,
     }

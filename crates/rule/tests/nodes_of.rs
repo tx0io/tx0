@@ -44,7 +44,7 @@ fn pack() -> LanguagePack {
         tests: |_| false,
         generated: |_| false,
         imports: None,
-        rules: Vec::new(),
+        rules: Vec::new().into(),
         summarize: None,
     }
 }

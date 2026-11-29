@@ -16,8 +16,5 @@ tx0-rule.workspace = true
 tx0-sql.workspace = true
 tx0-syntax.workspace = true
 
-[dev-dependencies]
-tx0-testkit = { path = "../testkit" }
-
 [lints]
 workspace = true

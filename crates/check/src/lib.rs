@@ -28,7 +28,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, OnceLock, mpsc};
 use std::thread;
 
-use tx0_config::{Catalog, Config, Effective, ParamValue, resolve, resolve_key};
+use tx0_config::{Catalog, Config, Effective, ParamValue, RuleInfo, resolve, resolve_key};
 use tx0_diagnostics::Finding;
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::{Fingerprint, StableHasher};
@@ -230,12 +230,16 @@ impl Plan<'_> {
 /// selection is made once per check rather than once per file.
 type Selections = Vec<Mutex<HashMap<Vec<bool>, Arc<Selection>>>>;
 
+/// The environments of the packs for one check, each made the first time a file of its
+/// pack needs it: most checks have files of few languages.
+type Environments = Vec<OnceLock<Option<Box<dyn Environment>>>>;
+
 /// What the files of one check share: the selections of rules, the environments of the
 /// packs, the project files read so far and how many files each pack alone handles.
 #[derive(Clone, Copy)]
 struct Run<'r> {
     selections: &'r Selections,
-    environments: &'r [Option<Box<dyn Environment>>],
+    environments: &'r Environments,
     projects: &'r ProjectFiles,
     shares: &'r [usize],
 }
@@ -557,8 +561,8 @@ impl Checker {
     /// The rules of the pack or overlay in `slot`.
     fn rules_at(&self, slot: usize) -> &[Box<dyn Rule>] {
         match self.packs.get(slot) {
-            Some(pack) => &pack.rules,
-            None => &self.overlays[slot - self.packs.len()].rules,
+            Some(pack) => &pack.rules[..],
+            None => &self.overlays[slot - self.packs.len()].rules[..],
         }
     }
 
@@ -603,15 +607,46 @@ impl Checker {
         self
     }
 
-    /// The environments of the packs for a tree, in the order of the packs.
-    fn environments(&self, root: &Path) -> Vec<Option<Box<dyn Environment>>> {
-        self.packs
-            .iter()
-            .map(|pack| {
-                let (_, make) = self.environments.iter().find(|(name, _)| *name == pack.language.name)?;
-                make(root)
-            })
-            .collect()
+    /// The environment of the pack `at` for a tree, if the pack has one.
+    fn environment(&self, at: usize, root: &Path) -> Option<Box<dyn Environment>> {
+        let name = self.packs[at].language.name;
+        let (_, make) = self.environments.iter().find(|(language, _)| *language == name)?;
+        make(root)
+    }
+
+    /// The environment of the pack `at` for the tree of a check, made on first use.
+    fn environment_in<'e>(
+        &self,
+        environments: &'e Environments,
+        at: usize,
+        root: &Path,
+    ) -> Option<&'e dyn Environment> {
+        environments[at].get_or_init(|| self.environment(at, root)).as_deref()
+    }
+
+    /// What the checker knows of the rule `id`. The rules of the packs that ran are looked
+    /// at first, so that a check does not make the rules of every pack to describe its
+    /// findings.
+    #[must_use]
+    pub fn rule(&self, id: &str) -> Option<&RuleInfo> {
+        if let Some(catalog) = self.catalog.get() {
+            return catalog.rule(id);
+        }
+        let made = (0..self.slots.len()).filter(|&slot| self.rules_made(slot));
+        for slot in made {
+            if let Some(info) = self.slot(slot).catalog.rule(id) {
+                return Some(info);
+            }
+        }
+        self.catalog().rule(id)
+    }
+
+    /// Whether the rules of the pack or overlay in `slot` have been made.
+    fn rules_made(&self, slot: usize) -> bool {
+        match self.packs.get(slot) {
+            Some(pack) => pack.rules.are_made(),
+            None => self.overlays[slot - self.packs.len()].rules.are_made(),
+        }
     }
 
     #[must_use]
@@ -752,7 +787,7 @@ impl Checker {
         let selections: Selections = self.slots.iter().map(|_| Mutex::default()).collect();
         // The report is ordered by position again below.
         let schedule = Schedule::new(request.files);
-        let environments = self.environments(request.root);
+        let environments: Environments = self.packs.iter().map(|_| OnceLock::new()).collect();
         let run = Run {
             selections: &selections,
             environments: &environments,
@@ -825,7 +860,8 @@ impl Checker {
             .collect();
         report.second_phase = project::run(self, request, &mut second);
         drop(second);
-        report.notes = environments.iter().flatten().flat_map(|e| e.notes()).collect();
+        report.notes =
+            environments.iter().filter_map(OnceLock::get).flatten().flat_map(|e| e.notes()).collect();
         for (_, outcome) in outcomes {
             if outcome.unreadable {
                 report.unreadable.push(outcome.path);
@@ -869,7 +905,7 @@ impl Checker {
             self.plan(path, size, language, |slot| Arc::new(self.select(request.config, slot, path)))?;
         let pack = plan.pack;
         let facts = project_facts(request.root, path, &plan.pack_rules());
-        let environment = plan.language.and_then(|at| self.environments(request.root).swap_remove(at));
+        let environment = plan.language.and_then(|at| self.environment(at, request.root));
         let view = environment.filter(|e| e.covers(path)).and_then(|e| e.view(path, text));
         let content = content_fingerprint(text.as_bytes());
         let key = cache_key(request, pack, path, content, view.as_ref(), plan.key(self), &facts);
@@ -968,8 +1004,10 @@ impl Checker {
         let pack_rules = plan.pack_rules();
         let facts = projects.facts(request.root, &entry.path, &pack_rules);
         let unreadable = || plan.reports_unreadable().then(|| FileOutcome::unreadable(entry));
-        let environment =
-            plan.language.and_then(|at| environments[at].as_deref()).filter(|e| e.covers(&entry.path));
+        let environment = plan
+            .language
+            .and_then(|at| self.environment_in(environments, at, request.root))
+            .filter(|e| e.covers(&entry.path));
         let mut text = None;
         let mut view = None;
         // An entry the index left for the check to hash (see `tx0_index::Options::hash_later`)

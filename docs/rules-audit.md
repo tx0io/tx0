@@ -105,3 +105,29 @@ The first run found 612 problems in 1277 rules. They were fixed as follows.
 - **Deep and damaged input.** The chain tests cover more operators and nesting, and
   measure growth in optimized builds; a new test runs every rule on damaged and random
   input.
+
+## The default tier
+
+A second pass looked only at the rules of the tier `default`, which run without any
+configuration. Such a rule finds a bug or a security problem (tag `bug` or `security`), its
+precision on the corpus of `docs/calibration` has a lower bound of at least 90 %, or all of
+its findings there were judged true, and no single project holds most of them.
+
+- **Tiers.** 15 rules left default for the policy of the calibration: five whose findings
+  come mostly from one project, and ten that find smells rather than defects. The packs
+  without a corpus in the calibration (C++, C#, CSS, Kotlin, PHP and SQL) were run at tier
+  default on the trees of their benchmark corpora, and up to eight findings per rule were
+  judged. 32 rules with false findings moved to recommended; the commit lists the cause of
+  each. Rules whose other verdicts are only fixtures, generated files or tests outside test
+  directories stayed.
+- **Fixes of rules.** `cpp:uninitialized-read` counts `T x{...}` and `T x(...)` as
+  initialized. Four rules for a framework (Spring Security, Mockito, Flask and React) check
+  the imports of the file first.
+- **Metadata and tests.** Ten security rules got the CWE of what they find, six summaries
+  and twelve documentation comments were rewritten, and about twenty default rules got
+  code their examples must leave alone, variants, or a test of their fix. The audit now
+  reads the `rule!` declarations of the PHP pack.
+
+What remains for the default tier are six concepts that carry different names across
+packs, such as `nan-comparison` and `nan-equality`, and the packs above need a corpus of
+their own in `docs/calibration` to measure their default rules the same way as the others.

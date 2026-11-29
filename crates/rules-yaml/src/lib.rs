@@ -10,7 +10,7 @@
 // Rules name many kinds; importing them all reads better than listing them.
 #![allow(clippy::wildcard_imports)]
 
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_syntax::SyntaxNode;
 use tx0_yaml::kind::{KEY, MAPPING_ENTRY};
 
@@ -22,12 +22,12 @@ pub use rules::all as rules;
 /// The YAML pack with all its rules.
 #[must_use]
 pub fn pack() -> LanguagePack {
-    pack_with(rules::all())
+    pack_with(tx0_rule::Rules::lazy(rules::all))
 }
 
 /// The pack with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
     LanguagePack {
         language: &tx0_yaml::YAML,
         extensions: &["yml", "yaml"],
@@ -38,7 +38,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         tests: tx0_rule::in_test_directory,
         generated: |_| false,
         imports: None,
-        rules,
+        rules: rules.into(),
         summarize: None,
     }
 }
