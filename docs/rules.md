@@ -2020,7 +2020,7 @@ Files, connections, cancel functions and other resources that are not released.
 | `tx0/c:leak-on-early-return` | recommended | warning | fast | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
 | `tx0/c:realloc-same-pointer` | recommended | warning | fast | bug, cwe-401 | the result of `realloc` is assigned to the pointer it was given, which is lost if it fails |
 | `tx0/c:stream-not-closed` | recommended | warning | fast | bug, cwe-775 | a function returns while a stream or directory it opened is still open |
-| `tx0/c:leak-across-calls` | all | warning | fast | bug, cwe-401 | a new allocation returned by a function the code calls is lost when the caller returns |
+| `tx0/c:leak-across-calls` | all | warning | deep | bug, cwe-401 | a new allocation returned by a function the code calls is lost when the caller returns |
 
 #### Rust
 
@@ -2454,7 +2454,7 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/go:index-out-of-bounds-across-calls` | all | warning | fast | bug, cwe-129 | an index is out of range through a call: the length or a negative number passed to a parameter that indexes on every path |
+| `tx0/go:index-out-of-bounds-across-calls` | all | warning | deep | bug, cwe-129 | an index is out of range through a call: the length or a negative number passed to a parameter that indexes on every path |
 
 #### JavaScript and TypeScript
 
@@ -2467,7 +2467,7 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/java:index-out-of-bounds-across-calls` | all | warning | fast | bug, cwe-129 | an index is out of range through a call: the length or a negative number passed to a parameter that indexes on every path |
+| `tx0/java:index-out-of-bounds-across-calls` | all | warning | deep | bug, cwe-129 | an index is out of range through a call: the length or a negative number passed to a parameter that indexes on every path |
 
 #### C
 
@@ -2525,9 +2525,9 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/c:unbounded-string-copy` | strict | warning | fast | security, cwe-120 | a string is copied or appended with a function that does not know the size of the destination |
 | `tx0/c:uninitialized-read` | strict | warning | fast | bug, cwe-457 | a local variable is read before any value is assigned to it |
 | `tx0/c:use-after-free` | strict | warning | fast | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
-| `tx0/c:double-free-across-calls` | all | warning | fast | bug, cwe-415 | memory is freed again after a function the code calls freed it, or the other way round |
-| `tx0/c:index-out-of-bounds-across-calls` | all | warning | fast | bug, cwe-129 | an index is out of bounds through a call: a negative number passed to a parameter that indexes on every path |
-| `tx0/c:use-after-free-across-calls` | all | warning | fast | bug, cwe-416 | memory is used after a function the code calls freed it |
+| `tx0/c:double-free-across-calls` | all | warning | deep | bug, cwe-415 | memory is freed again after a function the code calls freed it, or the other way round |
+| `tx0/c:index-out-of-bounds-across-calls` | all | warning | deep | bug, cwe-129 | an index is out of bounds through a call: a negative number passed to a parameter that indexes on every path |
+| `tx0/c:use-after-free-across-calls` | all | warning | deep | bug, cwe-416 | memory is used after a function the code calls freed it |
 
 #### Rust
 
@@ -2627,7 +2627,7 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | `tx0/go:replace-count-zero` | default | warning | fast | bug | `strings.Replace` or `bytes.Replace` is told to make no replacements |
 | `tx0/go:split-count-zero` | default | warning | fast | bug | `strings.SplitN` or `bytes.SplitN` is asked for zero parts and returns nil |
 | `tx0/go:narrowing-parsed-int` | recommended | warning | fast | security, cwe-190 | a parsed integer is converted to a smaller type without a bounds check, so it may wrap |
-| `tx0/go:division-by-zero-across-calls` | all | warning | fast | bug, cwe-369 | an integer divisor is zero through a call: 0 passed to a parameter that divides on every path |
+| `tx0/go:division-by-zero-across-calls` | all | warning | deep | bug, cwe-369 | an integer divisor is zero through a call: 0 passed to a parameter that divides on every path |
 
 #### Python
 
@@ -2677,7 +2677,7 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | `tx0/java:odd-remainder` | recommended | warning | fast | bug | an odd check compares `% 2` with 1, which fails for negative numbers |
 | `tx0/java:repeated-alternation-overflow` | recommended | warning | fast | bug | a regular expression repeats a group of single-character alternatives without bound, which recurses once per character and overflows the stack on long input |
 | `tx0/java:sign-extended-byte` | recommended | warning | fast | bug | a signed byte is combined with shifted bits without a mask, so its sign bits overwrite them |
-| `tx0/java:division-by-zero-across-calls` | all | warning | fast | bug, cwe-369 | an integer divisor is zero through a call: 0 passed to a parameter that divides on every path |
+| `tx0/java:division-by-zero-across-calls` | all | warning | deep | bug, cwe-369 | an integer divisor is zero through a call: 0 passed to a parameter that divides on every path |
 
 #### Kotlin
 
@@ -2720,7 +2720,7 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | `tx0/c:signed-unsigned-comparison` | strict | warning | fast | bug | a signed variable is compared with an unsigned one, so a negative value compares as a large one |
 | `tx0/c:stream-character-in-char` | strict | warning | fast | bug, cwe-197 | the result of `getchar`, `getc` or `fgetc` is stored in a `char`, where `EOF` cannot be told apart |
 | `tx0/c:unsigned-negation` | strict | warning | fast | bug, cwe-191 | an unsigned value is negated, which gives a large positive number |
-| `tx0/c:division-by-zero-across-calls` | all | warning | fast | bug, cwe-369 | a divisor is zero through a call: 0 passed to a parameter that divides on every path |
+| `tx0/c:division-by-zero-across-calls` | all | warning | deep | bug, cwe-369 | a divisor is zero through a call: 0 passed to a parameter that divides on every path |
 
 #### PHP
 

@@ -24,11 +24,11 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `security/configuration` | debug modes, CORS, security headers, listening addresses, hidden characters, and the supply chain: dependency versions, repositories and the integrity of included code | 5 | 6 | 6 | 3 | 3 | 1 | 9 | 2 | 3 | | 2 | 9 | 1 | | | 3 | | 7 | 60 | 6/34/20/0 | 60/0/0 |
 | `security/iac` | infrastructure written as code: public buckets, open policies, privileged containers, unencrypted storage | | 11 | 10 | | | | | | | | 3 | 27 | 31 | | | | | | 82 | 4/49/29/0 | 82/0/0 |
 | `reliability/null-safety` | values that are null or nil where they are used | 10 | 3 | 4 | 10 | 3 | 7 | 2 | | 7 | 6 | | | | | 11 | | | | 63 | 26/25/8/4 | 62/1/0 |
-| `reliability/resources` | files, connections, cancel functions and other resources that are not released | 15 | 1 | | 2 | | 7 | | 1 | 4 | 5 | | | | | 5 | 2 | | | 42 | 11/29/1/1 | 42/0/0 |
+| `reliability/resources` | files, connections, cancel functions and other resources that are not released | 15 | 1 | | 2 | | 7 | | 1 | 4 | 5 | | | | | 5 | 2 | | | 42 | 11/29/1/1 | 41/0/1 |
 | `reliability/error-handling` | errors and exceptions that are ignored, swallowed, too broad or lost | 16 | 17 | 9 | 19 | 16 | 2 | 15 | 7 | 18 | 13 | | 1 | | | 6 | 3 | | | 142 | 37/61/44/0 | 142/0/0 |
 | `reliability/concurrency` | races, locks, threads, goroutines, coroutines and async code | 16 | 5 | 11 | 29 | 26 | 3 | | 12 | 12 | 8 | | | | | | | | | 122 | 42/63/14/3 | 120/2/0 |
-| `reliability/memory-safety` | use after free, double free, bounds, uninitialized memory and unsafe code | 1 | | 2 | 1 | | 55 | | 13 | | 50 | | 1 | | | | | | | 123 | 62/38/18/5 | 123/0/0 |
-| `reliability/arithmetic` | overflow, division, precision, signs, shifts and numeric literals | 12 | 6 | 10 | 19 | 7 | 26 | 1 | 9 | 10 | 15 | | | | | 2 | | | 1 | 118 | 64/32/19/3 | 117/1/0 |
+| `reliability/memory-safety` | use after free, double free, bounds, uninitialized memory and unsafe code | 1 | | 2 | 1 | | 55 | | 13 | | 50 | | 1 | | | | | | | 123 | 62/38/18/5 | 118/0/5 |
+| `reliability/arithmetic` | overflow, division, precision, signs, shifts and numeric literals | 12 | 6 | 10 | 19 | 7 | 26 | 1 | 9 | 10 | 15 | | | | | 2 | | | 1 | 118 | 64/32/19/3 | 114/1/3 |
 | `reliability/control-flow` | unreachable code, endless loops, decided conditions and fall-through | 13 | 14 | 20 | 16 | 8 | 31 | 14 | 5 | 11 | 18 | | 1 | | | 14 | | | | 165 | 79/62/24/0 | 165/0/0 |
 | `reliability/logic` | expressions and statements that do not do what they appear to do | 20 | 38 | 34 | 34 | 4 | 22 | 28 | 10 | 21 | 18 | 12 | 6 | 2 | | 49 | 19 | 16 | 12 | 345 | 177/129/38/1 | 342/3/0 |
 | `reliability/api-misuse` | calls with wrong arguments, ignored results and deprecated or removed APIs | 23 | 27 | 28 | 27 | 5 | 13 | 21 | 2 | 10 | 6 | 3 | 8 | | | 11 | 6 | 21 | 7 | 218 | 122/69/27/0 | 213/5/0 |
