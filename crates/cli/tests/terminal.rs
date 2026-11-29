@@ -322,3 +322,41 @@ fn watch_says_what_it_does_from_the_start() {
     term.press("q");
     assert!(term.finish());
 }
+
+/// `tx0 fix` on a terminal: the diff in color with `--diff`, a check mark per file, what was
+/// not fixed and why, the totals, and a hint after a dry run; the file is untouched by a dry
+/// run and fixed by a real one.
+#[test]
+fn fix_on_a_terminal_shows_the_diff_in_color_and_what_was_not_fixed() {
+    let project = Project::new();
+    project.write("tx0.toml", common::ALL_TIER);
+    let go =
+        "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
+    project.write("p.go", go);
+
+    let mut dry = Term::start(&project, &["fix", "--dry-run"], &[]);
+    assert!(dry.finish(), "{}", dry.raw());
+    let text = dry.text();
+    assert!(text.contains("✔ would fix 1 finding in p.go"), "{text}");
+    assert!(text.contains("1 fix would be applied in 1 file"), "{text}");
+    assert!(text.contains("`tx0 fix --dry-run --diff` shows the changes"), "{text}");
+    assert_eq!(project.read("p.go"), go, "a dry run changes nothing");
+
+    let mut diff = Term::start(&project, &["fix", "--dry-run", "--diff"], &[]);
+    assert!(diff.finish(), "{}", diff.raw());
+    let raw = diff.raw();
+    assert!(raw.contains("\x1b[31m-") && raw.contains("break"), "the removed line in red: {raw:?}");
+    assert!(diff.text().contains("+++ b/p.go"), "{}", diff.text());
+    assert!(!diff.text().contains("shows the changes"), "no hint when the diff is shown");
+
+    // An id that has no fix is named with the reason; with nothing applied the run fails.
+    let mut unknown = Term::start(&project, &["fix", "NOSUCHID"], &[]);
+    assert!(!unknown.finish(), "{}", unknown.raw());
+    let text = unknown.text();
+    assert!(text.contains("NOSUCHID"), "{text}");
+
+    let mut real = Term::start(&project, &["fix"], &[]);
+    assert!(real.finish(), "{}", real.raw());
+    assert!(real.text().contains("✔ fixed 1 finding in p.go"), "{}", real.text());
+    assert_eq!(project.read("p.go"), go.replace("\t\tbreak\n", ""));
+}
