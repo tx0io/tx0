@@ -243,13 +243,18 @@ impl Terms {
                 self.canonical(Op::ZExt(sort_width(sort)), sort, &[x])
             }
             // Truncating an extension back to at most the original width.
-            (Op::Trunc(_), Op::ZExt(_) | Op::SExt(_)) => {
+            (Op::Trunc(to_width), Op::ZExt(_) | Op::SExt(_)) => {
                 let x = self.args(a)[0];
                 let orig = self.sort(x).width();
                 match to.cmp(&orig) {
                     std::cmp::Ordering::Equal => x,
                     std::cmp::Ordering::Less => self.canonical(op, sort, &[x]),
-                    std::cmp::Ordering::Greater => self.canonical(inner, sort, &[x]),
+                    // Still an extension, of the same kind, now to the truncated width.
+                    std::cmp::Ordering::Greater => {
+                        let ext =
+                            if let Op::ZExt(_) = inner { Op::ZExt(to_width) } else { Op::SExt(to_width) };
+                        self.canonical(ext, sort, &[x])
+                    }
                 }
             }
             _ => self.intern(op, sort, &[a]),

@@ -139,22 +139,40 @@ fn canonicalisation_preserves_boolean_values() {
     });
 }
 
+/// Rebuilding each canonical term of a generated expression from its operation and
+/// arguments gives the same term.
+fn check_fixpoints(seed: u64) {
+    let mut g = Gen::from_seed(seed);
+    let w = u8::try_from(g.int_in(1..=8u64)).unwrap_or(1);
+    let e = bool_expr(&mut g, w, 3);
+    let mut terms = Terms::new();
+    let _ = build(&mut terms, &e);
+    for i in 0..terms.len() {
+        let id = terms.term_at(i);
+        let op = terms.op(id);
+        let args = terms.args(id).to_vec();
+        assert_eq!(terms.mk(op, &args), id, "{}", terms.display(id));
+    }
+}
+
 #[test]
 fn canonical_terms_are_fixpoints() {
-    // Rebuilding a canonical term from its operation and arguments gives the same term.
-    for_each_seed(300, |seed| {
-        let mut g = Gen::from_seed(seed);
-        let w = u8::try_from(g.int_in(1..=8u64)).unwrap_or(1);
-        let e = bool_expr(&mut g, w, 3);
-        let mut terms = Terms::new();
-        let _ = build(&mut terms, &e);
-        for i in 0..terms.len() {
-            let id = terms.term_at(i);
-            let op = terms.op(id);
-            let args = terms.args(id).to_vec();
-            assert_eq!(terms.mk(op, &args), id, "{}", terms.display(id));
-        }
-    });
+    for_each_seed(300, check_fixpoints);
+}
+
+#[test]
+fn truncated_extensions_are_fixpoints() {
+    // Truncating an extension to a width between the original and the extended one used
+    // to keep the wider extension's operation under the narrower sort.
+    check_fixpoints(1517);
+    let mut t = Terms::new();
+    let x = t.var(Sort::Int(1), 0);
+    for (ext, narrow) in [(Op::ZExt(6), Op::ZExt(4)), (Op::SExt(6), Op::SExt(4))] {
+        let wide = t.mk(ext, &[x]);
+        let cut = t.mk(Op::Trunc(4), &[wide]);
+        assert_eq!(cut, t.mk(narrow, &[x]));
+        assert_eq!(t.op(cut), narrow);
+    }
 }
 
 #[test]
