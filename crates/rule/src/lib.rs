@@ -461,6 +461,7 @@ impl<'a> Context<'a> {
             findings: Vec::new(),
             occurrences: BTreeMap::new(),
             facts,
+            rules: self.rules,
             project: self.project,
             view: None,
         };
