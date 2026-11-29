@@ -276,6 +276,23 @@ impl Server<'_> {
         Ok(())
     }
 
+    /// Takes the files the server wrote itself into the index in memory at once. The system
+    /// may report the change later than the next call comes, or not at all for a change
+    /// right after watching started, as `FSEvents` on macOS does.
+    fn wrote(&self, paths: &[String]) -> Result<(), String> {
+        let mut live = self.live.borrow_mut();
+        let Some(current) = live.as_mut() else { return Ok(()) };
+        let Some(watched) = current.watched.as_mut() else { return Ok(()) };
+        let changes = current
+            .index
+            .refresh_paths(&mut watched.scope, paths)
+            .map_err(|e| format!("{}: {e}", self.root.display()))?;
+        if !changes.is_empty() || changes.read > 0 {
+            current.state.save(&current.index).map_err(|e| describe(&e))?;
+        }
+        Ok(())
+    }
+
     /// Checks the files within `scope` (all for an empty scope) as `tx0 check` does, from the
     /// index in memory.
     fn checked(&self, scope: &[String]) -> Result<(Tree<'_>, Checked), String> {
@@ -593,6 +610,8 @@ impl Server<'_> {
         let fixed = crate::fix::compute(&tree, &target, &options).map_err(|e| describe(&e))?;
         if apply {
             crate::fix::write(&tree, &fixed).map_err(|e| describe(&e))?;
+            let written: Vec<String> = fixed.counts.keys().cloned().collect();
+            self.wrote(&written)?;
         }
         let diff = fixed.diff();
         let verb =
@@ -672,6 +691,7 @@ impl Server<'_> {
         let tree = self.tree()?;
         let done =
             crate::suppress::suppress(&tree, &id, &reason, until.as_deref()).map_err(|e| describe(&e))?;
+        self.wrote(std::slice::from_ref(&done.path))?;
         Ok(Reply {
             text: format!("suppressed {} at {}:{}: {}\n", done.id, done.path, done.line, done.comment),
             structured: Some(obj(vec![
