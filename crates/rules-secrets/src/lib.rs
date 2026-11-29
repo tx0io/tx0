@@ -20,20 +20,34 @@ mod text;
 mod value;
 mod verify;
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::OnceLock;
 
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_rule::{Context, LanguagePack, Overlay, Rule};
 
 use crate::detectors::{Custom, How, SPECS, Spec};
-use crate::scan::{Found, scan, takes_bare_values};
+use crate::scan::{Enabled, Found, scan_tree, takes_bare_values};
 
 /// The secrets overlay with all its rules.
 #[must_use]
 pub fn overlay() -> Overlay {
-    Overlay { name: "secrets", version: 1, handles, plain: pack_with(Vec::new()), rules: rules() }
+    Overlay {
+        name: "secrets",
+        version: 1,
+        handles,
+        largest: LARGEST,
+        plain: pack_with(Vec::new()),
+        rules: rules(),
+    }
 }
+
+/// The largest file of no language that the overlay reads: larger ones are data, logs and
+/// generated documents rather than files someone writes a credential into.
+const LARGEST: u64 = 1 << 20;
 
 /// Whether the overlay checks the file at `path`.
 #[must_use]
@@ -78,21 +92,25 @@ fn tests(_path: &str) -> bool {
 
 /// Files that hold no credentials anyone wrote: binary files by their extension, lock files
 /// of package managers, which list checksums and resolved URLs, minified bundles and source
-/// maps, and directories of installed packages.
+/// maps, and directories of installed or vendored packages, whose credentials are not the
+/// project's.
 // The name is lowercased first, so the comparisons of its extension ignore case.
 #[allow(clippy::case_sensitive_file_extension_comparisons)]
 fn skips(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
     let lower = name.to_ascii_lowercase();
-    let in_dependencies =
-        path.split('/').any(|part| matches!(part, "node_modules" | ".git" | "__pycache__" | ".venv"));
+    let in_dependencies = path
+        .split('/')
+        .any(|part| matches!(part, "node_modules" | "vendor" | ".git" | "__pycache__" | ".venv"));
     in_dependencies
         || LOCK_FILES.contains(&lower.as_str())
         || lower.ends_with(".lock")
         || lower.ends_with(".min.js")
         || lower.ends_with(".min.css")
         || lower.ends_with(".map")
-        || lower.rsplit_once('.').is_some_and(|(_, ext)| BINARY.contains(&ext))
+        || lower
+            .rsplit_once('.')
+            .is_some_and(|(_, ext)| BINARY.contains(&ext) || NOT_CREDENTIALS.contains(&ext))
 }
 
 const LOCK_FILES: &[&str] = &[
@@ -123,8 +141,13 @@ const BINARY: &[&str] = &[
     "o", "a", "lib", "obj", "bin", "dat", "db", "sqlite", "sqlite3", "woff", "woff2", "ttf", "otf", "eot",
     "mp3", "mp4", "m4a", "wav", "ogg", "flac", "avi", "mov", "mkv", "webm", "pyc", "pyo", "whl", "egg",
     "deb", "rpm", "dmg", "iso", "img", "wasm", "node", "pdb", "ipynb", "svg", "parquet", "avro", "npy",
-    "npz", "pkl", "pt", "onnx", "h5", "keystore", "jks", "p12", "pfx", "der", "crt", "cer",
+    "npz", "pkl", "pt", "onnx", "h5", "keystore", "jks", "p12", "pfx", "der", "crt", "cer", "pb", "nupkg",
+    "mo",
 ];
+
+/// Text that holds no credentials anyone wrote: style sheets, translations and the
+/// snapshots of test output.
+const NOT_CREDENTIALS: &[&str] = &["css", "scss", "sass", "less", "po", "pot", "snap"];
 
 /// The secrets of a file, found once and shared by the rules of all detectors.
 struct Secrets(Vec<Found>);
@@ -185,7 +208,10 @@ impl Rule for Detector {
 
     fn check(&self, cx: &mut Context<'_>) {
         let (path, text) = (cx.path(), cx.text());
-        let secrets: Rc<Secrets> = cx.shared(|_| Secrets(scan(text.as_bytes(), takes_bare_values(path))));
+        let secrets: Rc<Secrets> = cx.shared(|tree| {
+            let enabled = running_detectors(cx);
+            Secrets(scan_tree(tree, text.as_bytes(), takes_bare_values(path), &enabled))
+        });
         for found in secrets.0.iter().filter(|f| f.spec == self.index) {
             let Some(secret) = text.get(found.start..found.end) else { continue };
             let shown = shown(secret);
@@ -204,6 +230,38 @@ impl Rule for Detector {
             .emit();
         }
     }
+}
+
+/// The detectors among the rules that run on a file. Each thread remembers the last list
+/// of rules it saw, which the files of a check mostly share, so that the detectors are
+/// looked up once per list rather than once per file.
+fn running_detectors(cx: &Context<'_>) -> Enabled {
+    thread_local! {
+        static LAST: RefCell<(Vec<String>, Option<Enabled>)> = const { RefCell::new((Vec::new(), None)) };
+    }
+    LAST.with_borrow_mut(|(ids, enabled)| {
+        let mut seen = 0;
+        let same = cx.running().all(|rule| {
+            seen += 1;
+            ids.get(seen - 1).is_some_and(|id| *id == rule.id)
+        }) && seen == ids.len();
+        match enabled {
+            Some(enabled) if same => enabled.clone(),
+            _ => {
+                *ids = cx.running().map(|rule| rule.id.clone()).collect();
+                let made = Enabled::of(cx.running().filter_map(|rule| spec_of(&rule.id)));
+                *enabled = Some(made.clone());
+                made
+            }
+        }
+    })
+}
+
+/// The position in [`SPECS`] of the detector of the rule `id`, if it is one.
+fn spec_of(id: &str) -> Option<usize> {
+    static BY_ID: OnceLock<HashMap<&'static str, usize>> = OnceLock::new();
+    let by_id = BY_ID.get_or_init(|| SPECS.iter().enumerate().map(|(i, spec)| (spec.id, i)).collect());
+    by_id.get(id.strip_prefix(tx0_diagnostics::SECRET_RULES)?).copied()
 }
 
 /// The masked form of a secret for a message, cut short for long ones such as keys.
