@@ -324,3 +324,57 @@ pub(crate) fn wait_readable(fds: &[c_int], timeout: Option<Duration>) -> io::Res
         })
         .collect())
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::{
+        close_fd, drain, nonblocking_pipe, read_fd, signal_safe_write_byte, wait_readable, write_fd,
+    };
+
+    /// A write larger than the pipe holds waits for the reader instead of failing or
+    /// losing bytes, though the pipe does not block.
+    #[test]
+    fn a_full_pipe_is_written_completely_as_the_reader_drains_it() {
+        let (read, write) = nonblocking_pipe().unwrap();
+        let bytes: Vec<u8> =
+            (0..1_000_000u32).map(|i| i.to_le_bytes()[0] ^ (i >> 8).to_le_bytes()[0]).collect();
+        let expected = bytes.clone();
+        let writer = std::thread::spawn(move || {
+            write_fd(write, &bytes).unwrap();
+            close_fd(write);
+        });
+        let mut got = Vec::new();
+        let mut buffer = [0u8; 8192];
+        loop {
+            wait_readable(&[read], Some(Duration::from_secs(10))).unwrap();
+            match read_fd(read, &mut buffer) {
+                Ok(0) => break,
+                Ok(n) => got.extend_from_slice(&buffer[..n]),
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(error) => panic!("{error}"),
+            }
+        }
+        writer.join().unwrap();
+        close_fd(read);
+        assert_eq!(got.len(), expected.len());
+        assert!(got == expected, "the bytes arrive in order");
+    }
+
+    #[test]
+    fn wake_up_bytes_never_block_and_drain_empties_the_pipe() {
+        let (read, write) = nonblocking_pipe().unwrap();
+        // Far more than a pipe holds: the extra bytes are dropped, never waited for.
+        for _ in 0..200_000 {
+            signal_safe_write_byte(write);
+        }
+        assert_eq!(wait_readable(&[read], Some(Duration::ZERO)).unwrap(), [true]);
+        drain(read);
+        assert_eq!(wait_readable(&[read], Some(Duration::ZERO)).unwrap(), [false]);
+        let mut buffer = [0u8; 4];
+        assert_eq!(read_fd(read, &mut buffer).unwrap_err().kind(), std::io::ErrorKind::WouldBlock);
+        close_fd(read);
+        close_fd(write);
+    }
+}
