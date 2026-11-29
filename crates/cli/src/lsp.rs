@@ -337,7 +337,7 @@ impl Server {
                 self.reload_config();
                 let sync = obj(vec![
                     ("openClose", Value::Bool(true)),
-                    ("change", num(1)),
+                    ("change", num(1u8)),
                     ("save", obj(vec![("includeText", Value::Bool(false))])),
                 ]);
                 Ok(obj(vec![
@@ -496,7 +496,7 @@ impl Server {
         }
         if failed {
             let message = format!("tx0 could not check {}", job.uri);
-            let params = obj(vec![("type", num(1)), ("message", text(&message))]);
+            let params = obj(vec![("type", num(1u8)), ("message", text(&message))]);
             out.push(Message::Notification { method: "window/logMessage".into(), params: Some(params) });
         }
         let publish = findings.is_some();
@@ -569,7 +569,7 @@ fn diagnostics_message(uri: &str, version: Option<i64>, findings: &[Finding], te
         .zip(&ids)
         .map(|(f, id)| {
             let severity = match f.severity {
-                Severity::Error => 1,
+                Severity::Error => 1u8,
                 Severity::Warning => 2,
                 Severity::Note => 3,
             };
@@ -608,7 +608,7 @@ fn diagnostics_message(uri: &str, version: Option<i64>, findings: &[Finding], te
 fn range(index: &LineIndex, text_of_file: &str, span: Span) -> Value {
     let position = |offset| {
         let p = index.position(text_of_file, offset);
-        obj(vec![("line", num(p.line.into())), ("character", num(p.column_utf16.into()))])
+        obj(vec![("line", num(p.line)), ("character", num(p.column_utf16))])
     };
     obj(vec![("start", position(span.start)), ("end", position(span.end))])
 }
