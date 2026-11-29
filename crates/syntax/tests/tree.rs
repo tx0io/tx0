@@ -160,6 +160,20 @@ fn node_text_excludes_leading_trivia() {
 }
 
 #[test]
+fn child_token_is_the_first_matching_token_among_the_elements() {
+    for_each_seed(500, |seed| {
+        let text = random_text(&mut Rng::new(seed));
+        let tree = parse(&text);
+        for node in tree.root().descendants() {
+            for kind in [L_PAREN, R_PAREN, ATOM, SyntaxKind::EOF, SyntaxKind::ERROR] {
+                let expected = node.child_tokens().find(|token| token.kind() == kind);
+                assert_eq!(node.child_token(kind), expected, "seed {seed}");
+            }
+        }
+    });
+}
+
+#[test]
 fn token_sets() {
     let set = TokenSet::new(&[L_PAREN, ATOM]);
     assert!(set.contains(L_PAREN) && set.contains(ATOM) && !set.contains(R_PAREN));

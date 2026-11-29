@@ -11,6 +11,7 @@
 //! follow a line break, where each bracket is closed, and where each `<` that may open type
 //! arguments is closed.
 
+use tx0_syntax::scan::{ByteSet, blank_run, find_any3};
 use tx0_syntax::{Lexed, SyntaxKind, TokenSet, TriviaClass};
 
 use crate::kind::*;
@@ -224,13 +225,13 @@ impl Lexer<'_> {
             let start = self.pos;
             match byte {
                 b' ' | b'\t' | b'\n' | b'\r' | 0x0c => {
-                    let rest = &self.src[start..];
-                    let len = rest
-                        .iter()
-                        .position(|&b| !matches!(b, b' ' | b'\t' | b'\n' | b'\r' | 0x0c))
-                        .unwrap_or(rest.len());
-                    self.newline |= rest[..len].iter().any(|&b| b == b'\n' || b == b'\r');
-                    self.pos += len;
+                    // Runs of spaces and tabs, the indentation, are skipped a word at a time.
+                    let mut end = blank_run(self.src, start);
+                    while let Some(&byte @ (b'\n' | b'\r' | 0x0c)) = self.src.get(end) {
+                        self.newline |= byte != 0x0c;
+                        end = blank_run(self.src, end + 1);
+                    }
+                    self.pos = end;
                     self.out.trivia(WHITESPACE, TriviaClass::Whitespace, start);
                 }
                 b'/' if self.peek(1) == b'/' => {
@@ -381,13 +382,12 @@ impl Lexer<'_> {
 
     fn identifier(&mut self, start: usize) -> SyntaxKind {
         let mut ascii = true;
-        while let Some(&byte) = self.src.get(self.pos) {
-            if byte < 0x80 {
-                if !is_part(byte) {
-                    break;
-                }
-                self.pos += 1;
-            } else if let Some((c, len)) = decode(self.src, self.pos)
+        loop {
+            self.pos = PART.run(self.src, self.pos);
+            if self.peek(0) < 0x80 {
+                break;
+            }
+            if let Some((c, len)) = decode(self.src, self.pos)
                 && c.is_alphanumeric()
             {
                 ascii = false;
@@ -684,8 +684,11 @@ fn starts_name(src: &[u8], at: usize) -> bool {
 
 /// Whether an ASCII byte can continue a name.
 fn is_part(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || byte == b'_'
+    PART.contains(byte)
 }
+
+/// The ASCII bytes of identifiers after the first: letters, digits and `_`.
+const PART: ByteSet = ByteSet::word(b"");
 
 /// The character at `at` and its length in bytes, if the bytes there are valid UTF-8.
 fn decode(src: &[u8], at: usize) -> Option<(char, usize)> {
@@ -703,5 +706,5 @@ fn decode(src: &[u8], at: usize) -> Option<(char, usize)> {
 
 /// The end of the line that contains `start`: the offset of its line break, or of the end.
 fn line_end(src: &[u8], start: usize) -> usize {
-    src[start..].iter().position(|&b| b == b'\n' || b == b'\r').map_or(src.len(), |at| start + at)
+    find_any3(*b"\n\r\n", src, start).unwrap_or(src.len())
 }
