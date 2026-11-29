@@ -32,12 +32,13 @@ pub(crate) fn sync(file: &File) -> io::Result<()> {
     file.sync_data()
 }
 
-/// Removes a file. A file that is already gone counts as removed.
+/// Removes a file, freeing its name at once even where other handles hold it open. A file
+/// that is already gone counts as removed.
 pub(crate) fn remove(path: &Path) -> io::Result<()> {
     if killed() {
         return Err(kill_error());
     }
-    match fs::remove_file(path) {
+    match tx0_sys::remove::remove_file(path) {
         Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
         _ => Ok(()),
     }

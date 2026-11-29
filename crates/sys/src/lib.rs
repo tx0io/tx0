@@ -17,6 +17,7 @@ pub mod path;
 pub mod process;
 #[cfg(unix)]
 pub mod pty;
+pub mod remove;
 pub mod term;
 #[cfg(unix)]
 mod unix;
