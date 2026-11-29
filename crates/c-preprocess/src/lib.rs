@@ -129,6 +129,7 @@ use tx0_syntax::SyntaxTree;
 
 pub use config::{
     CommandMacro, CompileCommand, Config, EmbedMode, MacroDump, Std, read_compile_commands, split_command,
+    split_windows_command,
 };
 pub use files::FileId;
 pub use intern::Sym;

@@ -487,7 +487,9 @@ impl CompileCommand {
 }
 
 /// Reads `compile_commands.json`. Each entry has `directory`, `file`, and either
-/// `arguments` or a `command` string, which is split as a POSIX shell would.
+/// `arguments` or a `command` string, which is split as the shell of the system that wrote
+/// it would: as a POSIX shell, or on Windows as programs there read their command line, so
+/// that paths such as `C:\src\include` keep their backslashes.
 ///
 /// # Errors
 ///
@@ -503,7 +505,7 @@ pub fn read_compile_commands(text: &str) -> Result<Vec<CompileCommand>, String> 
         let arguments = if let Some(args) = entry.get("arguments").and_then(tx0_json::Value::as_array) {
             args.iter().filter_map(|a| a.as_str().map(str::to_owned)).collect()
         } else if let Some(command) = field("command") {
-            split_command(command)
+            if cfg!(windows) { split_windows_command(command) } else { split_command(command) }
         } else {
             return Err(format!("entry {i}: neither arguments nor command"));
         };
@@ -560,6 +562,64 @@ pub fn split_command(command: &str) -> Vec<String> {
                 }
             }
             c if c.is_whitespace() => {
+                if in_word {
+                    out.push(std::mem::take(&mut word));
+                    in_word = false;
+                }
+            }
+            c => {
+                in_word = true;
+                word.push(c);
+            }
+        }
+    }
+    if in_word {
+        out.push(word);
+    }
+    out
+}
+
+/// Splits a command line as programs on Windows read theirs (`CommandLineToArgvW`):
+/// whitespace separates arguments outside double quotes, and a backslash is an ordinary
+/// character unless backslashes precede a double quote, where each pair stands for one
+/// backslash and an odd one quotes the double quote. Two double quotes within quotes are
+/// one.
+#[must_use]
+pub fn split_windows_command(command: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut word = String::new();
+    let mut in_word = false;
+    let mut quoted = false;
+    let mut chars = command.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => {
+                in_word = true;
+                let mut backslashes = 1;
+                while chars.peek() == Some(&'\\') {
+                    chars.next();
+                    backslashes += 1;
+                }
+                if chars.peek() == Some(&'"') {
+                    word.extend(std::iter::repeat_n('\\', backslashes / 2));
+                    if backslashes % 2 == 1 {
+                        chars.next();
+                        word.push('"');
+                    }
+                } else {
+                    word.extend(std::iter::repeat_n('\\', backslashes));
+                }
+            }
+            '"' => {
+                in_word = true;
+                if quoted && chars.peek() == Some(&'"') {
+                    chars.next();
+                    word.push('"');
+                } else {
+                    quoted = !quoted;
+                }
+            }
+            c if c.is_whitespace() && !quoted => {
                 if in_word {
                     out.push(std::mem::take(&mut word));
                     in_word = false;
