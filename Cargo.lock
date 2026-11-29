@@ -1239,10 +1239,12 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-fingerprint",
+ "tx0-interproc",
  "tx0-ir",
  "tx0-models",
  "tx0-project",
  "tx0-rule",
+ "tx0-summary",
 ]
 
 [[package]]
