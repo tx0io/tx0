@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("E_USER_ERROR") {
+    if !cx.text_has("E_USER_ERROR") {
         return;
     }
     let found: Vec<_> = calls(cx)

@@ -35,7 +35,7 @@ impl Rule for ValidatorInputTypeAfter {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("json_schema_input_type") {
+        if !cx.text_has("json_schema_input_type") {
             return;
         }
         let mut scopes = None;

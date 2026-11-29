@@ -36,10 +36,10 @@ impl Rule for AwaitedSyncQuery {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("@testing-library/") {
+        if !cx.text_has("@testing-library/") {
             return;
         }
-        if !cx.text().contains("await") {
+        if !cx.text_has("await") {
             return;
         }
         for expr in cx.nodes_of(AWAIT_EXPR) {

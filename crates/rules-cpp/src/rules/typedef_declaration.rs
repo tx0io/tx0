@@ -34,7 +34,7 @@ impl Rule for TypedefDeclaration {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if crate::cxx::shared_with_c(cx) || !cx.text().contains("typedef") {
+        if crate::cxx::shared_with_c(cx) || !cx.text_has("typedef") {
             return;
         }
         for declaration in cx.nodes_of(DECLARATION) {

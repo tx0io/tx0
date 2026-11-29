@@ -145,7 +145,7 @@ pub(crate) fn hook(
         return Err(Error::Feedback(rendered.text));
     }
     // Hints only: context for the model where the client takes it, without blocking.
-    let io = |e| Error::Io(PathBuf::from("<output>"), e);
+    let io = Error::output;
     match input.event.as_deref() {
         Some(event) => {
             let mut w = tx0_json::Writer::new();

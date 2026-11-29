@@ -39,7 +39,7 @@ impl Rule for QuietNetworkWait {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("networkidle") {
+        if !cx.text_has("networkidle") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

@@ -37,7 +37,7 @@ impl Rule for TstringPrintedRaw {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("t\"") && !cx.text().contains("t'") {
+        if !cx.text_has("t\"") && !cx.text_has("t'") {
             return;
         }
         let mut scopes = None;

@@ -37,7 +37,7 @@ impl Rule for BooleanFlagPicksBranch {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(": boolean") {
+        if !cx.text_has(": boolean") {
             return;
         }
         let mut scopes = None;

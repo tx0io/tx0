@@ -37,7 +37,7 @@ impl Rule for ReversedUnordered {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("reversed(") {
+        if !cx.text_has("reversed(") {
             return;
         }
         let mut scopes = None;

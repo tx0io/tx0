@@ -36,7 +36,7 @@ impl Rule for MemoWithoutDependencies {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("useMemo") && !cx.text().contains("useCallback") {
+        if !cx.text_has("useMemo") && !cx.text_has("useCallback") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

@@ -32,7 +32,7 @@ impl Rule for WithInsideWith {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("with") {
+        if !cx.text_has("with") {
             return;
         }
         for stmt in cx.nodes_of(WITH_STMT) {

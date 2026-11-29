@@ -37,7 +37,7 @@ impl Rule for ModuleInitWithoutSuper {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("Module") {
+        if !cx.text_has("Module") {
             return;
         }
         let mut scopes = None;

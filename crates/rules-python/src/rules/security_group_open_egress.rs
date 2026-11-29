@@ -33,7 +33,7 @@ impl Rule for SecurityGroupOpenEgress {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("allow_all_outbound") {
+        if !cx.text_has("allow_all_outbound") {
             return;
         }
         let mut scopes = None;

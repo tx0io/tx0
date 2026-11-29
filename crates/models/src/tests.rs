@@ -5,7 +5,7 @@ use crate::taint::{self, Models};
 use crate::*;
 
 /// The taint model files of the language packs, per language.
-const TAINT_FILES: [(&str, &[&str]); 4] = [
+const TAINT_FILES: [(&str, &[&str]); 6] = [
     (
         "go",
         &[include_str!("../../rules-go/models/stdlib.txt"), include_str!("../../rules-go/models/web.txt")],
@@ -29,6 +29,20 @@ const TAINT_FILES: [(&str, &[&str]); 4] = [
         &[
             include_str!("../../rules-ts/models/node.txt"),
             include_str!("../../rules-ts/models/frameworks.txt"),
+        ],
+    ),
+    (
+        "php",
+        &[
+            include_str!("../../rules-php/models/php.txt"),
+            include_str!("../../rules-php/models/frameworks.txt"),
+        ],
+    ),
+    (
+        "csharp",
+        &[
+            include_str!("../../rules-csharp/models/dotnet.txt"),
+            include_str!("../../rules-csharp/models/frameworks.txt"),
         ],
     ),
 ];
@@ -357,4 +371,31 @@ fn damaged_packs_are_errors_or_misses() {
             }
         }
     }
+}
+
+#[test]
+fn protocols_compile_into_transitions_of_their_methods() {
+    let text = "lang java
+protocol javax.crypto.Cipher  states: New Init Done  start: New  new: getInstance
+         New -init*-> Init   Init -update*-> Init   Init -doFinal*-> Done   Done -init*-> Init
+         error: New -update*|doFinal*->
+";
+    let (header, rows) = parse(text, 0).unwrap();
+    let Rule::Protocol(p) = &rows[0].rule else { panic!("{:?}", rows[0].rule) };
+    assert_eq!(p.step("New", "init"), Some(Some("Init")));
+    assert_eq!(p.step("New", "update"), Some(None));
+    assert_eq!(p.step("Done", "update"), None);
+    assert_eq!(p.creators, ["getInstance"]);
+    // The row reads back from its text.
+    let again = parse(&render(&header, &rows), 0).unwrap().1;
+    assert_eq!(again[0].rule, rows[0].rule);
+    let pack = compile(text, &AnyLibrary).unwrap();
+    let update = pack.lookup("javax.crypto.Cipher.update", None).expect("update").summary().unwrap();
+    let violations = update
+        .specs
+        .iter()
+        .filter(|s| s.latent.iter().any(|l| l.kind == tx0_summary::IssueKind::TypestateViolation))
+        .count();
+    assert_eq!(violations, 1);
+    assert!(update.specs.iter().any(|s| s.post.res.iter().any(|r| r.op == ResOp::ToState("Init".into()))));
 }

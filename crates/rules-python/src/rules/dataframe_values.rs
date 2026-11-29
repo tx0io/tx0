@@ -36,7 +36,7 @@ impl Rule for DataframeValues {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(".values") || !imports_from(cx, "pandas") {
+        if !cx.text_has(".values") || !imports_from(cx, "pandas") {
             return;
         }
         for attr in cx.nodes_of(ATTRIBUTE_EXPR) {

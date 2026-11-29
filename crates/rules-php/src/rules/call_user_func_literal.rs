@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("call_user_func(") {
+    if !cx.text_has("call_user_func(") {
         return;
     }
     let mut found = Vec::new();

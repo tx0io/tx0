@@ -37,7 +37,7 @@ impl Rule for BenchmarkIgnoresN {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.path().ends_with("_test.go") || !cx.text().contains("func Benchmark") {
+        if !cx.path().ends_with("_test.go") || !cx.text_has("func Benchmark") {
             return;
         }
         for function in cx.nodes_of(FUNC_DECL) {

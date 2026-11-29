@@ -35,7 +35,7 @@ impl Rule for TestclientDataForBody {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("data=") || !(imports_from(cx, "fastapi") || imports_from(cx, "starlette")) {
+        if !cx.text_has("data=") || !(imports_from(cx, "fastapi") || imports_from(cx, "starlette")) {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

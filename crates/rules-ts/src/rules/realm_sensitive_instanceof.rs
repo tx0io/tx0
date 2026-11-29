@@ -38,7 +38,7 @@ impl Rule for RealmSensitiveInstanceof {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("instanceof") {
+        if !cx.text_has("instanceof") {
             return;
         }
         let scopes = Scopes::of(cx);

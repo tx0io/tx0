@@ -33,9 +33,9 @@ impl Rule for EqualsNullCall {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("equals") || call.receiver().is_none() {
+        for call in calls_named(cx, &["equals"]) {
+            let node = call.node;
+            if call.receiver().is_none() {
                 continue;
             }
             let args = call.args();

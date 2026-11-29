@@ -28,7 +28,7 @@ fn start(node: SyntaxNode<'_>) -> Option<String> {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("/tmp/") {
+    if !cx.text_has("/tmp/") {
         return;
     }
     let found: Vec<_> = calls(cx)

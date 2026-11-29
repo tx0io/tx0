@@ -117,7 +117,8 @@ $config = [
     'host' => '127.0.0.1', // want "the key 'host' is given twice in this array"
 ];
 $numbers = array(1 => 'a', '1' => 'b'); // want "the key '1' is given twice in this array"
-$fine = ['a' => 1, 'b' => 2, $key => 3, $key => 4];
+$quoted = ['it\'s' => 1, "it's" => 2]; // want "is given twice in this array"
+$fine = ['a' => 1, 'b' => 2, $key => 3, $key => 4, '01' => 5, 1 => 6, '-0' => 7, 0 => 8];
 ['x' => $first, 'x' => $again] = $pair;
 "#,
     );

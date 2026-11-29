@@ -36,7 +36,7 @@ impl Rule for RemoveThroughParent {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("removeChild") {
+        if !cx.text_has("removeChild") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

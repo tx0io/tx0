@@ -34,7 +34,7 @@ impl Rule for MergeableComparisonChain {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(" and ") {
+        if !cx.text_has(" and ") {
             return;
         }
         for expr in cx.nodes_of(BINARY_EXPR) {

@@ -36,7 +36,7 @@ impl Rule for JsonResponseNonDict {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("JsonResponse") {
+        if !cx.text_has("JsonResponse") {
             return;
         }
         let mut scopes = None;

@@ -21,6 +21,22 @@ pub(crate) fn normalize(text: &[u8]) -> String {
     String::from_utf8_lossy(unquoted).to_lowercase()
 }
 
+/// [`normalize`] into a buffer, without allocating for the usual ASCII name.
+pub(crate) fn normalize_into(text: &[u8], out: &mut String) {
+    out.clear();
+    let unquoted = match (text.first(), text.last()) {
+        (Some(b'"'), Some(b'"')) | (Some(b'`'), Some(b'`')) | (Some(b'['), Some(b']')) if text.len() >= 2 => {
+            &text[1..text.len() - 1]
+        }
+        _ => text,
+    };
+    if unquoted.is_ascii() {
+        out.extend(unquoted.iter().map(|b| char::from(b.to_ascii_lowercase())));
+    } else {
+        out.push_str(&normalize(text));
+    }
+}
+
 /// Whether a token can be part of a name: an identifier, a quoted identifier or a keyword.
 pub(crate) fn is_name_token(token: SyntaxToken<'_>) -> bool {
     let kind = token.kind();

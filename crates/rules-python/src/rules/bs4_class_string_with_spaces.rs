@@ -36,7 +36,7 @@ impl Rule for Bs4ClassStringWithSpaces {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("class_") || !imports_from(cx, "bs4") {
+        if !cx.text_has("class_") || !imports_from(cx, "bs4") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

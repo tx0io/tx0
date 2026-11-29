@@ -37,7 +37,7 @@ impl Rule for LdapAnonymousBind {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("ldap") {
+        if !cx.text_has("ldap") {
             return;
         }
         if imports_from(cx, "ldap") {

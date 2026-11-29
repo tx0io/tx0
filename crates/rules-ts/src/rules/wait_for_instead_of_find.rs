@@ -35,10 +35,10 @@ impl Rule for WaitForInsteadOfFind {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("@testing-library/") {
+        if !cx.text_has("@testing-library/") {
             return;
         }
-        if !cx.text().contains("waitFor") {
+        if !cx.text_has("waitFor") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

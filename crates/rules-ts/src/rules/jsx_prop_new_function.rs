@@ -39,7 +39,7 @@ impl Rule for JsxPropNewFunction {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("=>") && !cx.text().contains("function") && !cx.text().contains("bind") {
+        if !cx.text_has("=>") && !cx.text_has("function") && !cx.text_has("bind") {
             return;
         }
         for attr in cx.nodes_of(JSX_ATTRIBUTE) {

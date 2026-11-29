@@ -37,7 +37,7 @@ impl Rule for ErrorNotLastResult {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("error,") {
+        if !cx.text_has("error,") {
             return;
         }
         let scopes = Scopes::of(cx);

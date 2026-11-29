@@ -499,6 +499,8 @@ fn family_of(pack: &LanguagePack) -> Option<Family> {
         "go" => Family::Go,
         "python" => Family::Python,
         "c" => Family::C,
+        "php" => Family::Php,
+        "csharp" => Family::CSharp,
         _ => Family::Ecma,
     })
 }

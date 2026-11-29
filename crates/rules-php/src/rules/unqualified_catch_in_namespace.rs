@@ -40,7 +40,7 @@ const GLOBAL: [&str; 20] = [
 ];
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("namespace ") || !cx.text().contains("catch") {
+    if !cx.text_has("namespace ") || !cx.text_has("catch") {
         return;
     }
     if cx.nodes_of(NAMESPACE_DECL).next().is_none() {

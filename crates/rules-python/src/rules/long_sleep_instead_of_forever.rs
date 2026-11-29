@@ -36,7 +36,7 @@ impl Rule for LongSleepInsteadOfForever {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("sleep(") {
+        if !cx.text_has("sleep(") {
             return;
         }
         let mut scopes = None;

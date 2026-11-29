@@ -31,7 +31,7 @@ fn main() -> ExitCode {
     // per line. Commands that talk to a peer or show progress flush after each message.
     let mut out = io::BufWriter::with_capacity(64 * 1024, io::stdout().lock());
     let result = run(&args, &context, &mut out);
-    let flushed = out.flush().map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+    let flushed = out.flush().map_err(Error::output);
     let Err(error) = result.and(flushed) else { return ExitCode::SUCCESS };
     eprint!("{}", error_text(&error));
     ExitCode::from(exit_code(&error))

@@ -34,7 +34,7 @@ impl Rule for VoidParameterList {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if crate::cxx::shared_with_c(cx) || !cx.text().contains("(void)") {
+        if crate::cxx::shared_with_c(cx) || !cx.text_has("(void)") {
             return;
         }
         for list in cx.nodes_of(PARAM_LIST) {

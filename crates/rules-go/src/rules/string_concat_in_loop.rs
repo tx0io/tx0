@@ -38,7 +38,7 @@ impl Rule for StringConcatInLoop {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("+=") {
+        if !cx.text_has("+=") {
             return;
         }
         let scopes = Scopes::of(cx);

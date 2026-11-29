@@ -35,7 +35,7 @@ impl Rule for FunctionLikeMacro {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("define") {
+        if !cx.text_has("define") {
             return;
         }
         for directive in cx.nodes_of(DEFINE_DIRECTIVE) {

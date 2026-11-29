@@ -70,6 +70,14 @@ fn check(cx: &mut Context<'_>, name: &str, value: SyntaxNode<'_>) {
 }
 
 fn secret_name(name: &str) -> bool {
+    // What the test below needs of the name, without a copy of it: most names have none.
+    let bytes = name.as_bytes();
+    let has = |word: &[u8]| bytes.windows(word.len()).any(|w| w.eq_ignore_ascii_case(word));
+    let pwd = bytes.len() >= 3 && bytes[bytes.len() - 3..].eq_ignore_ascii_case(b"pwd");
+    let needles: [&[u8]; 5] = [b"password", b"passwd", b"secret", b"apikey", b"api_key"];
+    if !pwd && !needles.into_iter().any(has) {
+        return false;
+    }
     // The last word of the name says what it holds: `DbPassword` and `ClientSecret` are
     // secrets, `SecretsManagerUrl` and `PasswordField` are not.
     let words = words(name);

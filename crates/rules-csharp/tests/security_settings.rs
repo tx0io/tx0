@@ -1,6 +1,6 @@
 mod common;
 
-use common::example;
+use common::{example, project_example};
 
 #[test]
 fn obsolete_tls_version() {
@@ -428,16 +428,18 @@ class Signatures
 }
 #[test]
 fn open_redirect() {
-    example(
+    project_example(
         "open-redirect",
-        r#"
+        &[(
+            "Controllers/AccountController.cs",
+            r#"
 using Microsoft.AspNetCore.Mvc;
 
 class AccountController : Controller
 {
     public IActionResult Login(string returnUrl)
     {
-        return Redirect(returnUrl); // want "the redirect target `returnUrl` comes from the request and is not checked"
+        return Redirect(returnUrl); // want "input reaches a redirect target through `Controller.Redirect`"
     }
 
     public IActionResult Back(string returnUrl)
@@ -448,8 +450,14 @@ class AccountController : Controller
         }
         return RedirectToAction("Index");
     }
+
+    public IActionResult Home(int page)
+    {
+        return Redirect("/home?page=" + page);
+    }
 }
 "#,
+        )],
     );
 }
 #[test]

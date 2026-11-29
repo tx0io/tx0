@@ -36,7 +36,7 @@ impl Rule for ViewOfTemporaryString {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("string_view") {
+        if !cx.text_has("string_view") {
             return;
         }
         let scopes = Scopes::of(cx);

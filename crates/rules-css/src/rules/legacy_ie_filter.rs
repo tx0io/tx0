@@ -20,8 +20,9 @@ fn check(cx: &mut Context<'_>) {
         .filter_map(Decl::of)
         .filter(|d| {
             let name = d.name();
-            let value = d.value_text().to_ascii_lowercase();
-            name == "-ms-filter" || name == "behavior" || (name == "filter" && value.contains("progid:"))
+            name == "-ms-filter"
+                || name == "behavior"
+                || (name == "filter" && d.value_text().to_ascii_lowercase().contains("progid:"))
         })
         .collect();
     for decl in found {

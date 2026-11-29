@@ -76,7 +76,11 @@ struct Selection {
     rules: Vec<(usize, Effective)>,
     key: Fingerprint,
     /// Which of the rules can find something in a file, by what is in it.
-    dispatch: Dispatch,
+    dispatch: Arc<Dispatch>,
+    /// The dispatch of these rules followed by those of overlays, by the overlays and their
+    /// selections. Most files of a check share one such list, so it is made once rather
+    /// than for each file.
+    with_overlays: Mutex<Vec<(Overlays, Arc<Dispatch>)>>,
     /// The rules that read a project file, by position in `rules`, with that file: worked
     /// out once here rather than by asking every rule for every file.
     project_files: Vec<(usize, tx0_rule::ProjectFile)>,
@@ -92,6 +96,9 @@ impl Selection {
         self.rules.iter().map(|(i, e)| (rules[*i].as_ref(), e))
     }
 }
+
+/// The overlays that run on a file, by position, with the selections of their rules.
+type Overlays = Vec<(usize, Arc<Selection>)>;
 
 /// The rules that run on a file and their configuration, as part of its cache key.
 #[derive(Clone, Copy)]
@@ -114,7 +121,7 @@ struct Plan<'c> {
     /// The rules of the language pack, if any run.
     selection: Option<Arc<Selection>>,
     /// The overlays with rules that run, by position, with those rules.
-    overlays: Vec<(usize, Arc<Selection>)>,
+    overlays: Overlays,
 }
 
 impl Plan<'_> {
@@ -140,11 +147,27 @@ impl Plan<'_> {
 
     /// Which of `rules`, as [`Plan::rules`] gives them, can find something in a file: the
     /// language pack's made once per selection when no overlay adds rules.
-    fn dispatch(&self, rules: &[(&dyn Rule, &Effective)]) -> std::borrow::Cow<'_, Dispatch> {
-        match &self.selection {
-            Some(selection) if self.overlays.is_empty() => std::borrow::Cow::Borrowed(&selection.dispatch),
-            _ => std::borrow::Cow::Owned(Dispatch::new(rules)),
+    fn dispatch(&self, rules: &[(&dyn Rule, &Effective)]) -> Arc<Dispatch> {
+        // The selection whose rules come first keeps the dispatch of the whole list.
+        let (first, rest) = match (&self.selection, self.overlays.split_first()) {
+            (Some(selection), _) => (selection, &self.overlays[..]),
+            (None, Some(((_, selection), rest))) => (selection, rest),
+            (None, None) => return Arc::new(Dispatch::new(rules)),
+        };
+        if rest.is_empty() {
+            return Arc::clone(&first.dispatch);
         }
+        let same = |known: &[(usize, Arc<Selection>)]| {
+            known.len() == rest.len()
+                && known.iter().zip(rest).all(|((a, x), (b, y))| a == b && Arc::ptr_eq(x, y))
+        };
+        let mut made = first.with_overlays.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((_, dispatch)) = made.iter().find(|(known, _)| same(known)) {
+            return Arc::clone(dispatch);
+        }
+        let dispatch = Arc::new(Dispatch::new(rules));
+        made.push((rest.to_vec(), Arc::clone(&dispatch)));
+        dispatch
     }
 
     /// All rules that run: the language pack's first, so that the facts of their project
@@ -962,14 +985,14 @@ impl Checker {
             .collect();
         let listed: Vec<_> = rules.iter().map(|(i, e)| (own[*i].as_ref(), e)).collect();
         let key = rules_key(&listed);
-        let dispatch = Dispatch::new(&listed);
+        let dispatch = Arc::new(Dispatch::new(&listed));
         let project_files = listed
             .iter()
             .enumerate()
             .filter_map(|(at, (rule, _))| Some((at, rule.project_file()?)))
             .collect();
         let project_rules = rules.iter().filter(|(i, _)| own[*i].project().is_some()).cloned().collect();
-        Selection { rules, key, dispatch, project_files, project_rules }
+        Selection { rules, key, dispatch, with_overlays: Mutex::default(), project_files, project_rules }
     }
 
     /// [`Checker::select`], made once per check for the paths that share a key.

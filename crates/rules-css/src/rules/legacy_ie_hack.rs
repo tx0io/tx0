@@ -18,11 +18,14 @@ declare!(
 fn check(cx: &mut Context<'_>) {
     let mut found = Vec::new();
     for decl in cx.nodes_of(DECLARATION).filter_map(Decl::of) {
-        let property = String::from_utf8_lossy(decl.property.text()).trim().to_owned();
-        let value = decl.value_text();
+        let property = String::from_utf8_lossy(decl.property.text());
+        let property = property.trim_start();
         if property.starts_with('*') || property.starts_with('_') {
             found.push((decl.property, "a `*` or `_` before the property targets old Internet Explorer"));
-        } else if value.ends_with("\\9") || value.ends_with("\\0") || value.contains("!ie") {
+            continue;
+        }
+        let value = decl.value_text();
+        if value.ends_with("\\9") || value.ends_with("\\0") || value.contains("!ie") {
             found.push((decl.node, "the value hack targets old Internet Explorer"));
         }
     }

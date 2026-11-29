@@ -36,7 +36,7 @@ impl Rule for AsyncLambdaHandler {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("async def") || !cx.text().contains("context") {
+        if !cx.text_has("async def") || !cx.text_has("context") {
             return;
         }
         for def in cx.nodes_of(FUNCTION_DEF) {

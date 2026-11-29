@@ -37,7 +37,7 @@ fn whole_request(expr: SyntaxNode<'_>) -> bool {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("all()") && !cx.text().contains("$_POST") && !cx.text().contains("$_REQUEST") {
+    if !cx.text_has("all()") && !cx.text_has("$_POST") && !cx.text_has("$_REQUEST") {
         return;
     }
     let found: Vec<_> = method_calls(cx)

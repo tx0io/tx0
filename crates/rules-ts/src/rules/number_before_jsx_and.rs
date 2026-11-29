@@ -37,7 +37,7 @@ impl Rule for NumberBeforeJsxAnd {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("&&") {
+        if !cx.text_has("&&") {
             return;
         }
         for expr in cx.nodes_of(BINARY_EXPR) {

@@ -334,3 +334,44 @@ fn flow_records_are_found_by_key_and_their_interface_is_a_dependency() {
     assert_ne!(print(&before), print(&project(with(&[1, 3], &[3]))));
     assert_ne!(before.summary(0).print(), project(with(&[1, 2], &[9])).summary(0).print());
 }
+
+struct Fails;
+
+impl crate::ProjectRule for Fails {
+    fn check_project(&self, cx: &mut crate::ProjectContext<'_>) {
+        cx.report(0, "found before the failure").emit();
+        panic!("the rule fails");
+    }
+}
+
+struct Finds;
+
+impl crate::ProjectRule for Finds {
+    fn check_project(&self, cx: &mut crate::ProjectContext<'_>) {
+        cx.report(0, "found").emit();
+    }
+}
+
+#[test]
+fn a_rule_that_fails_loses_only_its_own_findings() {
+    use tx0_config::{Level, RuleInfo, Tier};
+    let summary = java("p", |b| {
+        class(b, "A", NONE, &[]);
+    });
+    let project = Project::new(Family::Java, vec![file("A.java", summary.clone())]);
+    let fails = RuleInfo::new("java", "fails", Tier::Default, Level::Warning, &[], "");
+    let finds = RuleInfo::new("java", "finds", Tier::Default, Level::Warning, &[], "");
+    let params = std::collections::BTreeMap::new();
+    let rules: Vec<crate::Configured<'_>> = vec![(&Fails, &fails, &params), (&Finds, &finds, &params)];
+    let outcome = crate::check_file(&project, 0, &rules);
+    let rules: Vec<&str> = outcome.findings.iter().map(|f| f.rule.as_str()).collect();
+    assert_eq!(rules, ["tx0/core:internal", "tx0/java:finds"]);
+    let message = &outcome.findings[0].message;
+    assert!(
+        message.starts_with("tx0/java:fails failed on this file") && message.contains("(the rule fails)"),
+        "{message}"
+    );
+    let rendered = crate::render(&summary, "A.java", &outcome, |_| Some(tx0_diagnostics::Severity::Warning));
+    assert_eq!(rendered.len(), 2);
+    assert_eq!(rendered[0].0.span, tx0_diagnostics::Span::new(0, 0));
+}

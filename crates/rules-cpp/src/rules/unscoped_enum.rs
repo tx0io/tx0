@@ -33,7 +33,7 @@ impl Rule for UnscopedEnum {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("enum") {
+        if !cx.text_has("enum") {
             return;
         }
         for spec in cx.nodes_of(ENUM_SPEC) {

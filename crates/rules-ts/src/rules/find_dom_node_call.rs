@@ -34,7 +34,7 @@ impl Rule for FindDomNodeCall {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("findDOMNode") {
+        if !cx.text_has("findDOMNode") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

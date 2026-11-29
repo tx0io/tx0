@@ -206,7 +206,7 @@ fn the_edit_loop_checks_fixes_and_suppresses_by_id() {
     );
     let (preview, error) = result_text(&second[0]);
     assert!(!error, "{preview}");
-    assert!(preview.starts_with("1 fixes would be applied; call again without apply: false"), "{preview}");
+    assert!(preview.starts_with("1 fix would be applied; call again without apply: false"), "{preview}");
     assert!(preview.contains("--- a/p.go\n+++ b/p.go\n"), "{preview}");
     assert_eq!(at(&second[0], "result.structuredContent.applied").as_bool(), Some(false));
     assert_eq!(at(&second[1], "result.structuredContent.applied").as_bool(), Some(true));

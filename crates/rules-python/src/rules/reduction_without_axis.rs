@@ -34,7 +34,7 @@ impl Rule for ReductionWithoutAxis {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("reduce_") {
+        if !cx.text_has("reduce_") {
             return;
         }
         let mut names = Vec::new();

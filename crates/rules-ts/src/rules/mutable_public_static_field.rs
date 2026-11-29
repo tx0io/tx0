@@ -39,8 +39,7 @@ impl Rule for MutablePublicStaticField {
 
     fn check(&self, cx: &mut Context<'_>) {
         let path = cx.path();
-        if [".js", ".jsx", ".mjs", ".cjs"].iter().any(|e| path.ends_with(e)) || !cx.text().contains("static")
-        {
+        if [".js", ".jsx", ".mjs", ".cjs"].iter().any(|e| path.ends_with(e)) || !cx.text_has("static") {
             return;
         }
         for field in cx.nodes_of(PROPERTY_DECL) {
