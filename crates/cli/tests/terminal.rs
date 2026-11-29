@@ -16,6 +16,24 @@ use tx0_tui::Screen;
 const COLS: u16 = 100;
 const ROWS: u16 = 30;
 
+/// The variables CI services set, any of which turns the notice of a newer version off.
+const CI_VARIABLES: [&str; 14] = [
+    "CI",
+    "CONTINUOUS_INTEGRATION",
+    "BUILD_NUMBER",
+    "RUN_ID",
+    "GITHUB_ACTIONS",
+    "GITLAB_CI",
+    "BUILDKITE",
+    "CIRCLECI",
+    "TRAVIS",
+    "JENKINS_URL",
+    "TF_BUILD",
+    "TEAMCITY_VERSION",
+    "BITBUCKET_BUILD_NUMBER",
+    "CODEBUILD_BUILD_ID",
+];
+
 struct Term {
     pty: Pty,
     screen: Screen,
@@ -36,6 +54,11 @@ impl Term {
             // No request for the latest version leaves a test; the test of the notice
             // turns this off.
             .env("TX0_NO_UPDATE_CHECK", "1");
+        // Nothing from the CI the tests may run in: a person's terminal, where the notice
+        // of a newer version shows.
+        for name in CI_VARIABLES {
+            command.env_remove(name);
+        }
         for (name, value) in env {
             command.env(name, value);
         }
