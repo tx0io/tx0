@@ -1,0 +1,242 @@
+//! What the index makes of the parts of a file system that differ between systems: symbolic
+//! links, names that are not UTF-8, long paths, names that differ only in case, separators
+//! and directories that cannot be read. Each test runs on Linux, macOS and Windows; where a
+//! system cannot create the situation (a symbolic link without the privilege on Windows, a
+//! name the file system refuses), the test says so and checks what it can.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use tx0_index::{Index, Options, Scope};
+use tx0_testkit::TempDir;
+
+struct Fixture {
+    _dir: TempDir,
+    root: PathBuf,
+    probe: PathBuf,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let dir = TempDir::new();
+        let root = dir.path().join("repo");
+        fs::create_dir(&root).unwrap();
+        let probe = dir.path().join("clock");
+        Self { _dir: dir, root, probe }
+    }
+
+    fn write(&self, path: &str, content: &[u8]) {
+        let full = self.root.join(path);
+        fs::create_dir_all(full.parent().unwrap()).unwrap();
+        fs::write(full, content).unwrap();
+    }
+
+    fn paths(index: &Index) -> Vec<&str> {
+        index.entries().iter().map(|e| e.path.as_str()).collect()
+    }
+}
+
+/// Makes a symbolic link, or returns false where the system does not let this process make
+/// one (Windows without developer mode or the privilege).
+fn link(target: &Path, link: &Path, is_dir: bool) -> bool {
+    #[cfg(unix)]
+    {
+        let _ = is_dir;
+        std::os::unix::fs::symlink(target, link).unwrap();
+        true
+    }
+    #[cfg(windows)]
+    {
+        let made = if is_dir {
+            std::os::windows::fs::symlink_dir(target, link)
+        } else {
+            std::os::windows::fs::symlink_file(target, link)
+        };
+        match made {
+            Ok(()) => true,
+            Err(error) => {
+                eprintln!("no symbolic links on this system ({error}); checking without them");
+                false
+            }
+        }
+    }
+}
+
+#[test]
+fn symbolic_links_are_not_files_of_the_tree_and_loops_end() {
+    let fx = Fixture::new();
+    fx.write("src/a.go", b"package a");
+    fx.write("outside/secret.go", b"package secret");
+    fs::create_dir_all(fx.root.join("loop")).unwrap();
+    let made = link(&fx.root.join("src/a.go"), &fx.root.join("alias.go"), false)
+        && link(&fx.root.join("src"), &fx.root.join("src-alias"), true)
+        // A link back up: following it would never end.
+        && link(&fx.root, &fx.root.join("loop/up"), true);
+    let mut index = Index::default();
+    let changes = index.refresh(&fx.root, &fx.probe).unwrap();
+    // Only real files are listed, once, under their own names.
+    assert_eq!(changes.added, ["outside/secret.go", "src/a.go"]);
+    assert_eq!(Fixture::paths(&index), ["outside/secret.go", "src/a.go"]);
+    if !made {
+        return;
+    }
+    // Looking at single paths agrees with the walk.
+    let mut scope = Scope::new(&fx.root, Options::default());
+    let named = ["alias.go".to_owned(), "src/a.go".to_owned()];
+    let entries = Index::entries_of(&mut scope, &named).unwrap();
+    let listed: Vec<&str> = entries.iter().map(|e| e.path.as_str()).collect();
+    assert_eq!(listed, ["src/a.go"], "a link is not a file of the tree");
+    // A file replaced by a link to it is gone from the tree.
+    fs::remove_file(fx.root.join("outside/secret.go")).unwrap();
+    assert!(link(&fx.root.join("src/a.go"), &fx.root.join("outside/secret.go"), false));
+    let changes = index.refresh_paths(&mut scope, &["outside/secret.go".to_owned()]).unwrap();
+    assert_eq!(changes.removed, ["outside/secret.go"]);
+    assert_eq!(Fixture::paths(&index), ["src/a.go"]);
+}
+
+/// Creates a file whose name is not valid Unicode, or returns `None` where the file system
+/// refuses such names (as macOS does).
+fn non_unicode_file(dir: &Path) -> Option<PathBuf> {
+    #[cfg(unix)]
+    let name = {
+        use std::os::unix::ffi::OsStrExt;
+        std::ffi::OsStr::from_bytes(b"bad-\xff.go").to_owned()
+    };
+    #[cfg(windows)]
+    let name = {
+        use std::os::windows::ffi::OsStringExt;
+        // An unpaired surrogate: NTFS takes it, but it is not Unicode.
+        std::ffi::OsString::from_wide(&[u16::from(b'b'), 0xD800, u16::from(b'.'), u16::from(b'g'), u16::from(b'o')])
+    };
+    let path = dir.join(name);
+    match fs::write(&path, b"package bad") {
+        Ok(()) => Some(path),
+        Err(error) => {
+            eprintln!("the file system refuses names that are not Unicode ({error})");
+            None
+        }
+    }
+}
+
+#[test]
+fn names_that_are_not_unicode_are_skipped_and_reported() {
+    let fx = Fixture::new();
+    fx.write("ok.go", b"package ok");
+    fx.write("sub/ok.go", b"package sub");
+    let made = non_unicode_file(&fx.root.join("sub"));
+    let mut index = Index::default();
+    let changes = index.refresh(&fx.root, &fx.probe).unwrap();
+    assert_eq!(changes.added, ["ok.go", "sub/ok.go"]);
+    if made.is_some() {
+        assert_eq!(changes.skipped.len(), 1, "{:?}", changes.skipped);
+        let skipped = &changes.skipped[0];
+        assert!(skipped.starts_with("sub/b"), "reported with its directory: {skipped}");
+        assert!(skipped.contains("\u{FFFD}.go"), "{skipped}");
+    } else {
+        assert!(changes.skipped.is_empty());
+    }
+    // Skipped files do not come back as changes.
+    let again = index.refresh(&fx.root, &fx.probe).unwrap();
+    assert!(again.is_empty(), "{again:?}");
+}
+
+#[test]
+fn paths_longer_than_the_old_windows_limit_are_indexed_with_slashes() {
+    let fx = Fixture::new();
+    // Well over 260 characters below the root, the limit of paths without the verbatim prefix.
+    let segment = "a-directory-with-a-long-name-0123456789";
+    let dirs: Vec<String> = (0..9).map(|i| format!("{segment}-{i}")).collect();
+    let relative = format!("{}/deep.go", dirs.join("/"));
+    assert!(relative.len() > 300);
+    fx.write(&relative, b"package deep");
+    let mut index = Index::default();
+    let changes = index.refresh(&fx.root, &fx.probe).unwrap();
+    assert_eq!(changes.added, std::slice::from_ref(&relative));
+    assert!(!changes.added[0].contains('\\'), "separators are / on every system");
+
+    // Single paths reach it too, and a change of it is seen.
+    let mut scope = Scope::new(&fx.root, Options::default());
+    fx.write(&relative, b"package deeper");
+    let changes = index.refresh_paths(&mut scope, std::slice::from_ref(&relative)).unwrap();
+    assert_eq!(changes.modified, std::slice::from_ref(&relative));
+    let entries = Index::entries_of(&mut scope, std::slice::from_ref(&relative)).unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].content, index.get(&relative).unwrap().content);
+}
+
+#[test]
+fn a_rename_that_only_changes_case_is_a_remove_and_an_add() {
+    let fx = Fixture::new();
+    fx.write("dir/Main.go", b"package main");
+    let mut index = Index::default();
+    index.refresh(&fx.root, &fx.probe).unwrap();
+    // On case-insensitive file systems (macOS, Windows) this is the same file under a new
+    // spelling; the index must still follow the spelling the directory shows.
+    fs::rename(fx.root.join("dir/Main.go"), fx.root.join("dir/main.go")).unwrap();
+    let changes = index.refresh(&fx.root, &fx.probe).unwrap();
+    assert_eq!(changes.removed, ["dir/Main.go"]);
+    assert_eq!(changes.added, ["dir/main.go"]);
+    assert_eq!(Fixture::paths(&index), ["dir/main.go"]);
+}
+
+#[test]
+fn line_endings_and_byte_order_marks_are_content() {
+    let fx = Fixture::new();
+    fx.write("a.go", b"package a\n");
+    let mut index = Index::default();
+    index.refresh(&fx.root, &fx.probe).unwrap();
+    let lf = index.get("a.go").unwrap().content;
+    // A checkout that converts line endings, or an editor that adds a BOM, changes the file.
+    for content in [&b"package a\r\n"[..], b"\xEF\xBB\xBFpackage a\n"] {
+        fx.write("a.go", content);
+        let mut scope = Scope::new(&fx.root, Options::default());
+        let changes = index.refresh_paths(&mut scope, &["a.go".to_owned()]).unwrap();
+        assert_eq!(changes.modified, ["a.go"], "{content:?}");
+        assert_ne!(index.get("a.go").unwrap().content, lf);
+    }
+}
+
+#[test]
+fn directories_and_ignored_files_are_not_entries_of_single_paths() {
+    let fx = Fixture::new();
+    fx.write(".gitignore", b"build/\n*.log\n");
+    fx.write("build/out.go", b"package out");
+    fx.write("debug.log", b"x");
+    fx.write("src/a.go", b"package a");
+    let mut scope = Scope::new(&fx.root, Options::default());
+    let named: Vec<String> =
+        ["src", "build/out.go", "debug.log", "missing.go", "src/a.go"].iter().map(|s| (*s).to_owned()).collect();
+    let entries = Index::entries_of(&mut scope, &named).unwrap();
+    let listed: Vec<&str> = entries.iter().map(|e| e.path.as_str()).collect();
+    assert_eq!(listed, ["src/a.go"]);
+    // The walk agrees.
+    let mut index = Index::default();
+    let changes = index.refresh(&fx.root, &fx.probe).unwrap();
+    assert_eq!(changes.added, [".gitignore", "src/a.go"]);
+}
+
+/// A directory this process cannot list fails the refresh instead of making its files look
+/// removed. Not on Windows, where permissions are not mode bits, nor as root, who may read
+/// anything.
+#[cfg(unix)]
+#[test]
+fn a_directory_that_cannot_be_read_fails_the_refresh() {
+    use std::os::unix::fs::PermissionsExt;
+    let fx = Fixture::new();
+    fx.write("open/a.go", b"package a");
+    fx.write("closed/b.go", b"package b");
+    let mut index = Index::default();
+    index.refresh(&fx.root, &fx.probe).unwrap();
+    let closed = fx.root.join("closed");
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o000)).unwrap();
+    let readable = fs::read_dir(&closed).is_ok();
+    let result = index.refresh(&fx.root, &fx.probe);
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o755)).unwrap();
+    if readable {
+        eprintln!("running with the right to read every directory; nothing to check");
+        return;
+    }
+    let error = result.unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
+    assert_eq!(Fixture::paths(&index), ["closed/b.go", "open/a.go"], "a failed refresh changes nothing");
+}

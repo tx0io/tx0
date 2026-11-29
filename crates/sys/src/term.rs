@@ -453,4 +453,36 @@ mod tests {
         assert!(wake.woken && !wake.input, "{wake:?}");
         unix::close_fd(read);
     }
+
+    #[test]
+    fn wake_ups_before_a_wait_are_merged_and_a_quiet_wait_times_out() {
+        let (read, write) = unix::nonblocking_pipe().unwrap();
+        let mut terminal = Terminal {
+            inner: imp::Terminal::reading(read).unwrap(),
+            waker: Waker(std::sync::Arc::new(imp::Pipe::new().unwrap())),
+        };
+        let start = std::time::Instant::now();
+        let wake = terminal.wait(Some(Duration::from_millis(80))).unwrap();
+        assert_eq!(wake, super::Wake::default(), "nothing happened");
+        assert!(!wake.any());
+        assert!(start.elapsed() >= Duration::from_millis(60), "the wait lasts its timeout");
+
+        let waker = terminal.waker();
+        for _ in 0..5 {
+            waker.wake();
+        }
+        let wake = terminal.wait(Some(Duration::from_secs(5))).unwrap();
+        assert!(wake.woken && !wake.input && wake.any(), "{wake:?}");
+        let wake = terminal.wait(Some(Duration::ZERO)).unwrap();
+        assert!(!wake.woken, "five wake-ups end one wait: {wake:?}");
+
+        unix::write_fd(write, b"k").unwrap();
+        let wake = terminal.wait(None).unwrap();
+        assert!(wake.input && !wake.woken, "{wake:?}");
+        let mut buffer = [0; 4];
+        assert_eq!(terminal.read(&mut buffer).unwrap(), 1);
+        assert_eq!(buffer[0], b'k');
+        unix::close_fd(write);
+        unix::close_fd(read);
+    }
 }
