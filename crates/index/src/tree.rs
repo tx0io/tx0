@@ -186,7 +186,7 @@ fn root_of(files: &[(&str, Fingerprint)], skip: usize) -> Fingerprint {
     }
     children.sort_unstable_by(|a, b| a.0.cmp(b.0));
     assert!(children.windows(2).all(|w| w[0].0 != w[1].0), "a name is both a file and a directory");
-    let mut hasher = StableHasher::new(DOMAIN);
+    let mut hasher = DOMAIN.hasher();
     hasher.write(&children.len());
     for (name, child, fp) in &children {
         hasher.write(&u8::from(matches!(child, Child::Dir(_))));
