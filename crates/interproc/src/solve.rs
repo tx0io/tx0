@@ -436,7 +436,8 @@ fn solve_comp<D: Domain>(
                 deps: RefCell::new(std::mem::take(&mut deps[i])),
             };
             let mut out = None;
-            let found = bodies.with_body(keys[i], &mut |body: &D::Input| out = Some(domain.analyze(body, &cx)));
+            let found =
+                bodies.with_body(keys[i], &mut |body: &D::Input| out = Some(domain.analyze(body, &cx)));
             deps[i] = cx.deps.into_inner();
             let out = match out {
                 Some(out) if found => {
