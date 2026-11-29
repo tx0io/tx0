@@ -67,6 +67,11 @@ impl ByteSet {
 /// length, so that no word, however long, costs a byte-by-byte comparison.
 #[derive(Clone, Copy, Debug)]
 pub struct Keywords<const K: usize> {
+    /// Whether some keyword starts with each byte. Most words that are no keyword, such as
+    /// names that start with a capital, are told apart by this alone, without the hash.
+    firsts: [bool; 256],
+    /// The lengths of the shortest and the longest keyword.
+    lengths: (usize, usize),
     /// For each slot, one more than the index of its keyword, or zero.
     slots: [u8; SLOTS],
     words: [KeywordEntry; K],
@@ -96,10 +101,19 @@ impl<const K: usize> Keywords<K> {
         assert!(K < 256, "at most 255 keywords");
         let empty = KeywordEntry { head: 0, tail: 0, len: 0, kind: crate::SyntaxKind::EOF };
         let mut words = [empty; K];
+        let mut firsts = [false; 256];
+        let mut lengths = (LONGEST, 1);
         let mut i = 0;
         while i < K {
             let word = list[i].0;
             assert!(!word.is_empty() && word.len() <= LONGEST, "keywords have 1 to 16 bytes");
+            firsts[word[0] as usize] = true;
+            if word.len() < lengths.0 {
+                lengths.0 = word.len();
+            }
+            if word.len() > lengths.1 {
+                lengths.1 = word.len();
+            }
             let (head, tail) = head_tail(word);
             words[i] = KeywordEntry { head, tail, len: word.len() as u8, kind: list[i].1 };
             i += 1;
@@ -120,7 +134,7 @@ impl<const K: usize> Keywords<K> {
                 i += 1;
             }
             if ok {
-                return Self { slots, words, multiplier };
+                return Self { firsts, lengths, slots, words, multiplier };
             }
             attempts += 1;
             assert!(attempts < 100_000, "no multiplier separates the keywords");
@@ -132,7 +146,8 @@ impl<const K: usize> Keywords<K> {
     #[must_use]
     #[inline]
     pub fn get(&self, word: &[u8]) -> Option<crate::SyntaxKind> {
-        if word.is_empty() || word.len() > LONGEST {
+        let (&first, (shortest, longest)) = (word.first()?, self.lengths);
+        if !self.firsts[first as usize] || word.len() < shortest || word.len() > longest {
             return None;
         }
         let index = self.slots[slot_of(hash_key(word), self.multiplier)];
