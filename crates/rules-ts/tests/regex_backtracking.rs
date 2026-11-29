@@ -12,6 +12,11 @@ const b = new RegExp("(a|a)*b"); // want "exponential time"
 const c = /(a+)+/;
 const d = /^(\S+\s+)*x$/;
 const e = /(a+)+b/y; // want "exponential time"
+const markdown = {
+  escapes: /\\(?:[\\*_`])/,
+  tokenizer: { root: [[/\*([^\\*]|@escapes)+\*/, "strong"]] },
+};
+const plain = { root: [[/^([^\\*]|@escapes)+!$/, "strong"]] }; // want "exponential time"
 "#,
     );
 }

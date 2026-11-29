@@ -15,7 +15,7 @@ impl RegexRepeatedSpaces {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-repeated-spaces",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a regular expression holds several spaces in a row, which are hard to count",

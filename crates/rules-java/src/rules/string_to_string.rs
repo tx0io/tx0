@@ -16,7 +16,7 @@ impl StringToString {
     pub(crate) fn new() -> Self {
         Self(info(
             "string-to-string",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `String` is converted to a `String` with `toString()`",

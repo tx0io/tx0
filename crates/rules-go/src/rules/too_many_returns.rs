@@ -18,7 +18,7 @@ impl TooManyReturns {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "too-many-returns",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a function has more `return` statements than the configured maximum",

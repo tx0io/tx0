@@ -77,9 +77,9 @@ class Account {
 }
 
 #[test]
-fn local_naming() {
+fn variable_naming() {
     example(
-        "local-naming",
+        "variable-naming",
         r#"
 import java.util.List;
 

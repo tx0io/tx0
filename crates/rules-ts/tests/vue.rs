@@ -206,6 +206,11 @@ import { defineComponent } from "vue";
 export default defineComponent({
   data: { open: false }, // want "this `data` object is shared by every instance"
 });
+export const Panel = defineComponent({
+  data() {
+    return { open: false };
+  },
+});
 "#,
     );
 }

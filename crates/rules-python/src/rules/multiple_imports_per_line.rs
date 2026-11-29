@@ -12,7 +12,7 @@ impl MultipleImportsPerLine {
     pub(crate) fn new() -> Self {
         Self(info(
             "multiple-imports-per-line",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "one `import` statement imports several modules",

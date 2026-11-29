@@ -19,9 +19,11 @@ function check(a: number, b: number, flags: number) {
 }
 
 mod fixes;
+use tx0_diagnostics::Applicability;
 
 #[test]
 fn bitwise_logic_fixes() {
-    let (out, _) = fixes::fixed("bitwise-logic", "const x = a > 0 | b > 0;\n");
+    let (out, applicabilities) = fixes::fixed("bitwise-logic", "const x = a > 0 | b > 0;\n");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
     assert_eq!(out, "const x = a > 0 || b > 0;\n");
 }

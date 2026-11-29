@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::example;
+use common::{example, example_at};
 
 #[test]
 fn raw_block_encryption() {
@@ -250,26 +250,47 @@ fn messages(rule: &str, path: &str, text: &str) -> Vec<String> {
 
 #[test]
 fn testmain_skips_run() {
-    let missing =
-        "package p\n\nimport \"testing\"\n\nfunc TestMain(m *testing.M) {\n\tsetup()\n}\n\nfunc setup() {}\n";
-    assert_eq!(
-        messages("testmain-skips-run", "p/main_test.go", missing),
-        ["`TestMain` does not call `Run`, so the tests are never run"]
-    );
+    let missing = r#"package p
+
+import "testing"
+
+func TestMain(m *testing.M) { // want "`TestMain` does not call `Run`, so the tests are never run"
+	setup()
+}
+
+func setup() {}
+"#;
+    example_at("testmain-skips-run", "p/main_test.go", missing);
     assert!(messages("testmain-skips-run", "p/main.go", missing).is_empty());
-    let fine = "package p\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMain(m *testing.M) {\n\tos.Exit(m.Run())\n}\n";
-    assert!(messages("testmain-skips-run", "p/main_test.go", fine).is_empty());
+    example_at(
+        "testmain-skips-run",
+        "p/main_test.go",
+        r#"package p
+
+import (
+	"os"
+	"testing"
+)
+
+func TestMain(m *testing.M) {
+	os.Exit(m.Run())
+}
+"#,
+    );
 }
 
 #[test]
 fn parallel_test_sets_env() {
-    let text = r#"package p
+    example_at(
+        "parallel-test-sets-env",
+        "p/config_test.go",
+        r#"package p
 
 import "testing"
 
 func TestConfig(t *testing.T) {
 	t.Parallel()
-	t.Setenv("HOME", "/tmp")
+	t.Setenv("HOME", "/tmp") // want "`Setenv` in a parallel test panics"
 }
 
 func TestAlone(t *testing.T) {
@@ -278,20 +299,20 @@ func TestAlone(t *testing.T) {
 		t.Parallel()
 	})
 }
-"#;
-    assert_eq!(
-        messages("parallel-test-sets-env", "p/config_test.go", text),
-        ["`Setenv` in a parallel test panics"]
+"#,
     );
 }
 
 #[test]
 fn benchmark_ignores_n() {
-    let text = r#"package p
+    example_at(
+        "benchmark-ignores-n",
+        "p/parse_test.go",
+        r#"package p
 
 import "testing"
 
-func BenchmarkOnce(b *testing.B) {
+func BenchmarkOnce(b *testing.B) { // want "the benchmark never uses `b.N`, so the work runs once"
 	parse("x")
 }
 
@@ -307,10 +328,7 @@ func BenchmarkHelper(b *testing.B) {
 
 func parse(string)      {}
 func run(b *testing.B) {}
-"#;
-    assert_eq!(
-        messages("benchmark-ignores-n", "p/parse_test.go", text),
-        ["the benchmark never uses `b.N`, so the work runs once"]
+"#,
     );
 }
 

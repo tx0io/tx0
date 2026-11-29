@@ -16,8 +16,8 @@ pub(crate) struct TooManyFields(RuleInfo);
 impl TooManyFields {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "field-count",
-            Tier::Strict,
+            "too-many-fields",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "the number of fields of a class is above the limit",

@@ -19,9 +19,11 @@ function f(value: string | undefined) {
 }
 
 mod fixes;
+use tx0_diagnostics::Applicability;
 
 #[test]
 fn needless_non_null_fixes() {
-    let (out, _) = fixes::fixed("needless-non-null", "const a = [1]!;\n");
+    let (out, applicabilities) = fixes::fixed("needless-non-null", "const a = [1]!;\n");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
     assert_eq!(out, "const a = [1];\n");
 }

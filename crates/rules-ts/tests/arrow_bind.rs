@@ -23,9 +23,11 @@ class View {
 }
 
 mod fixes;
+use tx0_diagnostics::Applicability;
 
 #[test]
 fn arrow_bind_fixes() {
-    let (out, _) = fixes::fixed("arrow-bind", "const f = (() => 1).bind(this);\n");
+    let (out, applicabilities) = fixes::fixed("arrow-bind", "const f = (() => 1).bind(this);\n");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
     assert_eq!(out, "const f = (() => 1);\n");
 }

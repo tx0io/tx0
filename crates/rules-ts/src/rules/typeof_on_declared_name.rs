@@ -19,7 +19,7 @@ impl TypeofOnDeclaredName {
     pub(crate) fn new() -> Self {
         Self(info(
             "typeof-on-declared-name",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`typeof` tests a declared variable or a property against `\"undefined\"`",

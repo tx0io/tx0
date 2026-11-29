@@ -26,7 +26,7 @@ impl RedundantEscape {
     pub(crate) fn new() -> Self {
         Self(info(
             "redundant-escape",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a backslash escapes a character that means the same without it",

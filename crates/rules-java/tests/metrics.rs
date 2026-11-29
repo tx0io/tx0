@@ -47,9 +47,9 @@ fn example_with(name: &str, params: &[(&str, i64)], text: &str) {
 }
 
 #[test]
-fn long_method() {
+fn long_function() {
     example_with(
-        "long-method",
+        "long-function",
         &[("max-lines", 4)],
         r#"
 class Report {
@@ -72,7 +72,7 @@ class Report {
 #[test]
 fn too_many_parameters() {
     example_with(
-        "long-parameter-list",
+        "too-many-parameters",
         &[("max", 3)],
         r#"
 class Shapes {
@@ -206,9 +206,9 @@ class Search {
 }
 
 #[test]
-fn long_boolean_expression() {
+fn complex_condition() {
     example_with(
-        "long-boolean-expression",
+        "complex-condition",
         &[("max", 2)],
         r#"
 class Gate {
@@ -230,7 +230,7 @@ class Gate {
 #[test]
 fn too_many_returns() {
     example_with(
-        "return-count",
+        "too-many-returns",
         &[("max", 2)],
         r#"
 import java.util.function.IntUnaryOperator;
@@ -278,7 +278,7 @@ class Square { // want "this file has 5 lines of code, more than 4"
 #[test]
 fn too_many_fields() {
     example_with(
-        "field-count",
+        "too-many-fields",
         &[("max", 2)],
         r#"
 class Account { // want "`Account` declares 3 fields, more than 2"
@@ -298,7 +298,7 @@ class Small {
 #[test]
 fn too_many_methods() {
     example_with(
-        "method-count",
+        "too-many-methods",
         &[("max", 2)],
         r#"
 interface Shape { // want "`Shape` declares 3 methods, more than 2"
@@ -358,9 +358,9 @@ class Tasks {
 }
 
 #[test]
-fn long_case() {
+fn long_case_clause() {
     example_with(
-        "long-case",
+        "long-case-clause",
         &[("max-lines", 2)],
         r#"
 class Router {

@@ -21,9 +21,11 @@ function shadowed(String: any) {
 }
 
 mod fixes;
+use tx0_diagnostics::Applicability;
 
 #[test]
 fn boxed_primitive_fixes() {
-    let (out, _) = fixes::fixed("boxed-primitive", "const a = new Number(x);\n");
+    let (out, applicabilities) = fixes::fixed("boxed-primitive", "const a = new Number(x);\n");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
     assert_eq!(out, "const a = Number(x);\n");
 }

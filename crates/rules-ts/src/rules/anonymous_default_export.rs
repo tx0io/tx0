@@ -21,7 +21,7 @@ impl AnonymousDefaultExport {
     pub(crate) fn new() -> Self {
         Self(info(
             "anonymous-default-export",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the default export is a function or class without a name",

@@ -17,7 +17,7 @@ pub(crate) struct CommentedOutCode(RuleInfo);
 impl CommentedOutCode {
     pub(crate) fn new() -> Self {
         Self(info(
-            "code-in-comment",
+            "commented-out-code",
             Tier::Strict,
             Level::Warning,
             &["maintainability"],

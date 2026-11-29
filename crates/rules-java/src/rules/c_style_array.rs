@@ -16,7 +16,7 @@ impl CStyleArray {
     pub(crate) fn new() -> Self {
         Self(info(
             "c-style-array",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "array brackets follow the name of a variable or the parameters of a method instead of the type",

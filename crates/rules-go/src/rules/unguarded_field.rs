@@ -2,8 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{
-    ASSIGN_STMT, BLOCK, DEFER_STMT, EXPR_LIST, EXPR_STMT, FIELD_DECL, FUNC_DECL, FUNC_LIT, GO_STMT, IDENT,
-    INC_DEC_STMT, INDEX_EXPR, NAME, PARAM_DECL, RECEIVER, SELECTOR_EXPR, STRUCT_TYPE, TYPE_SPEC,
+    ASSIGN_STMT, BLOCK, CASE_CLAUSE, COMM_CLAUSE, DEFER_STMT, EXPR_LIST, EXPR_STMT, FIELD_DECL, FUNC_DECL,
+    FUNC_LIT, GO_STMT, IDENT, INC_DEC_STMT, INDEX_EXPR, NAME, PARAM_DECL, RECEIVER, SELECTOR_EXPR,
+    STRUCT_TYPE, TYPE_SPEC,
 };
 use tx0_rule::{Context, Rule};
 use tx0_syntax::{NodeId, SyntaxNode};
@@ -36,8 +37,11 @@ use crate::syntax::{arguments, method_call, statement_call, unparen};
 /// without the mutex. Unexported methods that the file never calls, or calls only with the
 /// mutex held, and methods named `...Locked` are assumed to run with it held, in the style of `RacerD` (Blackshear et al. 2018),
 /// which reports only on classes that show by their own locking that they are shared.
-/// Fields of `sync/atomic` types, channels and mutexes are left out, and so are function
-/// literals, which may run on another goroutine with locks of their own.
+/// Only a write after `Lock` in the writing method itself counts as one made with the mutex
+/// held. Methods named `init...`, `setup...` or `reset`, which set an object up or reset it
+/// for reuse before it is shared, are left out. Fields of `sync/atomic` types, channels and
+/// mutexes are left out, and so are function literals, which may run on another goroutine
+/// with locks of their own.
 pub(crate) struct UnguardedField(RuleInfo);
 
 impl UnguardedField {
@@ -178,7 +182,8 @@ impl Walk<'_> {
         if kind == FUNC_LIT || kind == GO_STMT {
             return;
         }
-        if kind == BLOCK {
+        // The statements of a `case` of a `switch` or a `select` are a block of their own.
+        if kind == BLOCK || kind == CASE_CLAUSE || kind == COMM_CLAUSE {
             self.block(node, held);
             return;
         }
@@ -303,13 +308,19 @@ impl Rule for UnguardedField {
                         || assumes_lock.contains(&format!("{ty}.{m}"))
                 })
                 .collect();
-            let guarded = |a: &Access| a.guarded || locked.contains(a.method.as_str());
+            // Methods that set an object up or reset it for reuse run before it is shared.
+            let setup = |m: &str| {
+                let m = m.to_ascii_lowercase();
+                m.starts_with("init") || m.starts_with("setup") || m == "reset"
+            };
+            let guarded = |a: &Access| a.guarded || locked.contains(a.method.as_str()) || setup(&a.method);
             let mut seen = BTreeSet::new();
             for a in list {
                 if guarded(a) || !seen.insert((a.field.clone(), a.method.clone())) {
                     continue;
                 }
-                let Some(writer) = list.iter().find(|w| w.field == a.field && w.write && guarded(w)) else {
+                // Only a write after a `Lock` in the method itself shows that the field is shared.
+                let Some(writer) = list.iter().find(|w| w.field == a.field && w.write && w.guarded) else {
                     continue;
                 };
                 found.push((a.node, writer.node, a.field.clone(), a.write, writer.method.clone()));

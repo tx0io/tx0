@@ -8,7 +8,7 @@ rule! {
     /// them apart. `H` gives the 24-hour clock; with `h`, `a` or `A` adds am or pm.
     TwelveHourWithoutMeridiem,
     "twelve-hour-without-meridiem",
-    Default,
+    Recommended,
     Error,
     ["bug"],
     "a date format has a 12-hour clock hour but no am or pm",

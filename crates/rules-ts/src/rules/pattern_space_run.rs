@@ -18,7 +18,7 @@ impl PatternSpaceRun {
     pub(crate) fn new() -> Self {
         Self(info(
             "pattern-space-run",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `/.../` literal contains a run of spaces",

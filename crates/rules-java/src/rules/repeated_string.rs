@@ -17,7 +17,7 @@ impl RepeatedString {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "repeated-string-literal",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "the same string literal is written several times in a file",

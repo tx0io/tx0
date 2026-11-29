@@ -19,7 +19,7 @@ impl ArgumentsObject {
     pub(crate) fn new() -> Self {
         Self(info(
             "arguments-object",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a function reads the `arguments` object instead of a rest parameter",

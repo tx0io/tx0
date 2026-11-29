@@ -19,7 +19,7 @@ impl HasOwnPropertyCall {
     pub(crate) fn new() -> Self {
         Self(info(
             "has-own-property-call",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`hasOwnProperty` is borrowed from the prototype of `Object` and called",

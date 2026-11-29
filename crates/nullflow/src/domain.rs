@@ -75,6 +75,7 @@ impl<M: Fn(&Body, &Call<Pooled>) -> Option<CallInfo>> Callees for StoreCallees<'
 }
 
 impl<M: Fn(&Body, &Call<Pooled>) -> Option<CallInfo> + Sync> Domain for NullDomain<M> {
+    type Input = Body;
     type Out = Summary;
 
     fn analyze(&self, body: &Body, callees: &dyn CalleeSummaries<Summary>) -> Summary {

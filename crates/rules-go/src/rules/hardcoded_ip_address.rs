@@ -23,7 +23,7 @@ impl HardcodedIpAddress {
             "hardcoded-ip-address",
             Tier::Strict,
             Level::Warning,
-            &["security", "maintainability"],
+            &["security", "cwe-547"],
             "an IP address is written into the source as a string literal",
         ))
     }

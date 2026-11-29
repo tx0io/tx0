@@ -20,7 +20,7 @@ impl DiscardedUnary {
     pub(crate) fn new() -> Self {
         Self(info(
             "unary-operator-on-own-line",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a `-` or `+` expression on the line after an assignment is a statement of its own, and its value is dropped",

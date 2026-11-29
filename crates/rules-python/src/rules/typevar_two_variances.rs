@@ -5,7 +5,8 @@ use super::info;
 use crate::api::{Args, Keyword, calls_named, keyword_constant};
 
 /// `TypeVar("T", covariant=True, contravariant=True)`: a type variable cannot vary both
-/// ways, and `typing` raises `ValueError` when it is made.
+/// ways, and `typing` raises `ValueError` when it is made. The module then fails on
+/// import, which a type checker does not report since it reads the declaration only.
 pub(crate) struct TypevarTwoVariances(RuleInfo);
 
 impl TypevarTwoVariances {

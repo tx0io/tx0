@@ -18,7 +18,7 @@ impl LongFile {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "long-file",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a file has more lines of code than the configured maximum",

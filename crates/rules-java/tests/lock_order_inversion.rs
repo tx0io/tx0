@@ -105,6 +105,36 @@ class Account {
     readLock.unlock();
   }
 
+  static class ThemeReader {
+    private static final java.util.concurrent.locks.ReentrantReadWriteLock lock = new java.util.concurrent.locks.ReentrantReadWriteLock();
+    private static final java.util.concurrent.locks.Lock readLock = lock.readLock();
+    private static final java.util.concurrent.locks.Lock writeLock = lock.writeLock();
+
+    static void refresh() {
+      readLock.unlock();
+      writeLock.lock();
+      try {
+        load();
+      } finally {
+        readLock.lock();
+        writeLock.unlock();
+      }
+    }
+
+    static void load() {
+    }
+
+    static void read() {
+      readLock.lock();
+      try {
+        writeLock.lock();
+        writeLock.unlock();
+      } finally {
+        readLock.unlock();
+      }
+    }
+  }
+
   private final java.util.concurrent.locks.Lock third = new java.util.concurrent.locks.ReentrantLock();
   private final java.util.concurrent.locks.Lock fourth = new java.util.concurrent.locks.ReentrantLock();
 
@@ -133,6 +163,93 @@ class Account {
     }
     fourth.lock();
     fourth.unlock();
+  }
+
+  private final java.util.concurrent.locks.Lock putLock = new java.util.concurrent.locks.ReentrantLock();
+  private final java.util.concurrent.locks.Lock takeLock = new java.util.concurrent.locks.ReentrantLock();
+
+  void fullyLock() {
+    putLock.lock();
+    takeLock.lock();
+    takeLock.unlock();
+    putLock.unlock();
+  }
+
+  void drain() {
+    takeLock.lock();
+    try {
+      move();
+    } finally {
+      takeLock.unlock();
+      signalNotFull();
+    }
+  }
+
+  private void signalNotFull() {
+    putLock.lock();
+    putLock.unlock();
+  }
+
+  private final Object syncLock = new Object();
+
+  void closeIntoReader() {
+    synchronized (syncLock) {
+      synchronized (this) {
+        syncUpTo();
+      }
+    }
+  }
+
+  void syncUpTo() {
+    synchronized (syncLock) {
+      move();
+    }
+  }
+
+  private final java.util.concurrent.locks.Lock testLock = new java.util.concurrent.locks.ReentrantLock();
+
+  synchronized void processResult() {
+    reJoin();
+  }
+
+  synchronized void processEvent() {
+    reJoin();
+  }
+
+  private void reJoin() {
+    testLock.lock();
+    try {
+      joinInternal();
+    } finally {
+      testLock.unlock();
+    }
+  }
+
+  private synchronized void joinInternal() {
+    move();
+  }
+
+  private final Object outer = new Object();
+  private final Object inner = new Object();
+
+  void viaLambda() {
+    synchronized (outer) {
+      helper(); // want "`Account.inner` is taken here while `Account.outer` is held, and `helper` takes them"
+    }
+    Runnable r = () -> helper();
+    r.run();
+  }
+
+  private void helper() {
+    synchronized (inner) {
+      takeOuter();
+    }
+  }
+
+  private void takeOuter() {
+    synchronized (outer) {
+      move();
+    }
   }
 
   private void move() {

@@ -18,7 +18,7 @@ impl NamespaceDeclaration {
     pub(crate) fn new() -> Self {
         Self(info(
             "namespace-declaration",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a TypeScript namespace groups code that modules could hold",

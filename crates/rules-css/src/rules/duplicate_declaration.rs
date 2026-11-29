@@ -12,7 +12,7 @@ use crate::syntax::declarations;
 declare!(
     DuplicateDeclaration,
     "duplicate-declaration",
-    Default,
+    Recommended,
     ["smell"],
     "a block repeats a declaration with the same value"
 );

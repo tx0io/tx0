@@ -15,7 +15,7 @@ impl RegexRedundantQuantifier {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-redundant-quantifier",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a regular expression has a quantifier {1}, which changes nothing, or {0}, which removes its part",

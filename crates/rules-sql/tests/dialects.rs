@@ -76,7 +76,7 @@ fn legacy_outer_join() {
     example(
         "legacy-outer-join",
         Dialect::TSql,
-        "SELECT * FROM a, b WHERE a.id *= b.id -- want \"`*=` is an outer join syntax\"\n",
+        "SELECT * FROM a, b WHERE a.id *= b.id -- want \"`*=` is an outer join syntax\"\nSELECT * FROM a LEFT JOIN b ON a.id = b.id\n",
     );
 }
 
@@ -290,7 +290,7 @@ END CATCH
     example(
         "legacy-raiserror",
         Dialect::TSql,
-        "RAISERROR 50001 'failed' -- want \"this form of `RAISERROR` no longer compiles\"\n",
+        "RAISERROR 50001 'failed' -- want \"this form of `RAISERROR` no longer compiles\"\nRAISERROR ('failed', 16, 1)\n",
     );
     example(
         "schema-unqualified-procedure-call",

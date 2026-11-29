@@ -3,8 +3,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{
     BLOCK, CLASS_BODY, CLASS_LITERAL, CONSTRUCTOR_DECL, DECLARATOR, EXPR_STMT, FIELD_ACCESS, FIELD_DECL,
-    FINALLY_CLAUSE, LAMBDA_EXPR, METHOD_CALL, METHOD_DECL, NAME_REF, PARAM_LIST, STATIC_KW, SYNCHRONIZED_KW,
-    SYNCHRONIZED_STMT, THIS_EXPR, TRY_STMT,
+    FINALLY_CLAUSE, LAMBDA_EXPR, METHOD_CALL, METHOD_DECL, NAME_REF, PARAM_LIST, PRIVATE_KW, STATIC_KW,
+    SYNCHRONIZED_KW, SYNCHRONIZED_STMT, THIS_EXPR, TRY_STMT,
 };
 use tx0_rule::{Context, Rule};
 use tx0_syntax::{NodeId, SyntaxNode};
@@ -25,7 +25,9 @@ use crate::syntax::{Call, unparen};
 /// they are: `this`, a field of the class, `X.class` or a static field of another class;
 /// locks held in local variables or parameters, whose identity is not known, are left out.
 /// A pair of opposite orders is reported unless both are taken under a third lock that
-/// serialises them.
+/// serialises them. Taking a lock that is already held is reentrant and orders nothing: held
+/// in the method itself, or by every caller of a private method that the class calls only
+/// where it can see the locks.
 pub(crate) struct LockOrderInversion(RuleInfo);
 
 impl LockOrderInversion {
@@ -48,6 +50,9 @@ struct Acquire {
     node: NodeId,
     /// The method it is in.
     method: String,
+    /// Whether the lock is already held there, by the method itself or by every caller of a
+    /// private method: taking it again is reentrant and orders nothing.
+    reentrant: bool,
 }
 
 /// What one method does with locks: acquisitions directly in it, and calls of methods of
@@ -125,33 +130,7 @@ impl Walker<'_> {
         }
         if kind == BLOCK {
             let depth = held.len();
-            for stmt in node.children() {
-                if let Some(lock) = self.lock_call(stmt, "lock") {
-                    self.method.direct.push((lock.clone(), held.clone(), stmt.id()));
-                    held.push(lock);
-                    continue;
-                }
-                if let Some(lock) = self.lock_call(stmt, "unlock") {
-                    if let Some(i) = held[depth..].iter().rposition(|h| *h == lock) {
-                        held.remove(depth + i);
-                    }
-                    continue;
-                }
-                self.walk(stmt, held);
-                // `lock(); try { ... } finally { unlock(); }` holds the lock up to the end of
-                // the `try` statement.
-                if stmt.kind() == TRY_STMT
-                    && let Some(fin) = stmt.child(FINALLY_CLAUSE).and_then(|f| f.child(BLOCK))
-                {
-                    for s in fin.children() {
-                        if let Some(lock) = self.lock_call(s, "unlock")
-                            && let Some(i) = held[depth..].iter().rposition(|h| *h == lock)
-                        {
-                            held.remove(depth + i);
-                        }
-                    }
-                }
-            }
+            self.statements(node.children(), held, depth);
             held.truncate(depth);
             return;
         }
@@ -166,6 +145,41 @@ impl Walker<'_> {
         }
         for child in node.children() {
             self.walk(child, held);
+        }
+    }
+
+    /// Walks the statements of a block whose locks start at `held[depth]`.
+    fn statements<'a>(
+        &mut self,
+        stmts: impl Iterator<Item = SyntaxNode<'a>>,
+        held: &mut Vec<String>,
+        depth: usize,
+    ) {
+        for stmt in stmts {
+            if let Some(lock) = self.lock_call(stmt, "lock") {
+                self.method.direct.push((lock.clone(), held.clone(), stmt.id()));
+                held.push(lock);
+                continue;
+            }
+            if let Some(lock) = self.lock_call(stmt, "unlock") {
+                if let Some(i) = held[depth..].iter().rposition(|h| *h == lock) {
+                    held.remove(depth + i);
+                }
+                continue;
+            }
+            // `lock(); try { ... } finally { unlock(); signal(); }` holds the lock through the
+            // `try` and up to the `unlock()` of the `finally` block, which runs in the same
+            // block as the `lock()`.
+            if stmt.kind() == TRY_STMT
+                && let Some(fin) = stmt.child(FINALLY_CLAUSE).and_then(|f| f.child(BLOCK))
+            {
+                for part in stmt.children().filter(|c| c.kind() != FINALLY_CLAUSE) {
+                    self.walk(part, held);
+                }
+                self.statements(fin.children(), held, depth);
+                continue;
+            }
+            self.walk(stmt, held);
         }
     }
 
@@ -186,11 +200,72 @@ impl Walker<'_> {
 /// names: `readLock` and `writeLock`, `dbReadLock` and `dbWriteLock`. Taking one inside the
 /// other is a downgrade or an upgrade of one lock, not an order of two.
 fn read_write_pair(a: &str, b: &str) -> bool {
-    let lower = |s: &str| s.to_ascii_lowercase();
-    let (a, b) = (lower(a), lower(b));
+    // The owner, as `ThemeReader` in `ThemeReader.readLock`, may contain the words too.
+    let split = |s: &str| {
+        let (owner, field) = s.rsplit_once('.').unwrap_or(("", s));
+        (owner.to_owned(), field.to_ascii_lowercase())
+    };
+    let ((owner_a, a), (owner_b, b)) = (split(a), split(b));
     let strip = |s: &str| s.replacen("read", "", 1).replacen("write", "", 1);
-    (a.contains("read") && b.contains("write") || a.contains("write") && b.contains("read"))
+    owner_a == owner_b
+        && (a.contains("read") && b.contains("write") || a.contains("write") && b.contains("read"))
         && strip(&a) == strip(&b)
+}
+
+/// The locks held on entry to each method: for a private method that the class calls only
+/// in ways it can see, the locks held at every one of its calls, with those held on entry to
+/// the callers; none for any other method. A greatest fixed point, so that private methods
+/// that call each other keep the locks of their outside callers.
+fn entry_locks(class: SyntaxNode<'_>, methods: &[SyntaxNode<'_>], infos: &[Method]) -> Vec<BTreeSet<String>> {
+    let mut callers: Vec<Vec<(usize, &Vec<String>)>> = vec![Vec::new(); methods.len()];
+    for (i, m) in infos.iter().enumerate() {
+        for (target, held, _) in &m.calls {
+            callers[*target].push((i, held));
+        }
+    }
+    // A private method named anywhere else, as in a lambda, a method reference or a nested
+    // class, may run without the locks of its visible calls.
+    let mentions = |name: &str| class.tokens().filter(|t| t.text() == name.as_bytes()).count();
+    let known: Vec<bool> = methods
+        .iter()
+        .enumerate()
+        .map(|(i, m)| {
+            m.kind() == METHOD_DECL
+                && has_modifier(*m, PRIVATE_KW)
+                && !callers[i].is_empty()
+                && name_of(*m).is_some_and(|n| mentions(n) == callers[i].len() + 1)
+        })
+        .collect();
+    let all: BTreeSet<String> =
+        infos.iter().flat_map(|m| m.direct.iter().map(|(l, _, _)| l.clone())).collect();
+    let mut entry: Vec<BTreeSet<String>> =
+        known.iter().map(|k| if *k { all.clone() } else { BTreeSet::new() }).collect();
+    loop {
+        let mut changed = false;
+        for t in 0..methods.len() {
+            if !known[t] {
+                continue;
+            }
+            let mut common: Option<BTreeSet<String>> = None;
+            for (caller, held) in &callers[t] {
+                let at: BTreeSet<String> =
+                    held.iter().cloned().chain(entry[*caller].iter().cloned()).collect();
+                common = Some(match common {
+                    None => at,
+                    Some(c) => c.intersection(&at).cloned().collect(),
+                });
+            }
+            let common = common.unwrap_or_default();
+            if common != entry[t] {
+                entry[t] = common;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    entry
 }
 
 /// The acquisitions of a class, with those inside calls of its own methods.
@@ -251,10 +326,18 @@ fn acquisitions(class: SyntaxNode<'_>, class_name: &str) -> Vec<Acquire> {
             break;
         }
     }
+    let entry = entry_locks(class, &methods, &infos);
     let mut out = Vec::new();
-    for m in &infos {
+    for (i, m) in infos.iter().enumerate() {
+        let held_on = |lock: &str, held: &[String]| held.iter().any(|h| h == lock) || entry[i].contains(lock);
         for (lock, held, node) in &m.direct {
-            out.push(Acquire { lock: lock.clone(), held: held.clone(), node: *node, method: m.name.clone() });
+            out.push(Acquire {
+                lock: lock.clone(),
+                held: held.clone(),
+                node: *node,
+                method: m.name.clone(),
+                reentrant: held_on(lock, held),
+            });
         }
         for (target, held, node) in &m.calls {
             if held.is_empty() {
@@ -266,6 +349,7 @@ fn acquisitions(class: SyntaxNode<'_>, class_name: &str) -> Vec<Acquire> {
                     held: held.clone(),
                     node: *node,
                     method: m.name.clone(),
+                    reentrant: held_on(lock, held),
                 });
             }
         }
@@ -294,6 +378,9 @@ impl Rule for LockOrderInversion {
             let all = acquisitions(body, &class_name);
             let mut reported: BTreeSet<(String, String)> = BTreeSet::new();
             for a in &all {
+                if a.reentrant {
+                    continue;
+                }
                 for outer in &a.held {
                     if *outer == a.lock || read_write_pair(outer, &a.lock) {
                         continue;
@@ -310,6 +397,7 @@ impl Rule for LockOrderInversion {
                     let opposite = all.iter().find(|b| {
                         b.lock == *outer
                             && b.held.contains(&a.lock)
+                            && !b.reentrant
                             && b.node != a.node
                             && !a.held.iter().any(|g| g != outer && g != &a.lock && b.held.contains(g))
                     });

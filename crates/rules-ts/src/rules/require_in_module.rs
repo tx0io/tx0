@@ -17,7 +17,7 @@ impl RequireInModule {
     pub(crate) fn new() -> Self {
         Self(info(
             "require-in-module",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`require` loads a module in a file that uses `import` and `export`",

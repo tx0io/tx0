@@ -155,13 +155,16 @@ class TestMath(unittest.TestCase):
 "#,
     );
     assert_eq!(
-        fixed("removed-unittest-alias", "self.assertRegexpMatches(a, b)\n"),
-        ("self.assertRegex(a, b)\n".to_owned(), vec![Applicability::Safe])
+        fixed("removed-unittest-alias", "import unittest\nself.assertRegexpMatches(a, b)\n"),
+        ("import unittest\nself.assertRegex(a, b)\n".to_owned(), vec![Applicability::Safe])
     );
     example(
         "removed-unittest-alias",
         r"
-class Base:
+import unittest
+
+
+class Base(unittest.TestCase):
     def assertEquals(self, a, b):
         pass
 

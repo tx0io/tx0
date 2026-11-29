@@ -16,7 +16,7 @@ impl StraySemicolon {
     pub(crate) fn new() -> Self {
         Self(info(
             "stray-semicolon",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a semicolon stands alone where it does nothing",
