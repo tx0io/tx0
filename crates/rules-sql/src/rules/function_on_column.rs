@@ -37,9 +37,7 @@ impl Rule for FunctionOnColumn {
     fn check(&self, cx: &mut Context<'_>) {
         for node in cx.nodes_of(BINARY_EXPR) {
             let Some(b) = binary(node) else { continue };
-            if ![EQ, LT, GT, LT_EQ, GT_EQ].contains(&b.op.kind())
-                || node.ancestors().all(|a| a.kind() != WHERE_CLAUSE)
-            {
+            if ![EQ, LT, GT, LT_EQ, GT_EQ].contains(&b.op.kind()) {
                 continue;
             }
             let wrapped = |call: SyntaxNode<'_>, other: SyntaxNode<'_>| {
@@ -55,6 +53,10 @@ impl Rule for FunctionOnColumn {
             } else {
                 continue;
             };
+            // Asked last, since it walks up the whole tree.
+            if node.ancestors().all(|a| a.kind() != WHERE_CLAUSE) {
+                continue;
+            }
             let name = call_name(call).unwrap_or_default();
             super::report(cx, call, format!("`{name}` on the column keeps an index on it from being used"))
                 .emit();

@@ -46,7 +46,9 @@ impl Rule for IdenticalOperands {
             if ![EQ, EQ2, NEQ, LT, GT, LT_EQ, GT_EQ, AND_KW, OR_KW, MINUS, SLASH].contains(&op) {
                 continue;
             }
-            if is_constant(b.left) || has_error(node) || !same_code(b.left, b.right) || volatile(b.left) {
+            // The cheap tests first: `has_error` reads the whole subtree, which on a long chain
+            // of operators is the rest of the chain at every level.
+            if is_constant(b.left) || !same_code(b.left, b.right) || has_error(node) || volatile(b.left) {
                 continue;
             }
             let op_text = String::from_utf8_lossy(b.op.text()).into_owned();

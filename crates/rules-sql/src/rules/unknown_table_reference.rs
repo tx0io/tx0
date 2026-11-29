@@ -4,6 +4,7 @@ use tx0_sql::kind::{
     CREATE_TRIGGER_STMT, CTE, FROM_CLAUSE, NAME_REF, QUERY_SPEC, SELECT_LIST, WHERE_CLAUSE, WITH_CLAUSE,
 };
 use tx0_syntax::SyntaxNode;
+use tx0_syntax::shape::descendants_within;
 
 use super::info;
 use crate::scope::tables;
@@ -55,10 +56,10 @@ impl Rule for UnknownTableReference {
             }
             let parts_of_spec = [spec.child(SELECT_LIST), spec.child(WHERE_CLAUSE)];
             for part in parts_of_spec.into_iter().flatten() {
-                for name in part.descendants().filter(|n| n.kind() == NAME_REF) {
-                    if name.ancestors().take_while(|a| *a != part).any(|a| a.kind() == QUERY_SPEC) {
-                        continue;
-                    }
+                // Names of a subquery belong to it: the walk does not enter one.
+                for name in
+                    descendants_within(part, |n| n.kind() != QUERY_SPEC).filter(|n| n.kind() == NAME_REF)
+                {
                     if name.parent().is_some_and(|p| {
                         p.kind() == tx0_sql::kind::CALL_EXPR && p.first_child() == Some(name)
                     }) {

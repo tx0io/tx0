@@ -36,9 +36,12 @@ impl Rule for DivisionByZero {
     fn check(&self, cx: &mut Context<'_>) {
         for node in cx.nodes_of(BINARY_EXPR) {
             let Some(b) = binary(node) else { continue };
+            if !((b.op.kind() == SLASH || b.op.kind() == PERCENT) && integer(b.right) == Some(0)) {
+                continue;
+            }
             // `EXISTS (SELECT 1/0 ...)` never computes its select list, and says so on purpose.
-            let in_exists = node.ancestors().any(|a| a.kind() == tx0_sql::kind::EXISTS_EXPR);
-            if (b.op.kind() == SLASH || b.op.kind() == PERCENT) && integer(b.right) == Some(0) && !in_exists {
+            // Asked only of divisions by zero, since it walks up the whole tree.
+            if !node.ancestors().any(|a| a.kind() == tx0_sql::kind::EXISTS_EXPR) {
                 super::report(cx, node, "division by zero").emit();
             }
         }
