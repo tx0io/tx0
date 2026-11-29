@@ -598,19 +598,19 @@ impl<'b> Facts<'b> {
             return self.null(d, c).map(|null| null == negated);
         }
         // An ordering of two integers known on the path, as in the first test of
-        // `for (i = 0; i < 6;` or in `n = p ? p->n : 0; if (n > 2)` where `p` is null.
+        // `for (i = 0; i < 6;` or in `n = p ? p->n : 0; if (n > 2)` where `p` is null. The
+        // canonical condition stands for `a < b` of its operands in the order of `<`, as
+        // [`Facts::new`] builds it, whatever its own operator: `a >= b` is its negation.
         if let Some(Inst::Op { op, args, .. }) = self.body.def_inst(c)
             && let [a, b] = self.body.list(*args)
-            && let (Some(x), Some(y)) = (self.integer(d, *a), self.integer(d, *b))
         {
-            let holds = match op {
-                OpKind::Lt => x < y,
-                OpKind::Le => x <= y,
-                OpKind::Gt => x > y,
-                OpKind::Ge => x >= y,
+            let (low, high) = match op {
+                OpKind::Lt | OpKind::Ge => (*a, *b),
+                OpKind::Gt | OpKind::Le => (*b, *a),
                 _ => return None,
             };
-            return Some(holds != negated);
+            let (Some(x), Some(y)) = (self.integer(d, low), self.integer(d, high)) else { return None };
+            return Some((x < y) != negated);
         }
         None
     }

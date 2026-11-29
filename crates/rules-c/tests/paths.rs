@@ -177,6 +177,45 @@ int first(struct list *l)
 }
 
 #[test]
+fn null_dereference_after_growing_from_zero() {
+    example(
+        "null-dereference",
+        r#"
+#include <stdlib.h>
+
+int fill(int n)
+{
+  int *items = NULL;
+  size_t size = 0, allocated = 0;
+  while (n-- > 0) {
+    if (size >= allocated) {
+      int *p = realloc(items, (allocated * 2 + 16) * sizeof(int));
+      if (!p) {
+        free(items);
+        return -1;
+      }
+      items = p;
+      allocated = allocated * 2 + 16;
+    }
+    items[size++] = n;
+  }
+  free(items);
+  return 0;
+}
+
+int empty(void)
+{
+  int *items = NULL;
+  int size = 0, allocated = 0;
+  if (size < allocated)
+    return 0;
+  return items[0]; // want "`items` is dereferenced where it is NULL"
+}
+"#,
+    );
+}
+
+#[test]
 fn maybe_uninitialized_read() {
     example(
         "maybe-uninitialized-read",
