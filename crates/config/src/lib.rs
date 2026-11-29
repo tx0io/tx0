@@ -12,7 +12,7 @@
 //!
 //! [rules]
 //! "tx0/go:*" = "warning"
-//! "tx0/go:function-length" = { level = "warning", max = 80 }
+//! "tx0/go:long-function" = { level = "warning", max = 80 }
 //!
 //! [[overrides]]
 //! paths = ["**/*_test.go"]

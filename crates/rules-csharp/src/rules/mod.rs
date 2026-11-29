@@ -178,6 +178,7 @@ mod nested_conditional;
 mod new_http_client;
 mod not_implemented_thrown;
 mod null_check_wrong_operator;
+mod null_dereference_across_calls;
 mod null_dereferenced_when_null;
 mod null_or_empty_written_out;
 mod null_task_returned;
@@ -185,7 +186,6 @@ mod nullable_value_unchecked;
 mod obsolete_tls_version;
 mod obsolete_without_message;
 mod odd_test_with_one;
-mod open_redirect;
 mod out_parameter;
 mod overwritten_before_read;
 mod overwritten_increment;
@@ -251,6 +251,7 @@ mod suppress_finalize_other_object;
 mod swapped_argument_exception_arguments;
 mod switch_without_default;
 mod sync_over_async;
+mod taint_flows;
 mod task_comment;
 mod task_method_without_async_suffix;
 mod task_returned_from_using;
@@ -316,6 +317,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     let mut rules = Vec::new();
     rules.extend(comparisons_and_operands());
     rules.extend(exceptions());
+    rules.extend(taint_flows::rules());
     rules.extend(concurrency());
     rules.extend(library_contracts());
     rules.extend(security());
@@ -352,6 +354,7 @@ fn comparisons_and_operands() -> Vec<Box<dyn Rule>> {
         Box::new(shift_range::ShiftRange::new()),
         Box::new(index_at_length::IndexAtLength::new()),
         Box::new(null_check_wrong_operator::NullCheckWrongOperator::new()),
+        Box::new(null_dereference_across_calls::NullDereferenceAcrossCalls::new()),
     ]
 }
 
@@ -658,7 +661,6 @@ fn security_settings() -> Vec<Box<dyn Rule>> {
         Box::new(archive_entry_path_traversal::ArchiveEntryPathTraversal::new()),
         Box::new(key_derivation_default_hash::KeyDerivationDefaultHash::new()),
         Box::new(dsa_signature::DsaSignature::new()),
-        Box::new(open_redirect::OpenRedirect::new()),
         Box::new(revocation_check_disabled::RevocationCheckDisabled::new()),
         Box::new(world_writable_file_mode::WorldWritableFileMode::new()),
     ]

@@ -44,6 +44,7 @@ mod context_not_first;
 mod cookie_without_protection;
 mod copied_lock;
 mod cors_any_origin;
+mod cyclomatic_complexity;
 mod dead_store;
 mod decimal_file_mode;
 mod deep_nesting;
@@ -98,6 +99,7 @@ mod find_all_count_zero;
 mod fixed_temp_path;
 mod for_true;
 mod foreign_time_layout;
+mod format_arguments;
 mod fresh_context_with_parameter;
 mod function_compared_with_nil;
 mod getter_named_get;
@@ -110,7 +112,6 @@ mod guarded_delete;
 mod hardcoded_credential;
 mod hardcoded_ip_address;
 mod header_set_after_write;
-mod high_complexity;
 mod host_port_sprintf;
 mod http_error_without_return;
 mod http_status_literal;
@@ -136,7 +137,6 @@ mod invisible_character_in_string;
 mod jwt_unverified;
 mod large_interface;
 mod large_struct;
-mod large_switch;
 mod legacy_octal_literal;
 mod less_with_or_equal;
 mod listen_address_without_port;
@@ -147,7 +147,6 @@ mod long_case_clause;
 mod long_file;
 mod long_function;
 mod long_line;
-mod long_parameter_list;
 mod loop_condition_unchanged;
 mod loop_runs_once;
 mod loop_variable_address;
@@ -170,6 +169,7 @@ mod narrowing_parsed_int;
 mod negated_equality;
 mod negative_zero_literal;
 mod nested_anonymous_struct;
+mod nested_switch;
 mod nesting_weighted_complexity;
 mod nil_check_after_use;
 mod nil_check_before_len;
@@ -186,9 +186,8 @@ mod parallel_test_sets_env;
 mod parenthesized_condition;
 mod password_fast_hash;
 mod placeholder_count_mismatch;
-mod predictable_random_secret;
+mod predictable_secret;
 mod print_of_sprintf;
-mod printf;
 mod profiling_endpoint_import;
 mod query_rows_dropped;
 mod random_range_one;
@@ -257,11 +256,9 @@ mod struct_tag;
 mod stuttering_name;
 mod swapped_assign_operator;
 mod swapped_prefix_arguments;
-mod switch_in_case;
 mod switch_without_default;
 mod tag_on_unexported_field;
 mod taint_flows;
-mod task_comment;
 mod testmain_skips_run;
 mod tick_leak;
 mod time_sub_now;
@@ -269,6 +266,9 @@ mod timer_per_iteration;
 mod timing_unsafe_mac_compare;
 mod tls_renegotiation;
 mod tls_verification_disabled;
+mod todo_comment;
+mod too_many_cases;
+mod too_many_parameters;
 mod too_many_returns;
 mod transaction_not_rolled_back;
 mod trim_cutset_repeats;
@@ -330,7 +330,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(empty_error_check::EmptyErrorCheck::new()),
         Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
         Box::new(redundant_break::RedundantBreak::new()),
-        Box::new(printf::Printf::new()),
+        Box::new(format_arguments::FormatArguments::new()),
         Box::new(waitgroup_add_in_goroutine::WaitGroupAddInGoroutine::new()),
         Box::new(lost_cancel::LostCancel::new()),
         Box::new(defer_in_loop::DeferInLoop::new()),
@@ -389,7 +389,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(cookie_without_protection::CookieWithoutProtection::new()),
         Box::new(fixed_temp_path::FixedTempPath::new()),
         Box::new(hardcoded_credential::HardcodedCredential::new()),
-        Box::new(predictable_random_secret::PredictableRandomSecret::new()),
+        Box::new(predictable_secret::PredictableSecret::new()),
         Box::new(profiling_endpoint_import::ProfilingEndpointImport::new()),
         Box::new(server_without_timeouts::ServerWithoutTimeouts::new()),
         Box::new(shell_command_built::ShellCommandBuilt::new()),
@@ -408,15 +408,15 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(empty_branch::EmptyBranch::new()),
         Box::new(empty_function::EmptyFunction::new()),
         Box::new(errorf_without_arguments::ErrorfWithoutArguments::new()),
-        Box::new(high_complexity::HighComplexity::new()),
+        Box::new(cyclomatic_complexity::CyclomaticComplexity::new()),
         Box::new(identical_functions::IdenticalFunctions::new()),
         Box::new(index_for_contains::IndexForContains::new()),
-        Box::new(large_switch::LargeSwitch::new()),
+        Box::new(too_many_cases::TooManyCases::new()),
         Box::new(legacy_octal_literal::LegacyOctalLiteral::new()),
         Box::new(long_file::LongFile::new()),
         Box::new(long_function::LongFunction::new()),
         Box::new(long_line::LongLine::new()),
-        Box::new(long_parameter_list::LongParameterList::new()),
+        Box::new(too_many_parameters::TooManyParameters::new()),
         Box::new(loop_runs_once::LoopRunsOnce::new()),
         Box::new(negated_equality::NegatedEquality::new()),
         Box::new(nil_check_after_use::NilCheckAfterUse::new()),
@@ -428,8 +428,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(shadowed_builtin::ShadowedBuiltin::new()),
         Box::new(single_case_select::SingleCaseSelect::new()),
         Box::new(stray_semicolon::StraySemicolon::new()),
-        Box::new(switch_in_case::SwitchInCase::new()),
-        Box::new(task_comment::TaskComment::new()),
+        Box::new(nested_switch::NestedSwitch::new()),
+        Box::new(todo_comment::TodoComment::new()),
         Box::new(too_many_returns::TooManyReturns::new()),
         Box::new(unconditional_recursion::UnconditionalRecursion::new()),
         Box::new(underscore_name::UnderscoreName::new()),

@@ -25,4 +25,4 @@ pub use eval::{Env, Fid, Flow, Hop, Options, Step, findings};
 pub use flow::{Lang, Spans, Target, analyze, display, fixed_kinds};
 pub use model::{Kinds, ModelError, Models};
 pub use record::{CallRec, FlowFn, Origin, SinkRec, Tok, UNKNOWN};
-pub use rule::{Resolve, TaintRule, add_flows};
+pub use rule::{Resolve, TaintRule, add_flows, add_flows_aliased};

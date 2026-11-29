@@ -35,7 +35,7 @@ impl Rule for TryFailInsteadOfRaises {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("fail(") {
+        if !cx.text_has("fail(") {
             return;
         }
         for stmt in cx.nodes_of(TRY_STMT) {

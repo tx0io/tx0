@@ -38,7 +38,7 @@ impl Rule for StateLoadedWithoutMode {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("load_state_dict") || !imports_from(cx, "torch") {
+        if !cx.text_has("load_state_dict") || !imports_from(cx, "torch") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

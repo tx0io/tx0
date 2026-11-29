@@ -38,7 +38,7 @@ impl Rule for HardcodedFlaskSecret {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("ecret") || !imports_from(cx, "flask") {
+        if !cx.text_has("ecret") || !imports_from(cx, "flask") {
             return;
         }
         let mut found: Vec<SyntaxNode<'_>> = Vec::new();

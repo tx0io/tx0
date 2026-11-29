@@ -18,7 +18,7 @@ impl NeedlessImport {
     pub(crate) fn new() -> Self {
         Self(info(
             "needless-import",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an import repeats another or names a class the file sees anyway",

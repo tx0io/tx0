@@ -15,7 +15,7 @@ impl TinySwitch {
     pub(crate) fn new() -> Self {
         Self(info(
             "tiny-switch",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a switch has fewer than three clauses",

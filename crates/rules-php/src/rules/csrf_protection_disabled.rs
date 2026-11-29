@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("csrf") && !cx.text().contains("Csrf") {
+    if !cx.text_has("csrf") && !cx.text_has("Csrf") {
         return;
     }
     let mut found = Vec::new();
@@ -29,7 +29,7 @@ fn check(cx: &mut Context<'_>) {
             found.push(element);
         }
     }
-    if cx.text().contains("VerifyCsrfToken") || cx.text().contains("ValidateCsrfToken") {
+    if cx.text_has("VerifyCsrfToken") || cx.text_has("ValidateCsrfToken") {
         for item in cx.nodes_of(PROPERTY_ITEM) {
             if item.child(VARIABLE).and_then(variable_name) != Some("except") {
                 continue;

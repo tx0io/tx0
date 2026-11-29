@@ -150,7 +150,7 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
 #[test]
 fn the_edit_loop_checks_fixes_and_suppresses_by_id() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     let go = "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tx = x\n\treturn x\n}\n";
     project.write("p.go", go);
     let unsaved = go.replace("\tx = x\n", "\tx = x\n\ty := 2\n\ty = y\n\t_ = y\n");
@@ -206,7 +206,7 @@ fn the_edit_loop_checks_fixes_and_suppresses_by_id() {
     );
     let (preview, error) = result_text(&second[0]);
     assert!(!error, "{preview}");
-    assert!(preview.starts_with("1 fixes would be applied; call again without apply: false"), "{preview}");
+    assert!(preview.starts_with("1 fix would be applied; call again without apply: false"), "{preview}");
     assert!(preview.contains("--- a/p.go\n+++ b/p.go\n"), "{preview}");
     assert_eq!(at(&second[0], "result.structuredContent.applied").as_bool(), Some(false));
     assert_eq!(at(&second[1], "result.structuredContent.applied").as_bool(), Some(true));
@@ -242,7 +242,7 @@ fn the_edit_loop_checks_fixes_and_suppresses_by_id() {
 #[test]
 fn a_check_sees_files_changed_since_the_last_call() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     let go =
         "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);
@@ -337,7 +337,7 @@ fn fix_without_ids_changes_nothing() {
     let project = Project::new();
     let go =
         "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     project.write("p.go", go);
     let replies = session(
         &project,
@@ -378,7 +378,7 @@ fn paths_that_name_nothing_are_errors_and_links_to_the_tree_are_followed() {
 #[test]
 fn without_a_path_the_root_is_found_as_for_the_cli() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     project.write("pkg/main.go", GO_BAD);
     let input = format!("{}\n", call(1, "status", "{}"));
     let output = project
@@ -397,7 +397,7 @@ fn without_a_path_the_root_is_found_as_for_the_cli() {
     let reply = json(String::from_utf8(output.stdout).unwrap().lines().next().unwrap());
     let (status, _) = result_text(&reply);
     assert!(status.contains(&format!("on {}", project.root().display())), "{status}");
-    assert!(status.contains("tier strict"), "{status}");
+    assert!(status.contains("tier all"), "{status}");
 
     let home = project.outside("home");
     let run = project.command().current_dir(&home).arg("mcp").output().unwrap();

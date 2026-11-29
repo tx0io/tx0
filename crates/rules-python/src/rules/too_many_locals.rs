@@ -21,7 +21,7 @@ impl TooManyLocals {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "too-many-locals",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a function binds more local variables than the configured limit",

@@ -21,7 +21,7 @@ const LEVELS: [&str; 9] =
     ["emergency", "alert", "critical", "error", "warning", "notice", "info", "debug", "log"];
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("log") && !cx.text().contains("Log") {
+    if !cx.text_has("log") && !cx.text_has("Log") {
         return;
     }
     let mut sinks = Vec::new();

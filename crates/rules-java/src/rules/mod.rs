@@ -139,6 +139,7 @@ mod duplicate_lifecycle_method;
 mod duration_unit_mismatch;
 mod eager_log_message;
 mod early_thread_start;
+mod else_if_without_else;
 mod empty_block;
 mod empty_catch;
 mod empty_class;
@@ -223,7 +224,6 @@ mod identical_operands;
 mod identity_map_value_key;
 mod if_after_closing_brace;
 mod if_chain_as_switch;
-mod if_chain_without_else;
 mod ignored_read_count;
 mod ignored_record_serialization_member;
 mod ignored_result;
@@ -286,7 +286,6 @@ mod linear_collection_access;
 mod literal_in_assertion;
 mod literal_last_in_equals;
 mod local_hides_field;
-mod local_naming;
 mod local_time_duration;
 mod local_types;
 mod locale_free_case_change;
@@ -302,13 +301,13 @@ mod logic_before_super_call;
 mod lone_if_in_pattern_case;
 mod lone_synchronized_write_object;
 mod long_anonymous_class;
-mod long_case;
+mod long_case_clause;
 mod long_condition;
 mod long_file;
+mod long_function;
 mod long_inner_class;
 mod long_lambda;
 mod long_line;
-mod long_method;
 mod long_number_without_separators;
 mod long_term_aws_credentials;
 mod lookup_of_unrelated_type;
@@ -435,7 +434,6 @@ mod public_temp_path;
 mod quadratic_string_building;
 mod qualified_mockito_call;
 mod qualified_type_name;
-mod query_from_strings;
 mod random_double_to_int;
 mod random_test_data;
 mod raw_empty_collection;
@@ -545,6 +543,7 @@ mod split_assertion_chain;
 mod split_metacharacter;
 mod spring_app_default_package;
 mod spring_handler_signature;
+mod sql_built_from_strings;
 mod stacked_case_labels;
 mod statement_prepared_in_loop;
 mod statements_on_one_line;
@@ -579,7 +578,6 @@ mod synchronized_read_object;
 mod synchronous_lambda_invoke;
 mod tab_indentation;
 mod taint_flows;
-mod task_comment;
 mod template_escaping_off;
 mod test_assertion_in_production;
 mod test_class_without_tests;
@@ -594,6 +592,7 @@ mod thread_local_subclass;
 mod thread_run;
 mod thread_without_task;
 mod throw_in_finally;
+mod todo_comment;
 mod too_many_fields;
 mod too_many_methods;
 mod too_many_parameters;
@@ -653,6 +652,7 @@ mod vacuous_element_assertion;
 mod value_based_identity;
 mod value_of_in_concatenation;
 mod varargs_method;
+mod variable_naming;
 mod version_header;
 mod virtual_thread_setting;
 mod volatile_compound;
@@ -766,7 +766,7 @@ fn smells_and_conventions() -> Vec<Box<dyn Rule>> {
         Box::new(ldap_unsafe_options::LdapUnsafeOptions::new()),
         Box::new(shared_temp_file::SharedTempFile::new()),
         Box::new(cleartext_url::CleartextUrl::new()),
-        Box::new(long_method::LongMethod::new()),
+        Box::new(long_function::LongFunction::new()),
         Box::new(too_many_parameters::TooManyParameters::new()),
         Box::new(deep_nesting::DeepNesting::new()),
         Box::new(cyclomatic_complexity::CyclomaticComplexity::new()),
@@ -778,7 +778,7 @@ fn smells_and_conventions() -> Vec<Box<dyn Rule>> {
         Box::new(too_many_methods::TooManyMethods::new()),
         Box::new(long_lambda::LongLambda::new()),
         Box::new(long_anonymous_class::LongAnonymousClass::new()),
-        Box::new(long_case::LongCase::new()),
+        Box::new(long_case_clause::LongCaseClause::new()),
         Box::new(class_fan_out::ClassFanOut::new()),
         Box::new(long_line::LongLine::new()),
         Box::new(nested_switch::NestedSwitch::new()),
@@ -788,7 +788,7 @@ fn smells_and_conventions() -> Vec<Box<dyn Rule>> {
         Box::new(type_naming::TypeNaming::new()),
         Box::new(constant_naming::ConstantNaming::new()),
         Box::new(field_naming::FieldNaming::new()),
-        Box::new(local_naming::LocalNaming::new()),
+        Box::new(variable_naming::VariableNaming::new()),
         Box::new(type_parameter_naming::TypeParameterNaming::new()),
         Box::new(package_naming::PackageNaming::new()),
         Box::new(member_names_differ_by_case::MemberNamesDifferByCase::new()),
@@ -822,7 +822,7 @@ fn smells_and_conventions() -> Vec<Box<dyn Rule>> {
         Box::new(magic_number::MagicNumber::new()),
         Box::new(repeated_string::RepeatedString::new()),
         Box::new(hardcoded_ip::HardcodedIp::new()),
-        Box::new(task_comment::TaskComment::new()),
+        Box::new(todo_comment::TodoComment::new()),
         Box::new(commented_out_code::CommentedOutCode::new()),
         Box::new(float_counter::FloatCounter::new()),
         Box::new(loop_inequality::LoopInequality::new()),
@@ -917,7 +917,7 @@ fn collections_and_numbers() -> Vec<Box<dyn Rule>> {
 fn security() -> Vec<Box<dyn Rule>> {
     vec![
         Box::new(command_from_strings::CommandFromStrings::new()),
-        Box::new(query_from_strings::QueryFromStrings::new()),
+        Box::new(sql_built_from_strings::SqlBuiltFromStrings::new()),
         Box::new(weak_crypto_algorithm::WeakCryptoAlgorithm::new()),
         Box::new(predictable_secret::PredictableSecret::new()),
         Box::new(hardcoded_credential::HardcodedCredential::new()),
@@ -1110,7 +1110,7 @@ fn idioms_and_smells() -> Vec<Box<dyn Rule>> {
         Box::new(empty_class::EmptyClass::new()),
         Box::new(labeled_statement::LabeledStatement::new()),
         Box::new(public_instance_field::PublicInstanceField::new()),
-        Box::new(if_chain_without_else::IfChainWithoutElse::new()),
+        Box::new(else_if_without_else::ElseIfWithoutElse::new()),
         Box::new(negated_ternary_condition::NegatedTernaryCondition::new()),
         Box::new(empty_string_conversion::EmptyStringConversion::new()),
         Box::new(float_literal_cast::FloatLiteralCast::new()),

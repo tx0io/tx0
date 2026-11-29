@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("password_hash") && !cx.text().contains("hash_pbkdf2") {
+    if !cx.text_has("password_hash") && !cx.text_has("hash_pbkdf2") {
         return;
     }
     let mut found = Vec::new();

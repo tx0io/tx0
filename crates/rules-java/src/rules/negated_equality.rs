@@ -17,7 +17,7 @@ impl NegatedEquality {
     pub(crate) fn new() -> Self {
         Self(info(
             "not-of-equality",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an equality comparison is negated with `!` instead of using the opposite operator",

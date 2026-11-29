@@ -20,7 +20,7 @@ impl PublicStorageBucket {
             "public-storage-bucket",
             Tier::Default,
             Level::Warning,
-            &["security"],
+            &["security", "cwe-732"],
             "an S3 bucket is defined so that anyone on the internet can read it",
         ))
     }
@@ -38,7 +38,7 @@ impl Rule for PublicStorageBucket {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("aws-cdk") {
+        if !cx.text_has("aws-cdk") {
             return;
         }
         for construct in cx.nodes_of(NEW_EXPR) {

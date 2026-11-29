@@ -50,7 +50,7 @@ impl Rule for NanEqualityTest {
 
     fn check(&self, cx: &mut Context<'_>) {
         // Both ways to name NaN spell it.
-        if !cx.text().contains("NaN") {
+        if !cx.text_has("NaN") {
             return;
         }
         let mut nodes: Vec<SyntaxNode<'_>> =

@@ -21,7 +21,7 @@ impl StrncatSize {
             "strncat-size",
             Tier::Default,
             Level::Warning,
-            &["bug", "security"],
+            &["bug", "security", "cwe-805"],
             "`strncat` is given the size of its destination as the number of characters to append",
         ))
     }
@@ -43,7 +43,7 @@ impl Rule for StrncatSize {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("strncat") {
+        if !cx.text_has("strncat") {
             return;
         }
         let scopes = Scopes::of(cx);

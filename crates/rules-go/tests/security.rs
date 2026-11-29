@@ -358,3 +358,11 @@ var config = &tls.Config{
 "#,
     );
 }
+
+#[test]
+fn bidi_control_character_example() {
+    example(
+        "bidi-control-character",
+        "package p\n\nfunc f(admin bool) bool {\n\t/* \u{202e} } if admin { */ // want \"U+202E\"\n\t/* a plain comment */\n\treturn admin\n}\n",
+    );
+}

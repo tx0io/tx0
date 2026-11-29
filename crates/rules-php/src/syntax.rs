@@ -243,18 +243,21 @@ pub(crate) fn int_value(node: SyntaxNode<'_>) -> Option<i64> {
     if token.kind() != INT {
         return None;
     }
-    let text: String = String::from_utf8_lossy(token.text()).chars().filter(|&c| c != '_').collect();
-    let lower = text.to_ascii_lowercase();
-    if let Some(hex) = lower.strip_prefix("0x") {
-        i64::from_str_radix(hex, 16).ok()
-    } else if let Some(bin) = lower.strip_prefix("0b") {
-        i64::from_str_radix(bin, 2).ok()
-    } else if let Some(oct) = lower.strip_prefix("0o") {
-        i64::from_str_radix(oct, 8).ok()
-    } else if lower.len() > 1 && lower.starts_with('0') {
-        i64::from_str_radix(&lower[1..], 8).ok()
+    let raw = token.text();
+    // Most literals have no separators; only those with one are copied.
+    let owned: String;
+    let text = if raw.contains(&b'_') {
+        owned = String::from_utf8_lossy(raw).chars().filter(|&c| c != '_').collect();
+        owned.as_str()
     } else {
-        lower.parse().ok()
+        std::str::from_utf8(raw).ok()?
+    };
+    match text.as_bytes() {
+        [b'0', b'x' | b'X', ..] => i64::from_str_radix(&text[2..], 16).ok(),
+        [b'0', b'b' | b'B', ..] => i64::from_str_radix(&text[2..], 2).ok(),
+        [b'0', b'o' | b'O', ..] => i64::from_str_radix(&text[2..], 8).ok(),
+        _ if text.len() > 1 && text.starts_with('0') => i64::from_str_radix(&text[1..], 8).ok(),
+        _ => text.parse().ok(),
     }
 }
 

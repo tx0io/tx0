@@ -283,6 +283,31 @@ tx0/c:use-after-free	false	c/src	sbin/fsck_ffs/utilities.c	169	f1ec396ce5fa6f033
 tx0/c:use-after-free	false	c/src	sbin/fsck_ffs/utilities.c	170	44c37a0b09e512fa20d0e880483e60536c16e9fdbe4aceb8cc7ce617c67bfba2	the free is followed by break or errexit
 tx0/c:use-after-free	false	c/src	sbin/fsck_ffs/utilities.c	171	bba9ff72f2d98e588b4557f8074e2fe7d9f675ae4a1e026a1fffff01ad0d75e5	the free is followed by break or errexit
 tx0/c:use-after-free	false	c/src	usr.sbin/tcpdump/print-ipsec.c	106	7d67380115723b8269cc6345feeb4cdbdd37dced77e2dd5120e9e3a7eae01ee7	error does not return
+tx0/csharp:null-dereference-across-calls	false	cs/aspnetcore	src/Components/Analyzers/src/JSInteropCodeFixProvider.cs	93	04ec94a14145de61f3b9f15d0a0b87090830bc5bee4dc229f05041da1eeb8a69	SyntaxTrivia is a struct; compared with default before use
+tx0/csharp:null-dereference-across-calls	false	cs/aspnetcore	src/Components/Endpoints/src/Serialization/JsonStoredDataSerializer.cs	89	bf25b08e82c3f1040582a6d18c76774e2bae703144efd141b999fc0592c1b1cc	JsonElement.GetProperty returns a struct and throws when missing
+tx0/csharp:null-dereference-across-calls	false	cs/aspnetcore	src/Components/Endpoints/src/Serialization/JsonStoredDataSerializer.cs	95	61575aa680c11d823ce3098307212a3d19149bc95bbc2aa8f9351c6ef9ccd925	JsonElement.GetProperty returns a struct and throws when missing
+tx0/csharp:null-dereference-across-calls	false	cs/aspnetcore	src/Components/Shared/src/QueryParameterValueSupplier.cs	48	5bd3d30a1d8939847d7d62c9e37163d3ae9fc2a622fb55c2b941daf3a73387c3	StringValues is a struct
+tx0/csharp:null-dereference-across-calls	false	cs/aspnetcore	src/Http/Http.Extensions/gen/Microsoft.AspNetCore.Http.RequestDelegateGenerator/StaticRouteHandlerModel/EndpointParameter.cs	160	51aac88084a665cd5f8fa6305fb619b76aa70bcfe9e234f6bc5f056b225e4790	TypedConstant is a struct
+tx0/csharp:null-dereference-across-calls	false	cs/aspnetcore	src/Http/Routing/src/Matching/NegotiationMatcherPolicy.cs	462	13488b5e7198017eb55e104a8cb9c35558b9f993ee77fdee2ed96d3a4ed6d01e	overload GetDestination(string?) taken for GetDestination(HttpContext)
+tx0/csharp:null-dereference-across-calls	false	cs/aspnetcore	src/Mvc/Mvc.Core/src/Routing/UrlHelperBase.cs	197	dba40a674e1acdc4c8bdeed0cd1c46a790b04cda3d0b4d607fd70c0d22def84b	PathString is a struct, callee only reads HasValue
+tx0/csharp:null-dereference-across-calls	false	cs/aspnetcore	src/Mvc/Mvc.Core/src/Routing/UrlHelperBase.cs	214	6bc68a7ff70504cc47aac951d9ee6a9b8a14ac572e1792a6e8a83d2967640036	PathString is a struct, callee only reads HasValue
+tx0/csharp:null-dereference-across-calls	false	cs/jellyfin	Emby.Server.Implementations/IO/LibraryMonitor.cs	449	19d58117b3f39486e4f16c236d23ef8cca348c1cf868e63f1f598e0a59916845	span overload of GetDirectoryName returns a span
+tx0/csharp:null-dereference-across-calls	false	cs/jellyfin	Emby.Server.Implementations/Library/LibraryManager.cs	2446	0350294e460daf3e96130afaa3f89764e1864ed45042067b152c9cb1c64ecbb2	is-type pattern implies not null
+tx0/csharp:null-dereference-across-calls	false	cs/jellyfin	Emby.Server.Implementations/Library/Resolvers/Audio/MusicAlbumResolver.cs	107	0ca3f2bedab61a4c47b4bd9c3aeb0bdd23f3e05b0a198923cba273db72174499	span overload of GetDirectoryName returns a span
+tx0/csharp:null-dereference-across-calls	false	cs/jellyfin	Emby.Server.Implementations/Updates/InstallationManager.cs	270	97d8d86cd217dc4723760469afaf845e36626d89b1da9100ff1def658d987b17	checked with is null, then yield break
+tx0/csharp:null-dereference-across-calls	false	cs/jellyfin	MediaBrowser.Controller/Entities/BaseItem.cs	2387	df806bdb575d27ff5f009b42104f12dec661d394779841f4e78804ea01be7c5b	overload GetImageInfo(file, type) taken for GetImageInfo(type, index)
+tx0/csharp:null-dereference-across-calls	false	cs/jellyfin	MediaBrowser.Controller/Entities/UserViewBuilder.cs	433	708fd8d510674c2bdede240b8b9970786c2e990750fa24da322034409c534cae	int? parameter, callee only reads HasValue
+tx0/csharp:null-dereference-across-calls	false	cs/jellyfin	MediaBrowser.Controller/MediaEncoding/EncodingHelper.cs	7201	6110e4b348fa694fcf9018bc434a57bfd75291c732e44184cd67b50f3e11be37	int? parameter, callee only reads HasValue
+tx0/csharp:null-dereference-across-calls	false	cs/jellyfin	MediaBrowser.MediaEncoding/Probing/ProbeResultNormalizer.cs	1598	0afbaca638974131c21c84bad6911ccc3f6688dbbdd69db0d4a9b7582147a084	AsSpan accepts null
+tx0/csharp:null-dereference-across-calls	false	cs/jellyfin	MediaBrowser.Model/Dlna/StreamBuilder.cs	936	b5afd758b5e5e436699ef5d69fd90b1e5606c4df9e5146fad62eb1e1d02a60bf	value tuple, FirstOrDefault gives default struct
+tx0/csharp:null-dereference-across-calls	false	cs/jellyfin	src/Jellyfin.MediaEncoding.Keyframes/FfProbe/FfProbeKeyframeExtractor.cs	87	80dc8f6fe2d48bcc58b610d19167deb362294a7df8b1ce68d23f0a49d3ecc57c	checked by EndOfStream, and AsSpan accepts null
+tx0/csharp:null-dereference-across-calls	intended	cs/aspnetcore	src/Http/WebUtilities/perf/Microbenchmarks/HttpRequestStreamReaderReadLineBenchmark.cs	42	a1f62fd52ef4600c79300a8c701699a3dd1746d704c9a3897209be523c1630bf	benchmark on a reader with known content
+tx0/csharp:null-dereference-across-calls	true	cs/aspnetcore	src/Http/Routing/src/Matching/ILEmitTrieFactory.cs	714	ab39e2736c939fd4dac04c21d05e214ecf0780277475cdcad49e2934c73fbba1	GetMethod result dereferenced, null check comes after
+tx0/csharp:null-dereference-across-calls	true	cs/aspnetcore	src/Http/Routing/src/Matching/ILEmitTrieFactory.cs	726	eb687c8fc921bb11adf9c75b0f92a12e037096220ee36ba7742f6ec98a6e13bf	GetMethod result dereferenced, null check comes after
+tx0/csharp:null-dereference-across-calls	true	cs/jellyfin	Emby.Server.Implementations/Playlists/PlaylistManager.cs	624	416e6334e0b64c2c3eff9e3b429f70333d22da1dcb54a2cc512d9e33f8b21ea6	FirstOrDefault result of GetPlaylistForUser used without check
+tx0/csharp:null-dereference-across-calls	true	cs/jellyfin	Emby.Server.Implementations/Playlists/PlaylistManager.cs	644	e3069cb3416684afda44e706329f30ab5bb04c5ce35dd30913d7a375bc6d6aaf	FirstOrDefault result of GetPlaylistForUser used without check
+tx0/csharp:null-dereference-across-calls	true	cs/jellyfin	MediaBrowser.Common/Plugins/BasePlugin.cs	54	3976d434e2eb6c559acb112220f9007b29891379f9ee63287703949ff90b168b	GetDirectoryName can return null
+tx0/csharp:null-dereference-across-calls	true	cs/jellyfin	MediaBrowser.Providers/Manager/ImageSaver.cs	541	14bf9c4a808f834e9651778a19b4e6ec69c91c62373aaa2defd7b2ccd6969810	GetDirectoryName can return null for a root path
 tx0/go:append-after-make-length	true	go/kubernetes	pkg/apis/storage/validation/validation.go	250	99c7c3bc1fd9c5d1361916a17fb424532477c7a94f3f6811044539356300a479	nil maps compared as duplicates; should be make(...,0,len)
 tx0/go:archive-entry-path	intended	go/moby	daemon/builder/remotecontext/internal/tarsum/tarsum.go	246	cc718914d8f5190c216d97a37cbe3c68ff1b4b85190dbc25362d60ff05e1ceff	#nosec G305; path.Join with / cleans, not used on filesystem
 tx0/go:cancel-not-called-on-path	true	go/etcd	etcdctl/ctlv3/command/snapshot_command.go	95	1d207b31a7552096d171c47a5a4c858457f7496ad32ff84869139570fd67048e	first cancel from WithCancel overwritten at line 85, never called
@@ -934,6 +959,7 @@ tx0/java:loop-value-never-read	true	java/hadoop	hadoop-mapreduce-project/hadoop-
 tx0/java:loop-value-never-read	true	java/hadoop	hadoop-mapreduce-project/hadoop-mapreduce-client/hadoop-mapreduce-client-common/src/main/java/org/apache/hadoop/mapreduce/v2/jobhistory/JobHistoryUtils.java	496	78dcb5305618587a08886bed810b60f93ef9754432cddb5c2cd0f2423cbd4f1e	
 tx0/java:loop-value-never-read	true	java/hadoop	hadoop-tools/hadoop-streaming/src/main/java/org/apache/hadoop/streaming/StreamXmlRecordReader.java	164	44a416c38c4ff38e067ab986581c9d04d40a9a8b7cf661bffe0111c7b6cda883	
 tx0/java:loop-value-never-read	true	java/jdk	src/java.desktop/share/classes/com/sun/imageio/plugins/bmp/BMPImageReader.java	1223	54725d9a529b95dddf349e46c23a22b54e94b617fb183a6be494a4476523cfd1	
+tx0/java:loop-value-never-read	true	java/jdk	src/java.desktop/share/classes/com/sun/imageio/plugins/bmp/BMPImageReader.java	1290	f038129639f66827ec2ddb359ee6ac87b2d2b9d4d9da211fec9b55c12fd4b74d	loop counter y advanced but never read
 tx0/java:loop-value-never-read	true	java/jdk	src/java.desktop/share/classes/com/sun/imageio/plugins/bmp/BMPImageReader.java	1357	858888c63f8c6e41d75441f7ab15b74f005e14d7fac61f16357d1de8d7776674	
 tx0/java:loop-value-never-read	true	java/jdk	src/java.desktop/share/classes/com/sun/imageio/plugins/bmp/BMPImageReader.java	1425	135586fd94a69540ab6fa92fb6b8f5856ceb920669e3467677edd402c7eb3aad	
 tx0/java:loop-value-never-read	true	java/jdk	src/java.desktop/share/classes/com/sun/imageio/plugins/bmp/BMPImageReader.java	1481	24507fddf2199918ff1437c0e951803c6d650fc01e5ce06cafcfe2c9db49bf69	
@@ -1198,6 +1224,11 @@ tx0/java:wrong-loop-direction	true	java/ghidra	Ghidra/Features/Base/src/main/jav
 tx0/java:zero-core-threads	intended	java/RxJava	src/main/java/io/reactivex/rxjava4/internal/schedulers/SingleScheduler.java	43	af0e94111a80867fa3324debbc81355af013279bef3e3b051b0c1d3cb633e826	executor created only to be shut down
 tx0/java:zero-core-threads	false	java/dubbo	dubbo-metadata/dubbo-metadata-api/src/main/java/org/apache/dubbo/metadata/report/support/AbstractMetadataReport.java	497	b435f2290ec03c86bb0765b4d9a034c4adb819bb9fadb4ec7354f3bdee283791	a scheduled pool with core size 0 still starts a thread for scheduled tasks
 tx0/java:zero-core-threads	false	java/kafka	trogdor/src/main/java/org/apache/kafka/trogdor/agent/WorkerManager.java	168	3fa3936e54155fe58531e1dfe62f45e41b9ef63603de691d383206ca6e144e79	a scheduled pool with core size 0 still starts a thread for scheduled tasks
+tx0/kotlin:null-dereference-across-calls	false	kotlin/ktor	ktor-http/common/src/io/ktor/http/RangesSpecifier.kt	48	10aeffe961667dc982b6cb71397c2233d9953fb7d47bb87421db61f64ea1d817	declared LongRange?, used through an extension on a nullable receiver
+tx0/kotlin:null-dereference-across-calls	intended	kotlin/ktor	ktor-client/ktor-client-webrtc/build.gradle.kts	18	07d22d442025bc0a866c59b2177017899e6ae25c45796e4a3835d0c6b2c51c1e	os.name is always defined
+tx0/kotlin:null-dereference-across-calls	intended	kotlin/ktor	ktor-client/ktor-client-webrtc/build.gradle.kts	19	0177ae2d38efbaf49361d91d95184bee66c247e678e35b40326ce70a8e34b6f3	os.arch is always defined
+tx0/kotlin:null-dereference-across-calls	intended	python/cpython	Platforms/Android/testbed/app/build.gradle.kts	323	3bf1a091760dc43d20239fc6885a36f6c08423436bf1aca829d3eab73f8b7612	os.name is always defined
+tx0/kotlin:null-dereference-across-calls	true	kotlin/kotlinx.coroutines	kotlinx-coroutines-core/jvm/src/debug/internal/AgentPremain.kt	53	1f92ef458cc7d6814abbdd4c8e0e5730ff9c1a20fb82a6fe0970f87e988e9bb3	getResourceAsStream null when the resource is missing
 tx0/python:assert-always-true	true	c/git	git-p4.py	479	2744526b969b6f2d9ee66a26eab66458d6dfb17388806505d20d0f9faa14e92e	
 tx0/python:bare-except	true	go/kubernetes	hack/verify-flags-underscore.py	42	112610f3c1bdc3dc341904e88ab26d197cb072aacc69542f758fcd7cafef25ec	
 tx0/python:bare-except	true	python/ComfyUI	comfy/model_base.py	1007	4fa17e34cc7388eaf45a165577ee4ea5e774e73cb091f8572ec878b666ef672b	
@@ -1300,10 +1331,13 @@ tx0/python:fromkeys-shared-value	true	python/netbox	netbox/netbox/context.py	11	
 tx0/python:identical-operands	true	c/wireshark	tools/json2pcap/json2pcap.py	223	7669101719b701a0f2a3cd741777203aecf14bedc95cbb365910251bc7450374	
 tx0/python:identical-operands	true	python/sqlalchemy	lib/sqlalchemy/ext/associationproxy.py	1025	766b57980e2becf26654ce0c533ce165f055cd0ab8f24d73ab81b00d42a36084	x and x or y
 tx0/python:identical-operands	true	python/sympy	sympy/physics/optics/medium.py	88	35aa1a40c876355cba01b85a68131f88e3d968ee4adbb772c5792d5cb327dc5e	
+tx0/python:invalid-escape	true	c/libuv	docs/src/sphinx-plugins/manpage.py	32	12c64b0f1826596898cca4ef0717994475f2971ff8ed137b82d54336b127e5c4	
 tx0/python:invalid-escape	true	c/libuv	tools/make_dist_html.py	85	c9b96ba4938acc502c82769831f15690172c6204ad0ac8fab4dbb1791ba84f0b	
 tx0/python:invalid-escape	true	c/linux	drivers/comedi/drivers/ni_routing/tools/convert_csv_to_c.py	47	2a7fbea9022ad77b21ffa2fd733525c2b88017703d64967dd39d0bd604b17369	
+tx0/python:invalid-escape	true	c/qemu	scripts/render_block_graph.py	60	352601810d196294e09a6d8f5eb67109ce4db4520a7417f926ba19676121ec28	
 tx0/python:invalid-escape	true	c/qemu	scripts/render_block_graph.py	90	8dee25dfe8b7ea6a851cb6f2368451109f7a0377f8fd547ef49894f0619ce043	
 tx0/python:invalid-escape	true	c/src	gnu/llvm/llvm/utils/DSAclean.py	27	f74a10062762879f1a11feceacab7ce05b322d1a455cbfb55b614664e7cfce13	
+tx0/python:invalid-escape	true	c/src	gnu/llvm/llvm/utils/update_test_prefix.py	20	5a65f3b151b1631edd013c5fbbd35e133364da70d8e86833801f4bb7bf217802	
 tx0/python:invalid-escape	true	c/src	gnu/llvm/llvm/utils/update_test_prefix.py	37	219b8d302191201ee49c0ccf5a6cdf1ddbc9e924a5fb79fbf43a7ea1838850eb	
 tx0/python:invalid-escape	true	c/systemd	tools/fetch-mkosi.py	44	6945cd14c2c1c6902c6858fe5818038cc17ebc7cc947617496be25001ae0c473	
 tx0/python:invalid-escape	true	go/kubernetes	hack/verify-flags-underscore.py	78	062ea3d1ed79a26c1cd2ac1eb54b600430730b58cf6a341c5097b4e0c3162607	
@@ -1316,8 +1350,10 @@ tx0/python:invalid-escape	true	go/kubernetes	staging/src/k8s.io/kubectl/pkg/util
 tx0/python:invalid-escape	true	go/kubernetes	staging/src/k8s.io/kubectl/pkg/util/i18n/translations/extract.py	65	b6b67e7870382cf9e3cdcb1f246a6d7b3214f6c842b342db4902d859d269ae49	
 tx0/python:invalid-escape	true	go/kubernetes	staging/src/k8s.io/kubectl/pkg/util/i18n/translations/extract.py	67	54f1e53acf6604c3755e31cecb855f67c7dd32ed21bad96bccd1d641585eb6d2	
 tx0/python:invalid-escape	true	java/ghidra	Ghidra/Debug/Debugger-agent-lldb/src/main/py/src/ghidralldb/methods.py	47	e56367913ecf90dca7843a40f3ac928239bc488f5b6727018dd5afec61f1e963	
+tx0/python:invalid-escape	true	java/ghidra	Ghidra/Debug/Debugger-agent-lldb/src/main/py/src/ghidralldb/methods.py	48	baac6a6142fd3e10f2456ca725fef8def592219b02305315e5a268cfa8b2bf6c	
 tx0/python:invalid-escape	true	java/openapi-generator	samples/openapi3/client/petstore/python-pydantic-v1/setup.py	49	7abb4de3b142e5f6f9f6e9181c70484d31eef1edc3bf9c7335a93b72b5ccb382	
 tx0/python:invalid-escape	true	java/rocketmq	dev/merge_rocketmq_pr.py	261	9984ffb9b2b1a5833bffb30811f4a5218af477f12671ae3171be863f5466b257	
+tx0/python:invalid-escape	true	java/zookeeper	zookeeper-contrib/zookeeper-contrib-huebrowser/zkui/src/zkui/stats.py	27	9bb43121b5b7b607d50dd4fd94589a8c45e001ca22d30126bfabde3ea04be0a6	
 tx0/python:invalid-escape	true	java/zookeeper	zookeeper-contrib/zookeeper-contrib-monitoring/check_zookeeper.py	284	34802b79fd57c30d37c1845e455f2c130304d7ab8a982e8bf0d281b6c74b79b6	
 tx0/python:invalid-escape	true	python/vllm	.buildkite/performance-benchmarks/scripts/compare-json-results.py	367	8b1644d2d7e7f9a78543ff7820f13e3645125653f8b8313e22d66ff571a9d8a1	
 tx0/python:invalid-regex	false	python/airflow	providers/databricks/src/airflow/providers/databricks/utils/databricks.py	26	bf78c69b12a8d9da4fc5bf1a2a9f127f9cbfc95a94a6da384adfb31c946f5cd2	re accepts this surrogate range
@@ -1369,6 +1405,31 @@ tx0/python:mutable-default-argument	intended	python/vllm	vllm/v1/sample/ops/topk
 tx0/python:mutable-default-argument	intended	python/yt-dlp	yt_dlp/extractor/generic.py	986	bc361cef2f88f707e3243795b07606cef4a2af79889345ed5e6fbb0c0bbfab02	wrapped in MappingProxyType to prevent mutation
 tx0/python:mutable-default-argument	true	python/yt-dlp	yt_dlp/extractor/rcti.py	300	42db938d5d55e45d1d9ff790466fe934eb3342f78626234f9117815f83ffcf0a	
 tx0/python:mutable-default-argument	true	python/zulip	zerver/actions/invites.py	195	aa19685379a017a612d779f628a9a2ddb90cf513b4813ad8ace61f333fa04f5f	
+tx0/python:none-dereference-across-calls	false	python/cpython	Lib/ipaddress.py	840	34d5911c573a1cc74b4c461b1f09c0364311512e7f4757532bdb762f7ae95749	subnets is a generator
+tx0/python:none-dereference-across-calls	false	python/cpython	Tools/c-analyzer/c_analyzer/info.py	137	e5e58c75280f3a8d05000a3262e050f00285d0c4649d22d92313615acb397e54	render is a generator
+tx0/python:none-dereference-across-calls	false	python/cpython	Tools/c-analyzer/c_parser/info.py	472	2877159ab24865efba391eba3cb9e9dc4222e04d004450b4fb56dbe529e945b6	rendered is iter(rendered) implies not None
+tx0/python:none-dereference-across-calls	intended	python/cpython	Lib/idlelib/editor.py	1077	a334b01dc557ce23c478df4d746481d26d1937c1d32451b13c17f57a36c00ef7	Tk geometry string has a fixed format
+tx0/python:none-dereference-across-calls	intended	python/cpython	Lib/idlelib/zoomheight.py	113	7acb96a30fdc7db281d4978cfc52feb2f82549e1ef014d82ea00c47674aa8101	Tk geometry string has a fixed format
+tx0/python:none-dereference-across-calls	intended	python/cpython	Lib/tkinter/__init__.py	162	3f5bb5b6b302e212590a02788da9882b0d565b542adad7f0c2370deb7bae98fe	Tk version string has a fixed format
+tx0/python:none-dereference-across-calls	intended	python/cpython	Lib/zipfile/_path/glob.py	150	d118fb384dc1f56e040ff0aaa7109eaf0d578f901714c847176fdfad9a395b39	matches the output of fnmatch.translate by construction
+tx0/python:none-dereference-across-calls	intended	python/cpython	Mac/BuildScript/build-installer.py	590	bf7fade7859dcbca678119e11270b9c6e85df5dd703db2d443a8b14923a16111	HOME is set on macOS build machines
+tx0/python:none-dereference-across-calls	intended	python/cpython	Platforms/Android/__main__.py	153	7fee1fe776ff2baa5bfacda60d3bd52583921dc97762d47903bfdbac612a1c4f	file name matched by the glob before
+tx0/python:none-dereference-across-calls	intended	python/cpython	Tools/build/check_extension_modules.py	377	26f787af83c99e0e94cfdbd8078719dd9c4ef5b0e03f050aa100886d2a8db39a	Makefile variable of a POSIX build
+tx0/python:none-dereference-across-calls	intended	python/cpython	Tools/build/check_extension_modules.py	379	a27460b7fb92ba8e7575f07103e543e58a191f541a4dc583da0cb028ba184d7c	Makefile variable of a POSIX build
+tx0/python:none-dereference-across-calls	intended	python/cpython	Tools/build/stable_abi.py	542	99620ee3256b7adccd94e7c695877895e5bfe3f6c6ad22d3d923493778af4c6c	tool requires a GCC-compatible build, CC is set
+tx0/python:none-dereference-across-calls	intended	python/cpython	Tools/c-analyzer/c_parser/parser/_common.py	98	55baa0912c799c0115d4b894bb520f5e09333a6f0252b641b59ffbd69f353f4d	declaration already matched by the caller
+tx0/python:none-dereference-across-calls	intended	python/cpython	Tools/c-analyzer/distutils/_msvccompiler.py	151	25b56ffa7d818df207899479e82497257d5bb3afb0a82b4137f1c03ca7347f89	PATH on Windows
+tx0/python:none-dereference-across-calls	intended	python/cpython	Tools/freeze/freeze.py	248	867a52924c760737913faa3e200a95e28f18234ffa8f1bc841acb9c8979b4045	LIBPL is set on POSIX builds
+tx0/python:none-dereference-across-calls	intended	python/cpython	Tools/freeze/freeze.py	249	3289035ea03256fa9ce39301dda4d172059f18db22e961f54f5dce2518b7914e	LIBPL is set on POSIX builds
+tx0/python:none-dereference-across-calls	intended	python/cpython	Tools/freeze/freeze.py	250	7fc30d88ab4218b37b688bcec37df5041ce9b3f65799b7347eb8473b5684a21a	LIBPL is set on POSIX builds
+tx0/python:none-dereference-across-calls	intended	python/cpython	Tools/ssl/multissltests.py	468	8d4153a2839d89188190a78b430ec8910496329d6175b70977279c99c310cd47	version string of known format
+tx0/python:none-dereference-across-calls	true	python/cpython	Tools/c-analyzer/c_common/tables.py	283	72dcb4ab2199ecae86a652a9b7c25e3f6db4cc282a42e350edc94d149bd210bc	_parse returns None, unpacking fails before the None check
+tx0/python:none-dereference-across-calls	true	python/cpython	Tools/c-analyzer/c_parser/info.py	471	b0eda057af4bcbc82521114734af33253356d437e7347e97b3b4078a00c5af8c	iter(None) raises TypeError for columns other than data
+tx0/python:none-dereference-across-calls	true	python/cpython	Tools/c-analyzer/distutils/msvccompiler.py	136	d3efeae6c9a747b18788820836b225f0b96e4929e3207e43b7f9675660207df3	read_values returns None when the key cannot be opened
+tx0/python:none-dereference-across-calls	true	python/cpython	Tools/i18n/pygettext.py	263	e89e0b918003e9e967414800438c0b941468da5b6a57f95b03ce413cbacd4205	find_spec returns None, AttributeError not caught by except ImportError
+tx0/python:none-dereference-across-calls	true	python/django	django/contrib/contenttypes/models.py	179	15b04cc88264c521ea1404e05b6e1b71ec44ded914a625a3e52087db2e434299	model_class returns None for a stale content type
+tx0/python:none-dereference-across-calls	true	python/django	django/contrib/contenttypes/models.py	185	6ffa233a02630535bd630464272c409b81a8f7def25928f7d28fb2cd2030ed48	model_class returns None for a stale content type
+tx0/python:none-dereference-across-calls	true	ts/vscode	build/darwin/patch-dmg.py	39	a3909a48b12ce9007a7f12d088c306560abdb3c923404f5fdf7ae8dc35394b5d	mount_point stays None when no entity has a mount point
 tx0/python:not-an-exception	true	c/src	gnu/llvm/lldb/utils/lui/debuggerdriver.py	32	9fc7d4b7ab9054427579ca2b137f51a41b91a9c9f21f80b0206256e97f5f8c7a	
 tx0/python:not-an-exception	true	c/src	gnu/llvm/lldb/utils/lui/sourcewin.py	196	963043fbcf36216376dceb14c306a75aa8b9003cc850174beab501751e95ca9f	
 tx0/python:not-an-exception	true	c/src	gnu/llvm/llvm/utils/lit/lit/llvm/subst.py	145	5badaf830d6f202fd91199327156ad7d375e17ec2cc999551f2b20d21843d618	
@@ -1616,8 +1677,10 @@ tx0/ts:identical-branches	true	js/pdf.js	web/firefoxcom.js	631	b0d3a69faaa2e71a2
 tx0/ts:identical-branches	intended	js/prettier	.yarn/releases/yarn-4.19.0.cjs	142	22f1b1e93933c42d0a46c688af6192945e02e1314f03ed2a77b034372ac7386d	vendored bundle or Yarn release
 tx0/ts:identical-branches	intended	js/sequelize	.yarn/releases/yarn-4.18.1.cjs	292	25d62863c01fde20fd042577deb9bd6af281bfdd6726f899149d0a57df46f3b1	vendored bundle or Yarn release
 tx0/ts:identical-branches	true	ts/Rocket.Chat	ee/packages/abac/src/helper.ts	455	288ce2de75272738f31ed3e356b90fdeec4bf97ba84e13173d3515947f804730	
+tx0/ts:identical-branches	true	ts/Rocket.Chat	packages/models/src/models/TeamMember.ts	45	b54b0710154a21a7f9adf6817d15cfc19fb77a918cb3c2dee820319e3855ddd4	
 tx0/ts:identical-branches	true	ts/Rocket.Chat	packages/models/src/models/TeamMember.ts	59	7491a577b58c18557959d7903782b1e521810e433fd0edf69a46dde3694ae8e3	
 tx0/ts:identical-branches	true	ts/Rocket.Chat	packages/models/src/models/TeamMember.ts	89	041be633d5b80ddac277a5b7ef7602fba4d5bd72c759a885a7315e0941122eb0	
+tx0/ts:identical-branches	true	ts/Rocket.Chat	packages/mp3-encoder/src/lame/Lame.ts	331	757290e9b7ab6d5d091f92baf39274b72d7d968aa68d1861a9492b0498d2bc64	
 tx0/ts:identical-branches	intended	ts/TypeScript	src/testRunner/unittests/sys/symlinkWatching.ts	255	2a35422461f63402ca74c79020b79ed475bb0d5b080354d025c1289ccb7d7837	test expectations in unittests directory
 tx0/ts:identical-branches	true	ts/angular	packages/compiler-cli/src/ngtsc/annotations/ng_module/src/handler.ts	1101	3577a02b348d5d7deed5817c9343c0687f5b5df41e9f14d1f42734e583cff838	
 tx0/ts:identical-branches	intended	ts/cal.diy	.yarn/releases/yarn-4.12.0.cjs	290	f5e6570c3a2d899d3f29d3c2fb7cd368f925d597d06226777080d98e568ea2cc	vendored bundle or Yarn release
@@ -1627,6 +1690,7 @@ tx0/ts:identical-branches	true	ts/excalidraw	packages/element/src/binding.ts	455
 tx0/ts:identical-branches	true	ts/excalidraw	packages/element/src/binding.ts	595	f1c34f2e4dbfa529c75de9beb6bb6839f1c84ad6e1a63802cd992f698eeb0ac2	
 tx0/ts:identical-branches	intended	ts/insomnia	packages/insomnia/bin/yarn-standalone.js	66337	1012a697701de09bcfa7e8b65ecee986806411474f676308100741cfd80c33ff	vendored bundle
 tx0/ts:identical-branches	intended	ts/jest	.yarn/releases/yarn-4.18.0.cjs	292	25d62863c01fde20fd042577deb9bd6af281bfdd6726f899149d0a57df46f3b1	vendored bundle or Yarn release
+tx0/ts:identical-branches	true	ts/lobehub	packages/model-runtime/src/providers/qwen/index.ts	61	ada3a3c59b62973fead02434fb3bc127cc6e3a21f4b4bc5deeacd8ac51560931	
 tx0/ts:identical-branches	true	ts/lobehub	src/libs/better-auth/email-templates/workspace-member-removed.ts	13	246743bb42515c2d72e1ce10198b9cda9157d046e47378a50121a96fe80ea1a7	
 tx0/ts:identical-branches	true	ts/lobehub	src/libs/better-auth/email-templates/workspace-member-removed.ts	17	cadcc9c3141c49a92f04a30c1c4e802b1cd4f100a0ccd9ea0a21a31d4cf44687	
 tx0/ts:identical-branches	true	ts/lobehub	src/utils/gitignore.ts	82	1c06708a302e3c4034d1a4e49f46e5c6e3e66e7ce4d7bf2070b63b95394c93a7	
@@ -1638,7 +1702,9 @@ tx0/ts:identical-branches	true	ts/payload	packages/ui/src/views/Document/generat
 tx0/ts:identical-branches	intended	ts/storybook	.yarn/releases/yarn-4.18.0.cjs	292	25d62863c01fde20fd042577deb9bd6af281bfdd6726f899149d0a57df46f3b1	vendored bundle or Yarn release
 tx0/ts:identical-branches	intended	ts/strapi	.yarn/releases/yarn-4.18.1.cjs	292	25d62863c01fde20fd042577deb9bd6af281bfdd6726f899149d0a57df46f3b1	vendored bundle or Yarn release
 tx0/ts:identical-branches	true	ts/vscode	src/vs/editor/contrib/dnd/browser/dragAndDropCommand.ts	86	959d5cb5bf457e790512984a97fc7717082bf1bb69f9924f70f6e3ecc98868cd	
+tx0/ts:identical-branches	true	ts/vscode	src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/inlineEditsWordReplacementView.ts	226	a4d22b7f4509eab2138abdae2c18b58c3487c318a804a0dffc5a3edef582d665	both arms primaryActiveStyles, the other style is never used
 tx0/ts:identical-branches	true	ts/vscode	src/vs/workbench/contrib/comments/browser/commentNode.ts	348	568fb563e535e590bd8d819f2b6cec2fe603b18c95b69e2ea05507b6a5c76f6d	
+tx0/ts:identical-branches	true	ts/vscode	src/vs/workbench/contrib/notebook/browser/viewModel/baseCellViewModel.ts	306	cb94ecbf7911120caf9652e806a63d417c5661b490430d0a1ad248f1698bd0fd	
 tx0/ts:identical-operands	true	go/traefik	webui/src/components/resources/DetailsCard.tsx	20	6f5286062662a808afcf6dd973f9d021250fd2a9111e15c1146ca1adbbc012e2	
 tx0/ts:identical-operands	true	js/Ghost	koenig/kg-default-cards/src/cards/embed/twitter.ts	82	7052f8b20cd2a12b485615480461203cd377fb1457d39861826aafc93aa03145	
 tx0/ts:identical-operands	intended	js/babel	.yarn/releases/yarn-4.17.0.cjs	292	65e003bc56aaa5f95915048c14e76717bd34c44e5198c9f8951a71a9bf2b3265	vendored bundle or Yarn release
@@ -1708,6 +1774,31 @@ tx0/ts:membership-test-misuse	true	java/thingsboard	ui-ngx/src/app/shared/models
 tx0/ts:membership-test-misuse	intended	python/vllm	vllm/entrypoints/serve/instrumentator/static/swagger-ui-bundle.js	2	b61cc90558b4b507e58837d65807c9e778a54065771f78768abdaeef099eb148	vendored bundle or Yarn release
 tx0/ts:membership-test-misuse	false	ts/payload	packages/richtext-lexical/src/features/upload/client/plugin/index.tsx	332	f207ce4ae45017dd62934bc5d8637294924bbd5b6ca98fb602eea21bf470475d	DragEvent exists at run time in browsers
 tx0/ts:membership-test-misuse	false	ts/zod	packages/zod/src/v4/core/schemas.ts	3879	269ea529511f3d0781d52ec57265e9fb87273b9e468a52499f7db2ffdef22903	File exists at run time
+tx0/ts:null-dereference-across-calls	false	cs/aspnetcore	src/Components/Web.JS/src/Rendering/DomSpecialPropertyUtil.ts	178	33d19f2cefed5376cd85e7b88811fde26ee24e3c837aef4959ebfd8901bad975	type guard isBlazorSelectElement tests for null
+tx0/ts:null-dereference-across-calls	false	cs/aspnetcore	src/Components/Web.JS/src/Rendering/DomSpecialPropertyUtil.ts	179	eeea51f7885d995801c7907e3949321429324daa84c4a56d54b8687baeb2818d	type guard isBlazorSelectElement tests for null
+tx0/ts:null-dereference-across-calls	false	cs/aspnetcore	src/Components/Web.JS/src/Rendering/DomSpecialPropertyUtil.ts	181	36ca875ed7fcad59af03ebcd629e4b63a28242379ae45c39efba10ddb1f9bccb	type guard isBlazorSelectElement tests for null
+tx0/ts:null-dereference-across-calls	false	js/react	packages/react-devtools-shared/src/backend/utils/parseStackTrace.js	319	c183d6c6e5743e50a6b29a56b8c7bb078b6bc5715544b45076b3d7724a03e5b1	stack is assigned in try; an exception leaves the function
+tx0/ts:null-dereference-across-calls	false	js/react	packages/react-dom-bindings/src/server/ReactFizzConfigDOM.js	2445	041a08ec6aafcd8e647eeec04d543b00cde9f7d2bf297c3dc75ebc5d2fefd107	inside typeof formAction === function
+tx0/ts:null-dereference-across-calls	false	js/react	scripts/rollup/sharding.js	65	77bec4f43d2101e7b85fee3045572949e33edf4976a35c9cbf0f5120bbb0df1c	weights is null only when weightedKeys is empty, which returns early
+tx0/ts:null-dereference-across-calls	false	ts/vscode	src/vs/base/browser/domSanitize.ts	152	55a1ad20d860fdbbf5fa3f2d5f2d0707192224f9aa73f7c111052bcbb49fd219	checked with hasAttribute and cast
+tx0/ts:null-dereference-across-calls	false	ts/vscode	src/vs/workbench/contrib/chat/browser/chatEditing/chatEditingSession.ts	278	05befe683828e0c0afe75b6ad2e95cfc967540db9309d3370e5e25561391dd9a	returns undefined only for NotExistBehavior.Abort
+tx0/ts:null-dereference-across-calls	false	ts/vscode	src/vs/workbench/contrib/debug/browser/debugService.ts	1015	06fc6f2bfc816e1ec74f270ed7a66e964991398c68b7ec3d7f096503336a005a	parameter has a default, undefined gives []
+tx0/ts:null-dereference-across-calls	false	ts/vscode	src/vs/workbench/contrib/searchEditor/browser/searchEditor.contribution.ts	298	9b47e50511d9032d1876fef14a26bc11e0f6a130fdfe3aef01926efb90c9be80	IContextKeyService.getContext, not canvas getContext
+tx0/ts:null-dereference-across-calls	intended	js/react	compiler/packages/babel-plugin-react-compiler/scripts/eslint-plugin-react-hooks-test-cases.js	17	844d05c44d66c30774eb54c3f875b3a90ff068922b3cd9474baa69992de1ba35	fixed test case text
+tx0/ts:null-dereference-across-calls	intended	js/react	packages/react-dom-bindings/src/server/fizz-instruction-set/ReactDOMFizzInstructionSetShared.js	595	de616dd51dbb5686e089bad2007668bec5683dc4e02ff0d3885993c6e84de5ef	nodes expected to exist, says the comment
+tx0/ts:null-dereference-across-calls	intended	python/cpython	Doc/tools/static/changelog_search.js	3	d20377678551236c117dcb07f891b2fb84c4c7c26edd44677a3252ae6b74c867	DOM lookup of the page's own element
+tx0/ts:null-dereference-across-calls	intended	python/cpython	Doc/tools/static/changelog_search.js	55	57907687a09100571f5d85ea5056e9a9a17926f11d772027d7f72a58b7564f49	DOM lookup of the page's own element
+tx0/ts:null-dereference-across-calls	intended	python/cpython	Doc/tools/static/changelog_search.js	56	563b79273f32c153a28799b434ff54f6f9c264c509ba6b66f0c597ce76e8e7e0	DOM lookup of the page's own element
+tx0/ts:null-dereference-across-calls	intended	python/cpython	Lib/profiling/sampling/_heatmap_assets/heatmap.js	519	8ea145e7bf0198e6f0a0b0de445746e4801253c8dbd6a1a008189e6ef4a47d10	DOM lookup of the page's own element
+tx0/ts:null-dereference-across-calls	intended	python/cpython	Lib/profiling/sampling/_heatmap_assets/heatmap_index.js	35	705e1c108f275b1a037f344566c3474f52172ac00d5dfc1bfb430365f45d805a	DOM lookup of the page's own element
+tx0/ts:null-dereference-across-calls	intended	python/cpython	Lib/profiling/sampling/_heatmap_assets/heatmap_index.js	59	18ea5a4c2424c03f3f0c1c73e53ebf82660b972f0da2828c2ea609536655a65d	DOM lookup of the page's own element
+tx0/ts:null-dereference-across-calls	intended	python/django	django/contrib/admin/static/admin/js/SelectFilter2.js	404	6b386ef7c4204400c554ca074aecb27cbd6fd0b74675bb442cc993f8eeae2ab8	DOM lookup of the page's own element
+tx0/ts:null-dereference-across-calls	intended	python/django	django/contrib/admin/static/admin/js/admin/DateTimeShortcuts.js	258	40bc6bf0b6ec22f969acd0bba34fb7e789f25125f7987e2b9dcb99bc19bc2193	DOM lookup of the page's own element
+tx0/ts:null-dereference-across-calls	intended	python/django	django/contrib/admin/static/admin/js/admin/RelatedObjectLookups.js	60	e7f725a0987ef47dba2b0d62bf1992a44cdc663c91b535694a396e0464febde8	DOM lookup of the page's own element
+tx0/ts:null-dereference-across-calls	intended	python/django	django/contrib/admin/static/admin/js/nav_sidebar.js	75	879324c6ee7294bdf44bc67946ad469e5af26c998609f2b0f290667614d9bc52	DOM lookup of the page's own element
+tx0/ts:null-dereference-across-calls	intended	python/django	django/contrib/gis/static/gis/js/OLMapWidget.js	132	15eae69695393d5c21ea81ff0a17bb10bb9b0e6a75d6931c04ac8842a76f67bd	DOM lookup of the page's own element
+tx0/ts:null-dereference-across-calls	intended	python/django	django/contrib/gis/static/gis/js/OLMapWidget.js	136	1561e755d5f3bfee057d773e992ef1825d08c8ea48f466d75396349bf5f7012d	DOM lookup of the page's own element
+tx0/ts:null-dereference-across-calls	intended	ts/vscode	src/vs/workbench/contrib/issue/browser/baseIssueReporterService.ts	499	2fe0e714bd382752c8a293e1149fedcf6895ee1753f9a3d0d02cc1557b755880	DOM lookup of the page's own element
 tx0/ts:pattern-binds-nothing	intended	js/babel	.yarn/releases/yarn-4.17.0.cjs	199	b6dbe9d982b043f04d7d604f6fa42abb18bae3c30a3639bab9e30fa9bbe5d748	vendored bundle or Yarn release
 tx0/ts:pattern-binds-nothing	intended	js/babel	.yarn/releases/yarn-4.17.0.cjs	204	4bec893de463561c3990bee3446383bd195dde339bb680657efdc0e6f1278495	vendored bundle or Yarn release
 tx0/ts:pattern-binds-nothing	intended	js/meteor	packages/ecmascript/runtime-tests.js	320	1b47a1b26b3a69c813cf5a2bfafdabca75578cc0e0316a8dcae210ee027fff9b	runtime test of empty patterns

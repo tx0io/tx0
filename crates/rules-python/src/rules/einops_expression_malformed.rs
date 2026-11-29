@@ -36,7 +36,7 @@ impl Rule for EinopsExpressionMalformed {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("einops") {
+        if !cx.text_has("einops") {
             return;
         }
         let mut scopes = None;

@@ -18,7 +18,7 @@ impl DuplicateIfCondition {
             Tier::Default,
             Level::Warning,
             &["bug"],
-            "a condition in an `if`-`else if` chain repeats an earlier one, so its branch never runs",
+            "a condition in a chain of `if` and `else if` repeats an earlier one, so its branch never runs",
         ))
     }
 }

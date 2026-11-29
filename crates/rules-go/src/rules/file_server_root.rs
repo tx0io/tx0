@@ -39,7 +39,7 @@ impl Rule for FileServerRoot {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"net/http") || !cx.text().contains("Dir(") {
+        if !scope::imports(cx.tree(), b"net/http") || !cx.text_has("Dir(") {
             return;
         }
         let scopes = Scopes::of(cx);

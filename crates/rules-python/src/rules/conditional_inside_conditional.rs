@@ -14,7 +14,7 @@ impl ConditionalInsideConditional {
     pub(crate) fn new() -> Self {
         Self(info(
             "conditional-inside-conditional",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a ternary `x if c else y` holds another ternary",

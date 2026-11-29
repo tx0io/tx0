@@ -50,7 +50,7 @@ impl Rule for AssertionComparesValueToItself {
                 cx.report(found.end, "this assertion compares a value with itself").emit();
             }
         }
-        if !cx.text().contains("assert") {
+        if !cx.text_has("assert") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

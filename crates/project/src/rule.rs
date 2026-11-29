@@ -26,7 +26,7 @@ use tx0_fingerprint::{Fingerprint, StableHasher};
 
 use crate::encode::Reader;
 use crate::modules::ExportSet;
-use crate::summary::{Import, Summary, TypeDecl};
+use crate::summary::{Import, NONE, Summary, TypeDecl};
 use crate::view::{Project, Resolved, TypeId};
 
 /// A check that reads the project view. See the [module documentation](self).
@@ -505,12 +505,44 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
     let mut deps = BTreeMap::new();
     let mut findings = Vec::new();
     for (rule, info, params) in rules {
-        let mut cx =
-            ProjectContext { project, file, rule: info, params, deps: &mut deps, findings: &mut findings };
-        rule.check_project(&mut cx);
+        let before = findings.len();
+        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut cx = ProjectContext {
+                project,
+                file,
+                rule: info,
+                params,
+                deps: &mut deps,
+                findings: &mut findings,
+            };
+            rule.check_project(&mut cx);
+        }));
+        // A rule that fails on one file loses its findings there; the other rules and
+        // files go on.
+        if let Err(payload) = ran {
+            findings.truncate(before);
+            let reason = payload
+                .downcast_ref::<&str>()
+                .map(|s| (*s).to_owned())
+                .or_else(|| payload.downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "no message".to_owned());
+            findings.push(Pending {
+                rule: FAILED_RULE.to_owned(),
+                anchor: NONE,
+                message: format!(
+                    "{} failed on this file, so its findings here are missing ({reason}); this is a bug in tx0, please report it",
+                    info.id
+                ),
+                notes: Vec::new(),
+                labels: Vec::new(),
+            });
+        }
     }
     Outcome { deps: deps.into_iter().collect(), findings }
 }
+
+/// The rule of the finding that reports a rule that failed: the one of the first phase.
+pub const FAILED_RULE: &str = "tx0/core:internal";
 
 /// Fingerprints of dependencies, computed once per view and shared by all files.
 ///
@@ -519,7 +551,11 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
 /// 28,000 Java files, most of a check's processor time went to waiting on that lock. The map
 /// is split into shards by the key's hash, each behind a lock that readers share.
 #[derive(Debug)]
-pub struct DepMemo(Box<[RwLock<HashMap<DepKey, Fingerprint>>]>);
+pub struct DepMemo(Box<[RwLock<HashMap<DepKey, Fingerprint, FnvBuild>>]>);
+
+/// Keys hash with FNV-1a: they are short and come from the project itself, and the hash is
+/// computed for every dependency of every outcome.
+type FnvBuild = std::hash::BuildHasherDefault<crate::summary::Fnv>;
 
 /// Shards of a [`DepMemo`]: enough that threads rarely meet on one.
 const MEMO_SHARDS: usize = 64;
@@ -534,6 +570,18 @@ impl DepMemo {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A memo with room for about `dependencies` dependencies, so that its maps do not grow
+    /// step by step while every thread waits on them; a project's files ask a few each.
+    #[must_use]
+    pub fn with_capacity(dependencies: usize) -> Self {
+        let each = dependencies.div_ceil(MEMO_SHARDS);
+        Self(
+            (0..MEMO_SHARDS)
+                .map(|_| RwLock::new(HashMap::with_capacity_and_hasher(each, FnvBuild::default())))
+                .collect(),
+        )
     }
 
     /// The fingerprint of a dependency in `project`, computed once.
@@ -553,12 +601,12 @@ impl DepMemo {
     }
 }
 
-/// The shard of a [`DepMemo`] that holds `key`.
+/// The shard of a [`DepMemo`] that holds `key`, from the high bits of its hash, which the
+/// maps of the shards use least.
 #[allow(clippy::cast_possible_truncation)]
 fn shard_of(key: &DepKey) -> usize {
-    use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
-    // The hash only spreads keys over shards, so a fixed one serves.
-    (BuildHasherDefault::<DefaultHasher>::default().hash_one(key) as usize) % MEMO_SHARDS
+    use std::hash::BuildHasher;
+    ((FnvBuild::default().hash_one(key) >> 40) as usize) % MEMO_SHARDS
 }
 
 /// Whether every dependency of an outcome still has the fingerprint it was recorded with.
@@ -584,9 +632,17 @@ pub fn render(
     let mut occurrences: BTreeMap<(&str, &str, &str), u32> = BTreeMap::new();
     let mut out = Vec::new();
     for pending in &outcome.findings {
-        let Some(severity) = severity_of(&pending.rule) else { continue };
-        let Some(anchor) = summary.anchor(pending.anchor) else { continue };
-        let symbol = summary.str(anchor.symbol);
+        let failed = pending.rule == FAILED_RULE;
+        let Some(severity) = (if failed { Some(Severity::Warning) } else { severity_of(&pending.rule) })
+        else {
+            continue;
+        };
+        // A failure is reported at the start of the file, as in the first phase.
+        let (start, end, line, symbol) = match summary.anchor(pending.anchor) {
+            Some(anchor) => (anchor.start, anchor.end, anchor.line, summary.str(anchor.symbol)),
+            None if failed => (0, 0, 0, ""),
+            None => continue,
+        };
         let occurrence = occurrences.entry((&pending.rule, symbol, &pending.message)).or_insert(0);
         let id = identity(&pending.rule, symbol, &pending.message, *occurrence);
         *occurrence += 1;
@@ -595,7 +651,7 @@ pub fn render(
                 rule: pending.rule.clone(),
                 severity,
                 path: path.to_owned(),
-                span: Span::new(anchor.start, anchor.end),
+                span: Span::new(start, end),
                 message: pending.message.clone(),
                 labels: pending
                     .labels
@@ -609,7 +665,7 @@ pub fn render(
                 fix: None,
                 identity: id,
             },
-            anchor.line,
+            line,
         ));
     }
     out

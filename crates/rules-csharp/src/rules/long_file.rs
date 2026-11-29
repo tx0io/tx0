@@ -40,6 +40,13 @@ impl Rule for LongFile {
 
     fn check(&self, cx: &mut Context<'_>) {
         let max = usize::try_from(cx.integer("max_lines")).unwrap_or(usize::MAX);
+        // No more lines can hold code than the text has lines; counting its line breaks is
+        // cheaper than walking the tokens.
+        #[allow(clippy::naive_bytecount, reason = "no crates; the compiler vectorizes this count")]
+        let breaks = cx.text().as_bytes().iter().filter(|b| **b == b'\n').count();
+        if breaks < max {
+            return;
+        }
         let root = cx.tree().root();
         let lines = code_lines(cx.text(), root);
         if lines > max {

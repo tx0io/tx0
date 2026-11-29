@@ -703,9 +703,11 @@ dependencies = [
 name = "tx0-cpp-rules"
 version = "0.1.0-alpha.3"
 dependencies = [
+ "tx0-c-rules",
  "tx0-config",
  "tx0-cpp",
  "tx0-diagnostics",
+ "tx0-ir",
  "tx0-rule",
  "tx0-syntax",
 ]
@@ -726,9 +728,13 @@ dependencies = [
  "tx0-config",
  "tx0-csharp",
  "tx0-diagnostics",
+ "tx0-ir",
+ "tx0-nullflow",
+ "tx0-project",
  "tx0-regex",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
 ]
 
 [[package]]
@@ -756,6 +762,7 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-ir",
+ "tx0-summary",
  "tx0-testkit",
 ]
 
@@ -943,7 +950,9 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-ir",
  "tx0-kotlin",
+ "tx0-nullflow",
  "tx0-rule",
  "tx0-syntax",
 ]
@@ -988,6 +997,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-nullflow"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-dataflow",
+ "tx0-fingerprint",
+ "tx0-interproc",
+ "tx0-ir",
+ "tx0-summary",
+]
+
+[[package]]
 name = "tx0-parallel"
 version = "0.1.0-alpha.3"
 
@@ -1006,10 +1026,13 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-ir",
  "tx0-php",
+ "tx0-project",
  "tx0-regex",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
 ]
 
 [[package]]
@@ -1040,6 +1063,7 @@ dependencies = [
  "tx0-config",
  "tx0-diagnostics",
  "tx0-ir",
+ "tx0-nullflow",
  "tx0-project",
  "tx0-python",
  "tx0-regex",
@@ -1091,6 +1115,7 @@ dependencies = [
  "tx0-metrics",
  "tx0-project",
  "tx0-syntax",
+ "tx0-testkit",
 ]
 
 [[package]]
@@ -1239,6 +1264,7 @@ dependencies = [
  "tx0-config",
  "tx0-diagnostics",
  "tx0-ir",
+ "tx0-nullflow",
  "tx0-project",
  "tx0-regex",
  "tx0-rule",
@@ -1508,6 +1534,7 @@ dependencies = [
  "tx0-sys",
  "tx0-terraform-rules",
  "tx0-testkit",
+ "tx0-ts",
  "tx0-ts-rules",
  "tx0-xml-rules",
  "tx0-yaml-rules",

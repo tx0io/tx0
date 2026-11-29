@@ -35,7 +35,7 @@ impl Rule for SentinelComparedByValue {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("object()") {
+        if !cx.text_has("object()") {
             return;
         }
         let mut sentinels: Vec<&[u8]> = Vec::new();

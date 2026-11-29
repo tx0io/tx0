@@ -39,7 +39,7 @@ impl Rule for RemovesSystemDirectory {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"os") || !cx.text().contains("RemoveAll(") {
+        if !scope::imports(cx.tree(), b"os") || !cx.text_has("RemoveAll(") {
             return;
         }
         let scopes = Scopes::of(cx);

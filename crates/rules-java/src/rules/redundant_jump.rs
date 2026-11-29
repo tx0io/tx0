@@ -22,7 +22,7 @@ impl RedundantJump {
     pub(crate) fn new() -> Self {
         Self(info(
             "needless-final-jump",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a return or continue is the last statement of its body and changes nothing",

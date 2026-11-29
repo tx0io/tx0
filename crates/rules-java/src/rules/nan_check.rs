@@ -20,7 +20,7 @@ impl NanCheck {
     pub(crate) fn new() -> Self {
         Self(info(
             "nan-check",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a number is compared with itself to test for NaN",

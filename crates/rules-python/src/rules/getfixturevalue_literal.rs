@@ -35,7 +35,7 @@ impl Rule for GetfixturevalueLiteral {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("getfixturevalue") {
+        if !cx.text_has("getfixturevalue") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

@@ -56,7 +56,7 @@ impl Rule for ErrorsIsSwapped {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"errors") || !cx.text().contains("Is(") {
+        if !scope::imports(cx.tree(), b"errors") || !cx.text_has("Is(") {
             return;
         }
         let scopes = Scopes::of(cx);

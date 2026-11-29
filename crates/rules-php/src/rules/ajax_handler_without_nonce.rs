@@ -28,7 +28,7 @@ fn checks_nonce(function: SyntaxNode<'_>) -> bool {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("wp_ajax_") && !cx.text().contains("admin_post_") {
+    if !cx.text_has("wp_ajax_") && !cx.text_has("admin_post_") {
         return;
     }
     let mut found = Vec::new();

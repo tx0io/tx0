@@ -15,7 +15,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("sprintf") {
+    if !cx.text_has("sprintf") {
         return;
     }
     let mut found = Vec::new();

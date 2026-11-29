@@ -7,7 +7,8 @@ use super::info;
 use crate::syntax::*;
 
 /// `Toast.makeText(context, "Saved", Toast.LENGTH_SHORT)` only creates the toast; nothing
-/// appears until `show()` is called on it.
+/// appears until `show()` is called on it. Reported is a `makeText` call whose result is
+/// dropped as a statement without `show()` in its chain.
 pub(crate) struct ToastNotShown(RuleInfo);
 
 impl ToastNotShown {
@@ -34,9 +35,9 @@ impl Rule for ToastNotShown {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("makeText") || !call.receiver().is_some_and(|r| names(r, "Toast")) {
+        for call in calls_named(cx, &["makeText"]) {
+            let node = call.node;
+            if !call.receiver().is_some_and(|r| names(r, "Toast")) {
                 continue;
             }
             let chain = chain_after(node);

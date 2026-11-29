@@ -7,7 +7,9 @@ use crate::facts::constant;
 use crate::scope::Scopes;
 use crate::syntax::{operation, unparen};
 
-/// `n % 1` is zero for every `n`; another divisor, often 2 or a size, was meant.
+/// `n % 1` is zero for every `n`; another divisor, often 2 or a size, was meant. The
+/// expression looks like a real test, so the branch that depends on it is easy to miss
+/// while it always goes the same way.
 pub(crate) struct RemainderByOne(RuleInfo);
 
 impl RemainderByOne {

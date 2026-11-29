@@ -36,7 +36,7 @@ impl Rule for ClientCreatedInHandler {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("boto3") || !cx.text().contains("context") {
+        if !cx.text_has("boto3") || !cx.text_has("context") {
             return;
         }
         let mut scopes = None;

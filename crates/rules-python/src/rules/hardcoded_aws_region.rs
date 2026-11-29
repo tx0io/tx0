@@ -36,7 +36,7 @@ impl Rule for HardcodedAwsRegion {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("region_name") {
+        if !cx.text_has("region_name") {
             return;
         }
         let mut scopes = None;

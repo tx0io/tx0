@@ -1,0 +1,25 @@
+package jdk-platform-null 21
+lang kotlin
+
+# Java methods that return null when they find nothing. Kotlin sees their results as
+# platform types, so the compiler lets code use them without a check.
+nullable   System.getProperty                return   args=1
+nullable   System.getenv                     return   args=1
+nullable   System.console                    return
+nullable   *.readLine                        return   args=0
+nullable   *.listFiles                       return
+nullable   *.getParentFile                   return   args=0
+nullable   *.getResource                     return   args=1
+nullable   *.getResourceAsStream             return   args=1
+nullable   *.getParameter                    return   args=1
+nullable   *.getHeader                       return   args=1
+nullable   *.getQueryString                  return   args=0
+nullable   *.getCookies                      return   args=0
+nullable   *.getProperty                     return   args=1
+nullable   *.getCanonicalName                return   args=0
+nullable   *.getAttribute                    return   args=1   provenance=generated
+nullable   *.getParent                       return   args=0   provenance=generated
+
+# Functions that never return null.
+nonnull    String.format                     return
+nonnull    *.toString                        return   args=0

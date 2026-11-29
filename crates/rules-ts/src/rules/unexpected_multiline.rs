@@ -59,6 +59,13 @@ impl Rule for UnexpectedMultiline {
             (TAGGED_TEMPLATE_EXPR, "tags the template"),
         ] {
             for expr in cx.nodes_of(kind) {
+                // The opener is the token after the target, and it must start a line: most
+                // are on the line of the target, which is the cheapest thing to look at.
+                let next =
+                    expr.first_child().and_then(SyntaxNode::last_token).and_then(SyntaxToken::next_token);
+                if !next.is_some_and(|t| t.leading_trivia().any(|piece| piece.text().contains(&b'\n'))) {
+                    continue;
+                }
                 let Some(opener) = opener(expr) else { continue };
                 if !starts_line(cx.text(), opener) || indented(cx.text(), expr, opener) || recovered(expr) {
                     continue;

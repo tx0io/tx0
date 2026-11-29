@@ -39,7 +39,7 @@ impl Rule for ForcedUiAction {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("force") {
+        if !cx.text_has("force") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

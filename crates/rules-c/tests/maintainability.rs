@@ -3,41 +3,39 @@
 mod common;
 mod fixes;
 
-use common::example;
-use tx0_c_rules::{pack_with, rules};
-use tx0_config::{Effective, Level, ParamValue};
-use tx0_diagnostics::suppress::Date;
+use common::{example, example_as, example_at, example_except, example_max};
+use tx0_config::ParamValue;
+use tx0_rule::testing::Setup;
 
-/// The findings of a rule with one integer parameter set.
-fn with_max(name: &str, max: i64, text: &str) -> Vec<String> {
-    let rule = rules().into_iter().find(|r| r.info().id == format!("tx0/c:{name}")).expect("rule exists");
-    let effective = Effective {
-        rule: rule.info().id.clone(),
-        level: Level::Warning,
-        params: [("max".to_owned(), ParamValue::Integer(max))].into_iter().collect(),
-        because: Vec::new(),
-    };
-    let report = tx0_rule::check_file(
-        &pack_with(Vec::new()),
-        &[(rule.as_ref(), &effective)],
-        "a.c",
-        text,
-        Date { year: 2026, month: 1, day: 1 },
+#[test]
+fn long_function() {
+    example_max(
+        "long-function",
+        4,
+        r#"
+int grow(int a) // want "`grow` has 6 lines of code, more than 4"
+{
+  a++;
+
+  /* a note is not code */
+  a++;
+  a++;
+  return a;
+}
+
+int calm(int a)
+{
+  a++;
+  return a;
+}
+"#,
     );
-    report.findings.into_iter().map(|f| f.message).collect()
 }
 
 #[test]
-fn function_length() {
-    let text = "int f(int a)\n{\n  a++;\n\n  /* note */\n  a++;\n  return a;\n}\n";
-    assert_eq!(with_max("function-length", 5, text), ["`f` has 5 lines of code, more than 5"; 0]);
-    assert_eq!(with_max("function-length", 4, text), ["`f` has 5 lines of code, more than 4"]);
-}
-
-#[test]
-fn parameter_count() {
+fn too_many_parameters() {
     example(
-        "parameter-count",
+        "too-many-parameters",
         r#"
 int many(int a, int b, int c, int d, int e, int f, int g, int h) // want "`many` takes 8 parameters, more than 7"
 {
@@ -53,26 +51,58 @@ int few(int a, int b)
 }
 
 #[test]
-fn nesting_depth() {
-    let text = "void f(int a)\n{\n  if (a)\n    while (a)\n      for (;;)\n        if (a > 1)\n          a--;\n        else if (a)\n          break;\n}\n";
-    assert_eq!(with_max("nesting-depth", 4, text), Vec::<String>::new());
-    assert_eq!(with_max("nesting-depth", 3, text), ["control statements are nested more than 3 deep here"]);
+fn deep_nesting() {
+    example_max(
+        "deep-nesting",
+        2,
+        r#"
+void drain(int a)
+{
+  while (a)
+    if (a > 1)
+      for (;;) // want "control statements are nested more than 2 deep here"
+        a--;
 }
 
-#[test]
-fn cyclomatic_complexity() {
-    let text = "int f(int a, int b)\n{\n  if (a && b)\n    return 1;\n  while (a)\n    a--;\n  return a ? 2 : 3;\n}\n";
-    assert_eq!(with_max("cyclomatic-complexity", 5, text), Vec::<String>::new());
-    assert_eq!(
-        with_max("cyclomatic-complexity", 4, text),
-        ["`f` has a cyclomatic complexity of 5, more than 4"]
+void shallow(int a)
+{
+  if (a)
+    while (a)
+      a--;
+}
+"#,
     );
 }
 
 #[test]
-fn boolean_expression_complexity() {
+fn cyclomatic_complexity() {
+    example_max(
+        "cyclomatic-complexity",
+        4,
+        r#"
+int branchy(int a, int b) // want "`branchy` has a cyclomatic complexity of 5, more than 4"
+{
+  if (a && b)
+    return 1;
+  while (a)
+    a--;
+  return a ? 2 : 3;
+}
+
+int simple(int a)
+{
+  if (a)
+    return 1;
+  return 0;
+}
+"#,
+    );
+}
+
+#[test]
+fn complex_condition() {
     example(
-        "boolean-expression-complexity",
+        "complex-condition",
         r#"
 int check(int a, int b, int c, int d, int e, int f)
 {
@@ -85,18 +115,45 @@ int check(int a, int b, int c, int d, int e, int f)
 }
 
 #[test]
-fn file_length() {
-    let text = "int a;\nint b;\n\nint c;\n";
-    assert_eq!(with_max("file-length", 3, text), Vec::<String>::new());
-    assert_eq!(with_max("file-length", 2, text), ["the file has 3 lines of code, more than 2"]);
+fn long_file() {
+    // Declarations that a variant adds are lines of code too.
+    let params = [("max", ParamValue::Integer(2))];
+    example_as(
+        "long-file",
+        &Setup { path: "a.c", params: &params, ..Setup::default() },
+        &["a function after", "a declaration before"],
+        r#"int a; // want "the file has 3 lines of code, more than 2"
+int b;
+
+/* comments and blank lines are not counted */
+int c;
+"#,
+    );
 }
 
 #[test]
-fn return_count() {
-    let text =
-        "int f(int a)\n{\n  if (a == 1)\n    return 1;\n  if (a == 2)\n    return 2;\n  return 0;\n}\n";
-    assert_eq!(with_max("return-count", 3, text), Vec::<String>::new());
-    assert_eq!(with_max("return-count", 2, text), ["`f` has 3 return statements, more than 2"]);
+fn too_many_returns() {
+    example_max(
+        "too-many-returns",
+        2,
+        r#"
+int pick(int a) // want "`pick` has 3 return statements, more than 2"
+{
+  if (a == 1)
+    return 1;
+  if (a == 2)
+    return 2;
+  return 0;
+}
+
+int one(int a)
+{
+  if (a)
+    return 1;
+  return 0;
+}
+"#,
+    );
 }
 
 #[test]
@@ -132,30 +189,32 @@ int g(void);
 
 #[test]
 fn unused_static_function() {
-    let text = "static int helper(void)\n{\n  return 1;\n}\n\nstatic int used(void)\n{\n  return 2;\n}\n\nint api(void)\n{\n  return used();\n}\n";
-    let rule =
-        rules().into_iter().find(|r| r.info().id == "tx0/c:unused-static-function").expect("rule exists");
-    let effective = Effective {
-        rule: rule.info().id.clone(),
-        level: Level::Warning,
-        params: std::collections::BTreeMap::default(),
-        because: Vec::new(),
-    };
-    let report = tx0_rule::check_file(
-        &pack_with(Vec::new()),
-        &[(rule.as_ref(), &effective)],
-        "a.c",
-        text,
-        Date { year: 2026, month: 1, day: 1 },
+    // The variant that adds a function adds an unused static one, which this rule reports.
+    example_except(
+        "unused-static-function",
+        &["a function after"],
+        r#"
+static int helper(void) { // want "the static function `helper` is never used"
+  return 1;
+}
+
+static int used(void)
+{
+  return 2;
+}
+
+int api(void)
+{
+  return used();
+}
+"#,
     );
-    let messages: Vec<_> = report.findings.into_iter().map(|f| f.message).collect();
-    assert_eq!(messages, ["the static function `helper` is never used"]);
 }
 
 #[test]
-fn unused_local_variable() {
+fn unused_variable() {
     example(
-        "unused-local-variable",
+        "unused-variable",
         r#"
 int f(int a)
 {
@@ -277,29 +336,20 @@ fn macro_parameter_unparenthesized() {
 
 #[test]
 fn missing_include_guard() {
-    let rule =
-        rules().into_iter().find(|r| r.info().id == "tx0/c:missing-include-guard").expect("rule exists");
-    let effective = Effective {
-        rule: rule.info().id.clone(),
-        level: Level::Warning,
-        params: std::collections::BTreeMap::default(),
-        because: Vec::new(),
-    };
-    let run = |path: &str, text: &str| {
-        tx0_rule::check_file(
-            &pack_with(Vec::new()),
-            &[(rule.as_ref(), &effective)],
-            path,
-            text,
-            Date { year: 2026, month: 1, day: 1 },
-        )
-        .findings
-        .len()
-    };
-    assert_eq!(run("a.h", "int f(void);\n"), 1);
-    assert_eq!(run("a.h", "#ifndef A_H\n#define A_H\nint f(void);\n#endif\n"), 0);
-    assert_eq!(run("a.h", "#pragma once\nint f(void);\n"), 0);
-    assert_eq!(run("a.c", "int f(void);\n"), 0);
+    // The finding is at the first declaration, which a declaration put before replaces.
+    example_as(
+        "missing-include-guard",
+        &Setup { path: "a.h", ..Setup::default() },
+        &["a declaration before"],
+        r#"int f(void); // want "include guard"
+int g(void);
+"#,
+    );
+    let guarded = "#ifndef A_H\n#define A_H\nint f(void);\n#endif\n";
+    let pragma = "#pragma once\nint f(void);\n";
+    example_at("missing-include-guard", "a.h", guarded);
+    example_at("missing-include-guard", "a.h", pragma);
+    example_at("missing-include-guard", "a.c", "int f(void);\n");
 }
 
 #[test]

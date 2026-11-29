@@ -51,10 +51,16 @@ class Overloaded extends Base {
 }
 
 mod fixes;
+use tx0_diagnostics::Applicability;
 
 #[test]
 fn constructor_adds_nothing_fixes() {
-    let (out, _) = fixes::fixed("constructor-adds-nothing", "class A {\n  constructor() {}\n  run() {}\n}\n");
+    let (out, applicabilities) =
+        fixes::fixed("constructor-adds-nothing", "class A {\n  constructor() {}\n  run() {}\n}\n");
+    assert!(
+        applicabilities.iter().all(|a| *a == Applicability::Safe || *a == Applicability::Unsafe),
+        "{applicabilities:?}"
+    );
     assert_eq!(out, "class A {\n  \n  run() {}\n}\n");
     let derived = "class B extends A {\n  constructor(a) {\n    super(a);\n  }\n}\n";
     let (_, applicabilities) = fixes::fixed("constructor-adds-nothing", derived);

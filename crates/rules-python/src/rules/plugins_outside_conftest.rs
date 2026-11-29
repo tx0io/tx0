@@ -33,7 +33,7 @@ impl Rule for PluginsOutsideConftest {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("pytest_plugins") || cx.path().ends_with("conftest.py") {
+        if !cx.text_has("pytest_plugins") || cx.path().ends_with("conftest.py") {
             return;
         }
         for stmt in cx.nodes_of(ASSIGN_STMT) {

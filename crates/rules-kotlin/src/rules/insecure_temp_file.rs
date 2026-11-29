@@ -35,10 +35,9 @@ impl Rule for InsecureTempFile {
 
     fn check(&self, cx: &mut Context<'_>) {
         let imports = Imports::of(cx);
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
+        for call in calls_named(cx, &["createTempFile", "createTempDir"]) {
             let Some(name) = call.name() else { continue };
-            if !matches!(name, "createTempFile" | "createTempDir") || call.callee.kind() != NAME_REF {
+            if call.callee.kind() != NAME_REF {
                 continue;
             }
             if !imports.may_refer(name, &format!("kotlin.io.{name}")) {

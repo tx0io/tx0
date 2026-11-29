@@ -26,7 +26,7 @@ pub(crate) struct NoVar(RuleInfo);
 
 impl NoVar {
     pub(crate) fn new() -> Self {
-        Self(info("no-var", Tier::Strict, Level::Warning, &["style"], "a variable is declared with `var`"))
+        Self(info("no-var", Tier::All, Level::Warning, &["style"], "a variable is declared with `var`"))
     }
 }
 

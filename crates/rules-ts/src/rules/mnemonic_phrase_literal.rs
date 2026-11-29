@@ -20,7 +20,7 @@ impl MnemonicPhraseLiteral {
             "mnemonic-phrase-literal",
             Tier::Default,
             Level::Error,
-            &["security"],
+            &["security", "cwe-798"],
             "a wallet recovery phrase is written into the source",
         ))
     }

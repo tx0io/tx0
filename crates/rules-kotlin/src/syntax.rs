@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use tx0_kotlin::kind::*;
-use tx0_rule::Context;
+use tx0_rule::{Context, NameIndex};
 use tx0_syntax::{SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, shape};
 
 pub(crate) use tx0_syntax::shape::snippet;
@@ -58,6 +58,23 @@ pub(crate) fn annotations(decl: SyntaxNode<'_>) -> Vec<&str> {
 /// rather than at the top level or in a class body.
 pub(crate) fn is_local(decl: SyntaxNode<'_>) -> bool {
     decl.parent().is_some_and(|p| matches!(p.kind(), BLOCK | LAMBDA_EXPR | WHEN_SUBJECT))
+}
+
+/// The calls of a file by the name they call, so that a rule looking for a few names pays
+/// only for the calls of those names.
+struct CallIndex(NameIndex);
+
+/// The calls of the file whose [`Call::name`] is one of `names`, in text order.
+pub(crate) fn calls_named<'a>(cx: &Context<'a>, names: &[&str]) -> Vec<Call<'a>> {
+    let index = cx.shared(|_| {
+        CallIndex(NameIndex::new(cx.nodes_of(CALL_EXPR).filter_map(|node| {
+            let call = Call::of(node)?;
+            Some((call.name()?.as_bytes(), node.id()))
+        })))
+    });
+    let names: Vec<&[u8]> = names.iter().map(|n| n.as_bytes()).collect();
+    let tree = cx.tree();
+    index.0.named(&names).into_iter().filter_map(|id| Call::of(tree.node(id))).collect()
 }
 
 /// A call: `f(a)`, `a.f(b) { ... }`, `a?.f<T>()`.
@@ -712,25 +729,40 @@ const FACTORIES: &[(&str, &str)] = &[
 
 /// The type of a variable as its declaration shows it: the declared type, or the type of a
 /// literal, a string, a constructor call or a collection factory it is initialized with.
+/// Follows `val a = b` from one variable to the next at most this often: a chain can lead
+/// back to where it started, as a property initialized with a name that resolves to itself.
+const MAX_HOPS: usize = 32;
+
 pub(crate) fn known_type(scopes: &crate::scope::Scopes<'_>, var: &crate::scope::Var) -> Option<Known> {
     use crate::scope::VarKind;
-    if matches!(var.kind, VarKind::Function | VarKind::ImplicitIt) {
-        return None;
-    }
-    let decl = scopes.node(var.decl);
-    if let Some(ty) = declared_type(decl) {
-        let nullable = ty.kind() == NULLABLE_TYPE
-            || ty.kind() == ANNOTATED_TYPE && ty.children().any(|c| c.kind() == NULLABLE_TYPE);
-        let name = type_name(ty)?;
-        if type_parameter(decl, name) {
+    let mut var = var;
+    for _ in 0..MAX_HOPS {
+        if matches!(var.kind, VarKind::Function | VarKind::ImplicitIt) {
             return None;
         }
-        return Some(Known { name: name.to_owned(), nullable });
+        let decl = scopes.node(var.decl);
+        if let Some(ty) = declared_type(decl) {
+            let nullable = ty.kind() == NULLABLE_TYPE
+                || ty.kind() == ANNOTATED_TYPE && ty.children().any(|c| c.kind() == NULLABLE_TYPE);
+            let name = type_name(ty)?;
+            if type_parameter(decl, name) {
+                return None;
+            }
+            return Some(Known { name: name.to_owned(), nullable });
+        }
+        if decl.kind() != PROPERTY_DECL || decl.child(PROPERTY_DELEGATE).is_some() {
+            return None;
+        }
+        let init = unparen(initializer(decl)?);
+        if init.kind() != NAME_REF {
+            return expr_type(scopes, init);
+        }
+        var = scopes.var_of(init)?;
+        if var.mutable {
+            return None;
+        }
     }
-    if decl.kind() != PROPERTY_DECL || decl.child(PROPERTY_DELEGATE).is_some() {
-        return None;
-    }
-    expr_type(scopes, initializer(decl)?)
+    None
 }
 
 /// Whether `name` is a type parameter of a declaration around `node`.

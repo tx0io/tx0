@@ -43,7 +43,7 @@ impl Rule for BitwiseTruncation {
                 cx.report(expr, "`| 0` truncates to 32 bits; `Math.trunc` keeps large values").emit();
             }
         }
-        if !cx.text().contains("~~") {
+        if !cx.text_has("~~") {
             return;
         }
         for expr in cx.nodes_of(PREFIX_EXPR) {

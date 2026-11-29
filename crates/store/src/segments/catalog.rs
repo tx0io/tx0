@@ -272,10 +272,37 @@ pub(crate) fn read_record(file: &File, location: Location, name: Fingerprint) ->
     }))
 }
 
+/// Names are already uniform hashes, so their first eight bytes serve as the hash of a map.
+/// Hashing them again with `SipHash` took a third of the processor time of a hook on a tree
+/// whose last check left many records in unsealed segments (webpack).
+pub(crate) type NameHash = std::hash::BuildHasherDefault<NameHasher>;
+
+/// The hasher of [`NameHash`].
+#[derive(Debug, Default)]
+pub(crate) struct NameHasher(u64);
+
+impl std::hash::Hasher for NameHasher {
+    fn write(&mut self, bytes: &[u8]) {
+        let mut word = [0u8; 8];
+        let n = bytes.len().min(8);
+        word[..n].copy_from_slice(&bytes[..n]);
+        self.0 ^= u64::from_le_bytes(word);
+    }
+
+    fn write_usize(&mut self, n: usize) {
+        // The length prefix of a name is always the same.
+        self.0 = self.0.rotate_left(17) ^ n as u64;
+    }
+
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
 /// An unsealed segment as far as this handle has read its sidecar.
 pub(crate) struct Active {
     pub(crate) file: Arc<File>,
-    pub(crate) entries: HashMap<Fingerprint, Location>,
+    pub(crate) entries: HashMap<Fingerprint, Location, NameHash>,
     pub(crate) records: u32,
     /// End of the last record listed.
     pub(crate) end: u64,
@@ -289,7 +316,7 @@ impl Active {
     pub(crate) fn new(file: File) -> Self {
         Self {
             file: Arc::new(file),
-            entries: HashMap::new(),
+            entries: HashMap::default(),
             records: 0,
             end: SEGMENT_HEADER,
             sidecar: Some(0),

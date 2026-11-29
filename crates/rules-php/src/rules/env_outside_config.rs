@@ -18,11 +18,11 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("env(") {
+    if !cx.text_has("env(") {
         return;
     }
     let path = cx.path();
-    let laravel = cx.text().contains("namespace App\\") || cx.text().contains("use Illuminate\\");
+    let laravel = cx.text_has("namespace App\\") || cx.text_has("use Illuminate\\");
     let excluded = ["config/", "bootstrap/", "database/", "tests/", "/Foundation/", "/Support/"]
         .iter()
         .any(|d| path.contains(d))

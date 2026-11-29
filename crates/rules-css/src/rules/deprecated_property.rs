@@ -31,7 +31,10 @@ fn check(cx: &mut Context<'_>) {
     let found: Vec<_> = cx
         .nodes_of(DECLARATION)
         .filter_map(Decl::of)
-        .filter_map(|d| REPLACED.iter().find(|(old, _)| *old == d.name()).map(|(old, new)| (d, *old, *new)))
+        .filter_map(|d| {
+            let name = d.name();
+            REPLACED.iter().find(|(old, _)| *old == name).map(|(old, new)| (d, *old, *new))
+        })
         .collect();
     for (decl, old, new) in found {
         cx.report(decl.property, format!("`{old}` was replaced by `{new}`")).emit();

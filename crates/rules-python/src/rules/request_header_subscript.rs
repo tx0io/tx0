@@ -33,7 +33,7 @@ impl Rule for RequestHeaderSubscript {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("request.") {
+        if !cx.text_has("request.") {
             return;
         }
         for subscript in cx.nodes_of(SUBSCRIPT_EXPR) {

@@ -25,7 +25,7 @@ use std::mem;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex, mpsc};
+use std::sync::{Arc, Condvar, Mutex, OnceLock, mpsc};
 use std::thread;
 
 use tx0_config::{Catalog, Config, Effective, ParamValue, resolve, resolve_key};
@@ -52,16 +52,16 @@ pub struct Checker {
     packs: Vec<LanguagePack>,
     /// Rules for files whatever their language, run besides the files' language packs.
     overlays: Vec<Overlay>,
-    /// For each pack, then each overlay, its rules by id, as positions in its list. The
-    /// position of a pack or overlay in this and the other lists by pack is its slot.
-    rule_index: Vec<HashMap<String, usize>>,
+    /// For each pack, then each overlay, its rules by id, as positions in its list, and a
+    /// catalog of its own rules: only the rules of a file's own pack and its overlays can
+    /// run on it, so the configuration is decided for those alone. The position of a pack
+    /// or overlay in this and the other lists by pack is its slot. Each is made the first
+    /// time a file of its slot is checked: most runs check files of few languages.
+    slots: Vec<OnceLock<Slot>>,
     /// How to make the environment of a tree, by the name of a pack's language.
     environments: Vec<(&'static str, EnvironmentFor)>,
-    catalog: Catalog,
-    /// For each pack, then each overlay, a catalog of its own rules and every preset. Only the
-    /// rules of a file's own pack and its overlays can run on it, so the configuration is
-    /// decided for those alone.
-    pack_catalogs: Vec<Catalog>,
+    /// The catalog of all rules, made the first time it is asked for.
+    catalog: OnceLock<Catalog>,
     /// Analyses of this process, by cache key, for long-running servers, which check the
     /// same files again and again; this spares them reading and decoding them from the store
     /// each time. A one-shot run keeps none.
@@ -76,7 +76,11 @@ struct Selection {
     rules: Vec<(usize, Effective)>,
     key: Fingerprint,
     /// Which of the rules can find something in a file, by what is in it.
-    dispatch: Dispatch,
+    dispatch: Arc<Dispatch>,
+    /// The dispatch of these rules followed by those of overlays, by the overlays and their
+    /// selections. Most files of a check share one such list, so it is made once rather
+    /// than for each file.
+    with_overlays: Mutex<Vec<(Overlays, Arc<Dispatch>)>>,
 }
 
 impl Selection {
@@ -86,6 +90,16 @@ impl Selection {
     ) -> impl Iterator<Item = (&'p dyn Rule, &'p Effective)> {
         self.rules.iter().map(|(i, e)| (rules[*i].as_ref(), e))
     }
+}
+
+/// The overlays that run on a file, by position, with the selections of their rules.
+type Overlays = Vec<(usize, Arc<Selection>)>;
+
+/// The rules of one pack or overlay by id, as positions in its list, and their catalog.
+#[derive(Debug)]
+struct Slot {
+    index: HashMap<String, usize>,
+    catalog: Catalog,
 }
 
 /// The rules that run on a file and their configuration, as part of its cache key.
@@ -109,7 +123,7 @@ struct Plan<'c> {
     /// The rules of the language pack, if any run.
     selection: Option<Arc<Selection>>,
     /// The overlays with rules that run, by position, with those rules.
-    overlays: Vec<(usize, Arc<Selection>)>,
+    overlays: Overlays,
 }
 
 impl Plan<'_> {
@@ -120,11 +134,27 @@ impl Plan<'_> {
 
     /// Which of `rules`, as [`Plan::rules`] gives them, can find something in a file: the
     /// language pack's made once per selection when no overlay adds rules.
-    fn dispatch(&self, rules: &[(&dyn Rule, &Effective)]) -> std::borrow::Cow<'_, Dispatch> {
-        match &self.selection {
-            Some(selection) if self.overlays.is_empty() => std::borrow::Cow::Borrowed(&selection.dispatch),
-            _ => std::borrow::Cow::Owned(Dispatch::new(rules)),
+    fn dispatch(&self, rules: &[(&dyn Rule, &Effective)]) -> Arc<Dispatch> {
+        // The selection whose rules come first keeps the dispatch of the whole list.
+        let (first, rest) = match (&self.selection, self.overlays.split_first()) {
+            (Some(selection), _) => (selection, &self.overlays[..]),
+            (None, Some(((_, selection), rest))) => (selection, rest),
+            (None, None) => return Arc::new(Dispatch::new(rules)),
+        };
+        if rest.is_empty() {
+            return Arc::clone(&first.dispatch);
         }
+        let same = |known: &[(usize, Arc<Selection>)]| {
+            known.len() == rest.len()
+                && known.iter().zip(rest).all(|((a, x), (b, y))| a == b && Arc::ptr_eq(x, y))
+        };
+        let mut made = first.with_overlays.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some((_, dispatch)) = made.iter().find(|(known, _)| same(known)) {
+            return Arc::clone(dispatch);
+        }
+        let dispatch = Arc::new(Dispatch::new(rules));
+        made.push((rest.to_vec(), Arc::clone(&dispatch)));
+        dispatch
     }
 
     /// All rules that run: the language pack's first, so that the facts of their project
@@ -487,10 +517,9 @@ impl Checker {
         let mut checker = Self {
             packs,
             overlays: Vec::new(),
-            rule_index: Vec::new(),
+            slots: Vec::new(),
             environments: Vec::new(),
-            catalog: Catalog::new(),
-            pack_catalogs: Vec::new(),
+            catalog: OnceLock::new(),
             memory: None,
             project: project::Memory::default(),
         };
@@ -506,36 +535,23 @@ impl Checker {
         self
     }
 
-    /// Makes the catalogs and the indexes of the rules of the packs and overlays.
+    /// Forgets the catalogs and indexes of the rules, which are made again when needed.
     fn index_rules(&mut self) {
-        let slots: Vec<&[Box<dyn Rule>]> = self
-            .packs
-            .iter()
-            .map(|p| p.rules.as_slice())
-            .chain(self.overlays.iter().map(|o| o.rules.as_slice()))
-            .collect();
-        let mut catalog = Catalog::new();
-        for rule in slots.iter().copied().flatten() {
-            catalog.add_rule(rule.info().clone());
-        }
-        self.rule_index = slots
-            .iter()
-            .map(|rules| rules.iter().enumerate().map(|(i, rule)| (rule.info().id.clone(), i)).collect())
-            .collect();
-        self.pack_catalogs = slots
-            .iter()
-            .map(|rules| {
-                let mut own = Catalog::new();
-                for rule in *rules {
-                    own.add_rule(rule.info().clone());
-                }
-                for preset in catalog.presets() {
-                    own.add_preset(preset.clone());
-                }
-                own
-            })
-            .collect();
-        self.catalog = catalog;
+        self.slots = (0..self.packs.len() + self.overlays.len()).map(|_| OnceLock::new()).collect();
+        self.catalog = OnceLock::new();
+    }
+
+    /// The index and catalog of the rules of the pack or overlay in `slot`.
+    fn slot(&self, slot: usize) -> &Slot {
+        self.slots[slot].get_or_init(|| {
+            let rules = self.rules_at(slot);
+            let mut catalog = Catalog::new();
+            for rule in rules {
+                catalog.add_rule(rule.info().clone());
+            }
+            let index = rules.iter().enumerate().map(|(i, rule)| (rule.info().id.clone(), i)).collect();
+            Slot { index, catalog }
+        })
     }
 
     /// The rules of the pack or overlay in `slot`.
@@ -600,7 +616,15 @@ impl Checker {
 
     #[must_use]
     pub fn catalog(&self) -> &Catalog {
-        &self.catalog
+        self.catalog.get_or_init(|| {
+            let mut catalog = Catalog::new();
+            let rules =
+                self.packs.iter().flat_map(|p| &p.rules).chain(self.overlays.iter().flat_map(|o| &o.rules));
+            for rule in rules {
+                catalog.add_rule(rule.info().clone());
+            }
+            catalog
+        })
     }
 
     #[must_use]
@@ -725,7 +749,7 @@ impl Checker {
         let projects = ProjectFiles::default();
         let shares = self.shares(request.files);
         let threads = request.threads.clamp(1, request.files.len().max(1));
-        let selections: Selections = self.rule_index.iter().map(|_| Mutex::default()).collect();
+        let selections: Selections = self.slots.iter().map(|_| Mutex::default()).collect();
         // The report is ordered by position again below.
         let schedule = Schedule::new(request.files);
         let environments = self.environments(request.root);
@@ -866,15 +890,16 @@ impl Checker {
     /// file's own pack and overlays can run on it, so the configuration is decided for those
     /// alone.
     fn select(&self, config: &Config, at: usize, path: &str) -> Selection {
-        let (own, index) = (self.rules_at(at), &self.rule_index[at]);
-        let rules: Vec<(usize, Effective)> = resolve(&self.pack_catalogs[at], config, path)
+        let (own, slot) = (self.rules_at(at), self.slot(at));
+        let index = &slot.index;
+        let rules: Vec<(usize, Effective)> = resolve(&slot.catalog, config, path)
             .into_iter()
             .filter_map(|e| index.get(&e.rule).map(|&i| (i, e)))
             .collect();
         let listed: Vec<_> = rules.iter().map(|(i, e)| (own[*i].as_ref(), e)).collect();
         let key = rules_key(&listed);
-        let dispatch = Dispatch::new(&listed);
-        Selection { rules, key, dispatch }
+        let dispatch = Arc::new(Dispatch::new(&listed));
+        Selection { rules, key, dispatch, with_overlays: Mutex::default() }
     }
 
     /// [`Checker::select`], made once per check for the paths that share a key.

@@ -33,7 +33,7 @@ impl Rule for ConstCast {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("const_cast") {
+        if !cx.text_has("const_cast") {
             return;
         }
         for cast in cx.nodes_of(CXX_CAST_EXPR) {

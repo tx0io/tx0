@@ -16,7 +16,7 @@ impl LineContinuationString {
     pub(crate) fn new() -> Self {
         Self(info(
             "line-continuation-string",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a string literal continues on the next line after a backslash",

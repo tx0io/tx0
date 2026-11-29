@@ -19,7 +19,7 @@ impl ExplicitArrayInitializer {
     pub(crate) fn new() -> Self {
         Self(info(
             "explicit-array-initializer",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an array variable is initialized with new and a type that its declaration already gives",

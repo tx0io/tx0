@@ -27,7 +27,7 @@ fn fixed(path: SyntaxNode<'_>) -> bool {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("include") && !cx.text().contains("require") {
+    if !cx.text_has("include") && !cx.text_has("require") {
         return;
     }
     let found: Vec<_> = cx

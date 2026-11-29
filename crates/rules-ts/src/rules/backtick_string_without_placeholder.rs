@@ -18,7 +18,7 @@ impl BacktickStringWithoutPlaceholder {
     pub(crate) fn new() -> Self {
         Self(info(
             "backtick-string-without-placeholder",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a template literal has no substitution, so a string would do",
@@ -50,7 +50,8 @@ impl Rule for BacktickStringWithoutPlaceholder {
                 continue;
             };
             let text = String::from_utf8_lossy(token.text());
-            let body = &text[1..text.len().saturating_sub(1).max(1)];
+            // An unterminated template, at the end of a file cut off, has no closing backtick.
+            let Some(body) = text.strip_prefix('`').and_then(|t| t.strip_suffix('`')) else { continue };
             if body.contains(['\n', '\r', '"', '\'', '\\']) {
                 continue;
             }

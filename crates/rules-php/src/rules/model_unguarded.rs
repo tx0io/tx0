@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("guarded") && !cx.text().contains("unguard") {
+    if !cx.text_has("guarded") && !cx.text_has("unguard") {
         return;
     }
     let mut found = Vec::new();

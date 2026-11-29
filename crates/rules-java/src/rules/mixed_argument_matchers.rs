@@ -40,6 +40,9 @@ impl Rule for MixedArgumentMatchers {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !super::support::imports_from(cx, "org.mockito") {
+            return;
+        }
         let mut found = Vec::new();
         for (node, call) in calls_named(cx, &["when", "given", "verify"]) {
             let target = if call.named("verify") {

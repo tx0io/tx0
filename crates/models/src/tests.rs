@@ -5,7 +5,7 @@ use crate::taint::{self, Models};
 use crate::*;
 
 /// The taint model files of the language packs, per language.
-const TAINT_FILES: [(&str, &[&str]); 4] = [
+const TAINT_FILES: [(&str, &[&str]); 6] = [
     (
         "go",
         &[include_str!("../../rules-go/models/stdlib.txt"), include_str!("../../rules-go/models/web.txt")],
@@ -29,6 +29,20 @@ const TAINT_FILES: [(&str, &[&str]); 4] = [
         &[
             include_str!("../../rules-ts/models/node.txt"),
             include_str!("../../rules-ts/models/frameworks.txt"),
+        ],
+    ),
+    (
+        "php",
+        &[
+            include_str!("../../rules-php/models/php.txt"),
+            include_str!("../../rules-php/models/frameworks.txt"),
+        ],
+    ),
+    (
+        "csharp",
+        &[
+            include_str!("../../rules-csharp/models/dotnet.txt"),
+            include_str!("../../rules-csharp/models/frameworks.txt"),
         ],
     ),
 ];

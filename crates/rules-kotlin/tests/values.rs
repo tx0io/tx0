@@ -257,8 +257,9 @@ val exact = BigDecimal("0.1")
 val whole = BigDecimal(10)
 "#,
     );
-    let (text, _) = fixed("decimal-from-binary-fraction", "val p = BigDecimal(0.25)\n");
+    let (text, applicabilities) = fixed("decimal-from-binary-fraction", "val p = BigDecimal(0.25)\n");
     assert_eq!(text, "val p = BigDecimal(\"0.25\")\n");
+    assert_eq!(applicabilities, [Applicability::Safe]);
 }
 
 #[test]

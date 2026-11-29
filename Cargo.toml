@@ -82,6 +82,7 @@ tx0-tui = { path = "crates/tui", version = "=0.1.0-alpha.3" }
 tx0-interproc = { path = "crates/interproc", version = "=0.1.0-alpha.3" }
 tx0-models = { path = "crates/models", version = "=0.1.0-alpha.3" }
 tx0-summary = { path = "crates/summary", version = "=0.1.0-alpha.3" }
+tx0-nullflow = { path = "crates/nullflow", version = "=0.1.0-alpha.3" }
 tx0-sym = { path = "crates/sym" }
 tx0-typestate = { path = "crates/typestate", version = "=0.1.0-alpha.3" }
 tx0-yaml = { path = "crates/lang-yaml", version = "=0.1.0-alpha.3" }

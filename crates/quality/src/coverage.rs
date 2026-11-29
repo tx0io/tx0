@@ -8,8 +8,8 @@ use std::path::Path;
 use tx0_coverage::{Count, Format, Mapped};
 use tx0_json::Value;
 
-use crate::json::{array, num, obj, percent as percent_value, text};
 use crate::{NewLines, contains, hundredths, percent};
+use tx0_json::build::{array, num, obj, percent as percent_value, text};
 
 /// The reports of a tree, merged and mapped to its files.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -107,7 +107,9 @@ fn least_covered(mapped: &Mapped, top: usize) -> Vec<(&str, Count)> {
 pub fn human(loaded: &Loaded, new: Option<(&str, &OnNewCode)>, top: usize) -> String {
     let mut out = String::new();
     let total = loaded.mapped.total();
-    let _ = writeln!(out, "line coverage: {} in {} files", share(total), loaded.mapped.files.len());
+    let files = loaded.mapped.files.len();
+    let noun = if files == 1 { "file" } else { "files" };
+    let _ = writeln!(out, "line coverage: {} in {files} {noun}", share(total));
     if let Some((since, on_new)) = new {
         if on_new.total.coverable == 0 {
             let _ = writeln!(out, "new code since {since}: no coverable lines");

@@ -37,7 +37,7 @@ impl Rule for ErrnoDeclaredByHand {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("errno") {
+        if !cx.text_has("errno") {
             return;
         }
         // Freestanding code, such as a kernel, has no C library and may use the name.
@@ -48,9 +48,8 @@ impl Rule for ErrnoDeclaredByHand {
                 .any(|h| text.contains(h))
         });
         // A fallback for systems whose headers do not define it.
-        let guarded = cx.text().contains("#ifndef errno")
-            || cx.text().contains("defined(errno)")
-            || cx.text().contains("defined errno");
+        let guarded =
+            cx.text_has("#ifndef errno") || cx.text_has("defined(errno)") || cx.text_has("defined errno");
         if !hosted || guarded {
             return;
         }

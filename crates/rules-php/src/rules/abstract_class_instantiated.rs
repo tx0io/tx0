@@ -18,7 +18,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("new ") || cx.nodes_of(NAMESPACE_DECL).count() > 1 {
+    if !cx.text_has("new ") || cx.nodes_of(NAMESPACE_DECL).count() > 1 {
         return;
     }
     let classes = classes(cx);

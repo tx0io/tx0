@@ -33,7 +33,7 @@ fn only_call(body: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("parent::") {
+    if !cx.text_has("parent::") {
         return;
     }
     let mut found = Vec::new();

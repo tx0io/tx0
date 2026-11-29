@@ -19,7 +19,6 @@ use tx0_store::Cache;
 pub mod coverage;
 pub mod duplication;
 pub mod gate;
-pub mod json;
 pub mod metrics_report;
 
 /// The files of a tree and what is needed to measure them.

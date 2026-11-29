@@ -47,7 +47,7 @@ fn client_name(expr: SyntaxNode<'_>, assignments: &[(String, u32, SyntaxNode<'_>
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("move_uploaded_file") {
+    if !cx.text_has("move_uploaded_file") {
         return;
     }
     let assignments: Vec<(String, u32, SyntaxNode<'_>)> = cx

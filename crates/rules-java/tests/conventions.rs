@@ -129,6 +129,9 @@ class Checkout {
 }
 "#,
     );
+    let text = "import java.util.List;\nimport java.util.List;\nclass A {\n  List<String> l;\n}\n";
+    let after = "import java.util.List;\nclass A {\n  List<String> l;\n}\n";
+    assert_eq!(fixes::fixed("needless-import", text), (after.to_owned(), vec![Safe]));
 }
 
 #[test]
@@ -243,7 +246,7 @@ class Outer {
 #[test]
 fn unused_local_variable() {
     example(
-        "dead-local-variable",
+        "unused-variable",
         r#"
 import java.util.List;
 

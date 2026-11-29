@@ -35,11 +35,8 @@ impl Rule for FormatArguments {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("format") {
-                continue;
-            }
+        for call in calls_named(cx, &["format"]) {
+            let node = call.node;
             let Some(receiver) = call.receiver().map(unparen) else { continue };
             let mut args = call.args();
             let format = if receiver.kind() == STRING_TEMPLATE {

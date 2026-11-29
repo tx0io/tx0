@@ -7,7 +7,7 @@ use crate::syntax::{in_test, macro_args, macro_name};
 declare! {
     /// `dbg!` prints its argument with file and line to standard error. It is meant for a
     /// moment of debugging; left in, it writes to the terminal of every user.
-    LeftoverDbg, "leftover-dbg", Default, Warning, ["smell"],
+    LeftoverDbg, "leftover-dbg", Recommended, Warning, ["smell"],
     "a `dbg!` invocation is left in the code"
 }
 

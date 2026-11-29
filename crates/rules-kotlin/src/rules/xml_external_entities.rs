@@ -50,11 +50,8 @@ impl Rule for XmlExternalEntities {
         if configured {
             return;
         }
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("newInstance") {
-                continue;
-            }
+        for call in calls_named(cx, &["newInstance"]) {
+            let node = call.node;
             let Some(receiver) = call.receiver() else { continue };
             let factory = [
                 "DocumentBuilderFactory",

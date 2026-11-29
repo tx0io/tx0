@@ -51,7 +51,7 @@ fn problem(name: &str, is_static: bool, public: bool, params: usize) -> Option<S
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("function __") {
+    if !cx.text_has("function __") {
         return;
     }
     let mut found = Vec::new();

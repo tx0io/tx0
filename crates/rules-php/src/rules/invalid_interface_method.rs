@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("interface ") {
+    if !cx.text_has("interface ") {
         return;
     }
     let mut found = Vec::new();

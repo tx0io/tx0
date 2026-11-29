@@ -58,7 +58,7 @@ impl Rule for NonCanonicalHeaderKey {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"net/http") || !cx.text().contains("Header") {
+        if !scope::imports(cx.tree(), b"net/http") || !cx.text_has("Header") {
             return;
         }
         let scopes = Scopes::of(cx);

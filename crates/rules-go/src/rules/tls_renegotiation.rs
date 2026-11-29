@@ -38,7 +38,7 @@ impl Rule for TlsRenegotiation {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"crypto/tls") || !cx.text().contains("RenegotiateFreelyAsClient") {
+        if !scope::imports(cx.tree(), b"crypto/tls") || !cx.text_has("RenegotiateFreelyAsClient") {
             return;
         }
         let scopes = Scopes::of(cx);

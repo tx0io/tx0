@@ -13,7 +13,7 @@ impl DefaultNotLast {
     pub(crate) fn new() -> Self {
         Self(info(
             "default-not-last",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the `default` case of a `switch` is not its last case",

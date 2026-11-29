@@ -20,7 +20,7 @@ impl UnencryptedCloudStorage {
             "unencrypted-cloud-storage",
             Tier::Default,
             Level::Warning,
-            &["security"],
+            &["security", "cwe-311"],
             "a block volume, file system, database or search domain is defined with encryption at rest turned off",
         ))
     }
@@ -38,7 +38,7 @@ impl Rule for UnencryptedCloudStorage {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("aws-cdk") {
+        if !cx.text_has("aws-cdk") {
             return;
         }
         let off = |v: Option<tx0_syntax::SyntaxNode<'_>>| {

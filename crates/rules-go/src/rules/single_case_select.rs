@@ -15,7 +15,7 @@ impl SingleCaseSelect {
     pub(crate) fn new() -> Self {
         Self(info(
             "single-case-select",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `select` has a single case and no `default`, so it is a plain send or receive",

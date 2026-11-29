@@ -20,7 +20,7 @@ impl VagueTestAssertion {
     pub(crate) fn new() -> Self {
         Self(info(
             "vague-test-assertion",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "`assertTrue` or `assertFalse` tests a comparison that a specific assertion would report better",
