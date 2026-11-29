@@ -35,7 +35,7 @@ impl Rule for PolymorphicParameterByValue {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("virtual") {
+        if !cx.text_has("virtual") {
             return;
         }
         let mut polymorphic: Vec<&[u8]> = Vec::new();

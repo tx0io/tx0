@@ -19,6 +19,7 @@ tx0-syntax.workspace = true
 
 [dev-dependencies]
 tx0-go = { path = "../lang-go" }
+tx0-testkit = { path = "../testkit" }
 
 [lints]
 workspace = true

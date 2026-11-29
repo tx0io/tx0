@@ -34,7 +34,7 @@ impl Rule for ThreeStateFlagParameter {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("?: boolean") {
+        if !cx.text_has("?: boolean") {
             return;
         }
         for param in cx.nodes_of(PARAM) {

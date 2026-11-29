@@ -40,6 +40,9 @@ impl Rule for SanitizerBypass {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !crate::syntax::imports_module(cx, |spec| spec.starts_with("@angular/")) {
+            return;
+        }
         let names = [
             "bypassSecurityTrustHtml",
             "bypassSecurityTrustScript",

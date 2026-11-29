@@ -37,7 +37,7 @@ impl Rule for MapWithLambda {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("lambda") {
+        if !cx.text_has("lambda") {
             return;
         }
         let mut scopes = None;

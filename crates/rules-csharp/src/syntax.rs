@@ -586,6 +586,5 @@ pub(crate) fn inside_token(cx: &Context<'_>, offset: u32) -> bool {
 /// Whether the text of the file contains one of the needles: a cheap test that lets a rule
 /// skip files that cannot contain what it looks for.
 pub(crate) fn text_has(cx: &Context<'_>, needles: &[&str]) -> bool {
-    let text = cx.text();
-    needles.iter().any(|n| text.contains(n))
+    needles.iter().any(|n| cx.text_has(n))
 }

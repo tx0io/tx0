@@ -2,7 +2,8 @@
 
 mod common;
 
-use common::example;
+use common::{example, fixed};
+use tx0_diagnostics::Applicability;
 
 #[test]
 fn deprecated_function() {
@@ -58,6 +59,9 @@ $b = (unset) $x; // want "the `(unset)` cast was removed in PHP 8.0"
 $c = (float) $x;
 "#,
     );
+    let (text, applicabilities) = fixed("removed-cast", "<?php\n$a = (real) $x;\n");
+    assert_eq!(text, "<?php\n$a = (float) $x;\n");
+    assert_eq!(applicabilities, [Applicability::Safe]);
 }
 
 #[test]
@@ -168,6 +172,9 @@ $now = mktime(); // want "`mktime()` without arguments fails on PHP 8"
 $noon = mktime(12, 0, 0);
 "#,
     );
+    let (text, applicabilities) = fixed("mktime-without-arguments", "<?php\n$now = mktime();\n");
+    assert_eq!(text, "<?php\n$now = time();\n");
+    assert_eq!(applicabilities, [Applicability::Safe]);
 }
 
 #[test]

@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("$GLOBALS") {
+    if !cx.text_has("$GLOBALS") {
         return;
     }
     let found: Vec<_> = cx.nodes_of(VARIABLE).filter(|v| variable_name(*v) == Some("GLOBALS")).collect();

@@ -15,7 +15,7 @@ impl TransactionNotCommitted {
     pub(crate) fn new() -> Self {
         Self(info(
             "fragment-transaction-not-committed",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug", "android"],
             "a fragment transaction is begun and never committed",
@@ -35,9 +35,9 @@ impl Rule for TransactionNotCommitted {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("beginTransaction") || call.arg_count() != 0 || call.receiver().is_none() {
+        for call in calls_named(cx, &["beginTransaction"]) {
+            let node = call.node;
+            if call.arg_count() != 0 || call.receiver().is_none() {
                 continue;
             }
             let chain = chain_after(node);

@@ -37,7 +37,7 @@ impl Rule for StringPositionInInt {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("find") {
+        if !cx.text_has("find") {
             return;
         }
         let scopes = Scopes::of(cx);

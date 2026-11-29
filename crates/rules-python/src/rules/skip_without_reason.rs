@@ -17,7 +17,7 @@ impl SkipWithoutReason {
     pub(crate) fn new() -> Self {
         Self(info(
             "skip-without-reason",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a test is skipped or marked as an expected failure without a reason",

@@ -33,7 +33,7 @@ impl Rule for BarePytestHelperNames {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("from pytest import") {
+        if !cx.text_has("from pytest import") {
             return;
         }
         for stmt in cx.nodes_of(IMPORT_FROM_STMT) {

@@ -38,7 +38,7 @@ impl Rule for AtomicReadModifyWriteSplit {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("atomic") {
+        if !cx.text_has("atomic") {
             return;
         }
         let scopes = Scopes::of(cx);

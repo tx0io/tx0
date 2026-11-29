@@ -24,7 +24,7 @@ impl ModifierOrder {
     pub(crate) fn new() -> Self {
         Self(info(
             "modifier-order",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "modifiers are written in another order than the one the language specification recommends",

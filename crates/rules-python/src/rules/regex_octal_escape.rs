@@ -34,7 +34,7 @@ impl Rule for RegexOctalEscape {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("\\0") {
+        if !cx.text_has("\\0") {
             return;
         }
         for pattern in patterns(cx) {

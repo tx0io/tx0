@@ -84,9 +84,9 @@ void temp(char *name)
 }
 
 #[test]
-fn predictable_random_secret() {
+fn predictable_secret() {
     example(
-        "predictable-random-secret",
+        "predictable-secret",
         r#"
 #include <stdlib.h>
 
@@ -146,9 +146,9 @@ void setup(CURL *h, SSL_CTX *ctx)
 }
 
 #[test]
-fn hardcoded_password() {
+fn hardcoded_credential() {
     example(
-        "hardcoded-password",
+        "hardcoded-credential",
         r#"
 struct login { const char *user; const char *password; };
 

@@ -46,6 +46,13 @@ impl Rule for LongLambda {
         let text = cx.text();
         for kind in [LAMBDA_EXPR, ANONYMOUS_METHOD] {
             for lambda in cx.nodes_of(kind) {
+                // No more lines can hold code than the node spans; counting its line breaks
+                // is cheaper than walking the tokens.
+                #[allow(clippy::naive_bytecount, reason = "no crates; the compiler vectorizes this count")]
+                let breaks = lambda.text().iter().filter(|b| **b == b'\n').count();
+                if breaks < max {
+                    continue;
+                }
                 let lines = code_lines(text, lambda);
                 if lines > max {
                     let Some(first) = lambda.first_token() else { continue };

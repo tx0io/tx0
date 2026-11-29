@@ -24,7 +24,7 @@ impl MergeableCases {
     pub(crate) fn new() -> Self {
         Self(info(
             "mergeable-cases",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "adjacent cases of a switch have the same body",

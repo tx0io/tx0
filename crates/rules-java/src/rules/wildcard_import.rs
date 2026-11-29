@@ -13,7 +13,7 @@ impl WildcardImport {
     pub(crate) fn new() -> Self {
         Self(info(
             "import-on-demand",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "every class of a package is imported with `*`",

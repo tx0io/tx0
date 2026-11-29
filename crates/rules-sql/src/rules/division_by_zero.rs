@@ -5,7 +5,9 @@ use tx0_sql::kind::{BINARY_EXPR, PERCENT, SLASH};
 use super::info;
 use crate::syntax::{binary, integer};
 
-/// `x / 0` fails with a division by zero, or gives NULL in MySQL and SQLite.
+/// `x / 0` fails with a division by zero, or gives NULL in MySQL and SQLite; either way the
+/// result is not what was meant. A division inside `EXISTS (SELECT 1/0 ...)` is left alone,
+/// because that select list is never computed.
 pub(crate) struct DivisionByZero(RuleInfo);
 
 impl DivisionByZero {

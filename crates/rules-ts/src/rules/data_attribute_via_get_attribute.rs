@@ -37,7 +37,7 @@ impl Rule for DataAttributeViaGetAttribute {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("\"data-") && !cx.text().contains("'data-") {
+        if !cx.text_has("\"data-") && !cx.text_has("'data-") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

@@ -191,6 +191,34 @@ int below(int i, size_t count, unsigned char small)
 }
 
 #[test]
+fn signed_unsigned_comparison_of_counters_from_zero() {
+    example(
+        "signed-unsigned-comparison",
+        r#"
+#include <stddef.h>
+
+int sum(const int *a, size_t count, int start)
+{
+  int total = 0, j;
+  for (int i = 0; i < count; i++)
+    total += a[i];
+  for (j = 1; j < count && total > 0; ++j)
+    total -= a[j];
+  for (int k = start; k < count; k++) // want "the signed `k` is compared as unsigned with `count`"
+    total += a[k];
+  for (int m = 0; m < count; m++) { // want "the signed `m` is compared as unsigned with `count`"
+    m -= 2;
+    total += a[0];
+  }
+  for (int n = 0; n < count; n--) // want "the signed `n` is compared as unsigned with `count`"
+    total++;
+  return total;
+}
+"#,
+    );
+}
+
+#[test]
 fn block_address_escapes() {
     example(
         "block-address-escapes",

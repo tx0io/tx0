@@ -59,7 +59,7 @@ impl Rule for StateWriteWithoutRender {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("this.state") {
+        if !cx.text_has("this.state") {
             return;
         }
         for assign in cx.nodes_of(ASSIGN_EXPR) {

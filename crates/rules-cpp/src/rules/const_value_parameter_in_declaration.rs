@@ -35,7 +35,7 @@ impl Rule for ConstValueParameterInDeclaration {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("const") {
+        if !cx.text_has("const") {
             return;
         }
         for declaration in cx.nodes_of(DECLARATION) {

@@ -5,7 +5,8 @@ use crate::syntax::*;
 
 declare! {
     /// `dangerous_insecure_decode` and `insecure_disable_signature_validation` read a token
-    /// without verifying who signed it, so anyone can forge its claims.
+    /// without verifying who signed it, so anyone can forge its claims. Their names say as
+    /// much; outside a test they let a forged token pass as a valid one.
     JwtWithoutValidation, "token-signature-not-checked", Default, Error, ["security", "cwe-347"],
     "a JSON web token is decoded without checking its signature"
 }

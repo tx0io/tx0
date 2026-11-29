@@ -36,7 +36,7 @@ impl Rule for PatchWithConstantLambda {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("patch") || !cx.text().contains("lambda") {
+        if !cx.text_has("patch") || !cx.text_has("lambda") {
             return;
         }
         let names = ["unittest.mock.patch", "mock.patch", "unittest.mock.patch.object", "mock.patch.object"];

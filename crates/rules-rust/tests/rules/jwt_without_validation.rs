@@ -8,6 +8,7 @@ fn token_signature_not_checked() {
 fn f(token: &str, validation: &mut Validation) {
     let claims = dangerous_insecure_decode::<Claims>(token); // want "the token's signature is not checked"
     validation.insecure_disable_signature_validation(); // want "the token's signature is not checked"
+    let checked = decode::<Claims>(token, &key, validation);
 }
 "#,
     );

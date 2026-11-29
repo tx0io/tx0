@@ -33,7 +33,7 @@ impl Rule for AllocationFunctionWithoutPair {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("operator new") && !cx.text().contains("operator delete") {
+        if !cx.text_has("operator new") && !cx.text_has("operator delete") {
             return;
         }
         let mut scopes: Vec<(tx0_syntax::SyntaxNode<'_>, bool, bool, tx0_syntax::SyntaxNode<'_>)> =

@@ -10,7 +10,7 @@ use crate::syntax::{calls, int_value, literal_keyword, string_value};
 /// The `ini_set` and `ini_alter` calls of a file with a literal setting name: the call,
 /// the lowercase name and the value.
 pub(crate) fn ini_settings<'a>(cx: &Context<'a>) -> Vec<(SyntaxNode<'a>, String, SyntaxNode<'a>)> {
-    if !cx.text().contains("ini_") {
+    if !cx.text_has("ini_") {
         return Vec::new();
     }
     calls(cx)

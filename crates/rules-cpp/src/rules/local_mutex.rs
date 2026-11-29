@@ -35,7 +35,7 @@ impl Rule for LocalMutex {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("mutex") {
+        if !cx.text_has("mutex") {
             return;
         }
         for declaration in cx.nodes_of(DECLARATION) {

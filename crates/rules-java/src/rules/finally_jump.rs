@@ -45,7 +45,7 @@ impl Rule for FinallyJump {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("finally") {
+        if !cx.text_has("finally") {
             return;
         }
         for stmt in cx.nodes_of_kinds(&[RETURN_STMT, BREAK_STMT, CONTINUE_STMT]) {

@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("abstract") {
+    if !cx.text_has("abstract") {
         return;
     }
     let found: Vec<_> = cx

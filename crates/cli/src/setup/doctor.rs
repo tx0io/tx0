@@ -53,7 +53,7 @@ impl Report<'_> {
                 "fail"
             }
         };
-        let io = |e| Error::Io("<output>".into(), e);
+        let io = Error::output;
         writeln!(self.out, "{tag}  {text}").map_err(io)?;
         if let Some(fix) = fix {
             writeln!(self.out, "      fix: {fix}").map_err(io)?;
@@ -66,7 +66,7 @@ impl Report<'_> {
 pub(crate) fn run(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
     let mut rest = rest.to_vec();
     if rest.iter().any(|a| matches!(*a, "--help" | "-h")) {
-        return out.write_all(HELP.as_bytes()).map_err(|e| Error::Io("<output>".into(), e));
+        return out.write_all(HELP.as_bytes()).map_err(Error::output);
     }
     let root = take_text(&mut rest, "--root")?;
     if let Some(extra) = rest.first() {
@@ -211,7 +211,7 @@ pub(crate) fn run(rest: &[&str], context: &Context, out: &mut dyn Write) -> Resu
         let _ = writeln!(report.out, "\n{failed} problem{} found", if failed == 1 { "" } else { "s" });
         return Err(Error::Gate(vec![format!("doctor found {failed} problems")]));
     }
-    writeln!(report.out, "\neverything works").map_err(|e| Error::Io("<output>".into(), e))
+    writeln!(report.out, "\neverything works").map_err(Error::output)
 }
 
 /// Whether a configuration file setup may have written can be read.

@@ -24,7 +24,7 @@ impl ConstantAssignmentCondition {
     pub(crate) fn new() -> Self {
         Self(info(
             "constant-assignment-condition",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a condition assigns a constant where a comparison was meant",

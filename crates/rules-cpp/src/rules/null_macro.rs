@@ -35,7 +35,7 @@ impl Rule for NullMacro {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("NULL") {
+        if !cx.text_has("NULL") {
             return;
         }
         let scopes = Scopes::of(cx);

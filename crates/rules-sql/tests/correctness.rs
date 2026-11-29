@@ -109,7 +109,7 @@ fn case_when_null() {
     example(
         "case-when-null",
         Dialect::Ansi,
-        "SELECT CASE a WHEN NULL THEN 'none' ELSE 'some' END FROM t; -- want \"`WHEN NULL` compares with `=`\"\n",
+        "SELECT CASE a WHEN NULL THEN 'none' ELSE 'some' END FROM t; -- want \"`WHEN NULL` compares with `=`\"\nSELECT CASE WHEN a IS NULL THEN 'none' ELSE 'some' END FROM t;\n",
     );
 }
 

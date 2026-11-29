@@ -5,7 +5,8 @@ use tx0_sql::kind::{CTE, WITH_CLAUSE};
 use super::info;
 use crate::syntax::{is_name_token, normalize};
 
-/// Two common table expressions of one `WITH` share a name, which the database rejects.
+/// Two common table expressions of one `WITH` share a name, which the database rejects, so
+/// the query never runs. Names are compared without case and quotes.
 pub(crate) struct DuplicateCteName(RuleInfo);
 
 impl DuplicateCteName {

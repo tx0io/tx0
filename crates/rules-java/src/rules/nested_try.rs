@@ -19,7 +19,7 @@ impl NestedTry {
     pub(crate) fn new() -> Self {
         Self(info(
             "nested-try",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `try` with handlers is nested in the block of another one",

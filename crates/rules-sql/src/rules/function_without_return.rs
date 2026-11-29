@@ -20,7 +20,7 @@ impl FunctionWithoutReturn {
     pub(crate) fn new() -> Self {
         Self(info(
             "function-without-return",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a function body has no `RETURN` statement",

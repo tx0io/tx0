@@ -1,5 +1,4 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_kotlin::kind::*;
 use tx0_rule::{Context, Rule};
 
 use super::info;
@@ -34,12 +33,8 @@ impl Rule for ExternalStorage {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
+        for call in calls_named(cx, &["getExternalStorageDirectory", "getExternalStoragePublicDirectory"]) {
             let Some(name) = call.name() else { continue };
-            if !matches!(name, "getExternalStorageDirectory" | "getExternalStoragePublicDirectory") {
-                continue;
-            }
             if !call.receiver().is_some_and(|r| names(r, "Environment")) {
                 continue;
             }

@@ -13,7 +13,7 @@ impl RegexSingleCharClass {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-single-char-class",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "brackets in a pattern wrap one letter or digit, which matches the same without them",

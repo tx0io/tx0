@@ -37,7 +37,7 @@ impl Rule for ProxyForwardsClientIp {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("xfwd") {
+        if !cx.text_has("xfwd") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

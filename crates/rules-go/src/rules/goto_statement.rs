@@ -35,7 +35,7 @@ impl Rule for GotoStatement {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("goto ") {
+        if !cx.text_has("goto ") {
             return;
         }
         for stmt in cx.nodes_of(GOTO_STMT) {

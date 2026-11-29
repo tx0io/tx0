@@ -64,17 +64,7 @@ impl Rule for UnconditionalRecursion {
                 if BRANCHING.contains(&stmt.kind()) {
                     break;
                 }
-                for call in std::iter::once(stmt).chain(stmt.descendants()).filter(|n| n.kind() == CALL_EXPR)
-                {
-                    // Calls in function literals, or behind `&&` and `||`, may not run.
-                    let conditional = call.ancestors().take_while(|a| *a != stmt).any(|a| {
-                        a.kind() == FUNC_LIT
-                            || (a.kind() == BINARY_EXPR
-                                && matches!(operator(a), Some(k) if k == AMP_AMP || k == PIPE_PIPE))
-                    });
-                    if conditional {
-                        continue;
-                    }
+                for call in unconditional_calls(stmt) {
                     if calls_itself(
                         &scopes,
                         call,
@@ -95,6 +85,30 @@ impl Rule for UnconditionalRecursion {
             }
         }
     }
+}
+
+/// The calls in a statement, in the order they are written, without those in function
+/// literals or behind `&&` and `||`, which may not run. One walk from the top, so that a
+/// long chain of calls takes linear time.
+fn unconditional_calls(stmt: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
+    let mut out = Vec::new();
+    let mut stack = vec![stmt];
+    while let Some(node) = stack.pop() {
+        let conditional = node != stmt
+            && (node.kind() == FUNC_LIT
+                || (node.kind() == BINARY_EXPR
+                    && matches!(operator(node), Some(k) if k == AMP_AMP || k == PIPE_PIPE)));
+        if conditional {
+            continue;
+        }
+        if node.kind() == CALL_EXPR {
+            out.push(node);
+        }
+        let start = stack.len();
+        stack.extend(node.children());
+        stack[start..].reverse();
+    }
+    out
 }
 
 /// Statements that may branch or leave the function before the statements after them.

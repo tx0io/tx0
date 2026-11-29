@@ -29,7 +29,7 @@ impl NestingWeightedComplexity {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "nesting-weighted-complexity",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a function's branches, weighted by how deeply they are nested, add up to more than the configured maximum",

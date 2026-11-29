@@ -4,7 +4,9 @@ use tx0_rust::kind::METHOD_CALL_EXPR;
 use crate::syntax::{MethodCall, int_value};
 
 declare! {
-    /// `iter.step_by(0)` panics: a step of zero would never advance.
+    /// `iter.step_by(0)` panics: a step of zero would never advance, so the standard library
+    /// refuses it when the iterator is made. Reported is a call of `step_by` whose only argument
+    /// is the literal zero.
     StepByZero, "step-by-zero", Default, Error, ["bug"],
     "`step_by(0)` is called, which panics"
 }

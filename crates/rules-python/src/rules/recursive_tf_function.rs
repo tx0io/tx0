@@ -36,7 +36,7 @@ impl Rule for RecursiveTfFunction {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("function") {
+        if !cx.text_has("function") {
             return;
         }
         let mut scopes = None;

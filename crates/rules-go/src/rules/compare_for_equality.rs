@@ -21,7 +21,7 @@ impl CompareForEquality {
     pub(crate) fn new() -> Self {
         Self(info(
             "compare-for-equality",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style", "performance"],
             "the three-way `Compare` of `strings` or `bytes` is used only to test equality",

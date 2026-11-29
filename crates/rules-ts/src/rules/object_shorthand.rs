@@ -18,7 +18,7 @@ impl ObjectShorthand {
     pub(crate) fn new() -> Self {
         Self(info(
             "object-shorthand",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an object property repeats the name of the variable that gives its value",

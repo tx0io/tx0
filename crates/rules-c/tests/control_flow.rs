@@ -79,6 +79,11 @@ fn void_main() {
 void main(void) // want "`main` is defined to return `void`"
 {
 }
+
+void helper(void)
+{
+  return;
+}
 "#,
     );
 }
@@ -408,9 +413,9 @@ int run(int n)
 }
 
 #[test]
-fn boolean_literal_comparison() {
+fn bool_literal_comparison() {
     example(
-        "boolean-literal-comparison",
+        "bool-literal-comparison",
         r#"
 #include <stdbool.h>
 
@@ -425,9 +430,9 @@ int check(bool done, int n)
 }
 
 #[test]
-fn redundant_boolean_conditional() {
+fn boolean_ternary() {
     example(
-        "redundant-boolean-conditional",
+        "boolean-ternary",
         r#"
 #include <stdbool.h>
 

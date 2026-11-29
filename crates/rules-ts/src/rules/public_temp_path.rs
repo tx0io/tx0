@@ -38,7 +38,7 @@ impl Rule for PublicTempPath {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("/tmp/") && !cx.text().contains("/dev/shm/") {
+        if !cx.text_has("/tmp/") && !cx.text_has("/dev/shm/") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

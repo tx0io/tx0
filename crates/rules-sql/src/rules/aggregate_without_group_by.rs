@@ -16,7 +16,7 @@ impl AggregateWithoutGroupBy {
     pub(crate) fn new() -> Self {
         Self(info(
             "aggregate-without-group-by",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a select list mixes aggregates with plain columns and the query has no `GROUP BY`",

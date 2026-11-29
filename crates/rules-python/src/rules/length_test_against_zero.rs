@@ -20,7 +20,7 @@ impl LengthTestAgainstZero {
     pub(crate) fn new() -> Self {
         Self(info(
             "length-test-against-zero",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "the length of a value is compared with zero where its truth value says the same",

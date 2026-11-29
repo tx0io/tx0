@@ -63,7 +63,7 @@ impl Rule for BoolReturnIf {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("return true") && !cx.text().contains("return false") {
+        if !cx.text_has("return true") && !cx.text_has("return false") {
             return;
         }
         let scopes = Scopes::of(cx);

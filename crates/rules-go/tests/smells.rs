@@ -321,6 +321,10 @@ func f(n *big.Int) (string, []byte, string) {
 }
 "#,
     );
+    let text =
+        "package p\n\nimport \"bytes\"\n\nfunc f(buf *bytes.Buffer) string { return string(buf.Bytes()) }\n";
+    let after = "package p\n\nimport \"bytes\"\n\nfunc f(buf *bytes.Buffer) string { return buf.String() }\n";
+    assert_eq!(fixed("buffer-conversion", text), (after.to_owned(), vec![Applicability::Safe]));
 }
 
 #[test]
@@ -350,6 +354,10 @@ fn slice_to_length() {
 
 func f(s []int, i int) ([]int, []int) {
 	return s[i:len(s)], s[:len(s)-1] // want "the upper bound is the length, which is the default"
+}
+
+func g(s, t []int) []int {
+	return s[:len(t)]
 }
 "#,
     );

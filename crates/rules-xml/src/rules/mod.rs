@@ -227,7 +227,7 @@ fn is_pom(cx: &Context<'_>) -> bool {
     let name = file_name(cx);
     name == "pom.xml"
         || std::path::Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case("pom"))
-        || cx.text().contains("http://maven.apache.org/POM/4.0.0")
+        || cx.text_has("http://maven.apache.org/POM/4.0.0")
 }
 
 /// Whether the checked file is an Android manifest: by its name, or by a `manifest` root

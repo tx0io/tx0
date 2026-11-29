@@ -100,7 +100,7 @@ int same(double a, double b, int i)
 #[test]
 fn floating_loop_counter() {
     example(
-        "floating_loop_counter".replace('_', "-").as_str(),
+        "floating-loop-counter",
         r#"
 void steps(void (*f)(double))
 {

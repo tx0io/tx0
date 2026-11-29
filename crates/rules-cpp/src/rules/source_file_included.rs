@@ -34,7 +34,7 @@ impl Rule for SourceFileIncluded {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("#include") {
+        if !cx.text_has("#include") {
             return;
         }
         for include in cx.nodes_of(INCLUDE_DIRECTIVE) {

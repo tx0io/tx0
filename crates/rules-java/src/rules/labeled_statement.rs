@@ -15,7 +15,7 @@ impl LabeledStatement {
     pub(crate) fn new() -> Self {
         Self(info(
             "labeled-statement",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a statement carries a label for a break or continue that jumps out of nested loops",

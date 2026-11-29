@@ -42,9 +42,51 @@ impl Pattern {
 
     /// Whether the whole of `text` matches.
     pub(crate) fn matches(&self, text: &str) -> bool {
+        if let Some(matched) = self.matches_simple(text) {
+            return matched;
+        }
         let chars: Vec<char> = text.chars().collect();
         ends(&self.root, &chars, &[0]).last() == Some(&chars.len())
     }
+}
+
+impl Pattern {
+    /// Matches the common shape of a naming pattern without sets of positions: characters
+    /// that each match one character, and at most one repetition of a single character at
+    /// the end, as `[a-z][a-zA-Z0-9]*`. Such a match has one way to go, so no position needs
+    /// to be kept. `None` for other shapes.
+    fn matches_simple(&self, text: &str) -> Option<bool> {
+        let Node::Concat(items) = &self.root else { return None };
+        let (head, tail) = match items.split_last() {
+            Some((Node::Repeat(inner, min, max), head)) if is_single(inner) => {
+                (head, Some((&**inner, *min, *max)))
+            }
+            _ => (items.as_slice(), None),
+        };
+        if !head.iter().all(is_single) {
+            return None;
+        }
+        let mut chars = text.chars();
+        for item in head {
+            match chars.next() {
+                Some(c) if single(item, c) => {}
+                _ => return Some(false),
+            }
+        }
+        let Some((inner, min, max)) = tail else { return Some(chars.next().is_none()) };
+        let mut count = 0;
+        for c in chars {
+            if !single(inner, c) {
+                return Some(false);
+            }
+            count += 1;
+        }
+        Some(count >= min && max.is_none_or(|m| count <= m))
+    }
+}
+
+fn is_single(node: &Node) -> bool {
+    matches!(node, Node::Char(_) | Node::Any | Node::Class(..))
 }
 
 fn alternatives(chars: &[char], pos: &mut usize) -> Option<Node> {

@@ -14,7 +14,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("return;") {
+    if !cx.text_has("return;") {
         return;
     }
     let mut found = Vec::new();

@@ -34,7 +34,7 @@ impl Rule for WhereWithoutChoices {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("where") {
+        if !cx.text_has("where") {
             return;
         }
         let mut scopes = None;

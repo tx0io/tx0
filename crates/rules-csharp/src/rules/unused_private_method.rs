@@ -41,7 +41,7 @@ impl Rule for UnusedPrivateMethod {
 
     fn check(&self, cx: &mut Context<'_>) {
         let text = cx.text();
-        if text.contains("GetMethod") || text.contains("BindingFlags") || uses_namespace(cx, "UnityEngine") {
+        if cx.text_has("GetMethod") || cx.text_has("BindingFlags") || uses_namespace(cx, "UnityEngine") {
             return;
         }
         for kind in [CLASS_DECL, STRUCT_DECL] {
@@ -71,10 +71,10 @@ impl Rule for UnusedPrivateMethod {
                     if name.text() == b"Main" {
                         continue;
                     }
-                    let uses = ident_count(cx, name.text());
+                    // The search of the text only for the few names used once at most.
                     let called_in_text =
-                        text.matches(&format!("{}(", String::from_utf8_lossy(name.text()))).count() > 1;
-                    if uses <= 1 && !called_in_text {
+                        || text.matches(&format!("{}(", String::from_utf8_lossy(name.text()))).count() > 1;
+                    if ident_count(cx, name.text()) <= 1 && !called_in_text() {
                         let shown = String::from_utf8_lossy(name.text()).into_owned();
                         cx.report(name, format!("the private method `{shown}` is never called")).emit();
                     }

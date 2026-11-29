@@ -37,7 +37,7 @@ impl Rule for RangeOverRuneConversion {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("[]rune(") {
+        if !cx.text_has("[]rune(") {
             return;
         }
         for clause in cx.nodes_of(RANGE_CLAUSE) {

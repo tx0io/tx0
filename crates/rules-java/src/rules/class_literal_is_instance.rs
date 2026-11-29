@@ -19,7 +19,7 @@ impl ClassLiteralIsInstance {
     pub(crate) fn new() -> Self {
         Self(info(
             "class-literal-is-instance",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`isInstance` is called on a class literal instead of using `instanceof`",

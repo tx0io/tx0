@@ -20,7 +20,7 @@ impl EmptyParameterList {
     pub(crate) fn new() -> Self {
         Self(info(
             "empty-parameter-list",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a function definition has empty parentheses instead of `(void)`",

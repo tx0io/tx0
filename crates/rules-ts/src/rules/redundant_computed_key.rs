@@ -20,7 +20,7 @@ impl RedundantComputedKey {
     pub(crate) fn new() -> Self {
         Self(info(
             "redundant-computed-key",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a computed property name is a literal written in brackets",

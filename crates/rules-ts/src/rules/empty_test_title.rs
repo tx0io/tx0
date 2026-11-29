@@ -14,7 +14,7 @@ impl EmptyTestTitle {
     pub(crate) fn new() -> Self {
         Self(info(
             "empty-test-title",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["smell"],
             "a test or suite has an empty title",

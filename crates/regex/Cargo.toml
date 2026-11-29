@@ -1,0 +1,13 @@
+[package]
+name = "tx0-regex"
+description = "Regular expressions of the backtracking engines: one syntax tree for their dialects, and the search for patterns that take super-linear time."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

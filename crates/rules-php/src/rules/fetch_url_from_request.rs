@@ -19,10 +19,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("CURLOPT_URL")
-        && !cx.text().contains("wp_remote_")
-        && !cx.text().contains("Http::")
-    {
+    if !cx.text_has("CURLOPT_URL") && !cx.text_has("wp_remote_") && !cx.text_has("Http::") {
         return;
     }
     let mut sinks = Vec::new();

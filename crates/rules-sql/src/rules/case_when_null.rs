@@ -6,7 +6,8 @@ use super::info;
 use crate::syntax::is_null;
 
 /// `CASE x WHEN NULL THEN ...` compares `x = NULL`, which is never true, so the branch is
-/// never taken. `CASE WHEN x IS NULL THEN ...` tests for NULL.
+/// never taken. `CASE WHEN x IS NULL THEN ...` tests for NULL. Reported is the `NULL` of each
+/// such branch of a simple `CASE`.
 pub(crate) struct CaseWhenNull(RuleInfo);
 
 impl CaseWhenNull {

@@ -127,11 +127,13 @@ fn bundled_headers_stand_in_for_a_missing_c_library() {
     let text = fs::read_to_string(root.join("main.c")).expect("read");
     assert!(environment.view("main.c", &text).is_some());
     let notes = environment.notes();
-    assert!(notes.len() == 1 && notes[0].contains("musl"), "{notes:?}");
+    assert_eq!(notes.len(), 2, "{notes:?}");
+    assert!(notes[0].starts_with("C: 1 of 1 files preprocessed"), "{notes:?}");
+    assert!(notes[1].contains("musl"), "{notes:?}");
     let here = tx0_c_rules::environment(&root).expect("flags");
     here.view("main.c", &text);
     if Path::new("/usr/include/stdlib.h").is_file() {
-        assert!(here.notes().is_empty());
+        assert_eq!(here.notes().len(), 1);
     }
 }
 

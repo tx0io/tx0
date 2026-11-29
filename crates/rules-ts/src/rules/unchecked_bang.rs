@@ -18,7 +18,7 @@ impl UncheckedBang {
     pub(crate) fn new() -> Self {
         Self(info(
             "unchecked-bang",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `!` claims without a check that a value is neither `null` nor `undefined`",

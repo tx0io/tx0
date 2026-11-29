@@ -866,6 +866,10 @@ impl Rule for SettingRule {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        // Test inputs are not deployed, and are often wrong on purpose.
+        if cx.in_test_file() {
+            return;
+        }
         let setting = self.setting;
         let mut found = Vec::new();
         for (block, kind, name) in resources(cx, setting.types) {

@@ -34,7 +34,7 @@ impl Rule for DataloaderWithoutWorkers {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("DataLoader") {
+        if !cx.text_has("DataLoader") {
             return;
         }
         let mut scopes = None;

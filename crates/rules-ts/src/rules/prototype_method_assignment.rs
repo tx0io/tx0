@@ -38,7 +38,7 @@ impl Rule for PrototypeMethodAssignment {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(".prototype.") {
+        if !cx.text_has(".prototype.") {
             return;
         }
         let scopes = Scopes::of(cx);

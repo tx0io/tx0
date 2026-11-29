@@ -37,7 +37,7 @@ impl Rule for ApiWithoutAuthorization {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("aws-cdk") || !cx.text().contains("NONE") {
+        if !cx.text_has("aws-cdk") || !cx.text_has("NONE") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR).chain(cx.nodes_of(NEW_EXPR)) {

@@ -18,7 +18,7 @@ pub(crate) fn is_test_method(method: SyntaxNode<'_>) -> bool {
 
 /// The test methods of a file, in text order.
 pub(crate) fn test_methods<'a>(cx: &Context<'a>) -> Vec<SyntaxNode<'a>> {
-    if !cx.text().contains("Test") {
+    if !cx.text_has("Test") {
         return Vec::new();
     }
     let tree = cx.tree();

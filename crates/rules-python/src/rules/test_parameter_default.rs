@@ -1,6 +1,9 @@
+use std::collections::HashMap;
+
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{FUNCTION_DEF, PARAM};
 use tx0_rule::{Context, Rule};
+use tx0_syntax::NodeId;
 
 use crate::defs::{Params, class_of, has_default};
 use crate::pytest::is_test;
@@ -39,11 +42,21 @@ impl Rule for TestParameterDefault {
         if !crate::pytest::is_test_module(cx) {
             return;
         }
-        if !cx.text().contains("def test") {
+        if !cx.text_has("def test") {
             return;
         }
+        // Whether the text of each class names `TestCase`, looked up once per class rather
+        // than once per test method.
+        let mut unittest: HashMap<NodeId, bool> = HashMap::new();
         for def in cx.nodes_of(FUNCTION_DEF) {
-            if !is_test(def) || class_of(def).is_some_and(|c| c.text().windows(8).any(|w| w == b"TestCase")) {
+            if !is_test(def) {
+                continue;
+            }
+            if let Some(class) = class_of(def)
+                && *unittest
+                    .entry(class.id())
+                    .or_insert_with(|| class.text().windows(8).any(|w| w == b"TestCase"))
+            {
                 continue;
             }
             let Some(params) = Params::of(def) else { continue };

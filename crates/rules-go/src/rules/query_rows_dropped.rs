@@ -40,7 +40,7 @@ impl Rule for QueryRowsDropped {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("Query") {
+        if !cx.text_has("Query") {
             return;
         }
         let scopes = Scopes::of(cx);

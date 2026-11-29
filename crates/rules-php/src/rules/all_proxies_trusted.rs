@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("setTrustedProxies") && !cx.text().contains("settrustedproxies") {
+    if !cx.text_has("setTrustedProxies") && !cx.text_has("settrustedproxies") {
         return;
     }
     let mut found = Vec::new();

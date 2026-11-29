@@ -37,7 +37,7 @@ impl Rule for ErrorWithoutMessage {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("Error(") {
+        if !cx.text_has("Error(") {
             return;
         }
         let scopes = Scopes::of(cx);

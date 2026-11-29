@@ -19,7 +19,7 @@ impl MissingOverrideAnnotation {
     pub(crate) fn new() -> Self {
         Self(info(
             "missing-override-annotation",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a method that overrides a method of Object lacks @Override",

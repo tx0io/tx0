@@ -16,7 +16,7 @@ impl CompareResultAsCondition {
     pub(crate) fn new() -> Self {
         Self(info(
             "compare-result-as-condition",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the result of `strcmp` or `memcmp` is used as a truth value, which is true when the operands differ",

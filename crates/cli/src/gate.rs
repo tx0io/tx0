@@ -3,7 +3,6 @@
 
 use std::collections::BTreeMap;
 use std::io::Write;
-use std::path::PathBuf;
 
 use tx0_diagnostics::{Finding, Severity};
 use tx0_json::Value;
@@ -46,7 +45,7 @@ pub(crate) fn run(args: &[&str], context: &Context, out: &mut dyn Write) -> Resu
         Format::Agent => gate::agent(&outcome),
         Format::Json => gate::value(&outcome).to_json() + "\n",
     };
-    out.write_all(text.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+    out.write_all(text.as_bytes()).map_err(Error::output)?;
     if outcome.passed() {
         Ok(())
     } else {

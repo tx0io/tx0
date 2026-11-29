@@ -18,7 +18,7 @@ impl ForTrue {
     pub(crate) fn new() -> Self {
         Self(info(
             "for-true",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a loop has the condition `true`, which it needs not",
