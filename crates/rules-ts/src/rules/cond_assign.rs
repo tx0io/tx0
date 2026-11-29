@@ -6,7 +6,7 @@ use tx0_ts::kind::{
 };
 
 use super::info;
-use crate::syntax::{constant, may_vary, one_line, operation, recovered, unparen};
+use crate::syntax::{constant, may_vary, operation, recovered, unparen};
 
 /// `if (user = current)`: an assignment where a condition is expected is often a
 /// comparison that lost an `=`.
@@ -50,7 +50,7 @@ impl Rule for CondAssign {
             if condition.kind() != ASSIGN_EXPR || !comparable(op.right) || recovered(condition) {
                 continue;
             }
-            let text = one_line(cx, condition);
+            let text = cx.one_line(condition);
             cx.report(condition, format!("`{text}` assigns; did you mean to compare?"))
                 .note("if the assignment is meant, wrap it in another pair of parentheses")
                 .emit();

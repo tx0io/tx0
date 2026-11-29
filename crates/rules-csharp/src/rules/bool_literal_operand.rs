@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::BINARY_EXPR;
 use tx0_rule::{Context, Rule};
 
-use crate::syntax::{bool_value, one_line, operation};
+use crate::syntax::{bool_value, operation, snippet};
 
 use super::info;
 
@@ -46,7 +46,7 @@ impl Rule for BoolLiteralOperand {
                 _ => continue,
             };
             let Some(value) = bool_value(op.right).or_else(|| bool_value(op.left)) else { continue };
-            let shown = one_line(cx, expr);
+            let shown = snippet(expr);
             let effect = if value == and { "does nothing" } else { "fixes the result" };
             cx.report(expr, format!("the literal in `{shown}` {effect}")).emit();
         }

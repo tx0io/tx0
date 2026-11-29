@@ -11,8 +11,18 @@ use tx0_cpp::kind::{
     STMT_EXPR, STRING_CONCAT, STRING_LITERAL, SWITCH_STMT, TOKEN_TREE, TRANSLATION_UNIT, UNDEF_DIRECTIVE,
     WARNING_DIRECTIVE, WHILE_STMT,
 };
-use tx0_rule::Context;
-use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken};
+use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken, shape};
+
+pub(crate) use tx0_syntax::shape::same_tokens;
+
+/// An expression without the parentheses around it.
+pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    shape::innermost(node, PAREN_EXPR)
+}
+
+/// The kinds whose children are statements, declarations or members.
+const STATEMENT_LISTS: [SyntaxKind; 4] =
+    [COMPOUND_STMT, TRANSLATION_UNIT, MEMBER_LIST, tx0_cpp::kind::DECLARATION_LIST];
 
 /// The kinds of declarators, which wrap the declared name.
 pub(crate) const DECLARATORS: [SyntaxKind; 6] = [
@@ -72,30 +82,6 @@ pub(crate) fn declarator_name_node(declarator: SyntaxNode<'_>) -> Option<SyntaxN
         }
         node = node.children().find(|c| DECLARATORS.contains(&c.kind()))?;
     }
-}
-
-/// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
-pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
-    fn significant(n: SyntaxNode<'_>) -> impl Iterator<Item = (SyntaxKind, &[u8])> {
-        n.tokens().filter(|t| !t.text().is_empty()).map(|t| (t.kind(), t.text()))
-    }
-    significant(a).eq(significant(b))
-}
-
-/// The node without enclosing parentheses.
-pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
-    while node.kind() == PAREN_EXPR {
-        match node.first_child() {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
-/// The source text of a node on one line, for messages.
-pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
-    cx.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Whether evaluating the expression twice may give two different values or have effects,
@@ -238,16 +224,7 @@ pub(crate) fn std_member(name: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
 /// Whether a node is part of a statement or declaration the parser had to recover around:
 /// one that contains a syntax error or comes right after one.
 pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
-    let lists = [COMPOUND_STMT, TRANSLATION_UNIT, MEMBER_LIST, tx0_cpp::kind::DECLARATION_LIST];
-    let statement = std::iter::once(node)
-        .chain(node.ancestors())
-        .find(|n| n.parent().is_some_and(|p| lists.contains(&p.kind())));
-    let Some(statement) = statement else { return false };
-    if statement.descendants().any(|d| d.kind() == SyntaxKind::ERROR) {
-        return true;
-    }
-    let parent = statement.parent().expect("a statement has a parent");
-    parent.children().take_while(|c| *c != statement).last().is_some_and(|c| c.kind() == SyntaxKind::ERROR)
+    shape::recovered(node, &STATEMENT_LISTS)
 }
 
 /// Whether a node is an argument of a macro, or may be: it is inside the arguments of a

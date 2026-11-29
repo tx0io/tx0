@@ -24,11 +24,11 @@ impl ComplexCondition {
             &["maintainability"],
             "a boolean expression chains more `&&` and `||` operators than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_operators".to_owned(),
-            default: ParamValue::Integer(4),
-            description: "the most `&&` and `||` operators one expression may chain".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_operators",
+            ParamValue::Integer(4),
+            "the most `&&` and `||` operators one expression may chain",
+        )];
         Self(info)
     }
 }

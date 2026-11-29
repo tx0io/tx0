@@ -3,7 +3,7 @@ use tx0_csharp::kind::LITERAL;
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::{asserted, calls_named, one_line};
+use crate::syntax::{asserted, calls_named, snippet};
 
 /// `x.Equals(null)` throws `NullReferenceException` when `x` is null and is false otherwise,
 /// so it never tells whether `x` is null. `x is null` was meant.
@@ -43,7 +43,7 @@ impl Rule for EqualsNull {
             }
             let Some(arg) = call.arguments().next() else { continue };
             if arg.kind() == LITERAL && arg.text() == b"null" {
-                let shown = one_line(cx, call.node);
+                let shown = snippet(call.node);
                 cx.report(
                     call.node,
                     format!("`{shown}` is false or throws, and never tells whether the value is null"),

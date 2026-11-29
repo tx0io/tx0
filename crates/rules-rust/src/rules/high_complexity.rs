@@ -21,11 +21,11 @@ impl HighComplexity {
             &["maintainability"],
             "a function has more decision points than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_complexity".to_owned(),
-            default: ParamValue::Integer(20),
-            description: "the highest cyclomatic complexity a function may have".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_complexity",
+            ParamValue::Integer(20),
+            "the highest cyclomatic complexity a function may have",
+        )];
         Self(info)
     }
 }

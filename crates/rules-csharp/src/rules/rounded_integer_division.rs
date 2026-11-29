@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{calls_named, int_value, one_line, operation, unparen};
+use crate::syntax::{calls_named, int_value, operation, snippet, unparen};
 use crate::types::{is_integral, type_of};
 
 use super::info;
@@ -52,7 +52,7 @@ impl Rule for RoundedIntegerDivision {
             if int_value(op.left).is_some() && int_value(op.right).is_some() {
                 continue;
             }
-            let shown = one_line(cx, arg);
+            let shown = snippet(arg);
             let name = String::from_utf8_lossy(call.name.text()).into_owned();
             cx.report(
                 call.node,

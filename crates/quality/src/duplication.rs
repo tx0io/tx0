@@ -14,7 +14,7 @@ use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_metrics::clones::{self, Options};
 use tx0_metrics::{TokenStream, cache};
 
-use crate::{Measured, Project, hundredths, parallel};
+use crate::{Measured, Project, hundredths};
 
 /// The rule id of findings of duplicated code.
 pub const DUPLICATE_RULE: &str = "tx0/core:duplicate-code";
@@ -95,12 +95,13 @@ impl Project<'_> {
         {
             return Ok(found);
         }
-        let prints = parallel(&files, self.threads, |file| self.fingerprints(file, options.min_tokens))?;
+        let prints =
+            tx0_parallel::try_map(&files, self.threads, |file| self.fingerprints(file, options.min_tokens))?;
         let refs: Vec<&[(u64, u32)]> = prints.iter().map(Vec::as_slice).collect();
         let candidates = clones::candidates(&refs);
         let needed: BTreeSet<u32> = candidates.iter().flat_map(|&(a, _, b, _)| [a, b]).collect();
         let needed: Vec<u32> = needed.into_iter().collect();
-        let loaded = parallel(&needed, self.threads, |&i| {
+        let loaded = tx0_parallel::try_map(&needed, self.threads, |&i| {
             self.tokens(&files[i as usize].path, &files[i as usize].content)
         })?;
         let mut streams: Vec<Option<TokenStream>> = vec![None; files.len()];
@@ -138,8 +139,8 @@ impl Project<'_> {
             .collect();
         out.duplicates.sort();
         if let Some(cache) = self.cache {
-            let _ = cache.insert(key, &encode(&out, &files));
-            let _ = cache.sync();
+            cache.offer(key, &encode(&out, &files));
+            cache.offer_sync();
         }
         Ok(out)
     }
@@ -172,7 +173,7 @@ impl Project<'_> {
         let Some(tokens) = self.tokens(&file.path, &file.content)? else { return Ok(Vec::new()) };
         let prints = clones::fingerprints(&tokens.hashes, min_tokens);
         if let Some(cache) = self.cache {
-            let _ = cache.insert(key, &clones::encode_fingerprints(&prints));
+            cache.offer(key, &clones::encode_fingerprints(&prints));
         }
         Ok(prints)
     }

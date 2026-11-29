@@ -174,9 +174,10 @@ fn assigned<'a>(node: SyntaxNode<'a>, name: &[u8]) -> Option<SyntaxNode<'a>> {
             return targets.children().find(|t| t.kind() == NAME && t.text() == name);
         }
         if kind == VAR_SPEC {
-            let token = ancestor.child_tokens().find(|t| t.kind() == IDENT && t.text() == name)?;
-            let _ = token;
-            return Some(ancestor);
+            return ancestor
+                .child_tokens()
+                .any(|t| t.kind() == IDENT && t.text() == name)
+                .then_some(ancestor);
         }
         if [tx0_go::kind::BLOCK, tx0_go::kind::FUNC_LIT, tx0_go::kind::IF_STMT, tx0_go::kind::FOR_STMT]
             .contains(&kind)

@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::api::{Args, callee_last};
-use crate::syntax::{one_line, plain_string, unparen};
+use crate::syntax::{plain_string, unparen};
 
 /// `", ".join([1, 2, 3])`: `str.join` only joins strings, and raises `TypeError` for the
 /// first item that is not one. `", ".join(str(n) for n in numbers)` converts them first.
@@ -62,7 +62,7 @@ impl Rule for JoinNonStrings {
                 continue;
             }
             let Some(bad) = items.children().map(unparen).find(|i| i.kind() == LITERAL) else { continue };
-            let shown = one_line(cx, bad);
+            let shown = cx.one_line(bad);
             cx.report(bad, format!("`str.join` raises `TypeError` for `{shown}`, which is not a string"))
                 .emit();
         }

@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::{self, Scopes};
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `time.Sleep(5)`: a `time.Duration` counts nanoseconds, so a plain number sleeps that
 /// many nanoseconds, which is next to nothing. A unit was meant, as in
@@ -68,8 +68,8 @@ impl Rule for SleepWithoutUnit {
             if !small {
                 continue;
             }
-            let n = one_line(cx, argument);
-            cx.report(argument, format!("`{}({n})` sleeps {n} nanoseconds", one_line(cx, callee)))
+            let n = cx.one_line(argument);
+            cx.report(argument, format!("`{}({n})` sleeps {n} nanoseconds", cx.one_line(callee)))
                 .note("a `time.Duration` counts nanoseconds; multiply by a unit such as `time.Millisecond`")
                 .emit();
         }

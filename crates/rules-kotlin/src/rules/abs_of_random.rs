@@ -78,5 +78,5 @@ fn unbounded(expr: SyntaxNode<'_>) -> Option<String> {
     let call = Call::of(unparen(expr))?;
     let name = call.name()?;
     let fits = name == "hashCode" || matches!(name, "nextInt" | "nextLong") && call.receiver().is_some();
-    (fits && call.arg_count() == 0 && call.lambdas().is_empty()).then(|| one_line(unparen(expr)))
+    (fits && call.arg_count() == 0 && call.lambdas().is_empty()).then(|| snippet(unparen(expr)))
 }

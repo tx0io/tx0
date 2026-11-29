@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::{ARG_LIST, CHAR_LITERAL, LITERAL, OBJECT_CREATION};
 use tx0_rule::{Context, Rule};
 
-use crate::syntax::one_line;
+use crate::syntax::snippet;
 use crate::types::{type_child, type_text};
 
 use super::info;
@@ -48,7 +48,7 @@ impl Rule for CharAsBuilderCapacity {
             let mut values = args.children().filter_map(tx0_syntax::SyntaxNode::first_child);
             let (Some(first), None) = (values.next(), values.next()) else { continue };
             if first.kind() == LITERAL && first.first_token().is_some_and(|t| t.kind() == CHAR_LITERAL) {
-                let shown = one_line(cx, first);
+                let shown = snippet(first);
                 cx.report(new, format!("`{shown}` is taken as the capacity of the builder, not as its text"))
                     .note("pass a string instead")
                     .emit();

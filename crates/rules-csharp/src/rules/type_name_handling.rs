@@ -3,7 +3,7 @@ use tx0_csharp::kind::{IDENT, MEMBER_ACCESS};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::one_line;
+use crate::syntax::snippet;
 
 /// With `TypeNameHandling` other than `None`, Json.NET creates the types named in `$type`
 /// properties of the input. Untrusted JSON can then make it construct dangerous types. Leave
@@ -43,7 +43,7 @@ impl Rule for TypeNameHandling {
             if access.parent().is_some_and(|p| p.kind() == MEMBER_ACCESS) {
                 continue;
             }
-            let shown = one_line(cx, access);
+            let shown = snippet(access);
             cx.report(access, format!("`{shown}` lets the JSON choose the types that are created")).emit();
         }
     }

@@ -1,4 +1,4 @@
-use crate::syntax::{calls_named, may_vary, one_line, same_tokens};
+use crate::syntax::{calls_named, may_vary, same_tokens, snippet};
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 
@@ -54,7 +54,7 @@ impl Rule for SameArgumentTwice {
             {
                 continue;
             }
-            let shown = one_line(cx, args[0]);
+            let shown = snippet(args[0]);
             let name = String::from_utf8_lossy(call.name.text()).into_owned();
             cx.report(call.node, format!("`{name}` is given `{shown}` twice")).emit();
         }

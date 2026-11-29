@@ -8,7 +8,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
 use crate::scope::Scopes;
-use crate::syntax::{Operation, one_line, operation};
+use crate::syntax::{Operation, operation};
 
 /// `flags & MASK == 0`: comparisons bind tighter than `&`, `|` and `^`, so this is
 /// `flags & (MASK == 0)`, a test of the lowest bit against the result of a comparison. The
@@ -62,7 +62,7 @@ impl Rule for BitwisePrecedence {
                 continue;
             }
             let operator = op.operator_text();
-            let text = one_line(cx, comparison);
+            let text = cx.one_line(comparison);
             cx.report(expr, format!("`{text}` is compared before `{operator}` is applied"))
                 .note(format!(
                     "comparisons bind tighter than `{operator}`; put the bitwise operation in parentheses"

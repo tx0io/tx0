@@ -25,11 +25,11 @@ impl HighComplexity {
             &["maintainability"],
             "a method has more independent paths than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_complexity".to_owned(),
-            default: ParamValue::Integer(15),
-            description: "the highest cyclomatic complexity a method may have".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_complexity",
+            ParamValue::Integer(15),
+            "the highest cyclomatic complexity a method may have",
+        )];
         Self(info)
     }
 }

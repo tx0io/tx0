@@ -8,7 +8,7 @@ use tx0_ts::kind::{
 
 use super::info;
 use crate::scope::{Scopes, Target};
-use crate::syntax::{number_value, one_line, operation, recovered, unparen};
+use crate::syntax::{number_value, operation, recovered, unparen};
 
 /// `for (let i = 0; i < n; i--)`: a loop whose update moves the counter away from the
 /// bound of its condition runs forever, or not at all. Usually the comparison or the step
@@ -73,8 +73,8 @@ impl Rule for WrongLoopDirection {
             if assigned {
                 continue;
             }
-            let (update_text, condition_text) = (one_line(cx, update), one_line(cx, condition));
-            let counter_text = one_line(cx, counter);
+            let (update_text, condition_text) = (cx.one_line(update), cx.one_line(condition));
+            let counter_text = cx.one_line(counter);
             let (moves, expected) = if up { ("up", "down") } else { ("down", "up") };
             cx.report(
                 update,

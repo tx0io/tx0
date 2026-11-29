@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{Call, enclosing_body, one_line, plain_path, same_tokens, unparen};
+use crate::syntax::{Call, enclosing_body, plain_path, same_tokens, snippet, unparen};
 use crate::types::declared_type;
 
 /// `foreach (var x in list) { list.Remove(x); }` changes the list under its enumerator, which
@@ -58,7 +58,7 @@ impl Rule for ModifiedWhileIterating {
                 {
                     continue;
                 }
-                let shown = one_line(cx, source);
+                let shown = snippet(source);
                 let name = String::from_utf8_lossy(call.name.text()).into_owned();
                 cx.report(
                     call.node,

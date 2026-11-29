@@ -9,8 +9,8 @@ use tx0_c::kind::{
     MINUS2, NAME_REF, NEQ, PAREN_EXPR, PERCENT, PIPE, PIPE2, PLUS, PLUS2, POSTFIX_EXPR, PREFIX_EXPR,
     SIGNED_KW, SIZEOF_EXPR, SLASH, STAR, TILDE, UNSIGNED_KW,
 };
-use tx0_rule::Context;
-use tx0_syntax::{NodeId, SyntaxNode, SyntaxToken, SyntaxTree};
+use tx0_rule::{Context, NameIndex};
+use tx0_syntax::{SyntaxNode, SyntaxToken, SyntaxTree};
 
 use crate::scope::{Decl, Scopes, Target};
 use crate::syntax::{Call, int_literal, literal_token, operation, unparen};
@@ -272,47 +272,29 @@ pub(crate) fn branches(node: SyntaxNode<'_>) -> bool {
 /// The calls of a file whose callee is a plain name, by name, so that a rule that looks
 /// for a few functions does not visit every call.
 #[derive(Debug, Default)]
-pub(crate) struct Calls {
-    by_name: Vec<(Vec<u8>, NodeId)>,
-}
+pub(crate) struct Calls(NameIndex);
 
 impl Calls {
     fn new(tree: &SyntaxTree) -> Self {
-        let mut by_name: Vec<(Vec<u8>, NodeId)> = tree
-            .root()
-            .descendants()
-            .filter(|n| n.kind() == CALL_EXPR)
-            .filter_map(|n| Call::of(n).map(|c| (c.name().to_vec(), n.id())))
-            .collect();
-        by_name.sort();
-        Self { by_name }
+        let calls = tree.root().descendants().filter(|n| n.kind() == CALL_EXPR);
+        Self(NameIndex::new(calls.filter_map(|n| Some((Call::of(n)?.name(), n.id())))))
     }
 
     /// The calls of a file to any of the names, in text order.
     pub(crate) fn named<'a>(cx: &Context<'a>, names: &[&[u8]]) -> Vec<Call<'a>> {
-        let calls = cx.shared(Self::new);
         let tree = cx.tree();
-        let mut ids: Vec<NodeId> = Vec::new();
-        for name in names {
-            let start = calls.by_name.partition_point(|(n, _)| n.as_slice() < *name);
-            ids.extend(calls.by_name[start..].iter().take_while(|(n, _)| n.as_slice() == *name).map(|e| e.1));
-        }
-        ids.sort();
-        ids.into_iter().filter_map(|id| Call::of(tree.node(id))).collect()
+        cx.shared(Self::new).0.named(names).into_iter().filter_map(|id| Call::of(tree.node(id))).collect()
     }
 
     /// The calls of a file to names that start with any of the prefixes, in text order.
     pub(crate) fn prefixed<'a>(cx: &Context<'a>, prefixes: &[&[u8]]) -> Vec<Call<'a>> {
-        let calls = cx.shared(Self::new);
         let tree = cx.tree();
-        let mut ids: Vec<NodeId> = Vec::new();
-        for prefix in prefixes {
-            let start = calls.by_name.partition_point(|(n, _)| n.as_slice() < *prefix);
-            ids.extend(calls.by_name[start..].iter().take_while(|(n, _)| n.starts_with(prefix)).map(|e| e.1));
-        }
-        ids.sort();
-        ids.dedup();
-        ids.into_iter().filter_map(|id| Call::of(tree.node(id))).collect()
+        cx.shared(Self::new)
+            .0
+            .prefixed(prefixes)
+            .into_iter()
+            .filter_map(|id| Call::of(tree.node(id)))
+            .collect()
     }
 }
 

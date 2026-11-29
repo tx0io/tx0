@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{has_name, may_vary, one_line, operation, recovered, same_tokens};
+use crate::syntax::{has_name, may_vary, operation, recovered, same_tokens, snippet};
 use crate::types::{is_integral, type_of};
 
 /// `a == a`, `x - x`, `done && done` and `count / count` have a result that does not depend on
@@ -51,7 +51,7 @@ impl Rule for IdenticalOperands {
             if matches!(op.operator, "==" | "!=" | "<" | "<=" | ">" | ">=") && !surely_not_floating(op.left) {
                 continue;
             }
-            let shown = one_line(cx, op.left);
+            let shown = snippet(op.left);
             cx.report(expr, format!("both operands of `{}` are `{shown}`", op.operator))
                 .note("one side was probably meant to be another expression")
                 .emit();

@@ -6,7 +6,7 @@ use tx0_syntax::{Element, SyntaxNode};
 use super::info;
 use super::world_writable_mode::int_value;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `len(items) < 0`, `len(items) >= 0`: a length is never negative, so the first is always
 /// false and the second always true. The test was likely meant as `== 0` or `> 0`.
@@ -75,7 +75,7 @@ impl Rule for LengthSignTest {
             if scopes.builtin(callee) != Some("len") {
                 continue;
             }
-            let text = one_line(cx, compare);
+            let text = cx.one_line(compare);
             cx.report(compare, format!("`{text}` is always {always}, since a length is never negative"))
                 .emit();
         }

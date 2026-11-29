@@ -18,6 +18,7 @@ cargo fmt --all
 cargo clippy --workspace --all-targets
 cargo test --workspace
 cargo xtask policy
+cargo xtask lint-architecture
 cargo xtask docs        # when rules changed: regenerates docs/rules.md
 ```
 

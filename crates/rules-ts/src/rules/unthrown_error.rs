@@ -7,7 +7,7 @@ use tx0_ts::kind::{
 
 use super::info;
 use crate::scope::{BindingKind, Scopes, Target};
-use crate::syntax::{one_line, recovered, unparen};
+use crate::syntax::{recovered, unparen};
 
 /// `new Error("negative");` on a line of its own: the error is created and dropped, and
 /// nothing is thrown. `throw` was left out.
@@ -77,7 +77,7 @@ impl Rule for UnthrownError {
             if !known || recovered(stmt) {
                 continue;
             }
-            let name = one_line(cx, class);
+            let name = cx.one_line(class);
             cx.report(expr, format!("this `{name}` is created but not thrown"))
                 .note("an error has an effect only when it is thrown")
                 .emit();

@@ -2,7 +2,8 @@ use tx0_diagnostics::Applicability;
 use tx0_rule::{Context, replace};
 use tx0_rust::kind::{BLOCK, CALL_EXPR, CLOSURE_EXPR, FN, RETURN_EXPR, TRY_EXPR};
 
-use crate::syntax::{Call, one_line};
+use crate::syntax::Call;
+use crate::syntax::one_line_cut;
 
 declare! {
     /// `Ok(x?)` as the value of a function unwraps `x` only to wrap it again; `x` does the
@@ -35,7 +36,7 @@ impl NeedlessQuestionMark {
                 continue;
             }
             let Some(inner) = arg.first_child() else { continue };
-            let text = one_line(cx, inner);
+            let text = one_line_cut(cx, inner);
             let edit = replace(call, cx.text_of(inner));
             cx.report(call, format!("`{path}({text}?)` is `{text}` when the error types agree"))
                 .fix(Applicability::Unsafe, format!("replace with `{text}`"), vec![edit])

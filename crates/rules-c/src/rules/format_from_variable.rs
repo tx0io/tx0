@@ -5,7 +5,7 @@ use tx0_rule::{Context, Rule, Triggers};
 use super::{as_written, info, library_function};
 use crate::facts::Calls;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `printf(msg)`: if the text contains `%`, `printf` reads arguments that were never
 /// passed, and `%n` writes to memory; when the text comes from input, that is a way in.
@@ -71,7 +71,7 @@ impl Rule for FormatFromVariable {
                 continue;
             }
             let name = String::from_utf8_lossy(call.name()).into_owned();
-            let text = one_line(cx, format);
+            let text = cx.one_line(format);
             cx.report(format, format!("`{text}` is used as the format of `{name}`"))
                 .note(
                     "a `%` in the text reads arguments that were not passed; print it with a `\"%s\"` format",

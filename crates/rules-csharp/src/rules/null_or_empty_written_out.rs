@@ -3,7 +3,7 @@ use tx0_csharp::kind::{BINARY_EXPR, MEMBER_ACCESS};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{int_value, is_null, one_line, operation, same_tokens, string_value, unparen};
+use crate::syntax::{int_value, is_null, operation, same_tokens, snippet, string_value, unparen};
 
 use super::info;
 
@@ -48,7 +48,7 @@ impl Rule for NullOrEmptyWrittenOut {
             };
             let Some(tested) = null_tested(op.left, null_op) else { continue };
             if empty_tested(op.right, empty_op).is_some_and(|e| same_tokens(e, tested)) {
-                let shown = one_line(cx, tested);
+                let shown = snippet(tested);
                 cx.report(expr, format!("`{shown}` is tested for null and empty by hand"))
                     .note("use `string.IsNullOrEmpty`")
                     .emit();
