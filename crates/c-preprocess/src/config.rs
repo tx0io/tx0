@@ -346,12 +346,19 @@ impl Config {
     /// A configuration from an entry of `compile_commands.json`.
     #[must_use]
     pub fn from_command(profile: Arc<Profile>, command: &CompileCommand) -> Self {
-        let mut config =
-            Self::from_args(profile, command.arguments.get(1..).unwrap_or(&[]), &command.directory);
+        let rest = command.arguments.get(1..).unwrap_or(&[]);
+        let translated;
+        let args = if command.arguments.first().is_some_and(|driver| is_msvc_driver(driver)) {
+            translated = msvc_to_gnu(rest);
+            &translated[..]
+        } else {
+            rest
+        };
+        let mut config = Self::from_args(profile, args, &command.directory);
         let cxx_file = command.file.extension().is_some_and(|e| {
             matches!(e.to_str(), Some("cc" | "cpp" | "cxx" | "c++" | "C" | "cp" | "CPP" | "ii"))
         });
-        let explicit = command.arguments.iter().any(|a| a == "-x" || a.starts_with("-x"));
+        let explicit = args.iter().any(|a| a == "-x" || a.starts_with("-x"));
         if cxx_file && !explicit && !config.is_cplusplus() {
             config.flags.push(DEFAULT_CXX_STD.to_owned());
         }
@@ -633,6 +640,69 @@ pub fn split_windows_command(command: &str) -> Vec<String> {
     }
     if in_word {
         out.push(word);
+    }
+    out
+}
+
+/// Whether `driver`, the first word of a compile command, is Microsoft's compiler or
+/// clang's driver for its options: `cl` or `clang-cl`, with any directory and `.exe`.
+fn is_msvc_driver(driver: &str) -> bool {
+    let name = driver.rsplit(['/', '\\']).next().unwrap_or(driver).to_ascii_lowercase();
+    let name = name.strip_suffix(".exe").unwrap_or(&name);
+    matches!(name, "cl" | "clang-cl")
+}
+
+/// The options of `cl` that concern the preprocessor, as the GNU options [`Config::from_args`]
+/// reads: `/I`, `/D`, `/U` (also written with `-`, joined or with the value apart),
+/// `/external:I` as a system directory, `/FI` as a forced include, `/std:`, and `/TP` or
+/// `/TC` for the language. Other arguments are passed on as they are.
+fn msvc_to_gnu(args: &[String]) -> Vec<String> {
+    let mut out = Vec::with_capacity(args.len());
+    let mut i = 0;
+    while i < args.len() {
+        let arg = &args[i];
+        let Some(option) = arg.strip_prefix('/').or_else(|| arg.strip_prefix('-')) else {
+            out.push(arg.clone());
+            i += 1;
+            continue;
+        };
+        // An option of cl and its value, joined or as the next argument.
+        let mut value = |name: &str| -> Option<String> {
+            let rest = option.strip_prefix(name)?;
+            if !rest.is_empty() {
+                return Some(rest.to_owned());
+            }
+            i += 1;
+            args.get(i).cloned()
+        };
+        if let Some(dir) = value("external:I") {
+            out.extend(["-isystem".to_owned(), dir]);
+        } else if let Some(file) = value("FI") {
+            out.extend(["-include".to_owned(), file]);
+        } else if option.starts_with('I') {
+            if let Some(dir) = value("I") {
+                out.extend(["-I".to_owned(), dir]);
+            }
+        } else if option.starts_with('D') {
+            if let Some(define) = value("D") {
+                // cl also takes `NAME#VALUE`, for command lines where `=` is awkward.
+                let define = if define.contains('=') { define } else { define.replacen('#', "=", 1) };
+                out.extend(["-D".to_owned(), define]);
+            }
+        } else if option.starts_with('U') {
+            if let Some(name) = value("U") {
+                out.extend(["-U".to_owned(), name]);
+            }
+        } else if let Some(std) = option.strip_prefix("std:") {
+            out.push(format!("-std={std}"));
+        } else if option == "TP" {
+            out.extend(["-x".to_owned(), "c++".to_owned()]);
+        } else if option == "TC" {
+            out.extend(["-x".to_owned(), "c".to_owned()]);
+        } else {
+            out.push(arg.clone());
+        }
+        i += 1;
     }
     out
 }
