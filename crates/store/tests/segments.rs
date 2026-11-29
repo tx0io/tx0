@@ -422,6 +422,15 @@ fn sealing_a_damaged_segment_keeps_the_records_after_the_damage() {
     random_damage(146);
 }
 
+/// Damaged runs over segments whose header was damaged as well: the rebuilt run left such a
+/// segment out, so its records were lost, and the damaged run stayed in use and was merged
+/// again, without end.
+#[test]
+fn rebuilding_a_run_keeps_the_segments_whose_header_is_damaged() {
+    random_damage(7093);
+    random_damage(8843);
+}
+
 #[test]
 fn damaged_runs_fall_back_to_scanning_and_are_rebuilt() {
     let dir = TempDir::new();

@@ -972,6 +972,18 @@ impl View {
             let inputs: Vec<(String, Arc<Run>)> = pick.into_iter().map(|i| runs[i].clone()).collect();
             self.merge(&inputs, &sealed)?;
             self.refresh()?;
+            // A merge that left the runs as they were would only be repeated, forever.
+            let unchanged = {
+                let catalog = read(&self.catalog);
+                catalog.runs.len() == runs.len()
+                    && catalog
+                        .runs
+                        .iter()
+                        .all(|r| runs.iter().any(|(name, run)| *name == r.name && Arc::ptr_eq(run, &r.run)))
+            };
+            if unchanged {
+                return Ok(());
+            }
         }
     }
 
@@ -989,7 +1001,11 @@ impl View {
             } else {
                 let mut entries = Vec::new();
                 for row in live {
-                    let Some((file, len)) = catalog::open_segment(&self.dir, row.id)? else { continue };
+                    // Readers find the records of a segment whose header is damaged through
+                    // its run, so the rebuilt run lists them as well. Leaving the segment out
+                    // while it exists would also keep the damaged run in use, and merge it
+                    // again and again.
+                    let Some((file, len)) = catalog::open_sealed(&self.dir, row.id)? else { continue };
                     // What a scan finds, which stops at the first damaged record, and what the
                     // damaged run lists after that and still verifies.
                     let (found, end) = catalog::scan(&file, SEGMENT_HEADER, len)?;

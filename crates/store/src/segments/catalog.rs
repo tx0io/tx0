@@ -121,6 +121,20 @@ pub(crate) fn list(dir: &Path) -> io::Result<Listing> {
     Ok(listing)
 }
 
+/// Opens sealed segment `id` for reading and returns it with its length, if it exists,
+/// whatever its header holds: every record in it is verified on its own, so a damaged header
+/// costs none of them.
+pub(crate) fn open_sealed(dir: &Path, id: u64) -> io::Result<Option<(File, u64)>> {
+    match File::open(segment_path(dir, id, SEGMENT)) {
+        Ok(file) => {
+            let len = file.metadata()?.len();
+            Ok(Some((file, len)))
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 /// Opens segment `id` for reading and returns it with its length, if it exists and starts
 /// with its own header. A segment that a writer has only just created may not have one yet.
 pub(crate) fn open_segment(dir: &Path, id: u64) -> io::Result<Option<(File, u64)>> {
