@@ -6,11 +6,14 @@ Notable changes to tx0 are listed here. The format follows
 
 ## Unreleased
 
-4394 rules in four tiers: 1093 in `default`, 1560 more in `recommended`, 1414 more in
-`strict` and 327 more in `all`. By language: 662 for Java, 545 for JavaScript and
-TypeScript, 428 for Python, 351 for C, 269 for C++, 306 for Go, 302 for C#, 276 for PHP,
-251 for Kotlin, 215 for Rust, 201 for SQL, 131 for HTML, 83 for CSS, SCSS and Less, 61 for
-XML, and 313 for secrets in any text file.
+## 0.1.0 - 2026-11-29
+
+4659 rules in four tiers: 1077 in `default`, 1713 more in `recommended`, 1219 more in
+`strict` and 650 more in `all`. By language: 669 for Java, 549 for JavaScript and
+TypeScript, 432 for Python, 356 for C, 273 for C++, 310 for Go, 316 for C#, 287 for PHP,
+252 for Kotlin, 215 for Rust, 201 for SQL, 131 for HTML, 83 for CSS, SCSS and Less, 61 for
+XML, 211 for Dockerfiles, Kubernetes, Compose, GitHub Actions and Terraform, and 313 for
+secrets in any text file.
 
 ### Added
 
@@ -30,7 +33,7 @@ XML, and 313 for secrets in any text file.
 - Tools `check_changed` and `rules_for` in `tx0 mcp`; `explain` of a finding is short and
   shows the corrected code, and `fix` applies a safe fix by default.
 - `tx0 daemon` keeps the index of a tree in memory and answers check, hook, fix, suppress
-  and explain for it. A hook starts one when none answers, unless `CI` is set or
+  and explain for it. On Linux a hook starts one when none answers, unless `CI` is set or
   `TX0_DAEMON=0`; it ends after ten minutes without requests.
 - `cargo xtask bench hook` measures the hook after an edit, with and without a daemon.
 - `tx0 setup` finds the languages, git host and CI, coding agents (Claude Code, Codex CLI,
@@ -68,6 +71,28 @@ XML, and 313 for secrets in any text file.
   rules about bugs, weaknesses and smells.
 - Rules for Spring, Django, `unittest`, React and Angular find nothing in files that do not
   import the framework.
+- A file that cannot be read, or a directory that cannot be listed, is skipped with a note
+  in every output format instead of failing the check.
+- Findings in `--format json` carry `identity_version`. An identity reads at most the first
+  and last 2 KiB of the flagged text, so very long nodes cost the same as short ones.
+
+### Fixed
+
+- Windows: the cache could not lock its files, a removal or rename failed while another
+  program held a file, the file watcher could miss the first changes, hooks checked nothing
+  because paths and the project root were in different forms, and a directory named with
+  non-ASCII letters could crash every command.
+- macOS: changes made right after the file watcher started could be missed, so `tx0 mcp`
+  could report the findings of a file's old text after its own fix.
+- `compile_commands.json` written for MSVC: commands are split as Windows splits them, and
+  `cl` and `clang-cl` options (`/I`, `/D`, `/U`, `/external:I`, `/FI`, `/std:`) are read.
+- Memory of `tx0 lsp` levels off over long sessions instead of growing.
+- Some C, C++, SQL, C#, Kotlin and Rust rules took time quadratic in the length of long
+  expression chains, and the null analysis behind the across-calls rules could need
+  exponential memory on blocks with many calls that may return nothing.
+- The cache recovers damaged segments without losing records and keeps to its budget after
+  an interrupted collection.
+- PHP: code that PHP itself rejects is reported as a syntax error.
 
 ## 0.1.0-alpha.3 - 2026-11-28
 
