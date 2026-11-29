@@ -42,6 +42,7 @@ mod ui;
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::Fingerprint;
 use tx0_index::{Changes, Index, Options, Scope, Tree};
+use tx0_quality::within;
 use tx0_sys::watch::{Event, Watcher};
 
 /// Identifies this build in cache keys: the version and a fingerprint of the sources, which
@@ -745,15 +746,6 @@ impl Target {
     }
 }
 
-/// Whether `path` is one of `scope` or below one of them; an empty scope holds everything.
-pub(crate) fn within(scope: &[String], path: &str) -> bool {
-    scope.is_empty()
-        || scope.iter().any(|s| {
-            path == s
-                || (path.len() > s.len() && path.starts_with(s.as_str()) && path.as_bytes()[s.len()] == b'/')
-        })
-}
-
 /// Whether `path` is one of the sorted `scope` or below one of them, as [`within`] for a
 /// non-empty scope, in time logarithmic in the size of the scope: one binary search for the
 /// path and for each of its directories.
@@ -986,6 +978,7 @@ pub fn watch(
     let options = crate::check::index_options();
     let mut index = state.load();
     index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
+    // The saved index only spares the next refresh work; watching goes on without it.
     let _ = state.save(&index);
     let mut scope = Scope::new(&root, options);
     let mut watcher = Watcher::new(&root).map_err(io_error)?;

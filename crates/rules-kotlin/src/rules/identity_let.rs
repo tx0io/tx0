@@ -53,7 +53,7 @@ impl Rule for IdentityLet {
             if !returns_argument {
                 continue;
             }
-            cx.report(node, format!("`{}` gives back its argument unchanged", one_line(node))).emit();
+            cx.report(node, format!("`{}` gives back its argument unchanged", snippet(node))).emit();
         }
     }
 }

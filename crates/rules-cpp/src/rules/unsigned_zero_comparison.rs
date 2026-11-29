@@ -7,7 +7,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
 use crate::scope::Scopes;
-use crate::syntax::{int_literal, literal_token, may_vary, one_line, operation, unparen};
+use crate::syntax::{int_literal, literal_token, may_vary, operation, unparen};
 use crate::types::type_of;
 
 /// `u < 0` and `u >= 0` for an unsigned `u`: an unsigned value is never negative, so the
@@ -62,7 +62,7 @@ impl Rule for UnsignedZeroComparison {
             if !as_written(&scopes, expr) {
                 continue;
             }
-            let text = one_line(cx, value);
+            let text = cx.one_line(value);
             let result = if always { "true" } else { "false" };
             cx.report(expr, format!("`{text}` is unsigned, so this comparison is always {result}"))
                 .note("an unsigned value is never negative")

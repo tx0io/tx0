@@ -20,11 +20,8 @@ impl ManyBoolFields {
             &["smell"],
             "a struct has more `bool` fields than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_bools".to_owned(),
-            default: ParamValue::Integer(3),
-            description: "the most `bool` fields a struct may have".to_owned(),
-        }];
+        info.params =
+            vec![Param::new("max_bools", ParamValue::Integer(3), "the most `bool` fields a struct may have")];
         Self(info)
     }
 }

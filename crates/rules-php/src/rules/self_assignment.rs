@@ -3,7 +3,7 @@ use tx0_php::kind::{ASSIGN_EXPR, EQ, PROPERTY_FETCH, STATIC_PROPERTY, VARIABLE};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::{may_vary, one_line, operation, recovered, same_tokens, unparen};
+use crate::syntax::{may_vary, operation, recovered, same_tokens_any_case, snippet, unparen};
 
 /// `$x = $x`, `$this->name = $this->name`: assigning something to itself does nothing, and
 /// usually stands for an assignment to something else, as in a constructor that meant
@@ -37,13 +37,13 @@ impl Rule for SelfAssignment {
             }
             let (target, value) = (unparen(op.left), unparen(op.right));
             if !matches!(target.kind(), VARIABLE | PROPERTY_FETCH | STATIC_PROPERTY)
-                || !same_tokens(target, value)
+                || !same_tokens_any_case(target, value)
                 || may_vary(target)
                 || recovered(expr)
             {
                 continue;
             }
-            let text = one_line(cx, target);
+            let text = snippet(target);
             cx.report(expr, format!("`{text}` is assigned to itself"))
                 .note("an assignment of a variable to itself has no effect")
                 .emit();

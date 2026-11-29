@@ -6,7 +6,7 @@ use tx0_syntax::SyntaxNode;
 use super::info;
 use std::collections::BTreeSet;
 
-use crate::syntax::{one_line, string_value, unparen};
+use crate::syntax::{string_value, unparen};
 
 /// `{"read", "write", "read"}`: a set keeps one of equal members, so the second is lost.
 /// It was usually meant to be another value.
@@ -77,7 +77,7 @@ impl Rule for DuplicateSetItem {
             let mut seen: BTreeSet<Vec<u8>> = BTreeSet::new();
             for member in set.children().filter(|m| comparable(*m)) {
                 if !seen.insert(key(member)) {
-                    let shown = one_line(cx, member);
+                    let shown = cx.one_line(member);
                     cx.report(member, format!("`{shown}` is already in this set")).emit();
                 }
             }

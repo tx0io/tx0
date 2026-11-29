@@ -64,7 +64,7 @@ impl Rule for RangePastLastIndex {
             }
             cx.report(
                 range,
-                format!("`{}` includes `{}`, one past the last index", one_line(range), one_line(end)),
+                format!("`{}` includes `{}`, one past the last index", snippet(range), snippet(end)),
             )
             .note("use `indices`, `until` or `..<` to stop at the last index")
             .emit();

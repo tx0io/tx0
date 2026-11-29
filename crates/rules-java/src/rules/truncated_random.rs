@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, unparen};
+use crate::syntax::{Call, unparen};
 use crate::types::{Type, names_class, type_of};
 
 /// `(int) Math.random()` is always 0: `Math.random()` returns a value from 0 up to but not
@@ -56,7 +56,7 @@ impl Rule for TruncatedRandom {
             if !fraction {
                 continue;
             }
-            let text = one_line(cx, operand);
+            let text = cx.one_line(operand);
             cx.report(cast, format!("casting `{text}` to an integer always gives 0"))
                 .note("the value is below 1; scale it before the cast, or use `nextInt(bound)`")
                 .emit();

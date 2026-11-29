@@ -3,7 +3,7 @@ use tx0_php::kind::*;
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::{may_vary, one_line, operation, recovered, same_tokens};
+use crate::syntax::{may_vary, operation, recovered, same_tokens_any_case, snippet};
 
 /// `$a == $a`, `$x && $x`, `$n - $n`: an operator with the same operand on both sides
 /// gives a fixed result or just the operand, and the code usually meant two different
@@ -53,11 +53,11 @@ impl Rule for IdenticalOperands {
                     | CARET
                     | QUESTION2
             );
-            if !reported || !same_tokens(op.left, op.right) || may_vary(op.left) || recovered(expr) {
+            if !reported || !same_tokens_any_case(op.left, op.right) || may_vary(op.left) || recovered(expr) {
                 continue;
             }
             let operator = String::from_utf8_lossy(op.op.text()).into_owned();
-            let text = one_line(cx, op.left);
+            let text = snippet(op.left);
             cx.report(expr, format!("both operands of `{operator}` are `{text}`"))
                 .note(
                     "the result does not depend on the operand; one side was probably meant to be different",

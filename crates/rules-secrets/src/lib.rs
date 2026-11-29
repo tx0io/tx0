@@ -52,6 +52,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         symbol: |_| String::new(),
         comment_body: text::comment_body,
         skips,
+        tests,
         generated: |_| false,
         rules,
         summarize: None,
@@ -67,6 +68,12 @@ pub fn rules() -> Vec<Box<dyn Rule>> {
         .enumerate()
         .map(|(index, spec)| Box::new(Detector::new(index, spec)) as Box<dyn Rule>)
         .collect()
+}
+
+/// Whether a path holds tests: the pack relies on no convention for it, so no file counts
+/// as one.
+fn tests(_path: &str) -> bool {
+    false
 }
 
 /// Files that hold no credentials anyone wrote: binary files by their extension, lock files

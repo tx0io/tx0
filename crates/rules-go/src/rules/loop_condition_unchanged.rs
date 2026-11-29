@@ -70,7 +70,7 @@ impl Rule for LoopConditionUnchanged {
             {
                 continue;
             }
-            let shown = crate::syntax::one_line(cx, condition);
+            let shown = cx.one_line(condition);
             cx.report(
                 condition,
                 format!("nothing in the loop changes `{shown}` or leaves it, so it never ends once entered"),

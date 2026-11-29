@@ -8,7 +8,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
 use crate::scope::Scopes;
-use crate::syntax::{int_literal, one_line, operation, unparen};
+use crate::syntax::{int_literal, operation, unparen};
 use crate::types::{Base, type_of};
 
 /// `!x == y`: `!` binds tighter than `==`, so this compares `!x`, which is 0 or 1, with
@@ -62,7 +62,7 @@ impl Rule for NotPrecedence {
                 continue;
             }
             let operator = op.operator_text();
-            let negated = op.left.first_child().map(|n| one_line(cx, n)).unwrap_or_default();
+            let negated = op.left.first_child().map(|n| cx.one_line(n)).unwrap_or_default();
             cx.report(expr, format!("`!{negated}` is compared with `{operator}`, not the comparison negated"))
                 .note(format!("`!` binds tighter than `{operator}`; write `!(... {operator} ...)` if the comparison is to be negated"))
                 .emit();

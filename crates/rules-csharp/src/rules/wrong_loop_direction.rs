@@ -7,7 +7,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{one_line, operation, same_tokens, unparen};
+use crate::syntax::{operation, same_tokens, snippet, unparen};
 
 /// `for (int i = 0; i < n; i--)` counts away from `n`: the loop runs until the counter
 /// overflows, or forever. The update was meant to go the other way.
@@ -52,7 +52,7 @@ impl Rule for WrongLoopDirection {
                 continue;
             }
             if bound_is_upper != up {
-                let shown = one_line(cx, step);
+                let shown = snippet(step);
                 cx.report(step, format!("`{shown}` moves the counter away from the bound in the condition"))
                     .label(cond, "the condition")
                     .emit();

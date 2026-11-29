@@ -3,7 +3,7 @@ use tx0_csharp::kind::{BINARY_EXPR, ELEMENT_ACCESS, MEMBER_ACCESS};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::{may_vary, one_line, operation, plain_path, same_tokens, unparen};
+use crate::syntax::{may_vary, operation, plain_path, same_tokens, snippet, unparen};
 
 /// `x == null && x.Length > 0` dereferences `x` exactly when it is null, and `x != null ||
 /// x.Length > 0` does the same: the operator, or the comparison, was meant the other way.
@@ -57,7 +57,7 @@ impl Rule for NullCheckWrongOperator {
                     && n.first_child().is_some_and(|r| same_tokens(unparen(r), tested))
             });
             if let Some(deref) = deref {
-                let shown = one_line(cx, tested);
+                let shown = snippet(tested);
                 cx.report(deref, format!("`{shown}` is used here where it is null"))
                     .label(left, "it is known to be null on this side")
                     .emit();

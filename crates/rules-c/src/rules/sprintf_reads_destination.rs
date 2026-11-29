@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 use super::{as_written, info, library_function};
 use crate::facts::Calls;
 use crate::scope::Scopes;
-use crate::syntax::{may_vary, one_line, same_tokens};
+use crate::syntax::{may_vary, same_tokens};
 
 /// `sprintf(buf, "%s/%s", buf, name)`: the destination is also an argument, so the
 /// function reads from memory it is overwriting, which the C standard leaves undefined; the
@@ -58,7 +58,7 @@ impl Rule for SprintfReadsDestination {
                 continue;
             }
             let name = String::from_utf8_lossy(call.name()).into_owned();
-            let buffer = one_line(cx, destination);
+            let buffer = cx.one_line(destination);
             cx.report(*read, format!("`{name}` reads `{buffer}` while writing to it"))
                 .note("the result is undefined when the buffers overlap; format into another buffer")
                 .emit();

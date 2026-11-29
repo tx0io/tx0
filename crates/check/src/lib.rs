@@ -860,7 +860,7 @@ impl Checker {
         drop(sink);
         if let Some(cache) = request.cache {
             for (key, encoded) in received.try_iter() {
-                let _ = cache.insert(key, &encoded);
+                cache.offer(key, &encoded);
             }
         }
         let outcome = outcome?;
@@ -931,8 +931,7 @@ impl Checker {
                 if let Some(cache) = request.cache {
                     scope.spawn(move || {
                         for (key, encoded) in received {
-                            // A cache that cannot be written is not a reason to fail the check.
-                            let _ = cache.insert(key, &encoded);
+                            cache.offer(key, &encoded);
                         }
                     });
                 }
@@ -1301,8 +1300,7 @@ fn put(request: &Request<'_>, sink: Option<&Sink>, key: Fingerprint, bytes: Vec<
     match (sink, request.cache) {
         // The writing thread only ends after the checking threads.
         (Some(sink), _) => drop(sink.send((key, bytes))),
-        // A cache that cannot be written is not a reason to fail the check.
-        (None, Some(cache)) => drop(cache.insert(key, &bytes)),
+        (None, Some(cache)) => cache.offer(key, &bytes),
         (None, None) => {}
     }
 }

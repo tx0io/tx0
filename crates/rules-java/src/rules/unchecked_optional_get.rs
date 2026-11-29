@@ -3,7 +3,7 @@ use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, calls_named, enclosing, one_line, same_tokens, unparen};
+use crate::syntax::{Call, calls_named, enclosing, same_tokens, unparen};
 use crate::types::is_class;
 
 /// `result.get()` on an `Optional` throws `NoSuchElementException` when it is empty, which
@@ -57,7 +57,7 @@ impl Rule for UncheckedOptionalGet {
             if checked {
                 continue;
             }
-            let text = one_line(cx, receiver);
+            let text = cx.one_line(receiver);
             cx.report(expr, format!("`{text}.get()` throws when the `Optional` is empty"))
                 .note("handle the missing value with `orElse`, `orElseThrow` or `ifPresent`")
                 .emit();

@@ -80,7 +80,7 @@ impl Rule for MutexLockedTwice {
             if released {
                 continue;
             }
-            let shown = crate::syntax::one_line(cx, arg);
+            let shown = cx.one_line(arg);
             cx.report(
                 second.node,
                 format!("`{shown}` is locked again without being unlocked since the last lock"),

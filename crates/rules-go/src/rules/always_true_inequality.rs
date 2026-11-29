@@ -5,7 +5,6 @@ use tx0_rule::{Context, Rule, Triggers};
 use super::info;
 use crate::comparison::{chain_root, pairs};
 use crate::scope::Scopes;
-use crate::syntax::one_line;
 
 /// `if s != "a" || s != "b"`: every value differs from at least one of two different
 /// constants, so the condition holds whatever `s` is. `&&` was meant, to test that `s` is
@@ -52,7 +51,7 @@ impl Rule for AlwaysTrueInequality {
                 if a.op != BANG_EQ || b.op != BANG_EQ || a.constant == b.constant {
                     continue;
                 }
-                let subject = one_line(cx, a.subject);
+                let subject = cx.one_line(a.subject);
                 cx.report(
                     expr,
                     format!(

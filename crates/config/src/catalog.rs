@@ -71,6 +71,13 @@ pub struct Param {
     pub description: String,
 }
 
+impl Param {
+    #[must_use]
+    pub fn new(name: &str, default: ParamValue, description: &str) -> Self {
+        Self { name: name.to_owned(), default, description: description.to_owned() }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RuleInfo {
     /// `namespace/package:rule`.
@@ -145,6 +152,30 @@ impl Area {
 }
 
 impl RuleInfo {
+    /// The metadata of the rule `name` of a language pack, with the id
+    /// `tx0/<language>:<name>`, no parameters and version 1.
+    #[must_use]
+    pub fn new(language: &str, name: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> Self {
+        Self {
+            id: format!("tx0/{language}:{name}"),
+            tier,
+            level,
+            tags: tags.iter().map(|t| (*t).to_owned()).collect(),
+            params: Vec::new(),
+            summary: summary.to_owned(),
+            version: 1,
+            depth: Depth::Fast,
+        }
+    }
+
+    /// The same rule with these parameters, each given as name, default and description.
+    #[must_use]
+    pub fn with_params<'p>(self, params: impl IntoIterator<Item = (&'p str, ParamValue, &'p str)>) -> Self {
+        let params =
+            params.into_iter().map(|(name, default, description)| Param::new(name, default, description));
+        Self { params: params.collect(), ..self }
+    }
+
     /// The quality area of the rule's findings, from its tags.
     #[must_use]
     pub fn area(&self) -> Area {

@@ -44,7 +44,7 @@ impl Rule for UnlistedStarImport {
         }
         for stmt in cx.nodes_of(IMPORT_FROM_STMT) {
             if stmt.child_token(STAR).is_some() {
-                let text = crate::syntax::one_line(cx, stmt);
+                let text = cx.one_line(stmt);
                 cx.report(stmt, format!("`{text}` binds names the file does not list")).emit();
             }
         }

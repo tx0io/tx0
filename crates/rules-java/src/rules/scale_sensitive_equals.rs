@@ -3,7 +3,7 @@ use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{asserted, calls_named, one_line};
+use crate::syntax::{asserted, calls_named};
 use crate::types::{Type, type_of};
 
 /// `price.equals(limit)` on `BigDecimal` compares the scale as well as the value:
@@ -51,7 +51,7 @@ impl Rule for ScaleSensitiveEquals {
             if type_of(&scopes, receiver) != Some(Type::Class("java.math.BigDecimal")) {
                 continue;
             }
-            let text = one_line(cx, receiver);
+            let text = cx.one_line(receiver);
             cx.report(expr, format!("`{text}.equals(...)` also compares the scale"))
                 .note("`compareTo(...) == 0` compares only the numbers")
                 .emit();

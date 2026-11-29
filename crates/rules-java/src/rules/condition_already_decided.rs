@@ -83,7 +83,7 @@ impl Rule for ConditionAlreadyDecided {
             found.push((node, truth, earlier));
         }
         for (node, truth, earlier) in found {
-            let text = crate::syntax::one_line(cx, node);
+            let text = cx.one_line(node);
             cx.report(node, format!("`{text}` is always {truth} here, as an earlier test decided"))
                 .label(earlier, "this test decides it")
                 .note("nothing between the two tests changes what they compare")

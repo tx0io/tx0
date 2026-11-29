@@ -2,7 +2,8 @@ use tx0_rule::Context;
 use tx0_rust::kind::{BANG, BLOCK, IF_EXPR, METHOD_CALL_EXPR, PREFIX_EXPR};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{MethodCall, may_vary, one_line, same_tokens, unparen};
+use crate::syntax::one_line_cut;
+use crate::syntax::{MethodCall, may_vary, same_tokens, unparen};
 
 declare! {
     /// `if x.is_none() { x.unwrap() }` panics every time the branch runs: the condition has
@@ -46,7 +47,7 @@ impl UnwrapAfterFailedCheck {
                 })
             });
             if let Some(call) = found {
-                let text = one_line(cx, receiver);
+                let text = one_line_cut(cx, receiver);
                 cx.report(
                     call,
                     format!("this always panics: the condition found `{text}` empty or an error"),

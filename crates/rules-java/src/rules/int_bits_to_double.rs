@@ -3,7 +3,7 @@ use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{calls_named, one_line};
+use crate::syntax::calls_named;
 use crate::types::{names_class, type_of, unbox};
 
 /// `Double.longBitsToDouble(bits)` with an `int` widens the `int` to a `long` first, with
@@ -52,7 +52,7 @@ impl Rule for IntBitsToDouble {
             if !type_of(&scopes, arg).map(unbox).is_some_and(crate::types::Type::is_int_like) {
                 continue;
             }
-            let text = one_line(cx, arg);
+            let text = cx.one_line(arg);
             cx.report(arg, format!("`{text}` has only 32 bits, which are widened before decoding"))
                 .note("`Float.intBitsToFloat` decodes 32 bits")
                 .emit();
