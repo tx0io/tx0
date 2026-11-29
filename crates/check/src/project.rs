@@ -12,8 +12,8 @@
 //! paths, contents and rules of those files: a check with nothing changed takes the findings
 //! from there and neither loads every summary, builds the views, nor looks up and validates
 //! the outcome of every file. It is also kept under the summaries of those files: after an
-//! edit that leaves every summary as it was, the summaries are loaded, and the findings come
-//! from there without views or outcomes.
+//! edit that leaves every summary as it was, only the prints at the head of the summaries
+//! are read, and the findings come from there without views or outcomes.
 
 use std::collections::HashMap;
 use std::fs;
@@ -179,29 +179,18 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
         stats.outcomes_time += started.elapsed();
         return stats;
     }
+    // After an edit that left every summary as it was, as most edits inside a body do, the
+    // result is the one kept under the summaries.
+    if take_by_prints(checker, request, files, &wanted, key, &mut stats) {
+        return stats;
+    }
+    let started = Instant::now();
     let summaries = gather(checker, request, files, &wanted, &mut stats);
     stats.summaries_time += started.elapsed();
-    // After an edit that left every summary as it was, as most edits inside a body do, the
-    // result is the one kept under the summaries: neither views nor outcomes are needed.
-    let print_key = (stats.unread == 0).then(|| print_key(checker, request, files, &wanted, &summaries));
-    if let Some(print_key) = print_key {
-        let started = Instant::now();
+    let print_key = (stats.unread == 0).then(|| {
         let by_path: HashMap<&str, &Arc<Summary>> = summaries.iter().map(|(p, s)| (&**p, s)).collect();
-        let kept = request.cache.and_then(|cache| cache.get(print_key).ok().flatten()).and_then(|bytes| {
-            decode_result(&bytes, files, |i| by_path.get(files[i].path).map(|s| Arc::clone(s)))
-        });
-        if let Some(kept) = kept {
-            stats.reused += kept.reused;
-            let mut result = (kept.reused, Vec::with_capacity(kept.findings.len()));
-            for (i, summary, outcome) in kept.findings {
-                add_findings(checker, &mut files[i], &summary, &outcome);
-                result.1.push((i, Arc::new(outcome)));
-            }
-            keep_result(request, files, key, &result);
-            stats.outcomes_time += started.elapsed();
-            return stats;
-        }
-    }
+        print_key(checker, request, files, &wanted, |n| by_path.get(files[wanted[n]].path).map(|s| s.print()))
+    });
     // The result as a whole, for the next check with nothing changed: the number of files
     // checked, and the outcomes that have findings, by path.
     let mut result: (usize, Vec<(usize, Arc<Outcome>)>) = (0, Vec::new());
@@ -260,23 +249,117 @@ fn print_key(
     request: &Request<'_>,
     files: &[File<'_>],
     wanted: &[usize],
-    summaries: &[(Arc<str>, Arc<Summary>)],
+    print: impl Fn(usize) -> Option<Fingerprint>,
 ) -> Fingerprint {
-    let by_path: HashMap<&str, &Arc<Summary>> = summaries.iter().map(|(p, s)| (&**p, s)).collect();
     let mut h = StableHasher::new(PHASE_PRINT_DOMAIN);
     h.write(request.build);
     h.write(&tx0_project::ENCODING_VERSION);
     h.write(&wanted.len());
-    for &i in wanted {
+    for (n, &i) in wanted.iter().enumerate() {
         let file = &files[i];
         let pack = &checker.packs[file.input.pack];
         h.write(pack.language.name);
         h.write(&pack.language.version);
         h.write(file.path);
-        h.write(&by_path.get(file.path).map(|s| s.print()));
+        h.write(&print(n));
         write_rules(&mut h, pack, &file.input.rules);
     }
     h.finish()
+}
+
+/// The summary print of each of the files `wanted`, in their order, from the summary the
+/// first phase extracted, else from memory, else from the head of the stored summary; `None`
+/// as soon as one is not at hand without parsing the file.
+fn gather_prints(
+    checker: &Checker,
+    request: &Request<'_>,
+    files: &[File<'_>],
+    wanted: &[usize],
+) -> Option<Vec<Fingerprint>> {
+    let next = AtomicUsize::new(0);
+    let missing = std::sync::atomic::AtomicBool::new(false);
+    let threads = request.threads.clamp(1, wanted.len().max(1));
+    let print_of = |n: usize| -> Option<Fingerprint> {
+        let file = &files[wanted[n]];
+        if let Some(summary) = &file.input.summary {
+            return Some(summary.print());
+        }
+        let pack = &checker.packs[file.input.pack];
+        let key = summary_key(request, pack, file.path, file.input.content);
+        if let Some(summary) = checker.project.get_summary(key) {
+            return Some(summary.print());
+        }
+        request.cache?.get_with(key, Summary::print_of).ok().flatten().flatten()
+    };
+    let parts: Vec<Vec<(usize, Fingerprint)>> = thread::scope(|scope| {
+        let handles: Vec<_> = (0..threads)
+            .map(|_| {
+                scope.spawn(|| {
+                    let mut done = Vec::new();
+                    while !missing.load(Ordering::Relaxed) {
+                        let n = next.fetch_add(1, Ordering::Relaxed);
+                        if n >= wanted.len() {
+                            break;
+                        }
+                        match print_of(n) {
+                            Some(print) => done.push((n, print)),
+                            None => missing.store(true, Ordering::Relaxed),
+                        }
+                    }
+                    done
+                })
+            })
+            .collect();
+        handles.into_iter().map(|h| h.join().expect("summary threads do not panic")).collect()
+    });
+    if missing.into_inner() {
+        return None;
+    }
+    let mut all: Vec<(usize, Fingerprint)> = parts.into_iter().flatten().collect();
+    all.sort_unstable_by_key(|(n, _)| *n);
+    (all.len() == wanted.len()).then(|| all.into_iter().map(|(_, p)| p).collect())
+}
+
+/// Takes the result kept under the summaries of the files: it needs their prints, read from
+/// the head of each, and the whole summaries of the files with findings alone. Whether it
+/// was there.
+fn take_by_prints(
+    checker: &Checker,
+    request: &Request<'_>,
+    files: &mut [File<'_>],
+    wanted: &[usize],
+    key: Fingerprint,
+    stats: &mut SecondPhase,
+) -> bool {
+    let started = Instant::now();
+    let Some(prints) = gather_prints(checker, request, files, wanted) else { return false };
+    let print_key = print_key(checker, request, files, wanted, |n| Some(prints[n]));
+    stats.summaries_time += started.elapsed();
+    let started = Instant::now();
+    let kept = request.cache.and_then(|cache| cache.get(print_key).ok().flatten()).and_then(|bytes| {
+        decode_result(&bytes, files, |i| {
+            let file = &files[i];
+            if let Some(summary) = &file.input.summary {
+                return Some(Arc::clone(summary));
+            }
+            let pack = &checker.packs[file.input.pack];
+            cached_summary(checker, request, summary_key(request, pack, file.path, file.input.content))
+        })
+    });
+    if let Some(kept) = kept {
+        stats.extracted += wanted.iter().filter(|&&i| files[i].input.summary.is_some()).count();
+        stats.cached += kept.findings.len();
+        stats.reused += kept.reused;
+        let mut result = (kept.reused, Vec::with_capacity(kept.findings.len()));
+        for (i, summary, outcome) in kept.findings {
+            add_findings(checker, &mut files[i], &summary, &outcome);
+            result.1.push((i, Arc::new(outcome)));
+        }
+        keep_result(request, files, key, &result);
+        stats.outcomes_time += started.elapsed();
+        return true;
+    }
+    false
 }
 
 /// The key of the result of the second phase: everything it depends on, which is the path,

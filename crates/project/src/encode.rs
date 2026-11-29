@@ -185,6 +185,22 @@ pub(crate) fn summary(s: &Summary) -> Vec<u8> {
     w.0
 }
 
+/// The prints in the header of an encoded summary, read as [`decode_summary`] reads them.
+pub(crate) fn summary_prints(bytes: &[u8]) -> Option<Prints> {
+    let mut r = Reader::new(bytes);
+    if bytes.get(..4)? != MAGIC {
+        return None;
+    }
+    r.at = 4;
+    if r.u32()? != VERSION {
+        return None;
+    }
+    Family::from_u32(r.u32()?)?;
+    let _flags = r.u32()?;
+    let _module = r.u32()?;
+    Some(Prints { interface: r.print()?, imports: r.print()?, refs: r.print()?, flows: r.print()? })
+}
+
 #[allow(clippy::too_many_lines, reason = "one block per kind of record, in the order they are written")]
 pub(crate) fn decode_summary(bytes: &[u8]) -> Option<Summary> {
     let mut r = Reader::new(bytes);
