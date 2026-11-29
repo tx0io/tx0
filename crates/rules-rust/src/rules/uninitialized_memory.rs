@@ -8,7 +8,7 @@ declare! {
     /// memory that was never written, which is undefined behaviour for almost every type:
     /// even reading an uninitialized integer is. `MaybeUninit` is meant to be written first
     /// and assumed initialized only after that.
-    UninitializedMemory, "uninitialized-memory", Default, Error, ["bug", "security"],
+    UninitializedMemory, "uninitialized-memory", Default, Error, ["bug", "security", "cwe-908"],
     "a value is made from uninitialized memory"
 }
 

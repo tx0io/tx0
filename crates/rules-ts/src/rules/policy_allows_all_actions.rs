@@ -19,7 +19,7 @@ impl PolicyAllowsAllActions {
             "policy-allows-all-actions",
             Tier::Default,
             Level::Warning,
-            &["security"],
+            &["security", "cwe-732"],
             "an IAM policy statement allows every action with `\"*\"`",
         ))
     }

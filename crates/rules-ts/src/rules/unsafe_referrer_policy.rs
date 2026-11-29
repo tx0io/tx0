@@ -19,7 +19,7 @@ impl UnsafeReferrerPolicy {
             "unsafe-referrer-policy",
             Tier::Default,
             Level::Warning,
-            &["security"],
+            &["security", "cwe-200"],
             "the referrer policy sends the full URL of pages to other sites, also over plain HTTP",
         ))
     }

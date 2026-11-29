@@ -20,7 +20,7 @@ impl UnencryptedCloudStorage {
             "unencrypted-cloud-storage",
             Tier::Default,
             Level::Warning,
-            &["security"],
+            &["security", "cwe-311"],
             "a block volume, file system, database or search domain is defined with encryption at rest turned off",
         ))
     }

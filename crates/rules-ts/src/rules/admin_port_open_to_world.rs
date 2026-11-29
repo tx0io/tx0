@@ -19,7 +19,7 @@ impl AdminPortOpenToWorld {
             "admin-port-open-to-world",
             Tier::Default,
             Level::Warning,
-            &["security"],
+            &["security", "cwe-284"],
             "a security group lets the whole internet reach SSH, RDP or another administration port",
         ))
     }
