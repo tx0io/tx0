@@ -1,10 +1,13 @@
-//! Removing a file that other handles may hold open.
+//! Removing and renaming files that other processes may hold open.
 //!
-//! On Unix a removed file loses its name at once and stays readable through open handles.
-//! Windows by default only marks such a file for deletion: its name stays until the last
-//! handle closes, and meanwhile every attempt to open it, or to create or rename a file to
-//! that name, is refused. [`remove_file`] asks for the Unix behaviour there, which NTFS
-//! offers since Windows 10, and falls back to the default where the file system does not.
+//! On Unix a removed file loses its name at once and stays readable through open handles,
+//! and a rename replaces its target whoever reads it. Windows by default only marks a removed
+//! file for deletion: its name stays until the last handle closes, and meanwhile every
+//! attempt to open it, or to create or rename a file to that name, is refused.
+//! [`remove_file`] asks for the Unix behaviour there, which NTFS offers since Windows 10.
+//! Programs that open files without letting others remove them, such as virus scanners and
+//! indexers looking at a file just written, still make a removal or a rename fail for a
+//! moment; both are then tried again for up to about two seconds.
 
 use std::io;
 use std::path::Path;
@@ -16,7 +19,16 @@ use std::path::Path;
 ///
 /// As [`std::fs::remove_file`].
 pub fn remove_file(path: &Path) -> io::Result<()> {
-    imp::remove_file(path)
+    imp::retry(|| imp::remove_file(path))
+}
+
+/// Renames `from` to `to`, replacing `to` if it exists.
+///
+/// # Errors
+///
+/// As [`std::fs::rename`].
+pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    imp::retry(|| std::fs::rename(from, to))
 }
 
 #[cfg(not(windows))]
@@ -26,6 +38,10 @@ mod imp {
 
     pub(super) fn remove_file(path: &Path) -> io::Result<()> {
         std::fs::remove_file(path)
+    }
+
+    pub(super) fn retry(mut f: impl FnMut() -> io::Result<()>) -> io::Result<()> {
+        f()
     }
 }
 
@@ -48,6 +64,28 @@ mod imp {
     const ERROR_INVALID_FUNCTION: i32 = 1;
     const ERROR_INVALID_PARAMETER: i32 = 87;
     const ERROR_NOT_SUPPORTED: i32 = 50;
+    const ERROR_ACCESS_DENIED: i32 = 5;
+    const ERROR_SHARING_VIOLATION: i32 = 32;
+
+    /// Runs `f` until it succeeds, fails for another reason than a handle of another program
+    /// that is in the way, or about two seconds have passed.
+    pub(super) fn retry(mut f: impl FnMut() -> io::Result<()>) -> io::Result<()> {
+        let mut wait = std::time::Duration::from_millis(1);
+        loop {
+            match f() {
+                Err(error)
+                    if matches!(
+                        error.raw_os_error(),
+                        Some(ERROR_ACCESS_DENIED | ERROR_SHARING_VIOLATION)
+                    ) && wait < std::time::Duration::from_secs(1) =>
+                {
+                    std::thread::sleep(wait);
+                    wait *= 2;
+                }
+                result => return result,
+            }
+        }
+    }
 
     #[link(name = "kernel32")]
     unsafe extern "system" {

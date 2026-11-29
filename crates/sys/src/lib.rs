@@ -10,6 +10,7 @@
 pub mod alloc;
 pub mod counting;
 pub mod cpu;
+pub mod fs;
 pub mod heap;
 pub mod lock;
 pub mod map;
@@ -17,7 +18,6 @@ pub mod path;
 pub mod process;
 #[cfg(unix)]
 pub mod pty;
-pub mod remove;
 pub mod term;
 #[cfg(unix)]
 mod unix;

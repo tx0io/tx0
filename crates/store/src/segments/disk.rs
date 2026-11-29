@@ -6,7 +6,7 @@
 //! of its bytes behind.
 
 use std::ffi::OsString;
-use std::fs::{self, File, OpenOptions};
+use std::fs::{File, OpenOptions};
 use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -38,7 +38,7 @@ pub(crate) fn remove(path: &Path) -> io::Result<()> {
     if killed() {
         return Err(kill_error());
     }
-    match tx0_sys::remove::remove_file(path) {
+    match tx0_sys::fs::remove_file(path) {
         Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
         _ => Ok(()),
     }
@@ -84,7 +84,7 @@ pub(crate) fn commit(temp: &Path, file: &File, path: &Path) -> io::Result<()> {
     if killed() {
         return Err(kill_error());
     }
-    fs::rename(temp, path)?;
+    tx0_sys::fs::rename(temp, path)?;
     sync_parent(path)
 }
 
@@ -102,7 +102,7 @@ pub(crate) fn replace(path: &Path, bytes: &[u8], durable: bool) -> io::Result<()
     if killed() {
         return Err(kill_error());
     }
-    fs::rename(&temp, path)?;
+    tx0_sys::fs::rename(&temp, path)?;
     if durable { sync_parent(path) } else { Ok(()) }
 }
 
