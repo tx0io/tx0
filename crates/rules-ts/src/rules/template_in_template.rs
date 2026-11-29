@@ -16,7 +16,7 @@ impl TemplateInTemplate {
     pub(crate) fn new() -> Self {
         Self(info(
             "template-in-template",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a template literal is inside a substitution of another",

@@ -21,9 +21,11 @@ declare module "lib" {
 }
 
 mod fixes;
+use tx0_diagnostics::Applicability;
 
 #[test]
 fn legacy_module_keyword_fixes() {
-    let (out, _) = fixes::fixed("legacy-module-keyword", "module A {}\n");
+    let (out, applicabilities) = fixes::fixed("legacy-module-keyword", "module A {}\n");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
     assert_eq!(out, "namespace A {}\n");
 }

@@ -20,7 +20,7 @@ impl Eqeqeq {
     pub(crate) fn new() -> Self {
         Self(info(
             "eqeqeq",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`==` or `!=` compares with type conversion",

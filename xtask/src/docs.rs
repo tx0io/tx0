@@ -112,7 +112,7 @@ fn render(languages: &[(&str, Vec<RuleInfo>)]) -> String {
                         info.level.as_str(),
                         info.depth.as_str(),
                         info.tags.join(", "),
-                        info.summary
+                        info.summary.replace('|', "\\|")
                     );
                 }
             }

@@ -16,8 +16,8 @@ pub(crate) struct TooManyMethods(RuleInfo);
 impl TooManyMethods {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "method-count",
-            Tier::Strict,
+            "too-many-methods",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "the number of methods of a type is above the limit",

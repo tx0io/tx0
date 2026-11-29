@@ -5,7 +5,8 @@ use tx0_sql::kind::{COLUMN_DEF, TABLE_ELEMENTS};
 use super::info;
 use crate::syntax::normalize;
 
-/// The same column defined twice in one `CREATE TABLE`, which the database rejects.
+/// The same column defined twice in one `CREATE TABLE`, which the database rejects, so the
+/// table is never created. Names are compared without case and quotes.
 pub(crate) struct DuplicateColumnDefinition(RuleInfo);
 
 impl DuplicateColumnDefinition {

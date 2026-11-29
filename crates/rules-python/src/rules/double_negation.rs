@@ -13,7 +13,7 @@ impl DoubleNegation {
     pub(crate) fn new() -> Self {
         Self(info(
             "double-negation",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`not` or `~` is applied twice in a row",

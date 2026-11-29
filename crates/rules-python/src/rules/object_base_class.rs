@@ -16,7 +16,7 @@ impl ObjectBaseClass {
     pub(crate) fn new() -> Self {
         Self(info(
             "object-base-class",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a class names `object` as its base, which every class already has",

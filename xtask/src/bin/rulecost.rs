@@ -282,6 +282,10 @@ impl Rule for Timed<'_> {
         self.rule.triggers()
     }
 
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        self.rule.as_any()
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let (time, allocations) = (now(), thread_allocations());
         self.rule.check(cx);

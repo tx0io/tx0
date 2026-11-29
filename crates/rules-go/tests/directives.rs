@@ -1,7 +1,7 @@
 mod common;
 mod fixes;
 
-use common::example;
+use common::{example, example_at};
 use fixes::fixed;
 use tx0_config::Effective;
 use tx0_diagnostics::Applicability;
@@ -95,4 +95,22 @@ func Testify(x int) {}
         ]
     );
     assert!(messages("malformed-test-name", "p/parse.go", text).is_empty());
+}
+
+#[test]
+fn malformed_test_name_example() {
+    example_at(
+        "malformed-test-name",
+        "p/parse_test.go",
+        r#"package p
+
+import "testing"
+
+func Testparse(t *testing.T) {} // want "`go test` does not run `Testparse`"
+
+func TestParse(t *testing.T) {}
+
+func Test_load(t *testing.T) {}
+"#,
+    );
 }

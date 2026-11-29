@@ -12,6 +12,7 @@ use tx0_syntax::SyntaxNode;
 
 pub mod calls;
 mod comparison;
+mod deep;
 mod http;
 pub mod lower;
 mod paths;

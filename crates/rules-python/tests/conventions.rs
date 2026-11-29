@@ -4,9 +4,9 @@ use common::example;
 use tx0_rule::testing::run;
 
 #[test]
-fn function_name_style() {
+fn function_naming() {
     example(
-        "function-name-style",
+        "function-naming",
         r#"
 def loadFile(path):  # want "the function `loadFile` is not written in snake_case"
     def innerHelper():  # want "the function `innerHelper` is not written in snake_case"
@@ -30,9 +30,9 @@ class Reader:
 }
 
 #[test]
-fn method_name_style() {
+fn method_naming() {
     example(
-        "method-name-style",
+        "method-naming",
         r#"
 class Reader:
     def readAll(self):  # want "the method `readAll` is not written in snake_case"
@@ -59,9 +59,9 @@ def loadFile(path):
 }
 
 #[test]
-fn class_name_style() {
+fn class_naming() {
     example(
-        "class-name-style",
+        "class-naming",
         r#"
 class http_server:  # want "the class `http_server` is not written in PascalCase"
     pass
@@ -82,9 +82,9 @@ class IO:
 }
 
 #[test]
-fn variable_name_style() {
+fn variable_naming() {
     example(
-        "variable-name-style",
+        "variable-naming",
         r#"
 TOTAL = 0
 
@@ -102,9 +102,9 @@ def count(items):
 }
 
 #[test]
-fn parameter_name_style() {
+fn parameter_naming() {
     example(
-        "parameter-name-style",
+        "parameter-naming",
         r#"
 def resize(image, newWidth, *extra_args, **kw):  # want "the parameter `newWidth` is not written in snake_case"
     pass
@@ -123,9 +123,9 @@ class View:
 }
 
 #[test]
-fn class_attribute_name_style() {
+fn class_attribute_naming() {
     example(
-        "class-attribute-name-style",
+        "class-attribute-naming",
         r#"
 class Config:
     maxSize = 10  # want "the class attribute `maxSize` is written in neither snake_case nor UPPER_CASE"
@@ -142,9 +142,9 @@ class Color(Enum):
 }
 
 #[test]
-fn module_name_style() {
+fn module_naming() {
     let pack = tx0_python_rules::pack_with(Vec::new());
-    let rule = common::rule("module-name-style");
+    let rule = common::rule("module-naming");
     let check = |path: &str| -> Vec<String> {
         let effective = tx0_config::Effective {
             rule: rule.info().id.clone(),
@@ -278,12 +278,11 @@ class Handler(object):
     );
 }
 
-/// Checks a rule on an annotated example without the variants, for rules about the start
-/// of a file, which code added before it changes.
+/// Checks a rule on an annotated example without the variant that adds code before it, for
+/// rules about the start of a file.
 fn example_at_start(name: &str, text: &str) {
-    let rule = common::rule(name);
-    let pack = tx0_python_rules::pack_with(Vec::new());
-    tx0_rule::testing::check_example(&pack, rule.as_ref(), &text.replace("# want \"", "# // want \""));
+    let setup = tx0_rule::testing::Setup { path: "a.py", ..tx0_rule::testing::Setup::default() };
+    common::example_as(name, &setup, &["declarations before"], text);
 }
 
 #[test]
@@ -355,5 +354,17 @@ class Reader:
     def value(self, v):
         pass
 "#,
+    );
+}
+
+#[test]
+fn module_naming_example() {
+    // The finding is at the start of the file, which a declaration put before would take.
+    let setup = tx0_rule::testing::Setup { path: "src/myModule.py", ..tx0_rule::testing::Setup::default() };
+    common::example_as(
+        "module-naming",
+        &setup,
+        &["declarations before"],
+        "import os  # want \"the file name `myModule.py` is not written in snake_case\"\nx = os.sep\n",
     );
 }

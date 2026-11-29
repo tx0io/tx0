@@ -43,6 +43,9 @@ impl Rule for ManyAutowiredConstructors {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !super::support::imports_from(cx, "org.springframework") {
+            return;
+        }
         let mut found = Vec::new();
         for class in cx.nodes_of(CLASS_DECL) {
             let marked: Vec<_> = decl::members(class)

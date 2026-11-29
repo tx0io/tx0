@@ -6,14 +6,16 @@ use tx0_sql::kind::{MERGE_STMT, SEMICOLON};
 use super::info;
 use crate::syntax::dialect;
 
-/// SQL Server requires a `MERGE` statement to end with `;` and rejects it otherwise.
+/// SQL Server requires a `MERGE` statement to end with `;` and rejects it otherwise, unlike
+/// most statements, where the semicolon may be left out. Only files in the T-SQL dialect
+/// are checked.
 pub(crate) struct MergeWithoutTerminator(RuleInfo);
 
 impl MergeWithoutTerminator {
     pub(crate) fn new() -> Self {
         Self(info(
             "merge-without-terminator",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a T-SQL `MERGE` statement does not end with `;`",

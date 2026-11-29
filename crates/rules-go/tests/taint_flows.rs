@@ -286,3 +286,67 @@ func handle(w http.ResponseWriter, r *http.Request) {
         )],
     );
 }
+
+#[test]
+fn flows_through_any_number_of_calls() {
+    project_example(
+        "request-value-in-command",
+        &[
+            (
+                "api/deep.go",
+                r#"package api
+
+import (
+	"net/http"
+	"os/exec"
+
+	"example.com/app/internal/steps"
+)
+
+func handle(w http.ResponseWriter, r *http.Request) {
+	steps.One(r.FormValue("cmd")) // want "input reaches a command through `exec.Command`"
+	exec.Command(steps.Fetch(r), "-v").Run() // want "input reaches a command through `exec.Command`"
+	steps.Even(r.FormValue("n"), 4) // want "input reaches a command through `exec.Command`"
+	steps.One("ls")
+}
+"#,
+            ),
+            (
+                "internal/steps/steps.go",
+                r#"package steps
+
+import (
+	"net/http"
+	"os/exec"
+)
+
+func One(s string)   { Two(s) }
+func Two(s string)   { Three(s) }
+func Three(s string) { Four(s) }
+func Four(s string)  { Five(s) }
+func Five(s string)  { Six(s) }
+func Six(s string)   { Seven(s) }
+func Seven(s string) { exec.Command("sh", "-c", s).Run() }
+
+func Fetch(r *http.Request) string { return f1(r) }
+func f1(r *http.Request) string    { return f2(r) }
+func f2(r *http.Request) string    { return f3(r) }
+func f3(r *http.Request) string    { return f4(r) }
+func f4(r *http.Request) string    { return f5(r) }
+func f5(r *http.Request) string    { return f6(r) }
+func f6(r *http.Request) string    { return r.FormValue("tool") }
+
+func Even(s string, n int) {
+	if n == 0 {
+		exec.Command(s).Run()
+		return
+	}
+	Odd(s, n-1)
+}
+
+func Odd(s string, n int) { Even(s, n-1) }
+"#,
+            ),
+        ],
+    );
+}

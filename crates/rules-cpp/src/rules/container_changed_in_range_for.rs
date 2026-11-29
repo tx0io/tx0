@@ -17,7 +17,7 @@ impl ContainerChangedInRangeFor {
     pub(crate) fn new() -> Self {
         Self(info(
             "container-changed-in-range-for",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a range `for` adds or removes elements of the container it iterates, which invalidates its iterators",

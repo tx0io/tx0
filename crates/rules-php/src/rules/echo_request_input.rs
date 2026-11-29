@@ -15,7 +15,7 @@ impl EchoRequestInput {
     pub(crate) fn new() -> Self {
         Self(info(
             "echo-request-input",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["security", "cwe-79"],
             "request input is printed into the page without escaping",

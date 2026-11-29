@@ -15,7 +15,7 @@ impl ConstantNaming {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "constant-naming",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the name of a constant does not match the configured pattern",

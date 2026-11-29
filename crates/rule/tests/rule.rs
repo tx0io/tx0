@@ -447,3 +447,37 @@ fn a_string_parameter_of_another_type_is_a_bug_in_the_rule() {
         "rule tx0/test:greeting has no string parameter `text`",
     );
 }
+
+/// Skips the later rules of its own type, so that only the first of them reports.
+struct SkipsOthers(RuleInfo);
+
+impl Rule for SkipsOthers {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
+
+    fn check(&self, cx: &mut Context<'_>) {
+        cx.skip_later(|rule| rule.as_any().is_some_and(<dyn std::any::Any>::is::<SkipsOthers>));
+        let root = cx.tree().root();
+        cx.report(root, "reported").emit();
+    }
+}
+
+#[test]
+fn skipped_rules_do_not_run_and_other_rules_do() {
+    let pack = pack(Vec::new());
+    let (first, second, other) =
+        (SkipsOthers(info("first", Vec::new())), SkipsOthers(info("second", Vec::new())), BadCall::new());
+    let effective: Vec<Effective> =
+        [&first as &dyn Rule, &second, &other].iter().map(|r| effective(*r, Level::Warning)).collect();
+    let rules: Vec<(&dyn Rule, &Effective)> =
+        vec![(&first, &effective[0]), (&second, &effective[1]), (&other, &effective[2])];
+    let analysis = analyze(&pack, &rules, "a.go", SOURCE);
+    let ids: Vec<&str> = analysis.findings.iter().map(|f| f.rule.as_str()).collect();
+    assert!(ids.contains(&"tx0/test:first") && ids.contains(&"tx0/test:bad-call"), "{ids:?}");
+    assert!(!ids.contains(&"tx0/test:second"), "{ids:?}");
+}

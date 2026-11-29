@@ -52,8 +52,10 @@ impl Rule for IdenticalOperands {
             let operands: Vec<SyntaxNode<'_>> = expr.children().collect();
             let [left, right] = operands.as_slice() else { continue };
             let (left, right) = (unparen(*left), unparen(*right));
-            let names = std::iter::once(left).chain(left.descendants()).any(|n| n.kind() == NAME);
-            if names && same_tokens(left, right) && !may_vary(left) {
+            // Comparing the tokens stops at the first difference, so it goes first: in a long
+            // chain the left operand is the whole chain before it.
+            let names = || std::iter::once(left).chain(left.descendants()).any(|n| n.kind() == NAME);
+            if same_tokens(left, right) && names() && !may_vary(left) {
                 let operand = cx.text_of(left).to_owned();
                 let op =
                     String::from_utf8_lossy(expr.child_tokens().next().map_or(b"" as &[u8], |t| t.text()))

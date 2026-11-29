@@ -82,6 +82,7 @@ fn seed_of(body: &Body) -> u64 {
 impl Domain for Mock {
     type Out = Out;
 
+    type Input = Body;
     fn analyze(&self, body: &Body, callees: &dyn CalleeSummaries<Out>) -> Out {
         let seed = seed_of(body);
         let mut out = mix(seed);

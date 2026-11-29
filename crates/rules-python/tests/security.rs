@@ -1,6 +1,6 @@
 mod common;
 
-use common::example;
+use common::{example, example_at};
 
 #[test]
 fn lxml_entity_expansion() {
@@ -198,4 +198,17 @@ fn django_debug_setting() {
     assert!(check("site/settings/dev.py", text).is_empty());
     assert!(check("site/views.py", text).is_empty());
     assert!(check("site/settings.py", "DEBUG = False\nALLOWED_HOSTS = [\"example.com\"]\n").is_empty());
+}
+
+#[test]
+fn django_debug_setting_example() {
+    example_at(
+        "django-debug-setting",
+        "site/settings.py",
+        r#"
+DEBUG = True  # want "`DEBUG = True` shows source code and settings on error pages"
+ALLOWED_HOSTS = ["example.com"]
+TIME_ZONE = "UTC"
+"#,
+    );
 }

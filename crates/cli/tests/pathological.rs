@@ -127,6 +127,9 @@ fn go_rules_survive_pathological_input() {
             "goto into a select",
             "package p\n\nfunc f(c chan int) {\n\tgoto l\n\tselect {\n\tcase v := <-c:\n\tl:\n\t\tprintln(v)\n\t}\n}\n".to_owned(),
         ),
+        // Function literals within each other, as deep as the parser goes.
+        ("nested function literals", format!("package p\n\nfunc f() {{\n\tgo {}{}\n}}\n", "func() {\n".repeat(400), "}()\n".repeat(400))),
+        ("open function literals", format!("package p\n\nfunc f() {{\n\tgo {}\n}}\n", "func() {\n".repeat(1_500))),
         ("labels without statements", "package p\n\nfunc f() {\na:\nb:\nc:\n}\n".to_owned()),
         ("recursive types", "package p\n\ntype T T\ntype U []U\ntype V struct{ V }\n\nfunc f(t T) T { return f(t) }\n".to_owned()),
         // Each constant adds up the next one many times: following them all would take
@@ -170,6 +173,8 @@ fn kotlin_rules_survive_pathological_input() {
             "template of an overriding property initialized with a parameter of the same name",
             "fun f(contract: String) = object { override val contract = contract; fun g() = \"with $contract\" }\n".to_owned(),
         ),
+        ("nested lambdas", format!("fun f() = {}1{}\n", "run {\n".repeat(400), "}\n".repeat(400))),
+        ("nested classes", format!("{}val x = 1{}\n", "class A { ".repeat(600), " }".repeat(600))),
         ("recursive type alias", "typealias T = List<T>\nfun f(t: T): T = t\n".to_owned()),
     ];
     survives(&tx0_kotlin_rules::pack(), "a.kt", &with_garbage(sample, specific));
@@ -197,6 +202,7 @@ fn c_rules_survive_pathological_input() {
 fn cpp_rules_survive_pathological_input() {
     let sample = "#include <vector>\n\ntemplate <typename T>\nclass Box {\npublic:\n    explicit Box(T v) : v_(v) {}\n    T get() const { return v_; }\nprivate:\n    T v_;\n};\n\nint main() {\n    std::vector<Box<int>> xs;\n    for (auto& x : xs) { (void)x.get(); }\n    return 0;\n}\n";
     let specific = vec![
+        ("typedef without a type", "typedef x;\ntypedef ;\nstruct s { typedef y; };\ntypedef".to_owned()),
         ("templates within templates", format!("{}int{} x;\n", "std::vector<".repeat(500), ">".repeat(500))),
         ("goto into a range loop", "int f(int* a, int n) {\n    int s = 0;\n    goto in;\n    for (int x : {1, 2, 3}) {\n    in:\n        s += x;\n    }\n    return s;\n}\n".to_owned()),
     ];
@@ -209,6 +215,9 @@ fn java_rules_survive_pathological_input() {
     let specific = vec![
         ("field initialized with itself", "class A {\n    int x = this.x;\n    static int y = A.y;\n    int f() { int x = x; return x; }\n}\n".to_owned()),
         ("labeled loops", "class A {\n    void f() {\n        a: b: c: for (;;) { break a; }\n    }\n}\n".to_owned()),
+        ("nested lambdas", format!("class A {{\n    Object f() {{ return {}null; }}\n}}\n", "(Supplier<Object>) () -> ".repeat(400))),
+        ("nested anonymous classes", format!("class A {{\n    Object o = {}{};\n}}\n", "new Object() { Object o = ".repeat(300), "null; }".repeat(300))),
+        ("nested classes", format!("{}int x;{}\n", "class A { ".repeat(600), " }".repeat(600))),
         ("recursive generics", "class A<T extends A<T>> implements Comparable<A<A<A<T>>>> {}\n".to_owned()),
     ];
     survives(&tx0_java_rules::pack(), "A.java", &with_garbage(sample, specific));
@@ -218,6 +227,9 @@ fn java_rules_survive_pathological_input() {
 fn python_rules_survive_pathological_input() {
     let sample = "import os\nimport subprocess\n\n\nclass A:\n    def __init__(self, name):\n        self.name = name\n\n    def run(self, cmd):\n        subprocess.call(cmd, shell=True)\n        with open(self.name) as f:\n            return [line for line in f if line]\n";
     let specific = vec![
+        ("nested lambdas", format!("f = {}1\n", "lambda: ".repeat(400))),
+        ("nested functions", indented(300, "def f():", "pass")),
+        ("nested classes", indented(300, "class A:", "pass")),
         ("mixed indentation", "def f():\n\tif x:\n        return 1\n\t  return 2\n".to_owned()),
         (
             "name bound to itself",
@@ -240,7 +252,17 @@ fn javascript_and_typescript_rules_survive_pathological_input() {
             "template literals within each other",
             format!("const s = {}x{};\n", "`${".repeat(300), "}`".repeat(300)),
         ),
+        ("unterminated template ending in non-ASCII", "const s = `abc€".to_owned()),
         ("regex or division", "a = b / c / d / e / f; g = /[/]/g / 2; h = (/x/) / /y/;\n".repeat(200)),
+        ("nested arrow functions", format!("const f = {}1;\n", "() => ".repeat(400))),
+        (
+            "nested function expressions",
+            format!("const f = {}{};\n", "function () { return ".repeat(400), "1; }".repeat(400)),
+        ),
+        (
+            "nested classes",
+            format!("const c = {}1{};\n", "class { m() { return ".repeat(300), "; } }".repeat(300)),
+        ),
         ("labeled blocks", "a: { b: { c: { break a; } } }\n".to_owned()),
     ];
     for (pack, path) in tx0_ts_rules::packs().iter().zip(["a.js", "a.ts"]) {
@@ -253,6 +275,8 @@ fn csharp_rules_survive_pathological_input() {
     let sample = "using System;\nusing System.Diagnostics;\n\nnamespace P {\n    public class A {\n        private readonly string name;\n        public A(string name) { this.name = name; }\n        public void Run(string cmd) {\n            Process.Start(cmd);\n            switch (name) { case \"a\": goto case \"b\"; case \"b\": break; }\n        }\n    }\n}\n";
     let specific = vec![
         ("goto into a loop body", "class A {\n    int F(int n) {\n        int s = 0;\n        goto inner;\n        foreach (var x in new[] { 1 }) {\n        inner:\n            s += 1;\n        }\n        return s;\n    }\n}\n".to_owned()),
+        ("nested lambdas", format!("class A {{\n    object F() => {}null;\n}}\n", "(Func<object>)(() => ".repeat(300) )),
+        ("nested classes", format!("{}int x;{}\n", "class A { ".repeat(600), " }".repeat(600))),
         ("goto case loops", "class A {\n    void F(int x) {\n        switch (x) {\n        case 1: goto case 2;\n        case 2: goto case 1;\n        default: goto default;\n        }\n    }\n}\n".to_owned()),
     ];
     survives(&tx0_csharp_rules::pack(), "A.cs", &with_garbage(sample, specific));
@@ -263,6 +287,8 @@ fn php_rules_survive_pathological_input() {
     let sample = "<?php\n\nnamespace P;\n\nclass A {\n    private $name;\n    public function __construct($name) { $this->name = $name; }\n    public function run() {\n        $cmd = $_GET['cmd'];\n        system($cmd);\n        echo \"<p>{$this->name}</p>\";\n    }\n}\n";
     let specific = vec![
         ("goto", "<?php\nfunction f($n) {\n    $s = 0;\n    goto a;\n    foreach ([1] as $x) {\n        $s += $x;\n    }\n    a:\n    return $s;\n}\n".to_owned()),
+        ("nested closures", format!("<?php\n$f = {}1{};\n", "function () { return ".repeat(400), "; }".repeat(400))),
+        ("nested arrow functions", format!("<?php\n$f = {}1;\n", "fn() => ".repeat(400))),
         ("heredoc without end", "<?php\n$x = <<<EOT\nabc\n".to_owned()),
         ("variable variables", "<?php\n$a = 'a';\n$$a = $$$a;\n${${${$a}}} = 1;\n".to_owned()),
         ("only HTML", "<html><body><?php ?></body></html>".to_owned()),
@@ -278,6 +304,7 @@ fn rust_rules_survive_pathological_input() {
             "macro soup",
             "macro_rules! m { ($($t:tt)*) => { m!($($t)*) }; }\nfn f() { m!(a b c); }\n".to_owned(),
         ),
+        ("nested closures", format!("fn f() {{ let c = {}1; }}\n", "|| ".repeat(400))),
         ("raw strings", "fn f() { let s = r####\"a\"###\"####; }\n".to_owned()),
         ("labeled blocks", "fn f() { 'a: { 'b: loop { break 'a; } } }\n".to_owned()),
     ];

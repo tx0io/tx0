@@ -18,7 +18,7 @@ impl ReferenceToLocalReturned {
     pub(crate) fn new() -> Self {
         Self(info(
             "reference-to-local-returned",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug", "cwe-562"],
             "a function that returns a reference returns a local variable or by-value parameter, which is destroyed when the function returns",

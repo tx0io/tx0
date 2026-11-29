@@ -15,7 +15,7 @@ impl InstanceInitializer {
     pub(crate) fn new() -> Self {
         Self(info(
             "instance-initializer",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a named class has an instance initializer block",

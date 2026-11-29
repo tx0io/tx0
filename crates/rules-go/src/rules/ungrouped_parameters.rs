@@ -19,7 +19,7 @@ impl UngroupedParameters {
     pub(crate) fn new() -> Self {
         Self(info(
             "ungrouped-parameters",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "adjacent parameters of the same type each repeat the type instead of sharing it",

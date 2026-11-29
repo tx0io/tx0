@@ -17,7 +17,7 @@ impl LegacyUnionSyntax {
     pub(crate) fn new() -> Self {
         Self(info(
             "legacy-union-syntax",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "an annotation uses `Optional[X]` or `Union[X, Y]` where `X | None` and `X | Y` say the same",

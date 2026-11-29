@@ -15,7 +15,7 @@ impl AmbiguousName {
     pub(crate) fn new() -> Self {
         Self(info(
             "ambiguous-name",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a variable, parameter, function or class is named `l`, `O` or `I`",

@@ -17,7 +17,7 @@ impl ExplicitAny {
     pub(crate) fn new() -> Self {
         Self(info(
             "explicit-any",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a type is written as `any`, which switches off type checking for the value",

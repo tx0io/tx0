@@ -58,6 +58,13 @@ pub trait Rule: Send + Sync {
     fn project_file(&self) -> Option<ProjectFile> {
         None
     }
+
+    /// The rule as its own type, for rules of a family that recognize each other among the
+    /// rules of an analysis, as with [`Context::skip_later`]. A rule that wraps another
+    /// gives the inner one's.
+    fn as_any(&self) -> Option<&dyn Any> {
+        None
+    }
 }
 
 /// A file in the directory of the checked file, or in one above it, whose content changes
@@ -224,6 +231,8 @@ pub struct Context<'a> {
     facts: &'a Facts,
     /// The rules of this analysis of the file.
     rules: &'a [(&'a dyn Rule, &'a Effective)],
+    /// The position of the running rule in `rules`.
+    at: usize,
     project: Option<&'a str>,
     view: Option<&'a (dyn Any + Send)>,
 }
@@ -236,6 +245,15 @@ struct Facts {
     /// The position of the fact asked for last. Rules in a row often ask for the same one,
     /// such as the hundreds of rules of an overlay that share one scan of the file.
     last: Cell<usize>,
+    /// The positions of the rules that are not to run on the file, one bit each; empty
+    /// while no rule skipped any.
+    skipped: RefCell<Vec<u64>>,
+}
+
+impl Facts {
+    fn is_skipped(&self, at: usize) -> bool {
+        self.skipped.borrow().get(at / 64).is_some_and(|w| w & (1 << (at % 64)) != 0)
+    }
 }
 
 /// The facts of another tree of a file, see [`Context::findings_on`], with the address of
@@ -376,6 +394,34 @@ impl<'a> Context<'a> {
         self.rules.iter().filter(|(_, e)| e.level != Level::Off).map(|(r, _)| r.info())
     }
 
+    /// The rules of this analysis of the file, with their configuration.
+    #[must_use]
+    pub fn rules(&self) -> &'a [(&'a dyn Rule, &'a Effective)] {
+        self.rules
+    }
+
+    /// The running rule and the rules after it in this analysis of the file. The rules
+    /// before it have run already.
+    #[must_use]
+    pub fn rules_from_here(&self) -> &'a [(&'a dyn Rule, &'a Effective)] {
+        &self.rules[self.at.min(self.rules.len())..]
+    }
+
+    /// Spares the rules after this one for which `skip` says yes their run on this file,
+    /// for a family of rules whose first member finds out what the others would find. A
+    /// skipped rule must have found nothing.
+    pub fn skip_later(&self, skip: impl Fn(&dyn Rule) -> bool) {
+        let mut skipped = self.facts.skipped.borrow_mut();
+        for (at, (rule, _)) in self.rules.iter().enumerate().skip(self.at + 1) {
+            if skip(*rule) {
+                if skipped.len() <= at / 64 {
+                    skipped.resize(self.rules.len().div_ceil(64), 0);
+                }
+                skipped[at / 64] |= 1 << (at % 64);
+            }
+        }
+    }
+
     /// A fact about the file, computed by `make` the first time any rule asks for a fact of
     /// this type. `make` must depend only on the tree, on the [`Context::view`] and on the
     /// rules that are [`Context::running`].
@@ -462,6 +508,7 @@ impl<'a> Context<'a> {
             occurrences: BTreeMap::new(),
             facts,
             rules: self.rules,
+            at: self.at,
             project: self.project,
             view: None,
         };
@@ -810,6 +857,7 @@ fn summary_of(
         occurrences: BTreeMap::new(),
         facts,
         rules: &[],
+        at: 0,
         project: None,
         view: None,
     };
@@ -836,7 +884,7 @@ fn analyze_tree(
         let i = at as usize;
         let (rule, effective) = rules[i];
         let Some(severity) = plan.severity(i) else { continue };
-        if rule.project().is_some() {
+        if facts.is_skipped(i) || rule.project().is_some() {
             continue;
         }
         let mut cx = Context {
@@ -851,6 +899,7 @@ fn analyze_tree(
             occurrences: BTreeMap::new(),
             facts: &facts,
             rules,
+            at: i,
             project: projects.get(i).and_then(Option::as_deref),
             view: view.map(|v| v.data.as_ref()),
         };

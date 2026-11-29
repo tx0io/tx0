@@ -16,7 +16,7 @@ impl LongAnonymousClass {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "long-anonymous-class",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "an anonymous class has more lines of code than the limit",

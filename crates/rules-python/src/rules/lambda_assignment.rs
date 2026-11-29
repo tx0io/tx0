@@ -14,7 +14,7 @@ impl LambdaAssignment {
     pub(crate) fn new() -> Self {
         Self(info(
             "lambda-assignment",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a lambda is assigned to a name where a `def` would give it that name",

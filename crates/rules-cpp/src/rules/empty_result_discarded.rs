@@ -17,7 +17,7 @@ impl EmptyResultDiscarded {
             Tier::Default,
             Level::Error,
             &["bug"],
-            "the result of `empty()` is dropped; the call only tests the container and changes nothing",
+            "the result of `empty()` is dropped, though the call only tests the container and changes nothing",
         ))
     }
 }

@@ -21,7 +21,7 @@ use tx0_go::kind::{
     PACKAGE_CLAUSE, PARAM_DECL, PARAM_LIST, POINTER_TYPE, RECEIVER, SELECTOR_EXPR, STRING, STRUCT_TYPE,
     TYPE_DECL, TYPE_NAME, TYPE_SPEC, VAR_DECL, VAR_SPEC,
 };
-use tx0_ir::Span;
+use tx0_ir::{BodyFlags, Span};
 use tx0_project::summary::flag;
 use tx0_project::{Builder, Family, ProjectContext, Summary};
 use tx0_rule::Context;
@@ -307,6 +307,7 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
     let dir = directory(path);
     let models = models();
     let mut flows = Vec::new();
+    let mut drafts = Vec::new();
     for item in lowered.iter().flat_map(|f| f.iter()) {
         let node = tree.node(item.node);
         if node.kind() != FUNC_DECL && node.kind() != FUNC_LIT {
@@ -314,10 +315,15 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
         }
         let lang = GoLang::new(&facts, node);
         let key = format!("{dir}|{}", item.body.func.path);
+        if node.kind() == FUNC_DECL && !item.body.flags.contains(BodyFlags::OPAQUE) {
+            drafts.push(crate::deep::draft(node, &item.body, key.clone(), &lang));
+        }
         flows.push(tx0_taint::analyze(&item.body, key, models, &lang));
     }
     let symbol = |span: Span| cx.symbol(tree.token_at_offset(span.start).parent());
     tx0_taint::add_flows(&mut b, flows, &symbol);
+    let place = |span: Span| Some((span, symbol(span)));
+    tx0_deep::add_records(&mut b, drafts, &place);
     b.finish()
 }
 

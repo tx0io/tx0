@@ -183,6 +183,10 @@ fn string_compared_with_null() {
 bool missing(const std::string &name, const char *raw) {
   return name == nullptr || raw == nullptr; // want "`name` is compared with a null pointer"
 }
+
+bool present(const std::string &name, const char *raw) {
+  return !name.empty() && raw != nullptr;
+}
 "#,
     );
 }

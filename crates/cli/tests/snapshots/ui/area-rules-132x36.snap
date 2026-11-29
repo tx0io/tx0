@@ -3,7 +3,7 @@
  <esc> back   <o> group by <L> level    <g> go to    <r> recheck  <q> quit
 ╭ style/conventions rules 2 ───────────────────────────────╮╭ About ───────────────────────────────────────────────────────────────╮
 │ ▲      1 go:redundant-break                     ████████ ││ Redundant break                                                      │
-│ ▲      1 go:bool-literal-comparison +1          ████████ ││ go:redundant-break · Maintainability · tier strict · warning         │
+│ ▲      1 go:bool-literal-comparison +1          ████████ ││ go:redundant-break · Maintainability · tier all · warning            │
 │                                                          ││ 1 finding here                                                       │
 │                                                          ││                                                                      │
 │                                                          ││ What it finds                                                        │

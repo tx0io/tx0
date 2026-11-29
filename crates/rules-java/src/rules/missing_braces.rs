@@ -17,7 +17,7 @@ impl MissingBraces {
     pub(crate) fn new() -> Self {
         Self(info(
             "missing-braces",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the body of an `if`, `else` or loop is a single statement without braces",

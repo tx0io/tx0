@@ -263,6 +263,7 @@ pub(crate) fn add_flows(cx: &Context<'_>, b: &mut Builder) {
     let lowered = Lowered::of(cx);
     let models = models();
     let mut flows = Vec::new();
+    let mut drafts = Vec::new();
     for item in &lowered.bodies {
         let node = tree.node(item.node);
         if node.kind() == tx0_java::kind::LAMBDA_EXPR {
@@ -272,10 +273,15 @@ pub(crate) fn add_flows(cx: &Context<'_>, b: &mut Builder) {
         let lang = JavaLang::new(&vars, node, item.body.kind, class);
         let arity = item.body.params.len() - usize::from(item.body.kind == BodyKind::Method);
         let key = record_key(&item.body.func, arity);
+        if !item.body.flags.contains(tx0_ir::BodyFlags::OPAQUE) {
+            drafts.push(crate::deep::draft(node, &item.body, key.clone(), &lang));
+        }
         flows.push(tx0_taint::analyze(&item.body, key, models, &lang));
     }
     let symbol = |span: Span| cx.symbol(tree.token_at_offset(span.start).parent());
     tx0_taint::add_flows(b, flows, &symbol);
+    let place = |span: Span| Some((span, symbol(span)));
+    tx0_deep::add_records(b, drafts, &place);
 }
 
 /// How Java calls find their targets, see the [module documentation](self).

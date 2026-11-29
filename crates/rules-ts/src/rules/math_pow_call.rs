@@ -19,7 +19,7 @@ impl MathPowCall {
     pub(crate) fn new() -> Self {
         Self(info(
             "math-pow-call",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`Math.pow` raises a number to a power where `**` would",

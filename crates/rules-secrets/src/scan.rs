@@ -141,7 +141,7 @@ impl Enabled {
         Self::of(0..SPECS.len())
     }
 
-    fn has(&self, spec: usize) -> bool {
+    pub(crate) fn has(&self, spec: usize) -> bool {
         self.0[spec / 64] & (1 << (spec % 64)) != 0
     }
 }

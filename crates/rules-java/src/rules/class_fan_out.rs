@@ -19,7 +19,7 @@ impl ClassFanOut {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "class-fan-out",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a class refers to more distinct types than the limit",

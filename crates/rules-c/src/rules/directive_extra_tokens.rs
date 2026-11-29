@@ -17,7 +17,7 @@ impl DirectiveExtraTokens {
     pub(crate) fn new() -> Self {
         Self(info(
             "directive-extra-tokens",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["smell"],
             "a directive is followed by tokens it does not take, outside a comment",

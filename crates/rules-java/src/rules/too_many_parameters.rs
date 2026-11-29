@@ -17,8 +17,8 @@ pub(crate) struct TooManyParameters(RuleInfo);
 impl TooManyParameters {
     pub(crate) fn new() -> Self {
         Self(info_with(
-            "long-parameter-list",
-            Tier::Strict,
+            "too-many-parameters",
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "the parameter list of a method or constructor is longer than the limit",
