@@ -668,6 +668,27 @@ impl<'b> Facts<'b> {
         }
     }
 
+    /// Makes a value own what another owns, and be null when it is.
+    fn alias(&self, d: &mut Disjunct, value: ValueId, of: ValueId) {
+        if let Some(payload) = d.get(of, Tag::Owned) {
+            d.set(value, Tag::Owned, payload);
+        }
+        if let Some(null) = self.null(d, of) {
+            d.set(value, Tag::Null, u32::from(null));
+        }
+    }
+
+    /// The value that last gave the variable of a value an allocation that is not null.
+    fn holder(&self, d: &Disjunct, value: ValueId) -> Option<ValueId> {
+        let named = self.body.value(value).name?;
+        d.0.iter()
+            .filter(|&&(v, t, _)| {
+                t == Tag::Owned && self.body.value(v).name == Some(named) && self.null(d, v) != Some(true)
+            })
+            .map(|&(v, _, _)| v)
+            .max()
+    }
+
     /// The name of a static callee.
     pub(crate) fn callee(&self, callee: &Callee) -> Option<&'b str> {
         match callee {
@@ -734,12 +755,7 @@ impl<'b> Facts<'b> {
                     && self.callee(&call.callee).is_some_and(|n| RETURN_FIRST.contains(&n))
                     && let ([dst], Some(&first)) = (body.list(call.dsts), body.list(call.args).first())
                 {
-                    if let Some(payload) = d.get(first, Tag::Owned) {
-                        d.set(*dst, Tag::Owned, payload);
-                    }
-                    if let Some(null) = self.null(d, first) {
-                        d.set(*dst, Tag::Null, u32::from(null));
-                    }
+                    self.alias(d, *dst, first);
                 }
                 if let (Some(((), resource)), [dst]) = (allocate, body.list(call.dsts)) {
                     d.set(*dst, Tag::Owned, pack(call.site, *resource));
@@ -760,23 +776,8 @@ impl<'b> Facts<'b> {
             Inst::Intrinsic { dst: Some(dst), name, args }
                 if body.symbol(*name) == "macro" && body.list(*args).is_empty() =>
             {
-                let named = body.value(*dst).name;
-                // The variable holds what it was given last, of what is not null.
-                let held =
-                    d.0.iter()
-                        .filter(|&&(v, t, _)| {
-                            t == Tag::Owned
-                                && named.is_some()
-                                && body.value(v).name == named
-                                && self.null(d, v) != Some(true)
-                        })
-                        .max_by_key(|&&(v, _, _)| v);
-                if let Some(&(owner, _, payload)) = held {
-                    let null = self.null(d, owner);
-                    d.set(*dst, Tag::Owned, payload);
-                    if let Some(null) = null {
-                        d.set(*dst, Tag::Null, u32::from(null));
-                    }
+                if let Some(owner) = self.holder(d, *dst) {
+                    self.alias(d, *dst, owner);
                 }
             }
             Inst::Intrinsic { args, .. } | Inst::MakeClosure { captures: args, .. } => {
