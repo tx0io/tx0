@@ -52,12 +52,14 @@ impl Pty {
             return Err(io::Error::last_os_error());
         }
         let name = terminal_name(fd)?;
-        unix::set_winsize(fd, unix::Winsize { rows, cols, x_pixels: 0, y_pixels: 0 })?;
         let terminal = std::fs::OpenOptions::new()
             .read(true)
             .write(true)
             .custom_flags(unix::consts::O_NOCTTY)
             .open(name)?;
+        // The size is set on the terminal side: macOS refuses it on the master side with
+        // ENOTTY until the terminal side is open.
+        unix::set_winsize(terminal.as_raw_fd(), unix::Winsize { rows, cols, x_pixels: 0, y_pixels: 0 })?;
         command
             .stdin(Stdio::from(terminal.try_clone()?))
             .stdout(Stdio::from(terminal.try_clone()?))
