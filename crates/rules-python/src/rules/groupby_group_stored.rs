@@ -35,7 +35,7 @@ impl Rule for GroupbyGroupStored {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("groupby") {
+        if !cx.text_has("groupby") {
             return;
         }
         let mut scopes = None;

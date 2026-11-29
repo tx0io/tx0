@@ -29,12 +29,11 @@ impl Rule for LongArraySyntax {
     fn check(&self, cx: &mut Context<'_>) {
         let mut found = Vec::new();
         for array in cx.nodes_of(ARRAY_EXPR) {
-            let tokens: Vec<_> = array.child_tokens().collect();
-            let (Some(kw), Some(open), Some(close)) = (
-                tokens.iter().find(|t| t.kind() == ARRAY_KW),
-                tokens.iter().find(|t| t.kind() == L_PAREN),
-                tokens.iter().rev().find(|t| t.kind() == R_PAREN),
-            ) else {
+            // Most arrays use the short syntax and have no keyword.
+            let Some(kw) = array.child_token(ARRAY_KW) else { continue };
+            let (Some(open), Some(close)) =
+                (array.child_token(L_PAREN), array.child_tokens().filter(|t| t.kind() == R_PAREN).last())
+            else {
                 continue;
             };
             let (k, o, c) = (kw.text_range(), open.text_range(), close.text_range());

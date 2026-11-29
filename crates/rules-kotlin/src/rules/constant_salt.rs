@@ -35,9 +35,8 @@ impl Rule for ConstantSalt {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("PBEKeySpec") || call.arg_count() < 2 {
+        for call in calls_named(cx, &["PBEKeySpec"]) {
+            if call.arg_count() < 2 {
                 continue;
             }
             let Some(salt) = call.arg(1, "salt") else { continue };

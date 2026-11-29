@@ -35,7 +35,7 @@ impl Rule for UncheckedFieldConstraints {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("SkipValidation") {
+        if !cx.text_has("SkipValidation") {
             return;
         }
         for subscript in cx.nodes_of(SUBSCRIPT_EXPR) {

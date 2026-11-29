@@ -40,9 +40,7 @@ impl Rule for SwappedPrefixArguments {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"strings")
-            || !(cx.text().contains("Prefix(") || cx.text().contains("Suffix("))
-        {
+        if !scope::imports(cx.tree(), b"strings") || !(cx.text_has("Prefix(") || cx.text_has("Suffix(")) {
             return;
         }
         let scopes = Scopes::of(cx);

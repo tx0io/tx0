@@ -39,6 +39,13 @@ impl Rule for FunctionLength {
         let text = cx.text();
         let mut found = Vec::new();
         for (decl, name, body) in measured_functions(cx) {
+            // A body spans one line more than it has line breaks, and no more lines can hold
+            // code; counting the breaks is cheaper than walking the tokens.
+            #[allow(clippy::naive_bytecount, reason = "no crates; the compiler vectorizes this count")]
+            let breaks = body.text().iter().filter(|b| **b == b'\n').count();
+            if breaks < max {
+                continue;
+            }
             let lines = code_lines(text, body);
             if lines > max && !is_local(decl) {
                 found.push((name, lines));

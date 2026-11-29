@@ -37,7 +37,7 @@ impl Rule for SmartPointerToLocal {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("_ptr") {
+        if !cx.text_has("_ptr") {
             return;
         }
         let scopes = Scopes::of(cx);

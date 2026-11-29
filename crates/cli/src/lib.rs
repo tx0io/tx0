@@ -27,6 +27,7 @@ mod jsonc;
 mod last;
 mod live;
 pub mod lsp;
+mod lz;
 pub mod mcp;
 mod newcode;
 mod progress;
@@ -845,8 +846,9 @@ fn status(path: &Path, context: &Context, out: &mut dyn Write) -> Result<(), Err
     }
     writeln!(
         out,
-        "{} files, {} added, {} modified, {} removed, {} read",
+        "{} {}, {} added, {} modified, {} removed, {} read",
         index.entries().len(),
+        crate::console::noun(index.entries().len(), "file", "files"),
         changes.added.len(),
         changes.modified.len(),
         changes.removed.len(),
@@ -911,8 +913,15 @@ pub fn watch(
     let _ = state.save(&index);
     let mut watched = watched::Watched::start(&root).map_err(io_error)?;
     let output = Error::output;
-    writeln!(out, "watching {} files in {} directories", index.entries().len(), watched.watcher.len())
-        .map_err(output)?;
+    let (files, dirs) = (index.entries().len(), watched.watcher.len());
+    let noun = crate::console::noun;
+    writeln!(
+        out,
+        "watching {files} {} in {dirs} {}",
+        noun(files, "file", "files"),
+        noun(dirs, "directory", "directories")
+    )
+    .map_err(output)?;
     out.flush().map_err(output)?;
     // The scan read and hashed every file on all cores; what it freed is not needed while
     // waiting.

@@ -36,10 +36,7 @@ impl Rule for PublicTempPath {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("/tmp/")
-            && !cx.text().contains("/var/tmp/")
-            && !cx.text().contains("/dev/shm/")
-        {
+        if !cx.text_has("/tmp/") && !cx.text_has("/var/tmp/") && !cx.text_has("/dev/shm/") {
             return;
         }
         let names = ["open", "os.open", "io.open", "pathlib.Path", "os.mkdir", "os.makedirs", "codecs.open"];

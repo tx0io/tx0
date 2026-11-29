@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("crypt") && !cx.text().contains("sodium") {
+    if !cx.text_has("crypt") && !cx.text_has("sodium") {
         return;
     }
     let mut found = Vec::new();

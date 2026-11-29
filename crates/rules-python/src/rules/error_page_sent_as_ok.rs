@@ -38,7 +38,7 @@ impl Rule for ErrorPageSentAsOk {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("errorhandler") {
+        if !cx.text_has("errorhandler") {
             return;
         }
         let flask = crate::web::frameworks(cx).contains(&Framework::Flask);

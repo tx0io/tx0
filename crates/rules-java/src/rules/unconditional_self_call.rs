@@ -61,6 +61,12 @@ impl Rule for UnconditionalSelfCall {
                 continue;
             }
             let Some(name) = decl::name(method) else { continue };
+            // A call of the method writes its name in the body; most bodies do not.
+            let range = body.text_range();
+            let text = cx.text().get(range.start as usize..range.end as usize).unwrap_or("");
+            if !std::str::from_utf8(name).is_ok_and(|name| text.contains(name)) {
+                continue;
+            }
             let params = decl::parameters(method);
             if params.iter().any(|p| p.child_token(DOT3).is_some()) {
                 continue;

@@ -28,7 +28,7 @@ fn thrown(cx: &Context<'_>, name: &str) -> bool {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("Exception") {
+    if !cx.text_has("Exception") {
         return;
     }
     let classes = classes(cx);

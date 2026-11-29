@@ -39,7 +39,7 @@ impl Rule for ReplacementGroupMissing {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("replace") || !cx.text().contains('$') {
+        if !cx.text_has("replace") || !cx.text().contains('$') {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

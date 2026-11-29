@@ -36,7 +36,7 @@ fn scope(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("&$") {
+    if !cx.text_has("&$") {
         return;
     }
     let loops: Vec<_> = cx.nodes_of(FOREACH_STMT).filter_map(|s| Some((s, value(s)?))).collect();

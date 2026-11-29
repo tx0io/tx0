@@ -19,7 +19,8 @@ declare!(
 fn check(cx: &mut Context<'_>) {
     let mut found = Vec::new();
     for decl in cx.nodes_of(DECLARATION).filter_map(Decl::of) {
-        if decl.name().starts_with("--") || decl.name() == "filter" || decl.name() == "-ms-filter" {
+        let name = decl.name();
+        if name.starts_with("--") || name == "filter" || name == "-ms-filter" {
             continue;
         }
         let Some(value) = decl.value else { continue };

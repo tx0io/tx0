@@ -39,7 +39,7 @@ impl Rule for BytesCompareForEquality {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"bytes") || !cx.text().contains("Compare(") {
+        if !scope::imports(cx.tree(), b"bytes") || !cx.text_has("Compare(") {
             return;
         }
         let scopes = Scopes::of(cx);

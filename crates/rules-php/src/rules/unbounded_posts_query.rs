@@ -16,10 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("posts_per_page")
-        && !cx.text().contains("numberposts")
-        && !cx.text().contains("nopaging")
-    {
+    if !cx.text_has("posts_per_page") && !cx.text_has("numberposts") && !cx.text_has("nopaging") {
         return;
     }
     let mut found = Vec::new();

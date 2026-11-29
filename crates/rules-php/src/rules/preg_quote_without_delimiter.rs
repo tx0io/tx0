@@ -37,7 +37,7 @@ fn pattern_start(call: SyntaxNode<'_>) -> Option<String> {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("preg_quote") {
+    if !cx.text_has("preg_quote") {
         return;
     }
     let found: Vec<_> = calls(cx)

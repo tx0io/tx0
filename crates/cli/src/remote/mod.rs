@@ -564,7 +564,8 @@ fn describe(
                 .and_then(|b| b.reason.as_deref())
                 .map(|r| format!(" ({})", r.replace('_', " ")))
                 .unwrap_or_default();
-            let _ = writeln!(text, "  snapshot of {total} findings{why}");
+            let findings = crate::console::noun(total, "finding", "findings");
+            let _ = writeln!(text, "  snapshot of {total} {findings}{why}");
         }
         Body::Delta { base, delta, .. } => {
             let _ = writeln!(

@@ -158,6 +158,14 @@ pub struct Config {
     pub macro_dump: MacroDump,
     /// `-dI`: `#include` directives are kept in the output, before what they include.
     pub dump_includes: bool,
+    /// Keep only the tokens of the main file in the output, and the expansions of the
+    /// macros used there: the directives of headers are carried out, but their text is
+    /// neither expanded nor kept, which saves both for a caller that looks only at the
+    /// main file. The functions the text of the headers declares not to return, read as
+    /// written, with any identifier containing `noreturn` taken for the attribute, are
+    /// kept in [`crate::Unit::noreturn`]. The first fatal error, such as a header that is
+    /// not found, ends the unit.
+    pub main_tokens_only: bool,
 }
 
 impl Config {
@@ -187,6 +195,7 @@ impl Config {
             source_date_epoch: None,
             macro_dump: MacroDump::None,
             dump_includes: false,
+            main_tokens_only: false,
         }
     }
 
@@ -455,6 +464,7 @@ impl Config {
         hasher.write(&self.source_date_epoch.as_deref().unwrap_or("\0"));
         hasher.write(&(self.macro_dump as u8));
         hasher.write(&self.dump_includes);
+        hasher.write(&self.main_tokens_only);
         hasher.finish()
     }
 }

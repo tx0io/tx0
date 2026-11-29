@@ -18,7 +18,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("Response(") && !cx.text().contains("response(") {
+    if !cx.text_has("Response(") && !cx.text_has("response(") {
         return;
     }
     let mut sinks = Vec::new();

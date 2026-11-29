@@ -36,7 +36,7 @@ impl Rule for LambdaReservedEnvironment {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("aws_lambda") {
+        if !cx.text_has("aws_lambda") {
             return;
         }
         let mut scopes = None;

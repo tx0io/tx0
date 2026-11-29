@@ -36,7 +36,7 @@ impl Rule for DotImport {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if cx.path().ends_with("_test.go") || !cx.text().contains(". \"") {
+        if cx.path().ends_with("_test.go") || !cx.text_has(". \"") {
             return;
         }
         for spec in cx.nodes_of(IMPORT_SPEC) {

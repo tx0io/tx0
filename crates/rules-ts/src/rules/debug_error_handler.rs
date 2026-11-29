@@ -36,7 +36,7 @@ impl Rule for DebugErrorHandler {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("rrorhandler") && !cx.text().contains("errorHandler") {
+        if !cx.text_has("rrorhandler") && !cx.text_has("errorHandler") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

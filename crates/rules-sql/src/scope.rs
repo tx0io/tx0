@@ -8,7 +8,7 @@
 //! rather than too little: a column of the same name counts as a reference, so a variable
 //! is never reported unused while something might read it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
 use tx0_rule::Context;
@@ -16,7 +16,7 @@ use tx0_sql::Dialect;
 use tx0_sql::kind::*;
 use tx0_syntax::{Element, NodeId, SyntaxNode, SyntaxToken, SyntaxTree, TokenId};
 
-use crate::syntax::{is_name_token, normalize, parts};
+use crate::syntax::{is_name_token, normalize, normalize_into, parts};
 
 /// What kind of thing a declaration declares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -55,6 +55,8 @@ pub struct ScopeData {
     decls: Vec<DeclData>,
     /// Name and variable tokens by normalized text, in text order.
     index: BTreeMap<String, Vec<u32>>,
+    /// The declarations of each normalized name, as positions in `decls`, in their order.
+    by_name: HashMap<String, Vec<u32>>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -71,10 +73,16 @@ impl ScopeData {
     pub fn new(tree: &SyntaxTree) -> Self {
         let mut index: BTreeMap<String, Vec<u32>> = BTreeMap::new();
         let count = u32::try_from(tree.tokens().len()).unwrap_or(u32::MAX);
+        let mut name = String::new();
         for id in 0..count {
             let token = tree.token(TokenId(id));
             if is_name_token(token) || token.kind() == VARIABLE {
-                index.entry(normalize(token.text())).or_default().push(id);
+                normalize_into(token.text(), &mut name);
+                if let Some(ids) = index.get_mut(name.as_str()) {
+                    ids.push(id);
+                } else {
+                    index.insert(name.clone(), vec![id]);
+                }
             }
         }
         let batches = batches(tree);
@@ -104,7 +112,7 @@ impl ScopeData {
                 _ => {}
             }
         }
-        let decls = decls
+        let decls: Vec<DeclData> = decls
             .into_iter()
             .map(|d| DeclData {
                 kind: d.kind,
@@ -114,7 +122,14 @@ impl ScopeData {
                 owner: d.owner.id(),
             })
             .collect();
-        Self { decls, index }
+        let mut by_name: HashMap<String, Vec<u32>> = HashMap::new();
+        for (i, d) in decls.iter().enumerate() {
+            by_name
+                .entry(normalize(tree.token(d.name).text()))
+                .or_default()
+                .push(u32::try_from(i).unwrap_or(u32::MAX));
+        }
+        Self { decls, index, by_name }
     }
 }
 
@@ -170,14 +185,15 @@ impl<'a> Scopes<'a> {
     /// The declaration a variable token refers to: the innermost one in scope.
     #[must_use]
     pub fn resolve(&self, token: SyntaxToken<'a>) -> Option<Decl<'a>> {
-        let name = normalize(token.text());
+        let mut name = String::new();
+        normalize_into(token.text(), &mut name);
         let id = token.id().0;
         self.data
-            .decls
+            .by_name
+            .get(name.as_str())?
             .iter()
-            .filter(|d| {
-                d.scope.0 <= id && id < d.scope.1 && normalize(self.tree.token(d.name).text()) == name
-            })
+            .map(|&i| &self.data.decls[i as usize])
+            .filter(|d| d.scope.0 <= id && id < d.scope.1)
             .min_by_key(|d| d.scope.1 - d.scope.0)
             .map(|d| self.decl(d))
     }

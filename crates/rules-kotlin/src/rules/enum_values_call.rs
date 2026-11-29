@@ -38,9 +38,9 @@ impl Rule for EnumValuesCall {
         if enums.is_empty() {
             return;
         }
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("values") || call.arg_count() != 0 {
+        for call in calls_named(cx, &["values"]) {
+            let node = call.node;
+            if call.arg_count() != 0 {
                 continue;
             }
             let Some(receiver) = call.receiver() else { continue };

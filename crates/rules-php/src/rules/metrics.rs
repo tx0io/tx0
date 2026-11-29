@@ -71,18 +71,21 @@ pub(crate) fn owned_by(node: SyntaxNode<'_>, function: SyntaxNode<'_>) -> bool {
 
 /// The nodes of a function's body that belong to it, without nested functions and
 /// classes.
-pub(crate) fn own_nodes<'a>(function: SyntaxNode<'a>) -> Vec<SyntaxNode<'a>> {
+pub(crate) fn own_nodes(function: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
+    // Node ids are in preorder, and a subtree is the range up to its end: one pass over the
+    // range, jumping over nested functions and classes.
+    let tree = function.tree();
+    let end = tree.nodes()[function.id().index()].subtree_end;
     let mut out = Vec::new();
-    let mut stack: Vec<SyntaxNode<'a>> = function.children().collect();
-    stack.reverse();
-    while let Some(node) = stack.pop() {
+    let mut next = function.id().0 + 1;
+    while next < end {
+        let node = tree.node(tx0_syntax::NodeId(next));
         if FUNCTIONS.contains(&node.kind()) || CLASSES.contains(&node.kind()) {
+            next = tree.nodes()[node.id().index()].subtree_end;
             continue;
         }
         out.push(node);
-        let mut children: Vec<_> = node.children().collect();
-        children.reverse();
-        stack.extend(children);
+        next += 1;
     }
     out
 }

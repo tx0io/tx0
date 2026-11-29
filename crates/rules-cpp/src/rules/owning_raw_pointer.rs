@@ -35,7 +35,7 @@ impl Rule for OwningRawPointer {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("new") {
+        if !cx.text_has("new") {
             return;
         }
         for init in cx.nodes_of(INIT_DECLARATOR) {

@@ -70,7 +70,7 @@ pub(super) fn decorator_args(decorator: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
 
 /// Whether the file imports Angular.
 pub(super) fn uses_angular(cx: &Context<'_>) -> bool {
-    cx.text().contains("@angular/")
+    cx.text_has("@angular/")
 }
 
 /// The Angular classes of the file.

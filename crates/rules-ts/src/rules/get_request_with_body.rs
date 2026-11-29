@@ -37,7 +37,7 @@ impl Rule for GetRequestWithBody {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("body") {
+        if !cx.text_has("body") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR).chain(cx.nodes_of(NEW_EXPR)) {

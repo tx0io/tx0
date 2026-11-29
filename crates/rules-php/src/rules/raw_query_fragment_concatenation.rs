@@ -73,7 +73,7 @@ fn pasted(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("Raw(") && !cx.text().contains("raw(") {
+    if !cx.text_has("Raw(") && !cx.text_has("raw(") {
         return;
     }
     let mut found = Vec::new();

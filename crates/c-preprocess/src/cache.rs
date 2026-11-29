@@ -74,6 +74,9 @@ pub(crate) enum Segment {
 #[derive(Clone, Debug)]
 pub(crate) struct Own {
     tokens: Vec<Token>,
+    /// With [`crate::Config::main_tokens_only`], which keeps no tokens: the functions the
+    /// tokens declare not to return.
+    noreturn: Vec<Vec<u8>>,
     entries: Vec<Entry>,
     expansions: Vec<Expansion>,
     scratch: Vec<u8>,
@@ -174,16 +177,25 @@ impl Pp<'_> {
                 && now.entries == start.entries
                 && now.lines == start.lines
                 && now.diagnostics == start.diagnostics
+                && self.skimmed_names.is_empty()
         {
+            if recorder.poisoned {
+                self.skimmed_names.clear();
+            }
             return;
         }
         let map = &self.unit.map;
+        let main_only = self.config.main_tokens_only;
+        let noreturn = if main_only { std::mem::take(&mut self.skimmed_names) } else { Vec::new() };
+        // Without tokens, a segment's map is never replayed either.
+        let keep = !main_only;
         recorder.segments.push(Segment::Own(Box::new(Own {
-            tokens: self.unit.tokens[start.tokens..].to_vec(),
-            entries: map.entries[start.entries..].to_vec(),
-            expansions: map.expansions[start.expansions..].to_vec(),
-            scratch: map.scratch[start.scratch..].to_vec(),
-            line_marks: map.line_marks[start.lines..].to_vec(),
+            tokens: if keep { self.unit.tokens[start.tokens..].to_vec() } else { Vec::new() },
+            noreturn,
+            entries: if keep { map.entries[start.entries..].to_vec() } else { Vec::new() },
+            expansions: if keep { map.expansions[start.expansions..].to_vec() } else { Vec::new() },
+            scratch: if keep { map.scratch[start.scratch..].to_vec() } else { Vec::new() },
+            line_marks: if keep { map.line_marks[start.lines..].to_vec() } else { Vec::new() },
             diagnostics: self.unit.diagnostics[start.diagnostics..].to_vec(),
             entry_base: start.entries,
             expansion_base: start.expansions,
@@ -367,6 +379,15 @@ impl Pp<'_> {
         let discard = self.frames.last().is_some_and(|f| f.discard);
         for segment in &entry.segments {
             match segment {
+                Segment::Own(own) if self.config.main_tokens_only => {
+                    // Only what the header reports, and what it declares not to return.
+                    self.unit.diagnostics.extend(own.diagnostics.iter().cloned());
+                    for name in &own.noreturn {
+                        if !self.unit.noreturn.contains(name) {
+                            self.unit.noreturn.push(name.clone());
+                        }
+                    }
+                }
                 Segment::Own(own) => {
                     if !discard {
                         self.append(own);

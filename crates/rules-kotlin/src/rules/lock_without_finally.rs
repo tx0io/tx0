@@ -34,9 +34,9 @@ impl Rule for LockWithoutFinally {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("lock") || call.arg_count() != 0 || !call.lambdas().is_empty() {
+        for call in calls_named(cx, &["lock"]) {
+            let node = call.node;
+            if call.arg_count() != 0 || !call.lambdas().is_empty() {
                 continue;
             }
             let Some(receiver) = call.receiver() else { continue };

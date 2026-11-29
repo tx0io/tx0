@@ -1,0 +1,282 @@
+# Taint models of the .NET base class library. Types are simple names, with the BCL names
+# of the predefined types (`String` for `string`). A property set on another object is the
+# call of its setter, `set_Name`.
+
+# Numbers, identifiers and checks.
+sanitize     Int32.Parse                       all
+sanitize     Int64.Parse                       all
+sanitize     Int16.Parse                       all
+sanitize     Byte.Parse                        all
+sanitize     Double.Parse                      all
+sanitize     Decimal.Parse                     all
+sanitize     Single.Parse                      all
+sanitize     Boolean.Parse                     all
+sanitize     Guid.Parse                        all
+sanitize     DateTime.Parse                    all
+sanitize     DateTimeOffset.Parse              all
+sanitize     TimeSpan.Parse                    all
+sanitize     Enum.Parse                        all
+sanitize     Convert.ToInt32                   all
+sanitize     Convert.ToInt64                   all
+sanitize     Convert.ToInt16                   all
+sanitize     Convert.ToDouble                  all
+sanitize     Convert.ToDecimal                 all
+sanitize     Convert.ToBoolean                 all
+sanitize     Convert.ToDateTime                all
+sanitize     Convert.ToBase64String            html,sql,command,path,url,redirect,header,log,ldap,xpath
+clean        *.Count
+clean        *.Length
+clean        *.GetHashCode
+clean        *.Equals
+clean        *.CompareTo
+clean        *.Any
+clean        *.All
+clean        String.IsNullOrEmpty
+clean        String.IsNullOrWhiteSpace
+clean        String.Compare
+clean        *.TryParse
+clean        *.GetType
+clean        File.Exists
+clean        Directory.Exists
+clean        Path.GetExtension
+clean        Path.HasExtension
+
+# Escaping.
+sanitize     WebUtility.HtmlEncode             html
+sanitize     HttpUtility.HtmlEncode            html
+sanitize     HttpUtility.HtmlAttributeEncode   html
+sanitize     HttpUtility.JavaScriptStringEncode html
+sanitize     HtmlEncoder.Encode                html
+sanitize     JavaScriptEncoder.Encode          html
+sanitize     *.HtmlEncode                      html
+sanitize     WebUtility.UrlEncode              html,header,log,redirect,url,command,path,sql,ldap,xpath
+sanitize     HttpUtility.UrlEncode             html,header,log,redirect,url,command,path,sql,ldap,xpath
+sanitize     HttpUtility.UrlPathEncode         html,header,log,redirect,url
+sanitize     UrlEncoder.Encode                 html,header,log,redirect,url,command,path,sql,ldap,xpath
+sanitize     Uri.EscapeDataString              html,header,log,redirect,url,command,path,sql,ldap,xpath
+sanitize     Path.GetFileName                  path,command
+sanitize     Path.GetFileNameWithoutExtension  path,command
+sanitize     Path.GetRandomFileName            all
+sanitize     Regex.Escape                      all
+sanitize     SecurityElement.Escape            html,xpath
+sanitize     Encoder.LdapFilterEncode          ldap
+sanitize     Encoder.LdapDistinguishedNameEncode ldap
+sanitize     Encoder.HtmlEncode                html
+sanitize     *.Replace                         log,header  when=\n,\r
+
+# Guards: a checked value is clean afterwards.
+guard        Regex.IsMatch                     arg0 all
+guard        *.IsMatch                         arg0 all
+guard        *.Contains                        arg0 all
+guard        *.ContainsKey                     arg0 all
+guard        *.StartsWith                      receiver path,redirect,url
+guard        *.IsLocalUrl                      arg0 redirect,url
+guard        Uri.IsWellFormedUriString         arg0 redirect
+guard        Uri.TryCreate                     arg0 url,redirect
+
+# Strings and collections pass what they hold on.
+propagate    String.Format                     args -> return
+propagate    String.Concat                     args -> return
+propagate    String.Join                       args -> return
+propagate    String.<init>                     args -> receiver
+propagate    StringBuilder.<init>              args -> receiver
+propagate    StringBuilder.Append              args -> receiver
+propagate    StringBuilder.Append              args receiver -> return
+propagate    StringBuilder.AppendLine          args -> receiver
+propagate    StringBuilder.AppendLine          args receiver -> return
+propagate    StringBuilder.AppendFormat        args -> receiver
+propagate    StringBuilder.AppendFormat        args receiver -> return
+propagate    StringBuilder.Insert              args -> receiver
+propagate    StringBuilder.Insert              args receiver -> return
+propagate    *.Append                          args -> receiver
+propagate    *.Append                          args receiver -> return
+propagate    *.ToString/0                      receiver -> return
+propagate    *.ToString/1                      receiver -> return
+propagate    *.Trim                            receiver -> return
+propagate    *.TrimStart                       receiver -> return
+propagate    *.TrimEnd                         receiver -> return
+propagate    *.ToLower                         receiver -> return
+propagate    *.ToUpper                         receiver -> return
+propagate    *.ToLowerInvariant                receiver -> return
+propagate    *.ToUpperInvariant                receiver -> return
+propagate    *.Substring                       receiver -> return
+propagate    *.Split                           receiver -> return
+propagate    *.Replace                         args receiver -> return
+propagate    *.PadLeft                         receiver -> return
+propagate    *.PadRight                        receiver -> return
+propagate    *.Normalize                       receiver -> return
+propagate    *.First                           receiver -> return
+propagate    *.FirstOrDefault                  receiver -> return
+propagate    *.Last                            receiver -> return
+propagate    *.LastOrDefault                   receiver -> return
+propagate    *.Single                          receiver -> return
+propagate    *.SingleOrDefault                 receiver -> return
+propagate    *.ElementAt                       receiver -> return
+propagate    *.ToList                          receiver -> return
+propagate    *.ToArray                         receiver -> return
+propagate    *.AsEnumerable                    receiver -> return
+propagate    *.Add                             args -> receiver
+propagate    *.AddRange                        args -> receiver
+propagate    *.Insert                          args -> receiver
+propagate    *.Enqueue                         args -> receiver
+propagate    *.Push                            args -> receiver
+propagate    *.GetValueOrDefault               args receiver -> return
+propagate    *.ReadToEnd                       receiver -> return
+propagate    *.ReadToEndAsync                  receiver -> return
+propagate    *.ReadLine                        receiver -> return
+propagate    *.ReadLineAsync                   receiver -> return
+propagate    *.GetString                       args -> return
+propagate    StreamReader.<init>               args -> receiver
+propagate    Uri.<init>                        args -> receiver
+propagate    UriBuilder.<init>                 args -> receiver
+propagate    Path.Combine                      args -> return
+propagate    Path.Join                         args -> return
+propagate    Path.GetFullPath                  args -> return
+propagate    Path.GetDirectoryName             args -> return
+propagate    Convert.FromBase64String          args -> return
+propagate    Encoding.GetString                args -> return
+propagate    HttpUtility.UrlDecode             args -> return
+propagate    WebUtility.UrlDecode              args -> return
+propagate    HttpUtility.HtmlDecode            args -> return
+propagate    WebUtility.HtmlDecode             args -> return
+propagate    Uri.UnescapeDataString            args -> return
+propagate    Task.FromResult                   args -> return
+returns      StringBuilder.<init>              StringBuilder
+
+# SQL: the text of a command.
+sink         SqlCommand.<init>                 arg0 sql
+sink         SqlCommand.set_CommandText        arg0 sql
+sink         NpgsqlCommand.<init>              arg0 sql
+sink         NpgsqlCommand.set_CommandText     arg0 sql
+sink         MySqlCommand.<init>               arg0 sql
+sink         MySqlCommand.set_CommandText      arg0 sql
+sink         SqliteCommand.<init>              arg0 sql
+sink         SqliteCommand.set_CommandText     arg0 sql
+sink         SQLiteCommand.<init>              arg0 sql
+sink         SQLiteCommand.set_CommandText     arg0 sql
+sink         OracleCommand.<init>              arg0 sql
+sink         OracleCommand.set_CommandText     arg0 sql
+sink         OleDbCommand.<init>               arg0 sql
+sink         OleDbCommand.set_CommandText      arg0 sql
+sink         OdbcCommand.<init>                arg0 sql
+sink         OdbcCommand.set_CommandText       arg0 sql
+sink         SqlDataAdapter.<init>             arg0 sql
+sink         MySqlDataAdapter.<init>           arg0 sql
+sink         NpgsqlDataAdapter.<init>          arg0 sql
+sink         SqliteDataAdapter.<init>          arg0 sql
+sink         SQLiteDataAdapter.<init>          arg0 sql
+sink         *.set_CommandText                 arg0 sql
+returns      SqlConnection.CreateCommand       SqlCommand
+
+# Commands.
+sink         Process.Start                     args command
+sink         ProcessStartInfo.<init>           args command
+sink         ProcessStartInfo.set_FileName     arg0 command
+sink         ProcessStartInfo.set_Arguments    arg0 command
+
+# Files.
+sink         File.ReadAllText                  arg0 path
+sink         File.ReadAllTextAsync             arg0 path
+sink         File.ReadAllBytes                 arg0 path
+sink         File.ReadAllBytesAsync            arg0 path
+sink         File.ReadAllLines                 arg0 path
+sink         File.ReadAllLinesAsync            arg0 path
+sink         File.ReadLines                    arg0 path
+sink         File.WriteAllText                 arg0 path
+sink         File.WriteAllTextAsync            arg0 path
+sink         File.WriteAllBytes                arg0 path
+sink         File.WriteAllBytesAsync           arg0 path
+sink         File.WriteAllLines                arg0 path
+sink         File.AppendAllText                arg0 path
+sink         File.AppendAllLines               arg0 path
+sink         File.Open                         arg0 path
+sink         File.OpenRead                     arg0 path
+sink         File.OpenWrite                    arg0 path
+sink         File.OpenText                     arg0 path
+sink         File.Create                       arg0 path
+sink         File.CreateText                   arg0 path
+sink         File.AppendText                   arg0 path
+sink         File.Delete                       arg0 path
+sink         File.Copy                         args path
+sink         File.Move                         args path
+sink         File.Replace                      args path
+sink         Directory.Delete                  arg0 path
+sink         Directory.CreateDirectory         arg0 path
+sink         Directory.GetFiles                arg0 path
+sink         Directory.EnumerateFiles          arg0 path
+sink         Directory.GetDirectories          arg0 path
+sink         Directory.Move                    args path
+sink         FileStream.<init>                 arg0 path
+sink         StreamWriter.<init>               arg0 path
+sink         FileInfo.<init>                   arg0 path
+sink         DirectoryInfo.<init>              arg0 path
+sink         XmlDocument.Load                  arg0 path  if:arg0=String
+sink         XDocument.Load                    arg0 path  if:arg0=String
+sink         ZipFile.ExtractToDirectory        arg1 path
+
+# Outgoing requests.
+sink         HttpClient.GetAsync               arg0 url
+sink         HttpClient.GetStringAsync         arg0 url
+sink         HttpClient.GetByteArrayAsync      arg0 url
+sink         HttpClient.GetStreamAsync         arg0 url
+sink         HttpClient.PostAsync              arg0 url
+sink         HttpClient.PutAsync               arg0 url
+sink         HttpClient.PatchAsync             arg0 url
+sink         HttpClient.DeleteAsync            arg0 url
+sink         HttpClient.set_BaseAddress        arg0 url
+sink         HttpRequestMessage.<init>         arg1 url
+sink         HttpRequestMessage.set_RequestUri arg0 url
+sink         WebRequest.Create                 arg0 url
+sink         WebRequest.CreateHttp             arg0 url
+sink         HttpWebRequest.Create             arg0 url
+sink         WebClient.DownloadString          arg0 url
+sink         WebClient.DownloadData            arg0 url
+sink         WebClient.DownloadFile            arg0 url
+sink         WebClient.OpenRead                arg0 url
+sink         WebClient.UploadString            arg0 url
+sink         WebClient.UploadData              arg0 url
+sink         *.GetFromJsonAsync                arg0 url
+sink         *.PostAsJsonAsync                 arg0 url
+sink         *.PutAsJsonAsync                  arg0 url
+returns      IHttpClientFactory.CreateClient   HttpClient
+returns      HttpClient.<init>                 HttpClient
+
+# LDAP.
+sink         DirectorySearcher.<init>          args ldap
+sink         DirectorySearcher.set_Filter      arg0 ldap
+sink         DirectoryEntry.<init>             arg0 ldap
+sink         SearchRequest.<init>              arg1 ldap
+sink         SearchRequest.set_Filter          arg0 ldap
+
+# XPath.
+sink         *.SelectNodes                     arg0 xpath
+sink         *.SelectSingleNode                arg0 xpath
+sink         XPathNavigator.Select             arg0 xpath
+sink         XPathNavigator.SelectSingleNode   arg0 xpath
+sink         XPathNavigator.Evaluate           arg0 xpath
+sink         XPathNavigator.Compile            arg0 xpath
+sink         XPathExpression.Compile           arg0 xpath
+sink         *.XPathSelectElement              arg0 xpath
+sink         *.XPathSelectElements             arg0 xpath
+sink         *.XPathEvaluate                   arg0 xpath
+
+# Deserialization of types the data names.
+sink         BinaryFormatter.Deserialize       arg0 deserialize
+sink         SoapFormatter.Deserialize         arg0 deserialize
+sink         NetDataContractSerializer.Deserialize arg0 deserialize
+sink         NetDataContractSerializer.ReadObject arg0 deserialize
+sink         LosFormatter.Deserialize          arg0 deserialize
+sink         ObjectStateFormatter.Deserialize  arg0 deserialize
+returns      BinaryFormatter.<init>            BinaryFormatter
+
+# Logs.
+sink         *.LogInformation                  args log
+sink         *.LogWarning                      args log
+sink         *.LogError                        args log
+sink         *.LogDebug                        args log
+sink         *.LogTrace                        args log
+sink         *.LogCritical                     args log
+sink         Console.WriteLine                 args log
+sink         Trace.WriteLine                   args log
+sink         Debug.WriteLine                   args log
+guard        *.CheckIsLocalUrl                 arg0 redirect,url

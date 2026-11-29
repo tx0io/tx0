@@ -36,7 +36,7 @@ impl Rule for MarkOnFixture {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("mark") {
+        if !cx.text_has("mark") {
             return;
         }
         let mut scopes = None;

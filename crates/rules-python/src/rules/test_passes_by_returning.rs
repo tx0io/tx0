@@ -39,7 +39,7 @@ impl Rule for TestPassesByReturning {
         if !crate::pytest::is_test_module(cx) {
             return;
         }
-        if !cx.text().contains("def test") {
+        if !cx.text_has("def test") {
             return;
         }
         for def in cx.nodes_of(tx0_python::kind::FUNCTION_DEF) {

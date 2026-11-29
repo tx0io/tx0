@@ -44,7 +44,7 @@ impl Rule for ConsecutivePushCalls {
             let (object, name) = callee(call).and_then(member)?;
             (name == "push").then_some(object)
         }
-        if !cx.text().contains(".push(") {
+        if !cx.text_has(".push(") {
             return;
         }
         for stmt in cx.nodes_of(EXPR_STMT) {

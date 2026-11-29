@@ -40,8 +40,16 @@ impl<'a> Decl<'a> {
         if self.property.children().any(|c| c.kind() == INTERPOLATION) {
             return String::new();
         }
-        let text: String = String::from_utf8_lossy(self.property.text()).split_whitespace().collect();
-        if text.starts_with("--") { text } else { text.to_ascii_lowercase() }
+        let raw = self.property.text();
+        // The usual property is plain lowercase ASCII without whitespace: one copy.
+        if raw.iter().all(|b| b.is_ascii_lowercase() || *b == b'-' || b.is_ascii_digit()) {
+            return std::str::from_utf8(raw).unwrap_or_default().to_owned();
+        }
+        let mut text: String = String::from_utf8_lossy(raw).split_whitespace().collect();
+        if !text.starts_with("--") {
+            text.make_ascii_lowercase();
+        }
+        text
     }
 
     /// Whether the property is a variable of SCSS or Less rather than a CSS property.

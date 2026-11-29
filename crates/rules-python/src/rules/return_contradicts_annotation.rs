@@ -38,7 +38,7 @@ impl Rule for ReturnContradictsAnnotation {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("->") {
+        if !cx.text_has("->") {
             return;
         }
         for def in cx.nodes_of(FUNCTION_DEF) {

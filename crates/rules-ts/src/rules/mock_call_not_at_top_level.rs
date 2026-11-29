@@ -35,7 +35,7 @@ impl Rule for MockCallNotAtTopLevel {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(".mock(") {
+        if !cx.text_has(".mock(") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

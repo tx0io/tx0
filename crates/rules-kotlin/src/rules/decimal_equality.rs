@@ -43,9 +43,9 @@ impl Rule for DecimalEquality {
                 report(cx, node);
             }
         }
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("equals") || call.arg_count() != 1 {
+        for call in calls_named(cx, &["equals"]) {
+            let node = call.node;
+            if call.arg_count() != 1 {
                 continue;
             }
             if call.receiver().is_some_and(decimal) || call.args().first().is_some_and(|a| decimal(*a)) {

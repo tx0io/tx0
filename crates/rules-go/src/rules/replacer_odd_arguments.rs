@@ -37,7 +37,7 @@ impl Rule for ReplacerOddArguments {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"strings") || !cx.text().contains("NewReplacer(") {
+        if !scope::imports(cx.tree(), b"strings") || !cx.text_has("NewReplacer(") {
             return;
         }
         let scopes = Scopes::of(cx);

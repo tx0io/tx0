@@ -38,7 +38,7 @@ impl Rule for BareProgramName {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("child_process") {
+        if !cx.text_has("child_process") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

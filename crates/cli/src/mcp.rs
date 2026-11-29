@@ -438,8 +438,9 @@ impl Server<'_> {
         let header = match pack {
             None => format!("no rule runs on {path}: tx0 does not check its language\n"),
             Some(pack) => format!(
-                "{} rules run on {path} ({}, tier {}); id level certainty summary:\n",
+                "{} {} on {path} ({}, tier {}); id level certainty summary:\n",
                 items.len(),
+                crate::console::noun(items.len(), "rule runs", "rules run"),
                 pack.language.name,
                 tree.config.tier.as_str()
             ),
@@ -590,7 +591,12 @@ impl Server<'_> {
         let diff = fixed.diff();
         let verb =
             if apply { "applied" } else { "would be applied; call again without apply: false to write them" };
-        let mut out = format!("{} fixes {verb} in {} files\n", fixed.total(), fixed.counts.len());
+        let (n, files) = (fixed.total(), fixed.counts.len());
+        let mut out = format!(
+            "{n} {} {verb} in {files} {}\n",
+            crate::console::noun(n, "fix", "fixes"),
+            crate::console::noun(files, "file", "files")
+        );
         for (id, reason) in &fixed.skipped {
             let _ = writeln!(out, "not fixed: {id}: {reason}");
         }
@@ -742,7 +748,10 @@ impl Server<'_> {
             Some(_) => {
                 let _ = writeln!(
                     out,
-                    "last check: {errors} errors, {warnings} warnings, {notes} notes; gate {}",
+                    "last check: {errors} {}, {warnings} {}, {notes} {}; gate {}",
+                    crate::console::noun(errors, "error", "errors"),
+                    crate::console::noun(warnings, "warning", "warnings"),
+                    crate::console::noun(notes, "note", "notes"),
                     if gate.is_empty() {
                         "passed".to_owned()
                     } else {

@@ -94,7 +94,13 @@ pub(crate) fn run(
         let _ = writeln!(report, "not fixed: {id}: {reason}");
     }
     let verb = if options.dry_run { "would be applied" } else { "applied" };
-    let _ = writeln!(report, "{} fixes {verb} in {} files", fixed.total(), fixed.counts.len());
+    let (n, files) = (fixed.total(), fixed.counts.len());
+    let _ = writeln!(
+        report,
+        "{n} {} {verb} in {files} {}",
+        crate::console::noun(n, "fix", "fixes"),
+        crate::console::noun(files, "file", "files")
+    );
     if options.diff {
         // The diff alone on standard output, so it can be piped to `git apply`.
         out.write_all(fixed.diff().as_bytes()).map_err(output)?;

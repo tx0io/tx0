@@ -38,7 +38,7 @@ impl Rule for ClientWithoutTimeout {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"net/http") || !cx.text().contains("Client{") {
+        if !scope::imports(cx.tree(), b"net/http") || !cx.text_has("Client{") {
             return;
         }
         let scopes = Scopes::of(cx);

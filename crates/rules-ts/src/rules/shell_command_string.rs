@@ -51,7 +51,7 @@ impl Rule for ShellCommandString {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("child_process") {
+        if !cx.text_has("child_process") {
             return;
         }
         let scopes = Scopes::of(cx);

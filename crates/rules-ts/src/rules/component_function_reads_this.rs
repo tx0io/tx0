@@ -36,7 +36,7 @@ impl Rule for ComponentFunctionReadsThis {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("this") {
+        if !cx.text_has("this") {
             return;
         }
         for this in cx.nodes_of(THIS_EXPR) {

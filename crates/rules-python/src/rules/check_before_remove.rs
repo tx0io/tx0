@@ -36,7 +36,7 @@ impl Rule for CheckBeforeRemove {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(".remove(") {
+        if !cx.text_has(".remove(") {
             return;
         }
         for stmt in cx.nodes_of(IF_STMT) {

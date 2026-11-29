@@ -38,7 +38,7 @@ impl Rule for ExitOutsideMain {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if cx.path().ends_with("_test.go") || !(cx.text().contains("Exit(") || cx.text().contains("Fatal")) {
+        if cx.path().ends_with("_test.go") || !(cx.text_has("Exit(") || cx.text_has("Fatal")) {
             return;
         }
         let root = cx.tree().root();

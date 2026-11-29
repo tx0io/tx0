@@ -43,12 +43,8 @@ impl Rule for JobInBuilder {
         if !Imports::of(cx).uses_package("kotlinx.coroutines") {
             return;
         }
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
+        for call in calls_named(cx, &["launch", "async", "withContext", "produce", "actor"]) {
             let Some(name) = call.name() else { continue };
-            if !matches!(name, "launch" | "async" | "withContext" | "produce" | "actor") {
-                continue;
-            }
             let Some(context) = call.arg(0, "context") else { continue };
             let Some(job) = new_job(context) else { continue };
             cx.report(

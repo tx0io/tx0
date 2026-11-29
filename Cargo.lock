@@ -703,9 +703,11 @@ dependencies = [
 name = "tx0-cpp-rules"
 version = "0.1.0-alpha.3"
 dependencies = [
+ "tx0-c-rules",
  "tx0-config",
  "tx0-cpp",
  "tx0-diagnostics",
+ "tx0-ir",
  "tx0-rule",
  "tx0-syntax",
 ]
@@ -726,8 +728,13 @@ dependencies = [
  "tx0-config",
  "tx0-csharp",
  "tx0-diagnostics",
+ "tx0-ir",
+ "tx0-nullflow",
+ "tx0-project",
+ "tx0-regex",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
 ]
 
 [[package]]
@@ -912,10 +919,12 @@ dependencies = [
  "tx0-ir",
  "tx0-java",
  "tx0-project",
+ "tx0-regex",
  "tx0-rule",
  "tx0-syntax",
  "tx0-taint",
  "tx0-testkit",
+ "tx0-typestate",
 ]
 
 [[package]]
@@ -940,7 +949,9 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-ir",
  "tx0-kotlin",
+ "tx0-nullflow",
  "tx0-rule",
  "tx0-syntax",
 ]
@@ -985,6 +996,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-nullflow"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-dataflow",
+ "tx0-fingerprint",
+ "tx0-interproc",
+ "tx0-ir",
+ "tx0-summary",
+]
+
+[[package]]
 name = "tx0-parallel"
 version = "0.1.0-alpha.3"
 
@@ -1002,9 +1024,13 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-ir",
  "tx0-php",
+ "tx0-project",
+ "tx0-regex",
  "tx0-rule",
  "tx0-syntax",
+ "tx0-taint",
 ]
 
 [[package]]
@@ -1014,6 +1040,8 @@ dependencies = [
  "tx0-config",
  "tx0-diagnostics",
  "tx0-fingerprint",
+ "tx0-interproc",
+ "tx0-ir",
  "tx0-testkit",
 ]
 
@@ -1033,8 +1061,10 @@ dependencies = [
  "tx0-config",
  "tx0-diagnostics",
  "tx0-ir",
+ "tx0-nullflow",
  "tx0-project",
  "tx0-python",
+ "tx0-regex",
  "tx0-rule",
  "tx0-syntax",
  "tx0-taint",
@@ -1059,6 +1089,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-regex"
+version = "0.1.0-alpha.3"
+
+[[package]]
 name = "tx0-rpc"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -1077,6 +1111,7 @@ dependencies = [
  "tx0-metrics",
  "tx0-project",
  "tx0-syntax",
+ "tx0-testkit",
 ]
 
 [[package]]
@@ -1223,7 +1258,9 @@ dependencies = [
  "tx0-config",
  "tx0-diagnostics",
  "tx0-ir",
+ "tx0-nullflow",
  "tx0-project",
+ "tx0-regex",
  "tx0-rule",
  "tx0-syntax",
  "tx0-taint",
@@ -1235,6 +1272,16 @@ name = "tx0-tui"
 version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-typestate"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-interproc",
+ "tx0-ir",
+ "tx0-models",
+ "tx0-summary",
 ]
 
 [[package]]

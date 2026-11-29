@@ -15,7 +15,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if cx.text().contains("strict_types") {
+    if cx.text_has("strict_types") {
         return;
     }
     let first = [CLASS_DECL, INTERFACE_DECL, TRAIT_DECL, ENUM_DECL, FUNCTION_DECL]

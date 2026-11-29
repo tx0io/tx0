@@ -47,7 +47,13 @@ impl Rule for IgnoredImmutableResult {
         for stmt in cx.nodes_of(EXPR_STMT) {
             let Some(call) = stmt.first_child().and_then(Call::of) else { continue };
             let Some(receiver) = call.receiver else { continue };
-            let name = String::from_utf8_lossy(call.name.text()).into_owned();
+            let name = String::from_utf8_lossy(call.name.text());
+            // The name decides first: finding the type of the receiver costs far more.
+            let (date_name, collection_name) =
+                (DATE_METHODS.contains(&&*name), COLLECTION_METHODS.contains(&&*name));
+            if !date_name && !collection_name {
+                continue;
+            }
             let receiver_text = receiver.text();
             let ty = type_of(receiver).unwrap_or_default();
             let date = DATE_TYPES.contains(&ty.trim_end_matches('?'))
@@ -61,8 +67,7 @@ impl Rule for IgnoredImmutableResult {
                 .contains(&receiver_text);
             let immutable = (ty.starts_with("Immutable") || ty.starts_with("System.Collections.Immutable."))
                 && !ty.contains("Builder");
-            let fits = (date && DATE_METHODS.contains(&name.as_str()))
-                || (immutable && COLLECTION_METHODS.contains(&name.as_str()));
+            let fits = (date && date_name) || (immutable && collection_name);
             if fits {
                 cx.report(
                     call.node,

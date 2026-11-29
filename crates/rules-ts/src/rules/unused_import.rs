@@ -40,7 +40,7 @@ impl Rule for UnusedImport {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.tree().errors().is_empty() || cx.text().contains("with (") || cx.text().contains("with(") {
+        if !cx.tree().errors().is_empty() || cx.text_has("with (") || cx.text_has("with(") {
             return;
         }
         let jsx = [JSX_ELEMENT, JSX_SELF_CLOSING_ELEMENT, JSX_FRAGMENT]

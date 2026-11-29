@@ -34,9 +34,8 @@ impl Rule for ExplicitGc {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("gc") || call.arg_count() != 0 {
+        for call in calls_named(cx, &["gc"]) {
+            if call.arg_count() != 0 {
                 continue;
             }
             let Some(receiver) = call.receiver() else { continue };

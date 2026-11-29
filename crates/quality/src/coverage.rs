@@ -107,7 +107,9 @@ fn least_covered(mapped: &Mapped, top: usize) -> Vec<(&str, Count)> {
 pub fn human(loaded: &Loaded, new: Option<(&str, &OnNewCode)>, top: usize) -> String {
     let mut out = String::new();
     let total = loaded.mapped.total();
-    let _ = writeln!(out, "line coverage: {} in {} files", share(total), loaded.mapped.files.len());
+    let files = loaded.mapped.files.len();
+    let noun = if files == 1 { "file" } else { "files" };
+    let _ = writeln!(out, "line coverage: {} in {files} {noun}", share(total));
     if let Some((since, on_new)) = new {
         if on_new.total.coverable == 0 {
             let _ = writeln!(out, "new code since {since}: no coverable lines");

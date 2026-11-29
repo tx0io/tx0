@@ -48,6 +48,12 @@ impl Rule for RecursiveMethod {
                 continue;
             }
             let Some(name) = name(decl) else { continue };
+            // The cheap tests first: a body of one call of the method's own name.
+            let Some(expr) = only_expression(decl) else { continue };
+            let Some(call) = Call::of(unparen(expr)) else { continue };
+            if call.name.text() != name || call.receiver.is_some_and(|r| r.kind() != THIS_EXPR) {
+                continue;
+            }
             // With overloads, the call may mean another one.
             let overloaded = decl.parent().is_some_and(|body| {
                 body.children()
@@ -66,11 +72,6 @@ impl Rule for RecursiveMethod {
                 .filter(|p| p.kind() == PARAM)
                 .filter_map(|p| p.child(NAME).map(|n| n.text().to_vec()))
                 .collect();
-            let Some(expr) = only_expression(decl) else { continue };
-            let Some(call) = Call::of(unparen(expr)) else { continue };
-            if call.name.text() != name || call.receiver.is_some_and(|r| r.kind() != THIS_EXPR) {
-                continue;
-            }
             let callee = call.node.first_child();
             if callee.is_some_and(|c| c.child(TYPE_ARGS).is_some()) {
                 continue;

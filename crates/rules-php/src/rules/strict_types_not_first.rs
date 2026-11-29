@@ -13,7 +13,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("strict_types") {
+    if !cx.text_has("strict_types") {
         return;
     }
     let mut found = Vec::new();
