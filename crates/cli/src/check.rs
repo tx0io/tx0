@@ -1066,19 +1066,18 @@ pub(crate) fn run(
     };
     // A JSON report of every finding of the whole tree is, line for line, the body of the
     // record: it is written once and serves both.
-    // Without a record to write, the lines are written as they are formatted instead, so
-    // millions of findings are not held twice.
-    let json_body = (options.format == Format::Json
-        && !context.no_cache
-        && checked.all.len() <= crate::last::RECORD_FINDINGS
+    let all_lines = options.format == Format::Json
         && !options.delta
         && !checked.is_partial()
         && outcome.status.is_none()
         && outcome.gone.is_empty()
         && outcome.shown.len() == checked.all.len()
         // Notes about files that could not be read are no lines of the record.
-        && checked.report.skipped.is_empty())
-    .then(|| timed(context, "render lines", || crate::last::json_pieces(checked)));
+        && checked.report.skipped.is_empty();
+    // Without a record to write, the lines are written batch by batch as they are formatted
+    // instead, so that millions of findings are not held twice.
+    let json_body = (all_lines && !context.no_cache && checked.all.len() <= crate::last::RECORD_FINDINGS)
+        .then(|| timed(context, "render lines", || crate::last::json_pieces(checked)));
     let json_body = json_body.as_deref();
     let outcome = thread::scope(|scope| -> Result<report::Outcome, Error> {
         let recording = (!options.delta && !context.no_cache).then(|| {
@@ -1153,6 +1152,8 @@ pub(crate) fn run(
                     report::terminal(&mut stream, &tree, checked, &outcome, &look, start.elapsed())
                 } else if let Some(body) = json_body {
                     body.iter().try_for_each(|piece| stream.write_str(piece))
+                } else if all_lines {
+                    crate::last::write_json_batches(&mut stream, checked)
                 } else {
                     report::render_to(&mut stream, &tree, checked, &outcome, options.format)
                 }

@@ -335,6 +335,26 @@ pub(crate) fn json_pieces(checked: &Checked) -> Vec<String> {
     pieces(&checked.all, &checked.ids, &checked.sources(), PIECE)
 }
 
+/// Writes the lines of [`json_pieces`] to `out`, rendering a batch of pieces at a time on all
+/// cores, so that only one batch is held at once.
+pub(crate) fn write_json_batches(out: &mut dyn std::fmt::Write, checked: &Checked) -> std::fmt::Result {
+    let sources = checked.sources();
+    let n = checked.all.len();
+    if checked.ids.len() != n {
+        return out.write_str(&tx0_diagnostics::json_lines(&checked.all, &checked.ids, None, &sources));
+    }
+    let batch = PIECE * tx0_parallel::threads().max(1);
+    let mut start = 0;
+    while start < n {
+        let end = (start + batch).min(n);
+        for piece in pieces(&checked.all[start..end], &checked.ids[start..end], &sources, PIECE) {
+            out.write_str(&piece)?;
+        }
+        start = end;
+    }
+    Ok(())
+}
+
 fn pieces(
     all: &[tx0_diagnostics::Finding],
     ids: &[String],
