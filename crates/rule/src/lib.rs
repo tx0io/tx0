@@ -545,6 +545,22 @@ pub struct FileReport {
 /// panicked.
 pub const INTERNAL_RULE: &str = "tx0/core:internal";
 
+/// Whether a path lies in a directory of tests or test data by its name: `test`, `tests`,
+/// `testing`, `testdata`, `__tests__`, `fixture`, `fixtures` or `__fixtures__`. For
+/// languages whose files are configuration rather than code, such as YAML or Terraform,
+/// these hold the inputs of tests, often invalid on purpose.
+#[must_use]
+pub fn in_test_directory(path: &str) -> bool {
+    let mut parts = path.split('/');
+    parts.next_back();
+    parts.any(|dir| {
+        matches!(
+            dir,
+            "test" | "tests" | "testing" | "testdata" | "__tests__" | "fixture" | "fixtures" | "__fixtures__"
+        )
+    })
+}
+
 /// The finding that says `what` (such as ``rule `tx0/go:x` ``) failed on the file `path`,
 /// with the message of the panic, so that a failure is reported rather than taking the
 /// whole check down or passing unnoticed.
