@@ -31,6 +31,7 @@ fn info(id: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> Rul
         params: Vec::new(),
         summary: summary.to_owned(),
         version: 1,
+        depth: tx0_config::Depth::Fast,
     }
 }
 
