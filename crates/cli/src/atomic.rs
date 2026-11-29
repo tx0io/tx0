@@ -13,7 +13,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 /// rename, so a crash leaves the old content or the new one.
 pub(crate) fn replace(path: &Path, bytes: &[u8], durable: bool) -> io::Result<()> {
     let temp = temp_name(path);
-    let written = write_new(&temp, path, bytes, durable).and_then(|()| fs::rename(&temp, path));
+    let written = write_new(&temp, path, bytes, durable).and_then(|()| tx0_sys::fs::rename(&temp, path));
     if written.is_err() {
         remove_temp(&temp);
     }
@@ -28,8 +28,8 @@ pub(crate) fn replace_with<T>(
     write: impl FnOnce(&mut fs::File) -> io::Result<T>,
 ) -> io::Result<T> {
     let temp = temp_name(path);
-    let written =
-        write_new_with(&temp, path, durable, write).and_then(|value| fs::rename(&temp, path).map(|()| value));
+    let written = write_new_with(&temp, path, durable, write)
+        .and_then(|value| tx0_sys::fs::rename(&temp, path).map(|()| value));
     if written.is_err() {
         remove_temp(&temp);
     }
