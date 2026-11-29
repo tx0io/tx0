@@ -23,14 +23,15 @@ const NESTING: usize = 150;
 const STACK: usize = 256 << 10;
 
 /// Operands of the long chain when the growth of the time is measured. Only optimized
-/// builds measure it, since in a debug build the copying of texts dominates.
+/// builds measure it, since in a debug build the copying of texts dominates. The short
+/// chain has a sixteenth of them.
 const TIMED_TERMS: usize = 20_000;
 
-/// How much longer a chain four times as long may take. Linear work takes four times as
-/// long and quadratic work sixteen times; the margin absorbs fixed costs, a busy machine
-/// and a tree that no longer fits the caches, which together take all rules of a pack to
-/// about eleven times on the longest chains.
-const GROWTH: f64 = 12.0;
+/// How much longer a chain sixteen times as long may take. Linear work takes sixteen times
+/// as long and quadratic work 256 times. A tree that no longer fits the caches takes all
+/// rules of a pack to about eleven times for four times the input, so to some forty times
+/// here; the margin to quadratic growth stays wide on both sides.
+const GROWTH: f64 = 80.0;
 
 /// Below this, what the rules add to parsing is too short to compare.
 const MEASURABLE: Duration = Duration::from_millis(50);
@@ -73,8 +74,9 @@ fn nested(open: &str, inner: &str, close: &str, terms: usize) -> String {
 /// The inputs of one language with `terms` operands each, by name.
 type Texts = fn(usize) -> Vec<(String, String)>;
 
-/// Runs `rules` on `text` on a thread with a stack of `stack` bytes and gives the time it
-/// took, or `None` if the thread did not come back.
+/// Runs `rules` on `text` on a thread with a stack of `stack` bytes and gives the processor
+/// time it took (elapsed time where the system has no clock per thread, which other work on
+/// the machine inflates), or `None` if the thread did not come back.
 fn timed(
     pack: &LanguagePack,
     rules: &[(&dyn Rule, &Effective)],
@@ -86,9 +88,12 @@ fn timed(
         let worker = thread::Builder::new()
             .stack_size(stack)
             .spawn_scoped(scope, || {
-                let start = Instant::now();
+                let (start, cpu) = (Instant::now(), tx0_sys::cpu::thread_time());
                 let _ = analyze(pack, rules, path, text);
-                start.elapsed()
+                match (cpu, tx0_sys::cpu::thread_time()) {
+                    (Some(before), Some(after)) => after.saturating_sub(before),
+                    _ => start.elapsed(),
+                }
             })
             .expect("spawn a worker");
         worker.join().ok()
@@ -124,7 +129,7 @@ fn survives(pack: &LanguagePack, path: &str, texts: Texts) {
     if cfg!(debug_assertions) {
         return;
     }
-    let short = texts(TIMED_TERMS / 4);
+    let short = texts(TIMED_TERMS / 16);
     for ((name, text), (_, short_text)) in texts(TIMED_TERMS).into_iter().zip(short) {
         // Parsing has its own budget in the tests of each parser; here only what the rules
         // add to it counts.
@@ -158,7 +163,7 @@ fn survives(pack: &LanguagePack, path: &str, texts: Texts) {
             })
             .collect();
         problems.push(format!(
-            "{path}: {name}: {:.1} times as long for four times the input, from {}",
+            "{path}: {name}: {:.1} times as long for sixteen times the input, from {}",
             ratio(long, quick),
             if slow.is_empty() { "the rules together".to_owned() } else { slow.join(", ") }
         ));
