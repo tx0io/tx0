@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fs;
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
@@ -10,6 +11,10 @@ use tx0_fingerprint::Fingerprint;
 use crate::intern::{FxMap, Sym};
 use crate::text;
 use crate::token::{ENTRY_BASE, Loc, small};
+
+/// The largest header that is read, as the largest file that is checked: a larger one is
+/// as if it were not there, and the inclusion fails.
+pub(crate) const MAX_HEADER_BYTES: u64 = 32 << 20;
 
 /// A file of a session, by identity: two paths that name the same file give the same id.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
@@ -167,10 +172,15 @@ impl Files {
             return Some(id);
         }
         let metadata = fs::metadata(&identity).ok()?;
-        if !metadata.is_file() {
+        if !metadata.is_file() || metadata.len() > MAX_HEADER_BYTES {
             return None;
         }
-        let text: Arc<[u8]> = fs::read(&identity).ok()?.into();
+        let mut bytes = Vec::new();
+        fs::File::open(&identity).ok()?.take(MAX_HEADER_BYTES + 1).read_to_end(&mut bytes).ok()?;
+        if bytes.len() as u64 > MAX_HEADER_BYTES {
+            return None;
+        }
+        let text: Arc<[u8]> = bytes.into();
         self.bytes_read += text.len() as u64;
         self.add(identity, path.to_path_buf(), text)
     }

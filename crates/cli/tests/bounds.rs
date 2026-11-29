@@ -332,7 +332,10 @@ fn lines_that_were_searched_again_for_each_piece() {
     project.write("a.php", format!("<?php\n$x = {}{};\n", "(".repeat(n), "]".repeat(n)));
     project.write("a.c", format!("#if A\n{}#endif\nint x;\n", "#elif B\n".repeat(n / 4)));
     project.write("b.css", format!("{}{{}}\n", "a ) ".repeat(n)));
-    let keys: String = (0..n / 4).map(|i| format!("\"k{i}\": {i}, ")).collect();
+    let mut keys = String::new();
+    for i in 0..n / 4 {
+        let _ = write!(keys, "\"k{i}\": {i}, ");
+    }
     project.write(
         "a.html",
         format!("<!doctype html><script type=\"application/json\">{{ {keys}\"end\": 0 }}</script>\n"),

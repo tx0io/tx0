@@ -16,6 +16,9 @@
 use std::fs;
 use std::path::Path;
 
+/// The most of an ignore file that is read. Real ones have at most thousands of lines.
+pub const MAX_IGNORE_BYTES: u64 = 16 << 20;
+
 /// One pattern of an ignore file.
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Rule {
@@ -88,10 +91,22 @@ impl Rules {
         Self { rules }
     }
 
-    /// Reads an ignore file. A missing or unreadable file has no rules.
+    /// Reads an ignore file. A missing or unreadable file has no rules, and of a file larger
+    /// than [`MAX_IGNORE_BYTES`] only the lines in its first bytes count.
     #[must_use]
     pub fn read(path: &Path) -> Self {
-        fs::read(path).map(|text| Self::parse(&text)).unwrap_or_default()
+        use std::io::Read as _;
+        let mut text = Vec::new();
+        match fs::File::open(path).and_then(|file| file.take(MAX_IGNORE_BYTES + 1).read_to_end(&mut text)) {
+            Ok(_) => {
+                if text.len() as u64 > MAX_IGNORE_BYTES {
+                    // The last line read may be cut; it does not count.
+                    text.truncate(text.iter().rposition(|&b| b == b'\n').unwrap_or(0));
+                }
+                Self::parse(&text)
+            }
+            Err(_) => Self::default(),
+        }
     }
 
     #[must_use]

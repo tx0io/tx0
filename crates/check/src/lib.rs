@@ -1874,8 +1874,12 @@ impl ProjectFiles {
         if let Some(known) = self.found.lock().expect("project files lock").get(&key) {
             return known.clone();
         }
-        let found = match fs::read_to_string(root.join(directory).join(name)) {
-            Ok(text) => Some(Arc::from(text)),
+        // A project file past MAX_FILE_BYTES is taken as having nothing to say.
+        let read = read_capped(&root.join(directory).join(name)).map(|bytes| {
+            (bytes.len() as u64 <= MAX_FILE_BYTES).then(|| String::from_utf8(bytes).ok()).flatten()
+        });
+        let found = match read {
+            Ok(text) => text.map(Arc::from),
             Err(_) if directory.is_empty() => None,
             Err(_) => self.content(root, directory.rsplit_once('/').map_or("", |(parent, _)| parent), name),
         };

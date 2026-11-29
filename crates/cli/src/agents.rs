@@ -11,7 +11,7 @@
 //! after the edit compares with exactly what was there.
 
 use std::collections::BTreeMap;
-use std::io::{BufRead, IsTerminal};
+use std::io::{BufRead, IsTerminal, Read};
 use std::path::{Path, PathBuf};
 
 use tx0_json::Value;
@@ -198,7 +198,11 @@ fn terminal_report(checked: &crate::check::Checked, found: &Introduced, context:
 }
 
 /// The input of a hook: the files given, or the hook's JSON on standard input.
-fn hook_input(files: &[&str], mut input: impl BufRead) -> Result<Input, Error> {
+/// The most a hook reads from standard input: agents send a few kilobytes of JSON, with an
+/// edit's text at most, far below this.
+pub(crate) const MAX_HOOK_INPUT: u64 = 64 << 20;
+
+fn hook_input(files: &[&str], input: impl BufRead) -> Result<Input, Error> {
     if !files.is_empty() {
         return Ok(Input {
             paths: files.iter().map(PathBuf::from).collect(),
@@ -213,7 +217,14 @@ fn hook_input(files: &[&str], mut input: impl BufRead) -> Result<Input, Error> {
             return Err(Error::Usage("hook needs files, or the hook's JSON on standard input".into()));
         }
         let mut text = String::new();
-        input.read_to_string(&mut text).map_err(|e| Error::Io(PathBuf::from("<stdin>"), e))?;
+        let mut limited = input.take(MAX_HOOK_INPUT + 1);
+        limited.read_to_string(&mut text).map_err(|e| Error::Io(PathBuf::from("<stdin>"), e))?;
+        if text.len() as u64 > MAX_HOOK_INPUT {
+            return Err(Error::Usage(format!(
+                "the hook's JSON on standard input is larger than {} MiB",
+                MAX_HOOK_INPUT >> 20
+            )));
+        }
         text
     };
     read_input(&text)

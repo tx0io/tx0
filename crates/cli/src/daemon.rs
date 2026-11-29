@@ -288,7 +288,8 @@ mod unix {
                 return None;
             }
             let mut text = String::new();
-            io::stdin().read_to_string(&mut text).ok()?;
+            // Past the limit the text is cut, which the reader takes as malformed.
+            io::stdin().take(crate::agents::MAX_HOOK_INPUT + 1).read_to_string(&mut text).ok()?;
             Some(text)
         } else {
             None
@@ -484,7 +485,8 @@ mod unix {
     /// Answers one request, in the child process.
     fn answer(mut stream: UnixStream, context: &Context) -> io::Result<()> {
         let mut request = String::new();
-        stream.read_to_string(&mut request)?;
+        // A request is the hook's input and a few words around it.
+        (&mut stream).take(crate::agents::MAX_HOOK_INPUT + 4096).read_to_string(&mut request)?;
         let bad = || io::Error::other("malformed request");
         let body = request.strip_prefix(REQUEST).and_then(|r| r.strip_prefix('\n')).ok_or_else(bad)?;
         let value = tx0_json::parse(body.trim_end()).map_err(|_| bad())?;
