@@ -1128,6 +1128,7 @@ pub(super) const MAINTAINABILITY: &[Stage] = &[
 
 pub(super) const EXCEPTIONS: &[(&str, &str)] = &[
     ("dangling-else", "reliability/control-flow"),
+    ("assert-tuple", "reliability/logic"),
     ("uninitialized-mocks", "maintainability/tests"),
     ("locale-free-case-change", "reliability/time-and-locale"),
     ("host-port-sprintf", "reliability/api-misuse"),

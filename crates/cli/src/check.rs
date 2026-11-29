@@ -1323,6 +1323,21 @@ pub(crate) fn packs_listing(root: &Path, choice: &Choice, json: bool) -> Result<
             );
         }
     }
+    presets_listing(&mut out, catalog, &config, json);
+    if !json {
+        let _ = writeln!(
+            out,
+            "\nby tier counts default/recommended/strict/all; by depth fast/project/deep.\n\
+             Choose packs in [packs] of {CONFIG_FILE} or with --use, such as --use security:all,style:off,\n\
+             and presets with a list such as presets = [\"owasp-top-10\"] at the top of {CONFIG_FILE}."
+        );
+    }
+    Ok(out)
+}
+
+/// The presets of `tx0 packs`: how many rules each selects, how many of them run, and whether
+/// the configuration chooses it.
+fn presets_listing(out: &mut String, catalog: &tx0_config::Catalog, config: &Config, json: bool) {
     let chosen: Vec<&str> = config.presets.iter().map(|(name, _)| name.as_str()).collect();
     if !json {
         let _ = writeln!(out, "presets  Rules by the weaknesses of a published list, whatever their tier");
@@ -1331,7 +1346,7 @@ pub(crate) fn packs_listing(root: &Path, choice: &Choice, json: bool) -> Result<
         let selected: Vec<&tx0_config::RuleInfo> = catalog.rules().filter(|r| preset.selects(r)).collect();
         let runs = selected
             .iter()
-            .filter(|r| resolve_rule(catalog, &config, "", &r.id).is_some_and(|e| e.enabled()))
+            .filter(|r| resolve_rule(catalog, config, "", &r.id).is_some_and(|e| e.enabled()))
             .count();
         let on = chosen.contains(&preset.name.as_str());
         if json {
@@ -1355,15 +1370,6 @@ pub(crate) fn packs_listing(root: &Path, choice: &Choice, json: bool) -> Result<
             );
         }
     }
-    if !json {
-        let _ = writeln!(
-            out,
-            "\nby tier counts default/recommended/strict/all; by depth fast/project/deep.\n\
-             Choose packs in [packs] of {CONFIG_FILE} or with --use, such as --use security:all,style:off,\n\
-             and presets with a list such as presets = [\"owasp-top-10\"] at the top of {CONFIG_FILE}."
-        );
-    }
-    Ok(out)
 }
 
 /// A count as a JSON number.

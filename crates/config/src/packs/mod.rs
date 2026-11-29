@@ -177,7 +177,7 @@ pub const PACKS: &[Pack] = &[
     ),
     pack(
         "security/iac",
-        "cloud infrastructure written as code: public buckets, open policies, unencrypted storage",
+        "infrastructure written as code: public buckets, open policies, privileged containers, unencrypted storage",
     ),
     pack("reliability/null-safety", "values that are null or nil where they are used"),
     pack(
@@ -418,7 +418,13 @@ pub fn placed(rule: &RuleInfo) -> Option<&'static str> {
         if at(Group::Iac) != 0 {
             return Some("security/iac");
         }
-        return by_weakness().or_else(|| first(words::SECURITY, at(Group::Security)));
+        // The settings of infrastructure that no weakness or word places are about the
+        // infrastructure itself; those of CI workflows, about the supply chain.
+        return by_weakness().or_else(|| first(words::SECURITY, at(Group::Security))).or(match language {
+            "terraform" | "kubernetes" | "compose" | "dockerfile" => Some("security/iac"),
+            "actions" => Some("security/configuration"),
+            _ => None,
+        });
     }
     if has("android") {
         return Some("frameworks/android");

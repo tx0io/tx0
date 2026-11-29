@@ -583,6 +583,15 @@ fn while_busy_the_status_says_what_the_engine_does() {
         timing,
     });
     assert!(frame(&mut app, 132, 36).contains("Checked main.go again in 12 ms."));
+    // The check of a file a fix just changed leaves the note of the fix.
+    app.status.note = None;
+    app.apply(Update::Note("Fixed S4RMETK52 in main.go.".into()));
+    app.apply(Update::Files {
+        replaced: vec![("main.go".into(), Vec::new(), Vec::new(), Vec::new())],
+        timing,
+    });
+    let screen = frame(&mut app, 132, 36);
+    assert!(screen.contains("Fixed S4RMETK52 in main.go.") && !screen.contains("again in"), "{screen}");
 }
 
 #[test]

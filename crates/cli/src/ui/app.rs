@@ -361,13 +361,14 @@ impl App {
             }
             Update::Files { replaced, timing } => {
                 self.update_times.push(timing.millis);
-                // A save shows that it was seen, even when its findings stay the same.
+                // A save shows that it was seen, even when its findings stay the same, but
+                // does not cover what a fix or a suppression just said.
                 let what = match replaced.as_slice() {
                     [] => String::new(),
                     [(path, ..)] => path.clone(),
                     [(path, ..), rest @ ..] => format!("{path} and {} more", rest.len()),
                 };
-                if !what.is_empty() {
+                if !what.is_empty() && self.current_note().is_none() {
                     self.note(format!("Checked {what} again in {}.", super::draw::millis(timing.millis)));
                 }
                 let now = Instant::now();

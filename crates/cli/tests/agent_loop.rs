@@ -111,7 +111,8 @@ fn hooks_report_only_what_the_session_introduced() {
 #[test]
 fn less_certain_findings_are_hints_that_do_not_block() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    // The hook's profile leaves out style; an entry of tx0.toml brings it back.
+    project.write("tx0.toml", "tier = \"strict\"\n\n[packs]\n\"style/*\" = \"strict\"\n");
     let go =
         "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);
