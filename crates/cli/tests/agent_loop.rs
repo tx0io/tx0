@@ -1,0 +1,550 @@
+//! The agent loop end to end: hooks that report only what an agent introduced in its
+//! session, certainty and budgets, the tools `check_changed`, `explain`, `fix`, `suppress`,
+//! `rules_for` and `status`, and `tx0 init --agents` for every client.
+
+mod common;
+
+use std::fmt::Write as _;
+
+use common::{Project, Run, array_at, at, have_git, json, str_at, u64_at};
+use tx0_json::Value;
+
+const GO_OLD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
+
+fn committed(project: &Project) {
+    project.git(&["init", "-q"]);
+    project.git(&["config", "user.name", "Test"]);
+    project.git(&["config", "user.email", "test@example.com"]);
+    project.git(&["add", "."]);
+    project.git(&["commit", "-q", "-m", "first"]);
+}
+
+/// The JSON Claude Code sends to a hook for an edit of `path` in session `session`.
+fn payload(project: &Project, session: &str, event: &str, path: &str) -> String {
+    format!(
+        r#"{{"session_id":"{session}","cwd":{},"hook_event_name":"{event}","tool_name":"Edit","tool_input":{{"file_path":{}}}}}"#,
+        Value::String(project.root().display().to_string()).to_json(),
+        Value::String(path.to_owned()).to_json()
+    )
+}
+
+fn after(project: &Project, session: &str, path: &str, extra: &[&str]) -> Run {
+    let mut args = vec!["hook"];
+    args.extend(extra);
+    project.tx0_with_input(&args, payload(project, session, "PostToolUse", path).as_bytes())
+}
+
+fn before(project: &Project, session: &str, path: &str) -> Run {
+    let run = project
+        .tx0_with_input(&["hook", "--before"], payload(project, session, "PreToolUse", path).as_bytes());
+    assert_eq!(run.code, Some(0), "a hook before an edit never blocks: {run:?}");
+    assert!(run.stdout.is_empty() && run.stderr.is_empty(), "{run:?}");
+    run
+}
+
+#[test]
+fn hooks_report_only_what_the_session_introduced() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("main.go", GO_OLD);
+    committed(&project);
+    // A change made before the agent's session, with a finding of its own.
+    let dirty = GO_OLD.replace("\t_ = x\n", "\t_ = x\n\tu := 1\n\tu = u\n\t_ = u\n");
+    project.write("main.go", &dirty);
+
+    // Without a hook before the edit the base is the commit: the user's change counts.
+    let edited = dirty.replace("func main() {\n", "func main() {\n\tv := 2\n\tv = v\n\t_ = v\n");
+    project.write("main.go", &edited);
+    let head_based = after(&project, "s1", "main.go", &[]);
+    assert_eq!(head_based.code, Some(2), "{head_based:?}");
+    assert!(
+        head_based.stderr.starts_with("tx0: 2 new problems (2 warnings) in 1 file"),
+        "{}",
+        head_based.stderr
+    );
+
+    // With it, the base is the file as it was: only the agent's finding is reported.
+    project.write("main.go", &dirty);
+    before(&project, "s2", "main.go");
+    project.write("main.go", &edited);
+    let run = after(&project, "s2", "main.go", &[]);
+    assert_eq!(run.code, Some(2), "{run:?}");
+    let text = &run.stderr;
+    assert!(
+        text.starts_with(
+            "tx0: 1 new problem (1 warning) in 1 file; 2 found before your changes, not shown\nmain.go\n"
+        ),
+        "{text}"
+    );
+    assert!(
+        text.contains("`v` is assigned to itself") && !text.contains("`u`") && !text.contains("`x`"),
+        "{text}"
+    );
+    assert!(text.contains("    why: "), "every finding has one line of why: {text}");
+    assert!(text.ends_with("next: tx0 explain ID | tx0 suppress ID --reason TEXT\n"), "{text}");
+
+    // A later edit keeps the first base; moving old code around reports nothing new.
+    let moved = edited
+        .replace("\tu := 1\n\tu = u\n\t_ = u\n", "")
+        .replace("func main() {\n", "func main() {\n\tu := 1\n\tu = u\n\t_ = u\n");
+    before(&project, "s2", "main.go");
+    project.write("main.go", &moved);
+    let again = after(&project, "s2", "main.go", &[]);
+    assert_eq!(again.code, Some(2), "{again:?}");
+    assert!(again.stderr.starts_with("tx0: 1 new problem"), "{}", again.stderr);
+
+    // Back to the content before the session: nothing can be new, and nothing is checked.
+    project.write("main.go", &dirty);
+    let back = after(&project, "s2", "main.go", &["--timings"]);
+    assert_eq!(back.code, Some(0), "{back:?}");
+    assert!(!back.stderr.contains("check:"), "{}", back.stderr);
+
+    // A file the agent creates has an empty base.
+    before(&project, "s2", "new.go");
+    project.write("new.go", GO_OLD);
+    let created = after(&project, "s2", "new.go", &[]);
+    assert_eq!(created.code, Some(2), "{created:?}");
+}
+
+#[test]
+fn less_certain_findings_are_hints_that_do_not_block() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"strict\"\n");
+    let go =
+        "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
+    project.write("p.go", go);
+    // Outside a repository and without a base, everything in the file is new.
+    let hint = after(&project, "h", "p.go", &[]);
+    assert_eq!(hint.code, Some(0), "a strict rule does not block: {hint:?}");
+    let output = json(hint.stdout.trim());
+    assert_eq!(str_at(&output, "hookSpecificOutput.hookEventName"), "PostToolUse");
+    let context = str_at(&output, "hookSpecificOutput.additionalContext");
+    assert!(
+        context.starts_with("tx0: no new problems; 1 hint\nhints (less certain, not blocking):\np.go\n"),
+        "{context}"
+    );
+    assert!(context.contains("tx0/go:redundant-break"), "{context}");
+    assert!(
+        context.contains("    fix (safe): ") && context.contains("    -\t\tbreak\n"),
+        "the fix as a diff: {context}"
+    );
+
+    let plain = project.tx0(&["hook", "p.go"]);
+    assert_eq!(plain.code, Some(0), "{plain:?}");
+    assert!(
+        plain.stdout.starts_with("tx0: no new problems; 1 hint\n"),
+        "without an event, text: {}",
+        plain.stdout
+    );
+
+    let blocking = after(&project, "h", "p.go", &["--block", "low"]);
+    assert_eq!(blocking.code, Some(2), "{blocking:?}");
+    assert!(blocking.stderr.starts_with("tx0: 1 new problem"), "{}", blocking.stderr);
+    let bad = project.tx0(&["hook", "--block", "sure", "p.go"]);
+    assert_eq!(bad.code, Some(1), "{bad:?}");
+
+    let explained = project.tx0(&["explain", "tx0/go:self-assignment"]);
+    assert!(explained.stdout.contains("certainty: high (tier default"), "{}", explained.stdout);
+}
+
+#[test]
+fn a_budget_of_tokens_cuts_the_report_with_one_line_for_the_rest() {
+    let project = Project::new();
+    let mut go = String::from("package main\n\nfunc main() {\n");
+    for i in 0..30 {
+        let _ = write!(go, "\tv{i} := {i}\n\tv{i} = v{i}\n\t_ = v{i}\n");
+    }
+    go.push_str("}\n");
+    project.write("main.go", &go);
+    let full = project.tx0(&["hook", "main.go"]);
+    assert_eq!(full.code, Some(2));
+    assert!(full.stderr.starts_with("tx0: 30 new problems"), "{}", full.stderr);
+    let small = project.tx0(&["hook", "--budget", "200", "main.go"]);
+    assert_eq!(small.code, Some(2));
+    let shown = small.stderr.lines().filter(|l| l.contains(" warning tx0/go:self-assignment")).count();
+    assert!((1..30).contains(&shown), "{}", small.stderr);
+    let rest = small.stderr.lines().find(|l| l.starts_with("+ ")).expect("a line for the rest");
+    assert!(
+        rest.starts_with(&format!(
+            "+ {} not shown ({} warnings): tx0 check --changed",
+            30 - shown,
+            30 - shown
+        )),
+        "{rest}"
+    );
+    assert!(full.stderr.len() > small.stderr.len() * 3, "the budget keeps the report small");
+}
+
+#[test]
+fn a_hook_that_finds_no_daemon_starts_one_unless_in_ci() {
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    let project = Project::new();
+    project.write("main.go", GO_OLD);
+    let hook = |ci: bool| -> Run {
+        let mut command = project.command();
+        command.args(["hook", "--timings", "main.go"]).env("TX0_DAEMON_IDLE", "3s");
+        if !ci {
+            command.env_remove("CI");
+        }
+        command.output().unwrap().into()
+    };
+    let answered = |run: &Run| run.stderr.contains("answered by the daemon");
+    let in_ci = hook(true);
+    assert!(!answered(&in_ci), "{}", in_ci.stderr);
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(!answered(&hook(true)), "CI starts no daemon");
+    let first = hook(false);
+    assert_eq!(first.code, Some(2), "the first hook works alone: {first:?}");
+    let mut served = None;
+    for _ in 0..100 {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let run = hook(true);
+        if answered(&run) {
+            served = Some(run);
+            break;
+        }
+    }
+    let served = served.expect("a daemon answers the next hooks");
+    assert_eq!(served.code, first.code);
+    let strip = |text: &str| -> String {
+        text.lines().filter(|l| !l.contains(" ms") && !l.starts_with("cpu:")).collect::<Vec<_>>().join("\n")
+    };
+    assert_eq!(strip(&served.stderr), strip(&first.stderr), "the daemon answers as the hook does alone");
+    // The daemon ends after its idle time.
+    std::thread::sleep(std::time::Duration::from_secs(5));
+    assert!(!answered(&hook(true)));
+}
+
+/// A running `tx0 mcp`, for requests one at a time with edits in between.
+struct Server {
+    child: std::process::Child,
+    input: std::process::ChildStdin,
+    output: std::io::BufReader<std::process::ChildStdout>,
+}
+
+impl Server {
+    fn start(project: &Project) -> Self {
+        let mut child = project
+            .command()
+            .arg("mcp")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let input = child.stdin.take().unwrap();
+        let output = std::io::BufReader::new(child.stdout.take().unwrap());
+        Self { child, input, output }
+    }
+
+    fn send(&mut self, line: &str) -> Value {
+        use std::io::{BufRead, Write};
+        writeln!(self.input, "{line}").unwrap();
+        self.input.flush().unwrap();
+        let mut reply = String::new();
+        self.output.read_line(&mut reply).unwrap();
+        json(reply.trim())
+    }
+
+    fn finish(self) {
+        drop(self.input);
+        let mut child = self.child;
+        assert!(child.wait().unwrap().success());
+    }
+}
+
+/// Sends one message per line to `tx0 mcp` and returns the replies.
+fn mcp(project: &Project, lines: &[String]) -> Vec<Value> {
+    let input = lines.join("\n") + "\n";
+    let run = project.tx0_with_input(&["mcp"], input.as_bytes());
+    assert_eq!(run.code, Some(0), "{run:?}");
+    run.stdout.lines().map(json).collect()
+}
+
+fn call(id: u64, tool: &str, arguments: &str) -> String {
+    format!(
+        r#"{{"jsonrpc":"2.0","id":{id},"method":"tools/call","params":{{"name":"{tool}","arguments":{arguments}}}}}"#
+    )
+}
+
+fn text_of(reply: &Value) -> (String, bool) {
+    let content = array_at(reply, "result.content");
+    (str_at(&content[0], "text").to_owned(), at(reply, "result.isError").as_bool().unwrap())
+}
+
+#[test]
+fn the_tools_report_fix_explain_and_suppress_what_the_agent_introduced() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("main.go", GO_OLD);
+    project.write("other.go", "package main\n\nfunc g(n int) int {\n\treturn n\n}\n");
+    committed(&project);
+    // Changed before the server starts: its finding is not the agent's.
+    let dirty = GO_OLD.replace("\t_ = x\n", "\t_ = x\n\tu := 1\n\tu = u\n\t_ = u\n");
+    project.write("main.go", &dirty);
+    let edited = "package main\n\nfunc g(n int) int {\n\tn = n\n\treturn n\n}\n";
+    // The server records the start of its session; the agent edits while it runs.
+    let mut server = Server::start(&project);
+    server
+        .send(r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#);
+    let (nothing, error) = text_of(&server.send(&call(1, "check_changed", "{}")));
+    assert!(!error, "{nothing}");
+    assert!(nothing.starts_with("tx0: no files changed since the session started\n"), "{nothing}");
+    let status = server.send(&call(2, "status", "{}"));
+    assert!(!at(&status, "result.structuredContent.session_head").is_null());
+
+    project.write("other.go", edited);
+    let reply = server.send(&call(3, "check_changed", "{}"));
+    let (text, error) = text_of(&reply);
+    assert!(!error, "{text}");
+    assert!(text.starts_with("tx0: 1 new problem (1 warning) in 1 file\nother.go\n"), "{text}");
+    assert!(!text.contains("`u`"), "the change from before the session is not the agent's: {text}");
+    let findings = array_at(&reply, "result.structuredContent.findings");
+    assert_eq!(findings.len(), 1);
+    let id = str_at(&findings[0], "id").to_owned();
+    assert_eq!(str_at(&findings[0], "certainty"), "high");
+    assert_eq!(at(&findings[0], "blocking").as_bool(), Some(true));
+    assert!(!str_at(&findings[0], "why").is_empty());
+    assert_eq!(u64_at(&reply, "result.structuredContent.summary.blocking"), 1);
+
+    // Editing the dirty file now makes its new finding the agent's, the old one not.
+    project.write("main.go", dirty.replace("func main() {\n", "func main() {\n\tw := 3\n\tw = w\n\t_ = w\n"));
+    let (both, _) = text_of(&server.send(&call(4, "check_changed", "{}")));
+    assert!(both.starts_with("tx0: 2 new problems (2 warnings) in 2 files"), "{both}");
+    assert!(both.contains("`w`") && !both.contains("`u`"), "{both}");
+    server.finish();
+    project.write("main.go", &dirty);
+
+    let since = mcp(&project, &[call(1, "check_changed", r#"{"since":"HEAD"}"#)]);
+    let (text, _) = text_of(&since[0]);
+    assert!(text.starts_with("tx0: 2 new problems"), "since the commit, the dirty file counts: {text}");
+
+    let replies = mcp(
+        &project,
+        &[
+            call(1, "explain", &format!(r#"{{"id":"{id}"}}"#)),
+            call(2, "rules_for", r#"{"path":"other.go"}"#),
+            call(3, "fix", &format!(r#"{{"id":"{id}","apply":false}}"#)),
+            call(4, "fix", &format!(r#"{{"id":"{id}"}}"#)),
+            call(5, "rules_for", r#"{"path":"README.md"}"#),
+            call(6, "check_changed", r#"{"surprise":true}"#),
+        ],
+    );
+    let (card, error) = text_of(&replies[0]);
+    assert!(!error, "{card}");
+    assert!(card.starts_with("other.go\n"), "{card}");
+    assert!(
+        card.contains("    why: ")
+            && card.contains("no automatic fix")
+            && card.contains("// tx0: ignore[tx0/go:self-assignment]"),
+        "{card}"
+    );
+    assert!(card.lines().count() < 15, "short: {card}");
+    let (rules, _) = text_of(&replies[1]);
+    assert!(rules.contains("rules run on other.go (go, tier default)"), "{rules}");
+    assert!(rules.lines().any(|l| l.starts_with("tx0/go:self-assignment warning high ")), "{rules}");
+    assert!(
+        !rules.contains("tx0/go:redundant-break"),
+        "strict rules do not run in the default tier: {rules}"
+    );
+    assert_eq!(at(&replies[2], "result.structuredContent.applied").as_bool(), Some(false));
+    let skipped = array_at(&replies[3], "result.structuredContent.skipped");
+    assert!(str_at(&skipped[0], "reason").starts_with("it has no fix"), "{skipped:?}");
+    let (none, _) = text_of(&replies[4]);
+    assert!(none.starts_with("no rule runs on README.md"), "{none}");
+    // Unknown arguments are left to the schema, which says no more properties.
+    let (_, error) = text_of(&replies[5]);
+    assert!(!error);
+
+    let listed = mcp(&project, &[r#"{"jsonrpc":"2.0","id":1,"method":"tools/list"}"#.to_owned()]);
+    for tool in array_at(&listed[0], "result.tools") {
+        let name = str_at(tool, "name");
+        assert!(
+            tool.get("inputSchema").and_then(|s| s.get("additionalProperties")).and_then(Value::as_bool)
+                == Some(false)
+                || ["check", "check_text", "rules", "metrics", "coverage", "gate"].contains(&name),
+            "{name} has a tight schema"
+        );
+    }
+}
+
+#[test]
+fn unsafe_fixes_need_consent_and_suppressions_use_the_file_syntax() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"all\"\n");
+    project.write("a.py", "def f(x):\n    x = x\n    return x\n");
+    let check = mcp(&project, &[call(1, "check", "{}")]);
+    let findings = array_at(&check[0], "result.structuredContent.findings");
+    let assign = findings.iter().find(|f| str_at(f, "rule") == "tx0/python:self-assignment").unwrap();
+    let id = str_at(assign, "id").to_owned();
+    let replies = mcp(&project, &[call(1, "suppress", &format!(r#"{{"id":"{id}","reason":"kept"}}"#))]);
+    let (written, error) = text_of(&replies[0]);
+    assert!(!error, "{written}");
+    assert_eq!(
+        str_at(&replies[0], "result.structuredContent.comment"),
+        "# tx0: ignore[tx0/python:self-assignment] reason=\"kept\""
+    );
+    let unsafe_fix =
+        findings.iter().find(|f| at(f, "fix").get("applicability").and_then(Value::as_str) == Some("unsafe"));
+    if let Some(finding) = unsafe_fix {
+        let before = project.read("a.py");
+        let id = str_at(finding, "id");
+        let replies = mcp(&project, &[call(1, "fix", &format!(r#"{{"id":"{id}"}}"#))]);
+        let skipped = array_at(&replies[0], "result.structuredContent.skipped");
+        assert_eq!(skipped.len(), 1);
+        assert!(str_at(&skipped[0], "reason").contains("unsafe: true"));
+        assert_eq!(project.read("a.py"), before);
+    }
+}
+
+#[test]
+fn fix_applies_a_safe_fix_by_default_and_returns_the_diff() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"strict\"\n");
+    let go =
+        "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
+    project.write("p.go", go);
+    let check = mcp(&project, &[call(1, "check", "{}")]);
+    let findings = array_at(&check[0], "result.structuredContent.findings");
+    let id = str_at(&findings[0], "id").to_owned();
+    let replies = mcp(
+        &project,
+        &[call(1, "explain", &format!(r#"{{"id":"{id}"}}"#)), call(2, "fix", &format!(r#"{{"id":"{id}"}}"#))],
+    );
+    let (card, _) = text_of(&replies[0]);
+    assert!(
+        card.contains("    -\t\tbreak\n") && card.contains("corrected: the diff above, a safe fix"),
+        "{card}"
+    );
+    assert!(card.contains("certainty: low"), "{card}");
+    assert_eq!(at(&replies[1], "result.structuredContent.applied").as_bool(), Some(true));
+    assert!(str_at(&replies[1], "result.structuredContent.diff").contains("-\t\tbreak\n"));
+    assert!(!project.read("p.go").contains("break"));
+}
+
+#[test]
+fn init_configures_every_client_with_valid_files_and_runs_twice_without_change() {
+    let project = Project::new();
+    project.write("AGENTS.md", "# Project\n\nOur rules.\n");
+    project.write(
+        ".claude/settings.json",
+        "{\"model\": \"opus\", \"hooks\": {\"PostToolUse\": [{\"matcher\": \"Bash\", \"hooks\": []}]}}\n",
+    );
+    let clients = ["claude", "codex", "cursor", "gemini", "copilot", "cline", "windsurf", "zed", "aider"];
+    let mut args = vec!["init", "--agents", "--user"];
+    for client in clients {
+        args.extend(["--client", client]);
+    }
+    let dry = project.tx0(&[&args[..], &["--dry-run"]].concat());
+    assert_eq!(dry.code, Some(0), "{dry:?}");
+    assert!(
+        dry.stdout.contains("+++ b/.mcp.json") && dry.stdout.ends_with("Nothing was written (--dry-run).\n"),
+        "{}",
+        dry.stdout
+    );
+    assert!(!project.root().join(".mcp.json").exists());
+
+    let run = project.tx0(&args);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    let home = project.outside("home");
+    let json_files = [
+        project.root().join(".claude/settings.json"),
+        project.root().join(".mcp.json"),
+        project.root().join(".cursor/mcp.json"),
+        project.root().join(".gemini/settings.json"),
+        project.root().join(".vscode/mcp.json"),
+        project.root().join(".zed/settings.json"),
+        home.join(".config/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json"),
+        home.join(".codeium/windsurf/mcp_config.json"),
+    ];
+    for file in &json_files {
+        let text = std::fs::read_to_string(file).unwrap_or_else(|e| panic!("{}: {e}", file.display()));
+        let value = json(&text);
+        assert!(text.contains("\"mcp\"") || text.contains("tx0 hook"), "{}", file.display());
+        assert!(matches!(value, Value::Object(_)), "{}", file.display());
+    }
+    let claude = json(&project.read(".claude/settings.json"));
+    assert_eq!(str_at(&claude, "model"), "opus", "settings are kept");
+    assert_eq!(array_at(&claude, "hooks.PostToolUse").len(), 2);
+    assert_eq!(str_at(&claude, "hooks.PreToolUse.0.hooks.0.command"), "tx0 hook --before");
+    assert_eq!(str_at(&json(&project.read(".mcp.json")), "mcpServers.tx0.command"), "tx0");
+    assert_eq!(str_at(&json(&project.read(".vscode/mcp.json")), "servers.tx0.type"), "stdio");
+    assert_eq!(str_at(&json(&project.read(".zed/settings.json")), "context_servers.tx0.command"), "tx0");
+    let gemini = json(&project.read(".gemini/settings.json"));
+    assert_eq!(str_at(&gemini, "hooks.AfterTool.0.hooks.0.command"), "tx0 hook");
+
+    let codex = std::fs::read_to_string(home.join(".codex/config.toml")).unwrap();
+    let document = tx0_toml::parse(&codex).expect("valid TOML");
+    assert!(document.get("mcp_servers.tx0.command").is_ok(), "{codex}");
+
+    let aider = project.read(".aider.conf.yml");
+    assert_eq!(aider, "lint-cmd:\n  - \"tx0 hook\"\nauto-lint: true\nread:\n  - AGENTS.md\n");
+    for line in aider.lines() {
+        assert!(line.starts_with("  - ") || (line.contains(':') && !line.starts_with(' ')), "YAML: {line}");
+    }
+
+    let agents = project.read("AGENTS.md");
+    assert!(
+        agents.starts_with("# Project\n\nOur rules.\n\n<!-- tx0:begin -->\n## Static analysis with tx0\n"),
+        "{agents}"
+    );
+    assert!(agents.contains("check_changed") && agents.ends_with("<!-- tx0:end -->\n"), "{agents}");
+    let cursor = project.read(".cursor/rules/tx0.mdc");
+    assert!(
+        cursor.starts_with("---\ndescription: Static analysis with tx0\nalwaysApply: true\n---\n"),
+        "{cursor}"
+    );
+    assert!(project.read("CLAUDE.md").contains("## Static analysis with tx0"));
+
+    let again = project.tx0(&args);
+    assert_eq!(again.code, Some(0));
+    assert!(!again.stdout.contains("\ncreated ") && !again.stdout.contains("\nchanged "), "{}", again.stdout);
+    assert!(again.stdout.contains("already set up: "), "{}", again.stdout);
+}
+
+#[test]
+fn init_detects_clients_and_leaves_the_home_directory_alone_by_default() {
+    let project = Project::new();
+    let home = project.outside("home");
+    std::fs::create_dir_all(home.join(".codex")).unwrap();
+    std::fs::create_dir_all(project.root().join(".cursor")).unwrap();
+    let run: Run = project.command().args(["init", "--agents"]).env("PATH", "").output().unwrap().into();
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert!(run.stdout.contains(" · Codex CLI, Cursor\n"), "{}", run.stdout);
+    assert!(
+        run.stdout.contains(
+            "~/.codex/config.toml (tool server `tx0 mcp`) is outside the repository; run with --user"
+        ),
+        "{}",
+        run.stdout
+    );
+    assert!(!home.join(".codex/config.toml").exists());
+    assert!(project.root().join(".cursor/mcp.json").exists());
+    assert!(project.root().join("AGENTS.md").exists());
+
+    let unknown = project.tx0(&["init", "--agents", "--client", "vim"]);
+    assert_eq!(unknown.code, Some(2));
+    assert!(unknown.stderr.contains("unknown client `vim`"), "{}", unknown.stderr);
+
+    let bare = Project::new();
+    let none: Run = bare.command().args(["init", "--agents"]).env("PATH", "").output().unwrap().into();
+    assert!(none.stdout.contains("no coding agent found; name one with --client"), "{}", none.stdout);
+    let commented = Project::new();
+    commented.write(".zed/settings.json", "{\n  // my settings\n  \"theme\": \"One\"\n}\n");
+    let kept = commented.tx0(&["init", "--agents", "--client", "zed"]);
+    assert_eq!(kept.code, Some(0), "{kept:?}");
+    let zed = commented.read(".zed/settings.json");
+    assert!(zed.contains("// my settings") && zed.contains("\"context_servers\""), "{zed}");
+    let broken = Project::new();
+    broken.write(".zed/settings.json", "{ \"theme\": ");
+    let left = broken.tx0(&["init", "--agents", "--client", "zed"]);
+    assert!(left.stdout.contains("is not valid JSON"), "{}", left.stdout);
+    assert!(left.stdout.contains("\"context_servers\""), "what to add by hand: {}", left.stdout);
+    assert_eq!(broken.read(".zed/settings.json"), "{ \"theme\": ");
+}

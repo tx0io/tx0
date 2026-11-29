@@ -266,7 +266,7 @@ impl Analysis for NullFlow<'_> {
     }
 
     fn boundary(&self, _: &Body) -> State {
-        State::reached()
+        State::start()
     }
 
     fn transfer_block(&self, body: &Body, block: BlockId, state: &mut State) {

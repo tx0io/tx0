@@ -1,6 +1,6 @@
 use tx0_c::kind::{MINUS, PREFIX_EXPR};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::parts::text;
 use super::{as_written, info};
@@ -38,6 +38,10 @@ impl Default for UnsignedNegation {
 impl Rule for UnsignedNegation {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[PREFIX_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

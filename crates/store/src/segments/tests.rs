@@ -438,3 +438,29 @@ fn scale_open_cost_does_not_grow_with_the_store() {
         assert_eq!(store.stats().segments, segments);
     }
 }
+
+/// A handle that ends with many records in its segment seals it, so the next handle reads no
+/// sidecar; one that ends with a few leaves the segment for the next writer to fill.
+#[test]
+fn a_large_segment_is_sealed_when_its_handle_ends() {
+    let dir = TempDir::new();
+    let sidecars = || {
+        fs::read_dir(dir.path().join("segments"))
+            .unwrap()
+            .filter(|e| e.as_ref().unwrap().path().extension().is_some_and(|x| x == SIDECAR))
+            .count()
+    };
+    let store = SegmentStore::open(dir.path(), Config::default()).unwrap();
+    let few: Vec<Fingerprint> = (0..10u32).map(|i| store.put(&i.to_le_bytes()).unwrap()).collect();
+    drop(store);
+    assert_eq!(sidecars(), 1);
+    let store = SegmentStore::open(dir.path(), Config::default()).unwrap();
+    let many: Vec<Fingerprint> =
+        (10..10 + SEAL_ON_CLOSE as u32).map(|i| store.put(&i.to_le_bytes()).unwrap()).collect();
+    drop(store);
+    assert_eq!(sidecars(), 0);
+    let store = SegmentStore::open(dir.path(), Config::default()).unwrap();
+    for name in few.iter().chain(&many) {
+        assert_eq!(store.get(*name).unwrap().map(|b| Store::name_of(&b)), Some(*name));
+    }
+}

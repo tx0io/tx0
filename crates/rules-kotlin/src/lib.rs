@@ -39,9 +39,11 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
         rules,
         summarize: None,
+        imports: None,
     }
 }
 
@@ -89,6 +91,12 @@ fn comment_body(comment: &str) -> &str {
         .strip_prefix("//")
         .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
         .unwrap_or(comment)
+}
+
+/// Whether a path holds tests: it is in a directory named `test` or `tests`, as in the
+/// layout of Gradle and Maven.
+fn tests(path: &str) -> bool {
+    path.contains("/test/") || path.contains("/tests/") || path.starts_with("test/")
 }
 
 /// Build output and the files of build tools, and test data that holds Kotlin files as

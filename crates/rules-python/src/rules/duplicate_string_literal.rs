@@ -1,6 +1,6 @@
 use tx0_config::{Level, ParamValue, RuleInfo, Tier};
 use tx0_python::kind::{DICT_ENTRY, EXPR_STMT, STRING_LIT, SUBSCRIPT_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info_with;
@@ -39,6 +39,10 @@ impl Rule for DuplicateStringLiteral {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[STRING_LIT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let min_count = usize::try_from(cx.integer("min-count")).unwrap_or(usize::MAX);
         let min_length = usize::try_from(cx.integer("min-length")).unwrap_or(usize::MAX);
@@ -67,7 +71,7 @@ impl Rule for DuplicateStringLiteral {
         }
         for (first, count) in counts {
             if count >= min_count {
-                let text = crate::syntax::one_line(cx, first);
+                let text = cx.one_line(first);
                 cx.report(first, format!("the string {text} is written {count} times in this file")).emit();
             }
         }

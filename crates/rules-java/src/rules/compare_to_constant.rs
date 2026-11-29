@@ -1,11 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{BINARY_EXPR, INT_LITERAL, LITERAL, MINUS, PREFIX_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, operation, recovered, unparen};
+use crate::syntax::{Call, operation, recovered, unparen};
 use crate::types::{Type, type_of};
 
 /// `a.compareTo(b) == 1` assumes a result that `compareTo` does not promise: it returns
@@ -41,6 +41,10 @@ impl Rule for CompareToConstant {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for expr in cx.nodes_of(BINARY_EXPR) {
@@ -59,7 +63,7 @@ impl Rule for CompareToConstant {
             }
             let name = String::from_utf8_lossy(parts.name.text()).into_owned();
             let sign = if value > 0 { "> 0" } else { "< 0" };
-            let text = one_line(cx, expr);
+            let text = cx.one_line(expr);
             cx.report(expr, format!("`{text}` assumes `{name}` returns exactly {value}"))
                 .note(format!(
                     "`{name}` may return any {} number; `{sign}` tests the order",

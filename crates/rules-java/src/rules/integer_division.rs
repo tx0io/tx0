@@ -1,11 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ARG_LIST, ASSIGN_EXPR, BINARY_EXPR, CAST_EXPR, DECLARATOR, DIMS, PAREN_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::{Scopes, type_child};
-use crate::syntax::{Call, one_line, operation, recovered};
+use crate::syntax::{Call, operation, recovered};
 use crate::types::{Type, declared_type, names_class, type_of, unbox};
 
 /// `double ratio = done / total;` with two integers divides as integers and drops the
@@ -41,6 +41,10 @@ impl Rule for IntegerDivision {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for expr in cx.nodes_of(BINARY_EXPR) {
@@ -63,7 +67,7 @@ impl Rule for IntegerDivision {
             {
                 continue;
             }
-            let text = one_line(cx, expr);
+            let text = cx.one_line(expr);
             cx.report(
                 expr,
                 format!("`{text}` divides integers, dropping the fraction before the conversion"),

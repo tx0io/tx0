@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
 use tx0_python::kind::{ASSERT_STMT, TUPLE_EXPR};
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -35,6 +35,10 @@ impl Default for AssertTuple {
 impl Rule for AssertTuple {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSERT_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

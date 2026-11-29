@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info, library_function};
 use crate::facts::Calls;
 use crate::scope::Scopes;
-use crate::syntax::{may_vary, one_line, same_tokens};
+use crate::syntax::{may_vary, same_tokens};
 
 /// `memcpy(buf, buf, n)` or `strcpy(s, s)`: these functions require that source and
 /// destination do not overlap, and a copy of a buffer onto itself either does nothing or
@@ -34,6 +34,10 @@ impl Rule for CopyOntoItself {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         let names: [&[u8]; 5] = [b"memcpy", b"strcpy", b"strncpy", b"strcat", b"strncat"];
@@ -50,7 +54,7 @@ impl Rule for CopyOntoItself {
                 continue;
             }
             let name = String::from_utf8_lossy(call.name()).into_owned();
-            let buffer = one_line(cx, *destination);
+            let buffer = cx.one_line(*destination);
             cx.report(call.node, format!("`{name}` copies `{buffer}` onto itself"))
                 .note("source and destination must not overlap; one of them is probably the wrong buffer")
                 .emit();

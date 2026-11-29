@@ -3,12 +3,12 @@ use tx0_c::kind::{
     PREFIX_EXPR, R_PAREN,
 };
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
 use crate::scope::Scopes;
-use crate::syntax::{Operation, one_line, operation};
+use crate::syntax::{Operation, operation};
 
 /// `flags & MASK == 0`: comparisons bind tighter than `&`, `|` and `^`, so this is
 /// `flags & (MASK == 0)`, a test of the lowest bit against the result of a comparison. The
@@ -25,7 +25,7 @@ impl BitwisePrecedence {
     pub(crate) fn new() -> Self {
         Self(info(
             "bitwise-precedence",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a comparison is an operand of a bitwise operator without parentheses",
@@ -46,6 +46,10 @@ impl Rule for BitwisePrecedence {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for expr in cx.nodes_of(BINARY_EXPR) {
@@ -62,7 +66,7 @@ impl Rule for BitwisePrecedence {
                 continue;
             }
             let operator = String::from_utf8_lossy(op.operator.text()).into_owned();
-            let text = one_line(cx, comparison);
+            let text = cx.one_line(comparison);
             cx.report(expr, format!("`{text}` is compared before `{operator}` is applied"))
                 .note(format!(
                     "comparisons bind tighter than `{operator}`; put the bitwise operation in parentheses"

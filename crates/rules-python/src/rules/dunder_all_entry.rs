@@ -10,7 +10,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::{ScopeKind, Scopes};
-use crate::syntax::{one_line, string_value, unparen};
+use crate::syntax::{string_value, unparen};
 
 /// `__all__ = ["load", "dump", Loader]`: `__all__` lists the names that `from module
 /// import *` copies, as strings. An entry that is not a string makes the star import
@@ -80,7 +80,7 @@ impl Rule for DunderAllEntry {
         for list in lists {
             for entry in list.children() {
                 let Some(value) = string_value(unparen(entry)) else {
-                    let shown = one_line(cx, entry);
+                    let shown = cx.one_line(entry);
                     cx.report(
                         entry,
                         format!("`{shown}` in `__all__` is not a string, so `import *` raises `TypeError`"),

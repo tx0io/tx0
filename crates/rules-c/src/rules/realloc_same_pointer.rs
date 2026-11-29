@@ -1,6 +1,6 @@
 use tx0_c::kind::{ASSIGN_EXPR, EQ};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info, library_function};
 use crate::facts::Calls;
@@ -38,6 +38,10 @@ impl Rule for ReallocSamePointer {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR]).tokens(&["realloc"])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         if !library_function(&scopes, b"realloc") {
@@ -59,7 +63,7 @@ impl Rule for ReallocSamePointer {
             {
                 continue;
             }
-            let name = crate::syntax::one_line(cx, target);
+            let name = cx.one_line(target);
             cx.report(assign, format!("if `realloc` fails, `{name}` becomes NULL and the old block leaks"))
                 .note("assign the result to another variable and check it before replacing the pointer")
                 .emit();

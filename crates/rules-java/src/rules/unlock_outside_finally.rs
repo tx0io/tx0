@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{EXPR_STMT, FINALLY_CLAUSE, METHOD_CALL};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{Call, enclosing, is_body, one_line, same_tokens};
+use crate::syntax::{Call, enclosing, is_body, same_tokens};
 
 /// `lock.lock(); work(); lock.unlock();` never releases the lock when `work()` throws: every
 /// thread that asks for it afterwards blocks forever. The release belongs in a `finally`
@@ -37,6 +37,10 @@ impl Rule for UnlockOutsideFinally {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXPR_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for stmt in cx.nodes_of(EXPR_STMT) {
             let Some(expr) = stmt.first_child().filter(|e| e.kind() == METHOD_CALL) else { continue };
@@ -61,7 +65,7 @@ impl Rule for UnlockOutsideFinally {
             if unlocks.is_empty() || unlocks.iter().any(in_finally) {
                 continue;
             }
-            let text = one_line(cx, lock);
+            let text = cx.one_line(lock);
             cx.report(expr, format!("`{text}` is not released in a `finally` block"))
                 .label(unlocks[0], "released here, but not when an exception is thrown")
                 .note("release it in the `finally` block of a `try` that starts right after `lock()`")

@@ -1,6 +1,6 @@
 use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
 use tx0_go::kind::{AMP_AMP, BINARY_EXPR, PAREN_EXPR, PIPE_PIPE};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -24,11 +24,11 @@ impl ComplexCondition {
             &["maintainability"],
             "a boolean expression chains more `&&` and `||` operators than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_operators".to_owned(),
-            default: ParamValue::Integer(4),
-            description: "the most `&&` and `||` operators one expression may chain".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_operators",
+            ParamValue::Integer(4),
+            "the most `&&` and `||` operators one expression may chain",
+        )];
         Self(info)
     }
 }
@@ -42,6 +42,10 @@ impl Default for ComplexCondition {
 impl Rule for ComplexCondition {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

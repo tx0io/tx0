@@ -3,7 +3,7 @@ use tx0_java::kind::{ASSIGN_EXPR, CONDITIONAL_EXPR, DO_STMT, IF_STMT, WHILE_STMT
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::{one_line, operation, unparen};
+use crate::syntax::{operation, unparen};
 
 /// `if (done = true)` assigns instead of comparing: the condition is always the assigned
 /// value, and the variable changes as a side effect. Java accepts it only for `boolean`
@@ -51,7 +51,7 @@ impl Rule for AssignmentAsCondition {
             if condition.kind() != ASSIGN_EXPR || operation(condition).is_none_or(|op| op.operator != "=") {
                 continue;
             }
-            let text = one_line(cx, condition);
+            let text = cx.one_line(condition);
             cx.report(condition, format!("`{text}` assigns; the condition is always the assigned value"))
                 .note("`==` compares")
                 .emit();

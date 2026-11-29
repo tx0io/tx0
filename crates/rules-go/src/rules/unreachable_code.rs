@@ -3,7 +3,7 @@ use tx0_go::kind::{
     BLOCK, BREAK_STMT, CALL_EXPR, CASE_CLAUSE, COLON, COMM_CLAUSE, CONTINUE_STMT, EXPR_STMT,
     FALLTHROUGH_STMT, GOTO_STMT, LABELED_STMT, NAME, RETURN_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -15,7 +15,7 @@ pub(crate) struct UnreachableCode(RuleInfo);
 
 impl UnreachableCode {
     pub(crate) fn new() -> Self {
-        Self(info("unreachable-code", Tier::Default, Level::Warning, &["bug"], "code that can never run"))
+        Self(info("unreachable-code", Tier::Strict, Level::Warning, &["bug"], "code that can never run"))
     }
 }
 
@@ -30,8 +30,12 @@ impl Rule for UnreachableCode {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BLOCK, CASE_CLAUSE, COMM_CLAUSE])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
-        for list in crate::syntax::nodes_of_kinds(cx, &[BLOCK, CASE_CLAUSE, COMM_CLAUSE]) {
+        for list in cx.nodes_of_kinds(&[BLOCK, CASE_CLAUSE, COMM_CLAUSE]) {
             let statements = statements(list);
             for pair in statements.windows(2) {
                 let (last, next) = (pair[0], pair[1]);

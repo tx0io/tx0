@@ -1,9 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{calls_named, one_line};
+use crate::syntax::calls_named;
 use crate::types::is_class;
 
 /// `counter.equals(other)` on an `AtomicInteger`, `AtomicLong` or `AtomicBoolean` compares
@@ -40,6 +40,10 @@ impl Rule for AtomicEquals {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&["equals"])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for (expr, call) in calls_named(cx, &["equals"]) {
@@ -50,7 +54,7 @@ impl Rule for AtomicEquals {
             if !ATOMICS.iter().any(|q| is_class(&scopes, receiver, q)) {
                 continue;
             }
-            let text = one_line(cx, receiver);
+            let text = cx.one_line(receiver);
             cx.report(expr, format!("`{text}.equals(...)` compares the identity of an atomic value"))
                 .note("compare the results of `get()` instead")
                 .emit();

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ASSIGN_EXPR, BINARY_EXPR, INT_LITERAL, LITERAL, MINUS, PREFIX_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -39,9 +39,13 @@ impl Rule for ShiftRange {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR, ASSIGN_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for expr in crate::syntax::nodes_of_kinds(cx, &[BINARY_EXPR, ASSIGN_EXPR]) {
+        for expr in cx.nodes_of_kinds(&[BINARY_EXPR, ASSIGN_EXPR]) {
             let Some(op) = operation(expr) else { continue };
             if !matches!(op.operator, "<<" | ">>" | ">>>" | "<<=" | ">>=" | ">>>=") {
                 continue;

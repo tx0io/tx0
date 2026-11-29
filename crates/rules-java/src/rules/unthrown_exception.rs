@@ -3,12 +3,12 @@ use tx0_java::kind::{
     CLASS_BODY, CLASS_DECL, CLASS_TYPE, EXPR_STMT, EXTENDS_CLAUSE, IDENT, NAME, NEW_EXPR, SWITCH_EXPR,
     SWITCH_RULE, TRY_STMT, TYPE_ARGS,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxNode, SyntaxTree};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, recovered};
+use crate::syntax::recovered;
 
 /// `new IllegalStateException("closed");` on a line of its own: the exception is created
 /// and dropped, and nothing is thrown. `throw` was left out.
@@ -83,6 +83,10 @@ impl Rule for UnthrownException {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXPR_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let tree = cx.tree();
         let mut scopes = None;
@@ -99,7 +103,7 @@ impl Rule for UnthrownException {
             if !is_exception(tree, scopes, class, 0) {
                 continue;
             }
-            let name = one_line(cx, class);
+            let name = cx.one_line(class);
             cx.report(new, format!("this `{name}` is created but not thrown"))
                 .note("an exception has an effect only when it is thrown")
                 .emit();

@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_python::kind::{FUNCTION_DEF, IDENT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::defs::{Params, class_of, decorators, has_default, name};
@@ -21,7 +21,7 @@ impl SpecialMethodArity {
     pub(crate) fn new() -> Self {
         Self(info(
             "special-method-arity",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a special method takes a different number of arguments than Python passes it",
@@ -60,6 +60,10 @@ fn expected(name: &[u8]) -> Option<(usize, usize)> {
 impl Rule for SpecialMethodArity {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

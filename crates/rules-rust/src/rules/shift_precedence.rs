@@ -1,7 +1,8 @@
 use tx0_rule::Context;
 use tx0_rust::kind::BIN_EXPR;
 
-use crate::syntax::{one_line, operation};
+use crate::syntax::one_line_cut;
+use crate::syntax::operation;
 
 declare! {
     /// `1 << n - 1` shifts by `n - 1`: arithmetic binds tighter than shifts in Rust, which
@@ -21,7 +22,7 @@ impl ShiftPrecedence {
             for operand in [op.left, op.right] {
                 let Some(inner) = operation(operand) else { continue };
                 if matches!(inner.operator, "+" | "-" | "*" | "/" | "%") {
-                    let text = one_line(cx, operand);
+                    let text = one_line_cut(cx, operand);
                     cx.report(expr, format!("`{text}` is computed before the shift"))
                         .note(format!("write `({text})` if that is meant"))
                         .emit();

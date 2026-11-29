@@ -140,7 +140,7 @@ pub(crate) fn spawn(
 /// Watches the tree and turns batches of changes into requests. When the system cannot
 /// watch it, or `TX0_UI_POLL` asks for polling, says why and ends; the engine then polls.
 fn watch(root: &std::path::Path, requests: &Sender<Request>) {
-    let options = Options::default();
+    let options = crate::check::index_options();
     let mut scope = Scope::new(root, options);
     let started = if std::env::var_os("TX0_UI_POLL").is_some_and(|v| !v.is_empty() && v != "0") {
         Err("TX0_UI_POLL is set".to_owned())
@@ -167,7 +167,11 @@ fn watch(root: &std::path::Path, requests: &Sender<Request>) {
         });
         if structural {
             scope = Scope::new(root, options);
-            let _ = watch_below(&mut watcher, &mut scope, "");
+            // A directory that cannot be watched would miss its changes; polling sees them.
+            if let Err(why) = watch_below(&mut watcher, &mut scope, "") {
+                let _ = requests.send(Request::Watching(Err(why.to_string())));
+                return;
+            }
         }
         let paths = events
             .into_iter()
@@ -468,7 +472,8 @@ impl Engine<'_> {
         let root = &self.target.root;
         let io = |e| Error::Io(root.clone(), e);
         let start = Instant::now();
-        let changes = self.index.refresh_with(root, &self.state.probe, Options::default()).map_err(io)?;
+        let changes =
+            self.index.refresh_with(root, &self.state.probe, crate::check::index_options()).map_err(io)?;
         if !changes.is_empty() || changes.read > 0 {
             self.state.save(&self.index)?;
         }
@@ -521,7 +526,7 @@ impl Engine<'_> {
         let start = Instant::now();
         let changes = if structural {
             self.scope = Scope::new(&root, Options::default());
-            self.index.refresh_with(&root, &self.state.probe, Options::default()).map_err(io)?
+            self.index.refresh_with(&root, &self.state.probe, crate::check::index_options()).map_err(io)?
         } else {
             self.index.refresh_paths(&mut self.scope, paths).map_err(io)?
         };
@@ -582,7 +587,8 @@ impl Engine<'_> {
 
     fn fix(&self, id: &str, path: &str, unsafe_too: bool) -> Result<String, Error> {
         let target = Target { root: self.target.root.clone(), scope: vec![path.to_owned()] };
-        let options = fix::Options { unsafe_too, dry_run: false, diff: false, ids: vec![id] };
+        let options =
+            fix::Options { unsafe_too, dry_run: false, diff: false, ids: vec![id], named_safe_only: false };
         let fixed = fix::compute(&self.tree, &target, &options)?;
         if let Some((_, reason)) = fixed.skipped.first() {
             return Err(Error::Invalid(reason.clone()));

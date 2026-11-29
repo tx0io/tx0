@@ -1,0 +1,19 @@
+[package]
+name = "tx0-sql"
+description = "SQL lexer and parser for several dialects, producing lossless syntax trees."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[dependencies]
+tx0-syntax.workspace = true
+
+[dev-dependencies]
+tx0-testkit = { path = "../testkit" }
+
+[lints]
+workspace = true

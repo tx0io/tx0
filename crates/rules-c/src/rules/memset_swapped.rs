@@ -1,12 +1,12 @@
 use tx0_c::kind::INT_LITERAL;
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info, library_function};
 use crate::scope::Scopes;
-use crate::syntax::{Call, int_literal, literal_token, one_line, unparen};
+use crate::syntax::{Call, int_literal, literal_token, unparen};
 
 /// `memset(p, n, 0)`: the length is zero, so nothing is written. The value and the length
 /// were swapped: `memset(p, 0, n)` was meant.
@@ -39,6 +39,10 @@ impl Rule for MemsetSwapped {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR]).text(&["memset"])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         if !cx.text().contains("memset") {
             return;
@@ -53,7 +57,7 @@ impl Rule for MemsetSwapped {
             if !is_zero(*length) || is_zero(*value) || !as_written(&scopes, call.node) {
                 continue;
             }
-            let (value_text, length_text) = (one_line(cx, *value), one_line(cx, *length));
+            let (value_text, length_text) = (cx.one_line(*value), cx.one_line(*length));
             cx.report(
                 call.node,
                 format!("`memset` writes zero bytes here; `{value_text}` looks like the length"),

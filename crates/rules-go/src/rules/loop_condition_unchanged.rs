@@ -3,7 +3,7 @@ use tx0_go::kind::{
     ARROW, BINARY_EXPR, BREAK_STMT, CALL_EXPR, FOR_CLAUSE, FOR_STMT, GOTO_STMT, INDEX_EXPR, NAME,
     RETURN_STMT, SELECTOR_EXPR, SLICE_EXPR, STAR, UNARY_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -50,6 +50,10 @@ impl Rule for LoopConditionUnchanged {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for stmt in cx.nodes_of(FOR_STMT) {
@@ -66,7 +70,7 @@ impl Rule for LoopConditionUnchanged {
             {
                 continue;
             }
-            let shown = crate::syntax::one_line(cx, condition);
+            let shown = cx.one_line(condition);
             cx.report(
                 condition,
                 format!("nothing in the loop changes `{shown}` or leaves it, so it never ends once entered"),

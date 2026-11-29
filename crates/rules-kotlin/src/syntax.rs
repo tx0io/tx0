@@ -6,39 +6,20 @@ use std::rc::Rc;
 
 use tx0_kotlin::kind::*;
 use tx0_rule::Context;
-use tx0_syntax::{SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree};
+use tx0_syntax::{SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, shape};
+
+pub(crate) use tx0_syntax::shape::snippet;
+
+pub(crate) use tx0_syntax::shape::{descendants_within, same_tokens};
 
 /// The text of a node.
 pub(crate) fn text(node: SyntaxNode<'_>) -> &str {
     std::str::from_utf8(node.text()).unwrap_or("")
 }
 
-/// The text of a node on one line, with runs of whitespace and line breaks collapsed, and
-/// shortened when it is long.
-pub(crate) fn one_line(node: SyntaxNode<'_>) -> String {
-    let mut out = String::new();
-    for word in text(node).split_whitespace() {
-        if !out.is_empty() {
-            out.push(' ');
-        }
-        out.push_str(word);
-    }
-    if out.chars().count() > 60 {
-        let cut: String = out.chars().take(57).collect();
-        return format!("{cut}...");
-    }
-    out
-}
-
-/// The expression inside any parentheses.
-pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
-    while node.kind() == PAREN_EXPR {
-        match node.first_child() {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
+/// An expression without the parentheses around it.
+pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    shape::innermost(node, PAREN_EXPR)
 }
 
 /// Whether the tree has an ERROR node inside `node`, so that what it means is uncertain.
@@ -178,11 +159,33 @@ pub(crate) fn token_text(token: SyntaxToken<'_>) -> &str {
 /// Whether an expression names `name`: a simple name, or a qualified name ending in it,
 /// such as `GlobalScope` and `kotlinx.coroutines.GlobalScope`; `name` may be qualified too.
 pub(crate) fn names(expr: SyntaxNode<'_>, name: &str) -> bool {
-    let written: String = text(expr).chars().filter(|c| !c.is_whitespace()).collect();
     if !matches!(expr.kind(), NAME_REF | DOT_EXPR) {
         return false;
     }
-    written == name || written.ends_with(&format!(".{name}")) && expr.kind() == DOT_EXPR
+    // Only the last tokens are compared, so that a long chain costs no more than a short one.
+    let parts = name.split('.').count();
+    let Ok(wanted) = u32::try_from(2 * parts - 1) else { return false };
+    let ids = expr.token_ids();
+    let count = ids.end - ids.start;
+    let start = if count == wanted {
+        ids.start
+    } else if count > wanted && expr.kind() == DOT_EXPR {
+        let dot = expr.tree().token(tx0_syntax::TokenId(ids.end - wanted - 1));
+        if dot.kind() != DOT {
+            return false;
+        }
+        ids.end - wanted
+    } else {
+        return false;
+    };
+    let mut expected = name.split('.');
+    (start..ids.end).enumerate().all(|(i, id)| {
+        let token = expr.tree().token(tx0_syntax::TokenId(id));
+        if i % 2 == 1 {
+            return token.kind() == DOT;
+        }
+        expected.next().is_some_and(|part| token.text() == part.as_bytes())
+    })
 }
 
 /// The text of a string literal without templates, with escapes left as written, and
@@ -422,18 +425,6 @@ pub(crate) fn function_body(decl: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
         return Some(block);
     }
     initializer(decl)
-}
-
-/// Whether two nodes are the same code, token by token.
-pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
-    let (mut left, mut right) = (a.tokens(), b.tokens());
-    loop {
-        match (left.next(), right.next()) {
-            (None, None) => return true,
-            (Some(l), Some(r)) if l.kind() == r.kind() && l.text() == r.text() => {}
-            _ => return false,
-        }
-    }
 }
 
 /// Whether evaluating an expression may give different results each time or change

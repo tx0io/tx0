@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{calls, info};
 
@@ -36,6 +36,14 @@ const BROKEN: [&str; 7] = ["md2", "md4", "md5", "sha1", "sha-1", "rsa-md5", "rsa
 impl Rule for BrokenHashFunction {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_ts::kind::CALL_EXPR, tx0_ts::kind::NEW_EXPR]).tokens(&[
+            "createHash",
+            "createHmac",
+            "digest",
+        ])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

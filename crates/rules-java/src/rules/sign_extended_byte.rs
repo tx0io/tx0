@@ -1,12 +1,12 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ARRAY_ACCESS, BINARY_EXPR, FIELD_ACCESS, NAME_REF};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::facts::element_type;
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, operation, recovered, unparen};
+use crate::syntax::{operation, recovered, unparen};
 use crate::types::{Type, type_of};
 
 /// `(bytes[0] << 8) | bytes[1]` meant to join two bytes into one number, but a `byte` is
@@ -42,6 +42,10 @@ impl Rule for SignExtendedByte {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         let mut found = Vec::new();
@@ -59,7 +63,7 @@ impl Rule for SignExtendedByte {
         found.sort_by_key(|n| n.id());
         found.dedup();
         for operand in found {
-            let text = one_line(cx, operand);
+            let text = cx.one_line(operand);
             cx.report(
                 operand,
                 format!("`{text}` is a signed byte; without `& 0xFF` its sign fills the high bits"),

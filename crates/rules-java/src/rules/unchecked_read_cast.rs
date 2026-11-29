@@ -1,9 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{BYTE_KW, CAST_EXPR, CHAR_KW, PRIMITIVE_TYPE};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
-use crate::syntax::{Call, one_line, unparen};
+use crate::syntax::{Call, unparen};
 
 /// `(char) reader.read()` and `(byte) in.read()` convert the result before it can be
 /// compared with -1, the value that means the end of the input. After the cast, the end
@@ -17,7 +17,7 @@ impl UncheckedReadCast {
     pub(crate) fn new() -> Self {
         Self(info(
             "unchecked-read-cast",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "the result of `read()` is cast to `char` or `byte` before the end of input is checked",
@@ -36,6 +36,10 @@ impl Rule for UncheckedReadCast {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CAST_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for cast in cx.nodes_of(CAST_EXPR) {
             let Some(ty) = cast.first_child().filter(|t| t.kind() == PRIMITIVE_TYPE) else { continue };
@@ -51,7 +55,7 @@ impl Rule for UncheckedReadCast {
             if !call.named("read") || call.arg_count() != 0 || call.receiver.is_none() {
                 continue;
             }
-            let text = one_line(cx, operand);
+            let text = cx.one_line(operand);
             cx.report(cast, format!("`{text}` is cast to `{target}` before it is compared with -1"))
                 .note("keep the result in an `int`, compare it with -1, and cast afterwards")
                 .emit();

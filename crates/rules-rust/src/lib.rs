@@ -37,9 +37,11 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
         rules,
         summarize: None,
+        imports: None,
     }
 }
 
@@ -87,6 +89,12 @@ fn comment_body(comment: &str) -> &str {
         .strip_prefix("//")
         .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
         .unwrap_or(comment)
+}
+
+/// Whether a path holds tests: Cargo builds the files under a `tests` directory as
+/// integration tests. Unit tests share their files with the code they test.
+fn tests(path: &str) -> bool {
+    path.starts_with("tests/") || path.contains("/tests/")
 }
 
 /// Build output, vendored dependencies, and directories of test inputs, which hold Rust

@@ -2,13 +2,13 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{
     BLOCK, BREAK_STMT, FIELD_ACCESS, FOREACH_STMT, METHOD_CALL, NAME_REF, RETURN_STMT, THIS_EXPR, THROW_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::decl::simple_name;
 use crate::scope::Scopes;
-use crate::syntax::{Call, is_body, one_line, same_tokens, unparen};
+use crate::syntax::{Call, is_body, same_tokens, unparen};
 use crate::types::class_type_of;
 
 /// `for (String name : names) { if (name.isEmpty()) names.remove(name); }` changes the
@@ -49,6 +49,10 @@ impl Rule for ModifiedWhileIterating {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOREACH_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for stmt in cx.nodes_of(FOREACH_STMT) {
@@ -79,7 +83,7 @@ impl Rule for ModifiedWhileIterating {
                 if expr.ancestors().take_while(|a| *a != stmt).any(is_body) || leaves_after(expr, stmt) {
                     continue;
                 }
-                let text = one_line(cx, iterable);
+                let text = cx.one_line(iterable);
                 let name = String::from_utf8_lossy(call.name.text()).into_owned();
                 cx.report(expr, format!("`{name}` changes `{text}` while the loop iterates over it"))
                     .label(iterable, "iterated here")

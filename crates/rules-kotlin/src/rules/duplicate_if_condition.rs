@@ -53,7 +53,7 @@ impl Rule for DuplicateIfCondition {
                             condition,
                             format!(
                                 "the condition `{}` repeats an earlier one in the chain",
-                                one_line(condition)
+                                snippet(condition)
                             ),
                         )
                         .label(*earlier, "first tested here")

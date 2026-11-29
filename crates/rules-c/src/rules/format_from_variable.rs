@@ -1,11 +1,11 @@
 use tx0_c::kind::{FIELD_EXPR, INDEX_EXPR, NAME_REF};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info, library_function};
 use crate::facts::Calls;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `printf(msg)`: if the text contains `%`, `printf` reads arguments that were never
 /// passed, and `%n` writes to memory; when the text comes from input, that is a way in.
@@ -38,6 +38,10 @@ impl Rule for FormatFromVariable {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         let functions: [(&[u8], usize); 6] = [
@@ -67,7 +71,7 @@ impl Rule for FormatFromVariable {
                 continue;
             }
             let name = String::from_utf8_lossy(call.name()).into_owned();
-            let text = one_line(cx, format);
+            let text = cx.one_line(format);
             cx.report(format, format!("`{text}` is used as the format of `{name}`"))
                 .note(
                     "a `%` in the text reads arguments that were not passed; print it with a `\"%s\"` format",

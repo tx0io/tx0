@@ -27,7 +27,7 @@ impl NullDereference {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "null-dereference",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-476"],
             "a pointer is dereferenced where it is NULL on every path",

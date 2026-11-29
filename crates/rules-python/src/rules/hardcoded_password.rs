@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ASSIGN_STMT, ATTRIBUTE_EXPR, DICT_ENTRY, IDENT, KEYWORD_ARG, NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -43,6 +43,10 @@ const SUFFIXES: &[&str] =
 impl Rule for HardcodedPassword {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_STMT, KEYWORD_ARG, DICT_ENTRY])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

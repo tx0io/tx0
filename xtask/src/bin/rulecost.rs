@@ -27,7 +27,7 @@ use std::time::Duration;
 use std::{env, fs, thread};
 
 use tx0_config::{Catalog, Config, Effective, RuleInfo, Tier, resolve};
-use tx0_rule::{Context, LanguagePack, Rule, analyze};
+use tx0_rule::{Context, LanguagePack, Rule, Triggers, analyze};
 use tx0_sys::counting::{Counting, thread_allocations};
 
 #[path = "../samples.rs"]
@@ -105,7 +105,7 @@ impl Options {
         let mut options = Self {
             dirs: Vec::new(),
             samples: None,
-            jobs: thread::available_parallelism().map_or(1, usize::from),
+            jobs: tx0_parallel::threads(),
             top: 40,
             out: None,
             budget: None,
@@ -234,6 +234,10 @@ struct Timed<'r> {
 impl Rule for Timed<'_> {
     fn info(&self) -> &RuleInfo {
         self.rule.info()
+    }
+
+    fn triggers(&self) -> Triggers {
+        self.rule.triggers()
     }
 
     fn check(&self, cx: &mut Context<'_>) {

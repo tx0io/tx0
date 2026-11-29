@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     BANG, CALL_EXPR, CONDITIONAL_EXPR, DO_STMT, FOR_STMT, IF_STMT, PAREN_EXPR, PREFIX_EXPR, WHILE_STMT,
@@ -39,6 +39,10 @@ impl Default for PromiseAsCondition {
 impl Rule for PromiseAsCondition {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

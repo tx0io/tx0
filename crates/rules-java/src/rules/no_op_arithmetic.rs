@@ -1,12 +1,12 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{BINARY_EXPR, LITERAL};
 
 use super::facts::int_value;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, operation, unparen};
+use crate::syntax::{operation, unparen};
 use crate::types::{type_of, unbox};
 
 /// `total * 1`, `count + 0`, `flags | 0` and `bits << 0` give back their left operand
@@ -41,6 +41,10 @@ impl Rule for NoOpArithmetic {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         let mut found = Vec::new();
@@ -57,7 +61,7 @@ impl Rule for NoOpArithmetic {
             let numeric =
                 type_of(&scopes, op.left).map(unbox).is_some_and(super::super::types::Type::is_numeric);
             if numeric {
-                found.push((expr, format!("`{}` leaves its left operand unchanged", one_line(cx, expr))));
+                found.push((expr, format!("`{}` leaves its left operand unchanged", cx.one_line(expr))));
             }
         }
         for (node, message) in found {

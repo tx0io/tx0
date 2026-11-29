@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     ARG_LIST, ARRAY_EXPR, ARRAY_PATTERN, CALL_EXPR, DECLARATOR, EQ, FOR_OF_STMT, HERITAGE_TYPE, INDEX_EXPR,
@@ -8,7 +8,7 @@ use tx0_ts::kind::{
 };
 
 use super::info;
-use crate::syntax::{Constant, constant, one_line, operation, recovered, unparen};
+use crate::syntax::{Constant, constant, operation, recovered, unparen};
 
 /// `(user?.getName)()`, `[...list?.items]`, `const { id } = data?.user`: an optional chain
 /// gives `undefined` when it stops early, and these places throw a `TypeError` on
@@ -25,7 +25,7 @@ impl UnsafeOptionalChaining {
     pub(crate) fn new() -> Self {
         Self(info(
             "unsafe-optional-chaining",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a `?.` chain ends where `undefined` throws a `TypeError`",
@@ -44,6 +44,10 @@ impl Rule for UnsafeOptionalChaining {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::ALWAYS.text(&["?."])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         // Only optional chains are looked at.
         let text = cx.text();
@@ -59,7 +63,7 @@ impl Rule for UnsafeOptionalChaining {
                 if recovered(chain) {
                     continue;
                 }
-                let shown = one_line(cx, chain);
+                let shown = cx.one_line(chain);
                 cx.report(chain, format!("`{shown}` may be `undefined`, which throws {place}")).emit();
             }
         }

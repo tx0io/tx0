@@ -4,12 +4,12 @@ use tx0_java::kind::{
     ARG_LIST, ASSIGN_EXPR, BINARY_EXPR, CONDITIONAL_EXPR, DECLARATOR, FALSE_KW, INSTANCEOF_EXPR, LITERAL,
     PAREN_EXPR, RETURN_STMT, TRUE_KW,
 };
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::{SyntaxKind, SyntaxNode};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 use crate::types::{Type, type_of};
 
 /// `ready ? true : false` is `ready`, and `ready ? false : true` is `!ready`: the
@@ -43,6 +43,10 @@ impl Rule for BooleanTernary {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CONDITIONAL_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for expr in cx.nodes_of(CONDITIONAL_EXPR) {
@@ -58,7 +62,7 @@ impl Rule for BooleanTernary {
             } else {
                 continue;
             };
-            let text = one_line(cx, condition);
+            let text = cx.one_line(condition);
             let simple =
                 ![BINARY_EXPR, ASSIGN_EXPR, INSTANCEOF_EXPR, CONDITIONAL_EXPR].contains(&condition.kind());
             let replacement = match (negate, simple) {

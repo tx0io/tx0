@@ -1,11 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{BINARY_EXPR, FIELD_ACCESS, LITERAL};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, operation, unparen};
+use crate::syntax::{Call, operation, unparen};
 use crate::types::{type_of, unbox};
 
 /// `n % 2 == 1` is false for every negative odd `n`: the remainder takes the sign of the
@@ -38,6 +38,10 @@ impl Rule for OddRemainder {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for expr in cx.nodes_of(BINARY_EXPR) {
@@ -61,7 +65,7 @@ impl Rule for OddRemainder {
             if !integral || non_negative(rem.left) {
                 continue;
             }
-            let text = one_line(cx, expr);
+            let text = cx.one_line(expr);
             cx.report(expr, format!("`{text}` is false for negative odd numbers"))
                 .note("the remainder of a negative number is negative; compare `% 2` with 0 instead")
                 .emit();

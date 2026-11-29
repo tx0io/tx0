@@ -1,11 +1,11 @@
 use tx0_c::kind::{COMPOUND_STMT, CONDITIONAL_EXPR, EMPTY_STMT, IF_STMT};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
 use crate::scope::Scopes;
-use crate::syntax::{is_directive, one_line, same_tokens};
+use crate::syntax::{is_directive, same_tokens};
 
 /// `if (c) f(x); else f(x);` and `c ? a : a`: both branches do the same, so the condition
 /// decides nothing. Usually one branch was copied and not changed.
@@ -38,9 +38,13 @@ impl Rule for IdenticalBranches {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT, CONDITIONAL_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for node in crate::syntax::nodes_of_kinds(cx, &[IF_STMT, CONDITIONAL_EXPR]) {
+        for node in cx.nodes_of_kinds(&[IF_STMT, CONDITIONAL_EXPR]) {
             let (at, then, otherwise) = match node.kind() {
                 k if k == IF_STMT => {
                     let parts: Vec<_> = node.children().filter(|c| !is_directive(c.kind())).collect();
@@ -66,7 +70,7 @@ impl Rule for IdenticalBranches {
             let what = if node.kind() == IF_STMT {
                 "both branches of the `if` do the same".to_owned()
             } else {
-                format!("both branches of the conditional expression are `{}`", one_line(cx, then))
+                format!("both branches of the conditional expression are `{}`", cx.one_line(then))
             };
             cx.report(at, what)
                 .label(otherwise, "the same as the first branch")

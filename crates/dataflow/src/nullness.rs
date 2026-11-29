@@ -1,6 +1,6 @@
 //! Nullness, path-sensitive up to a few paths.
 //!
-//! A state is a set of at most [`MAX_DISJUNCTS`] disjuncts, each the facts that hold on
+//! A state is a set of at most [`MAX_DISJUNCTS`](crate::MAX_DISJUNCTS) disjuncts, each the facts that hold on
 //! some of the paths to a point: that a value is null or not, or that a condition is true
 //! or false. Facts come from definitions (a null constant, an allocation), from branch
 //! conditions (`p == nil`), from dereferences (after `p.f` succeeds, `p` is not null) and
@@ -23,12 +23,10 @@ use tx0_ir::{BlockId, Body, Constant, EdgeKind, Inst, OpKind, Place, Pooled, Ter
 
 use crate::graph::PassedTo;
 
-use crate::solver::{Analysis, Direction, Lattice, Limits, Results, solve};
+use crate::disjunctive::{Conjunction, Disjunctive, MAX_DISJUNCTS};
+use crate::solver::{Analysis, Direction, Limits, Results, solve};
 
 pub use tx0_summary::Nullness;
-
-/// The most disjuncts a state of [`NullAnalysis`] keeps.
-pub const MAX_DISJUNCTS: usize = 4;
 
 /// How deep conditions are looked through, as in `!(p == nil)`.
 const MAX_CONDITION_DEPTH: u32 = 4;
@@ -79,16 +77,6 @@ impl<O: Copy + Eq> Disjunct<O> {
         }
     }
 
-    /// The facts both disjuncts have.
-    fn common(&self, other: &Self) -> Self {
-        Self(self.0.iter().filter(|(v, f)| other.get(*v) == Some(*f)).copied().collect())
-    }
-
-    /// Whether every fact of `self` is in `other`, so that `self` covers more paths.
-    fn subsumes(&self, other: &Self) -> bool {
-        self.0.iter().all(|(v, f)| other.get(*v) == Some(*f))
-    }
-
     /// The facts, sorted by value.
     #[must_use]
     pub fn facts(&self) -> &[(ValueId, Fact<O>)] {
@@ -96,88 +84,18 @@ impl<O: Copy + Eq> Disjunct<O> {
     }
 }
 
+impl<O: Copy + Ord> Conjunction for Disjunct<O> {
+    fn common(&self, other: &Self) -> Self {
+        Self(self.0.iter().filter(|(v, f)| other.get(*v) == Some(*f)).copied().collect())
+    }
+
+    fn subsumes(&self, other: &Self) -> bool {
+        self.0.iter().all(|(v, f)| other.get(*v) == Some(*f))
+    }
+}
+
 /// The disjuncts at a point, at most `MAX`; none means the point is not reached.
-#[derive(Clone, PartialEq, Eq, Hash, Debug)]
-pub struct NullState<O = (), const MAX: usize = MAX_DISJUNCTS> {
-    disjuncts: Vec<Disjunct<O>>,
-}
-
-impl<O, const MAX: usize> Default for NullState<O, MAX> {
-    fn default() -> Self {
-        Self { disjuncts: Vec::new() }
-    }
-}
-
-impl<O: Copy + Ord, const MAX: usize> NullState<O, MAX> {
-    /// The state of a point reached with nothing known.
-    #[must_use]
-    pub fn reached() -> Self {
-        Self { disjuncts: vec![Disjunct::default()] }
-    }
-
-    /// A state of these disjuncts, normalized.
-    #[must_use]
-    pub fn of(disjuncts: Vec<Disjunct<O>>) -> Self {
-        let mut s = Self { disjuncts };
-        s.normalize();
-        s
-    }
-
-    #[must_use]
-    pub fn disjuncts(&self) -> &[Disjunct<O>] {
-        &self.disjuncts
-    }
-
-    /// Takes the disjuncts out, leaving the state unreached.
-    pub fn take(&mut self) -> Vec<Disjunct<O>> {
-        std::mem::take(&mut self.disjuncts)
-    }
-
-    #[must_use]
-    pub fn is_reached(&self) -> bool {
-        !self.disjuncts.is_empty()
-    }
-
-    /// Sorts, removes disjuncts covered by others, and merges down to the limit.
-    pub fn normalize(&mut self) {
-        let d = &mut self.disjuncts;
-        d.sort();
-        d.dedup();
-        let mut i = 0;
-        while i < d.len() {
-            if (0..d.len()).any(|j| j != i && d[j].subsumes(&d[i])) {
-                d.remove(i);
-            } else {
-                i += 1;
-            }
-        }
-        if d.len() > MAX {
-            let last = d.pop().unwrap_or_default();
-            let merged = d.pop().unwrap_or_default().common(&last);
-            d.push(merged);
-            self.normalize();
-        }
-    }
-}
-
-impl<O: Copy + Ord + Hash + Debug, const MAX: usize> Lattice for NullState<O, MAX> {
-    fn join(&mut self, other: &Self) -> bool {
-        let before = self.clone();
-        self.disjuncts.extend(other.disjuncts.iter().cloned());
-        self.normalize();
-        *self != before
-    }
-
-    fn widen(&mut self, other: &Self) -> bool {
-        let before = self.clone();
-        let mut all = self.disjuncts.iter().chain(&other.disjuncts);
-        if let Some(first) = all.next() {
-            let merged = all.fold(first.clone(), |acc, d| acc.common(d));
-            self.disjuncts = vec![merged];
-        }
-        *self != before
-    }
-}
+pub type NullState<O = (), const MAX: usize = MAX_DISJUNCTS> = Disjunctive<Disjunct<O>, MAX>;
 
 /// What a test learns from a fact about the value it tests for truth.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -444,7 +362,7 @@ impl Analysis for NullAnalysis {
     }
 
     fn boundary(&self, _: &Body) -> NullState {
-        NullState::reached()
+        NullState::start()
     }
 
     fn transfer_block(&self, body: &Body, block: BlockId, state: &mut NullState) {

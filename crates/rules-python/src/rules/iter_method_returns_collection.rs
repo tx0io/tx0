@@ -3,11 +3,11 @@ use tx0_python::kind::{
     DICT_COMP, DICT_EXPR, FUNCTION_DEF, LIST_COMP, LIST_EXPR, LITERAL, RETURN_STMT, SET_COMP, SET_EXPR,
     STRING_LIT, TUPLE_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::defs::{class_of, own_nodes};
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `def __iter__(self): return [self.a, self.b]`: `iter()` requires `__iter__` to return
 /// an iterator, an object with `__next__`, and raises `TypeError: iter() returned
@@ -38,6 +38,10 @@ impl Rule for IterMethodReturnsCollection {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for def in cx.nodes_of(FUNCTION_DEF) {
             if !matches!(crate::defs::name(def), Some(b"__iter__" | b"__aiter__")) || class_of(def).is_none()
@@ -58,7 +62,7 @@ impl Rule for IterMethodReturnsCollection {
                 if !collection {
                     continue;
                 }
-                let shown = one_line(cx, value);
+                let shown = cx.one_line(value);
                 cx.report(
                     value,
                     format!("`{shown}` is not an iterator, so `iter()` raises `TypeError` on this object"),

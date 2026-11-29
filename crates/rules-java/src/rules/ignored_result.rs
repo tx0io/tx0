@@ -3,7 +3,7 @@ use tx0_java::kind::{
     ANNOTATION, ARG_LIST, ELEMENT_VALUE_PAIR, EXPR_STMT, LAMBDA_EXPR, METHOD_CALL, METHOD_DECL, MODIFIERS,
     NAME_TOKENS, SWITCH_EXPR, SWITCH_RULE,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -97,6 +97,10 @@ const NUMBER_METHODS: [&str; 30] = [
 impl Rule for IgnoredResult {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXPR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

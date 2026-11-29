@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{BLOCK, RETURN_STMT, SET_ACCESSOR};
 
 use super::info;
@@ -14,7 +14,7 @@ impl SetterValueDiscarded {
     pub(crate) fn new() -> Self {
         Self(info(
             "setter-value-discarded",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a value returned from a setter is discarded by every assignment",
@@ -31,6 +31,10 @@ impl Default for SetterValueDiscarded {
 impl Rule for SetterValueDiscarded {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SET_ACCESSOR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

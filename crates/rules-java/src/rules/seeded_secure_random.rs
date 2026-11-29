@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ARRAY_INIT, CLASS_TYPE, LITERAL, NEW_ARRAY_EXPR, NEW_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -23,7 +23,7 @@ impl SeededSecureRandom {
     pub(crate) fn new() -> Self {
         Self(info(
             "seeded-secure-random",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["security", "cwe-336"],
             "a `SecureRandom` gets a seed written in the source",
@@ -40,6 +40,10 @@ impl Default for SeededSecureRandom {
 impl Rule for SeededSecureRandom {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[NEW_EXPR, tx0_java::kind::METHOD_CALL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::EXPR_STMT;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -41,6 +41,10 @@ impl Default for IgnoredError {
 impl Rule for IgnoredError {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXPR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

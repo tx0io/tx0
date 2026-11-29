@@ -25,7 +25,7 @@ impl ParameterOverwritten {
     pub(crate) fn new() -> Self {
         Self(info(
             "parameter-overwritten-unread",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a parameter or loop variable is assigned before the value it came with is read",

@@ -97,6 +97,44 @@ fn round_trip_and_missing() {
 }
 
 #[test]
+fn for_each_gives_every_object_once_with_its_bytes() {
+    for_each_seed(cases(16), |seed| {
+        let mut rng = Rng::new(seed);
+        let dir = TempDir::new();
+        let mut known = BTreeMap::new();
+        {
+            // Small segments, so most objects are sealed and some are not.
+            let store = SegmentStore::open(dir.path(), config(2_000)).unwrap();
+            for _ in 0..rng.below(120) {
+                let bytes = random_bytes(&mut rng, 300);
+                let name = random_name(&mut rng);
+                store.insert(name, &bytes).unwrap();
+                known.insert(name, bytes);
+            }
+            if rng.chance(1, 2) {
+                // Read some, then collect: what is left lies in old and new segments.
+                for name in known.keys().step_by(3) {
+                    store.get(*name).unwrap();
+                }
+                store.collect(store.stats().bytes / 2).unwrap();
+                known.retain(|name, _| store.contains(*name));
+            }
+            store.sync().unwrap();
+        }
+        let reader = SegmentReader::open(dir.path()).unwrap();
+        let mut found = BTreeMap::new();
+        let count = reader
+            .for_each(|name, bytes| {
+                assert!(found.insert(name, bytes.to_vec()).is_none(), "{name} given twice");
+                Ok(())
+            })
+            .unwrap();
+        assert_eq!(count, found.len() as u64);
+        assert_eq!(found, known);
+    });
+}
+
+#[test]
 fn equal_content_is_stored_once() {
     let dir = TempDir::new();
     let store = SegmentStore::open(dir.path(), Config::default()).unwrap();

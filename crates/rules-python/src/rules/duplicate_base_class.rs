@@ -1,9 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ARG_LIST, ATTRIBUTE_EXPR, CLASS_DEF, KEYWORD_ARG, NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
-use crate::syntax::{one_line, same_tokens};
+use crate::syntax::same_tokens;
 
 /// `class Admin(User, User):`: a class cannot list the same base twice, and Python raises
 /// `TypeError: duplicate base class` when the class statement runs.
@@ -32,6 +32,10 @@ impl Rule for DuplicateBaseClass {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DEF])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for class in cx.nodes_of(CLASS_DEF) {
             let Some(bases) = class.child(ARG_LIST) else { continue };
@@ -41,7 +45,7 @@ impl Rule for DuplicateBaseClass {
                 .collect();
             for (at, base) in bases.iter().enumerate() {
                 if bases[..at].iter().any(|earlier| same_tokens(*earlier, *base)) {
-                    let shown = one_line(cx, *base);
+                    let shown = cx.one_line(*base);
                     cx.report(
                         *base,
                         format!(

@@ -1,6 +1,6 @@
 use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
 use tx0_go::kind::{FUNC_DECL, IDENT, PARAM_DECL, PARAM_LIST};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -22,11 +22,11 @@ impl LongParameterList {
             &["maintainability"],
             "a function takes more parameters than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_parameters".to_owned(),
-            default: ParamValue::Integer(7),
-            description: "the most parameters a function may take".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_parameters",
+            ParamValue::Integer(7),
+            "the most parameters a function may take",
+        )];
         Self(info)
     }
 }
@@ -40,6 +40,10 @@ impl Default for LongParameterList {
 impl Rule for LongParameterList {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNC_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

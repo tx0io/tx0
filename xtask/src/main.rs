@@ -10,6 +10,10 @@
 //!   analyzer's rule catalog: rules here are written from their own descriptions, and a
 //!   mapping to other catalogs, where one is kept, lives outside the repository.
 //!
+//! `cargo xtask lint-architecture` checks the layers of the crates, that only `crates/sys`
+//! has `unsafe` code, that library code does not call `unwrap`, and that shared helpers are
+//! not defined again; see [`architecture`].
+//!
 //! `cargo xtask docs [--check]` writes `docs/rules.md` from the rule catalog, or checks that
 //! it is current.
 //!
@@ -25,26 +29,35 @@
 //! `cargo xtask bench <dir>...` measures `tx0 status` on real trees and checks the latency
 //! budgets.
 //!
-//! `cargo xtask pgo [--target TRIPLE] [--train DIR]...` builds `tx0` with profile-guided
-//! optimization, trained on the source samples in this repository.
+//! `cargo xtask triggers [--write]` proposes the triggers of rules from their source, and
+//! writes them with `--write`.
+//!
+//! `cargo xtask calibrate fetch|run|sample|record|report` measures the rules on a corpus of
+//! real projects and keeps the verdicts on their findings; see `docs/calibration/README.md`.
+//!
+//! `cargo xtask pgo [--target TRIPLE] [--train DIR]... [--system-alloc]` builds `tx0` with
+//! profile-guided optimization, trained on the source samples in this repository;
+//! `--system-alloc` leaves out tx0's own allocator.
 //!
 //! `cargo xtask bench warm <dir>` times `tx0 check` with nothing changed, on any system.
-//!
 
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+mod architecture;
 mod bench;
 mod budgets;
+mod calibrate;
 mod corpus;
 mod docs;
+mod hookbench;
 mod measure;
 mod pgo;
 mod release;
 mod samples;
-mod tools;
+mod triggers;
 mod unicode;
 mod warm;
 
@@ -60,14 +73,16 @@ fn main() -> ExitCode {
     }
 }
 
-const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask release <version> | \
+const USAGE: &str = "usage: cargo xtask policy | cargo xtask lint-architecture | cargo xtask docs [--check] | cargo xtask release <version> | \
                      cargo xtask bench [<dir>...] | \
                      cargo xtask bench check [--binary PATH]... [--tier T]... [--runs N] DIR... | \
+                     cargo xtask bench hook [--binary PATH] [--runs N] DIR[=FILE]... | \
                      cargo xtask bench rules [--jobs N] [--top N] [--out FILE] [--budget PERCENT] DIR... | \
                      cargo xtask bench warm DIR [--runs N] [--budget-ms MS] | \
-                     cargo xtask bench tools [--runs N] [--only CASE|TOOL,...] [--tx0 PATH] | \
                      cargo xtask unicode <dir> | \
-                     cargo xtask pgo [--target TRIPLE] [--train DIR]...";
+                     cargo xtask triggers [--write] [DIR...] | \
+                     cargo xtask calibrate fetch|run|sample|record|report|certainty [options] | \
+                     cargo xtask pgo [--target TRIPLE] [--train DIR]... [--system-alloc]";
 
 /// Builds the `rulecost` binary and runs it with `args`: the cost of each rule on real trees.
 fn rule_costs(root: &Path, args: &[String]) -> Vec<String> {
@@ -86,23 +101,26 @@ fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
     match args.split_first() {
         Some((command, [])) if command == "policy" => Some(policy(root)),
         Some((command, rest)) if command == measure::HELPER => Some(measure::helper(rest)),
+        Some((command, [])) if command == "lint-architecture" => Some(architecture::run(root)),
         Some((command, [version])) if command == "release" => Some(release::run(root, version)),
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "warm" => {
             Some(warm::run_check(root, rest))
         }
-        Some((command, [sub, rest @ ..])) if command == "bench" && sub == "tools" => {
-            Some(tools::run_all(root, rest))
-        }
         Some((command, [dir])) if command == "unicode" => Some(unicode::run(root, Path::new(dir))),
         Some((command, rest)) if command == "pgo" => Some(pgo::run(root, rest)),
+        Some((command, rest)) if command == "triggers" => Some(triggers::run(root, rest)),
         Some((command, [])) if command == "bench" => Some(budgets::run(root)),
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "rules" && !rest.is_empty() => {
             Some(rule_costs(root, rest))
+        }
+        Some((command, [sub, rest @ ..])) if command == "bench" && sub == "hook" => {
+            hookbench::parse(rest).map(|options| hookbench::run(root, &options))
         }
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "check" => {
             corpus::parse(rest).map(|options| corpus::run(root, options))
         }
         Some((command, dirs)) if command == "bench" => Some(bench::run(root, dirs)),
+        Some((command, rest)) if command == "calibrate" => calibrate::run(root, rest),
         Some((command, rest)) if command == "docs" && (rest.is_empty() || rest == ["--check"]) => {
             Some(docs::run(root, !rest.is_empty()))
         }
@@ -152,6 +170,10 @@ fn policy(root: &Path) -> Vec<String> {
         if let Some(key) = foreign_rule_key(&read(&file)) {
             problems.push(format!("{shown} mentions `{key}`, a key of another rule catalog"));
         }
+    }
+    // The certainty table that crates/cli includes follows the stored verdicts.
+    if root.join(calibrate::VERDICTS).is_file() {
+        problems.extend(calibrate::run(root, &["certainty".into(), "--check".into()]).unwrap_or_default());
     }
     problems
 }

@@ -1,9 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{calls_named, one_line};
+use crate::syntax::calls_named;
 use crate::types::is_class;
 
 /// `condition.wait()` on a `java.util.concurrent.locks.Condition` calls the `wait` every
@@ -35,6 +35,10 @@ impl Rule for MonitorCallOnCondition {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&["wait", "notify", "notifyAll"])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for (expr, call) in calls_named(cx, &["wait", "notify", "notifyAll"]) {
@@ -48,7 +52,7 @@ impl Rule for MonitorCallOnCondition {
                 "notify" => "signal",
                 _ => "signalAll",
             };
-            let text = one_line(cx, receiver);
+            let text = cx.one_line(receiver);
             cx.report(expr, format!("`{text}.{name}` uses the object's monitor, not the condition"))
                 .note(format!("`{meant}` is the method of the condition"))
                 .emit();

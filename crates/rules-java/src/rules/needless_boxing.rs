@@ -1,12 +1,12 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{CLASS_TYPE, NEW_EXPR};
 
 use super::support::calls_named;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, unparen};
+use crate::syntax::{Call, unparen};
 use crate::types::names_class;
 
 /// `Integer.valueOf(text).intValue()` boxes the parsed number only to unbox it again, and
@@ -39,6 +39,10 @@ impl Default for NeedlessBoxing {
 impl Rule for NeedlessBoxing {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
@@ -75,10 +79,8 @@ impl Rule for NeedlessBoxing {
                 })
             };
             if boxed {
-                found.push((
-                    node,
-                    format!("`{}` creates a box only to convert its value", one_line(cx, node)),
-                ));
+                found
+                    .push((node, format!("`{}` creates a box only to convert its value", cx.one_line(node))));
             }
         }
         for (node, message) in found {

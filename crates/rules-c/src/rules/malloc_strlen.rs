@@ -1,9 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info, library_function};
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, unparen};
+use crate::syntax::{Call, unparen};
 
 /// `malloc(strlen(s))`: the length of a string does not count its terminating zero, so a
 /// copy of `s` into the new memory writes one byte past its end. `strlen(s) + 1` is the
@@ -36,6 +36,10 @@ impl Rule for MallocStrlen {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR]).text(&["malloc"])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         if !cx.text().contains("malloc") {
             return;
@@ -54,7 +58,7 @@ impl Rule for MallocStrlen {
             if inner.arguments().is_none_or(|a| a.len() != 1) || !as_written(&scopes, call.node) {
                 continue;
             }
-            let text = one_line(cx, *size);
+            let text = cx.one_line(*size);
             cx.report(*size, format!("`{text}` leaves no room for the terminating zero"))
                 .note("a copy of a string needs its length plus one byte")
                 .emit();

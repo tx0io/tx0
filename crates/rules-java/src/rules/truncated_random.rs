@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{BYTE_KW, CAST_EXPR, CHAR_KW, INT_KW, LONG_KW, PRIMITIVE_TYPE, SHORT_KW};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, unparen};
+use crate::syntax::{Call, unparen};
 use crate::types::{Type, names_class, type_of};
 
 /// `(int) Math.random()` is always 0: `Math.random()` returns a value from 0 up to but not
@@ -36,6 +36,10 @@ impl Rule for TruncatedRandom {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CAST_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for cast in cx.nodes_of(CAST_EXPR) {
@@ -52,7 +56,7 @@ impl Rule for TruncatedRandom {
             if !fraction {
                 continue;
             }
-            let text = one_line(cx, operand);
+            let text = cx.one_line(operand);
             cx.report(cast, format!("casting `{text}` to an integer always gives 0"))
                 .note("the value is below 1; scale it before the cast, or use `nextInt(bound)`")
                 .emit();

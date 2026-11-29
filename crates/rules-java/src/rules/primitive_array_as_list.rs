@@ -1,11 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ARRAY_TYPE, DIMS, DOT3, L_BRACK, PRIMITIVE_TYPE};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{calls_named, one_line};
+use crate::syntax::calls_named;
 use crate::types::names_class;
 
 /// `Arrays.asList(counts)` with an `int[]` makes a list with one element, the array
@@ -41,6 +41,10 @@ impl Rule for PrimitiveArrayAsList {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&["asList"])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for (expr, call) in calls_named(cx, &["asList"]) {
@@ -70,7 +74,7 @@ impl Rule for PrimitiveArrayAsList {
                 continue;
             }
             let simple = class.rsplit('.').next().unwrap_or(class);
-            let text = one_line(cx, arg);
+            let text = cx.one_line(arg);
             cx.report(expr, format!("`{simple}.{method}({text})` holds the array as its only element"))
                 .note("a primitive array is a single object to a varargs parameter")
                 .emit();

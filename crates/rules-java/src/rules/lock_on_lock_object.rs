@@ -1,10 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::SYNCHRONIZED_STMT;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::one_line;
 use crate::types::is_class;
 
 /// `synchronized (lock)` on a `ReentrantLock` takes the object's built-in monitor, which
@@ -44,6 +43,10 @@ impl Rule for LockOnLockObject {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SYNCHRONIZED_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for stmt in cx.nodes_of(SYNCHRONIZED_STMT) {
@@ -51,7 +54,7 @@ impl Rule for LockOnLockObject {
             if !LOCKS.iter().any(|q| is_class(&scopes, lock, q)) {
                 continue;
             }
-            let text = one_line(cx, lock);
+            let text = cx.one_line(lock);
             cx.report(lock, format!("this takes the monitor of `{text}`, not the lock it implements"))
                 .note("call its `lock()` and `unlock()` methods instead")
                 .emit();

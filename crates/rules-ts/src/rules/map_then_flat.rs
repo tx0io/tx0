@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::{Applicability, Edit, Span};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{CALL_EXPR, MEMBER_EXPR};
 
 use super::{calls, info};
@@ -35,6 +35,10 @@ impl Default for MapThenFlat {
 impl Rule for MapThenFlat {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_ts::kind::CALL_EXPR, tx0_ts::kind::NEW_EXPR]).tokens(&["flat"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

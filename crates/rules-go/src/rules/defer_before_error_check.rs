@@ -3,7 +3,7 @@ use tx0_go::kind::{
     ASSIGN_STMT, BANG_EQ, BINARY_EXPR, CALL_EXPR, DEFER_STMT, EQ, EQ_EQ, EXPR_LIST, IDENT, IF_STMT, NAME,
     SELECTOR_EXPR, SHORT_VAR_DECL,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -44,6 +44,10 @@ impl Default for DeferBeforeErrorCheck {
 impl Rule for DeferBeforeErrorCheck {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DEFER_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

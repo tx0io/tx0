@@ -46,7 +46,7 @@ impl Rule for RedundantSafeCall {
                 continue;
             }
             let range = dot.text_range();
-            cx.report(node, format!("`{}` can never be null, so `?.` checks nothing", one_line(receiver)))
+            cx.report(node, format!("`{}` can never be null, so `?.` checks nothing", snippet(receiver)))
                 .fix(
                     Applicability::Safe,
                     "use `.`",

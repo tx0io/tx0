@@ -3,7 +3,7 @@ use tx0_csharp::kind::{ARRAY_CREATION, IMPLICIT_ARRAY_CREATION};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::{calls_named, one_line, unparen};
+use crate::syntax::{calls_named, snippet, unparen};
 use crate::types::{is_array, type_of};
 
 /// Arrays do not override `ToString`: `values.ToString()` gives `System.Int32[]`, whatever the
@@ -42,7 +42,7 @@ impl Rule for ArrayToString {
             let array = [ARRAY_CREATION, IMPLICIT_ARRAY_CREATION].contains(&receiver.kind())
                 || type_of(receiver).is_some_and(|t| is_array(&t));
             if array {
-                let shown = one_line(cx, receiver);
+                let shown = snippet(receiver);
                 cx.report(call.node, format!("`{shown}` is an array; `ToString()` gives its type name"))
                     .note("use `string.Join`")
                     .emit();

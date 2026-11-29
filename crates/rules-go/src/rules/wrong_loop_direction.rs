@@ -3,11 +3,11 @@ use tx0_go::kind::{
     BINARY_EXPR, BLOCK, CALL_EXPR, FOR_CLAUSE, GT, GT_EQ, INT, LITERAL, LT, LT_EQ, MINUS, NAME, PLUS,
     SHORT_VAR_DECL, UNARY_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{for_clause, may_change, one_line, operator, same_tokens, step, unparen};
+use crate::syntax::{for_clause, may_change, operator, same_tokens, step, unparen};
 
 /// `for i := n; i >= 0; i++`: a loop whose post statement moves the counter away from the
 /// bound of its condition runs until the counter overflows, or not at all. Usually the
@@ -43,6 +43,10 @@ impl Rule for WrongLoopDirection {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_CLAUSE])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for clause in cx.nodes_of(FOR_CLAUSE) {
             let [Some(init), Some(condition), Some(post)] = for_clause(clause) else { continue };
@@ -56,8 +60,8 @@ impl Rule for WrongLoopDirection {
             if wants_up == up || body.is_none_or(|b| may_change(b, counter.text())) {
                 continue;
             }
-            let (post_text, condition_text) = (one_line(cx, post), one_line(cx, condition));
-            let name = one_line(cx, counter);
+            let (post_text, condition_text) = (cx.one_line(post), cx.one_line(condition));
+            let name = cx.one_line(counter);
             let (moves, expected) = if up { ("up", "down") } else { ("down", "up") };
             cx.report(post, format!("`{post_text}` counts {moves}, but `{condition_text}` expects `{name}` to count {expected}"))
                 .label(condition, "the loop condition")

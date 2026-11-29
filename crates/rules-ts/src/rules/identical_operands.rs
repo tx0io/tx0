@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{BINARY_EXPR, CALL_EXPR, IDENT, MEMBER_EXPR, NAME_REF};
 
 use super::info;
-use crate::syntax::{FUNCTIONS, has_name, may_vary, one_line, operation, recovered, same_tokens, unparen};
+use crate::syntax::{FUNCTIONS, has_name, may_vary, operation, recovered, same_tokens, unparen};
 
 /// `a && a`, `x < x`, `a ?? a`, `n - n`: an operator applied to the same operand twice
 /// gives a fixed or redundant result, which usually means one side was meant to be
@@ -24,7 +24,7 @@ impl IdenticalOperands {
     pub(crate) fn new() -> Self {
         Self(info(
             "identical-operands",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "both operands of an operator are the same",
@@ -45,6 +45,10 @@ impl Rule for IdenticalOperands {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for expr in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operation(expr) else { continue };
@@ -60,7 +64,7 @@ impl Rule for IdenticalOperands {
             {
                 continue;
             }
-            let operand = one_line(cx, left);
+            let operand = cx.one_line(left);
             cx.report(expr, format!("both operands of `{}` are `{operand}`", op.operator)).emit();
         }
     }

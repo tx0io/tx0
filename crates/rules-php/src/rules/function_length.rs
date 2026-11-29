@@ -15,7 +15,7 @@ impl FunctionLength {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "function-length",
-            Tier::Strict,
+            Tier::All,
             &["maintainability"],
             "a function body has more lines of code than the configured maximum",
             &[("max", 100, "the most lines with code a function body may have")],

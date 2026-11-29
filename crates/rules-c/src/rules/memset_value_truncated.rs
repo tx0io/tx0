@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info, library_function};
 use crate::facts::{Calls, constant};
@@ -17,7 +17,7 @@ impl MemsetValueTruncated {
     pub(crate) fn new() -> Self {
         Self(info(
             "memset-value-truncated",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`memset` is given a fill value that does not fit in a byte",
@@ -34,6 +34,10 @@ impl Default for MemsetValueTruncated {
 impl Rule for MemsetValueTruncated {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR]).tokens(&["memset"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

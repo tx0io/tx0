@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{FUNCTION_DEF, IDENT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::defs::decorator_names;
 use crate::metrics::{docstring, name_span};
-use crate::naming::{is_public, is_test_path};
+use crate::naming::is_public;
 
 use super::info;
 
@@ -39,8 +39,12 @@ impl Rule for UndocumentedFunction {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
-        if crate::naming::is_stub(cx.path()) || is_test_path(cx.path()) {
+        if crate::naming::is_stub(cx.path()) || cx.in_test_file() {
             return;
         }
         for function in cx.nodes_of(FUNCTION_DEF) {

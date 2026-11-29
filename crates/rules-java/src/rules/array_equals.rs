@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::METHOD_CALL;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, recovered};
+use crate::syntax::{Call, recovered};
 use crate::types::{Type, names_class, type_of};
 
 /// `a.equals(b)` on an array compares references, not elements, since arrays inherit
@@ -20,7 +20,7 @@ impl ArrayEquals {
     pub(crate) fn new() -> Self {
         Self(info(
             "array-equals",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "arrays are compared with `equals`, which compares references",
@@ -37,6 +37,10 @@ impl Default for ArrayEquals {
 impl Rule for ArrayEquals {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_CALL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
@@ -56,7 +60,7 @@ impl Rule for ArrayEquals {
                 _ => None,
             };
             let Some(array) = array else { continue };
-            let text = one_line(cx, array);
+            let text = cx.one_line(array);
             cx.report(expr, format!("`{text}` is an array, whose `equals` compares references"))
                 .note("`Arrays.equals` compares the elements")
                 .emit();

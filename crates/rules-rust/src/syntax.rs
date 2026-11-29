@@ -3,7 +3,9 @@
 use tx0_diagnostics::Span;
 use tx0_rule::{Context, Report};
 use tx0_rust::kind::*;
-use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken, TriviaClass};
+use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken, TriviaClass, shape};
+
+pub(crate) use tx0_syntax::shape::{descendants_within, same_tokens};
 
 /// Type node kinds.
 pub(crate) const TYPES: [SyntaxKind; 14] = [
@@ -30,28 +32,26 @@ pub(crate) fn is_type(kind: SyntaxKind) -> bool {
     TYPES.contains(&kind)
 }
 
-/// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
-pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
-    fn significant(n: SyntaxNode<'_>) -> impl Iterator<Item = (SyntaxKind, &[u8])> {
-        n.tokens().filter(|t| !t.text().is_empty()).map(|t| (t.kind(), t.text()))
-    }
-    significant(a).eq(significant(b))
+/// An expression without the parentheses around it.
+pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    shape::innermost(node, PAREN_EXPR)
 }
 
-/// The node without enclosing parentheses.
-pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
-    while node.kind() == PAREN_EXPR {
-        match node.first_child() {
-            Some(inner) => node = inner,
-            None => break,
-        }
+/// The source text of a node on one line, for messages, cut after its first KiB so that
+/// the cost and the message do not grow with its size.
+pub(crate) fn one_line_cut(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
+    const READ: usize = 1024;
+    let text = cx.text_of(node);
+    if text.len() <= READ {
+        return text.split_whitespace().collect::<Vec<_>>().join(" ");
     }
-    node
-}
-
-/// The source text of a node on one line, for messages.
-pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
-    cx.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
+    let mut end = READ;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    let mut out = text[..end].split_whitespace().take(64).collect::<Vec<_>>().join(" ");
+    out.push_str(" ...");
+    out
 }
 
 /// The text of a token as a string.
@@ -319,7 +319,31 @@ fn is_cfg_test(attr: SyntaxNode<'_>) -> bool {
 /// `tests.rs` or `test_*.rs`, in a function marked as a test or benchmark, or in an item
 /// under `#[cfg(test)]`.
 pub(crate) fn in_test(cx: &Context<'_>, node: SyntaxNode<'_>) -> bool {
-    test_path(cx.path()) || std::iter::once(node).chain(node.ancestors()).any(test_item)
+    if test_path(cx.path()) {
+        return true;
+    }
+    let tests = cx.shared(TestItems::of);
+    let at = node.text_range().start;
+    tests.0.iter().any(|r| r.start <= at && at < r.end.max(r.start + 1))
+}
+
+/// The ranges of the test functions and test-only items of a file, found once per file so
+/// that asking about a node does not walk its ancestors.
+struct TestItems(Vec<tx0_syntax::TextRange>);
+
+impl TestItems {
+    fn of(tree: &tx0_syntax::SyntaxTree) -> Self {
+        let root = tree.root();
+        if test_item(root) {
+            return Self(vec![root.text_range()]);
+        }
+        Self(
+            root.descendants()
+                .filter(|n| ITEMS.contains(&n.kind()) && test_item(*n))
+                .map(SyntaxNode::text_range)
+                .collect(),
+        )
+    }
 }
 
 pub(crate) fn test_path(path: &str) -> bool {

@@ -1,9 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::BINARY_EXPR;
 
 use super::info;
-use crate::syntax::{flow_file, one_line, operation, recovered};
+use crate::syntax::{flow_file, operation, recovered};
 
 /// `0 < x < 10`: comparisons do not chain in JavaScript. The left comparison gives `true`
 /// or `false`, which the right one compares as `1` or `0`, so `0 < x < 10` holds for
@@ -39,6 +39,10 @@ impl Rule for RelationalChain {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for expr in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operation(expr).filter(|o| RELATIONAL.contains(&o.operator)) else { continue };
@@ -54,10 +58,10 @@ impl Rule for RelationalChain {
             }
             let meant = format!(
                 "{} && {} {} {}",
-                one_line(cx, op.left),
-                one_line(cx, inner.right),
+                cx.one_line(op.left),
+                cx.one_line(inner.right),
                 op.operator,
-                one_line(cx, op.right)
+                cx.one_line(op.right)
             );
             cx.report(expr, format!("comparisons do not chain; did you mean `{meant}`?")).emit();
         }

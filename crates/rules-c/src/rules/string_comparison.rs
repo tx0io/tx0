@@ -1,11 +1,11 @@
 use tx0_c::kind::{BINARY_EXPR, EQ2, NEQ};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
 use crate::scope::{DeclKind, Scopes};
-use crate::syntax::{literal_string, one_line, operation, unparen};
+use crate::syntax::{literal_string, operation, unparen};
 use crate::types::{Derived, derivations};
 
 /// `s == "yes"` and `a == b` for two arrays: `==` compares where the strings are, not what
@@ -39,6 +39,10 @@ impl Rule for StringComparison {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for expr in cx.nodes_of(BINARY_EXPR) {
@@ -54,7 +58,7 @@ impl Rule for StringComparison {
             }
             let what = if literal {
                 let string = if literal_string(left).is_some() { left } else { right };
-                format!("the comparison with {} compares addresses, not characters", one_line(cx, string))
+                format!("the comparison with {} compares addresses, not characters", cx.one_line(string))
             } else {
                 "the arrays are compared by their addresses, not their contents".to_owned()
             };

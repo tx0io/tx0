@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_ts::kind::{BANG, BINARY_EXPR, PREFIX_EXPR};
 
 use super::info;
-use crate::syntax::{one_line, operation, recovered};
+use crate::syntax::{operation, recovered};
 
 /// `!key in object` and `!value instanceof Type`: `!` binds tighter than `in` and
 /// `instanceof`, so these negate the left operand and test whether `true` or `false` is a
@@ -37,6 +37,10 @@ impl Rule for UnsafeNegation {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for expr in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operation(expr).filter(|_| !recovered(expr)) else { continue };
@@ -46,10 +50,10 @@ impl Rule for UnsafeNegation {
             let negated =
                 op.left.kind() == PREFIX_EXPR && op.left.first_token().is_some_and(|t| t.kind() == BANG);
             let Some(operand) = op.left.first_child().filter(|_| negated) else { continue };
-            let meant = format!("!({} {} {})", one_line(cx, operand), op.operator, one_line(cx, op.right));
+            let meant = format!("!({} {} {})", cx.one_line(operand), op.operator, cx.one_line(op.right));
             cx.report(
                 expr,
-                format!("`!` applies to `{}` only; did you mean `{meant}`?", one_line(cx, operand)),
+                format!("`!` applies to `{}` only; did you mean `{meant}`?", cx.one_line(operand)),
             )
             .fix(
                 Applicability::Unsafe,

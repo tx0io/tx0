@@ -16,6 +16,7 @@ use tx0_php::kind::{
 use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
+mod classes;
 mod rules;
 pub mod scope;
 mod syntax;
@@ -39,9 +40,11 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
         rules,
         summarize: None,
+        imports: None,
     }
 }
 
@@ -56,7 +59,7 @@ pub(crate) fn symbol(node: SyntaxNode<'_>) -> String {
     names.join(".")
 }
 
-fn declared_name(node: SyntaxNode<'_>) -> Option<String> {
+pub(crate) fn declared_name(node: SyntaxNode<'_>) -> Option<String> {
     let kind = node.kind();
     let named = [CLASS_DECL, INTERFACE_DECL, TRAIT_DECL, ENUM_DECL, FUNCTION_DECL, METHOD_DECL];
     let constant = kind == CONST_ITEM
@@ -73,6 +76,12 @@ fn comment_body(comment: &str) -> &str {
         .or_else(|| comment.strip_prefix('#'))
         .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
         .unwrap_or(comment)
+}
+
+/// Whether a path holds tests: it is in a directory named `test` or `tests`, or its name
+/// ends in `Test.php`, as `PHPUnit` finds them.
+fn tests(path: &str) -> bool {
+    path.ends_with("Test.php") || path.split('/').rev().skip(1).any(|dir| matches!(dir, "test" | "tests"))
 }
 
 /// Dependencies installed by Composer, caches of compiled templates and the copies of

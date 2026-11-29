@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{FIELD_ACCESS, NAME_REF, THIS_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{asserted, calls_named, one_line, same_tokens, unparen};
+use crate::syntax::{asserted, calls_named, same_tokens, unparen};
 
 /// `items.addAll(items)`, `items.removeAll(items)`, `items.retainAll(items)` and
 /// `items.containsAll(items)` pass a collection to its own bulk method. Adding a list to
@@ -38,6 +38,15 @@ impl Rule for SelfBulkOperation {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&[
+            "addAll",
+            "removeAll",
+            "retainAll",
+            "containsAll",
+        ])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for (expr, call) in calls_named(cx, &["addAll", "removeAll", "retainAll", "containsAll"]) {
             if call.arg_count() != 1 || !BULK.iter().any(|m| call.named(m)) {
@@ -47,7 +56,7 @@ impl Rule for SelfBulkOperation {
             if !plain(receiver) || !same_tokens(unparen(receiver), unparen(arg)) || asserted(expr) {
                 continue;
             }
-            let text = one_line(cx, receiver);
+            let text = cx.one_line(receiver);
             let name = String::from_utf8_lossy(call.name.text()).into_owned();
             cx.report(expr, format!("`{text}` is passed to its own `{name}`"))
                 .note("a different collection was probably meant as the argument")

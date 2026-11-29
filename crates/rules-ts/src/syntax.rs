@@ -1,9 +1,9 @@
 //! Questions about JavaScript and TypeScript syntax that several rules ask.
 
-use tx0_rule::Context;
+use std::cell::RefCell;
 
-use crate::scope::{BindingKind, Scopes, Target};
-use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken};
+use crate::scope::{BindingKind, Scopes, Target, index_u32};
+use tx0_syntax::{Element, NodeId, SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, shape};
 use tx0_ts::kind::{
     ARG_LIST, ARRAY_EXPR, ARROW_FUNCTION, ASSIGN_EXPR, ASYNC_KW, AWAIT_EXPR, BANG, BIGINT, BINARY_EXPR,
     BLOCK, BREAK_STMT, CALL_EXPR, CASE_CLAUSE, CATCH_CLAUSE, CLASS_BODY, CLASS_EXPR, COLON, COMMA,
@@ -15,6 +15,13 @@ use tx0_ts::kind::{
     SET_ACCESSOR, SOURCE_FILE, STAR, STATIC_BLOCK, STRING, SWITCH_STMT, TAGGED_TEMPLATE_EXPR, TEMPLATE_EXPR,
     THIS_EXPR, THROW_STMT, TRUE_KW, TRY_STMT, TYPE_ANNOTATION, TYPE_PARAMS, WHILE_STMT, YIELD_EXPR,
 };
+
+pub(crate) use tx0_syntax::shape::same_tokens;
+
+/// An expression without the parentheses around it.
+pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    shape::innermost(node, PAREN_EXPR)
+}
 
 /// Nodes whose body runs as a function of its own, later or never, rather than as part of
 /// the code around it. Class field initializers and static blocks count, since they run
@@ -34,12 +41,16 @@ pub(crate) const FUNCTIONS: [SyntaxKind; 9] = [
 /// Statements that repeat their body.
 pub(crate) const LOOPS: [SyntaxKind; 5] = [FOR_STMT, FOR_IN_STMT, FOR_OF_STMT, WHILE_STMT, DO_STMT];
 
-/// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
-pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
-    fn significant(n: SyntaxNode<'_>) -> impl Iterator<Item = (SyntaxKind, &[u8])> {
-        n.tokens().filter(|t| !t.text().is_empty()).map(|t| (t.kind(), t.text()))
+/// A hash of the tokens [`same_tokens`] compares: nodes with the same tokens have the same
+/// hash, so nodes can be grouped by it and compared only within a group.
+pub(crate) fn tokens_hash(n: SyntaxNode<'_>) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::hash::DefaultHasher::new();
+    for token in n.tokens().filter(|t| !t.text().is_empty()) {
+        token.kind().hash(&mut hasher);
+        token.text().hash(&mut hasher);
     }
-    significant(a).eq(significant(b))
+    hasher.finish()
 }
 
 /// Whether evaluating the expression twice may give two different values or have effects:
@@ -73,22 +84,6 @@ pub(crate) fn may_vary(expr: SyntaxNode<'_>) -> bool {
 /// Whether the expression reads a variable, as opposed to being made of constants only.
 pub(crate) fn has_name(expr: SyntaxNode<'_>) -> bool {
     expr.descendants().any(|n| n.kind() == NAME_REF)
-}
-
-/// The node without enclosing parentheses.
-pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
-    while node.kind() == PAREN_EXPR {
-        match node.first_child() {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
-/// The source text of a node on one line, for messages.
-pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
-    cx.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// A binary expression or an assignment, taken apart. The operator can be several adjacent
@@ -194,20 +189,68 @@ pub(crate) fn holes(array: SyntaxNode<'_>) -> Vec<usize> {
 /// contains a syntax error or comes right after one. Such a statement may not be what the
 /// author wrote, as when a syntax the parser does not know is read as several statements.
 pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
+    thread_local! {
+        /// The answers for the tree last asked about, by its id.
+        static RECOVERED: RefCell<(u64, Vec<bool>)> = const { RefCell::new((0, Vec::new())) };
+    }
     // The parser records an error for every error node, so a tree without errors has none.
-    if node.tree().errors().is_empty() {
+    let tree = node.tree();
+    if tree.errors().is_empty() {
         return false;
     }
-    let lists = [BLOCK, SOURCE_FILE, MODULE_BLOCK, CASE_CLAUSE, DEFAULT_CLAUSE];
-    let statement = std::iter::once(node)
-        .chain(node.ancestors())
-        .find(|n| n.parent().is_some_and(|p| lists.contains(&p.kind())));
-    let Some(statement) = statement else { return false };
-    if statement.descendants().any(|d| d.kind() == SyntaxKind::ERROR) {
-        return true;
+    // Rules ask about many nodes of one tree, and walking up to the statement and through
+    // it for each would take time quadratic in the size of a statement, which broken or
+    // generated code can make huge. So the answer for every node of the tree is worked out
+    // once, in one pass, and kept for the tree last asked about.
+    RECOVERED.with_borrow_mut(|(id, answers)| {
+        if *id != tree.id() || answers.len() != tree.nodes().len() {
+            *answers = recovered_nodes(tree);
+            *id = tree.id();
+        }
+        answers[node.id().index()]
+    })
+}
+
+/// For each node of a tree, whether it is part of a statement the parser recovered around:
+/// the statement is the node or its nearest ancestor that is directly in a statement list,
+/// and it was recovered around if it contains an ERROR node or follows one.
+fn recovered_nodes(tree: &SyntaxTree) -> Vec<bool> {
+    const LISTS: [SyntaxKind; 5] = [BLOCK, SOURCE_FILE, MODULE_BLOCK, CASE_CLAUSE, DEFAULT_CLAUSE];
+    let nodes = tree.nodes();
+    let count = nodes.len();
+    // The number of ERROR nodes before each node in preorder, so that the count in a
+    // subtree is one subtraction.
+    let mut errors_before = Vec::with_capacity(count + 1);
+    let mut errors = 0u32;
+    for node in nodes {
+        errors_before.push(errors);
+        errors += u32::from(node.kind == SyntaxKind::ERROR);
     }
-    let parent = statement.parent().expect("a statement has a parent");
-    parent.children().take_while(|c| *c != statement).last().is_some_and(|c| c.kind() == SyntaxKind::ERROR)
+    errors_before.push(errors);
+    // Nodes come in preorder, so a node's parent and earlier siblings come before it, and
+    // so does what is worked out for them.
+    let mut statement = vec![u32::MAX; count];
+    let mut last_child = vec![u32::MAX; count];
+    let mut previous_sibling = vec![u32::MAX; count];
+    let mut answers = vec![false; count];
+    for id in 0..count {
+        let node = tree.node(NodeId(index_u32(id)));
+        let Some(parent) = node.parent() else { continue };
+        let p = parent.id().index();
+        previous_sibling[id] = last_child[p];
+        last_child[p] = index_u32(id);
+        if LISTS.contains(&parent.kind()) {
+            statement[id] = index_u32(id);
+            let end = nodes[id].subtree_end as usize;
+            let after_error = previous_sibling[id] != u32::MAX
+                && nodes[previous_sibling[id] as usize].kind == SyntaxKind::ERROR;
+            answers[id] = errors_before[end] > errors_before[id] || after_error;
+        } else {
+            statement[id] = statement[p];
+            answers[id] = statement[p] != u32::MAX && answers[statement[p] as usize];
+        }
+    }
+    answers
 }
 
 /// The statements directly in a block, file, namespace body or `case` clause.
@@ -615,6 +658,11 @@ pub(crate) fn own_descendants(node: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
         stack[first..].reverse();
     }
     out
+}
+
+/// The node child of the parent that comes right before a node.
+pub(crate) fn previous_sibling(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    node.parent()?.children().take_while(|c| *c != node).last()
 }
 
 /// The innermost function around a node, as listed in [`FUNCTIONS`].

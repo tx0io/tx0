@@ -377,7 +377,8 @@ fn without_watching_the_files_are_polled_and_it_says_so() {
 #[test]
 fn empty_states_say_what_to_do() {
     let project = Project::new();
-    project.write("README.md", "# nothing to check\n");
+    // Every text file is checked for secrets, so the one file here is an image.
+    project.write("logo.png", "not really an image\n");
     let mut ui = Ui::start(&project, &[]);
     ui.wait_for(&["No files tx0 can check here.", "Supported languages: C,"]);
     ui.press("\r");

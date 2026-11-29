@@ -50,7 +50,7 @@ pub(crate) struct Writer<'a> {
 
 impl<'a> Writer<'a> {
     fn new() -> Self {
-        Self { out: Vec::with_capacity(64), names: HashMap::new(), table: Vec::new() }
+        Self { out: Vec::with_capacity(256), names: HashMap::new(), table: Vec::new() }
     }
 
     fn u(&mut self, mut n: u64) {
@@ -77,13 +77,30 @@ impl<'a> Writer<'a> {
         self.u(n as u64);
     }
 
+    /// Writes the index of `name` in the table, adding it on first use. Summaries have a
+    /// handful of distinct names, which a linear search finds faster than a hash map; the
+    /// map takes over for long tables.
     fn name(&mut self, name: &'a str) {
-        let next = u32::try_from(self.table.len()).expect("fewer than 2^32 names");
-        let id = *self.names.entry(name).or_insert(next);
-        if id == next {
+        const LINEAR: usize = 32;
+        let found = if self.table.len() <= LINEAR {
+            self.table.iter().position(|&n| n == name)
+        } else {
+            if self.names.is_empty() {
+                for (i, &n) in self.table.iter().enumerate() {
+                    self.names.insert(n, u32::try_from(i).expect("fewer than 2^32 names"));
+                }
+            }
+            self.names.get(name).map(|&i| i as usize)
+        };
+        let id = found.unwrap_or_else(|| {
+            let id = self.table.len();
             self.table.push(name);
-        }
-        self.u(u64::from(id));
+            if !self.names.is_empty() {
+                self.names.insert(name, u32::try_from(id).expect("fewer than 2^32 names"));
+            }
+            id
+        });
+        self.u(id as u64);
     }
 }
 

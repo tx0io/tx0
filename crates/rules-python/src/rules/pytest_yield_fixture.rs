@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::{Applicability, Edit, Span};
 use tx0_python::kind::{ATTRIBUTE_EXPR, IDENT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::api::qualified;
 use crate::scope::Scopes;
@@ -33,6 +33,10 @@ impl Default for PytestYieldFixture {
 impl Rule for PytestYieldFixture {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ATTRIBUTE_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

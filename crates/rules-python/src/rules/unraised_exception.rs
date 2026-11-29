@@ -2,12 +2,12 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{
     ARG_LIST, CALL_EXPR, CLASS_DEF, DECORATOR, EXPR_STMT, IDENT, NAME, TRY_STMT, WITH_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::{BindingKind, Scopes, Target};
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `ValueError("negative")` on a line of its own: the exception is created and dropped,
 /// and nothing is raised. `raise` was left out.
@@ -40,6 +40,10 @@ impl Default for UnraisedException {
 impl Rule for UnraisedException {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXPR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
@@ -75,7 +79,7 @@ impl Rule for UnraisedException {
             if !is_exception(scopes, class, 0) {
                 continue;
             }
-            let name = one_line(cx, class);
+            let name = cx.one_line(class);
             cx.report(call, format!("this `{name}` is created but not raised"))
                 .note("an exception has an effect only when it is raised")
                 .emit();

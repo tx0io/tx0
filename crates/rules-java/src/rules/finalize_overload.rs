@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::METHOD_DECL;
@@ -18,7 +18,7 @@ impl FinalizeOverload {
     pub(crate) fn new() -> Self {
         Self(info(
             "finalize-overload",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a method named finalize has parameters or a result, so the runtime never calls it",
@@ -35,6 +35,10 @@ impl Default for FinalizeOverload {
 impl Rule for FinalizeOverload {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

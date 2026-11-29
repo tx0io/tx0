@@ -7,7 +7,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{one_line, operation, plain_path, same_tokens, unparen};
+use crate::syntax::{operation, plain_path, same_tokens, snippet, unparen};
 
 /// `items[items.Length]` and `list[list.Count]` are always out of range: the last element is at
 /// `Length - 1`. A `for` loop whose condition is `i <= items.Length` and that indexes
@@ -44,7 +44,7 @@ impl Rule for IndexAtLength {
             let index: Vec<_> = args.children().filter_map(tx0_syntax::SyntaxNode::first_child).collect();
             let [index] = index.as_slice() else { continue };
             if is_size_of(*index, target) {
-                let shown = one_line(cx, access);
+                let shown = snippet(access);
                 cx.report(access, format!("`{shown}` is one past the last element")).emit();
             }
         }
@@ -69,7 +69,7 @@ impl Rule for IndexAtLength {
                 if writes_counter(body, op.left) || guarded(body, op.left, op.right) {
                     continue;
                 }
-                let shown = one_line(cx, cond);
+                let shown = snippet(cond);
                 cx.report(cond, format!("with `{shown}` the last round indexes one past the end"))
                     .label(access, "indexed here")
                     .emit();

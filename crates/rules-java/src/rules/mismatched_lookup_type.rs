@@ -1,13 +1,13 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{CLASS_TYPE, TYPE_ARGS};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::decl::names_type;
 use crate::scope::Scopes;
-use crate::syntax::{calls_named, one_line};
-use crate::types::{Type, class_type_of, declared_type, type_of};
+use crate::syntax::calls_named;
+use crate::types::{Type, boxed, class_type_of, declared_type, type_of};
 
 /// `ids.contains(id)` with a `List<Long>` and an `int` id is always false: the `int` is
 /// boxed to an `Integer`, and an `Integer` never equals a `Long`. `contains`, `remove`,
@@ -65,6 +65,10 @@ impl Rule for MismatchedLookupType {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         let methods = ["contains", "remove", "indexOf", "lastIndexOf", "get", "containsKey", "containsValue"];
@@ -105,7 +109,7 @@ impl Rule for MismatchedLookupType {
             if element == given {
                 continue;
             }
-            let shown = one_line(cx, arg);
+            let shown = cx.one_line(arg);
             let element_name = cx.text_of(expected).to_owned();
             cx.report(expr, format!("`{shown}` can never equal an element of type `{element_name}`"))
                 .note("the lookup takes any object and silently finds nothing for the wrong type")
@@ -117,19 +121,4 @@ impl Rule for MismatchedLookupType {
 /// Whether a type is a string or a box, the types whose `equals` rejects every other type.
 fn simple(ty: Type) -> bool {
     ty.is_boxed() || ty == crate::types::STRING
-}
-
-/// The box a primitive value becomes when passed as an `Object`.
-fn boxed(ty: Type) -> Type {
-    match ty {
-        Type::Boolean => Type::Class("java.lang.Boolean"),
-        Type::Byte => Type::Class("java.lang.Byte"),
-        Type::Short => Type::Class("java.lang.Short"),
-        Type::Char => Type::Class("java.lang.Character"),
-        Type::Int => Type::Class("java.lang.Integer"),
-        Type::Long => Type::Class("java.lang.Long"),
-        Type::Float => Type::Class("java.lang.Float"),
-        Type::Double => Type::Class("java.lang.Double"),
-        other => other,
-    }
 }

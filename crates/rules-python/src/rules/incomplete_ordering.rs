@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ARG_LIST, BLOCK, CLASS_DEF, FUNCTION_DEF, IDENT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::defs::decorator_names;
 use crate::metrics::name_span;
@@ -35,6 +35,10 @@ impl Default for IncompleteOrdering {
 impl Rule for IncompleteOrdering {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

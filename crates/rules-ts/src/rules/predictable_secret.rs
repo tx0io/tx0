@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{ASSIGN_EXPR, CALL_EXPR, DECLARATOR, FUNCTION_DECL, METHOD, NAME, PROPERTY};
 
@@ -47,6 +47,10 @@ fn secret_name(name: &str) -> bool {
 impl Rule for PredictableSecret {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).text(&["random"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

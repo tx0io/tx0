@@ -1,9 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ASSIGN_EXPR, MINUS2, PLUS2, POSTFIX_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
-use crate::syntax::{one_line, operation, same_tokens, unparen};
+use crate::syntax::{operation, same_tokens, unparen};
 
 /// `count = count++;` leaves `count` unchanged: the postfix increment yields the old value,
 /// increments the variable, and then the assignment stores the old value back. `count++;`
@@ -33,6 +33,10 @@ impl Rule for OverwrittenIncrement {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for expr in cx.nodes_of(ASSIGN_EXPR) {
             let Some(op) = operation(expr).filter(|op| op.operator == "=") else { continue };
@@ -46,7 +50,7 @@ impl Rule for OverwrittenIncrement {
             if !same_tokens(unparen(operand), unparen(op.left)) {
                 continue;
             }
-            let text = one_line(cx, expr);
+            let text = cx.one_line(expr);
             cx.report(expr, format!("`{text}` stores the old value back, so nothing changes"))
                 .note("the postfix operator yields the value before the update")
                 .emit();

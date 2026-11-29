@@ -3,12 +3,12 @@ use tx0_c::kind::{
     PREFIX_EXPR, TRUE_KW,
 };
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
 use crate::scope::Scopes;
-use crate::syntax::{int_literal, one_line, operation, unparen};
+use crate::syntax::{int_literal, operation, unparen};
 use crate::types::{Base, type_of};
 
 /// `!x == y`: `!` binds tighter than `==`, so this compares `!x`, which is 0 or 1, with
@@ -46,6 +46,10 @@ impl Rule for NotPrecedence {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for expr in cx.nodes_of(BINARY_EXPR) {
@@ -62,7 +66,7 @@ impl Rule for NotPrecedence {
                 continue;
             }
             let operator = String::from_utf8_lossy(op.operator.text()).into_owned();
-            let negated = op.left.first_child().map(|n| one_line(cx, n)).unwrap_or_default();
+            let negated = op.left.first_child().map(|n| cx.one_line(n)).unwrap_or_default();
             cx.report(expr, format!("`!{negated}` is compared with `{operator}`, not the comparison negated"))
                 .note(format!("`!` binds tighter than `{operator}`; write `!(... {operator} ...)` if the comparison is to be negated"))
                 .emit();

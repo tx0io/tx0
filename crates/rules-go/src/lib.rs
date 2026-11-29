@@ -25,6 +25,11 @@ mod version;
 
 pub use rules::all as rules;
 
+/// Whether a path holds tests: Go's tools build files ending in `_test.go` only for tests.
+fn tests(path: &str) -> bool {
+    path.ends_with("_test.go")
+}
+
 /// The Go pack with all its rules.
 #[must_use]
 pub fn pack() -> LanguagePack {
@@ -35,7 +40,9 @@ pub fn pack() -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
+        imports: Some(scope::import_paths),
         rules: rules::all(),
         summarize: Some(taint::summarize),
     }
@@ -85,12 +92,18 @@ fn comment_body(comment: &str) -> &str {
 /// The go tool ignores directories named `testdata` and files and directories whose names
 /// start with `_` or `.`; so do we.
 fn skips(path: &str) -> bool {
+    if tx0_rule::vendored::path(path) {
+        return true;
+    }
     path.split('/').any(|part| part == "testdata" || part.starts_with('_') || part.starts_with('.'))
 }
 
 /// The marker Go's tools look for: a line `// Code generated ... DO NOT EDIT.` before the
 /// package clause.
 fn generated(text: &str) -> bool {
+    if tx0_rule::vendored::text(text) {
+        return true;
+    }
     text.lines()
         .take_while(|line| !line.starts_with("package "))
         .any(|line| line.starts_with("// Code generated ") && line.trim_end().ends_with(" DO NOT EDIT."))

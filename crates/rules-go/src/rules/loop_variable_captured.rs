@@ -3,7 +3,7 @@ use tx0_go::kind::{
     BLOCK, DEFER_STMT, EXPR_LIST, FOR_CLAUSE, FOR_STMT, FUNC_LIT, GO_STMT, IF_STMT, NAME, RANGE_CLAUSE,
     SHORT_VAR_DECL,
 };
-use tx0_rule::{Context, ProjectFile, Rule};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -52,6 +52,10 @@ impl Default for LoopVariableCaptured {
 impl Rule for LoopVariableCaptured {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn project_file(&self) -> Option<ProjectFile> {

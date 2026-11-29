@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{DELETE_KW, NAME_REF, PREFIX_EXPR};
 
 use super::info;
 use crate::scope::{Scopes, Target};
-use crate::syntax::{one_line, recovered, unparen};
+use crate::syntax::{recovered, unparen};
 
 /// `delete x` where `x` is a variable: `delete` removes properties, not variables. In
 /// strict code, which modules and classes always are, it is a syntax error; elsewhere it
@@ -38,6 +38,10 @@ impl Rule for DeleteVariable {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[PREFIX_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
         for expr in cx.nodes_of(PREFIX_EXPR) {
@@ -51,7 +55,7 @@ impl Rule for DeleteVariable {
             if !matches!(scopes.resolve(operand), Target::Variable(_)) || recovered(expr) {
                 continue;
             }
-            let name = one_line(cx, operand);
+            let name = cx.one_line(operand);
             cx.report(expr, format!("`delete` cannot remove the variable `{name}`"))
                 .note("in strict code this is a syntax error, and elsewhere it does nothing")
                 .emit();

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{DECLARE_KW, GLOBAL_KW, MODULE_BLOCK, MODULE_DECL, NAME, STRING};
 
 use super::{info, shape};
@@ -35,6 +35,10 @@ impl Default for NamespaceDeclaration {
 impl Rule for NamespaceDeclaration {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[MODULE_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

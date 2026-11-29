@@ -3,14 +3,14 @@ use tx0_python::kind::{
     ANN_ASSIGN_STMT, BLOCK, CALL_EXPR, CLASS_DEF, DICT_COMP, DICT_EXPR, EQ, LIST_COMP, LIST_EXPR, SET_COMP,
     SET_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
 use crate::api::qualified;
 use crate::defs::decorators;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `items: list = []` in a `@dataclass`: the default would be shared by every instance,
 /// so `dataclasses` refuses it and raises `ValueError` when the class is defined.
@@ -49,6 +49,10 @@ impl Rule for DataclassMutableDefault {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DEF])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
         for class in cx.nodes_of(CLASS_DEF) {
@@ -63,7 +67,7 @@ impl Rule for DataclassMutableDefault {
             for stmt in body.children().filter(|s| s.kind() == ANN_ASSIGN_STMT) {
                 let mut nodes = stmt.children();
                 let (Some(_), Some(annotation)) = (nodes.next(), nodes.next()) else { continue };
-                if one_line(cx, annotation).contains("ClassVar") {
+                if cx.one_line(annotation).contains("ClassVar") {
                     continue;
                 }
                 let default = stmt
@@ -82,7 +86,7 @@ impl Rule for DataclassMutableDefault {
                 if !mutable {
                     continue;
                 }
-                let shown = one_line(cx, default);
+                let shown = cx.one_line(default);
                 cx.report(
                     default,
                     format!("`dataclasses` refuses the default `{shown}` and raises `ValueError`"),

@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::METHOD_CALL;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, recovered, unparen};
+use crate::syntax::{Call, recovered, unparen};
 use crate::types::names_class;
 
 /// `Math.abs(key.hashCode()) % buckets` can be negative: the absolute value of
@@ -40,6 +40,10 @@ impl Rule for AbsOfHash {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_CALL])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for expr in cx.nodes_of(METHOD_CALL) {
@@ -70,7 +74,7 @@ impl Rule for AbsOfHash {
             } else {
                 continue;
             };
-            let text = one_line(cx, expr);
+            let text = cx.one_line(expr);
             cx.report(expr, format!("`{text}` is negative when {what} is the smallest value of its type"))
                 .note("`Math.abs` returns `Integer.MIN_VALUE` and `Long.MIN_VALUE` unchanged; `Math.floorMod` or a mask of the sign bit gives a value that is never negative")
                 .emit();

@@ -1,11 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{BINARY_EXPR, CLASS_TYPE, IDENT, LITERAL, NULL_KW};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{asserted, one_line, operation, recovered, unparen};
+use crate::syntax::{asserted, operation, recovered, unparen};
 
 /// `if (result == null)` where `result` is an `Optional`: an `Optional` stands for a value
 /// that may be absent so that it is never null itself. Comparing it with `null` usually
@@ -44,6 +44,10 @@ impl Rule for OptionalNullComparison {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
         for expr in cx.nodes_of(BINARY_EXPR) {
@@ -66,7 +70,7 @@ impl Rule for OptionalNullComparison {
             {
                 continue;
             }
-            let shown = one_line(cx, unparen(value));
+            let shown = cx.one_line(unparen(value));
             let test = if op.operator == "==" { "isEmpty()" } else { "isPresent()" };
             cx.report(
                 expr,

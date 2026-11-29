@@ -73,7 +73,7 @@ impl Rule for NullDereferenceAcrossCalls {
 
     fn check(&self, cx: &mut Context<'_>) {
         let tree: &SyntaxTree = cx.tree();
-        if crate::summary::is_test(cx.path()) || cx.path().ends_with(".d.ts") {
+        if cx.in_test_file() || cx.path().ends_with(".d.ts") {
             return;
         }
         let scopes = Scopes::of(cx);

@@ -5,7 +5,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, calls_named, one_line, operation, recovered, unparen};
+use crate::syntax::{Call, calls_named, operation, recovered, unparen};
 use crate::types::{STRING, Type, type_of};
 
 /// `"values: " + values` with an array, or `values.toString()`, gives something like
@@ -88,7 +88,7 @@ impl Rule for ArrayToString {
             if recovered(expr) {
                 continue;
             }
-            let text = one_line(cx, array);
+            let text = cx.one_line(array);
             cx.report(
                 array,
                 format!("`{text}` is an array, which turns into its type and identity, not its elements"),

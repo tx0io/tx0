@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{FUNC_DECL, IDENT, PARAM_DECL, PARAM_LIST, RECEIVER};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -39,8 +39,12 @@ impl Rule for MalformedTestName {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNC_DECL])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.path().ends_with("_test.go") {
+        if !cx.in_test_file() {
             return;
         }
         for function in cx.nodes_of(FUNC_DECL) {

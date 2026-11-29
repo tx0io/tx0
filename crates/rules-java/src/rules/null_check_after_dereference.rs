@@ -32,7 +32,7 @@ impl NullCheckAfterDereference {
     pub(crate) fn new() -> Self {
         Self(info(
             "null-check-after-dereference",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug", "cwe-476"],
             "a variable is compared with null after every path to the check has dereferenced it",
@@ -120,7 +120,7 @@ impl Rule for NullCheckAfterDereference {
             found.push((node, used));
         }
         for (node, used) in found {
-            let text = crate::syntax::one_line(cx, node);
+            let text = cx.one_line(node);
             cx.report(node, format!("`{text}` comes after the value was already dereferenced"))
                 .label(used, "dereferenced here, which throws if it is null")
                 .note("if it can be null, the check belongs before the first use; if not, the check is dead")

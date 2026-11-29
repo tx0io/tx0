@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{BLOCK, EXCEPT_CLAUSE, STAR, TUPLE_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -34,6 +34,10 @@ impl Default for StarHandlerGroupType {
 impl Rule for StarHandlerGroupType {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXCEPT_CLAUSE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     CALL_EXPR, CLASS_DECL, DECORATOR, EXPR_STMT, EXTENDS_CLAUSE, HERITAGE_TYPE, NAME_REF, NEW_EXPR,
@@ -7,7 +7,7 @@ use tx0_ts::kind::{
 
 use super::info;
 use crate::scope::{BindingKind, Scopes, Target};
-use crate::syntax::{one_line, recovered, unparen};
+use crate::syntax::{recovered, unparen};
 
 /// `new Error("negative");` on a line of its own: the error is created and dropped, and
 /// nothing is thrown. `throw` was left out.
@@ -53,6 +53,10 @@ impl Rule for UnthrownError {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXPR_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
         for stmt in cx.nodes_of(EXPR_STMT) {
@@ -73,7 +77,7 @@ impl Rule for UnthrownError {
             if !known || recovered(stmt) {
                 continue;
             }
-            let name = one_line(cx, class);
+            let name = cx.one_line(class);
             cx.report(expr, format!("this `{name}` is created but not thrown"))
                 .note("an error has an effect only when it is thrown")
                 .emit();

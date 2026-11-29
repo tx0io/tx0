@@ -28,7 +28,7 @@ use tx0_fingerprint::Fingerprint;
 use tx0_json::Writer;
 
 use crate::check::Checked;
-use crate::within;
+use crate::{within, within_sorted};
 
 pub(crate) const HEADER: &str = "tx0 last v3 ";
 
@@ -141,8 +141,11 @@ struct Part {
 }
 
 impl Part {
+    /// Whether a path lies in a checked part. The scope is sorted, so this is a binary
+    /// search per directory of the path rather than a scan of up to [`PART_LIMIT`] scopes
+    /// for each entry of the record.
     fn covers(&self, path: &str) -> bool {
-        !self.scope.is_empty() && within(&self.scope, path)
+        !self.scope.is_empty() && within_sorted(&self.scope, path)
     }
 }
 
@@ -160,6 +163,8 @@ fn load_part(path: &Path) -> Option<Part> {
             part.entries.push(read_entry(line.strip_prefix("E ")?)?);
         }
     }
+    // Written sorted; sorted again in case the file was written otherwise.
+    part.scope.sort();
     Some(part)
 }
 
@@ -193,23 +198,26 @@ pub(crate) fn save(path: &Path, checked: &Checked, config: &str) {
             .map(|(root, files)| (format!("b3:{}", root.to_hex()), u64::try_from(files).unwrap_or(u64::MAX)));
         let made = Made { tool: env!("CARGO_PKG_VERSION").to_owned(), config: config.to_owned(), tree };
         write_record(path, &made, &body_of(checked));
+        // There is often no part to remove.
         let _ = fs::remove_file(part_path(path));
         return;
     }
-    let covered = checked.covered();
+    let mut covered = checked.covered();
     if covered.is_empty() {
         return;
     }
+    covered.sort();
     let mut part = load_part(path).unwrap_or_default();
-    part.entries.retain(|e| !within(&covered, &e.gone.path));
+    part.entries.retain(|e| !within_sorted(&covered, &e.gone.path));
     part.entries.extend(entries(checked));
-    part.scope.retain(|s| !within(&covered, s));
+    part.scope.retain(|s| !within_sorted(&covered, s));
     part.scope.extend(covered);
     part.scope.sort();
     if part.entries.len() + part.scope.len() > PART_LIMIT {
         // Merged into the record, which is then complete again.
         let made = Made { tool: env!("CARGO_PKG_VERSION").to_owned(), config: config.to_owned(), tree: None };
         write_record(path, &made, &body(&merge(load_base(path).unwrap_or_default(), part)));
+        // A part left behind is merged again by the next check.
         let _ = fs::remove_file(part_path(path));
         return;
     }
@@ -226,6 +234,8 @@ pub(crate) fn save(path: &Path, checked: &Checked, config: &str) {
         text.push_str(&entry.json);
         text.push('\n');
     }
+    // The record only lets the next check say what changed; a check that cannot write it
+    // still reports its findings.
     let _ = crate::atomic::replace(&part_path(path), text.as_bytes(), false);
 }
 
@@ -253,7 +263,8 @@ fn write_record(path: &Path, made: &Made, entries: &str) {
     if current.as_deref().map(str::trim_end) == Some(header.as_str()) {
         return;
     }
-    // Through a file of its own: checks that run at once must not rename each other's.
+    // Through a file of its own: checks that run at once must not rename each other's. A
+    // record that cannot be written costs only the comparison of the next check.
     let _ = crate::atomic::replace(path, format!("{header}\n{body}").as_bytes(), false);
 }
 

@@ -1,6 +1,6 @@
 use tx0_c::kind::{DEFINE_DIRECTIVE, MACRO_BODY, NAME, SEMICOLON};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -30,6 +30,10 @@ impl Default for MacroTrailingSemicolon {
 impl Rule for MacroTrailingSemicolon {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DEFINE_DIRECTIVE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

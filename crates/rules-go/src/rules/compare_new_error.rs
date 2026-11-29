@@ -1,11 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{BANG_EQ, BINARY_EXPR, CALL_EXPR, EQ_EQ};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, operator, unparen};
+use crate::syntax::{operator, unparen};
 
 /// `err == errors.New("not found")`: every call of `errors.New` or `fmt.Errorf` returns a
 /// new error, which no other error equals, so the comparison is always false, or always
@@ -39,6 +39,10 @@ impl Rule for CompareNewError {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
         for expr in cx.nodes_of(BINARY_EXPR) {
@@ -54,7 +58,7 @@ impl Rule for CompareNewError {
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
             let Some(call) = calls.into_iter().find(|c| makes_error(scopes, *c)) else { continue };
             let always = if op == EQ_EQ { "false" } else { "true" };
-            let callee = call.first_child().map(|c| one_line(cx, c)).unwrap_or_default();
+            let callee = call.first_child().map(|c| cx.one_line(c)).unwrap_or_default();
             cx.report(expr, format!("this comparison is always {always}: `{callee}` makes a new error"))
                 .label(call, "a new error, equal to no other")
                 .note("compare with an error variable made once, or use `errors.Is`")

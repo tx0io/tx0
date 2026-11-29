@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ARRAY_ACCESS, ASSIGN_EXPR, BLOCK, EXPR_STMT, METHOD_CALL};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{Call, may_vary, one_line, operation, same_tokens, unparen};
+use crate::syntax::{Call, may_vary, operation, same_tokens, unparen};
 
 /// `headers.put("Accept", json); headers.put("Accept", xml);` stores a value and replaces it
 /// in the next statement, before anything could read it: the first value is lost. The same
@@ -20,7 +20,7 @@ impl OverwrittenEntry {
     pub(crate) fn new() -> Self {
         Self(info(
             "overwritten-entry",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a map entry or array element is written twice in a row, losing the first value",
@@ -39,6 +39,10 @@ impl Rule for OverwrittenEntry {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BLOCK])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for block in cx.nodes_of(BLOCK) {
             let statements: Vec<SyntaxNode<'_>> = block.children().collect();
@@ -52,8 +56,8 @@ impl Rule for OverwrittenEntry {
                 if reads {
                     continue;
                 }
-                let target = one_line(cx, first.target);
-                let key = one_line(cx, first.key);
+                let target = cx.one_line(first.target);
+                let key = cx.one_line(first.key);
                 cx.report(pair[1], format!("this replaces the value just stored at `{key}` in `{target}`"))
                     .label(pair[0], "the value stored here is never read")
                     .emit();

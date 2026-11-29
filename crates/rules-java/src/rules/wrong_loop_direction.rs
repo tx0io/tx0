@@ -3,12 +3,12 @@ use tx0_java::kind::{
     ASSIGN_EXPR, BINARY_EXPR, FOR_INIT, FOR_STMT, FOR_UPDATE, INT_LITERAL, LITERAL, MINUS2, NAME_REF, PLUS2,
     POSTFIX_EXPR, PREFIX_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::{Scopes, Target};
-use crate::syntax::{int_literal, one_line, operation, recovered, unparen};
+use crate::syntax::{int_literal, operation, recovered, unparen};
 use crate::types::{Type, variable_type};
 
 /// `for (int i = 0; i < n; i--)`: a loop whose update moves the counter away from the
@@ -25,7 +25,7 @@ impl WrongLoopDirection {
     pub(crate) fn new() -> Self {
         Self(info(
             "wrong-loop-direction",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a loop steps its counter away from the bound of its condition",
@@ -42,6 +42,10 @@ impl Default for WrongLoopDirection {
 impl Rule for WrongLoopDirection {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
@@ -80,8 +84,8 @@ impl Rule for WrongLoopDirection {
             if assigned {
                 continue;
             }
-            let (step_text, condition_text) = (one_line(cx, step_expr), one_line(cx, condition));
-            let name = one_line(cx, counter);
+            let (step_text, condition_text) = (cx.one_line(step_expr), cx.one_line(condition));
+            let name = cx.one_line(counter);
             let (moves, expected) = if up { ("up", "down") } else { ("down", "up") };
             cx.report(
                 step_expr,

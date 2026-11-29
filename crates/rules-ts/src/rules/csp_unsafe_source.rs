@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{ARRAY_EXPR, PROPERTY};
 
 use super::{calls, info};
@@ -39,6 +39,10 @@ const DIRECTIVES: [&[u8]; 6] =
 impl Rule for CspUnsafeSource {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[PROPERTY])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::{Applicability, Edit, Span};
 use tx0_java::kind::{BREAK_STMT, CONTINUE_STMT, LABELED_STMT, NAME, NAME_TOKENS};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -13,7 +13,7 @@ impl UnusedLabel {
     pub(crate) fn new() -> Self {
         Self(info(
             "label-never-targeted",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["smell"],
             "a statement label is never the target of a `break` or `continue`",
@@ -30,6 +30,10 @@ impl Default for UnusedLabel {
 impl Rule for UnusedLabel {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[LABELED_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

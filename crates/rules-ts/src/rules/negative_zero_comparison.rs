@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{BINARY_EXPR, LITERAL, MINUS, NUMBER, PREFIX_EXPR};
 
 use super::info;
-use crate::syntax::{number_value, one_line, operation, recovered, unparen};
+use crate::syntax::{number_value, operation, recovered, unparen};
 
 /// `x === -0`: comparisons do not tell `-0` from `+0`, so this is also true when `x` is
 /// `0`. `Object.is(x, -0)` is the test for negative zero.
@@ -37,6 +37,10 @@ impl Rule for NegativeZeroComparison {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for expr in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operation(expr) else { continue };
@@ -44,7 +48,7 @@ impl Rule for NegativeZeroComparison {
                 continue;
             }
             let Some(zero) = [op.right, op.left].into_iter().find(|n| negative_zero(*n)) else { continue };
-            let message = format!("`{}` treats `-0` and `0` alike", one_line(cx, expr));
+            let message = format!("`{}` treats `-0` and `0` alike", cx.one_line(expr));
             cx.report(expr, message)
                 .label(zero, "negative zero")
                 .note("`Object.is(x, -0)` tells them apart")

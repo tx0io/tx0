@@ -2,12 +2,12 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{
     BINARY_EXPR, CLASS_TYPE, FIELD_ACCESS, IDENT, INT_LITERAL, LITERAL, METHOD_CALL, NAME_TOKENS,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, asserted, one_line, operation, recovered, unparen};
+use crate::syntax::{Call, asserted, operation, recovered, unparen};
 use crate::types::{STRING, Type, type_of};
 
 /// `list.size() < 0`, `array.length >= 0`: a size or length is never negative, so the
@@ -67,6 +67,10 @@ impl Rule for NegativeSizeCheck {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
         for expr in cx.nodes_of(BINARY_EXPR) {
@@ -86,7 +90,7 @@ impl Rule for NegativeSizeCheck {
             if !is_size(scopes, size) || asserted(expr) || recovered(expr) {
                 continue;
             }
-            let (text, size_text) = (one_line(cx, expr), one_line(cx, size));
+            let (text, size_text) = (cx.one_line(expr), cx.one_line(size));
             cx.report(expr, format!("`{text}` is always {always}: `{size_text}` is never negative")).emit();
         }
     }

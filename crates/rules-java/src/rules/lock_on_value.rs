@@ -1,10 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::SYNCHRONIZED_STMT;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::one_line;
 use crate::types::{STRING, type_of};
 
 /// `synchronized (name)` on a `String` or a boxed number locks an object that other code
@@ -18,7 +17,7 @@ impl LockOnValue {
     pub(crate) fn new() -> Self {
         Self(info(
             "lock-on-value",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "concurrency"],
             "a `synchronized` block locks a string or a boxed primitive, which other code may share",
@@ -37,6 +36,10 @@ impl Rule for LockOnValue {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SYNCHRONIZED_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for stmt in cx.nodes_of(SYNCHRONIZED_STMT) {
@@ -49,7 +52,7 @@ impl Rule for LockOnValue {
             } else {
                 continue;
             };
-            let text = one_line(cx, lock);
+            let text = cx.one_line(lock);
             cx.report(lock, format!("`{text}` is a {kind}, which other code may lock too"))
                 .note("lock a private `final Object` that serves only as a lock")
                 .emit();

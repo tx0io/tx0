@@ -1,12 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
-use tx0_java::kind::{LITERAL, TRUE_KW};
-use tx0_syntax::SyntaxNode;
 
-use super::support::calls_named;
-use crate::syntax::unparen;
+use super::support::{calls_named, is_true};
 
 /// A `WebView` with JavaScript enabled runs the scripts of every page it loads, so a page
 /// from an untrusted source or a response modified on the way can act inside the app
@@ -39,6 +36,10 @@ impl Rule for WebviewJavascriptEnabled {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL]).tokens(&["setJavaScriptEnabled"])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let mut found = Vec::new();
         for (node, call) in calls_named(cx, &["setJavaScriptEnabled"]) {
@@ -50,11 +51,4 @@ impl Rule for WebviewJavascriptEnabled {
             cx.report(node, message).emit();
         }
     }
-}
-
-/// Whether an expression is the literal `true` or `Boolean.TRUE`.
-fn is_true(expr: SyntaxNode<'_>) -> bool {
-    let expr = unparen(expr);
-    (expr.kind() == LITERAL && expr.first_token().is_some_and(|t| t.kind() == TRUE_KW))
-        || expr.text().ends_with(b"Boolean.TRUE")
 }

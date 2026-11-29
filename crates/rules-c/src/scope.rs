@@ -36,8 +36,8 @@
 //!   the branches were all read, is marked [`Decl::redeclared`]. Rules that depend on a
 //!   declaration's type leave both alone.
 
-use std::collections::HashMap;
 use std::rc::Rc;
+use tx0_syntax::FastMap;
 
 use tx0_c::kind::{
     ARG_LIST, COMPOUND_STMT, DECLARATION, DEFINE_DIRECTIVE, ENUM_SPEC, ENUMERATOR, ENUMERATOR_LIST,
@@ -392,9 +392,9 @@ struct Use<'a> {
 struct Collector<'a> {
     tree: &'a SyntaxTree,
     decls: Vec<Record>,
-    ordinary: HashMap<&'a [u8], Vec<Visible>>,
-    tags: HashMap<&'a [u8], Vec<Visible>>,
-    labels: HashMap<&'a [u8], Vec<Visible>>,
+    ordinary: FastMap<&'a [u8], Vec<Visible>>,
+    tags: FastMap<&'a [u8], Vec<Visible>>,
+    labels: FastMap<&'a [u8], Vec<Visible>>,
     uses: Vec<Use<'a>>,
     tag_uses: Vec<(SyntaxNode<'a>, SyntaxToken<'a>)>,
     label_uses: Vec<Use<'a>>,
@@ -411,9 +411,9 @@ impl<'a> Collector<'a> {
         Self {
             tree,
             decls: Vec::new(),
-            ordinary: HashMap::new(),
-            tags: HashMap::new(),
-            labels: HashMap::new(),
+            ordinary: FastMap::default(),
+            tags: FastMap::default(),
+            labels: FastMap::default(),
             uses: Vec::new(),
             tag_uses: Vec::new(),
             label_uses: Vec::new(),

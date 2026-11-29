@@ -5,7 +5,8 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
-use tx0_index::ignore::{Rules, Verdict, glob_match};
+use tx0_glob::glob_match;
+use tx0_index::ignore::{Rules, Verdict};
 use tx0_index::{Index, Options};
 use tx0_testkit::{Rng, TempDir, for_each_seed};
 
@@ -144,7 +145,8 @@ fn matches_git_on_generated_trees() {
         }
 
         let mut index = Index::default();
-        let options = Options { ignore_files: true, threads: 1 + rng.index(4) };
+        let options =
+            Options { ignore_files: true, threads: 1 + rng.index(4), relevant: None, hash_later: false };
         index.refresh_with(root, &dir.path().join(".git/probe"), options).unwrap();
         let actual: BTreeSet<String> = index.entries().iter().map(|e| e.path.clone()).collect();
         assert_eq!(actual, expected);

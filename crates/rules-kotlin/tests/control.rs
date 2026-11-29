@@ -276,3 +276,152 @@ fun prune(items: MutableList<Item>, other: MutableList<Item>) {
 "#,
     );
 }
+
+#[test]
+fn return_from_for_each() {
+    example(
+        "return-from-for-each",
+        r#"
+fun scan(items: List<Int>): Int {
+    items.forEach {
+        if (it < 0) return // want "this `return` leaves the enclosing function"
+    }
+    items.forEach {
+        if (it < 0) return@forEach
+    }
+    items.forEach { if (it == 0) return 0 }
+    items.map { if (it < 0) fun() { return } }
+    return 1
+}
+"#,
+    );
+}
+
+#[test]
+fn loop_ends_in_first_pass() {
+    example(
+        "loop-ends-in-first-pass",
+        r#"
+fun first(items: List<Int>): Int? {
+    for (item in items) {
+        log(item)
+        return item // want "the `for` loop always stops here in its first pass"
+    }
+    while (true) {
+        val line = read() ?: continue
+        return line.length
+    }
+    for (item in items) {
+        if (item > 0) return item
+    }
+    while (ready()) {
+        work()
+        break // want "the `while` loop always stops here"
+    }
+    return null
+}
+"#,
+    );
+}
+
+#[test]
+fn duplicate_when_branch() {
+    example(
+        "duplicate-when-branch",
+        r#"
+fun handle(code: Int) {
+    when (code) {
+        1 -> {
+            log("start")
+            start()
+        }
+        2 -> stop()
+        3 -> { // want "this branch does the same as an earlier one"
+            log("start")
+            start()
+        }
+        4 -> stop()
+        else -> {}
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn else_after_return() {
+    example(
+        "else-after-return",
+        r#"
+fun sign(x: Int): Int {
+    if (x < 0) {
+        return -1
+    } else { // want "the `if` branch always leaves, so this `else` is not needed"
+        log(x)
+    }
+    val y = if (x > 0) return 1 else 2
+    if (x == 0) {
+        log(x)
+    } else {
+        log(y)
+    }
+    return y
+}
+"#,
+    );
+}
+
+#[test]
+fn misleading_if_indentation() {
+    example(
+        "misleading-if-indentation",
+        r#"
+fun start(ready: Boolean) {
+    if (ready)
+        launch()
+        report() // want "this statement is indented as part of the `if` above, but always runs"
+    if (ready)
+        launch()
+    report()
+    if (ready) launch()
+    report()
+}
+"#,
+    );
+}
+
+#[test]
+fn postfix_increment_assigned_back() {
+    example(
+        "postfix-increment-assigned-back",
+        r#"
+fun count(): Int {
+    var n = 0
+    n = n++ // want "`n = n++` leaves the variable unchanged"
+    var m = 0
+    m = n++
+    return n + m
+}
+"#,
+    );
+}
+
+#[test]
+fn unconditional_self_call() {
+    example(
+        "unconditional-self-call",
+        r#"
+class Box(private val items: List<Int>) {
+    fun size(): Int = size() // want "`size` calls itself with the same arguments and never returns"
+
+    fun get(index: Int): Int {
+        return get(index) // want "`get` calls itself"
+    }
+
+    fun count(n: Int): Int = if (n == 0) 0 else count(n - 1)
+
+    fun find(x: Int): Int = find(x + 1)
+}
+"#,
+    );
+}

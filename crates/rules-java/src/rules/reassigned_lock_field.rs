@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{CONSTRUCTOR_DECL, FIELD_ACCESS, FINAL_KW, INITIALIZER, SYNCHRONIZED_STMT, THIS_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::facts::changed_by;
 use super::info;
@@ -41,6 +41,10 @@ const SETUP: [&[u8]; 4] = [b"readObject", b"readResolve", b"clone", b"readObject
 impl Rule for ReassignedLockField {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SYNCHRONIZED_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

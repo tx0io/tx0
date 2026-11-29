@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{ENUM_DECL, ENUM_MEMBER, EQ};
 
 use super::info;
@@ -41,6 +41,10 @@ impl Rule for EnumValueClash {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ENUM_DECL])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for decl in cx.nodes_of(ENUM_DECL) {
             if recovered(decl) {
@@ -50,12 +54,17 @@ impl Rule for EnumValueClash {
             let (mut numbers, mut strings) = (false, false);
             for member in decl.children().filter(|m| m.kind() == ENUM_MEMBER) {
                 let value = member.child_token(EQ).and_then(|_| member.children().last()).and_then(constant);
-                match &value {
-                    Some(Constant::Number(_)) => numbers = true,
-                    Some(Constant::String(_)) => strings = true,
+                let value = match value {
+                    Some(value @ Constant::Number(_)) => {
+                        numbers = true;
+                        value
+                    }
+                    Some(value @ Constant::String(_)) => {
+                        strings = true;
+                        value
+                    }
                     _ => continue,
-                }
-                let value = value.expect("matched above");
+                };
                 if seen.contains(&value) {
                     let name = member.first_token().map_or("", crate::syntax::token_str).to_owned();
                     cx.report(member, format!("`{name}` has the same value as an earlier member")).emit();

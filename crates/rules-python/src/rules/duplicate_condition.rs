@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{IF_STMT, NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{If, may_vary, one_line, same_tokens, unparen};
+use crate::syntax::{If, may_vary, same_tokens, unparen};
 
 /// `if a: ... elif a: ...`: a condition that repeats an earlier one of the same chain is
 /// false whenever it is reached, so its branch never runs. Usually one of the two was meant
@@ -39,6 +39,10 @@ impl Rule for DuplicateCondition {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for stmt in cx.nodes_of(IF_STMT).filter_map(If::of) {
             let mut seen: Vec<SyntaxNode<'_>> = Vec::new();
@@ -52,7 +56,7 @@ impl Rule for DuplicateCondition {
                 }
                 match seen.iter().find(|earlier| same_tokens(**earlier, condition)) {
                     Some(&earlier) => {
-                        let text = one_line(cx, condition);
+                        let text = cx.one_line(condition);
                         cx.report(
                             condition,
                             format!("`{text}` is tested earlier in this chain, so this branch never runs"),

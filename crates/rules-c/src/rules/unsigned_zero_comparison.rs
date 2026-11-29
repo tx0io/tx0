@@ -2,12 +2,12 @@ use tx0_c::kind::{
     BINARY_EXPR, FIELD_EXPR, GT, GT_EQ, INDEX_EXPR, INT_LITERAL, LT, LT_EQ, NAME_REF, PREFIX_EXPR,
 };
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
 use crate::scope::Scopes;
-use crate::syntax::{int_literal, literal_token, may_vary, one_line, operation, unparen};
+use crate::syntax::{int_literal, literal_token, may_vary, operation, unparen};
 use crate::types::type_of;
 
 /// `u < 0` and `u >= 0` for an unsigned `u`: an unsigned value is never negative, so the
@@ -43,6 +43,10 @@ impl Rule for UnsignedZeroComparison {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for expr in cx.nodes_of(BINARY_EXPR) {
@@ -62,7 +66,7 @@ impl Rule for UnsignedZeroComparison {
             if !as_written(&scopes, expr) {
                 continue;
             }
-            let text = one_line(cx, value);
+            let text = cx.one_line(value);
             let result = if always { "true" } else { "false" };
             cx.report(expr, format!("`{text}` is unsigned, so this comparison is always {result}"))
                 .note("an unsigned value is never negative")

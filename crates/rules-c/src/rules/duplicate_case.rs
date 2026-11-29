@@ -5,12 +5,12 @@ use tx0_c::kind::{
     NAME_REF, PIPE, PLUS, PREFIX_EXPR, STAR, SWITCH_STMT, TILDE, TOKEN_TREE,
 };
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{NodeId, SyntaxNode};
 
 use super::{as_written, info};
 use crate::scope::{DeclKind, Scopes, Target};
-use crate::syntax::{char_literal, int_literal, is_directive, literal_token, one_line, operation, unparen};
+use crate::syntax::{char_literal, int_literal, is_directive, literal_token, operation, unparen};
 
 /// `case 2: ... case 1 + 1:`: two labels of one `switch` with the same value. A compiler
 /// rejects that, so in code that compiles it is a mistake made by a macro or found only in
@@ -46,6 +46,10 @@ impl Rule for DuplicateCase {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SWITCH_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         let mut values = Values { scopes: &scopes, enumerators: HashMap::new() };
@@ -66,7 +70,7 @@ impl Rule for DuplicateCase {
                         && !scopes.regions().conditional_between(e.text_range().start, expr.text_range().end)
                 });
                 if let Some(&(_, earlier)) = earlier {
-                    let text = one_line(cx, expr);
+                    let text = cx.one_line(expr);
                     cx.report(expr, format!("the case `{text}` has the value {value} of an earlier case"))
                         .label(earlier, "first used here")
                         .note("only the first label with a value is ever chosen")

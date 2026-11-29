@@ -4,11 +4,11 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{
     DICT_ENTRY, DICT_EXPR, FALSE_KW, FLOAT, INT, LITERAL, MINUS, NONE_KW, STRING_LIT, TRUE_KW, UNARY_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{one_line, string_value, unparen};
+use crate::syntax::{string_value, unparen};
 
 /// `{"a": 1, "a": 2}`: when a dict display gives the same key twice, the later value
 /// replaces the earlier one, which is then written for nothing. Keys are compared as Python
@@ -21,7 +21,7 @@ impl DuplicateDictKey {
     pub(crate) fn new() -> Self {
         Self(info(
             "duplicate-dict-key",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a dict display gives the same key twice",
@@ -40,6 +40,10 @@ impl Rule for DuplicateDictKey {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DICT_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for dict in cx.nodes_of(DICT_EXPR) {
             // A key can repeat only among two entries or more.
@@ -51,7 +55,7 @@ impl Rule for DuplicateDictKey {
                 let Some(node) = entry.first_child() else { continue };
                 let Some(key) = key(node) else { continue };
                 if let Some(&first) = seen.get(&key) {
-                    let text = one_line(cx, node);
+                    let text = cx.one_line(node);
                     cx.report(node, format!("the key `{text}` is given again, so its earlier value is lost"))
                         .label(first, "first given here")
                         .emit();

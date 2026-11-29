@@ -1,11 +1,11 @@
 use tx0_c::kind::{ASSIGN_EXPR, EQ, FIELD_EXPR, INDEX_EXPR, NAME_REF, PREFIX_EXPR, STAR};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info, names_resolve};
 use crate::scope::Scopes;
-use crate::syntax::{may_vary, one_line, operation, same_tokens, unparen};
+use crate::syntax::{may_vary, operation, same_tokens, unparen};
 use crate::types::type_of;
 
 /// `p->len = p->len;`, `a[i] = a[i];`: assigning something to itself does nothing, and
@@ -45,6 +45,10 @@ impl Rule for SelfAssignment {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for expr in cx.nodes_of(ASSIGN_EXPR) {
@@ -64,7 +68,7 @@ impl Rule for SelfAssignment {
             if volatile || !names_resolve(&scopes, target) || !as_written(&scopes, expr) {
                 continue;
             }
-            let text = one_line(cx, target);
+            let text = cx.one_line(target);
             cx.report(expr, format!("`{text}` is assigned to itself"))
                 .note("assigning a value to itself has no effect; another value was probably meant")
                 .emit();

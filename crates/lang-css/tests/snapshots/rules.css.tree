@@ -1,0 +1,228 @@
+STYLESHEET 12..551
+  RULE 12..281
+    SELECTOR_LIST 12..34
+      SELECTOR 12..17
+        COMMENT 0..11 "/* Cards */"
+        DOT 12..13 "."
+        IDENT 13..17 "card"
+      COMMA 17..18 ","
+      SELECTOR 19..34
+        DOT 19..20 "."
+        IDENT 20..25 "panel"
+        GT 26..27 ">"
+        IDENT 28..34 "header"
+    BLOCK 35..281
+      L_BRACE 35..36 "{"
+      DECLARATION 39..50
+        PROPERTY 39..44
+          IDENT 39..44 "color"
+        COLON 44..45 ":"
+        VALUE 46..50
+          HASH 46..50 "#333"
+      SEMICOLON 50..51 ";"
+      DECLARATION 54..68
+        PROPERTY 54..60
+          IDENT 54..60 "margin"
+        COLON 60..61 ":"
+        VALUE 62..68
+          NUMBER 62..63 "0"
+          IDENT 64..68 "auto"
+      SEMICOLON 68..69 ";"
+      DECLARATION 72..113
+        PROPERTY 72..79
+          IDENT 72..79 "padding"
+        COLON 79..80 ":"
+        VALUE 81..113
+          FUNCTION 81..97
+            IDENT 81..85 "calc"
+            L_PAREN 85..86 "("
+            DIMENSION 86..90 "1rem"
+            PLUS 91..92 "+"
+            DIMENSION 93..96 "2px"
+            R_PAREN 96..97 ")"
+          FUNCTION 98..113
+            IDENT 98..101 "var"
+            L_PAREN 101..102 "("
+            IDENT 102..107 "--gap"
+            COMMA 107..108 ","
+            DIMENSION 109..112 "4px"
+            R_PAREN 112..113 ")"
+      SEMICOLON 113..114 ";"
+      DECLARATION 117..213
+        PROPERTY 117..127
+          IDENT 117..127 "background"
+        COLON 127..128 ":"
+        VALUE 129..213
+          URL 129..144 "url(img/bg.png)"
+          IDENT 145..154 "no-repeat"
+          COMMA 154..155 ","
+          FUNCTION 156..213
+            IDENT 156..171 "linear-gradient"
+            L_PAREN 171..172 "("
+            IDENT 172..174 "to"
+            IDENT 175..180 "right"
+            COMMA 180..181 ","
+            FUNCTION 182..199
+              IDENT 182..186 "rgba"
+              L_PAREN 186..187 "("
+              NUMBER 187..188 "0"
+              COMMA 188..189 ","
+              NUMBER 190..191 "0"
+              COMMA 191..192 ","
+              NUMBER 193..194 "0"
+              COMMA 194..195 ","
+              NUMBER 196..198 ".5"
+              R_PAREN 198..199 ")"
+            COMMA 199..200 ","
+            IDENT 201..212 "transparent"
+            R_PAREN 212..213 ")"
+      SEMICOLON 213..214 ";"
+      DECLARATION 217..278
+        PROPERTY 217..221
+          IDENT 217..221 "font"
+        COLON 221..222 ":"
+        VALUE 223..278
+          IDENT 223..229 "italic"
+          DIMENSION 230..234 "12px"
+          SLASH 234..235 "/"
+          NUMBER 235..238 "1.5"
+          STRING 239..255 "\"Helvetica Neue\""
+          COMMA 255..256 ","
+          IDENT 257..267 "sans-serif"
+          IMPORTANT 268..278
+            BANG 268..269 "!"
+            IDENT 269..278 "important"
+      SEMICOLON 278..279 ";"
+      R_BRACE 280..281 "}"
+  RULE 282..331
+    SELECTOR_LIST 282..309
+      SELECTOR 282..309
+        IDENT 282..283 "a"
+        PSEUDO 283..296
+          COLON 283..284 ":"
+          IDENT 284..287 "not"
+          PSEUDO_ARGS 287..296
+            L_PAREN 287..288 "("
+            SELECTOR_LIST 288..295
+              SELECTOR 288..295
+                DOT 288..289 "."
+                IDENT 289..295 "button"
+            R_PAREN 295..296 ")"
+        PSEUDO 296..302
+          COLON 296..297 ":"
+          IDENT 297..302 "hover"
+        PSEUDO 302..309
+          COLON 302..303 ":"
+          COLON 303..304 ":"
+          IDENT 304..309 "after"
+    BLOCK 310..331
+      L_BRACE 310..311 "{"
+      DECLARATION 312..328
+        PROPERTY 312..319
+          IDENT 312..319 "content"
+        COLON 319..320 ":"
+        VALUE 321..328
+          STRING 321..328 "\"\\2192\""
+      SEMICOLON 328..329 ";"
+      R_BRACE 330..331 "}"
+  RULE 332..397
+    SELECTOR_LIST 332..379
+      SELECTOR 332..379
+        IDENT 332..337 "input"
+        ATTRIBUTE_SELECTOR 337..356
+          L_BRACK 337..338 "["
+          IDENT 338..342 "type"
+          EQ 342..343 "="
+          STRING 343..353 "\"checkbox\""
+          IDENT 354..355 "i"
+          R_BRACK 355..356 "]"
+        PSEUDO 356..364
+          COLON 356..357 ":"
+          IDENT 357..364 "checked"
+        PLUS 365..366 "+"
+        IDENT 367..372 "label"
+        TILDE 373..374 "~"
+        IDENT 375..379 "span"
+    BLOCK 380..397
+      L_BRACE 380..381 "{"
+      DECLARATION 382..395
+        PROPERTY 382..389
+          IDENT 382..389 "display"
+        COLON 389..390 ":"
+        VALUE 391..395
+          IDENT 391..395 "none"
+      R_BRACE 396..397 "}"
+  RULE 398..468
+    SELECTOR_LIST 398..419
+      SELECTOR 398..419
+        IDENT 398..400 "ul"
+        IDENT 401..403 "li"
+        PSEUDO 403..419
+          COLON 403..404 ":"
+          IDENT 404..413 "nth-child"
+          PSEUDO_ARGS 413..419
+            L_PAREN 413..414 "("
+            DIMENSION 414..416 "2n"
+            NUMBER 416..418 "+1"
+            R_PAREN 418..419 ")"
+    BLOCK 420..468
+      L_BRACE 420..421 "{"
+      DECLARATION 422..465
+        PROPERTY 422..440
+          IDENT 422..440 "-webkit-transition"
+        COLON 440..441 ":"
+        VALUE 442..465
+          IDENT 442..449 "opacity"
+          DIMENSION 450..453 ".2s"
+          IDENT 454..465 "ease-in-out"
+      SEMICOLON 465..466 ";"
+      R_BRACE 467..468 "}"
+  RULE 469..550
+    SELECTOR_LIST 469..476
+      SELECTOR 469..476
+        DOT 469..470 "."
+        IDENT 470..476 "nested"
+    BLOCK 477..550
+      L_BRACE 477..478 "{"
+      DECLARATION 481..491
+        PROPERTY 481..486
+          IDENT 481..486 "color"
+        COLON 486..487 ":"
+        VALUE 488..491
+          IDENT 488..491 "red"
+      SEMICOLON 491..492 ";"
+      RULE 495..519
+        SELECTOR_LIST 495..502
+          SELECTOR 495..502
+            AMP 495..496 "&"
+            PSEUDO 496..502
+              COLON 496..497 ":"
+              IDENT 497..502 "hover"
+        BLOCK 503..519
+          L_BRACE 503..504 "{"
+          DECLARATION 505..516
+            PROPERTY 505..510
+              IDENT 505..510 "color"
+            COLON 510..511 ":"
+            VALUE 512..516
+              IDENT 512..516 "blue"
+          SEMICOLON 516..517 ";"
+          R_BRACE 518..519 "}"
+      RULE 522..548
+        SELECTOR_LIST 522..530
+          SELECTOR 522..530
+            DOT 522..523 "."
+            IDENT 523..528 "child"
+            AMP 529..530 "&"
+        BLOCK 531..548
+          L_BRACE 531..532 "{"
+          DECLARATION 533..545
+            PROPERTY 533..538
+              IDENT 533..538 "color"
+            COLON 538..539 ":"
+            VALUE 540..545
+              IDENT 540..545 "green"
+          SEMICOLON 545..546 ";"
+          R_BRACE 547..548 "}"
+      R_BRACE 549..550 "}"
+  EOF 551..551 ""

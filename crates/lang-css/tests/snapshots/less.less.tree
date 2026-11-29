@@ -1,0 +1,151 @@
+STYLESHEET 0..399
+  AT_RULE 0..33
+    AT_KEYWORD 0..7 "@import"
+    PRELUDE 8..33
+      PARENS 8..19
+        L_PAREN 8..9 "("
+        IDENT 9..18 "reference"
+        R_PAREN 18..19 ")"
+      STRING 20..33 "\"mixins.less\""
+  SEMICOLON 33..34 ";"
+  DECLARATION 35..52
+    PROPERTY 35..43
+      AT_KEYWORD 35..43 "@primary"
+    COLON 43..44 ":"
+    VALUE 45..52
+      HASH 45..52 "#428bca"
+  SEMICOLON 52..53 ";"
+  DECLARATION 54..84
+    PROPERTY 54..61
+      AT_KEYWORD 54..61 "@min768"
+    COLON 61..62 ":"
+    VALUE 63..84
+      TILDE 63..64 "~"
+      STRING 64..84 "\"(min-width: 768px)\""
+  SEMICOLON 84..85 ";"
+  RULE 104..175
+    SELECTOR_LIST 104..145
+      SELECTOR 104..145
+        LINE_COMMENT 86..103 "// a line comment"
+        DOT 104..105 "."
+        IDENT 105..112 "rounded"
+        PARENS 112..126
+          L_PAREN 112..113 "("
+          AT_KEYWORD 113..120 "@radius"
+          COLON 120..121 ":"
+          DIMENSION 122..125 "2px"
+          R_PAREN 125..126 ")"
+        IDENT 127..131 "when"
+        PARENS 132..145
+          L_PAREN 132..133 "("
+          AT_KEYWORD 133..140 "@radius"
+          GT 141..142 ">"
+          NUMBER 143..144 "0"
+          R_PAREN 144..145 ")"
+    BLOCK 146..175
+      L_BRACE 146..147 "{"
+      DECLARATION 150..172
+        PROPERTY 150..163
+          IDENT 150..163 "border-radius"
+        COLON 163..164 ":"
+        VALUE 165..172
+          AT_KEYWORD 165..172 "@radius"
+      SEMICOLON 172..173 ";"
+      R_BRACE 174..175 "}"
+  RULE 176..365
+    SELECTOR_LIST 176..180
+      SELECTOR 176..180
+        DOT 176..177 "."
+        IDENT 177..180 "box"
+    BLOCK 181..365
+      L_BRACE 181..182 "{"
+      MIXIN_CALL 185..198
+        DOT 185..186 "."
+        FUNCTION 186..198
+          IDENT 186..193 "rounded"
+          L_PAREN 193..194 "("
+          DIMENSION 194..197 "4px"
+          R_PAREN 197..198 ")"
+      SEMICOLON 198..199 ";"
+      MIXIN_CALL 202..216
+        HASH 202..205 "#ns"
+        GT 206..207 ">"
+        DOT 208..209 "."
+        FUNCTION 209..216
+          IDENT 209..214 "mixin"
+          L_PAREN 214..215 "("
+          R_PAREN 215..216 ")"
+      SEMICOLON 216..217 ";"
+      DECLARATION 220..248
+        PROPERTY 220..225
+          IDENT 220..225 "color"
+        COLON 225..226 ":"
+        VALUE 227..248
+          FUNCTION 227..248
+            IDENT 227..233 "darken"
+            L_PAREN 233..234 "("
+            AT_KEYWORD 234..242 "@primary"
+            COMMA 242..243 ","
+            PERCENTAGE 244..247 "10%"
+            R_PAREN 247..248 ")"
+      SEMICOLON 248..249 ";"
+      AT_RULE 252..283
+        AT_KEYWORD 252..258 "@media"
+        PRELUDE 259..266
+          AT_KEYWORD 259..266 "@min768"
+        BLOCK 267..283
+          L_BRACE 267..268 "{"
+          DECLARATION 269..280
+            PROPERTY 269..274
+              IDENT 269..274 "float"
+            COLON 274..275 ":"
+            VALUE 276..280
+              IDENT 276..280 "left"
+          SEMICOLON 280..281 ";"
+          R_BRACE 282..283 "}"
+      RULE 286..336
+        SELECTOR_LIST 286..301
+          SELECTOR 286..301
+            DOT 286..287 "."
+            INTERPOLATION 287..296
+              INTERP_START 287..289 "@{"
+              IDENT 289..295 "prefix"
+              R_BRACE 295..296 "}"
+            IDENT 296..301 "-item"
+        BLOCK 302..336
+          L_BRACE 302..303 "{"
+          DECLARATION 304..333
+            PROPERTY 304..309
+              IDENT 304..309 "width"
+            COLON 309..310 ":"
+            VALUE 311..333
+              TILDE 311..312 "~"
+              STRING 312..333 "\"calc(100% - @{gap})\""
+          SEMICOLON 333..334 ";"
+          R_BRACE 335..336 "}"
+      DECLARATION 339..362
+        PROPERTY 339..350
+          IDENT 339..349 "background"
+          PLUS 349..350 "+"
+        COLON 350..351 ":"
+        VALUE 352..362
+          URL 352..362 "url(1.png)"
+      SEMICOLON 362..363 ";"
+      R_BRACE 364..365 "}"
+  DECLARATION 366..397
+    PROPERTY 366..375
+      AT_KEYWORD 366..375 "@detached"
+    COLON 375..376 ":"
+    VALUE 377..397
+      BLOCK 377..397
+        L_BRACE 377..378 "{"
+        DECLARATION 379..394
+          PROPERTY 379..389
+            IDENT 379..389 "background"
+          COLON 389..390 ":"
+          VALUE 391..394
+            IDENT 391..394 "red"
+        SEMICOLON 394..395 ";"
+        R_BRACE 396..397 "}"
+  SEMICOLON 397..398 ";"
+  EOF 399..399 ""

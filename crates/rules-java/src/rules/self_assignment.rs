@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ARRAY_ACCESS, ASSIGN_EXPR, FIELD_ACCESS, NAME_REF, VOLATILE_KW};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{may_vary, one_line, operation, recovered, same_tokens, unparen};
+use crate::syntax::{may_vary, operation, recovered, same_tokens, unparen};
 
 /// `x = x`, `this.size = this.size`, `a[i] = a[i]`: assigning something to itself does
 /// nothing, and usually stands for an assignment to something else.
@@ -24,7 +24,7 @@ impl SelfAssignment {
     pub(crate) fn new() -> Self {
         Self(info(
             "self-assignment",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a variable is assigned to itself",
@@ -41,6 +41,10 @@ impl Default for SelfAssignment {
 impl Rule for SelfAssignment {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
@@ -66,9 +70,9 @@ impl Rule for SelfAssignment {
             if variable.is_some_and(|v| v.has_modifier(VOLATILE_KW)) {
                 continue;
             }
-            let text = one_line(cx, target);
+            let text = cx.one_line(target);
             let note = if field {
-                let name = one_line(cx, value);
+                let name = cx.one_line(value);
                 format!("`{name}` is the field here, since no parameter or local variable has that name")
             } else {
                 "an assignment of a variable to itself has no effect".to_owned()

@@ -4,12 +4,12 @@ use tx0_c::kind::{
 };
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::{as_written, info};
 use crate::scope::Scopes;
-use crate::syntax::{is_directive, one_line, operation};
+use crate::syntax::{is_directive, operation};
 
 /// `if (x = 1)`: the condition assigns a constant, so it is always true, or always false
 /// for zero, and the variable is overwritten. A comparison, `x == 1`, was meant.
@@ -43,15 +43,19 @@ impl Rule for ConstantAssignmentCondition {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT, WHILE_STMT, DO_STMT, FOR_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for stmt in crate::syntax::nodes_of_kinds(cx, &[IF_STMT, WHILE_STMT, DO_STMT, FOR_STMT]) {
+        for stmt in cx.nodes_of_kinds(&[IF_STMT, WHILE_STMT, DO_STMT, FOR_STMT]) {
             let Some(condition) = condition_of(stmt) else { continue };
             let Some(op) = operation(condition).filter(|o| o.op() == EQ) else { continue };
             if !constant(op.right) || !as_written(&scopes, condition) {
                 continue;
             }
-            let (target, value) = (one_line(cx, op.left), one_line(cx, op.right));
+            let (target, value) = (cx.one_line(op.left), cx.one_line(op.right));
             cx.report(
                 condition,
                 format!("the condition assigns `{value}` to `{target}` instead of comparing them"),

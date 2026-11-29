@@ -1,6 +1,6 @@
 use tx0_c::kind::{COMPOUND_STMT, DEFAULT_LABEL, SWITCH_STMT};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info};
 use crate::scope::Scopes;
@@ -32,6 +32,10 @@ impl Rule for SwitchWithoutDefault {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SWITCH_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for stmt in cx.nodes_of(SWITCH_STMT) {
@@ -42,8 +46,6 @@ impl Rule for SwitchWithoutDefault {
             if has_default || crate::syntax::has_directive(body) || !as_written(&scopes, stmt) {
                 continue;
             }
-            let Some(keyword) = stmt.first_token() else { continue };
-            let _ = keyword;
             cx.report(stmt.first_child().unwrap_or(stmt), "this `switch` has no `default` case").emit();
         }
     }

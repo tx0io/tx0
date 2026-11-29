@@ -1,12 +1,12 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{BINARY_EXPR, INT_KW, METHOD_DECL, PRIMITIVE_TYPE, RETURN_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::decl::{is_method, return_type};
 use crate::scope::Scopes;
-use crate::syntax::{enclosing, one_line, operation, unparen};
+use crate::syntax::{enclosing, operation, unparen};
 use crate::types::{Type, type_of, unbox};
 
 /// `return this.size - other.size;` in `compareTo` overflows when the two values are far
@@ -42,6 +42,10 @@ impl Rule for CompareSubtraction {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[RETURN_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for ret in cx.nodes_of(RETURN_STMT) {
@@ -62,7 +66,7 @@ impl Rule for CompareSubtraction {
             if !method.is_some_and(is_comparison_method) {
                 continue;
             }
-            let text = one_line(cx, value);
+            let text = cx.one_line(value);
             cx.report(value, format!("`{text}` can overflow and give the wrong sign"))
                 .note("`Integer.compare` and `Long.compare` compare without arithmetic")
                 .emit();

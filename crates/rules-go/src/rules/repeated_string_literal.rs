@@ -1,6 +1,6 @@
 use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
 use tx0_go::kind::{FIELD_DECL, IMPORT_SPEC, LITERAL, STRING};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -23,11 +23,11 @@ impl RepeatedStringLiteral {
             &["maintainability"],
             "the same string literal is written more times than the configured maximum in one file",
         );
-        info.params = vec![Param {
-            name: "max_repeats".to_owned(),
-            default: ParamValue::Integer(3),
-            description: "how often a string literal may appear in a file".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_repeats",
+            ParamValue::Integer(3),
+            "how often a string literal may appear in a file",
+        )];
         Self(info)
     }
 }
@@ -43,8 +43,12 @@ impl Rule for RepeatedStringLiteral {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[LITERAL])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
-        if cx.path().ends_with("_test.go") {
+        if cx.in_test_file() {
             return;
         }
         let max = usize::try_from(cx.integer("max_repeats")).unwrap_or(usize::MAX);

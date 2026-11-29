@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{FUNCTION_DEF, GLOBAL_STMT, IDENT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::scope::{BindingKind, Scopes, Target};
 
@@ -35,6 +35,10 @@ impl Rule for GlobalStatement {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[GLOBAL_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
         for stmt in cx.nodes_of(GLOBAL_STMT) {
@@ -52,7 +56,7 @@ impl Rule for GlobalStatement {
                 })
             });
             if assigned {
-                let text = crate::syntax::one_line(cx, stmt);
+                let text = cx.one_line(stmt);
                 cx.report(stmt, format!("`{text}` lets this function rebind module state")).emit();
             }
         }

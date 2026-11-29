@@ -5,7 +5,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
 use crate::scope::{Scopes, Target};
-use crate::syntax::{is_directive, may_vary, one_line, same_tokens, unparen};
+use crate::syntax::{is_directive, may_vary, same_tokens, unparen};
 use crate::types::type_of;
 
 /// `if (a) ... else if (a) ...`: a condition that repeats an earlier one of the same chain
@@ -24,7 +24,7 @@ impl DuplicateCondition {
     pub(crate) fn new() -> Self {
         Self(info(
             "duplicate-condition",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a condition of an if-else chain repeats an earlier one",
@@ -63,7 +63,7 @@ impl Rule for DuplicateCondition {
                         .regions()
                         .conditional_between(earlier.text_range().start, condition.text_range().end);
                     if !between {
-                        let text = one_line(cx, condition);
+                        let text = cx.one_line(condition);
                         cx.report(
                             condition,
                             format!("the condition `{text}` repeats an earlier one of the chain"),

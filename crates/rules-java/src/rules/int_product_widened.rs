@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{ASSIGN_EXPR, BINARY_EXPR, DECLARATOR};
@@ -7,7 +7,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::support::initializer;
 use crate::scope::{Scopes, type_child};
-use crate::syntax::{one_line, operation, unparen};
+use crate::syntax::{operation, unparen};
 use crate::types::{Type, declared_type, type_of};
 
 /// `long bytes = count * size;` multiplies two `int`s in `int` arithmetic and widens the
@@ -42,6 +42,10 @@ impl Rule for IntProductWidened {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DECLARATOR, ASSIGN_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         let mut found = Vec::new();
@@ -69,7 +73,7 @@ impl Rule for IntProductWidened {
         }
         found.sort_by_key(|n| n.id());
         for node in found {
-            let text = one_line(cx, node);
+            let text = cx.one_line(node);
             cx.report(
                 node,
                 format!("`{text}` is computed in `int` and may overflow before it is widened to `long`"),

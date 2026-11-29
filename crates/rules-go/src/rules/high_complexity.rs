@@ -3,7 +3,7 @@ use tx0_go::kind::{
     AMP_AMP, BLOCK, CASE_CLAUSE, CASE_KW, COMM_CLAUSE, DEFAULT_KW, FOR_KW, FOR_STMT, FUNC_DECL, IDENT, IF_KW,
     IF_STMT, PIPE_PIPE,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -26,11 +26,11 @@ impl HighComplexity {
             &["maintainability"],
             "a function has more independent paths through it than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_complexity".to_owned(),
-            default: ParamValue::Integer(20),
-            description: "the highest complexity a function may have".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_complexity",
+            ParamValue::Integer(20),
+            "the highest complexity a function may have",
+        )];
         Self(info)
     }
 }
@@ -48,6 +48,10 @@ const DECISION_TOKENS: [tx0_syntax::SyntaxKind; 5] = [IF_KW, FOR_KW, CASE_KW, AM
 impl Rule for HighComplexity {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNC_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -3,7 +3,6 @@ use tx0_java::kind::{PACKAGE_DECL, QUALIFIED_NAME};
 use tx0_rule::{Context, Rule};
 
 use super::support::{info_with, naming_param};
-use crate::syntax::one_line;
 
 /// Package names in lower case cannot clash with class names, and match directories the
 /// same way on every file system. The package a file declares is checked against the
@@ -40,7 +39,7 @@ impl Rule for PackageNaming {
         let found: Vec<_> = cx
             .nodes_of(PACKAGE_DECL)
             .filter_map(|p| p.child(QUALIFIED_NAME))
-            .map(|n| (n, one_line(cx, n).replace(' ', "")))
+            .map(|n| (n, cx.one_line(n).replace(' ', "")))
             .filter(|(_, name)| !pattern.matches(name))
             .collect();
         for (node, name) in found {

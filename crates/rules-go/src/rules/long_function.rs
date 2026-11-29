@@ -1,6 +1,6 @@
 use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
 use tx0_go::kind::{BLOCK, FUNC_DECL, IDENT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::code_lines;
@@ -25,11 +25,11 @@ impl LongFunction {
             &["maintainability"],
             "a function has more lines of code than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_lines".to_owned(),
-            default: ParamValue::Integer(100),
-            description: "the most lines of code a function may have".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_lines",
+            ParamValue::Integer(100),
+            "the most lines of code a function may have",
+        )];
         Self(info)
     }
 }
@@ -43,6 +43,10 @@ impl Default for LongFunction {
 impl Rule for LongFunction {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNC_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

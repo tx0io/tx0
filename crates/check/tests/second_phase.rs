@@ -14,8 +14,16 @@ const TODAY: Date = Date { year: 2026, month: 6, day: 1 };
 
 fn run(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
     let mut index = Index::default();
-    index.refresh_with(root, &root.join(".git-probe"), Options { ignore_files: true, threads: 2 }).unwrap();
-    let config = Config::default();
+    index
+        .refresh_with(
+            root,
+            &root.join(".git-probe"),
+            Options { ignore_files: true, threads: 2, relevant: None, hash_later: false },
+        )
+        .unwrap();
+    // The rule is outside the default tier; the test turns it on.
+    let config =
+        Config::parse("[rules]\n\"tx0/java:unimplemented-abstract-method\" = \"warning\"\n").unwrap();
     let request = Request {
         root,
         files: index.entries(),
@@ -23,7 +31,8 @@ fn run(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
         cache,
         today: TODAY,
         threads: 3,
-        tool_version: "test",
+        build: "test",
+        measures: true,
     };
     checker.check(&request).unwrap()
 }
@@ -91,12 +100,14 @@ fn an_edit_in_a_body_checks_no_other_file_and_a_signature_checks_its_readers() {
     );
     assert!(signature.second_phase.rechecked >= 1 && signature.second_phase.rechecked < 3);
 
-    // A fresh process reads summaries and outcomes from the store.
+    // A fresh process takes the result of the unchanged project from the store, reading
+    // only the summary of the file with a finding, to place it.
     let fresh = Checker::new(vec![tx0_java_rules::pack()]);
     let again = run(&fresh, &root, Some(&store));
     assert_eq!(again.findings, signature.findings);
-    assert_eq!(again.second_phase.cached, 3);
+    assert_eq!(again.second_phase.cached, 1);
     assert_eq!((again.second_phase.rechecked, again.second_phase.reused), (0, 3));
+    assert_eq!(again.second_phase.files, 0, "no view is built");
 }
 
 #[test]
@@ -125,7 +136,7 @@ const STORE: &str = "package store\n\nimport \"database/sql\"\n\nfunc Find(db *s
 
 fn run_all(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
     let mut index = Index::default();
-    index.refresh_with(root, &root.join(".git-probe"), Options { ignore_files: true, threads: 2 }).unwrap();
+    index.refresh_with(root, &root.join(".git-probe"), Options { threads: 2, ..Options::default() }).unwrap();
     let config = Config { tier: tx0_config::Tier::All, ..Config::default() };
     let request = Request {
         root,
@@ -134,7 +145,8 @@ fn run_all(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
         cache,
         today: TODAY,
         threads: 3,
-        tool_version: "test",
+        build: "test",
+        measures: false,
     };
     checker.check(&request).unwrap()
 }

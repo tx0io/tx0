@@ -261,3 +261,18 @@ fn debug_expanded() {
         }
     }
 }
+
+#[test]
+fn functions_that_do_not_return_are_found_by_declaration_and_by_body() {
+    let source = "__dead void usage(void);\n\
+                  G_NORETURN void bail(const char *why);\n\
+                  int is_noreturn(int f);\n\
+                  static void die(const char *m) { report(m); exit(1); }\n\
+                  static void stop(void) { cleanup(); die(\"stop\"); }\n\
+                  static void maybe(int x) { if (x) exit(1); }\n\
+                  static int early(int x) { if (x) return 1; abort(); }\n";
+    let tree = tx0_c::parse(source.as_bytes());
+    let names = tx0_c_rules::lower::noreturn_names(tree.root().tokens().map(tx0_syntax::SyntaxToken::text));
+    let names: Vec<&str> = names.iter().map(|n| std::str::from_utf8(n).unwrap()).collect();
+    assert_eq!(names, ["bail", "die", "stop", "usage"]);
+}

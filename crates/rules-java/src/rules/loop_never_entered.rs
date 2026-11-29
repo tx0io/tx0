@@ -1,13 +1,13 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{DECLARATOR, FOR_INIT, FOR_STMT, LOCAL_VAR_DECL};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::facts::{int_value, local_var};
 use super::info;
 use super::loop_condition_never_changes::condition;
 use super::support::initializer;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, operation, recovered, unparen};
+use crate::syntax::{operation, recovered, unparen};
 
 /// `for (int i = 10; i < 5; i++)` never runs its body: the counter starts where the
 /// condition is already false. Usually the bounds or the comparison were swapped.
@@ -38,6 +38,10 @@ impl Default for LoopNeverEntered {
 impl Rule for LoopNeverEntered {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
@@ -80,7 +84,7 @@ impl Rule for LoopNeverEntered {
             }
         }
         for test in found {
-            let text = one_line(cx, test);
+            let text = cx.one_line(test);
             cx.report(test, format!("`{text}` is false for the starting value, so the loop body never runs"))
                 .emit();
         }

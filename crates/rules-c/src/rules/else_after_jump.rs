@@ -1,6 +1,6 @@
 use tx0_c::kind::{BREAK_STMT, COMPOUND_STMT, CONTINUE_STMT, ELSE_KW, GOTO_STMT, IF_STMT, RETURN_STMT};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info};
 use crate::scope::Scopes;
@@ -33,6 +33,10 @@ impl Rule for ElseAfterJump {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for stmt in cx.nodes_of(IF_STMT) {
@@ -50,7 +54,6 @@ impl Rule for ElseAfterJump {
             }
             let range = else_kw.text_range();
             let symbol = crate::symbol(stmt);
-            let _ = otherwise;
             cx.report_span(
                 tx0_diagnostics::Span::new(range.start, range.end),
                 symbol,

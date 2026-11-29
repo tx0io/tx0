@@ -4,7 +4,6 @@
 
 use std::io::Write;
 use std::path::PathBuf;
-use std::thread;
 
 use tx0_config::Level;
 use tx0_diagnostics::{Finding, Severity};
@@ -35,7 +34,8 @@ impl<'a> Measuring<'a> {
             config: &self.tree.config,
             packs: self.tree.checker.packs(),
             cache: self.tree.cache(),
-            threads: thread::available_parallelism().map_or(1, usize::from),
+            build: crate::BUILD,
+            threads: tx0_parallel::threads(),
         }
     }
 

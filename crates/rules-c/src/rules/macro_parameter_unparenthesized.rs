@@ -1,9 +1,9 @@
 use tx0_c::kind::{
-    AMP, CARET, COMMA, DEFINE_DIRECTIVE, EQ2, GT, GT_EQ, GT2, IDENT, INT_LITERAL, L_PAREN, LT, LT_EQ, LT2,
+    AMP, CARET, DEFINE_DIRECTIVE, EQ2, GT, GT_EQ, GT2, IDENT, INT_LITERAL, L_PAREN, LT, LT_EQ, LT2,
     MACRO_BODY, MACRO_PARAMS, MINUS, NEQ, PERCENT, PIPE, PLUS, R_PAREN, SLASH, STAR, TILDE,
 };
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxKind, SyntaxToken};
 
 use super::info;
@@ -37,6 +37,10 @@ impl Default for MacroParameterUnparenthesized {
 impl Rule for MacroParameterUnparenthesized {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DEFINE_DIRECTIVE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
@@ -105,7 +109,6 @@ pub(crate) fn expression(tokens: &[SyntaxToken<'_>]) -> bool {
             operator |= binary_operator(kind);
             previous_value = false;
         } else {
-            let _ = COMMA;
             return false;
         }
     }

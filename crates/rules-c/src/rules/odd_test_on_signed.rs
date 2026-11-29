@@ -66,7 +66,7 @@ impl Rule for OddTestOnSigned {
             if !signed || !super::as_written(&scopes, expr) {
                 continue;
             }
-            let value = crate::syntax::one_line(cx, rem.left);
+            let value = cx.one_line(rem.left);
             cx.report(expr, format!("for a negative odd `{value}`, `{value} % 2` is -1"))
                 .note("test with `% 2 != 0` or `& 1`")
                 .emit();

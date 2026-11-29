@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{EXPR_STMT, METHOD_CALL};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line};
+use crate::syntax::Call;
 use crate::types::{Type, type_of};
 
 /// `in.read(buffer);` as a statement drops the number of bytes or characters read. A
@@ -21,7 +21,7 @@ impl IgnoredReadCount {
     pub(crate) fn new() -> Self {
         Self(info(
             "ignored-read-count",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-252"],
             "the count returned by reading into an array is dropped, so partial reads go unnoticed",
@@ -40,6 +40,10 @@ impl Rule for IgnoredReadCount {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[EXPR_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for stmt in cx.nodes_of(EXPR_STMT) {
@@ -55,7 +59,7 @@ impl Rule for IgnoredReadCount {
             if type_of(&scopes, buffer) != Some(Type::Array) {
                 continue;
             }
-            let text = one_line(cx, buffer);
+            let text = cx.one_line(buffer);
             cx.report(expr, format!("the number of elements read into `{text}` is dropped"))
                 .note("the array may be filled only in part; use the count, or `readNBytes`")
                 .emit();

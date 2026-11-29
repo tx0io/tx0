@@ -1,6 +1,6 @@
 use tx0_c::kind::{BINARY_EXPR, INT_LITERAL, MINUS, PLUS, STAR};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
@@ -38,6 +38,10 @@ impl Default for ConstantOverflow {
 impl Rule for ConstantOverflow {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

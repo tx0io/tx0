@@ -1,12 +1,12 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{CALL_EXPR, COMPARE_EXPR, GT, GT_EQ, LITERAL, LT, LT_EQ};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
 use super::world_writable_mode::int_value;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `len(items) < 0`, `len(items) >= 0`: a length is never negative, so the first is always
 /// false and the second always true. The test was likely meant as `== 0` or `> 0`.
@@ -33,6 +33,10 @@ impl Default for LengthSignTest {
 impl Rule for LengthSignTest {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[COMPARE_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
@@ -71,7 +75,7 @@ impl Rule for LengthSignTest {
             if scopes.builtin(callee) != Some("len") {
                 continue;
             }
-            let text = one_line(cx, compare);
+            let text = cx.one_line(compare);
             cx.report(compare, format!("`{text}` is always {always}, since a length is never negative"))
                 .emit();
         }

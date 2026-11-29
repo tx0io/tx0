@@ -1,10 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{ASSIGN_STMT, BANG, EQ, MINUS, PLUS, UNARY_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::one_line;
 
 /// `x =+ 1`: an assignment whose sign is written against the `=` and apart from its
 /// operand reads like `x += 1`, but assigns `+1`. The same holds for `=-` and `-=`, and
@@ -37,6 +36,10 @@ impl Rule for SwappedAssignOperator {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for stmt in cx.nodes_of(ASSIGN_STMT) {
             let Some(eq) = stmt.child_token(EQ) else { continue };
@@ -54,7 +57,7 @@ impl Rule for SwappedAssignOperator {
             let attached = sign.text_range().start == eq.text_range().end;
             let apart = sign.next_token().is_some_and(|t| t.text_range().start > sign.text_range().end);
             let Some(operand) = value.first_child().filter(|_| attached && apart) else { continue };
-            let operand = one_line(cx, operand);
+            let operand = cx.one_line(operand);
             cx.report(
                 value,
                 format!("`={written}` assigns `{written}{operand}`; `{meant}` may have been meant"),

@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::IF_STMT;
 
 use super::info;
-use crate::syntax::{may_vary, one_line, recovered, same_tokens, unparen};
+use crate::syntax::{may_vary, recovered, same_tokens, unparen};
 
 /// `if (a) {} else if (a) {}`: a condition that repeats an earlier one of the same chain
 /// is false whenever it is reached, so its branch never runs. Usually one of the two was
@@ -19,7 +19,7 @@ impl DuplicateCondition {
     pub(crate) fn new() -> Self {
         Self(info(
             "duplicate-condition",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a condition of an if-else chain repeats an earlier one",
@@ -38,6 +38,10 @@ impl Rule for DuplicateCondition {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for first in cx.nodes_of(IF_STMT) {
             // Each chain is walked once, from its first `if`.
@@ -51,7 +55,7 @@ impl Rule for DuplicateCondition {
                 if let Some(earlier) =
                     seen.iter().find(|s| same_tokens(**s, condition)).filter(|_| !recovered(condition))
                 {
-                    let text = one_line(cx, condition);
+                    let text = cx.one_line(condition);
                     cx.report(
                         condition,
                         format!(

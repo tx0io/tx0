@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{
     BLOCK, CASE_CLAUSE, CLASS_DECL, CONST_KW, DEFAULT_CLAUSE, FUNCTION_DECL, LET_KW, MODULE_BLOCK,
     SOURCE_FILE, USING_KW, VAR_DECL,
@@ -38,6 +38,10 @@ impl Default for BareBlock {
 impl Rule for BareBlock {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BLOCK])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

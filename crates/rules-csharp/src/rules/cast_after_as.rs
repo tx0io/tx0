@@ -3,7 +3,7 @@ use tx0_csharp::kind::{AS_EXPR, ELEMENT_ACCESS, MEMBER_ACCESS, PAREN_EXPR, QUEST
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::one_line;
+use crate::syntax::snippet;
 
 /// `(shape as Circle).Radius` throws `NullReferenceException` when `shape` is not a circle,
 /// which hides what went wrong. A cast, `((Circle)shape).Radius`, fails with a message that
@@ -44,7 +44,7 @@ impl Rule for CastAfterAs {
                 && parent.first_child().is_some_and(|c| c.id() == paren.id())
                 && !parent.child_tokens().any(|t| t.kind() == QUESTION);
             if dereferenced {
-                let shown = one_line(cx, inner);
+                let shown = snippet(inner);
                 cx.report(paren, format!("`{shown}` is used without a null check"))
                     .note("cast, or test with a pattern")
                     .emit();

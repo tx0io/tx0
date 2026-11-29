@@ -3,12 +3,12 @@ use tx0_c::kind::{
     LT_EQ, MINUS, NAME_REF, NEQ, PERCENT, PIPE, PIPE2, PREFIX_EXPR, SLASH, STAR,
 };
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxKind, SyntaxNode};
 
 use super::{as_written, info, names_resolve};
 use crate::scope::Scopes;
-use crate::syntax::{may_vary, one_line, operation, same_tokens, unparen};
+use crate::syntax::{may_vary, operation, same_tokens, unparen};
 use crate::types::type_of;
 
 /// `a == a`, `n - n`, `x && x`: an operator whose operands are the same expression gives
@@ -29,7 +29,7 @@ impl IdenticalOperands {
     pub(crate) fn new() -> Self {
         Self(info(
             "identical-operands",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "both operands of an operator are the same",
@@ -66,6 +66,10 @@ impl Rule for IdenticalOperands {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for expr in cx.nodes_of(BINARY_EXPR) {
@@ -78,7 +82,7 @@ impl Rule for IdenticalOperands {
             if !names_resolve(&scopes, left) || !known_integers(&scopes, left) || !as_written(&scopes, expr) {
                 continue;
             }
-            let text = one_line(cx, left);
+            let text = cx.one_line(left);
             let operator = String::from_utf8_lossy(op.operator.text()).into_owned();
             cx.report(expr, format!("both operands of `{operator}` are `{text}`"))
                 .note(format!("the result {result}; one of the operands was probably meant to differ"))

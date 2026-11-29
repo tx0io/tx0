@@ -469,6 +469,9 @@ impl App {
             let Some(oldest) = self.source_order.pop_front() else { break };
             self.sources.remove(&oldest);
         }
+        // Secrets that findings point at are shown masked; masking keeps every offset.
+        let found = self.model.items.iter().map(|i| &i.finding).filter(|f| f.path == path);
+        let text = tx0_diagnostics::mask_secrets(&text, found).unwrap_or(text);
         self.source_order.retain(|p| p != path);
         self.source_order.push_back(path.to_owned());
         let lines = LineIndex::new(&text);

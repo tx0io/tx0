@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::BINARY_EXPR;
@@ -7,7 +7,7 @@ use tx0_java::kind::BINARY_EXPR;
 use super::facts::int_value;
 use super::support::{calls_named, string_value};
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, operation, unparen};
+use crate::syntax::{Call, operation, unparen};
 use crate::types::{STRING, type_of};
 
 /// `list.size() == 0`, `name.length() > 0` and `name.equals("")` ask whether something is
@@ -41,6 +41,10 @@ impl Rule for SizeComparedForEmptiness {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR, tx0_java::kind::METHOD_CALL])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         let mut found = Vec::new();
@@ -71,7 +75,7 @@ impl Rule for SizeComparedForEmptiness {
             if emptiness {
                 found.push((
                     expr,
-                    format!("`{}` tests for emptiness; `isEmpty()` says so directly", one_line(cx, expr)),
+                    format!("`{}` tests for emptiness; `isEmpty()` says so directly", cx.one_line(expr)),
                 ));
             }
         }
@@ -84,7 +88,7 @@ impl Rule for SizeComparedForEmptiness {
             if empty_arg || empty_receiver {
                 found.push((
                     node,
-                    format!("`{}` tests for emptiness; `isEmpty()` says so directly", one_line(cx, node)),
+                    format!("`{}` tests for emptiness; `isEmpty()` says so directly", cx.one_line(node)),
                 ));
             }
         }

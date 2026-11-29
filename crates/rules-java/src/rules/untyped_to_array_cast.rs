@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ARRAY_TYPE, CAST_EXPR, CLASS_TYPE};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::simple_name;
-use crate::syntax::{Call, one_line, unparen};
+use crate::syntax::{Call, unparen};
 
 /// `(String[]) names.toArray()` fails with a `ClassCastException`: `toArray()` without an
 /// argument always creates an `Object[]`, whatever the collection holds, and an `Object[]`
@@ -38,6 +38,10 @@ impl Rule for UntypedToArrayCast {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CAST_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for cast in cx.nodes_of(CAST_EXPR) {
             let Some(ty) = cast.first_child().filter(|t| t.kind() == ARRAY_TYPE) else { continue };
@@ -52,7 +56,7 @@ impl Rule for UntypedToArrayCast {
             if !call.named("toArray") || call.arg_count() != 0 || call.receiver.is_none() {
                 continue;
             }
-            let shown = one_line(cx, ty);
+            let shown = cx.one_line(ty);
             cx.report(cast, format!("the `Object[]` from `toArray()` cannot be cast to `{shown}`"))
                 .note("pass an array of the element type, as `toArray(new T[0])`")
                 .emit();

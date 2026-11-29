@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{
     BREAK_STMT, CONTINUE_STMT, FINALLY_CLAUSE, LABELED_STMT, NAME_TOKENS, RETURN_STMT, SWITCH_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -21,7 +21,7 @@ impl FinallyJump {
     pub(crate) fn new() -> Self {
         Self(info(
             "finally-jump",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`return`, `break` or `continue` leaves a `finally` block",
@@ -40,11 +40,15 @@ impl Rule for FinallyJump {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[RETURN_STMT, BREAK_STMT, CONTINUE_STMT]).text(&["finally"])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         if !cx.text().contains("finally") {
             return;
         }
-        for stmt in crate::syntax::nodes_of_kinds(cx, &[RETURN_STMT, BREAK_STMT, CONTINUE_STMT]) {
+        for stmt in cx.nodes_of_kinds(&[RETURN_STMT, BREAK_STMT, CONTINUE_STMT]) {
             let kind = stmt.kind();
             if ![RETURN_STMT, BREAK_STMT, CONTINUE_STMT].contains(&kind) {
                 continue;

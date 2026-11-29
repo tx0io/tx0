@@ -51,10 +51,21 @@ pub fn pack(dialect: Dialect) -> LanguagePack {
         symbol,
         comment_body,
         skips,
-        generated,
+        tests,
+        generated: not_source,
+        imports: None,
         rules: rules::all(),
         summarize: Some(summary::summarize),
     }
+}
+
+/// Test sources, stories and mocks: their exports are read by tools, not by modules.
+fn tests(path: &str) -> bool {
+    let lower = path.to_ascii_lowercase();
+    ["/test/", "/tests/", "/__tests__/", "/__mocks__/", "/spec/", "/fixtures/", "/__fixtures__/"]
+        .iter()
+        .any(|d| lower.contains(d) || lower.starts_with(&d[1..]))
+        || [".test.", ".spec.", ".stories.", ".story."].iter().any(|m| lower.contains(m))
 }
 
 type Parse = fn(&[u8]) -> SyntaxTree;
@@ -155,19 +166,26 @@ fn comment_body(comment: &str) -> &str {
         .unwrap_or(comment)
 }
 
-/// Installed packages, build output, coverage reports and vendored code, which are not the
-/// project's own source, and bundles, minified and generated files by their conventional
-/// names, as `app.min.js` and `dom.generated.d.ts`.
+/// Installed packages, build output, coverage reports and vendored code (with the releases
+/// and plugins of Yarn in `.yarn`), which are not the project's own source, and bundles,
+/// minified and generated files by their conventional names, as `app.min.js`,
+/// `swagger-ui-bundle.js` and `dom.generated.d.ts`.
 fn skips(path: &str) -> bool {
+    if tx0_rule::vendored::path(path) {
+        return true;
+    }
     let mut parts = path.split('/');
     let name = parts.next_back().unwrap_or(path);
     let directory = parts.any(|part| {
-        matches!(part, "node_modules" | "dist" | "build" | "out" | "coverage" | ".next" | "vendor")
+        matches!(part, "node_modules" | "dist" | "build" | "out" | "coverage" | ".next" | "vendor" | ".yarn")
     });
+    let stem = name.split('.').next().unwrap_or(name);
     // The parts between the stem and the extension, as `min` in `app.min.js` and
     // `generated` in `dom.generated.d.ts`.
     let infixes = name.split('.').skip(1).take(name.matches('.').count().saturating_sub(1));
     directory
+        || stem.ends_with("-bundle")
+        || stem.ends_with("-min")
         || infixes
             .into_iter()
             .any(|i| ["min", "bundle", "generated"].iter().any(|k| i.eq_ignore_ascii_case(k)))
@@ -176,18 +194,48 @@ fn skips(path: &str) -> bool {
 /// Files longer than this on a single line are taken to be minified.
 const MINIFIED_LINE: usize = 2000;
 
+/// A line this long anywhere in a file marks it as a bundle or minified output.
+const BUNDLE_LINE: usize = 10_000;
+
 /// How far into a file the marker of compiled `CommonJS` output is looked for.
 const COMPILED_MARKER_WITHIN: usize = 1000;
 
+/// Whether a file is left out: it is not JavaScript or TypeScript at all, or a tool wrote
+/// it (see [`generated`]).
+fn not_source(text: &str) -> bool {
+    markup(text) || generated(text)
+}
+
+/// Whether a file is XML rather than code, as the translations of Qt Linguist are, which
+/// share the extension `.ts` with TypeScript: it starts, after a byte order mark and
+/// whitespace, with an XML declaration or a `TS` element. No script starts with `<?` or
+/// `<!`, and `<TS ` cannot start a TypeScript file either.
+fn markup(text: &str) -> bool {
+    let start = text.trim_start_matches('\u{feff}').trim_start();
+    start.starts_with("<?xml")
+        || start.starts_with("<!DOCTYPE TS")
+        || start.starts_with("<TS ")
+        || start.starts_with("<TS>")
+}
+
 /// Whether a file says that a tool wrote it, with `@generated`, `DO NOT EDIT` or a comment
 /// that starts with `Code generated`, in the comments before its first line of code;
-/// whether it is all on one line longer than any written by hand, as minified code is; or
+/// whether it is all on one line longer than any written by hand, as minified code is, or
+/// has any line of more than 10,000 characters, as bundles with a license banner do; or
 /// whether it starts as Babel and the TypeScript compiler start the `CommonJS` modules they
 /// write, by marking `exports` with `__esModule`. A mention further down does not hide a
 /// file.
 fn generated(text: &str) -> bool {
+    if tx0_rule::vendored::text(text) {
+        return true;
+    }
     let code = text.trim();
     if code.len() > MINIFIED_LINE && !code.contains('\n') {
+        return true;
+    }
+    // A bundle with a license banner or a few separate statements still has lines far
+    // longer than anyone writes by hand.
+    if text.len() > BUNDLE_LINE && text.lines().any(|line| line.len() > BUNDLE_LINE) {
         return true;
     }
     let mut head = text.len().min(COMPILED_MARKER_WITHIN);
@@ -229,7 +277,28 @@ fn generated(text: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{generated, skips};
+    use super::{generated, markup, not_source, skips};
+
+    #[test]
+    fn translations_of_qt_linguist_are_not_typescript() {
+        let translation = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<!DOCTYPE TS>\n<TS version=\"2.1\" language=\"uk\">\n<context>\n<name>A</name>\n</context>\n</TS>\n";
+        for text in [
+            translation,
+            &format!("\u{feff}{translation}"),
+            "\n  <!DOCTYPE TS><TS version=\"2.0\"></TS>\n",
+            "<TS version=\"2.1\" language=\"de\">\n</TS>\n",
+        ] {
+            assert!(markup(text) && not_source(text), "{text}");
+        }
+        for text in [
+            "const a = 1 < 2;\n",
+            "<T,>(x: T) => x;\n",
+            "// <?xml in a comment\nexport {};\n",
+            "let TS = 1;\n",
+        ] {
+            assert!(!markup(text), "{text}");
+        }
+    }
 
     #[test]
     fn skipped_paths() {
@@ -239,6 +308,9 @@ mod tests {
             "build/gulpfile.js",
             "src/out/main.js",
             "coverage/lcov-report/prettify.js",
+            ".yarn/releases/yarn-4.18.0.cjs",
+            "static/swagger-ui-bundle.js",
+            "lib/jquery-min.js",
             ".next/server/page.js",
             "vendor/jquery.js",
             "static/app.min.js",
@@ -262,6 +334,7 @@ mod tests {
             "#!/usr/bin/env node\n// DO NOT EDIT: written by gen.js\n",
             "/* eslint-disable */\n// code generated from schema.json\nlet a;\n",
             &format!("var a={};", "1,".repeat(1500)),
+            &format!("/*! license */\n!function(){{var a=[{}]}}();\n", "1,".repeat(6000)),
             "\"use strict\";\nObject.defineProperty(exports, \"__esModule\", { value: true });\nexports.a = 1;\n",
             "\"use strict\";\nvar _x = require(\"x\");\nexports.__esModule = true;\n",
         ];

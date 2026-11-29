@@ -77,6 +77,7 @@
 //! OPTIONAL_TYPE   = Type '?', in a tuple an optional element, elsewhere a JSDoc nullable type
 //! ```
 
+use tx0_syntax::scan::Keywords;
 use tx0_syntax::{SyntaxKind, TokenSet};
 
 tx0_syntax::kinds! {
@@ -485,126 +486,84 @@ pub const NAME_TOKENS: TokenSet = CONTEXTUAL_KEYWORDS.union(TokenSet::new(&[IDEN
 /// Every keyword, reserved or contextual. After `.`, any of them is a member name.
 pub const KEYWORDS: TokenSet = RESERVED_WORDS.union(CONTEXTUAL_KEYWORDS);
 
+/// The keywords by spelling.
+static KEYWORD_TABLE: Keywords<73> = Keywords::new([
+    (b"as", AS_KW),
+    (b"do", DO_KW),
+    (b"if", IF_KW),
+    (b"in", IN_KW),
+    (b"is", IS_KW),
+    (b"of", OF_KW),
+    (b"for", FOR_KW),
+    (b"get", GET_KW),
+    (b"let", LET_KW),
+    (b"new", NEW_KW),
+    (b"out", OUT_KW),
+    (b"set", SET_KW),
+    (b"try", TRY_KW),
+    (b"var", VAR_KW),
+    (b"case", CASE_KW),
+    (b"else", ELSE_KW),
+    (b"enum", ENUM_KW),
+    (b"from", FROM_KW),
+    (b"null", NULL_KW),
+    (b"this", THIS_KW),
+    (b"true", TRUE_KW),
+    (b"type", TYPE_KW),
+    (b"void", VOID_KW),
+    (b"with", WITH_KW),
+    (b"async", ASYNC_KW),
+    (b"await", AWAIT_KW),
+    (b"break", BREAK_KW),
+    (b"catch", CATCH_KW),
+    (b"class", CLASS_KW),
+    (b"const", CONST_KW),
+    (b"defer", DEFER_KW),
+    (b"false", FALSE_KW),
+    (b"infer", INFER_KW),
+    (b"keyof", KEYOF_KW),
+    (b"super", SUPER_KW),
+    (b"throw", THROW_KW),
+    (b"using", USING_KW),
+    (b"while", WHILE_KW),
+    (b"yield", YIELD_KW),
+    (b"assert", ASSERT_KW),
+    (b"delete", DELETE_KW),
+    (b"export", EXPORT_KW),
+    (b"global", GLOBAL_KW),
+    (b"import", IMPORT_KW),
+    (b"module", MODULE_KW),
+    (b"public", PUBLIC_KW),
+    (b"return", RETURN_KW),
+    (b"static", STATIC_KW),
+    (b"switch", SWITCH_KW),
+    (b"typeof", TYPEOF_KW),
+    (b"unique", UNIQUE_KW),
+    (b"asserts", ASSERTS_KW),
+    (b"declare", DECLARE_KW),
+    (b"default", DEFAULT_KW),
+    (b"extends", EXTENDS_KW),
+    (b"finally", FINALLY_KW),
+    (b"package", PACKAGE_KW),
+    (b"private", PRIVATE_KW),
+    (b"require", REQUIRE_KW),
+    (b"abstract", ABSTRACT_KW),
+    (b"accessor", ACCESSOR_KW),
+    (b"continue", CONTINUE_KW),
+    (b"debugger", DEBUGGER_KW),
+    (b"function", FUNCTION_KW),
+    (b"override", OVERRIDE_KW),
+    (b"readonly", READONLY_KW),
+    (b"interface", INTERFACE_KW),
+    (b"namespace", NAMESPACE_KW),
+    (b"protected", PROTECTED_KW),
+    (b"satisfies", SATISFIES_KW),
+    (b"implements", IMPLEMENTS_KW),
+    (b"instanceof", INSTANCEOF_KW),
+    (b"constructor", CONSTRUCTOR_KW),
+]);
+
 /// The keyword spelled `word`, if any.
 pub(crate) fn keyword(word: &[u8]) -> Option<SyntaxKind> {
-    // Keywords are lowercase; most identifiers fail this test or the one on the length.
-    if !word.first().is_some_and(u8::is_ascii_lowercase) {
-        return None;
-    }
-    if word.len() <= 5 { short_keyword(word) } else { long_keyword(word) }
-}
-
-fn short_keyword(word: &[u8]) -> Option<SyntaxKind> {
-    Some(match word.len() {
-        2 => match word {
-            b"as" => AS_KW,
-            b"do" => DO_KW,
-            b"if" => IF_KW,
-            b"in" => IN_KW,
-            b"is" => IS_KW,
-            b"of" => OF_KW,
-            _ => return None,
-        },
-        3 => match word {
-            b"for" => FOR_KW,
-            b"get" => GET_KW,
-            b"let" => LET_KW,
-            b"new" => NEW_KW,
-            b"out" => OUT_KW,
-            b"set" => SET_KW,
-            b"try" => TRY_KW,
-            b"var" => VAR_KW,
-            _ => return None,
-        },
-        4 => match word {
-            b"case" => CASE_KW,
-            b"else" => ELSE_KW,
-            b"enum" => ENUM_KW,
-            b"from" => FROM_KW,
-            b"null" => NULL_KW,
-            b"this" => THIS_KW,
-            b"true" => TRUE_KW,
-            b"type" => TYPE_KW,
-            b"void" => VOID_KW,
-            b"with" => WITH_KW,
-            _ => return None,
-        },
-        5 => match word {
-            b"async" => ASYNC_KW,
-            b"await" => AWAIT_KW,
-            b"break" => BREAK_KW,
-            b"catch" => CATCH_KW,
-            b"class" => CLASS_KW,
-            b"const" => CONST_KW,
-            b"defer" => DEFER_KW,
-            b"false" => FALSE_KW,
-            b"infer" => INFER_KW,
-            b"keyof" => KEYOF_KW,
-            b"super" => SUPER_KW,
-            b"throw" => THROW_KW,
-            b"using" => USING_KW,
-            b"while" => WHILE_KW,
-            b"yield" => YIELD_KW,
-            _ => return None,
-        },
-        _ => return None,
-    })
-}
-
-fn long_keyword(word: &[u8]) -> Option<SyntaxKind> {
-    Some(match word.len() {
-        6 => match word {
-            b"assert" => ASSERT_KW,
-            b"delete" => DELETE_KW,
-            b"export" => EXPORT_KW,
-            b"global" => GLOBAL_KW,
-            b"import" => IMPORT_KW,
-            b"module" => MODULE_KW,
-            b"public" => PUBLIC_KW,
-            b"return" => RETURN_KW,
-            b"static" => STATIC_KW,
-            b"switch" => SWITCH_KW,
-            b"typeof" => TYPEOF_KW,
-            b"unique" => UNIQUE_KW,
-            _ => return None,
-        },
-        7 => match word {
-            b"asserts" => ASSERTS_KW,
-            b"declare" => DECLARE_KW,
-            b"default" => DEFAULT_KW,
-            b"extends" => EXTENDS_KW,
-            b"finally" => FINALLY_KW,
-            b"package" => PACKAGE_KW,
-            b"private" => PRIVATE_KW,
-            b"require" => REQUIRE_KW,
-            _ => return None,
-        },
-        8 => match word {
-            b"abstract" => ABSTRACT_KW,
-            b"accessor" => ACCESSOR_KW,
-            b"continue" => CONTINUE_KW,
-            b"debugger" => DEBUGGER_KW,
-            b"function" => FUNCTION_KW,
-            b"override" => OVERRIDE_KW,
-            b"readonly" => READONLY_KW,
-            _ => return None,
-        },
-        9 => match word {
-            b"interface" => INTERFACE_KW,
-            b"namespace" => NAMESPACE_KW,
-            b"protected" => PROTECTED_KW,
-            b"satisfies" => SATISFIES_KW,
-            _ => return None,
-        },
-        10 => match word {
-            b"implements" => IMPLEMENTS_KW,
-            b"instanceof" => INSTANCEOF_KW,
-            _ => return None,
-        },
-        11 => match word {
-            b"constructor" => CONSTRUCTOR_KW,
-            _ => return None,
-        },
-        _ => return None,
-    })
+    KEYWORD_TABLE.get(word)
 }

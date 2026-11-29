@@ -1,6 +1,6 @@
 use tx0_c::kind::{FUNCTION_DEF, SPECIFIERS, VOID_KW};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{DECLARATORS, declarator_name, recovered};
@@ -34,6 +34,10 @@ impl Rule for VoidMain {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for def in cx.nodes_of(FUNCTION_DEF) {
             let Some(declarator) = def.children().find(|c| DECLARATORS.contains(&c.kind())) else { continue };
@@ -46,11 +50,9 @@ impl Rule for VoidMain {
                 continue;
             }
             let Some(specifiers) = def.child(SPECIFIERS) else { continue };
-            let Some(void) = specifiers.child_tokens().find(|t| t.kind() == VOID_KW) else { continue };
-            if recovered(def) {
+            if !specifiers.child_tokens().any(|t| t.kind() == VOID_KW) || recovered(def) {
                 continue;
             }
-            let _ = void;
             cx.report(specifiers, "`main` is defined to return `void`")
                 .note("`main` returns `int`, the exit status of the program")
                 .emit();

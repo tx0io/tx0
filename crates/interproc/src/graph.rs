@@ -138,15 +138,24 @@ impl CallGraph {
         for mut func in funcs {
             func.sites.sort_by_key(|s| s.site);
             let id = self.intern(&func.key);
-            let targets_fp = func.targets_fingerprint();
-            let mut callees: Vec<u32> = Vec::new();
-            for site in &func.sites {
-                for key in site.targets.keys() {
-                    callees.push(self.intern(key));
+            // An unchanged function keeps its targets; comparing is cheaper than hashing.
+            let reuse = self.nodes[id as usize]
+                .as_ref()
+                .filter(|prev| prev.func.sites == func.sites)
+                .map(|prev| (prev.targets_fp, prev.callees.clone()));
+            let (targets_fp, callees) = if let Some(known) = reuse {
+                known
+            } else {
+                let mut callees: Vec<u32> = Vec::new();
+                for site in &func.sites {
+                    for key in site.targets.keys() {
+                        callees.push(self.intern(key));
+                    }
                 }
-            }
-            callees.sort_unstable();
-            callees.dedup();
+                callees.sort_unstable();
+                callees.dedup();
+                (func.targets_fingerprint(), callees)
+            };
             let slot = &mut self.nodes[id as usize];
             if let Some(prev) = slot {
                 if prev.file != file_id {

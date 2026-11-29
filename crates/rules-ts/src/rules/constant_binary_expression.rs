@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     ARRAY_EXPR, ARROW_FUNCTION, BINARY_EXPR, CLASS_EXPR, FUNCTION_EXPR, LITERAL, NULL_KW, OBJECT_EXPR,
@@ -7,7 +7,7 @@ use tx0_ts::kind::{
 };
 
 use super::info;
-use crate::syntax::{one_line, operation, recovered, unparen};
+use crate::syntax::{operation, recovered, unparen};
 
 /// `options ?? {}` written as `{} ?? options`, or `x === []`: an expression whose outcome
 /// does not depend on the value it seems to test.
@@ -45,6 +45,10 @@ impl Rule for ConstantBinaryExpression {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for expr in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operation(expr).filter(|_| !recovered(expr)) else { continue };
@@ -52,11 +56,11 @@ impl Rule for ConstantBinaryExpression {
                 "??" => match nullish(unparen(op.left)) {
                     Some(false) => format!(
                         "`{}` is never null or undefined, so the right side of `??` is not used",
-                        one_line(cx, op.left)
+                        cx.one_line(op.left)
                     ),
                     Some(true) => format!(
                         "`{}` is always null or undefined, so `??` always gives its right side",
-                        one_line(cx, op.left)
+                        cx.one_line(op.left)
                     ),
                     None => continue,
                 },
@@ -67,7 +71,7 @@ impl Rule for ConstantBinaryExpression {
                     let outcome = if op.operator == "===" { "false" } else { "true" };
                     format!(
                         "`{}` creates a new value, so this comparison is always {outcome}",
-                        one_line(cx, new)
+                        cx.one_line(new)
                     )
                 }
                 _ => continue,

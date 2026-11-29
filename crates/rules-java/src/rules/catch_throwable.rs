@@ -1,11 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{BLOCK, CATCH_CLAUSE, THROW_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::{caught_types, names_type};
 use crate::scope::Scopes;
-use crate::syntax::one_line;
 
 /// `catch (Throwable t)` and `catch (Error e)` also catch what a program cannot recover
 /// from, such as `OutOfMemoryError` and `StackOverflowError`, and failed assertions of
@@ -37,6 +36,10 @@ impl Rule for CatchThrowable {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CATCH_CLAUSE])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
         for clause in cx.nodes_of(CATCH_CLAUSE) {
@@ -48,7 +51,7 @@ impl Rule for CatchThrowable {
                 if names_type(&scopes, ty, "java.lang.Throwable")
                     || names_type(&scopes, ty, "java.lang.Error")
                 {
-                    let name = one_line(cx, ty);
+                    let name = cx.one_line(ty);
                     cx.report(
                         ty,
                         format!("catching `{name}` also catches errors the program cannot recover from"),

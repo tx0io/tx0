@@ -14,14 +14,30 @@ mod exceptions;
 mod lower;
 mod metrics;
 mod naming;
+mod pytest;
 mod regex;
+mod regex_tree;
 mod rules;
 pub mod scope;
 mod syntax;
 mod taint;
 mod text;
+mod types;
+mod web;
 
 pub use rules::all as rules;
+
+/// Whether a path is that of a test: in a directory named `test`, `tests` or `testing`, or a
+/// file named `test_*.py`, `*_test.py` or `conftest.py`.
+fn tests(path: &str) -> bool {
+    let mut parts = path.split('/').rev();
+    let file = parts.next().unwrap_or("");
+    let stem = file.strip_suffix(".pyi").or_else(|| file.strip_suffix(".py")).unwrap_or(file);
+    stem.starts_with("test_")
+        || stem.ends_with("_test")
+        || stem == "conftest"
+        || parts.any(|dir| matches!(dir, "test" | "tests" | "testing"))
+}
 
 /// The Python pack with all its rules.
 #[must_use]
@@ -33,7 +49,9 @@ pub fn pack() -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
+        imports: None,
         rules: rules::all(),
         summarize: Some(taint::summarize),
     }
@@ -65,6 +83,9 @@ fn comment_body(comment: &str) -> &str {
 /// Directories of caches, virtual environments, installed packages and build output,
 /// which hold code that is not the project's own.
 fn skips(path: &str) -> bool {
+    if tx0_rule::vendored::path(path) {
+        return true;
+    }
     let parts: Vec<&str> = path.split('/').collect();
     parts.iter().any(|part| {
         matches!(*part, "__pycache__" | ".venv" | "venv" | "site-packages" | "node_modules" | ".tox")
@@ -76,6 +97,9 @@ fn skips(path: &str) -> bool {
 /// `# Code generated`, `DO NOT EDIT` or `@generated`. Only comments before the first line of
 /// code count, so a mention further down does not hide a file.
 fn generated(text: &str) -> bool {
+    if tx0_rule::vendored::text(text) {
+        return true;
+    }
     text.lines()
         .take(10)
         .map(str::trim)

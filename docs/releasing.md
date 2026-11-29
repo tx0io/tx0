@@ -36,7 +36,7 @@ becomes `0.2.0a1` on PyPI and is published under the npm dist-tag `alpha`.
    | aarch64-pc-windows-msvc | windows-11-arm | `.zip` |
 
    Each archive is `tx0-v<version>-<target>.{tar.gz,zip}` with a directory of the same
-   name holding the binary, `README.md` and both licenses, plus a `.sha256` file: the names
+   name holding the binary, `README.md`, both licenses and `THIRD_PARTY.md`, plus a `.sha256` file: the names
    that `install.sh` and `install.ps1` download.
 3. **e2e** runs `packaging/e2e/e2e.py` on a fresh runner of each system, from the archive
    alone: `tx0 --version`; `tx0 check` on a project with known findings in Go, Python,
@@ -92,13 +92,27 @@ gh release delete v0.0.0-rc.ci1 --repo tx0io/tx0 --yes --cleanup-tag
   private ones). While the repository is private, the attestation step fails without
   stopping the release.
 
-## crates.io (pending)
+## crates.io
 
 `.github/workflows/crates-io.yml` publishes the workspace with crates.io Trusted
 Publishing when run by hand on a release tag (`gh workflow run crates-io.yml --ref
-v0.2.0`). It cannot succeed yet: every crate has `publish = false`, and the crates depend
-on each other by path without versions. Making the workspace publishable means setting
-`publish = true`, adding `version = "=<version>"` to each internal dependency in
-`[workspace.dependencies]` (except `tx0-testkit`), and keeping `tx0-testkit` and `xtask`
-unpublished. Then add a trusted publisher on crates.io for each crate (repository
-`tx0io/tx0`, workflow `crates-io.yml`); new crates need one first upload with an API token.
+v0.2.0`), after the release workflow has finished. It publishes the crates that `tx0`
+needs, in the order of their dependencies; `tx0-sym`, `tx0-testkit` and `xtask` have
+`publish = false`.
+
+The crates require each other in exactly the workspace version (`version = "=..."` in
+`[workspace.dependencies]`), which `cargo xtask release` keeps in step. Dependencies
+between workspace crates in `[dev-dependencies]` are plain paths, so that cargo leaves
+them out of the published manifests and the crates need not be published in a cycle.
+
+Each crate needs a trusted publisher on crates.io (repository `tx0io/tx0`, workflow
+`crates-io.yml`), which can only be added once the crate exists. The first version of each
+crate is therefore uploaded once by hand with an API token. crates.io limits how many new
+crates one account may create in a short time, so the first upload runs over several hours
+unless the limit is raised beforehand.
+
+To check that everything can be packaged without uploading:
+
+```
+cargo publish --workspace --dry-run --locked
+```

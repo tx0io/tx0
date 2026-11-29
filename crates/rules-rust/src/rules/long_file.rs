@@ -17,11 +17,8 @@ impl LongFile {
             &["maintainability"],
             "a file has more lines than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_lines".to_owned(),
-            default: ParamValue::Integer(1000),
-            description: "the most lines a file may have".to_owned(),
-        }];
+        info.params =
+            vec![Param::new("max_lines", ParamValue::Integer(1000), "the most lines a file may have")];
         Self(info)
     }
 }

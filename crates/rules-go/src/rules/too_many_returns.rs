@@ -1,6 +1,6 @@
 use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
 use tx0_go::kind::{BLOCK, FUNC_DECL, IDENT, RETURN_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::enclosing_function;
@@ -23,11 +23,11 @@ impl TooManyReturns {
             &["maintainability"],
             "a function has more `return` statements than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_returns".to_owned(),
-            default: ParamValue::Integer(8),
-            description: "the most `return` statements a function may have".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_returns",
+            ParamValue::Integer(8),
+            "the most `return` statements a function may have",
+        )];
         Self(info)
     }
 }
@@ -41,6 +41,10 @@ impl Default for TooManyReturns {
 impl Rule for TooManyReturns {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNC_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

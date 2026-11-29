@@ -1,9 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{DICT_COMP, LITERAL, STRING_LIT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `{"name": item for item in items}`: the key is the same for every element, so each one
 /// replaces the last and the dict ends with one entry. The key was meant to depend on the
@@ -14,7 +14,7 @@ impl ComprehensionKeyNeverVaries {
     pub(crate) fn new() -> Self {
         Self(info(
             "comprehension-key-never-varies",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a dict comprehension uses the same literal key for every element",
@@ -33,6 +33,10 @@ impl Rule for ComprehensionKeyNeverVaries {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DICT_COMP])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for comp in cx.nodes_of(DICT_COMP) {
             let Some(key) = comp.first_child().and_then(tx0_syntax::SyntaxNode::first_child).map(unparen)
@@ -43,7 +47,7 @@ impl Rule for ComprehensionKeyNeverVaries {
             if !constant {
                 continue;
             }
-            let shown = one_line(cx, key);
+            let shown = cx.one_line(key);
             cx.report(key, format!("every element gets the key `{shown}`, so the dict ends with one entry"))
                 .emit();
         }

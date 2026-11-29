@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{may_vary, one_line, same_tokens};
+use crate::syntax::{may_vary, same_tokens_any_case, snippet};
 
 /// `case 'a': ... case 'a':` and `match ($x) { 1 => ..., 1 => ... }`: a value listed twice
 /// in one `switch` or `match` can only reach the first of its arms; the second is dead,
@@ -28,8 +28,8 @@ fn report_duplicates(cx: &mut Context<'_>, values: &[SyntaxNode<'_>]) {
         if may_vary(*later) {
             continue;
         }
-        if let Some(first) = values[..i].iter().find(|v| same_tokens(**v, *later)) {
-            let text = one_line(cx, *later);
+        if let Some(first) = values[..i].iter().find(|v| same_tokens_any_case(**v, *later)) {
+            let text = snippet(*later);
             cx.report(*later, format!("`{text}` is listed twice"))
                 .label(*first, "first listed here")
                 .note("only the first arm with a value can be reached")

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::FUNCTION_DEF;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::api::last_name;
@@ -40,7 +40,15 @@ impl Rule for DecoratorOrder {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        // Nothing in a stub file runs; its decorators only describe the module to type checkers.
+        if std::path::Path::new(cx.path()).extension().is_some_and(|e| e.eq_ignore_ascii_case("pyi")) {
+            return;
+        }
         for def in cx.nodes_of(FUNCTION_DEF) {
             if class_of(def).is_none() {
                 continue;

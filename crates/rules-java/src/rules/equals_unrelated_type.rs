@@ -1,11 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::METHOD_CALL;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, asserted, one_line, recovered};
-use crate::types::{STRING, Type, type_of};
+use crate::syntax::{Call, asserted, recovered};
+use crate::types::{STRING, Type, boxed, type_of};
 
 /// `name.equals(5)`, `count.equals(0L)` with `count` an `Integer`: `String` and the boxes
 /// of primitives are final, and their `equals` is true only for an object of the same
@@ -41,6 +41,10 @@ impl Rule for EqualsUnrelatedType {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_CALL])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
         for expr in cx.nodes_of(METHOD_CALL) {
@@ -57,7 +61,7 @@ impl Rule for EqualsUnrelatedType {
             if left == right || asserted(expr) || recovered(expr) {
                 continue;
             }
-            let receiver_text = one_line(cx, receiver);
+            let receiver_text = cx.one_line(receiver);
             let (left, right) = (simple(left), simple(right));
             cx.report(
                 expr,
@@ -73,21 +77,6 @@ fn final_value_class(ty: Type) -> Option<&'static str> {
     match ty {
         Type::Class(name) if ty == STRING || ty.is_boxed() => Some(name),
         _ => None,
-    }
-}
-
-/// The class a primitive type boxes to, or the type itself.
-fn boxed(ty: Type) -> Type {
-    match ty {
-        Type::Boolean => Type::Class("java.lang.Boolean"),
-        Type::Byte => Type::Class("java.lang.Byte"),
-        Type::Short => Type::Class("java.lang.Short"),
-        Type::Char => Type::Class("java.lang.Character"),
-        Type::Int => Type::Class("java.lang.Integer"),
-        Type::Long => Type::Class("java.lang.Long"),
-        Type::Float => Type::Class("java.lang.Float"),
-        Type::Double => Type::Class("java.lang.Double"),
-        other => other,
     }
 }
 

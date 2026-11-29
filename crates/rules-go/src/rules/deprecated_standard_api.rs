@@ -105,7 +105,7 @@ impl Rule for DeprecatedStandardApi {
         }
         found.sort_by_key(|(n, _)| n.text_range().start);
         for (node, instead) in found {
-            let shown = crate::syntax::one_line(cx, node);
+            let shown = cx.one_line(node);
             cx.report(node, format!("`{shown}` is deprecated")).note(format!("use {instead}")).emit();
         }
     }

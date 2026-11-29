@@ -2,12 +2,12 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{
     ARG_LIST, CALL_EXPR, DICT_COMP, DICT_EXPR, EQ, IDENT, LIST_COMP, LIST_EXPR, PARAM, SET_COMP, SET_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `def add(item, items=[])`: a default value is made once, when the function is defined,
 /// and every call that leaves the parameter out gets the same object. Changes one call
@@ -42,6 +42,10 @@ impl Rule for MutableDefaultArgument {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[PARAM])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         if cx.path().rsplit_once('.').is_some_and(|(_, extension)| extension == "pyi") {
             return;
@@ -69,7 +73,7 @@ impl Rule for MutableDefaultArgument {
             let name = param
                 .child_token(IDENT)
                 .map_or(String::new(), |t| String::from_utf8_lossy(t.text()).into_owned());
-            let text = one_line(cx, default);
+            let text = cx.one_line(default);
             cx.report(
                 default,
                 format!(

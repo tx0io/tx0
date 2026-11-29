@@ -22,6 +22,7 @@ mod strings;
 mod summary;
 mod syntax;
 mod taint;
+mod typed;
 pub mod types;
 
 pub use rules::all as rules;
@@ -42,10 +43,18 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
+        imports: None,
         rules,
         summarize: Some(summary::summarize),
     }
+}
+
+/// Whether a path holds tests: it is in a directory named `test` or `tests`, as in the
+/// layout of Maven and Gradle.
+fn tests(path: &str) -> bool {
+    path.contains("/test/") || path.contains("/tests/") || path.starts_with("test/")
 }
 
 /// The names of the declarations around a node, outermost first, joined with dots:
@@ -90,6 +99,9 @@ fn comment_body(comment: &str) -> &str {
 /// the inputs of an annotation processor's tests. Directories named like build output count
 /// only outside a source tree, where they could be a package such as `com.example.build`.
 fn skips(path: &str) -> bool {
+    if tx0_rule::vendored::path(path) {
+        return true;
+    }
     let parts: Vec<&str> = path.split('/').collect();
     let directories = &parts[..parts.len().saturating_sub(1)];
     let mut in_sources = false;
@@ -118,6 +130,9 @@ fn skips(path: &str) -> bool {
 /// a `@Generated` annotation on a type before its first type declaration. A mention further
 /// down does not hide a file.
 fn generated(text: &str) -> bool {
+    if tx0_rule::vendored::text(text) {
+        return true;
+    }
     let mut in_block = false;
     let mut in_header = true;
     for line in text.lines().map(str::trim) {

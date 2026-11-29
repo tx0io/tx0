@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ATTRIBUTE_EXPR, CALL_EXPR, LIST_EXPR, LITERAL, SET_EXPR, STRING_LIT, TUPLE_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::api::{Args, callee_last};
-use crate::syntax::{one_line, plain_string, unparen};
+use crate::syntax::{plain_string, unparen};
 
 /// `", ".join([1, 2, 3])`: `str.join` only joins strings, and raises `TypeError` for the
 /// first item that is not one. `", ".join(str(n) for n in numbers)` converts them first.
@@ -36,6 +36,10 @@ impl Rule for JoinNonStrings {
         &self.0
     }
 
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR])
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         for call in cx.nodes_of(CALL_EXPR) {
             if callee_last(call) != Some(b"join") {
@@ -58,7 +62,7 @@ impl Rule for JoinNonStrings {
                 continue;
             }
             let Some(bad) = items.children().map(unparen).find(|i| i.kind() == LITERAL) else { continue };
-            let shown = one_line(cx, bad);
+            let shown = cx.one_line(bad);
             cx.report(bad, format!("`str.join` raises `TypeError` for `{shown}`, which is not a string"))
                 .emit();
         }
