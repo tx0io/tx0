@@ -34,13 +34,11 @@
 // Lowering names most node kinds; importing them all reads better than listing them.
 #![allow(clippy::wildcard_imports)]
 
-use std::collections::{HashMap, HashSet};
-
 use tx0_ir::{
     BlockId, Body, BodyFlags, BodyKind, Builder, Callee, Constant, Edge, FuncKey, OpKind, ParamKind, Place,
     Span, Terminator, ValueId, Var,
 };
-use tx0_syntax::{NodeId, SyntaxNode, SyntaxToken, SyntaxTree};
+use tx0_syntax::{FastMap, FastSet, NodeId, SyntaxNode, SyntaxToken, SyntaxTree};
 use tx0_ts::kind::*;
 
 use crate::scope::{BindingKind, Scopes, Target};
@@ -258,10 +256,10 @@ fn element_key(element: SyntaxNode<'_>) -> Option<String> {
 
 /// The functions of a file that become bodies, with their paths.
 pub(crate) struct Names {
-    paths: HashMap<NodeId, String>,
+    paths: FastMap<NodeId, String>,
     /// Functions of the file whose return type is a type guard or assertion on a
     /// parameter, by name: `isUser(x): x is User`, `assert(x): asserts x`.
-    guards: HashMap<Vec<u8>, Guard>,
+    guards: FastMap<Vec<u8>, Guard>,
 }
 
 /// What a function's return type says of one of its parameters.
@@ -312,8 +310,8 @@ fn guard_of(func: SyntaxNode<'_>) -> Option<(Vec<u8>, Guard)> {
 
 impl Names {
     fn new(tree: &SyntaxTree, koa: bool) -> Self {
-        let mut paths = HashMap::new();
-        let mut guards: HashMap<Vec<u8>, Option<Guard>> = HashMap::new();
+        let mut paths = FastMap::default();
+        let mut guards: FastMap<Vec<u8>, Option<Guard>> = FastMap::default();
         let mut anonymous = 0usize;
         for node in tree.root().descendants() {
             if !is_function(node.kind()) {
@@ -414,7 +412,7 @@ pub(crate) fn lower_file_as(
     mode: Mode,
 ) -> Vec<LoweredBody> {
     let names = Names::new(tree, koa);
-    let separate: HashSet<NodeId> = names.paths.keys().copied().collect();
+    let separate: FastSet<NodeId> = names.paths.keys().copied().collect();
     let mut out = Vec::new();
     for node in tree.root().descendants() {
         let Some(path) = names.path(node.id()) else { continue };
@@ -476,10 +474,10 @@ struct Fn<'s, 'a> {
     b: Builder,
     scopes: &'s Scopes<'a>,
     names: &'s Names,
-    separate: &'s HashSet<NodeId>,
+    separate: &'s FastSet<NodeId>,
     func: SyntaxNode<'a>,
-    vars: HashMap<(NodeId, &'a [u8]), Var>,
-    roles: HashMap<(NodeId, &'a [u8]), Role>,
+    vars: FastMap<(NodeId, &'a [u8]), Var>,
+    roles: FastMap<(NodeId, &'a [u8]), Role>,
     this: Option<Var>,
     block: BlockId,
     breaks: Vec<BlockId>,
@@ -496,7 +494,7 @@ impl<'s, 'a> Fn<'s, 'a> {
     fn lower(
         scopes: &'s Scopes<'a>,
         names: &'s Names,
-        separate: &'s HashSet<NodeId>,
+        separate: &'s FastSet<NodeId>,
         func: SyntaxNode<'a>,
         path: &str,
         method: bool,
@@ -510,8 +508,8 @@ impl<'s, 'a> Fn<'s, 'a> {
             names,
             separate,
             func,
-            vars: HashMap::new(),
-            roles: HashMap::new(),
+            vars: FastMap::default(),
+            roles: FastMap::default(),
             this: None,
             block: BlockId::ENTRY,
             breaks: Vec::new(),

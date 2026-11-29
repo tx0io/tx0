@@ -722,8 +722,8 @@ fn is_unknown(b: &Builder, e: u32) -> bool {
 /// `isX(p) && p.run()` does before it narrows `p`.
 #[derive(Default)]
 struct CallFacts<'t> {
-    callee_only: std::collections::HashMap<(u32, &'t [u8]), bool>,
-    tested: std::collections::HashSet<(u32, &'t [u8])>,
+    callee_only: tx0_syntax::FastMap<(u32, &'t [u8]), bool>,
+    tested: tx0_syntax::FastSet<(u32, &'t [u8])>,
 }
 
 const FUNCTIONS: [tx0_syntax::SyntaxKind; 5] =
