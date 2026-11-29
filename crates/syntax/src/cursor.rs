@@ -86,7 +86,22 @@ impl<'a> SyntaxNode<'a> {
     /// The first token of the given kind directly inside this node.
     #[must_use]
     pub fn child_token(self, kind: SyntaxKind) -> Option<SyntaxToken<'a>> {
-        self.child_tokens().find(|token| token.kind() == kind)
+        // Rules ask this of many nodes, so the runs of tokens between the children are
+        // searched directly rather than through `elements`.
+        let (tree, raw) = (self.tree, self.raw());
+        let (mut token, mut child) = (raw.first_token, self.id.0 + 1);
+        loop {
+            let run_end =
+                if child < raw.subtree_end { tree.nodes[child as usize].first_token } else { raw.end_token };
+            if let Some(found) = (token..run_end).find(|&id| tree.tokens[id as usize].kind == kind) {
+                return Some(SyntaxToken::new(tree, TokenId(found)));
+            }
+            if child >= raw.subtree_end {
+                return None;
+            }
+            let node = &tree.nodes[child as usize];
+            (token, child) = (node.end_token, node.subtree_end);
+        }
     }
 
     /// This node and all nodes below it, in preorder.

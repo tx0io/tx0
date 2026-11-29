@@ -4,15 +4,17 @@ mod common;
 mod fixes;
 
 use common::{example, rule};
-use tx0_rule::testing::{check_example, run};
+use tx0_rule::testing::run;
 use tx0_ts::Dialect;
 use tx0_ts_rules::pack_with;
 
 /// Checks a rule on an annotated example in JavaScript, for syntax that TypeScript rejects.
 fn js_example(name: &str, text: &str) {
     // The parser reports these legacy forms as errors, which strict code makes them.
-    check_example(&pack_with(Dialect::JAVASCRIPT, Vec::new()), rule(name).as_ref(), text);
+    let setup = tx0_rule::testing::Setup { path: "a.js", ..tx0_rule::testing::Setup::default() };
+    common::example_in(name, Dialect::JAVASCRIPT, &setup, &[], text);
 }
+use tx0_diagnostics::Applicability;
 use tx0_diagnostics::Applicability::{Safe, Unsafe};
 
 #[test]
@@ -85,6 +87,10 @@ fn object_shorthand() {
 export function make(name: string, age: number, __proto__: object) {
   return { name: name, years: age, age, __proto__: __proto__ }; // want "`name: name` can be written `name`"
 }
+
+export function short(name: string) {
+  return { name };
+}
 "#,
     );
 }
@@ -134,9 +140,10 @@ export const c = Object.create(null);
 export const d = new Object(c);
 "#,
     );
-    let (out, _) =
+    let (out, applicabilities) =
         fixes::fixed("object-constructor-call", "const a = new Object();\nconst f = () => new Object();\n");
     assert_eq!(out, "const a = {};\nconst f = () => ({});\n");
+    assert_eq!(applicabilities, [Safe, Safe]);
 }
 
 #[test]
@@ -176,7 +183,8 @@ export function run(obj: { method(a: number): void }, fn: (a: number) => void) {
 declare const other: object;
 "#,
     );
-    let (out, _) = fixes::fixed("call-with-same-this", "obj.m.call(obj, 1, 2);\n");
+    let (out, applicabilities) = fixes::fixed("call-with-same-this", "obj.m.call(obj, 1, 2);\n");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
     assert_eq!(out, "obj.m(1, 2);\n");
 }
 
@@ -219,6 +227,10 @@ fn has_own_property_call() {
 export function has(obj: object, key: string) {
   return Object.prototype.hasOwnProperty.call(obj, key); // want "borrows `hasOwnProperty`"
 }
+
+export function hasOwn(obj: object, key: string) {
+  return Object.hasOwn(obj, key);
+}
 "#,
     );
 }
@@ -249,7 +261,8 @@ export function pairs(items: number[][]) {
 }
 "#,
     );
-    let (out, _) = fixes::fixed("map-then-flat", "const a = xs.map(f).flat();\n");
+    let (out, applicabilities) = fixes::fixed("map-then-flat", "const a = xs.map(f).flat();\n");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
     assert_eq!(out, "const a = xs.flatMap(f);\n");
 }
 
@@ -285,10 +298,11 @@ export const a = Math.pow(2, 10); // want "can be written with `**`"
 export const b = Math.max(2, 10);
 "#,
     );
-    let (out, _) = fixes::fixed(
+    let (out, applicabilities) = fixes::fixed(
         "math-pow-call",
         "const a = Math.pow(-x, n + 1);\nconst b = Math.pow(a, 2).toFixed();\n",
     );
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
     assert_eq!(out, "const a = (-x) ** (n + 1);\nconst b = (a ** 2).toFixed();\n");
 }
 
@@ -338,4 +352,47 @@ export function drain(queue: number[]) {
     );
     let (out, applicabilities) = fixes::fixed("for-as-while", "for (; ok(); ) {}\n");
     assert_eq!((out.as_str(), applicabilities), ("while (ok()) {}\n", vec![Safe]));
+}
+
+/// The fix of `name` on `before`, which must give `after` with one fix of `applicability`.
+fn fixes_to(name: &str, before: &str, after: &str, applicability: Applicability) {
+    assert_eq!(fixes::fixed(name, before), (after.to_owned(), vec![applicability]), "{name}");
+}
+
+#[test]
+fn apply_for_spread_fix() {
+    fixes_to("apply-for-spread", "fn.apply(null, args);\n", "fn(...args);\n", Unsafe);
+}
+
+#[test]
+fn global_number_function_fix() {
+    let before = "export const a = parseInt(s, 10);\n";
+    fixes_to("global-number-function", before, "export const a = Number.parseInt(s, 10);\n", Safe);
+}
+
+#[test]
+fn has_own_property_call_fix() {
+    let before = "export const a = Object.prototype.hasOwnProperty.call(o, k);\n";
+    fixes_to("has-own-property-call", before, "export const a = Object.hasOwn(o, k);\n", Unsafe);
+}
+
+#[test]
+fn node_builtin_without_protocol_fix() {
+    let before = "import fs from \"fs\";\n";
+    fixes_to("node-builtin-without-protocol", before, "import fs from \"node:fs\";\n", Unsafe);
+}
+
+#[test]
+fn object_shorthand_fix() {
+    fixes_to("object-shorthand", "export const a = { name: name };\n", "export const a = { name };\n", Safe);
+}
+
+#[test]
+fn trim_left_right_fix() {
+    fixes_to(
+        "trim-left-right",
+        "export const a = s.trimLeft();\n",
+        "export const a = s.trimStart();\n",
+        Unsafe,
+    );
 }

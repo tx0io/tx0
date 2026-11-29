@@ -17,7 +17,7 @@ impl LambdaReturnBlock {
     pub(crate) fn new() -> Self {
         Self(info(
             "lambda-block-body",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a lambda body is a block with a single statement where an expression would do",

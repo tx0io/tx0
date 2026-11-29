@@ -20,7 +20,7 @@ impl NegatedComparison {
     pub(crate) fn new() -> Self {
         Self(info(
             "negated-comparison",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "`not` is applied to a comparison that has an operator for the opposite test",

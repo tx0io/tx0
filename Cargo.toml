@@ -75,7 +75,6 @@ tx0-sys = { path = "crates/sys", version = "=0.1.0-alpha.3" }
 tx0-terraform-rules = { path = "crates/rules-terraform", version = "=0.1.0-alpha.3" }
 tx0-syntax = { path = "crates/syntax", version = "=0.1.0-alpha.3" }
 tx0-testkit = { path = "crates/testkit" }
-tx0-typestate = { path = "crates/typestate", version = "=0.1.0-alpha.3" }
 tx0-toml = { path = "crates/toml", version = "=0.1.0-alpha.3" }
 tx0-ts = { path = "crates/lang-ts", version = "=0.1.0-alpha.3" }
 tx0-ts-rules = { path = "crates/rules-ts", version = "=0.1.0-alpha.3" }
@@ -85,6 +84,7 @@ tx0-models = { path = "crates/models", version = "=0.1.0-alpha.3" }
 tx0-summary = { path = "crates/summary", version = "=0.1.0-alpha.3" }
 tx0-nullflow = { path = "crates/nullflow", version = "=0.1.0-alpha.3" }
 tx0-sym = { path = "crates/sym" }
+tx0-typestate = { path = "crates/typestate", version = "=0.1.0-alpha.3" }
 tx0-yaml = { path = "crates/lang-yaml", version = "=0.1.0-alpha.3" }
 tx0-yaml-rules = { path = "crates/rules-yaml", version = "=0.1.0-alpha.3" }
 

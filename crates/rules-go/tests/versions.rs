@@ -1,17 +1,20 @@
+mod common;
+
 use tx0_go_rules::{pack_with, rules};
 use tx0_rule::Rule;
-use tx0_rule::testing::{check_example_in, run_in};
+use tx0_rule::testing::{Setup, run_in};
 
 fn rule(name: &str) -> Box<dyn Rule> {
     rules().into_iter().find(|r| r.info().id == format!("tx0/go:{name}")).expect("rule exists")
 }
 
-/// Checks an annotated example under the `go` line `version`, and that the rule finds
-/// nothing from the version `fixed` on, without a version, and without a `go.mod`.
+/// Checks an annotated example and its variants under the `go` line `version`, and that
+/// the rule finds nothing from the version `fixed` on, without a version, and without a
+/// `go.mod`.
 fn example_before(name: &str, version: &str, fixed: &str, text: &str) {
+    common::example_as(name, &Setup { path: "a.go", project: Some(version), ..Setup::default() }, &[], text);
     let rule = rule(name);
     let pack = pack_with(Vec::new());
-    check_example_in(&pack, rule.as_ref(), text, Some(version));
     for later in [Some(fixed), Some("1.24.1"), Some(""), None] {
         assert!(run_in(&pack, rule.as_ref(), text, later).findings.is_empty(), "{name} under {later:?}");
     }
@@ -111,6 +114,33 @@ func poll(done chan struct{}) {
 func main() {
 	for range time.Tick(time.Second) {
 	}
+}
+"#,
+    );
+}
+
+#[test]
+fn errorf_multiple_wrap() {
+    example_before(
+        "errorf-multiple-wrap",
+        "1.19",
+        "1.20",
+        r#"package p
+
+import (
+	"errors"
+	"fmt"
+)
+
+var errA = errors.New("a")
+var errB = errors.New("b")
+
+func both() error {
+	return fmt.Errorf("%w: %w", errA, errB) // want "2 errors are wrapped, but this Go version wraps one"
+}
+
+func one() error {
+	return fmt.Errorf("%w: %v", errA, errB)
 }
 "#,
     );

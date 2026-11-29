@@ -18,7 +18,7 @@ impl FloatLiteralCast {
     pub(crate) fn new() -> Self {
         Self(info(
             "float-literal-cast",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a double literal is cast to float instead of being written as a float literal",

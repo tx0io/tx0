@@ -98,6 +98,7 @@ class Memory {
   void clean() {
     System.gc(); // want "a garbage collection is forced here"
     Runtime.getRuntime().gc(); // want "a garbage collection is forced here"
+    Runtime.getRuntime().freeMemory();
   }
 }
 "#,
@@ -198,9 +199,9 @@ class Servers {
 }
 
 #[test]
-fn task_comment() {
+fn todo_comment() {
     example(
-        "task-comment",
+        "todo-comment",
         r#"
 class Parser {
   // TODO: handle escapes // want "`TODO` marks work left to do"
@@ -216,7 +217,7 @@ class Parser {
 #[test]
 fn commented_out_code() {
     example(
-        "code-in-comment",
+        "commented-out-code",
         r#"
 class Cache {
   void evict() {
@@ -324,6 +325,11 @@ fn lambda_block_body_fixes() {
     let (out, applicabilities) = fixes::fixed("lambda-block-body", text);
     assert_eq!(out, "class A {\n  java.util.function.IntUnaryOperator f = x -> x + 1;\n}\n");
     assert_eq!(applicabilities, [Safe]);
+    // A statement as the body may stand for a call whose value the target type drops.
+    let text = "class A {\n  java.util.function.IntConsumer f = x -> { System.out.println(x); };\n}\n";
+    let (out, applicabilities) = fixes::fixed("lambda-block-body", text);
+    assert_eq!(out, "class A {\n  java.util.function.IntConsumer f = x -> System.out.println(x);\n}\n");
+    assert_eq!(applicabilities, [Unsafe]);
 }
 
 #[test]
@@ -342,6 +348,9 @@ class Mapping {
 }
 "#,
     );
+    let text = "class A {\n  java.util.function.IntUnaryOperator f = (x) -> x + 1;\n}\n";
+    let after = "class A {\n  java.util.function.IntUnaryOperator f = x -> x + 1;\n}\n";
+    assert_eq!(fixes::fixed("lambda-param-parens", text), (after.to_owned(), vec![Safe]));
 }
 
 #[test]

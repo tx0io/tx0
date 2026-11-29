@@ -4,6 +4,7 @@ mod fixes;
 use common::example;
 use fixes::fixed;
 use tx0_diagnostics::Applicability;
+use tx0_rule::testing::Setup;
 
 /// Checks a rule on an annotated example without the variants, for rules about the
 /// layout of lines, which the variants change.
@@ -62,8 +63,11 @@ from os import path, sep
 
 #[test]
 fn late_module_import() {
-    example_as_written(
+    // A statement put before the imports would make every import late.
+    common::example_as(
         "late-module-import",
+        &Setup { path: "a.py", ..Setup::default() },
+        &["declarations before"],
         r#"
 """Docstring."""
 from __future__ import annotations
@@ -138,7 +142,7 @@ for x in sys.argv:
 
 #[test]
 fn tab_indentation() {
-    example_as_written(
+    example(
         "tab-indentation",
         "def f():\n\treturn 1  # want \"this file is indented with tabs\"\n\n\ndef g():\n\treturn 2\n",
     );
@@ -146,9 +150,9 @@ fn tab_indentation() {
 }
 
 #[test]
-fn disabled_code_comment() {
+fn commented_out_code() {
     example(
-        "disabled-code-comment",
+        "commented-out-code",
         r#"
 def total(items):
     # result = sum(items)  # want "this comment holds code that does not run"
@@ -164,9 +168,9 @@ def total(items):
 }
 
 #[test]
-fn duplicate_string_literal() {
+fn repeated_string_literal() {
     example(
-        "duplicate-string-literal",
+        "repeated-string-literal",
         r#"
 def report(log):
     log("connection failed")  # want "is written 4 times in this file"
@@ -238,9 +242,9 @@ class Child(Base):
 }
 
 #[test]
-fn duplicate_function_body() {
+fn identical_functions() {
     example(
-        "duplicate-function-body",
+        "identical-functions",
         r#"
 def load_users(db):
     rows = db.query("users")

@@ -24,7 +24,7 @@ fn duplicate_column_definition() {
     example(
         "duplicate-column-definition",
         Dialect::Ansi,
-        "CREATE TABLE t (id INT, name TEXT, id INT); -- want \"the column `id` is already defined\"\n",
+        "CREATE TABLE t (id INT, name TEXT, id INT); -- want \"the column `id` is already defined\"\nCREATE TABLE u (id INT, name TEXT);\n",
     );
 }
 
@@ -73,7 +73,7 @@ fn ctes() {
     example(
         "duplicate-cte-name",
         Dialect::Ansi,
-        "WITH a AS (SELECT 1 AS x), a AS (SELECT 2 AS x) SELECT x FROM a; -- want \"`a` is already defined in this `WITH`\"\n",
+        "WITH a AS (SELECT 1 AS x), a AS (SELECT 2 AS x) SELECT x FROM a; -- want \"`a` is already defined in this `WITH`\"\nWITH a AS (SELECT 1 AS x), b AS (SELECT x FROM a) SELECT x FROM b;\n",
     );
     example(
         "unused-cte",

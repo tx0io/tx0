@@ -16,7 +16,7 @@ impl RegexSingleMemberClass {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-single-member-class",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a bracket expression in a pattern contains just one letter or digit",

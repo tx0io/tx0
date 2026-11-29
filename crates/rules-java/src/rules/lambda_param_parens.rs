@@ -14,7 +14,7 @@ impl LambdaParamParens {
     pub(crate) fn new() -> Self {
         Self(info(
             "lambda-param-parens",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the single untyped parameter of a lambda is put in parentheses",

@@ -13,6 +13,21 @@ fn include_guard_defines_other_name() {
     let fixed = text.replace("PARSRE_H", "PARSER_H");
     assert!(common::findings_at("include-guard-defines-other-name", "parser.h", &fixed).is_empty());
     assert!(common::findings_at("include-guard-defines-other-name", "parser.c", text).is_empty());
+    // Code before or after the guard, or a comment above it, makes it no guard of the whole file.
+    let skipped = ["a declaration before", "a function after", "comment lines"];
+    let setup = tx0_rule::testing::Setup { path: "parser.h", ..tx0_rule::testing::Setup::default() };
+    common::example_as(
+        "include-guard-defines-other-name",
+        &setup,
+        &skipped,
+        "#ifndef PARSER_H\n#define PARSRE_H // want \"the guard tests `PARSER_H` but defines `PARSRE_H`\"\n\nstruct parser { int depth; };\n\n#endif\n",
+    );
+    common::example_as(
+        "include-guard-defines-other-name",
+        &setup,
+        &skipped,
+        "#ifndef LEXER_H\n#define LEXER_H\n\nstruct lexer { int line; };\n\n#endif\n",
+    );
 }
 #[test]
 fn undef_directive() {
@@ -91,6 +106,7 @@ fn header_name_undefined_character() {
         r#"
 #include <stdio.h>
 #include "sys\config.h" // want "holds a backslash, which is undefined"
+#include "sys/limits.h"
 "#,
     );
 }

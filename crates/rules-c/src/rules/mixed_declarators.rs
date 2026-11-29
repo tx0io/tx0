@@ -13,7 +13,7 @@ impl MixedDeclarators {
     pub(crate) fn new() -> Self {
         Self(info(
             "mixed-declarators",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "one declaration declares pointers and non-pointers together",

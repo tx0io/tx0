@@ -18,7 +18,7 @@ impl MissingParameterAnnotation {
     pub(crate) fn new() -> Self {
         Self(info(
             "missing-parameter-annotation",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a parameter of a public function has no annotation",

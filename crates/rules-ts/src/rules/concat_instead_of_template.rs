@@ -18,7 +18,7 @@ impl ConcatInsteadOfTemplate {
     pub(crate) fn new() -> Self {
         Self(info(
             "concat-instead-of-template",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "strings are joined with values by `+` where a template literal would read better",

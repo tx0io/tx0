@@ -418,7 +418,7 @@ fn init_writes_a_valid_configuration_once() {
 #[test]
 fn fix_applies_safe_fixes_and_leaves_valid_code() {
     let fx = Fixture::new();
-    fx.write("a/tx0.toml", "tier = \"strict\"\n");
+    fx.write("a/tx0.toml", "tier = \"all\"\n\n[rules]\n\"tx0/go:missing-license-header\" = \"off\"\n\"tx0/go:switch-without-default\" = \"off\"\n\"tx0/go:else-if-without-else\" = \"off\"\n");
     let before = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
     fx.write("a/p.go", before);
     let out = fx.run(&["fix", &fx.arg("a")]).unwrap();

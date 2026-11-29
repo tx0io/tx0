@@ -16,7 +16,7 @@ impl ClassNaming {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "class-naming",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a class or type name does not follow the configured case style",

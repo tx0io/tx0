@@ -18,7 +18,7 @@ impl NestedConditionalExpression {
     pub(crate) fn new() -> Self {
         Self(info(
             "nested-conditional-expression",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a conditional expression is an operand of another",

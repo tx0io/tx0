@@ -11,6 +11,7 @@ import java.sql.*;
 import java.util.*;
 import java.util.stream.*;
 import javax.crypto.Cipher;
+import org.apache.kafka.streams.kstream.KStream;
 
 class Uses {
   byte[] early(byte[] data) throws Exception {
@@ -76,6 +77,12 @@ class Uses {
     keep(rs);
     rs.close();
     rs.next(); // want "`next` is called"
+  }
+
+  void topology(org.apache.kafka.streams.StreamsBuilder builder) {
+    KStream<String, String> events = builder.stream("events");
+    events.filter((k, v) -> v != null);
+    events.filter((k, v) -> v.isEmpty());
   }
 
   void keep(Object o) {

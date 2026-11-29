@@ -20,7 +20,7 @@ impl PublicStorageBucket {
             "public-storage-bucket",
             Tier::Default,
             Level::Warning,
-            &["security"],
+            &["security", "cwe-732"],
             "an S3 bucket is defined so that anyone on the internet can read it",
         ))
     }

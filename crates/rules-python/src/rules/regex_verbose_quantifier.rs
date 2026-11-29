@@ -13,7 +13,7 @@ impl RegexVerboseQuantifier {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-verbose-quantifier",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a quantifier of a regular expression is written in a longer form than needed, or does nothing",

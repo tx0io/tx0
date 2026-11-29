@@ -18,9 +18,12 @@ function keep<T extends object>(value: T) {
 }
 
 mod fixes;
+use tx0_diagnostics::Applicability;
 
 #[test]
 fn trivial_type_constraint_fixes() {
-    let (out, _) = fixes::fixed("trivial-type-constraint", "function f<T extends any>(x: T) {}\n");
+    let (out, applicabilities) =
+        fixes::fixed("trivial-type-constraint", "function f<T extends any>(x: T) {}\n");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
     assert_eq!(out, "function f<T>(x: T) {}\n");
 }

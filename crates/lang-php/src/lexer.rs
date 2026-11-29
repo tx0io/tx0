@@ -9,6 +9,7 @@
 //! Beside the tokens, the lexer records whether the brackets of the file are balanced,
 //! which the parser uses for recovery.
 
+use tx0_syntax::scan::{ByteSet, blank_run, find_any3, find_byte};
 use tx0_syntax::{Lexed, SyntaxKind, TriviaClass};
 
 use crate::kind::*;
@@ -80,8 +81,11 @@ fn is_ident_start(byte: u8) -> bool {
 }
 
 fn is_ident_part(byte: u8) -> bool {
-    byte.is_ascii_alphanumeric() || byte == b'_' || byte >= 0x80
+    IDENT_PART.contains(byte)
 }
+
+/// The bytes of names after the first: ASCII letters, digits, `_` and every byte from 0x80.
+const IDENT_PART: ByteSet = ByteSet::new(b"_", &[(b'a', b'z'), (b'A', b'Z'), (b'0', b'9'), (0x80, 0xff)]);
 
 impl Lexer<'_> {
     fn run(&mut self) {
@@ -174,11 +178,12 @@ impl Lexer<'_> {
             let start = self.pos;
             match self.byte(start) {
                 b' ' | b'\t' | b'\n' | b'\r' if start < self.src.len() => {
-                    let len = self.src[start..]
-                        .iter()
-                        .position(|&b| !matches!(b, b' ' | b'\t' | b'\n' | b'\r'))
-                        .unwrap_or(self.src.len() - start);
-                    self.pos += len;
+                    // Runs of spaces and tabs, the indentation, are skipped a word at a time.
+                    let mut end = blank_run(self.src, start);
+                    while matches!(self.byte(end), b'\n' | b'\r') {
+                        end = blank_run(self.src, end + 1);
+                    }
+                    self.pos = end;
                     self.out.trivia(WHITESPACE, TriviaClass::Whitespace, start);
                 }
                 b'#' if self.byte(start + 1) != b'[' => self.line_comment(start),
@@ -187,8 +192,17 @@ impl Lexer<'_> {
                     let doc = self.byte(start + 2) == b'*'
                         && matches!(self.byte(start + 3), b' ' | b'\t' | b'\n' | b'\r');
                     let body = start + 2;
-                    if let Some(offset) = self.src[body..].windows(2).position(|w| w == b"*/") {
-                        self.pos = body + offset + 2;
+                    // The first `*` followed by `/`, found a word at a time.
+                    let mut from = body;
+                    let end = loop {
+                        match find_byte(b'*', self.src, from) {
+                            Some(star) if self.byte(star + 1) == b'/' => break Some(star),
+                            Some(star) => from = star + 1,
+                            None => break None,
+                        }
+                    };
+                    if let Some(star) = end {
+                        self.pos = star + 2;
                     } else {
                         self.pos = self.src.len();
                         self.out.error(start, self.pos, "unterminated comment");
@@ -204,15 +218,15 @@ impl Lexer<'_> {
     /// A comment from `//` or `#` to the end of the line or to a closing tag, which ends
     /// it as it ends the code.
     fn line_comment(&mut self, start: usize) {
-        let mut at = start + 1;
-        while at < self.src.len() {
-            match self.src[at] {
-                b'\n' | b'\r' => break,
-                b'?' if self.byte(at + 1) == b'>' => break,
-                _ => at += 1,
+        // A line break, or `?` followed by `>`, found a word at a time.
+        let mut from = start + 1;
+        self.pos = loop {
+            match find_any3(*b"\n\r?", self.src, from) {
+                Some(found) if self.src[found] != b'?' || self.byte(found + 1) == b'>' => break found,
+                Some(found) => from = found + 1,
+                None => break self.src.len(),
             }
-        }
-        self.pos = at;
+        };
         self.out.trivia(LINE_COMMENT, TriviaClass::Comment, start);
     }
 
@@ -375,11 +389,8 @@ impl Lexer<'_> {
         kind
     }
 
-    fn ident_end(&self, mut at: usize) -> usize {
-        while at < self.src.len() && is_ident_part(self.src[at]) {
-            at += 1;
-        }
-        at
+    fn ident_end(&self, at: usize) -> usize {
+        IDENT_PART.run(self.src, at)
     }
 
     /// A name, which may be qualified with backslashes, or a keyword.

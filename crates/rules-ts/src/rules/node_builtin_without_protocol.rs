@@ -20,7 +20,7 @@ impl NodeBuiltinWithoutProtocol {
     pub(crate) fn new() -> Self {
         Self(info(
             "node-builtin-without-protocol",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a module that Node has built in is loaded by its bare name, without `node:`",

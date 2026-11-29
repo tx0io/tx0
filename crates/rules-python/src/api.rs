@@ -11,6 +11,25 @@ use tx0_syntax::{Element, SyntaxNode};
 use crate::scope::{BindingKind, Scopes, Target};
 use crate::syntax::unparen;
 
+/// Whether the file imports the package `top`, such as `django`, or a module below it, with
+/// `import` or `from ... import`. Rules for a framework check this first, so that a class
+/// or a call of the same name from elsewhere is left alone.
+pub(crate) fn imports_package(cx: &tx0_rule::Context<'_>, top: &str) -> bool {
+    let under =
+        |module: &str| module == top || module.strip_prefix(top).is_some_and(|rest| rest.starts_with('.'));
+    let plain = cx.nodes_of(IMPORT_STMT).any(|stmt| {
+        let text = String::from_utf8_lossy(stmt.text());
+        let names = text.trim_start().strip_prefix("import").unwrap_or("").to_owned();
+        names.split(',').any(|alias| alias.split_whitespace().next().is_some_and(under))
+    });
+    plain
+        || cx.nodes_of(IMPORT_FROM_STMT).any(|stmt| {
+            let text = String::from_utf8_lossy(stmt.text());
+            let rest = text.trim_start().strip_prefix("from").unwrap_or("");
+            rest.split_whitespace().next().is_some_and(under)
+        })
+}
+
 /// The dotted name an expression stands for: a builtin such as `open`, or a module and
 /// the names after it, as the file's imports give them. `import subprocess as sp` makes
 /// `sp.run` stand for `subprocess.run`, and `from yaml import load` makes `load` stand for

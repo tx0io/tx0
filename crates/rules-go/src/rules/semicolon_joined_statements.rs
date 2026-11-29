@@ -18,7 +18,7 @@ impl SemicolonJoinedStatements {
     pub(crate) fn new() -> Self {
         Self(info(
             "semicolon-joined-statements",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "two statements are written on one line, separated by a semicolon",

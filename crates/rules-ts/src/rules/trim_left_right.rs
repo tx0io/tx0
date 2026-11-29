@@ -17,7 +17,7 @@ impl TrimLeftRight {
     pub(crate) fn new() -> Self {
         Self(info(
             "trim-left-right",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the legacy names `trimLeft` or `trimRight` are called",

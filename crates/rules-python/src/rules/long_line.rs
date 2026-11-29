@@ -16,7 +16,7 @@ impl LongLine {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "long-line",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a line is wider than the configured number of characters",

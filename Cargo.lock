@@ -1534,6 +1534,7 @@ dependencies = [
  "tx0-sys",
  "tx0-terraform-rules",
  "tx0-testkit",
+ "tx0-ts",
  "tx0-ts-rules",
  "tx0-xml-rules",
  "tx0-yaml-rules",

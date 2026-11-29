@@ -76,7 +76,7 @@ impl SyntaxTree {
 fn build_nodes(mut events: Vec<Event>, token_count: u32) -> (Vec<Node>, Vec<u32>) {
     // There are fewer nodes than events, so this makes every node id fit in 32 bits.
     index_u32(events.len());
-    let mut builder = Builder { nodes: scratch::take(), parents: scratch::take(), open: scratch::take() };
+    let mut builder = Builder { nodes: scratch::take(), parents: scratch::take(), innermost: NONE };
     builder.nodes.reserve(events.len() / 2);
     builder.parents.reserve(events.len() / 2);
     let mut chain = Vec::new();
@@ -107,41 +107,47 @@ fn build_nodes(mut events: Vec<Event>, token_count: u32) -> (Vec<Node>, Vec<u32>
                 }
             }
             Event::Finish { token } => {
-                debug_assert!(!builder.open.is_empty(), "unbalanced Finish event");
+                debug_assert!(builder.innermost != NONE, "unbalanced Finish event");
                 builder.close(token);
             }
             Event::Nothing => {}
         }
     }
-    debug_assert!(builder.open.is_empty(), "unfinished nodes");
-    while !builder.open.is_empty() {
+    debug_assert!(builder.innermost == NONE, "unfinished nodes");
+    while builder.innermost != NONE {
         builder.close(token_count);
     }
     scratch::give(events);
-    scratch::give(builder.open);
     (scratch::exact(builder.nodes), scratch::exact(builder.parents))
 }
+
+/// The parent of the root, and the innermost open node when none is open.
+const NONE: u32 = u32::MAX;
 
 struct Builder {
     nodes: Vec<Node>,
     parents: Vec<u32>,
-    /// Ids of the nodes opened and not yet closed, innermost last.
-    open: Vec<u32>,
+    /// The innermost node opened and not yet closed. The nodes open around it are its
+    /// ancestors, so the parent array leads from it to them and no stack is kept.
+    innermost: u32,
 }
 
 impl Builder {
     fn open(&mut self, kind: SyntaxKind, first_token: u32) {
-        self.parents.push(self.open.last().copied().unwrap_or(u32::MAX));
-        self.open.push(self.next_id());
+        let id = self.next_id();
+        self.parents.push(self.innermost);
+        self.innermost = id;
         self.nodes.push(Node { kind, subtree_end: 0, first_token, end_token: 0 });
     }
 
     fn close(&mut self, end_token: u32) {
-        if let Some(id) = self.open.pop() {
+        if self.innermost != NONE {
             let subtree_end = self.next_id();
-            let node = &mut self.nodes[id as usize];
+            let id = self.innermost as usize;
+            let node = &mut self.nodes[id];
             node.subtree_end = subtree_end;
             node.end_token = end_token;
+            self.innermost = self.parents[id];
         }
     }
 

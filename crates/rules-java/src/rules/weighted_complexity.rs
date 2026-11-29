@@ -22,7 +22,7 @@ impl WeightedComplexity {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "nesting-weighted-complexity",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a method's branches, weighted by how deep they are nested, add up past the limit",

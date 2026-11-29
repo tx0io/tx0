@@ -93,9 +93,9 @@ void fill(int grid[4][4], int n, int m)
 }
 
 #[test]
-fn loop_counter_wrong_direction() {
+fn wrong_loop_direction() {
     example(
-        "loop-counter-wrong-direction",
+        "wrong-loop-direction",
         r#"
 void clear(int *a, int n, unsigned u)
 {
@@ -425,11 +425,12 @@ int length(const char *s, char *p)
 }
 "#,
     );
-    let (out, _) = fixes::fixed(
+    let (out, applicabilities) = fixes::fixed(
         "character-compared-with-null",
         "#include <stddef.h>\nint f(const char *s)\n{\n  return *s == NULL;\n}\n",
     );
     assert!(out.contains("*s == '\\0'"), "{out}");
+    assert_eq!(applicabilities, [Applicability::Safe]);
 }
 
 #[test]
