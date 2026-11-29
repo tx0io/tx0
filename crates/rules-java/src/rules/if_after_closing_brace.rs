@@ -43,8 +43,7 @@ impl Rule for IfAfterClosingBrace {
         let mut found = Vec::new();
         let text = cx.text().as_bytes();
         for stmt in cx.nodes_of(IF_STMT) {
-            let Some(previous) = stmt.parent().and_then(|p| p.children().take_while(|c| *c != stmt).last())
-            else {
+            let Some(previous) = stmt.prev_sibling() else {
                 continue;
             };
             if previous.kind() != IF_STMT || previous.last_token().is_none_or(|t| t.kind() != R_BRACE) {

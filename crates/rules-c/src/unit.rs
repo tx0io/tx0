@@ -705,16 +705,7 @@ impl<'a> Expanded<'a> {
 /// The smallest node that contains a byte range.
 #[must_use]
 pub fn covering(root: SyntaxNode<'_>, start: u32, end: u32) -> Option<SyntaxNode<'_>> {
-    let mut node = root;
-    if !(node.text_range().start <= start && end <= node.text_range().end) {
-        return None;
-    }
-    while let Some(child) =
-        node.children().find(|c| c.text_range().start <= start && end <= c.text_range().end)
-    {
-        node = child;
-    }
-    Some(node)
+    root.covering(start, end)
 }
 
 impl UnitView {

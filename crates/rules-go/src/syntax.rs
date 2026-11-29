@@ -464,13 +464,7 @@ pub(crate) fn comments(cx: &Context<'_>) -> std::rc::Rc<Comments> {
 
 /// The smallest node that contains the byte range `start..end`.
 pub(crate) fn covering_range(root: SyntaxNode<'_>, start: u32, end: u32) -> SyntaxNode<'_> {
-    let mut node = root;
-    while let Some(child) =
-        node.children().find(|c| c.text_range().start <= start && end <= c.text_range().end)
-    {
-        node = child;
-    }
-    node
+    root.covering(start, end).unwrap_or(root)
 }
 
 /// Whether the text of `inner` lies within that of `outer`.
@@ -481,11 +475,7 @@ pub(crate) fn inside(inner: SyntaxNode<'_>, outer: SyntaxNode<'_>) -> bool {
 
 /// The deepest node whose tokens span a byte offset.
 pub(crate) fn covering_offset(root: SyntaxNode<'_>, at: u32) -> SyntaxNode<'_> {
-    let mut node = root;
-    while let Some(child) = node.children().find(|c| c.text_range().start <= at && at < c.text_range().end) {
-        node = child;
-    }
-    node
+    covering_range(root, at, at.saturating_add(1))
 }
 
 /// Whether the function assigns, steps or takes the address of a variable of this name,

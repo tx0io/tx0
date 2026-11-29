@@ -64,6 +64,23 @@ impl<'a> SyntaxNode<'a> {
         self.children().find(|child| child.kind() == kind)
     }
 
+    /// The child of the same parent right before this one. In preorder the node before
+    /// this one is the parent or inside that sibling, so it is found in the depth of the
+    /// tree, not the number of siblings.
+    #[must_use]
+    pub fn prev_sibling(self) -> Option<Self> {
+        let parent = self.parent()?;
+        let mut at = self.id.0.checked_sub(1)?;
+        while at != parent.id.0 {
+            let up = self.tree.parents[at as usize];
+            if up == parent.id.0 {
+                return Some(Self::new(self.tree, NodeId(at)));
+            }
+            at = up;
+        }
+        None
+    }
+
     #[must_use]
     pub fn next_sibling(self) -> Option<Self> {
         let parent = self.parent()?;
@@ -176,6 +193,40 @@ impl<'a> SyntaxNode<'a> {
     #[must_use]
     pub fn text_str(self) -> Option<&'a str> {
         self.tree.text_str(self.text_range())
+    }
+
+    /// The smallest node in this subtree whose text contains `start..end`, going down to the
+    /// first child that contains it at each level; `None` if this node does not.
+    ///
+    /// A range that is not empty lies in at most one child of each node, since children do
+    /// not overlap, and every node that holds it holds the first token that ends after its
+    /// start. So it is found up from that token, in the depth of the tree, instead of by
+    /// looking through the children of each level, which for a node of thousands of
+    /// children took their number for every range.
+    #[must_use]
+    pub fn covering(self, start: u32, end: u32) -> Option<Self> {
+        let range = self.text_range();
+        if !(range.start <= start && end <= range.end) {
+            return None;
+        }
+        if start < end {
+            let token = self.tree.token_at_offset(start).id;
+            let mut node = self.descend_to(token);
+            loop {
+                let range = node.text_range();
+                if range.start <= start && end <= range.end {
+                    return Some(node);
+                }
+                node = node.parent()?;
+            }
+        }
+        let mut node = self;
+        while let Some(child) =
+            node.children().find(|c| c.text_range().start <= start && end <= c.text_range().end)
+        {
+            node = child;
+        }
+        Some(node)
     }
 
     /// The smallest node in this subtree that contains token `id`, if the subtree does.

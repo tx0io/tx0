@@ -212,3 +212,57 @@ fn validator_catches_broken_lexers() {
 fn bump_one(p: &mut Parser<'_>) {
     p.bump();
 }
+
+/// What `covering` must give: the first child that contains the range, level by level.
+fn covering_by_children(
+    root: tx0_syntax::SyntaxNode<'_>,
+    start: u32,
+    end: u32,
+) -> Option<tx0_syntax::SyntaxNode<'_>> {
+    let contains = |n: tx0_syntax::SyntaxNode<'_>| n.text_range().start <= start && end <= n.text_range().end;
+    if !contains(root) {
+        return None;
+    }
+    let mut node = root;
+    while let Some(child) = node.children().find(|&c| contains(c)) {
+        node = child;
+    }
+    Some(node)
+}
+
+#[test]
+fn covering_is_the_first_child_that_contains_the_range_at_each_level() {
+    for_each_seed(300, |seed| {
+        let text = random_text(&mut Rng::new(seed));
+        let tree = parse(&text);
+        let len = u32::try_from(text.len()).unwrap();
+        for node in std::iter::once(tree.root()).chain(tree.root().descendants()) {
+            for start in 0..=len + 1 {
+                for end in start..=len + 1 {
+                    assert_eq!(
+                        node.covering(start, end),
+                        covering_by_children(node, start, end),
+                        "{start}..{end} in {node:?} of {:?}",
+                        String::from_utf8_lossy(&text)
+                    );
+                }
+            }
+        }
+    });
+}
+
+#[test]
+fn prev_sibling_is_the_child_before() {
+    for_each_seed(300, |seed| {
+        let text = random_text(&mut Rng::new(seed));
+        let tree = parse(&text);
+        for node in std::iter::once(tree.root()).chain(tree.root().descendants()) {
+            let mut before = None;
+            for child in node.children() {
+                assert_eq!(child.prev_sibling(), before);
+                before = Some(child);
+            }
+        }
+        assert_eq!(tree.root().prev_sibling(), None);
+    });
+}

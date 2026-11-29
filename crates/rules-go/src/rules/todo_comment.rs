@@ -80,11 +80,7 @@ impl Rule for TodoComment {
 
 /// The deepest node whose tokens span a byte offset.
 fn covering(root: tx0_syntax::SyntaxNode<'_>, at: u32) -> tx0_syntax::SyntaxNode<'_> {
-    let mut node = root;
-    while let Some(child) = node.children().find(|c| c.text_range().start <= at && at < c.text_range().end) {
-        node = child;
-    }
-    node
+    crate::syntax::covering_offset(root, at)
 }
 
 const MARKERS: [&str; 4] = ["FIXME", "HACK", "TODO", "XXX"];

@@ -53,7 +53,7 @@ impl Rule for ImplicitIntFunction {
                 continue;
             }
             // `PyAPI_FUNC(int)` on the line before stands for the return type.
-            let previous = def.parent().and_then(|p| p.children().take_while(|c| *c != def).last());
+            let previous = def.prev_sibling();
             let after_macro = previous.is_some_and(|p| {
                 p.kind() == tx0_c::kind::MACRO_INVOCATION
                     || p.kind() == tx0_syntax::SyntaxKind::ERROR

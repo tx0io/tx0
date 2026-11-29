@@ -52,8 +52,7 @@ pub fn recovered(node: SyntaxNode<'_>, statement_lists: &[SyntaxKind]) -> bool {
     if statement.descendants().any(|d| d.kind() == SyntaxKind::ERROR) {
         return true;
     }
-    let Some(parent) = statement.parent() else { return false };
-    parent.children().take_while(|c| *c != statement).last().is_some_and(|c| c.kind() == SyntaxKind::ERROR)
+    statement.prev_sibling().is_some_and(|c| c.kind() == SyntaxKind::ERROR)
 }
 
 /// The length in characters to which [`snippet`] cuts the code it quotes.

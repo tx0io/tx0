@@ -189,14 +189,5 @@ fn discards(function: SyntaxNode<'_>, name: &[u8]) -> bool {
 
 /// The smallest node that contains the byte range.
 fn covering(root: SyntaxNode<'_>, start: u32, end: u32) -> Option<SyntaxNode<'_>> {
-    let mut node = root;
-    if !(node.text_range().start <= start && end <= node.text_range().end) {
-        return None;
-    }
-    while let Some(child) =
-        node.children().find(|c| c.text_range().start <= start && end <= c.text_range().end)
-    {
-        node = child;
-    }
-    Some(node)
+    root.covering(start, end)
 }

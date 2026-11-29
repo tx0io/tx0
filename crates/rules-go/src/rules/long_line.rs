@@ -101,9 +101,5 @@ impl Rule for LongLine {
 
 /// The deepest node that contains a byte offset.
 fn covering(root: tx0_syntax::SyntaxNode<'_>, at: u32) -> tx0_syntax::SyntaxNode<'_> {
-    let mut node = root;
-    while let Some(child) = node.children().find(|c| c.text_range().start <= at && at < c.text_range().end) {
-        node = child;
-    }
-    node
+    crate::syntax::covering_offset(root, at)
 }

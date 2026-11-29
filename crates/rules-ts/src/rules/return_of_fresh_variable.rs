@@ -87,6 +87,5 @@ impl Rule for ReturnOfFreshVariable {
 
 /// The statement right before another in the same list.
 fn previous_statement(statement: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    let parent = statement.parent()?;
-    parent.children().take_while(|c| *c != statement).last()
+    statement.prev_sibling()
 }
