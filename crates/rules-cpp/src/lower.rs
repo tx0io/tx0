@@ -275,6 +275,20 @@ fn function_definitions(root: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode
     })
 }
 
+/// For each node of a function, by its index after the function's own, whether it is
+/// inside a lambda of the function. Each node takes it from its parent in one walk, since
+/// asking each node for its ancestors takes the depth of the tree.
+fn in_lambdas(def: SyntaxNode<'_>) -> Vec<bool> {
+    let first = def.id().index();
+    let mut out = vec![false; def.descendants().count()];
+    for node in def.descendants().skip(1) {
+        let Some(parent) = node.parent() else { continue };
+        let at = parent.id().index() - first;
+        out[node.id().index() - first] = out[at] || (at != 0 && parent.kind() == LAMBDA_EXPR);
+    }
+    out
+}
+
 /// Whether a declarator declares a reference.
 fn is_reference(declarator: SyntaxNode<'_>) -> bool {
     let mut node = declarator;
@@ -2042,9 +2056,11 @@ fn storage_of(scopes: &Scopes<'_>, def: SyntaxNode<'_>) -> HashMap<NodeId, Stora
         }
     }
     // A local that a lambda names, or that a reference is bound to, may change through it.
+    let first = def.id().index();
+    let in_lambdas = in_lambdas(def);
     for name in def.descendants().filter(|n| n.kind() == NAME_REF) {
         let Target::Decl(decl) = scopes.resolve(name) else { continue };
-        let in_lambda = name.ancestors().take_while(|a| a.id() != def.id()).any(|a| a.kind() == LAMBDA_EXPR);
+        let in_lambda = in_lambdas[name.id().index() - first];
         let bound = name.parent().is_some_and(|p| {
             p.kind() == INIT_DECLARATOR
                 && p.first_child().is_some_and(is_reference)
