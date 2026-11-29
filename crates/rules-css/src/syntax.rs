@@ -2,7 +2,7 @@
 
 use tx0_css::Dialect;
 use tx0_css::kind::{
-    AT_KEYWORD, AT_RULE, BLOCK, DECLARATION, FLAG, FUNCTION, IDENT, IMPORTANT, INTERPOLATION, PROPERTY, RULE,
+    AT_KEYWORD, AT_RULE, BLOCK, DECLARATION, FLAG, FUNCTION, IDENT, IMPORTANT, INTERPOLATION, PROPERTY,
     STYLESHEET, VALUE, VARIABLE,
 };
 use tx0_rule::Context;
@@ -148,12 +148,6 @@ pub fn at_rule_name(at_rule: SyntaxNode<'_>) -> String {
 #[must_use]
 pub fn enclosing_at_rule(node: SyntaxNode<'_>) -> Option<String> {
     node.ancestors().find(|a| a.kind() == AT_RULE).map(at_rule_name)
-}
-
-/// Whether a node is inside a rule, at any depth.
-#[must_use]
-pub fn in_rule(node: SyntaxNode<'_>) -> bool {
-    node.ancestors().any(|a| a.kind() == RULE)
 }
 
 /// Whether a node sits at the top level of the stylesheet.

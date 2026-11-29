@@ -182,12 +182,6 @@ impl Scopes {
         self.resolved.get(&expr.id()).map(|&i| &self.bindings[i])
     }
 
-    /// The index of the binding a path expression refers to.
-    #[must_use]
-    pub fn binding_index(&self, expr: SyntaxNode<'_>) -> Option<usize> {
-        self.resolved.get(&expr.id()).copied()
-    }
-
     /// The binding declared by a `NAME` node.
     #[must_use]
     pub fn declared(&self, name: SyntaxNode<'_>) -> Option<usize> {
