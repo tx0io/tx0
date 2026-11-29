@@ -88,17 +88,33 @@ jobs:
           name: platform-coverage-${{ matrix.os }}
           path: coverage-${{ matrix.os }}.txt
 
+  # Every test in release mode, the generated ones with many cases. The workspace has over a
+  # thousand test binaries, and thin LTO links each in about 12 s of four cores, hours in
+  # all, so this run builds them without LTO. The tests that measure release builds then
+  # run again with the release profile as it is.
   properties:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo test --locked --workspace --release
+      - name: Test in release mode
+        run: cargo test --locked --workspace --release
         env:
           TX0_CASES: "4096"
+          CARGO_PROFILE_RELEASE_LTO: "false"
+          CARGO_PROFILE_RELEASE_DEBUG: "false"
+      - name: Measure with the release profile
+        run: |
+          cargo test --locked --release --package tx0 --test deep_input
+          cargo test --locked --release --package tx0-store --test segments
+          cargo test --locked --release --test throughput \
+            --package tx0-c --package tx0-cpp --package tx0-csharp --package tx0-css \
+            --package tx0-go --package tx0-html --package tx0-java --package tx0-kotlin \
+            --package tx0-php --package tx0-python --package tx0-rust --package tx0-sql \
+            --package tx0-ts --package tx0-xml
 
   # tx0's allocator is the global allocator of the static Linux builds only. With
   # alloc-check it poisons freed blocks and checks its free lists, so a write after free, a
