@@ -129,6 +129,8 @@ impl Lexer<'_> {
     fn doctype(&mut self) {
         self.pos += 2;
         let mut depth = 0u32;
+        // Double quotes, single quotes and comments that were found not to close.
+        let mut unclosed = [false; 3];
         while self.pos < self.text.len() {
             match self.text[self.pos] {
                 b'[' => depth += 1,
@@ -137,14 +139,18 @@ impl Lexer<'_> {
                     self.pos += 1;
                     return;
                 }
-                quote @ (b'"' | b'\'') => {
-                    if let Some(end) = self.text[self.pos + 1..].iter().position(|&b| b == quote) {
-                        self.pos += end + 1;
+                // What closes nothing once closes nothing later either, so the rest is not
+                // searched again for each unclosed quote or comment.
+                quote @ (b'"' | b'\'') if !unclosed[usize::from(quote == b'\'')] => {
+                    match self.text[self.pos + 1..].iter().position(|&b| b == quote) {
+                        Some(end) => self.pos += end + 1,
+                        None => unclosed[usize::from(quote == b'\'')] = true,
                     }
                 }
-                b'<' if self.text[self.pos..].starts_with(b"<!--") => {
-                    if let Some(end) = find(self.text, self.pos + 4, b"-->") {
-                        self.pos = end + 2;
+                b'<' if !unclosed[2] && self.text[self.pos..].starts_with(b"<!--") => {
+                    match find(self.text, self.pos + 4, b"-->") {
+                        Some(end) => self.pos = end + 2,
+                        None => unclosed[2] = true,
                     }
                 }
                 _ => {}

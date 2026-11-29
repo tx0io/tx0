@@ -653,9 +653,11 @@ impl Lexer<'_> {
         if self.peek(0) == b'\'' {
             self.pos += 1;
         } else {
-            let end = line_end(self.src, self.pos);
-            let close = self.src[self.pos..end].iter().position(|&b| b == b'\'');
-            self.pos = close.map_or(end, |at| self.pos + at + 1);
+            // Up to the next quote on the line, found in the same pass as the end of the line,
+            // so that many malformed literals on one long line do not each scan it to its end.
+            let rest = &self.src[self.pos..];
+            let stop = rest.iter().position(|&b| matches!(b, b'\'' | b'\n' | b'\r')).unwrap_or(rest.len());
+            self.pos += if rest.get(stop) == Some(&b'\'') { stop + 1 } else { stop };
             self.error(start, self.pos, "malformed character literal");
         }
         CHAR_LITERAL

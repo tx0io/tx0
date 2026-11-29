@@ -12,6 +12,9 @@
 use tx0_syntax::scan::{ByteSet, blank_run, find_any3, find_byte};
 use tx0_syntax::{Lexed, SyntaxKind, TriviaClass};
 
+/// Open brackets a closer that does not match the innermost one is looked for among.
+const BRACKET_LOOKBACK: usize = 64;
+
 use crate::kind::*;
 
 /// What the parser needs to know about the tokens beyond what the tree holds.
@@ -132,8 +135,13 @@ impl Lexer<'_> {
                     self.brackets.pop();
                 } else {
                     self.unbalanced = true;
-                    if let Some(at) = self.brackets.iter().rposition(|&closer| closer == kind) {
-                        self.brackets.truncate(at);
+                    // Only the innermost few are looked at, so that a long run of closers
+                    // that match nothing costs no scan of the whole stack each.
+                    let len = self.brackets.len();
+                    let near =
+                        self.brackets.iter().rev().take(BRACKET_LOOKBACK).position(|&closer| closer == kind);
+                    if let Some(back) = near {
+                        self.brackets.truncate(len - 1 - back);
                     }
                 }
             }

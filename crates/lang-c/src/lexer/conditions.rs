@@ -220,7 +220,10 @@ impl Tracker {
             && candidates.iter().all(|&index| group.branches[index].stats.self_contained(group.before));
         let mut read = Stats::EMPTY;
         for (index, branch) in group.branches.iter().enumerate() {
-            let active = candidates.first() == Some(&index) || all && candidates.contains(&index);
+            // `candidates` is sorted, so a binary search keeps a group of many branches linear
+            // enough.
+            let active =
+                candidates.first() == Some(&index) || all && candidates.binary_search(&index).is_ok();
             if active {
                 read = read.then(branch.stats);
             } else if branch.start < branch.end {

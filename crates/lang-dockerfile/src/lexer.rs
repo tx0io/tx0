@@ -184,10 +184,11 @@ impl Lexer<'_> {
                     i += if self.text.get(i + 1).is_some_and(|&n| n != b'\n') { 2 } else { 1 };
                 }
                 b'"' | b'\'' => {
-                    let end = self.line_end(i + 1);
+                    // The closing quote is looked for up to the end of the line, which is not
+                    // searched for first: many quotes on one long line would scan it each.
                     let mut j = i + 1;
                     let mut closed = None;
-                    while j < end {
+                    while j < self.text.len() && self.text[j] != b'\n' {
                         if self.text[j] == b && !(b == b'"' && self.text[j - 1] == self.escape && j - 1 > i) {
                             closed = Some(j);
                             break;

@@ -149,6 +149,7 @@ impl Parser<'_> {
         self.expect(b'{')?;
         self.whitespace();
         let mut members: Vec<(String, Value)> = Vec::new();
+        let mut seen: Option<std::collections::HashSet<String>> = None;
         if self.peek() == Some(b'}') {
             self.at += 1;
             return Ok(Value::Object(members));
@@ -164,8 +165,17 @@ impl Parser<'_> {
                 }));
             }
             let key = self.string()?;
-            if members.iter().any(|(k, _)| *k == key) {
+            // Past a few members, keys are looked up in a set rather than compared with
+            // every earlier one, which on a large object would take the square of its size.
+            let duplicate = match &mut seen {
+                Some(seen) => !seen.insert(key.clone()),
+                None => members.iter().any(|(k, _)| *k == key),
+            };
+            if duplicate {
                 return Err(Error { kind: ErrorKind::DuplicateKey, offset: key_at });
+            }
+            if seen.is_none() && members.len() >= 16 {
+                seen = Some(members.iter().map(|(k, _)| k.clone()).chain([key.clone()]).collect());
             }
             self.whitespace();
             self.expect(b':')?;

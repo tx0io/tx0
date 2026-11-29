@@ -8,6 +8,9 @@
 
 use tx0_syntax::{Lexed, SyntaxKind, TriviaClass};
 
+/// How far back from a `//` the lexer looks for the `url(` it may stand in.
+const URL_LOOKBACK: usize = 4096;
+
 use crate::Dialect;
 use crate::kind::*;
 
@@ -101,11 +104,17 @@ impl Lexer<'_> {
             && self.text[self.pos - 1] == b':'
             && self.text.get(self.pos.wrapping_sub(2)).is_some_and(u8::is_ascii_alphabetic)
             && {
-                let line_start = self.text[..self.pos].iter().rposition(|&b| b == b'\n').map_or(0, |p| p + 1);
+                // The line before, as far back as an address goes: a long line of addresses
+                // is not searched from its start for each one.
+                let from = self.pos.saturating_sub(URL_LOOKBACK);
+                let line_start = self.text[from..self.pos]
+                    .iter()
+                    .rposition(|&b| b == b'\n')
+                    .map_or(from, |p| from + p + 1);
                 let before = &self.text[line_start..self.pos];
-                before.windows(4).any(|w| w.eq_ignore_ascii_case(b"url("))
-                    || before.ends_with(b"http:")
+                before.ends_with(b"http:")
                     || before.ends_with(b"https:")
+                    || before.windows(4).any(|w| w.eq_ignore_ascii_case(b"url("))
             }
     }
 

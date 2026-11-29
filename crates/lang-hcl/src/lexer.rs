@@ -212,12 +212,11 @@ impl Lexer<'_> {
         if name == 0 || !self.text[i].is_ascii_alphabetic() {
             return None;
         }
+        // Only blanks may follow the name on its line; the first other byte decides, so the
+        // rest of a long line is not searched for its end.
         let rest = &self.text[i + name..];
-        let line = rest.iter().position(|&c| c == b'\n')?;
-        rest[..line]
-            .iter()
-            .all(|c| matches!(c, b' ' | b'\t' | b'\r'))
-            .then(|| (self.text[i..i + name].to_vec(), i + name + line))
+        let line = rest.iter().position(|c| !matches!(c, b' ' | b'\t' | b'\r'))?;
+        (rest[line] == b'\n').then(|| (self.text[i..i + name].to_vec(), i + name + line))
     }
 
     fn heredoc(&mut self, start: usize) -> usize {
