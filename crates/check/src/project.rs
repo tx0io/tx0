@@ -53,7 +53,7 @@ pub(crate) struct Input {
     /// The summary, if the first phase extracted it.
     pub(crate) summary: Option<Arc<Summary>>,
     /// The rules of the second phase enabled for the file, by index in the pack.
-    pub(crate) rules: Vec<(usize, Effective)>,
+    pub(crate) rules: Arc<[(usize, Effective)]>,
 }
 
 /// Counts of the second phase, for `--timings` and tests.

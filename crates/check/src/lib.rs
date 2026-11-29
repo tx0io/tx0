@@ -77,6 +77,11 @@ struct Selection {
     key: Fingerprint,
     /// Which of the rules can find something in a file, by what is in it.
     dispatch: Dispatch,
+    /// The rules that read a project file, by position in `rules`, with that file: worked
+    /// out once here rather than by asking every rule for every file.
+    project_files: Vec<(usize, tx0_rule::ProjectFile)>,
+    /// The rules of the second phase among `rules`, shared by the files of the selection.
+    project_rules: Arc<[(usize, Effective)]>,
 }
 
 impl Selection {
@@ -113,6 +118,21 @@ struct Plan<'c> {
 }
 
 impl Plan<'_> {
+    /// The fact of the project file of each rule of the language pack, in the order of the
+    /// rules, as [`project_facts`] gives them.
+    fn facts(&self, projects: &ProjectFiles, root: &Path, path: &str) -> Vec<Option<String>> {
+        let Some(selection) = &self.selection else { return Vec::new() };
+        let mut facts = vec![None; selection.rules.len()];
+        if !selection.project_files.is_empty() {
+            let directory = path.rsplit_once('/').map_or("", |(directory, _)| directory);
+            for (at, file) in &selection.project_files {
+                facts[*at] =
+                    projects.content(root, directory, file.name).map(|content| (file.fact)(&content));
+            }
+        }
+        facts
+    }
+
     /// The rules of the language pack.
     fn pack_rules(&self) -> Vec<(&dyn Rule, &Effective)> {
         self.selection.as_ref().map(|s| s.rules(&self.pack.rules).collect()).unwrap_or_default()
@@ -162,12 +182,7 @@ impl Plan<'_> {
             pack: self.language.unwrap_or(0),
             content,
             summary,
-            rules: selection
-                .rules
-                .iter()
-                .filter(|(i, _)| self.pack.rules[*i].project().is_some())
-                .cloned()
-                .collect(),
+            rules: Arc::clone(&selection.project_rules),
         })
     }
 
@@ -877,7 +892,13 @@ impl Checker {
         let listed: Vec<_> = rules.iter().map(|(i, e)| (own[*i].as_ref(), e)).collect();
         let key = rules_key(&listed);
         let dispatch = Dispatch::new(&listed);
-        Selection { rules, key, dispatch }
+        let project_files = listed
+            .iter()
+            .enumerate()
+            .filter_map(|(at, (rule, _))| Some((at, rule.project_file()?)))
+            .collect();
+        let project_rules = rules.iter().filter(|(i, _)| own[*i].project().is_some()).cloned().collect();
+        Selection { rules, key, dispatch, project_files, project_rules }
     }
 
     /// [`Checker::select`], made once per check for the paths that share a key.
@@ -942,8 +963,7 @@ impl Checker {
             return Ok(None);
         };
         let pack = plan.pack;
-        let pack_rules = plan.pack_rules();
-        let facts = projects.facts(request.root, &entry.path, &pack_rules);
+        let facts = plan.facts(projects, request.root, &entry.path);
         let unreadable = || plan.reports_unreadable().then(|| FileOutcome::unreadable(entry));
         let environment =
             plan.language.and_then(|at| environments[at].as_deref()).filter(|e| e.covers(&entry.path));
@@ -1004,7 +1024,7 @@ impl Checker {
         // A file only overlays check has no language whose measures would count. The summary
         // serves only the rules of the second phase; without one among the file's rules it is
         // not made, and made later from the file if another file needs it.
-        let wants_summary = summarize && pack_rules.iter().any(|(r, _)| r.project().is_some());
+        let wants_summary = summarize && plan.selection.as_ref().is_some_and(|s| !s.project_rules.is_empty());
         let (analysis, measures, summary) = if plan.language.is_some() {
             analyze_guarded_measured(
                 pack,
