@@ -35,7 +35,7 @@ pub mod types;
 pub mod unit;
 
 pub use rules::all as rules;
-pub use unit::environment;
+pub use unit::{environment, environment_on};
 
 /// The C pack with all its rules.
 #[must_use]

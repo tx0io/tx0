@@ -29,7 +29,7 @@ mod model;
 mod settings;
 mod theme;
 mod views;
-mod words;
+pub(crate) mod words;
 
 #[cfg(test)]
 mod frames;

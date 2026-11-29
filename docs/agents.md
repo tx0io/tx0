@@ -102,8 +102,9 @@ the 95 % Wilson interval of its precision: high from 0.95, medium from 0.80, low
 Other rules take it from their tier, because a rule enters the default tier only with
 measured precision and no false positive outside tests on the corpus: default is high,
 recommended medium, strict and the rest low. Problems with suppression comments are high,
-findings that say tx0 failed on a file are low. No rule has enough stored verdicts yet, so
-for now the tier decides. `tx0 explain RULE` and the tool `rules_for` show each rule's
+findings that say tx0 failed on a file are low. The verdicts are kept in
+`docs/calibration/verdicts.tsv`; so far two rules have enough of them, and the tier decides
+for the others. `tx0 explain RULE` and the tool `rules_for` show each rule's
 certainty and what it is based on.
 
 The hook blocks only on findings of at least `--block` (high by default). The others are

@@ -5,7 +5,12 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
+repository.workspace = true
+homepage.workspace = true
 publish.workspace = true
+readme = "../../README.md"
+keywords = ["static-analysis", "linter", "sast", "lsp", "mcp"]
+categories = ["command-line-utilities", "development-tools"]
 
 [[bin]]
 name = "tx0"
@@ -50,16 +55,22 @@ ratatui.workspace = true
 tx0-fingerprint.workspace = true
 
 [dev-dependencies]
-tx0-ir.workspace = true
-tx0-summary.workspace = true
-tx0-sys.workspace = true
-tx0-tui.workspace = true
-tx0-config.workspace = true
-tx0-json.workspace = true
-tx0-rpc.workspace = true
-tx0-store.workspace = true
-tx0-testkit.workspace = true
-tx0-toml.workspace = true
+tx0-ir = { path = "../ir" }
+tx0-summary = { path = "../summary" }
+tx0-sys = { path = "../sys" }
+tx0-tui = { path = "../tui" }
+tx0-config = { path = "../config" }
+tx0-json = { path = "../json" }
+tx0-rpc = { path = "../rpc" }
+tx0-store = { path = "../store" }
+tx0-testkit = { path = "../testkit" }
+tx0-toml = { path = "../toml" }
+
+[features]
+default = ["tx0-alloc"]
+# tx0's own memory allocator as the global allocator. Without it the system's allocator is
+# used: `cargo build --no-default-features`, `cargo xtask pgo --system-alloc`.
+tx0-alloc = []
 
 [lints]
 workspace = true

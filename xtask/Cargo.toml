@@ -5,7 +5,9 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
 default-run = "xtask"
 
 [dependencies]
@@ -34,7 +36,7 @@ tx0-syntax.workspace = true
 tx0-metrics.workspace = true
 
 [dev-dependencies]
-tx0-testkit.workspace = true
+tx0-testkit = { path = "../crates/testkit" }
 
 [lints]
 workspace = true

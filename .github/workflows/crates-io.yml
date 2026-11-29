@@ -1,7 +1,6 @@
 # Publishes the workspace to crates.io, by hand, for a release tag that the release workflow
-# has published already. Pending: the crates have `publish = false` today, and their
-# dependencies on each other are paths without versions, so this run fails until the
-# workspace is made publishable. See docs/releasing.md.
+# has published already. Every crate needs a trusted publisher on crates.io first; see
+# docs/releasing.md.
 #
 #   gh workflow run crates-io.yml --ref v0.1.0
 
