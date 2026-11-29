@@ -69,8 +69,18 @@ becomes `0.2.0a1` on PyPI and is published under the npm dist-tag `alpha`.
 The install scripts download from tx0.io/download, not from the GitHub release: the site
 serves `packaging/install/install.sh` and `install.ps1` as `/install.sh` and
 `/install.ps1`, the archives and their `.sha256` files under `/download/<version>/`, and the
-latest version in `/download/latest`. Copy the archives of the release there, and update
-`latest`, when the release is published.
+latest version in `/download/latest`. The site is static: these files are not kept in git
+but put into the site's `public/download/` before it is built. When the release is
+published, download its archives and sums, write the version into `latest`, then build and
+deploy the site:
+
+```
+gh release download v0.2.0 --repo tx0io/tx0 --pattern 'tx0-v0.2.0-*' --dir public/download/0.2.0
+echo 0.2.0 > public/download/latest
+```
+
+Earlier versions stay in `public/download/` so that `TX0_VERSION` can still install them.
+release-verify fails on the install scripts until the site serves the new version.
 
 ## Install tests on every change
 
