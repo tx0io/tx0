@@ -111,10 +111,7 @@ impl Lowered {
     /// Lowers every function definition of a tree.
     #[must_use]
     pub fn new(tree: &SyntaxTree) -> Self {
-        let options = Options {
-            expanded: false,
-            noreturn: noreturn_names(tree.root().tokens().map(tx0_syntax::SyntaxToken::text)),
-        };
+        let options = Options { expanded: false, noreturn: noreturn_names_of_tree(tree) };
         lower_tree(tree, &Scopes::new(tree), &options)
     }
 
@@ -129,10 +126,7 @@ impl Lowered {
     pub fn of(cx: &Context<'_>) -> Rc<Self> {
         let scopes = Scopes::of(cx);
         cx.shared(|tree| {
-            let options = Options {
-                expanded: false,
-                noreturn: noreturn_names(tree.root().tokens().map(tx0_syntax::SyntaxToken::text)),
-            };
+            let options = Options { expanded: false, noreturn: noreturn_names_of_tree(tree) };
             lower_tree(tree, &scopes, &options)
         })
     }
@@ -1793,15 +1787,54 @@ fn storage_of(scopes: &Scopes<'_>, def: SyntaxNode<'_>) -> HashMap<NodeId, Stora
 #[must_use]
 pub fn noreturn_names<'t>(tokens: impl Iterator<Item = &'t [u8]>) -> Vec<Vec<u8>> {
     let tokens: Vec<&[u8]> = tokens.collect();
-    let mut out = declared_noreturn(&tokens);
+    let macros = macros_calling(&tokens);
+    inferred(&tokens, &macros)
+}
+
+/// [`noreturn_names`] of a tree as written, whose directives are nodes of their own: the
+/// declarations and bodies are read without them, and the macros from them.
+#[must_use]
+pub fn noreturn_names_of_tree(tree: &SyntaxTree) -> Vec<Vec<u8>> {
+    let tokens: Vec<&[u8]> = tree
+        .root()
+        .tokens()
+        .filter(|t| {
+            // A conditional directive may hold the code of its branch; the others are lines.
+            let parent = t.parent();
+            !(crate::syntax::is_directive(parent.kind())
+                || parent.ancestors().any(|a| {
+                    crate::syntax::is_directive(a.kind()) && !crate::syntax::CONDITIONALS.contains(&a.kind())
+                }))
+        })
+        .map(tx0_syntax::SyntaxToken::text)
+        .collect();
+    let macros = tree
+        .root()
+        .descendants()
+        .filter_map(crate::directives::Define::of)
+        .filter_map(|d| {
+            let body = d.body_tokens();
+            let (callee, open) = (body.first()?, body.get(1)?);
+            (open.text() == b"(").then(|| (d.name.text(), callee.text()))
+        })
+        .collect::<Vec<_>>();
+    inferred(&tokens, &macros)
+}
+
+/// The functions and macros that do not return, by declaration, by body, and by a macro
+/// whose body starts with a call of one, given the macros as (name, first callee).
+fn inferred(tokens: &[&[u8]], macros: &[(&[u8], &[u8])]) -> Vec<Vec<u8>> {
+    let mut out = declared_noreturn(tokens);
     // A function defined here whose body has no `return` and ends in a call that does not
-    // return does not return either, as `static void die(...) { ...; exit(1); }`. Each round
-    // may find callers of the functions the round before found.
+    // return does not return either, as `static void die(...) { ...; exit(1); }`, and so
+    // does a macro whose body starts with such a call. Each round may find callers of the
+    // functions the round before found.
     for _ in 0..4 {
-        let mut found = ending_in_noreturn(&tokens, &out);
-        for name in macros_of_noreturn(&tokens, &out) {
-            if !found.contains(&name) {
-                found.push(name);
+        let mut found = ending_in_noreturn(tokens, &out);
+        for &(name, callee) in macros {
+            let ends = NORETURN.contains(&callee) || out.iter().any(|k| k == callee);
+            if ends && !out.iter().any(|k| k == name) && !found.iter().any(|k| k == name) {
+                found.push(name.to_vec());
             }
         }
         if found.is_empty() {
@@ -1878,17 +1911,14 @@ fn ending_in_noreturn(tokens: &[&[u8]], known: &[Vec<u8>]) -> Vec<Vec<u8>> {
     out
 }
 
-/// The macros defined among the tokens whose body starts with a call of a function that
-/// does not return, as `#define LUAI_THROW(L,c) longjmp((c)->b,1)` or
-/// `#define DIE abort()`.
-fn macros_of_noreturn(tokens: &[&[u8]], known: &[Vec<u8>]) -> Vec<Vec<u8>> {
-    let ends = |name: &[u8]| NORETURN.contains(&name) || known.iter().any(|k| k == name);
-    let mut out: Vec<Vec<u8>> = Vec::new();
+/// The macros defined among the tokens, as `#define LUAI_THROW(L,c) longjmp((c)->b,1)` or
+/// `#define DIE abort()`, with the function their body starts by calling.
+fn macros_calling<'t>(tokens: &[&'t [u8]]) -> Vec<(&'t [u8], &'t [u8])> {
+    let mut out = Vec::new();
     for (i, w) in tokens.windows(3).enumerate() {
         if w[0] != b"#" || w[1] != b"define" {
             continue;
         }
-        let name = w[2];
         // The body starts after the parameters of a function-like macro, if any.
         let mut body = i + 3;
         if tokens.get(body) == Some(&&b"("[..]) {
@@ -1897,11 +1927,8 @@ fn macros_of_noreturn(tokens: &[&[u8]], known: &[Vec<u8>]) -> Vec<Vec<u8>> {
         }
         if let (Some(&callee), Some(&open)) = (tokens.get(body), tokens.get(body + 1))
             && open == b"("
-            && ends(callee)
-            && !known.iter().any(|k| k == name)
-            && !out.iter().any(|o| o == name)
         {
-            out.push(name.to_vec());
+            out.push((w[2], callee));
         }
     }
     out
