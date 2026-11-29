@@ -3,7 +3,7 @@ use tx0_python::kind::{DICT_COMP, LITERAL, STRING_LIT};
 use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `{"name": item for item in items}`: the key is the same for every element, so each one
 /// replaces the last and the dict ends with one entry. The key was meant to depend on the
@@ -47,7 +47,7 @@ impl Rule for ComprehensionKeyNeverVaries {
             if !constant {
                 continue;
             }
-            let shown = one_line(cx, key);
+            let shown = cx.one_line(key);
             cx.report(key, format!("every element gets the key `{shown}`, so the dict ends with one entry"))
                 .emit();
         }

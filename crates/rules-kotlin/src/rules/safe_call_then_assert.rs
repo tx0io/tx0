@@ -49,7 +49,7 @@ impl Rule for SafeCallThenAssert {
             if !safe {
                 continue;
             }
-            cx.report(node, format!("`{}` throws when the safe call gives null", one_line(node)))
+            cx.report(node, format!("`{}` throws when the safe call gives null", snippet(node)))
                 .note("handle the null case, or use `.` if the receiver cannot be null")
                 .emit();
         }

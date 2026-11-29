@@ -54,12 +54,17 @@ impl Rule for EnumValueClash {
             let (mut numbers, mut strings) = (false, false);
             for member in decl.children().filter(|m| m.kind() == ENUM_MEMBER) {
                 let value = member.child_token(EQ).and_then(|_| member.children().last()).and_then(constant);
-                match &value {
-                    Some(Constant::Number(_)) => numbers = true,
-                    Some(Constant::String(_)) => strings = true,
+                let value = match value {
+                    Some(value @ Constant::Number(_)) => {
+                        numbers = true;
+                        value
+                    }
+                    Some(value @ Constant::String(_)) => {
+                        strings = true;
+                        value
+                    }
                     _ => continue,
-                }
-                let value = value.expect("matched above");
+                };
                 if seen.contains(&value) {
                     let name = member.first_token().map_or("", crate::syntax::token_str).to_owned();
                     cx.report(member, format!("`{name}` has the same value as an earlier member")).emit();

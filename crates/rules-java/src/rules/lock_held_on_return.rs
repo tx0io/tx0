@@ -285,7 +285,7 @@ impl Rule for LockHeldOnReturn {
             found.push((node, lock, exits.first().copied()));
         }
         for (node, lock, exit) in found {
-            let text = crate::syntax::one_line(cx, lock);
+            let text = cx.one_line(lock);
             let mut report = cx
                 .report(node, format!("`{text}` is still held on a path that returns"))
                 .note("release it on every path, usually in a `finally` block right after taking it");

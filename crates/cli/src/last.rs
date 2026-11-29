@@ -198,6 +198,7 @@ pub(crate) fn save(path: &Path, checked: &Checked, config: &str) {
             .map(|(root, files)| (format!("b3:{}", root.to_hex()), u64::try_from(files).unwrap_or(u64::MAX)));
         let made = Made { tool: env!("CARGO_PKG_VERSION").to_owned(), config: config.to_owned(), tree };
         write_record(path, &made, &body_of(checked));
+        // There is often no part to remove.
         let _ = fs::remove_file(part_path(path));
         return;
     }
@@ -216,6 +217,7 @@ pub(crate) fn save(path: &Path, checked: &Checked, config: &str) {
         // Merged into the record, which is then complete again.
         let made = Made { tool: env!("CARGO_PKG_VERSION").to_owned(), config: config.to_owned(), tree: None };
         write_record(path, &made, &body(&merge(load_base(path).unwrap_or_default(), part)));
+        // A part left behind is merged again by the next check.
         let _ = fs::remove_file(part_path(path));
         return;
     }
@@ -232,6 +234,8 @@ pub(crate) fn save(path: &Path, checked: &Checked, config: &str) {
         text.push_str(&entry.json);
         text.push('\n');
     }
+    // The record only lets the next check say what changed; a check that cannot write it
+    // still reports its findings.
     let _ = crate::atomic::replace(&part_path(path), text.as_bytes(), false);
 }
 
@@ -259,7 +263,8 @@ fn write_record(path: &Path, made: &Made, entries: &str) {
     if current.as_deref().map(str::trim_end) == Some(header.as_str()) {
         return;
     }
-    // Through a file of its own: checks that run at once must not rename each other's.
+    // Through a file of its own: checks that run at once must not rename each other's. A
+    // record that cannot be written costs only the comparison of the next check.
     let _ = crate::atomic::replace(path, format!("{header}\n{body}").as_bytes(), false);
 }
 

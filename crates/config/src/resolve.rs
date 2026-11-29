@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use tx0_index::ignore::glob_match;
+use tx0_glob::glob_match;
 use tx0_toml::Position;
 
 use crate::{Catalog, Config, Level, ParamValue, RuleInfo, RuleSetting};

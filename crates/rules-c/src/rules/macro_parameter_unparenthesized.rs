@@ -1,5 +1,5 @@
 use tx0_c::kind::{
-    AMP, CARET, COMMA, DEFINE_DIRECTIVE, EQ2, GT, GT_EQ, GT2, IDENT, INT_LITERAL, L_PAREN, LT, LT_EQ, LT2,
+    AMP, CARET, DEFINE_DIRECTIVE, EQ2, GT, GT_EQ, GT2, IDENT, INT_LITERAL, L_PAREN, LT, LT_EQ, LT2,
     MACRO_BODY, MACRO_PARAMS, MINUS, NEQ, PERCENT, PIPE, PLUS, R_PAREN, SLASH, STAR, TILDE,
 };
 use tx0_config::{Level, RuleInfo, Tier};
@@ -109,7 +109,6 @@ pub(crate) fn expression(tokens: &[SyntaxToken<'_>]) -> bool {
             operator |= binary_operator(kind);
             previous_value = false;
         } else {
-            let _ = COMMA;
             return false;
         }
     }

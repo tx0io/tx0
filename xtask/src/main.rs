@@ -10,6 +10,10 @@
 //!   analyzer's rule catalog: rules here are written from their own descriptions, and a
 //!   mapping to other catalogs, where one is kept, lives outside the repository.
 //!
+//! `cargo xtask lint-architecture` checks the layers of the crates, that only `crates/sys`
+//! has `unsafe` code, that library code does not call `unwrap`, and that shared helpers are
+//! not defined again; see [`architecture`].
+//!
 //! `cargo xtask docs [--check]` writes `docs/rules.md` from the rule catalog, or checks that
 //! it is current.
 //!
@@ -42,6 +46,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+mod architecture;
 mod bench;
 mod budgets;
 mod calibrate;
@@ -68,7 +73,7 @@ fn main() -> ExitCode {
     }
 }
 
-const USAGE: &str = "usage: cargo xtask policy | cargo xtask docs [--check] | cargo xtask release <version> | \
+const USAGE: &str = "usage: cargo xtask policy | cargo xtask lint-architecture | cargo xtask docs [--check] | cargo xtask release <version> | \
                      cargo xtask bench [<dir>...] | \
                      cargo xtask bench check [--binary PATH]... [--tier T]... [--runs N] DIR... | \
                      cargo xtask bench hook [--binary PATH] [--runs N] DIR[=FILE]... | \
@@ -96,6 +101,7 @@ fn run(root: &Path, args: &[String]) -> Option<Vec<String>> {
     match args.split_first() {
         Some((command, [])) if command == "policy" => Some(policy(root)),
         Some((command, rest)) if command == measure::HELPER => Some(measure::helper(rest)),
+        Some((command, [])) if command == "lint-architecture" => Some(architecture::run(root)),
         Some((command, [version])) if command == "release" => Some(release::run(root, version)),
         Some((command, [sub, rest @ ..])) if command == "bench" && sub == "warm" => {
             Some(warm::run_check(root, rest))

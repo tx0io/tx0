@@ -6,7 +6,6 @@ use tx0_syntax::{Element, SyntaxNode};
 use super::info;
 use super::reference_comparison::comparisons;
 use crate::scope::Scopes;
-use crate::syntax::one_line;
 use crate::types::STRING;
 
 /// `name == "admin"` compares references, not characters: two strings with the same
@@ -49,7 +48,7 @@ impl Rule for StringIdentity {
             if constant(&scopes, left) && constant(&scopes, right) {
                 continue;
             }
-            let (left, right) = (one_line(cx, left), one_line(cx, right));
+            let (left, right) = (cx.one_line(left), cx.one_line(right));
             cx.report(expr, format!("`{left} {operator} {right}` compares the references of two strings"))
                 .note("`equals` compares their characters")
                 .emit();

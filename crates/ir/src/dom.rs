@@ -102,11 +102,10 @@ impl Dominators {
             }
         }
         let (mut pre, mut post) = (vec![u32::MAX; n], vec![u32::MAX; n]);
-        let (mut pre_clock, mut post_clock) = (0, 0);
+        let (mut pre_clock, mut post_clock) = (1, 0);
         if n > 0 {
             let mut stack = vec![(BlockId::ENTRY, 0usize)];
             pre[0] = 0;
-            pre_clock = 1;
             while let Some((block, next)) = stack.last_mut() {
                 if let Some(&child) = children[block.index()].get(*next) {
                     *next += 1;
@@ -120,7 +119,6 @@ impl Dominators {
                 }
             }
         }
-        let _ = pre_clock;
         Self { idom, pre, post }
     }
 

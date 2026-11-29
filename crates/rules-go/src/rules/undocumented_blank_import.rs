@@ -43,7 +43,7 @@ impl Rule for UndocumentedBlankImport {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if cx.path().ends_with("_test.go") {
+        if cx.in_test_file() {
             return;
         }
         let root = cx.tree().root();

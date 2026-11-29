@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{may_vary_besides_len, one_line, same_tokens, unparen};
+use crate::syntax::{may_vary_besides_len, same_tokens, unparen};
 
 /// `case a, b, a:`: a case expression that repeats an earlier one of the same switch never
 /// matches, because the earlier one is tested first and matches the same values.
@@ -58,7 +58,7 @@ impl Rule for DuplicateCase {
                 }
                 match seen.iter().find(|earlier| same_tokens(**earlier, case)) {
                     Some(&earlier) => {
-                        let text = one_line(cx, case);
+                        let text = cx.one_line(case);
                         cx.report(
                             case,
                             format!("`{text}` is already a case of this switch, so it never matches here"),

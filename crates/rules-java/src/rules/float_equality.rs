@@ -5,7 +5,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use super::reference_comparison::equalities;
-use crate::syntax::{asserted, one_line, operation, same_tokens, unparen};
+use crate::syntax::{asserted, operation, same_tokens, unparen};
 use crate::types::{Type, unbox};
 
 /// `total == 0.3` with a `double` is false even when `total` was computed as `0.1 + 0.2`:
@@ -59,7 +59,7 @@ impl Rule for FloatEquality {
             {
                 continue;
             }
-            let (left, right) = (one_line(cx, op.left), one_line(cx, op.right));
+            let (left, right) = (cx.one_line(op.left), cx.one_line(op.right));
             cx.report(
                 expr,
                 format!("`{left} {} {right}` compares floating-point values exactly", op.operator),

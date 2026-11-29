@@ -64,7 +64,7 @@ impl Rule for SizeZeroCheck {
                 _ => continue,
             };
             let suggestion = if empty { "isEmpty()" } else { "isNotEmpty()" };
-            cx.report(node, format!("`{}` tests for emptiness", one_line(node)))
+            cx.report(node, format!("`{}` tests for emptiness", snippet(node)))
                 .note(format!("use `{suggestion}`"))
                 .emit();
         }

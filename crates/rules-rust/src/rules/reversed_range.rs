@@ -1,7 +1,8 @@
 use tx0_rule::Context;
 use tx0_rust::kind::RANGE_EXPR;
 
-use crate::syntax::{int_value, one_line};
+use crate::syntax::int_value;
+use crate::syntax::one_line_cut;
 
 declare! {
     /// `10..0` is empty: a range counts up, and one whose start is past its end yields
@@ -18,7 +19,7 @@ impl ReversedRange {
             let (Some(start), Some(end)) = (children.next(), children.next()) else { continue };
             let (Some(a), Some(b)) = (int_value(start), int_value(end)) else { continue };
             if a > b {
-                let text = one_line(cx, range);
+                let text = one_line_cut(cx, range);
                 cx.report(range, format!("`{text}` is empty, since it starts after it ends"))
                     .note(format!("`({b}..{a}).rev()` counts down"))
                     .emit();

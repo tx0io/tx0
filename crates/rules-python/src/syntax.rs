@@ -4,15 +4,13 @@ use tx0_python::kind::{
     AWAIT_EXPR, BLOCK, CALL_EXPR, CLASS_DEF, ELIF_CLAUSE, ELSE_CLAUSE, FUNCTION_DEF, IF_STMT, LAMBDA_EXPR,
     NAMED_EXPR, PAREN_EXPR, STRING, STRING_LIT, YIELD_EXPR,
 };
-use tx0_rule::Context;
-use tx0_syntax::{SyntaxKind, SyntaxNode};
+use tx0_syntax::{SyntaxNode, shape};
 
-/// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
-pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
-    fn significant(n: SyntaxNode<'_>) -> impl Iterator<Item = (SyntaxKind, &[u8])> {
-        n.tokens().filter(|t| !t.text().is_empty()).map(|t| (t.kind(), t.text()))
-    }
-    significant(a).eq(significant(b))
+pub(crate) use tx0_syntax::shape::same_tokens;
+
+/// An expression without the parentheses around it.
+pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    shape::innermost(node, PAREN_EXPR)
 }
 
 /// Whether two blocks hold the same statements, ignoring whitespace and comments.
@@ -59,28 +57,12 @@ pub(crate) fn may_vary(expr: SyntaxNode<'_>) -> bool {
     expr.descendants().any(|n| [CALL_EXPR, AWAIT_EXPR, YIELD_EXPR, NAMED_EXPR].contains(&n.kind()))
 }
 
-/// The node without enclosing parentheses.
-pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
-    while node.kind() == PAREN_EXPR {
-        match node.first_child() {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
 /// Whether `node` is inside a function or class nested in `outer`, which then is not the
 /// code that runs it.
 pub(crate) fn in_nested_scope(node: SyntaxNode<'_>, outer: SyntaxNode<'_>) -> bool {
     node.ancestors()
         .take_while(|a| *a != outer)
         .any(|a| [FUNCTION_DEF, CLASS_DEF, LAMBDA_EXPR].contains(&a.kind()))
-}
-
-/// The source text of a node on one line, for messages.
-pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
-    cx.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The value of a string literal without f-string or t-string parts: its parts

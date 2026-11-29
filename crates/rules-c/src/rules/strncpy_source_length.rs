@@ -3,7 +3,7 @@ use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info, library_function};
 use crate::scope::Scopes;
-use crate::syntax::{Call, may_vary, one_line, same_tokens, unparen};
+use crate::syntax::{Call, may_vary, same_tokens, unparen};
 
 /// `strncpy(dst, src, strlen(src))`: the limit is taken from the source instead of the
 /// destination, so it protects nothing, and since it stops just before the terminating
@@ -61,7 +61,7 @@ impl Rule for StrncpySourceLength {
             {
                 continue;
             }
-            let text = one_line(cx, *source);
+            let text = cx.one_line(*source);
             cx.report(
                 *length,
                 format!("the limit is the length of the source `{text}`, not the room in the destination"),

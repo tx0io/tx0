@@ -5,7 +5,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::{Scopes, type_child};
-use crate::syntax::{Call, one_line, operation, recovered};
+use crate::syntax::{Call, operation, recovered};
 use crate::types::{Type, declared_type, names_class, type_of, unbox};
 
 /// `double ratio = done / total;` with two integers divides as integers and drops the
@@ -67,7 +67,7 @@ impl Rule for IntegerDivision {
             {
                 continue;
             }
-            let text = one_line(cx, expr);
+            let text = cx.one_line(expr);
             cx.report(
                 expr,
                 format!("`{text}` divides integers, dropping the fraction before the conversion"),

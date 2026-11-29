@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{one_line, operation, unparen};
+use crate::syntax::{operation, snippet, unparen};
 
 /// `$ok = $a and $b;`: `and`, `or` and `xor` bind more loosely than `=`, so this assigns
 /// `$a` and then combines the result with `$b`, which is dropped. `&&` or parentheses were
@@ -62,7 +62,7 @@ impl Rule for LowPrecedenceAssignment {
                 continue;
             }
             let operator = String::from_utf8_lossy(op.op.text()).to_ascii_lowercase();
-            let target = left.first_child().map(|t| one_line(cx, t)).unwrap_or_default();
+            let target = left.first_child().map(|t| snippet(t)).unwrap_or_default();
             cx.report(expr, format!("`{target}` gets only the left operand of `{operator}`"))
                 .note(format!("`{operator}` binds more loosely than `=`; use `&&`, `||` or parentheses"))
                 .emit();

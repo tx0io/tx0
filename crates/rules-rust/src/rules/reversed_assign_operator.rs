@@ -1,7 +1,8 @@
 use tx0_rule::Context;
 use tx0_rust::kind::{ASSIGN_EXPR, PREFIX_EXPR};
 
-use crate::syntax::{one_line, operation};
+use crate::syntax::one_line_cut;
+use crate::syntax::operation;
 
 declare! {
     /// `x =- 1` assigns minus one; it was probably meant as `x -= 1`. The same goes for
@@ -28,7 +29,7 @@ impl ReversedAssignOperator {
                 continue;
             }
             let symbol = String::from_utf8_lossy(prefix.text()).into_owned();
-            let target = one_line(cx, op.left);
+            let target = one_line_cut(cx, op.left);
             cx.report(expr, format!("`={symbol}` assigns a {} value to `{target}`", describe(&symbol)))
                 .note(format!("`{symbol}=` is the compound assignment"))
                 .emit();

@@ -1,0 +1,93 @@
+//! Questions about the shape of a tree that rules of every language ask. Each language
+//! binds them to its own kinds, such as its kind of parenthesized expression.
+
+use crate::{SyntaxKind, SyntaxNode};
+
+/// Whether two nodes are written with the same tokens, so that they say the same whatever
+/// their layout and comments.
+#[must_use]
+pub fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
+    fn significant(n: SyntaxNode<'_>) -> impl Iterator<Item = (SyntaxKind, &[u8])> {
+        n.tokens().filter(|t| !t.text().is_empty()).map(|t| (t.kind(), t.text()))
+    }
+    significant(a).eq(significant(b))
+}
+
+/// The node inside any number of nodes of kind `wrapper`, such as parentheses around an
+/// expression. A wrapper without a child node, which only an error leaves, is kept.
+#[must_use]
+pub fn innermost(mut node: SyntaxNode<'_>, wrapper: SyntaxKind) -> SyntaxNode<'_> {
+    while node.kind() == wrapper {
+        match node.first_child() {
+            Some(inner) => node = inner,
+            None => break,
+        }
+    }
+    node
+}
+
+/// Whether the parser had to recover from an error in the statement around `node`, or
+/// right before it, so that the statement may not mean what it seems to. The statement is
+/// the node itself or its nearest ancestor whose parent is of one of the kinds of
+/// `statement_lists`, such as blocks and class bodies.
+#[must_use]
+pub fn recovered(node: SyntaxNode<'_>, statement_lists: &[SyntaxKind]) -> bool {
+    let statement = std::iter::once(node)
+        .chain(node.ancestors())
+        .find(|n| n.parent().is_some_and(|p| statement_lists.contains(&p.kind())));
+    let Some(statement) = statement else { return false };
+    if statement.descendants().any(|d| d.kind() == SyntaxKind::ERROR) {
+        return true;
+    }
+    let Some(parent) = statement.parent() else { return false };
+    parent.children().take_while(|c| *c != statement).last().is_some_and(|c| c.kind() == SyntaxKind::ERROR)
+}
+
+/// The length in characters to which [`snippet`] cuts the code it quotes.
+pub const SNIPPET_LEN: usize = 60;
+
+/// The text of a node on one line, each run of whitespace made one space, and cut to
+/// [`SNIPPET_LEN`] characters ending in `...` when longer, as messages quote code of any
+/// size. Only the start of a long node is read, so the cost does not grow with its size.
+#[must_use]
+pub fn snippet(node: SyntaxNode<'_>) -> String {
+    const READ: usize = 1024;
+    let bytes = node.text();
+    let start = String::from_utf8_lossy(&bytes[..bytes.len().min(READ)]);
+    let mut out = String::new();
+    for word in start.split_whitespace() {
+        if !out.is_empty() {
+            out.push(' ');
+        }
+        out.push_str(word);
+        if out.len() > 2 * SNIPPET_LEN {
+            break;
+        }
+    }
+    if out.chars().count() > SNIPPET_LEN || bytes.len() > READ {
+        let cut: String = out.chars().take(SNIPPET_LEN - 3).collect();
+        return format!("{cut}...");
+    }
+    out
+}
+
+/// The nodes under `root` in preorder, without `root` itself; the children of a node are left
+/// out when `enter` is false for it. Walks with a stack of its own, so deep trees are fine.
+pub fn descendants_within<'a>(
+    root: SyntaxNode<'a>,
+    enter: impl Fn(SyntaxNode<'a>) -> bool,
+) -> impl Iterator<Item = SyntaxNode<'a>> {
+    let mut stack: Vec<SyntaxNode<'a>> = root.first_child().into_iter().collect();
+    std::iter::from_fn(move || {
+        let node = stack.pop()?;
+        if let Some(next) = node.next_sibling() {
+            stack.push(next);
+        }
+        if enter(node)
+            && let Some(child) = node.first_child()
+        {
+            stack.push(child);
+        }
+        Some(node)
+    })
+}

@@ -3,7 +3,6 @@ use tx0_diagnostics::Span;
 use tx0_rule::{Context, Rule};
 
 use crate::metrics::docstring;
-use crate::naming::is_test_path;
 
 use super::info;
 
@@ -33,7 +32,7 @@ impl Rule for UndocumentedModule {
     fn check(&self, cx: &mut Context<'_>) {
         let path = cx.path();
         let file = path.rsplit('/').next().unwrap_or("");
-        if matches!(file, "__init__.py" | "__main__.py") || crate::naming::is_stub(path) || is_test_path(path)
+        if matches!(file, "__init__.py" | "__main__.py") || crate::naming::is_stub(path) || cx.in_test_file()
         {
             return;
         }

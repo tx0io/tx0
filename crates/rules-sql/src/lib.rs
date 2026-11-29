@@ -62,6 +62,7 @@ pub fn pack(dialect: Option<Dialect>) -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
         rules: rules::all(),
         summarize: None,
@@ -137,6 +138,12 @@ fn comment_body(comment: &str) -> &str {
         .or_else(|| comment.strip_prefix('#'))
         .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
         .unwrap_or(comment)
+}
+
+/// Whether a path holds tests: the pack relies on no convention for it, so no file counts
+/// as one.
+fn tests(_path: &str) -> bool {
+    false
 }
 
 /// Directories of installed packages and build output.

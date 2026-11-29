@@ -6,7 +6,7 @@ use tx0_java::kind::BINARY_EXPR;
 
 use super::facts::int_value;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, operation, unparen};
+use crate::syntax::{Call, operation, unparen};
 use crate::types::{STRING, type_of};
 
 /// `name.indexOf(':') > 0` is false when the colon is the first character: `indexOf`
@@ -58,7 +58,7 @@ impl Rule for IndexOfPositive {
                 && parts.arg_count() == 1
                 && parts.receiver.is_some_and(|r| type_of(&scopes, r) == Some(STRING))
             {
-                found.push((expr, format!("`{}` misses a match at index 0", one_line(cx, expr))));
+                found.push((expr, format!("`{}` misses a match at index 0", cx.one_line(expr))));
             }
         }
         for (node, message) in found {

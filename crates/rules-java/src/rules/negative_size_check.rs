@@ -7,7 +7,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, asserted, one_line, operation, recovered, unparen};
+use crate::syntax::{Call, asserted, operation, recovered, unparen};
 use crate::types::{STRING, Type, type_of};
 
 /// `list.size() < 0`, `array.length >= 0`: a size or length is never negative, so the
@@ -90,7 +90,7 @@ impl Rule for NegativeSizeCheck {
             if !is_size(scopes, size) || asserted(expr) || recovered(expr) {
                 continue;
             }
-            let (text, size_text) = (one_line(cx, expr), one_line(cx, size));
+            let (text, size_text) = (cx.one_line(expr), cx.one_line(size));
             cx.report(expr, format!("`{text}` is always {always}: `{size_text}` is never negative")).emit();
         }
     }

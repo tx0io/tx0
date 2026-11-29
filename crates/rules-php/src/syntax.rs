@@ -2,7 +2,14 @@
 
 use tx0_php::kind::*;
 use tx0_rule::Context;
-use tx0_syntax::{SyntaxKind, SyntaxNode, SyntaxToken};
+use tx0_syntax::{SyntaxKind, SyntaxNode, SyntaxToken, shape};
+
+pub(crate) use tx0_syntax::shape::snippet;
+
+/// An expression without the parentheses around it.
+pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    shape::innermost(node, PAREN_EXPR)
+}
 
 /// Kinds of the nodes that start a new scope of variables.
 pub(crate) const FUNCTIONS: [SyntaxKind; 4] = [FUNCTION_DECL, METHOD_DECL, CLOSURE, ARROW_FN];
@@ -10,8 +17,9 @@ pub(crate) const FUNCTIONS: [SyntaxKind; 4] = [FUNCTION_DECL, METHOD_DECL, CLOSU
 /// Kinds of class-like declarations.
 pub(crate) const CLASSES: [SyntaxKind; 5] = [CLASS_DECL, INTERFACE_DECL, TRAIT_DECL, ENUM_DECL, ANON_CLASS];
 
-/// Whether two nodes have the same tokens.
-pub(crate) fn same_tokens(first: SyntaxNode<'_>, second: SyntaxNode<'_>) -> bool {
+/// Whether two nodes have the same tokens, keywords compared whatever their case, as PHP
+/// reads them.
+pub(crate) fn same_tokens_any_case(first: SyntaxNode<'_>, second: SyntaxNode<'_>) -> bool {
     let (mut left, mut right) = (first.tokens(), second.tokens());
     loop {
         match (left.next(), right.next()) {
@@ -29,30 +37,6 @@ fn same_text(a: SyntaxToken<'_>, b: SyntaxToken<'_>) -> bool {
         return true;
     }
     a.text() == b.text()
-}
-
-pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
-    while node.kind() == PAREN_EXPR {
-        match node.first_child() {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
-/// The text of a node on one line, with runs of whitespace as one space.
-pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
-    let text = cx.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ");
-    if text.len() > 60 {
-        let mut end = 57;
-        while !text.is_char_boundary(end) {
-            end -= 1;
-        }
-        format!("{}...", &text[..end])
-    } else {
-        text
-    }
 }
 
 /// Whether evaluating an expression twice could give different values or have effects:

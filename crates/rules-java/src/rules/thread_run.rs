@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{Call, one_line, recovered};
+use crate::syntax::{Call, recovered};
 use crate::types::{Type, type_of};
 
 /// `thread.run()` runs the thread's task in the calling thread and returns when it is
@@ -52,7 +52,7 @@ impl Rule for ThreadRun {
             if type_of(&scopes, receiver) != Some(Type::Class("java.lang.Thread")) {
                 continue;
             }
-            let text = one_line(cx, receiver);
+            let text = cx.one_line(receiver);
             cx.report(expr, format!("`{text}.run()` runs the task in the current thread"))
                 .note("`start()` runs it in a new thread")
                 .emit();

@@ -9,7 +9,7 @@ use tx0_syntax::{Element, SyntaxNode};
 
 use super::{as_written, info};
 use crate::scope::Scopes;
-use crate::syntax::{is_directive, one_line, operation};
+use crate::syntax::{is_directive, operation};
 
 /// `if (x = 1)`: the condition assigns a constant, so it is always true, or always false
 /// for zero, and the variable is overwritten. A comparison, `x == 1`, was meant.
@@ -52,7 +52,7 @@ impl Rule for ConstantAssignmentCondition {
             if !constant(op.right) || !as_written(&scopes, condition) {
                 continue;
             }
-            let (target, value) = (one_line(cx, op.left), one_line(cx, op.right));
+            let (target, value) = (cx.one_line(op.left), cx.one_line(op.right));
             cx.report(
                 condition,
                 format!("the condition assigns `{value}` to `{target}` instead of comparing them"),

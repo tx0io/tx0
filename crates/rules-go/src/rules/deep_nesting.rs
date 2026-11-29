@@ -27,11 +27,11 @@ impl DeepNesting {
             &["maintainability"],
             "control statements are nested deeper than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_depth".to_owned(),
-            default: ParamValue::Integer(5),
-            description: "the deepest nesting of control statements allowed".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_depth",
+            ParamValue::Integer(5),
+            "the deepest nesting of control statements allowed",
+        )];
         Self(info)
     }
 }

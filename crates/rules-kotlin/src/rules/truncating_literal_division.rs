@@ -45,7 +45,7 @@ impl Rule for TruncatingLiteralDivision {
             if b == 0 || a % b == 0 {
                 continue;
             }
-            cx.report(node, format!("`{}` is an integer division and gives {}", one_line(node), a / b))
+            cx.report(node, format!("`{}` is an integer division and gives {}", snippet(node), a / b))
                 .note("write one operand as a floating-point literal, such as `1.0`, to keep the fraction")
                 .emit();
         }
