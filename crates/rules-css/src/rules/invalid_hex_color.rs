@@ -8,7 +8,7 @@ use tx0_rule::Context;
 declare!(
     InvalidHexColor,
     "invalid-hex-color",
-    Default,
+    Recommended,
     ["bug"],
     "a hex color has the wrong number of digits or a letter that is not a digit"
 );

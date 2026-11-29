@@ -10,7 +10,7 @@ rule! {
     /// was meant for a parent method or a function of a similar name.
     UnconditionalRecursion,
     "unconditional-recursion",
-    Default,
+    Recommended,
     Error,
     ["bug"],
     "a function calls itself on every path",

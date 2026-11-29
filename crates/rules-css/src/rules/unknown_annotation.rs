@@ -10,7 +10,7 @@ use crate::syntax::dialect;
 declare!(
     UnknownAnnotation,
     "unknown-annotation",
-    Default,
+    Recommended,
     ["bug"],
     "a declaration has a ! annotation that does not exist"
 );

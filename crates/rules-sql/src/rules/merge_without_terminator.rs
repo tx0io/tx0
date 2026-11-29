@@ -15,7 +15,7 @@ impl MergeWithoutTerminator {
     pub(crate) fn new() -> Self {
         Self(info(
             "merge-without-terminator",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a T-SQL `MERGE` statement does not end with `;`",

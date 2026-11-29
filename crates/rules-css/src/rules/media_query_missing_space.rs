@@ -10,7 +10,7 @@ use crate::syntax::{at_rule_name, function_name};
 declare!(
     MediaQueryMissingSpace,
     "media-query-missing-space",
-    Default,
+    Recommended,
     ["bug"],
     "a media query writes a keyword directly before a parenthesis"
 );
