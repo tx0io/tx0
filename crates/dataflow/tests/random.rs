@@ -2,13 +2,14 @@
 //! solver's results do not depend on the order it takes blocks in.
 
 use tx0_dataflow::{
-    Analysis, BitSet, Direction, Lattice, Limits, Liveness, Nullness, Summary, Value, constants,
-    needed_values, nullness, solve, solve_in_order, summarize,
+    Analysis, BitSet, Direction, Lattice, Limits, Liveness, constants, needed_values, nullness, solve,
+    solve_in_order, summarize,
 };
 use tx0_ir::{
     BlockId, Body, BodyKind, Builder, Constant, Dominators, Edge, FuncKey, Inst, OpKind, Place, Span,
     Terminator, Var,
 };
+use tx0_summary::{Nullness, Summary};
 use tx0_testkit::{Gen, check};
 
 #[derive(Clone, Debug)]
@@ -217,19 +218,22 @@ fn summaries_hold_in_every_run() {
         let constants = constants(&body, 100_000);
         let nulls = nullness(&body, Limits::default());
         let summary = summarize(&body, &constants, &nulls);
-        assert_eq!(Summary::decode(&summary.encode()).as_ref(), Some(&summary));
-        let Some(fact) = summary.returns.first() else { return };
+        assert_eq!(Summary::decode(&summary.encode()).as_ref(), Ok(&summary));
+        assert_eq!(summary.clone().canonical(), summary, "summaries are canonical");
+        let fact = summary.specs.first().and_then(|spec| spec.post.ret.iter().find(|f| f.index == 0));
         for _ in 0..8 {
             let inputs = g.draw(inputs);
             let Some(returned) = run(&program, &inputs).returned else { continue };
             let context = format!("returned {returned:?}, summary {summary:?}\n{}", body.dump());
-            match &fact.value {
-                Value::Int(c) => assert_eq!(returned, V::Int(*c), "{context}"),
-                Value::Null => assert_eq!(returned, V::Null, "{context}"),
-                Value::Unreached => panic!("a returning program is summarized as never returning: {context}"),
-                _ => {}
+            assert!(
+                !summary.specs.is_empty(),
+                "a returning program is summarized as never returning: {context}"
+            );
+            let Some(fact) = fact else { continue };
+            if let Some((lo, hi)) = fact.range {
+                assert!(matches!(returned, V::Int(c) if lo <= c && c <= hi), "{context}");
             }
-            match fact.nullness {
+            match fact.null {
                 Nullness::Null => assert_eq!(returned, V::Null, "{context}"),
                 Nullness::NonNull => {
                     assert!(matches!(returned, V::Object | V::Int(_) | V::Other), "{context}");
