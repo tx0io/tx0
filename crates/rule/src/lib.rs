@@ -706,9 +706,7 @@ pub struct FileReport {
     pub syntax_errors: usize,
 }
 
-/// The rule id under which tx0 reports that it failed on a file, such as a rule that
-/// panicked.
-pub const INTERNAL_RULE: &str = "tx0/core:internal";
+pub use tx0_diagnostics::INTERNAL_RULE;
 
 /// Whether a path lies in a directory of tests or test data by its name: `test`, `tests`,
 /// `testing`, `testdata`, `__tests__`, `fixture`, `fixtures` or `__fixtures__`. For
@@ -731,19 +729,13 @@ pub fn in_test_directory(path: &str) -> bool {
 /// whole check down or passing unnoticed.
 #[must_use]
 pub fn failure(path: &str, what: &str, payload: &(dyn Any + Send)) -> Finding {
-    let reason = payload
-        .downcast_ref::<&str>()
-        .map(|s| (*s).to_owned())
-        .or_else(|| payload.downcast_ref::<String>().cloned())
-        .unwrap_or_else(|| "no message".to_owned());
+    let reason = tx0_diagnostics::panic_text(payload);
     Finding {
         rule: INTERNAL_RULE.to_owned(),
         severity: Severity::Warning,
         path: path.to_owned(),
         span: Span::new(0, 0),
-        message: format!(
-            "{what} failed on this file, so its findings here are missing ({reason}); this is a bug in tx0, please report it"
-        ),
+        message: tx0_diagnostics::failure_message(what, &reason),
         labels: Vec::new(),
         notes: Vec::new(),
         fix: None,
