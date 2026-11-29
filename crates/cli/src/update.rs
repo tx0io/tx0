@@ -517,7 +517,7 @@ mod tests {
     #[test]
     fn the_project_config_is_found_as_the_command_finds_it() {
         let dir = Dir::new("project");
-        let root = fs::canonicalize(&dir.0).unwrap();
+        let root = tx0_sys::path::canonicalize(&dir.0).unwrap();
         fs::create_dir_all(root.join("src/deep")).unwrap();
         fs::write(root.join("tx0.toml"), "").unwrap();
         let line = |words: &[&str]| words.iter().map(|w| (*w).to_owned()).collect::<Vec<_>>();

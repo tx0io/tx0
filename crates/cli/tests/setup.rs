@@ -9,30 +9,45 @@ use std::path::{Path, PathBuf};
 
 use common::{Project, Run, VSCODE_USER, have_git};
 
+/// The name of the tx0 binary on this system.
+const TX0: &str = if cfg!(windows) { "tx0.exe" } else { "tx0" };
+
 /// Runs the binary with `PATH` limited to `bin`, which holds git and, when asked, tx0, so
 /// that the programs installed on the machine do not count as clients.
 fn tx0(project: &Project, args: &[&str]) -> Run {
+    let mut path = vec![project.outside("bin")];
+    // Git for Windows runs only from its own directory, which holds no clients.
+    if cfg!(windows) {
+        path.extend(git().and_then(|git| git.parent().map(Path::to_owned)));
+    }
     project
         .command()
         .args(args)
-        .env("PATH", project.outside("bin"))
+        .env("PATH", std::env::join_paths(path).unwrap())
         .env_remove("XDG_CONFIG_HOME")
         .output()
         .unwrap()
         .into()
 }
 
+/// Git on the `PATH` of the tests.
+fn git() -> Option<PathBuf> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    let name = if cfg!(windows) { "git.exe" } else { "git" };
+    std::env::split_paths(&path).map(|d| d.join(name)).find(|p| p.is_file())
+}
+
 /// The directory of programs the runs see, with git in it.
 fn bin(project: &Project, with_tx0: bool) {
     let bin = project.outside("bin");
     fs::create_dir_all(&bin).unwrap();
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    let git = std::env::split_paths(&path).map(|d| d.join("git")).find(|p| p.is_file());
-    if let Some(git) = git {
+    if cfg!(unix)
+        && let Some(git) = git()
+    {
         link(&git, &bin.join("git"));
     }
     if with_tx0 {
-        link(Path::new(env!("CARGO_BIN_EXE_tx0")), &bin.join("tx0"));
+        link(Path::new(env!("CARGO_BIN_EXE_tx0")), &bin.join(TX0));
     }
 }
 
@@ -423,7 +438,7 @@ fn doctor_checks_the_setup_and_names_fixes() {
 
     // A broken configuration file and a missing binary are failures with fixes.
     project.write(".claude/settings.json", "{ \"hooks\": ");
-    fs::remove_file(project.outside("bin/tx0")).unwrap();
+    fs::remove_file(project.outside("bin").join(TX0)).unwrap();
     let broken = tx0(&project, &["doctor"]);
     assert_eq!(broken.code, Some(1), "{broken:?}");
     assert!(broken.stdout.contains("fail  tx0 is not on PATH"), "{}", broken.stdout);

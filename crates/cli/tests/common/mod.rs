@@ -45,7 +45,7 @@ impl Project {
             fs::create_dir_all(dir.path().join(sub)).unwrap();
         }
         // The binary works on canonical paths, and URIs must name the same ones.
-        let base = fs::canonicalize(dir.path()).unwrap();
+        let base = tx0_sys::path::canonicalize(dir.path()).unwrap();
         Self { _dir: dir, base }
     }
 
@@ -83,6 +83,8 @@ impl Project {
             // Hooks start no daemon that would outlive the test.
             .env("CI", "1")
             .env("HOME", self.base.join("home"))
+            // Where VS Code keeps its settings on Windows: here, as on Linux.
+            .env("APPDATA", self.base.join("home/.config"))
             .env("XDG_CACHE_HOME", self.base.join("xdg"))
             .env_remove("XDG_CONFIG_HOME")
             .env("GIT_CONFIG_NOSYSTEM", "1")
