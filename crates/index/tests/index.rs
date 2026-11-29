@@ -341,3 +341,65 @@ fn reading_progress_counts_files_read_on_one_thread_and_on_many() {
         assert_eq!(counts.reading(), Some((20, 20)), "with {threads} threads");
     }
 }
+
+/// With `hash_later`, a refresh that must read many files leaves them to the caller: they
+/// carry their metadata fingerprint until the caller records what it read. A refresh that
+/// must read only a few reads them itself.
+#[test]
+fn files_left_to_the_caller_are_recorded_once_and_few_are_read_at_once() {
+    let fx = Fixture::new();
+    let count = 1100; // more than a refresh reads itself
+    for i in 0..count {
+        fx.write(&format!("src/f{i:04}.go"), format!("package p // {i}\n").as_bytes());
+    }
+    let options = Options { hash_later: true, threads: 4, ..reading_only_go() };
+    let mut index = Index::default();
+    let changes = index.refresh_with(&fx.root, &fx.probe, options).unwrap();
+    assert_eq!(changes.added.len(), count);
+    assert_eq!(changes.read, 0, "nothing was read by the refresh");
+    assert!(index.entries().iter().all(|e| e.content == metadata_fingerprint(&e.path, &e.stat)));
+
+    let path = "src/f0007.go";
+    let real = tx0_index::fingerprint_file(&fx.root.join(path)).unwrap();
+    assert!(index.record_content(path, real), "the first record changes the entry");
+    assert_eq!(index.get(path).unwrap().content, real);
+    assert!(!index.record_content(path, real), "recorded already");
+    assert!(!index.record_content(path, Fingerprint::of("other", &1u8)), "no longer a metadata entry");
+    assert!(!index.record_content("src/missing.go", real));
+
+    // Record the rest; then a single changed file is read by the refresh itself.
+    for entry in index.entries().to_vec() {
+        index.record_content(&entry.path, tx0_index::fingerprint_file(&fx.root.join(&entry.path)).unwrap());
+    }
+    settle();
+    fx.write("src/f0100.go", b"package p // changed\n");
+    let changes = index.refresh_with(&fx.root, &fx.probe, options).unwrap();
+    assert_eq!(changes.modified, ["src/f0100.go"]);
+    assert!(changes.read >= 1, "the changed file is read here");
+    let entry = index.get("src/f0100.go").unwrap();
+    assert_eq!(entry.content, tx0_index::fingerprint_file(&fx.root.join("src/f0100.go")).unwrap());
+}
+
+#[test]
+fn decode_errors_say_what_is_wrong() {
+    let texts: Vec<String> = [
+        DecodeError::Truncated,
+        DecodeError::NotAnIndex,
+        DecodeError::UnknownFormat(9),
+        DecodeError::Checksum,
+        DecodeError::Malformed,
+    ]
+    .iter()
+    .map(ToString::to_string)
+    .collect();
+    assert_eq!(
+        texts,
+        [
+            "index is truncated",
+            "not an index file",
+            "unknown index format 9",
+            "index checksum does not match",
+            "index entries are malformed"
+        ]
+    );
+}
