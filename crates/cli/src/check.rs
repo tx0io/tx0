@@ -529,7 +529,7 @@ impl<'a> Tree<'a> {
     /// What a check produced, with ids and the positions its findings use. `all` holds the
     /// findings and problems of `report`, sorted.
     pub(crate) fn checked(&self, mut report: Report, all: Vec<Finding>, scope: Vec<String>) -> Checked {
-        let ids = timed(self.context, "finding ids", || finding_ids(&all));
+        let ids = timed(self.context, "finding ids", || ids_of(&all));
         let known = std::mem::take(&mut report.positions);
         let (positions, changed) = timed(self.context, "find positions", || {
             find_positions(&self.root, &all, &report.contents, known)
@@ -561,6 +561,29 @@ impl<'a> Tree<'a> {
             cache.offer_sync();
         }
     }
+}
+
+/// Findings whose id hashes one thread works out at a time in [`ids_of`].
+const ID_CHUNK: usize = 16_384;
+
+/// The ids of `findings`, as [`finding_ids`] gives them, with the hash of every identity
+/// taken on all cores: one hash per finding is most of the work in a tree with many.
+fn ids_of(findings: &[Finding]) -> Vec<String> {
+    if findings.len() <= ID_CHUNK {
+        return finding_ids(findings);
+    }
+    let chunks: Vec<&[Finding]> = findings.chunks(ID_CHUNK).collect();
+    let parts = tx0_parallel::try_map(&chunks, tx0_parallel::threads(), |chunk| {
+        Ok::<_, std::convert::Infallible>(
+            chunk.iter().map(|f| tx0_diagnostics::id_hash(f.identity)).collect::<Vec<_>>(),
+        )
+    });
+    let hashes = match parts {
+        Ok(parts) => parts.concat(),
+        Err(never) => match never {},
+    };
+    let paths: Vec<&str> = findings.iter().map(|f| f.path.as_str()).collect();
+    tx0_diagnostics::ids_of_hashes(&hashes, &paths)
 }
 
 /// Positions of the offsets that findings use, by path, each table sorted by offset.
@@ -1160,5 +1183,30 @@ pub(crate) fn param_value(value: &ParamValue) -> String {
         ParamValue::Bool(b) => b.to_string(),
         ParamValue::String(s) => format!("{s:?}"),
         ParamValue::List(items) => format!("{items:?}"),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use tx0_diagnostics::{Finding, Severity, Span, finding_ids};
+    use tx0_fingerprint::Fingerprint;
+
+    #[test]
+    fn ids_taken_on_all_cores_are_the_ids_taken_on_one() {
+        let findings: Vec<Finding> = (0..super::ID_CHUNK * 2 + 77)
+            .map(|i| Finding {
+                rule: "tx0/go:r".to_owned(),
+                severity: Severity::Note,
+                path: format!("p{}.go", i / 100),
+                span: Span { start: 0, end: 1 },
+                message: String::new(),
+                labels: Vec::new(),
+                notes: Vec::new(),
+                fix: None,
+                // Some identities repeat, so ids that share their first symbols are made too.
+                identity: Fingerprint::of_bytes("test", &(i % 5000).to_le_bytes()),
+            })
+            .collect();
+        assert_eq!(super::ids_of(&findings), finding_ids(&findings));
     }
 }
