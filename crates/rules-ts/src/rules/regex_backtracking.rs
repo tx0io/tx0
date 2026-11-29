@@ -42,7 +42,7 @@ impl RegexExponentialBacktracking {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-exponential-backtracking",
-            Tier::All,
+            Tier::Default,
             Level::Warning,
             &["bug", "security", "cwe-1333"],
             "a regular expression takes exponential time on some inputs, confirmed with an input that shows it",
@@ -66,7 +66,7 @@ impl RegexBacktrackingOnInput {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-backtracking-on-input",
-            Tier::All,
+            Tier::Default,
             Level::Error,
             &["bug", "security", "cwe-1333"],
             "a regular expression that takes super-linear time is matched against request input",
