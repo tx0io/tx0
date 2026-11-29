@@ -151,12 +151,15 @@ fn read(path: &Path) -> Result<Option<String>, String> {
     }
 }
 
-/// A path as the output shows it: `~/...` under the home directory.
+/// A path as the output shows it: `~/...` under the home directory, with `/` between the
+/// names on every system, as paths in the repository are shown.
 pub(crate) fn shown(path: &Path) -> String {
-    if let Some(home) = std::env::var_os("HOME").map(PathBuf::from)
+    if let Some(home) =
+        std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from)
         && let Ok(rest) = path.strip_prefix(&home)
     {
-        return format!("~/{}", rest.display());
+        let names: Vec<_> = rest.iter().map(|name| name.to_string_lossy()).collect();
+        return format!("~/{}", names.join("/"));
     }
     path.display().to_string()
 }
