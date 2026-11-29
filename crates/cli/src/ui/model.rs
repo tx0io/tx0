@@ -6,7 +6,8 @@
 use std::collections::HashMap;
 use std::time::Instant;
 
-use tx0_config::{Area, Tier};
+use tx0_config::packs::{PACKS, THEMES};
+use tx0_config::{Area, Depth, Tier};
 use tx0_diagnostics::{Applicability, Finding, Severity};
 
 /// Names interned as small numbers: rules, files and languages.
@@ -52,6 +53,9 @@ pub(crate) struct Item {
     pub(crate) file: u32,
     pub(crate) language: u32,
     pub(crate) tier: Tier,
+    /// The position of the rule's pack in [`PACKS`].
+    pub(crate) pack: u8,
+    pub(crate) depth: Depth,
     /// When the finding appeared while the interface was open, for a brief highlight.
     pub(crate) appeared: Option<Instant>,
 }
@@ -77,6 +81,9 @@ pub(crate) struct Facts {
     pub(crate) area: Area,
     pub(crate) severity: Severity,
     pub(crate) tier: Tier,
+    pub(crate) pack: u8,
+    pub(crate) theme: u8,
+    pub(crate) depth: Depth,
     pub(crate) fresh: bool,
     pub(crate) fix: Option<Applicability>,
     /// Whether it appeared while the interface was open.
@@ -92,6 +99,9 @@ impl Facts {
             area: item.area,
             severity: item.finding.severity,
             tier: item.tier,
+            pack: item.pack,
+            theme: theme_of(item.pack),
+            depth: item.depth,
             fresh: item.fresh,
             fix: item.fix(),
             appeared: item.appeared.is_some(),
@@ -103,22 +113,68 @@ impl Facts {
     }
 }
 
+/// The position of the pack `id` in [`PACKS`].
+pub(crate) fn pack_index(id: &str) -> u8 {
+    PACKS.iter().position(|p| p.id == id).map_or(0, |i| i as u8)
+}
+
+/// The position in [`THEMES`] of the theme of the pack at `pack`.
+pub(crate) fn theme_of(pack: u8) -> u8 {
+    let theme = PACKS.get(pack as usize).map_or("", |p| p.theme());
+    THEMES.iter().position(|t| t.name == theme).map_or(0, |i| i as u8)
+}
+
+/// The position of the theme `name` in [`THEMES`].
+pub(crate) fn theme_index(name: &str) -> Option<u8> {
+    THEMES.iter().position(|t| t.name == name).map(|i| i as u8)
+}
+
+/// The quality area whose color a theme is shown in.
+pub(crate) fn theme_area(theme: u8) -> Area {
+    match THEMES.get(theme as usize).map_or("", |t| t.name) {
+        "security" => Area::Security,
+        "reliability" => Area::Reliability,
+        "performance" => Area::Performance,
+        _ => Area::Maintainability,
+    }
+}
+
+/// The name of a theme as a title: `Security`.
+pub(crate) fn theme_title(theme: u8) -> String {
+    let name = THEMES.get(theme as usize).map_or("", |t| t.name);
+    let mut chars = name.chars();
+    chars.next().map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
+}
+
 /// What findings are grouped by.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum Key {
     Area,
+    Theme,
+    Pack,
     Rule,
     File,
     Language,
     Level,
     Tier,
+    Depth,
     Delta,
 }
 
 impl Key {
     /// The order `o` cycles through.
-    pub(crate) const ALL: [Self; 7] =
-        [Self::Rule, Self::File, Self::Area, Self::Language, Self::Level, Self::Tier, Self::Delta];
+    pub(crate) const ALL: [Self; 10] = [
+        Self::Rule,
+        Self::File,
+        Self::Theme,
+        Self::Pack,
+        Self::Area,
+        Self::Language,
+        Self::Level,
+        Self::Tier,
+        Self::Depth,
+        Self::Delta,
+    ];
 
     pub(crate) fn next(self) -> Self {
         let i = Self::ALL.iter().position(|k| *k == self).unwrap_or(0);
@@ -128,6 +184,9 @@ impl Key {
     pub(crate) fn plural(self) -> &'static str {
         match self {
             Self::Area => "Areas",
+            Self::Theme => "Themes",
+            Self::Pack => "Packs",
+            Self::Depth => "Depths",
             Self::Rule => "Rules",
             Self::File => "Files",
             Self::Language => "Languages",
@@ -140,6 +199,9 @@ impl Key {
     pub(crate) fn noun(self) -> &'static str {
         match self {
             Self::Area => "area",
+            Self::Theme => "theme",
+            Self::Pack => "pack",
+            Self::Depth => "depth",
             Self::Rule => "rule",
             Self::File => "file",
             Self::Language => "language",
@@ -152,6 +214,9 @@ impl Key {
     pub(crate) fn parse(text: &str) -> Option<Self> {
         Some(match text {
             "area" | "areas" => Self::Area,
+            "theme" | "themes" => Self::Theme,
+            "pack" | "packs" => Self::Pack,
+            "depth" | "depths" => Self::Depth,
             "rule" | "rules" => Self::Rule,
             "file" | "files" => Self::File,
             "language" | "languages" | "lang" => Self::Language,
@@ -165,6 +230,9 @@ impl Key {
     fn value(self, item: &Facts) -> u32 {
         match self {
             Self::Area => area_index(item.area),
+            Self::Theme => u32::from(item.theme),
+            Self::Pack => u32::from(item.pack),
+            Self::Depth => depth_index(item.depth),
             Self::Rule => item.rule,
             Self::File => item.file,
             Self::Language => item.language,
@@ -177,6 +245,10 @@ impl Key {
 
 pub(crate) fn area_index(area: Area) -> u32 {
     Area::ALL.iter().position(|a| *a == area).unwrap_or(0) as u32
+}
+
+fn depth_index(depth: Depth) -> u32 {
+    Depth::ALL.iter().position(|d| *d == depth).unwrap_or(0) as u32
 }
 
 fn tier_index(tier: Tier) -> u32 {
@@ -192,6 +264,9 @@ pub(crate) struct Scope {
     pub(crate) language: Option<u32>,
     pub(crate) level: Option<Severity>,
     pub(crate) tier: Option<Tier>,
+    pub(crate) theme: Option<u8>,
+    pub(crate) pack: Option<u8>,
+    pub(crate) depth: Option<Depth>,
     pub(crate) fresh: Option<bool>,
 }
 
@@ -203,6 +278,9 @@ impl Scope {
             && self.language.is_none_or(|l| l == item.language)
             && self.level.is_none_or(|l| l == item.severity)
             && self.tier.is_none_or(|t| t == item.tier)
+            && self.theme.is_none_or(|t| t == item.theme)
+            && self.pack.is_none_or(|p| p == item.pack)
+            && self.depth.is_none_or(|d| d == item.depth)
             && self.fresh.is_none_or(|f| f == item.fresh)
     }
 
@@ -211,6 +289,9 @@ impl Scope {
         let mut scope = self.clone();
         match key {
             Key::Area => scope.area = Area::ALL.get(value as usize).copied(),
+            Key::Theme => scope.theme = u8::try_from(value).ok(),
+            Key::Pack => scope.pack = u8::try_from(value).ok(),
+            Key::Depth => scope.depth = Depth::ALL.get(value as usize).copied(),
             Key::Rule => scope.rule = Some(value),
             Key::File => scope.file = Some(value),
             Key::Language => scope.language = Some(value),
@@ -225,6 +306,9 @@ impl Scope {
     pub(crate) fn fixes(&self, key: Key) -> bool {
         match key {
             Key::Area => self.area.is_some() || self.rule.is_some(),
+            Key::Theme => self.theme.is_some() || self.pack.is_some() || self.rule.is_some(),
+            Key::Pack => self.pack.is_some() || self.rule.is_some(),
+            Key::Depth => self.depth.is_some() || self.rule.is_some(),
             Key::Rule => self.rule.is_some(),
             Key::File => self.file.is_some(),
             Key::Language => self.language.is_some() || self.file.is_some(),
@@ -234,8 +318,12 @@ impl Scope {
         }
     }
 
-    /// The key to group by next when drilling down: rule, then file, then the findings.
+    /// The key to group by next when drilling down: within a theme its packs, then rule,
+    /// then file, then the findings.
     pub(crate) fn next_key(&self) -> Option<Key> {
+        if self.theme.is_some() && !self.fixes(Key::Pack) {
+            return Some(Key::Pack);
+        }
         [Key::Rule, Key::File].into_iter().find(|k| !self.fixes(*k))
     }
 }
@@ -298,6 +386,10 @@ pub(crate) struct Stats {
     pub(crate) by_area: [Counts; 4],
     pub(crate) fresh_by_area: [usize; 4],
     pub(crate) fixable_by_area: [usize; 4],
+    /// By theme, in the order of [`THEMES`].
+    pub(crate) by_theme: Vec<Counts>,
+    pub(crate) fresh_by_theme: Vec<usize>,
+    pub(crate) fixable_by_theme: Vec<usize>,
     pub(crate) total: usize,
     pub(crate) counts: Counts,
     pub(crate) fresh: usize,
@@ -356,7 +448,13 @@ impl Model {
     }
 
     fn count(&self) -> Stats {
-        let mut stats = Stats { unfiltered: self.items.len(), ..Stats::default() };
+        let mut stats = Stats {
+            unfiltered: self.items.len(),
+            by_theme: vec![[0; 3]; THEMES.len()],
+            fresh_by_theme: vec![0; THEMES.len()],
+            fixable_by_theme: vec![0; THEMES.len()],
+            ..Stats::default()
+        };
         let mut rule_groups = Groups::new(self.rules.len());
         let mut file_groups = Groups::new(self.files.len());
         for (i, item) in self.facts.iter().enumerate() {
@@ -377,6 +475,12 @@ impl Model {
                 _ => {}
             }
             stats.fixable_by_area[a] += usize::from(item.fixable());
+            let t = item.theme as usize;
+            if t < THEMES.len() {
+                stats.by_theme[t][s] += 1;
+                stats.fresh_by_theme[t] += usize::from(item.fresh);
+                stats.fixable_by_theme[t] += usize::from(item.fixable());
+            }
             rule_groups.add(item.rule, item, &self.items[i]);
             file_groups.add(item.file, item, &self.items[i]);
         }
@@ -400,10 +504,12 @@ impl Model {
     pub(crate) fn groups(&self, scope: &Scope, key: Key) -> Vec<Group> {
         let size = match key {
             Key::Area | Key::Tier => 4,
+            Key::Theme => THEMES.len(),
+            Key::Pack => PACKS.len(),
             Key::Rule => self.rules.len(),
             Key::File => self.files.len(),
             Key::Language => self.languages.len(),
-            Key::Level => 3,
+            Key::Level | Key::Depth => 3,
             Key::Delta => 2,
         };
         let mut groups = Groups::new(size);
@@ -413,7 +519,7 @@ impl Model {
             }
         }
         let mut groups = groups.groups;
-        if matches!(key, Key::Rule | Key::File | Key::Language) {
+        if matches!(key, Key::Rule | Key::File | Key::Language | Key::Pack) {
             groups.sort_unstable_by(order);
         } else {
             groups.sort_unstable_by_key(|g| g.value);
@@ -448,12 +554,25 @@ impl Model {
     pub(crate) fn label(&self, key: Key, value: u32) -> String {
         match key {
             Key::Area => Area::ALL.get(value as usize).map_or("", |a| a.title()).to_owned(),
+            Key::Theme => theme_title(u8::try_from(value).unwrap_or(u8::MAX)),
+            Key::Pack => PACKS.get(value as usize).map_or("", |p| p.id).to_owned(),
+            Key::Depth => Depth::ALL.get(value as usize).map_or("", |d| d.as_str()).to_owned(),
             Key::Rule => short_rule(self.rules.name(value)).to_owned(),
             Key::File => self.files.name(value).to_owned(),
             Key::Language => super::words::language_name(self.languages.name(value)),
             Key::Level => severity_of(value).map_or("", |s| super::words::level(s)).to_owned(),
             Key::Tier => Tier::ALL.get(value as usize).map_or("", |t| t.as_str()).to_owned(),
             Key::Delta => if value == 0 { "New" } else { "Known" }.to_owned(),
+        }
+    }
+
+    /// What a theme, a pack or a depth is about, for the side of a grouped list.
+    pub(crate) fn about(key: Key, value: u32) -> Option<String> {
+        match key {
+            Key::Theme => THEMES.get(value as usize).map(|t| t.description.to_owned()),
+            Key::Pack => PACKS.get(value as usize).map(|p| super::words::sentence(p.description)),
+            Key::Depth => Depth::ALL.get(value as usize).map(|d| d.description().to_owned()),
+            _ => None,
         }
     }
 
@@ -705,6 +824,12 @@ pub(crate) mod tests {
             file: model.files.intern(path),
             language: model.languages.intern("go"),
             tier: Tier::Default,
+            pack: super::pack_index(if rule.contains("sql") {
+                "security/injection"
+            } else {
+                "reliability/logic"
+            }),
+            depth: if rule.contains("sql") { tx0_config::Depth::Deep } else { tx0_config::Depth::Fast },
             appeared: None,
         }
     }

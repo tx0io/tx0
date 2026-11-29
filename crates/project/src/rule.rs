@@ -179,6 +179,7 @@ pub fn with_context<R>(
         params: Vec::new(),
         summary: String::new(),
         version: 1,
+        depth: tx0_config::Depth::Project,
     });
     let params = BTreeMap::new();
     let mut deps = BTreeMap::new();

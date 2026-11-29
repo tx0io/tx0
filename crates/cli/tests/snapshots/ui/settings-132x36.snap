@@ -3,12 +3,12 @@
  </> search rules     <esc> back           <g> go to            <q> quit
 ╭ Settings ────────╮╭ General ─────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ General          ││ Which rules run and which files are checked.                                                                 │
-│ Rules            ││                                                                                                              │
-│ Overrides        ││   tier     strict           tx0.toml:2      Which rules run: default finds bugs and security problems; rec…  │
-│ Duplicates       ││   presets  none             default         Named selections of rules that turn on the rules with their ta…  │
-│ Gate             ││   exclude  nothing          default         Paths that are not checked at all, as globs written like in .g…  │
-│ Coverage         ││   baseline tx0-baseline.txt default         The file of accepted findings that `tx0 baseline` writes; find…  │
-│                  ││                                                                                                              │
+│ Packs            ││                                                                                                              │
+│ Rules            ││   tier     strict           tx0.toml:2      Which rules run: default finds bugs and security problems; rec…  │
+│ Overrides        ││   presets  none             default         Named selections of rules that turn on the rules with their ta…  │
+│ Duplicates       ││   exclude  nothing          default         Paths that are not checked at all, as globs written like in .g…  │
+│ Gate             ││   baseline tx0-baseline.txt default         The file of accepted findings that `tx0 baseline` writes; find…  │
+│ Coverage         ││                                                                                                              │
 │                  ││                                                                                                              │
 │                  ││                                                                                                              │
 │                  ││                                                                                                              │

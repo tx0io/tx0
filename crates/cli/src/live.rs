@@ -18,6 +18,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
+use tx0_check::{Phase, Progress};
 use tx0_diagnostics::{Finding, LineIndex, Look, Paint, Severity, finding_ids, paint, symbol};
 use tx0_index::{Index, Scope};
 use tx0_sys::term::{Terminal, Waker};
@@ -66,8 +67,12 @@ enum Request {
 
 /// What the engine reports.
 enum Update {
+    /// Files changed, as the watcher says: the check of them starts.
+    Changed(String),
     /// A check of this many files started.
     Checking(usize),
+    /// The files that changed were not changed after all, or are not checked.
+    Unchanged,
     Checked(Checked),
     /// The message of a fix run.
     Fixed(String),
@@ -98,25 +103,27 @@ pub(crate) fn run(path: &Path, live: bool, context: &Context) -> Result<(), Erro
     let waker = terminal.waker();
     let (requests, incoming) = channel();
     let (outgoing, updates) = channel();
+    // The engine counts here and the view reads it, for the status line.
+    let progress = Arc::new(Progress::default());
     {
         let (root, requests, waker) = (root.clone(), requests.clone(), waker.clone());
         let outgoing = outgoing.clone();
         std::thread::spawn(move || watch_tree(&root, &requests, &outgoing, &waker));
     }
     {
-        let (context, waker) = (context.clone(), waker.clone());
+        let (context, waker, progress) = (context.clone(), waker.clone(), Arc::clone(&progress));
         std::thread::spawn(move || {
             let send = |update| {
                 let _ = outgoing.send(update);
                 waker.wake();
             };
-            if let Err(error) = serve(&target, &context, &incoming, &send) {
+            if let Err(error) = serve(&target, &context, &progress, &incoming, &send) {
                 send(Update::Failed(error.to_string()));
             }
         });
     }
     let console = &context.console;
-    let mut view = View::new(root, console, live);
+    let mut view = View::new(root, console, live, progress);
     terminal.enable_raw().map_err(|e| Error::Io(PathBuf::from("<terminal>"), e))?;
     let screen = Screen::enter(live);
     let result = view.run(&mut terminal, &requests, &updates);
@@ -214,11 +221,13 @@ fn watch_tree(root: &Path, requests: &Sender<Request>, updates: &Sender<Update>,
 fn serve(
     target: &Target,
     context: &Context,
+    progress: &Arc<Progress>,
     incoming: &Receiver<Request>,
     send: &dyn Fn(Update),
 ) -> Result<(), Error> {
     let checker = checker();
-    let tree = Tree::open(&target.root, &checker, context, None)?;
+    let mut tree = Tree::open(&target.root, &checker, context, &crate::check::Choice::default())?;
+    tree.progress = Some(Arc::clone(progress));
     let state = State::for_root(&target.root, context);
     let mut engine = Engine {
         tree,
@@ -260,6 +269,7 @@ fn serve(
                         Request::Quit => return engine.quit(send),
                     }
                 }
+                send(Update::Changed(describe(&paths)));
                 engine.changed(&paths, structural, send)?;
             }
             Request::Recheck => engine.full(send, false)?,
@@ -289,15 +299,25 @@ impl Engine<'_> {
     fn full(&mut self, send: &dyn Fn(Update), first: bool) -> Result<(), Error> {
         let start = Instant::now();
         let root = self.target.root.clone();
+        let progress = self.tree.progress.clone();
+        if let Some(progress) = &progress {
+            progress.reset();
+            progress.set_phase(Phase::Scanning);
+        }
         self.scope = index_scope(&root);
+        let counts = progress.as_deref().map(Progress::scan);
         let changes = self
             .index
-            .refresh_with(&root, &self.state.probe, crate::check::index_options())
+            .refresh_counted(&root, &self.state.probe, crate::check::index_options(), counts)
             .map_err(self.io())?;
         self.unsaved |= !changes.is_empty() || changes.read > 0;
         let entries = self.index.entries().to_vec();
         send(Update::Checking(entries.len()));
-        let report = self.tree.checker.check(&self.tree.request(&entries)).map_err(self.io())?;
+        let report = self
+            .tree
+            .checker
+            .check_with(&self.tree.request(&entries), progress.as_deref())
+            .map_err(self.io())?;
         let mut found = report.findings;
         found.extend(report.problems);
         self.replace(found, None, Vec::new(), (start, report.checked), send, first);
@@ -313,6 +333,7 @@ impl Engine<'_> {
         let start = Instant::now();
         let changes = self.index.refresh_paths(&mut self.scope, paths).map_err(self.io())?;
         if changes.is_empty() {
+            send(Update::Unchanged);
             return Ok(());
         }
         self.unsaved = true;
@@ -321,7 +342,12 @@ impl Engine<'_> {
         let entries: Vec<tx0_index::Entry> =
             touched.iter().filter_map(|p| self.index.get(p).cloned()).collect();
         send(Update::Checking(entries.len()));
-        let report = self.tree.checker.check(&self.tree.request(&entries)).map_err(self.io())?;
+        let progress = self.tree.progress.as_deref();
+        if let Some(progress) = progress {
+            progress.reset();
+        }
+        let report =
+            self.tree.checker.check_with(&self.tree.request(&entries), progress).map_err(self.io())?;
         let mut found = report.findings;
         found.extend(report.problems);
         let mut all = touched;
@@ -467,17 +493,24 @@ struct View {
     last: String,
     /// The last finding that came, which `o` opens.
     latest: Option<Item>,
+    /// What the engine counts while it checks.
+    progress: Arc<Progress>,
+    /// How long the last check took.
+    took: Duration,
 }
 
 enum Status {
-    Starting,
-    Checking(usize, Instant),
+    Starting(Instant),
+    /// Files changed, named; the check of them has not started yet.
+    Changed(String, Instant),
+    /// A check of this many files runs, with what changed if a change started it.
+    Checking(usize, Instant, Option<String>),
     Done(Duration),
     Failed(String),
 }
 
 impl View {
-    fn new(root: PathBuf, console: &Console, live: bool) -> Self {
+    fn new(root: PathBuf, console: &Console, live: bool, progress: Arc<Progress>) -> Self {
         Self {
             root,
             color: console.color(),
@@ -485,11 +518,13 @@ impl View {
             live,
             items: Arc::new(Vec::new()),
             came: HashSet::new(),
-            status: Status::Starting,
+            status: Status::Starting(Instant::now()),
             indexed: 0,
             tick: 0,
             last: String::new(),
             latest: None,
+            progress,
+            took: Duration::ZERO,
         }
     }
 
@@ -498,7 +533,7 @@ impl View {
     }
 
     fn busy(&self) -> bool {
-        matches!(self.status, Status::Starting | Status::Checking(..))
+        matches!(self.status, Status::Starting(_) | Status::Changed(..) | Status::Checking(..))
     }
 
     fn run(
@@ -565,7 +600,20 @@ impl View {
 
     fn apply(&mut self, update: Update, log: &mut String) {
         match update {
-            Update::Checking(files) => self.status = Status::Checking(files, Instant::now()),
+            Update::Changed(what) => self.status = Status::Changed(what, Instant::now()),
+            Update::Unchanged => {
+                if matches!(self.status, Status::Changed(..)) {
+                    self.status = Status::Done(self.took);
+                }
+            }
+            Update::Checking(files) => {
+                let (since, what) = match std::mem::replace(&mut self.status, Status::Done(Duration::ZERO)) {
+                    Status::Changed(what, since) => (since, Some(what)),
+                    Status::Starting(since) => (since, None),
+                    _ => (Instant::now(), None),
+                };
+                self.status = Status::Checking(files, since, what);
+            }
             Update::Fixed(message) => {
                 let _ = writeln!(log, "{}", self.dim(&message));
             }
@@ -576,6 +624,7 @@ impl View {
             Update::Saved => {}
             Update::Checked(checked) => {
                 self.status = Status::Done(checked.elapsed);
+                self.took = checked.elapsed;
                 self.indexed = checked.indexed;
                 self.items = Arc::clone(&checked.items);
                 for item in &checked.came {
@@ -738,12 +787,15 @@ impl View {
         let look = self.look();
         let spinner = SPINNER[self.tick % SPINNER.len()].to_string();
         let (mark, paint_of, text) = match &self.status {
-            Status::Starting => (spinner, Paint::Cyan, "reading the tree".to_owned()),
-            Status::Checking(files, since) => (
+            Status::Starting(since) => (spinner, Paint::Cyan, self.working(None, *since)),
+            Status::Changed(what, since) => (
                 spinner,
                 Paint::Cyan,
-                format!("checking {} · {}", plural(*files, "file", "files"), duration(since.elapsed())),
+                format!("change in {what} · re-checking · {}", duration(since.elapsed())),
             ),
+            Status::Checking(files, since, what) => {
+                (spinner, Paint::Cyan, self.working(Some((*files, what.as_deref())), *since))
+            }
             Status::Done(elapsed) => (
                 "●".to_owned(),
                 Paint::Green,
@@ -777,6 +829,51 @@ impl View {
             let _ = paint(&mut out, &look, Paint::Dim, KEYS);
         }
         out
+    }
+
+    /// What the engine does while it checks, from its counts: the tree being scanned or
+    /// read, the files being analysed, the pass across files.
+    fn working(&self, checking: Option<(usize, Option<&str>)>, since: Instant) -> String {
+        let progress = &self.progress;
+        let time = duration(since.elapsed());
+        let prefix = match checking {
+            Some((_, Some(what))) => format!("change in {what} · "),
+            _ => String::new(),
+        };
+        let doing = match (progress.phase(), checking) {
+            (Phase::Scanning, _) => match progress.scan().reading() {
+                None => format!(
+                    "waiting for the index: scanning the tree, {} files",
+                    count(progress.scan().listed())
+                ),
+                Some((done, total)) => {
+                    format!("waiting for the index: reading {}/{} changed files", count(done), count(total))
+                }
+            },
+            (Phase::Analysing, _) if progress.total() > 0 => {
+                let (done, total) = (progress.done().min(progress.total()), progress.total());
+                let mut text = format!("checking {}/{} files", count(done), count(total));
+                if let Some(slow) = progress.slow_file() {
+                    let _ = write!(text, " · at {slow}");
+                }
+                text
+            }
+            (Phase::Summaries, _) => {
+                let (done, total) = progress.step();
+                format!("cross-file pass: reading summaries {}/{}", count(done), count(total))
+            }
+            (Phase::Linking, _) => "cross-file pass: linking types".to_owned(),
+            (Phase::CrossFile, _) => match progress.step() {
+                (done, total) if total > 0 => {
+                    format!("cross-file pass {}/{} files", count(done), count(total))
+                }
+                _ => "cross-file pass".to_owned(),
+            },
+            (Phase::Report, _) => "collecting the findings".to_owned(),
+            (_, Some((files, _))) => format!("checking {}", plural(files, "file", "files")),
+            (_, None) => "reading the tree".to_owned(),
+        };
+        format!("{prefix}{doing} · {time}")
     }
 
     /// Redraws: in the log view, the new lines above the status line; with `--live`, the
@@ -907,6 +1004,15 @@ impl View {
     }
 }
 
+/// The paths of a change in a few words: one path, or the first and how many others.
+fn describe(paths: &[String]) -> String {
+    match paths {
+        [] => "the tree".to_owned(),
+        [one] => one.clone(),
+        [first, rest @ ..] => format!("{first} and {}", plural(rest.len(), "other", "others")),
+    }
+}
+
 /// Columns of `text` without its escape sequences.
 fn visible_width(text: &str) -> usize {
     let mut width = 0;
@@ -920,4 +1026,66 @@ fn visible_width(text: &str) -> usize {
         }
     }
     width
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn view(progress: &Arc<Progress>) -> View {
+        View::new(PathBuf::from("/tree"), &Console::default(), false, Arc::clone(progress))
+    }
+
+    /// The status line without the times, which differ from run to run.
+    fn status(view: &View) -> String {
+        view.status_line()
+            .split(" · ")
+            .filter(|part| !part.chars().next().is_some_and(|c| c.is_ascii_digit()))
+            .collect::<Vec<_>>()
+            .join(" · ")
+    }
+
+    #[test]
+    fn the_status_line_says_what_the_watch_does_at_every_moment() {
+        let progress = Arc::new(Progress::default());
+        let mut view = view(&progress);
+        assert!(status(&view).contains("reading the tree"), "{}", status(&view));
+        progress.set_phase(Phase::Scanning);
+        assert!(
+            status(&view).contains("waiting for the index: scanning the tree, 0 files"),
+            "{}",
+            status(&view)
+        );
+        let mut log = String::new();
+        view.apply(Update::Checking(1_200), &mut log);
+        progress.add_total(1_200);
+        progress.set_phase(Phase::Analysing);
+        progress.add_done(300, 0);
+        assert!(status(&view).contains("checking 300/1 200 files"), "{}", status(&view));
+        progress.set_phase(Phase::CrossFile);
+        progress.set_step_total(800);
+        progress.add_step(200);
+        assert!(status(&view).contains("cross-file pass 200/800 files"), "{}", status(&view));
+        view.status = Status::Done(Duration::from_millis(40));
+        view.indexed = 1_200;
+        assert!(
+            view.status_line().contains("watching 1 200 files · done in 40 ms"),
+            "{}",
+            view.status_line()
+        );
+        view.apply(Update::Changed("src/a.py".into()), &mut log);
+        assert!(status(&view).contains("change in src/a.py · re-checking"), "{}", status(&view));
+        view.apply(Update::Unchanged, &mut log);
+        assert!(status(&view).starts_with("● watching"), "{}", status(&view));
+        view.apply(Update::Changed("src/a.py and 3 others".into()), &mut log);
+        progress.reset();
+        view.apply(Update::Checking(4), &mut log);
+        progress.add_total(4);
+        progress.set_phase(Phase::Analysing);
+        assert!(
+            status(&view).contains("change in src/a.py and 3 others · checking 0/4 files"),
+            "{}",
+            status(&view)
+        );
+    }
 }

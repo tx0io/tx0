@@ -18,13 +18,16 @@ pub(crate) struct OverrideWeakerAccess(RuleInfo);
 
 impl OverrideWeakerAccess {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "override-weaker-access",
-            Tier::Default,
-            Level::Error,
-            &["bug"],
-            "an overriding method is less visible than the method it overrides",
-        ))
+        Self(
+            info(
+                "override-weaker-access",
+                Tier::Default,
+                Level::Error,
+                &["bug"],
+                "an overriding method is less visible than the method it overrides",
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

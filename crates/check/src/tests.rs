@@ -183,6 +183,7 @@ fn probe(id: &str, version: u32) -> Probe {
         params: Vec::new(),
         summary: String::new(),
         version,
+        depth: tx0_config::Depth::Fast,
     })
 }
 

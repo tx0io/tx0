@@ -170,9 +170,9 @@ fn first_run_overview_drilling_down_and_filtering() {
     ui.press("\x1b");
     ui.wait_without("All keys");
 
-    // Maintainability, then its rules, then a finding in its code.
-    ui.press("3");
-    ui.wait_for(&["Maintainability rules", "go:redundant-break", "Overview › Maintainability"]);
+    // Style, then the rules of its one pack, then a finding in its code.
+    ui.press("5");
+    ui.wait_for(&["style/conventions rules", "go:redundant-break", "Overview › style/conventions"]);
     ui.keep("area");
     ui.press("\r");
     ui.wait_for(&["Code", "this `break` is redundant"]);
@@ -300,9 +300,9 @@ fn mouse_resize_and_groups() {
     ui.press("\r");
     ui.wait_for(&["Top rules"]);
     // A click on a tile and another open the area.
-    ui.click("Maintainability");
-    ui.click("Maintainability");
-    ui.wait_for(&["Maintainability rules"]);
+    ui.click("Style");
+    ui.click("Style");
+    ui.wait_for(&["style/conventions rules"]);
     // o groups the list differently.
     ui.press("o");
     ui.wait_for(&["Grouped by file"]);

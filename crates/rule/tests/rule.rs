@@ -24,6 +24,7 @@ fn info(name: &str, params: Vec<Param>) -> RuleInfo {
         params,
         summary: String::new(),
         version: 1,
+        depth: tx0_config::Depth::Fast,
     }
 }
 

@@ -19,13 +19,16 @@ pub(crate) struct CompareToWithoutEquals(RuleInfo);
 
 impl CompareToWithoutEquals {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "compare-to-without-equals",
-            Tier::Strict,
-            Level::Warning,
-            &["bug"],
-            "a class defines `compareTo` while neither it nor a class above it defines `equals`",
-        ))
+        Self(
+            info(
+                "compare-to-without-equals",
+                Tier::Strict,
+                Level::Warning,
+                &["bug"],
+                "a class defines `compareTo` while neither it nor a class above it defines `equals`",
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

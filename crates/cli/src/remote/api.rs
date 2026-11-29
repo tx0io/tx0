@@ -81,7 +81,16 @@ impl Api {
     }
 
     fn send(&self, request: &Request) -> Result<Answer, Error> {
-        let response = tx0_net::send(request).map_err(|e| Error::Invalid(format!("{}: {e}", self.url)))?;
+        let waiting = crate::progress::during(format!(
+            "waiting for {} ({} {}), at most {} s",
+            self.url,
+            request.method,
+            request.url.path.split('?').next().unwrap_or_default(),
+            request.timeout.as_secs()
+        ));
+        let response = tx0_net::send(request).map_err(|e| Error::Invalid(format!("{}: {e}", self.url)));
+        drop(waiting);
+        let response = response?;
         let text = String::from_utf8_lossy(&response.body);
         let body = if text.trim().is_empty() {
             Value::Null

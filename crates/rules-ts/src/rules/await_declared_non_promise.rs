@@ -19,13 +19,16 @@ pub(crate) struct AwaitDeclaredNonPromise(RuleInfo);
 
 impl AwaitDeclaredNonPromise {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "await-of-non-thenable-type",
-            Tier::Recommended,
-            Level::Warning,
-            &["bug"],
-            "`await` is applied to a value whose declared type is not a promise",
-        ))
+        Self(
+            info(
+                "await-of-non-thenable-type",
+                Tier::Recommended,
+                Level::Warning,
+                &["bug"],
+                "`await` is applied to a value whose declared type is not a promise",
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

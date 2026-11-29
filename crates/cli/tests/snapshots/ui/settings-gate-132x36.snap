@@ -3,12 +3,12 @@
  <del> default    <tab> sections   <:> command      <?> help
 ╭ Settings ────────╮╭ Gate ────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ General          ││ When a check passes: limits on findings, on new code and on the whole tree.                                  │
-│ Rules            ││                                                                                                              │
-│ Overrides        ││ Findings a check may report                                                                                  │
-│ Duplicates       ││   errors      0        tx0.toml        The most errors a check may report and still pass.                    │
-│ Gate             ││   warnings    no limit default         The most warnings a check may report and still pass.                  │
-│ Coverage         ││   notes       no limit default         The most notes a check may report and still pass.                     │
-│                  ││   findings    no limit default         The most findings of any level a check may report.                    │
+│ Packs            ││                                                                                                              │
+│ Rules            ││ Findings a check may report                                                                                  │
+│ Overrides        ││   errors      0        tx0.toml        The most errors a check may report and still pass.                    │
+│ Duplicates       ││   warnings    no limit default         The most warnings a check may report and still pass.                  │
+│ Gate             ││   notes       no limit default         The most notes a check may report and still pass.                     │
+│ Coverage         ││   findings    no limit default         The most findings of any level a check may report.                    │
 │                  ││ tx0 gate on new code                                                                                         │
 │                  ││   errors      none     default         The most errors.                                                      │
 │                  ││   warnings    none     default         The most warnings.                                                    │

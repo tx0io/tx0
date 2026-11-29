@@ -226,13 +226,15 @@ impl Server<'_> {
     }
 
     fn tree(&self) -> Result<Tree<'_>, String> {
-        Tree::open(&self.root, &self.checker, self.context, None).map_err(|e| describe(&e))
+        Tree::open(&self.root, &self.checker, self.context, &crate::check::Choice::default())
+            .map_err(|e| describe(&e))
     }
 
     /// The tree without the cache on disk, for calls whose analyses are in memory or that
     /// need the configuration only.
     fn tree_in_memory(&self) -> Result<Tree<'_>, String> {
-        Tree::open_in_memory(&self.root, &self.checker, self.context, None).map_err(|e| describe(&e))
+        Tree::open_in_memory(&self.root, &self.checker, self.context, &crate::check::Choice::default())
+            .map_err(|e| describe(&e))
     }
 
     /// Brings the index in memory up to date: on the first call by reading the tree, later
@@ -489,7 +491,7 @@ impl Server<'_> {
                         .map_err(|_| format!("unknown level `{l}`, expected note, warning or error"))
                 })
                 .transpose()?,
-            tier: None,
+            choice: crate::check::Choice::default(),
             max: args.integer("max_findings")?,
         };
         let (tree, checked) = if options.since.is_some() {
@@ -679,9 +681,16 @@ impl Server<'_> {
 
     fn rules(&self, args: &Args<'_>) -> Result<Reply, String> {
         let path = args.string("path")?.map(|p| self.relative(&p)).transpose()?;
-        crate::check::rules_listing_with(&self.checker, &self.root, path.as_deref(), true)
-            .map(Reply::text)
-            .map_err(|e| describe(&e))
+        crate::check::rules_listing_with(
+            &self.checker,
+            &self.root,
+            path.as_deref(),
+            &crate::check::RuleFilter::default(),
+            &crate::check::Choice::default(),
+            true,
+        )
+        .map(Reply::text)
+        .map_err(|e| describe(&e))
     }
 
     fn metrics(&self, args: &Args<'_>) -> Result<Reply, String> {
@@ -1140,7 +1149,9 @@ fn start_snapshot(root: &Path, context: &Context, session: &Session) -> JoinHand
             return;
         };
         let checker = crate::check::checker();
-        let Ok(tree) = Tree::open(&root, &checker, &context, None) else { return };
+        let Ok(tree) = Tree::open(&root, &checker, &context, &crate::check::Choice::default()) else {
+            return;
+        };
         let handled = changed.all().iter().filter(|p| checker.packs().iter().any(|pack| pack.handles(p)));
         for path in handled.take(SNAPSHOT_LIMIT) {
             let base = match std::fs::read(root.join(path)) {

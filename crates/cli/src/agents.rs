@@ -31,11 +31,18 @@ pub(crate) struct HookOptions {
     pub(crate) block: Certainty,
     /// Tokens the report may take.
     pub(crate) budget: usize,
+    /// `--tier`, `--profile` and `--use`; the profile `agent` unless one is given.
+    pub(crate) choice: crate::check::Choice,
 }
 
 impl Default for HookOptions {
     fn default() -> Self {
-        Self { before: false, block: Certainty::High, budget: introduced::BUDGET }
+        Self {
+            before: false,
+            block: Certainty::High,
+            budget: introduced::BUDGET,
+            choice: crate::check::Choice::for_hook(),
+        }
     }
 }
 
@@ -76,7 +83,7 @@ pub(crate) fn hook(
     let session = input.session.as_deref().map(|id| Session::open(&state, id));
     if options.before {
         let Some(session) = session else { return Ok(()) };
-        return note_before(&base_target.root, rules, &session, &named, context);
+        return note_before(&base_target.root, rules, &session, &named, &options.choice, context);
     }
     // A file whose content is what it was before the session cannot have anything new.
     let mut bases: BTreeMap<String, FileBase> = BTreeMap::new();
@@ -100,7 +107,8 @@ pub(crate) fn hook(
     if scope.is_empty() {
         return Ok(());
     }
-    let tree = timed(context, "open tree", || Tree::open(&base_target.root, rules, context, None))?;
+    let tree =
+        timed(context, "open tree", || Tree::open(&base_target.root, rules, context, &options.choice))?;
     let checked = tree.check(&scope)?;
     let missing: Vec<String> = scope.iter().filter(|p| !bases.contains_key(*p)).cloned().collect();
     if !missing.is_empty() {
@@ -244,13 +252,14 @@ fn note_before(
     rules: &tx0_check::Checker,
     session: &Session,
     named: &[(String, bool)],
+    choice: &crate::check::Choice,
     context: &Context,
 ) -> Result<(), Error> {
     let fresh: Vec<&(String, bool)> = named.iter().filter(|(path, _)| session.get(path).is_none()).collect();
     if fresh.is_empty() {
         return Ok(());
     }
-    let tree = Tree::open(root, rules, context, None)?;
+    let tree = Tree::open(root, rules, context, choice)?;
     for (path, exists) in fresh {
         let base = if *exists {
             let Ok(bytes) = std::fs::read(root.join(path)) else { continue };

@@ -69,7 +69,8 @@ pub(crate) struct Options {
     pub(crate) delta: bool,
     /// The lowest level reported.
     pub(crate) level: Option<Severity>,
-    pub(crate) tier: Option<Tier>,
+    /// `--tier`, `--profile` and `--use`.
+    pub(crate) choice: crate::check::Choice,
     /// At most this many findings are shown; 0 for all, `None` for the format's default.
     pub(crate) max: Option<usize>,
 }
@@ -83,7 +84,7 @@ impl Default for Options {
             baseline: None,
             delta: false,
             level: None,
-            tier: None,
+            choice: crate::check::Choice::default(),
             max: None,
         }
     }
@@ -104,15 +105,7 @@ impl Options {
             (false, revision) => revision.map(|r| Since::Revision(r.to_owned())),
         };
         let level = take_text(args, "--level")?.map(level).transpose()?;
-        let tier = take_text(args, "--tier")?
-            .map(|name| {
-                Tier::parse(name).ok_or_else(|| {
-                    Error::Usage(format!(
-                        "unknown tier `{name}`, expected default, recommended, strict or all"
-                    ))
-                })
-            })
-            .transpose()?;
+        let choice = crate::check::Choice::parse(args)?;
         Ok(Self {
             format,
             since,
@@ -120,7 +113,7 @@ impl Options {
             baseline: take_text(args, "--baseline")?.map(str::to_owned),
             delta: take_flag(args, "--delta"),
             level,
-            tier,
+            choice,
             max: take_value(args, "--max-findings")?,
         })
     }
@@ -158,6 +151,7 @@ pub(crate) fn check(tree: &Tree<'_>, scope: &[String], options: &Options) -> Res
     let Some(since) = &options.since else { return tree.check(scope) };
     let (revision, flag) = since.revision();
     let usage = |e: String| Error::Usage(format!("{flag} {revision}: {e}"));
+    let asking = crate::progress::during(format!("asking git what changed since {revision}"));
     let changed = timed(tree.context, "changes", || {
         changes::Pending::start(&tree.root, revision, *since == Since::Head)?.finish()
     })
@@ -168,8 +162,11 @@ pub(crate) fn check(tree: &Tree<'_>, scope: &[String], options: &Options) -> Res
     let mut walk = crate::check::index_scope(&tree.root);
     timed(tree.context, "refresh changed", || index.refresh_paths(&mut walk, &paths))
         .map_err(|e| Error::Io(tree.root.clone(), e))?;
+    drop(asking);
     let mut checked = tree.check_index(&index, scope)?;
+    let base = crate::progress::during(format!("checking the changed files as of {revision}"));
     checked.since = Some(timed(tree.context, "base", || changes::base(tree, changed)).map_err(usage)?);
+    drop(base);
     Ok(checked)
 }
 

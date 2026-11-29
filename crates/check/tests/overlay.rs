@@ -42,6 +42,7 @@ fn overlay() -> Overlay {
         params: Vec::new(),
         summary: "A marker".into(),
         version: 1,
+        depth: tx0_config::Depth::Fast,
     };
     Overlay {
         name: "marker",

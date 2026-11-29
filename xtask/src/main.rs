@@ -14,7 +14,7 @@
 //! has `unsafe` code, that library code does not call `unwrap`, and that shared helpers are
 //! not defined again; see [`architecture`].
 //!
-//! `cargo xtask docs [--check]` writes `docs/rules.md` from the rule catalog, or checks that
+//! `cargo xtask docs [--check]` writes `docs/rules.md` and `docs/packs.md` from the rule catalog, or checks that
 //! it is current.
 //!
 //! `cargo xtask rules-audit [--write]` checks the metadata, tests and organization of every

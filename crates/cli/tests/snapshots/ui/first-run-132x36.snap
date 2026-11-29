@@ -1,26 +1,26 @@
  tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                      Checked 2 files in 4.4 ms  ● watching for changes
  <enter> open <tab> pane   <F> fixable  <t> tier     <g> go to    <r> recheck  <q> quit
- <1-4> area   <d> new only <L> level    <:> command  <,> settings <?> help
-╭ ● Security ───────────────────╮╭ ● Reliability ────────────────╮╭ ● Maintainability ────────────╮╭ ● Performance ────────────────╮
-│ 0  nothing found              ││ 1                             ││ 2  +1 new                     ││ 0  nothing found              │
-│                               ││ ▲ 1                           ││ ▲ 2                           ││                               │
-│ ░░░░░░░░░░░░░░░░░░░░░░░░  0%  ││ ████████░░░░░░░░░░░░░░░░ 33%  ││ ████████████████░░░░░░░░ 66%  ││ ░░░░░░░░░░░░░░░░░░░░░░░░  0%  │
-│                               ││                               ││ 2 with a fix                  ││                               │
+ <1-7> theme  <d> new only <L> level    <:> command  <,> settings <?> help
+╭ ● Security ───────────────────╮╭ ● Reliability ────────────────╮╭ ● Performance ────────────────╮╭ ● Maintainability ────────────╮
+│ 0  nothing found              ││ 1                             ││ 0  nothing found              ││ 0  nothing found              │
+│                               ││ ▲ 1                           ││                               ││                               │
+│ ░░░░░░░░░░░░░░░░░░░░░░░░  0%  ││ ████████░░░░░░░░░░░░░░░░ 33%  ││ ░░░░░░░░░░░░░░░░░░░░░░░░  0%  ││ ░░░░░░░░░░░░░░░░░░░░░░░░  0%  │
+│                               ││                               ││                               ││                               │
 ╰ enter opens ─────────────── 1 ╯╭ Welcome to tx0 ui ─────────────────────────────────────────────╮╰──────────────────────────── 4 ╯
-╭ Since the baseline ────────────│ The overview counts what tx0 found by area. Open one and go    │────────────────────────────────╮
-│ 1 new · 2 known  ██████████░░░░│ down to a rule, a file and a finding; Esc goes back.           │                                │
-│ Total over the checks of this s│                                                                │                                │
-╰────────────────────────────────│  ↑↓ enter move and open                                        │────────────────────────────────╯
-╭ Top rules of 3 ────────────────│  esc      back one level                                       │────────────────────────────────╮
-│ ▲      1 go:self-assignment    │  :        commands, such as :security or :file                 │                     ██████████ │
-│ ▲      1 go:redundant-break    │  /        filter the list as you type                          │                     █████░░░░░ │
-│ ▲      1 go:bool-literal-compar│  g        go to: the areas, all files, all findings            │                                │
-│                                │  ?        every key; the bar at the top shows the ones that app│                                │
-│                                │                                                                │                                │
-│                                │ Press enter to start. This shows only once.                    │                                │
-│                                │                                                                │                                │
-│                                │                                                                │                                │
-│                                ╰────────────────────────────────────────────────────────────────╯                                │
+╭ ● Style ──────────────────────╮│ The overview counts what tx0 found by area. Open one and go    │
+│ 2  +1 new                     ││ down to a rule, a file and a finding; Esc goes back.           │
+│ ▲ 2                           ││                                                                │
+│ ████████████████░░░░░░░░ 66%  ││  ↑↓ enter move and open                                        │
+│ 2 with a fix                  ││  esc      back one level                                       │
+╰──────────────────────────── 5 ╯│  :        commands, such as :security or :file                 │
+╭ Since the baseline ────────────│  /        filter the list as you type                          │────────────────────────────────╮
+│ 1 new · 2 known  ██████████░░░░│  g        go to: the areas, all files, all findings            │                                │
+│ Total over the checks of this s│  ?        every key; the bar at the top shows the ones that app│                                │
+╰────────────────────────────────│                                                                │────────────────────────────────╯
+╭ Top rules of 3 ────────────────│ Press enter to start. This shows only once.                    │────────────────────────────────╮
+│ ▲      1 go:self-assignment    │                                                                │                     ██████████ │
+│ ▲      1 go:redundant-break    │                                                                │                     █████░░░░░ │
+│ ▲      1 go:bool-literal-compar╰────────────────────────────────────────────────────────────────╯                                │
 │                                                                ││                                                                │
 │                                                                ││                                                                │
 │                                                                ││                                                                │

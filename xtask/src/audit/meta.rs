@@ -292,6 +292,7 @@ mod tests {
             params: Vec::new(),
             summary: "a value is assigned to itself".into(),
             version: 1,
+            depth: tx0_config::Depth::Fast,
         }
     }
 

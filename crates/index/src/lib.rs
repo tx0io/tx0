@@ -35,7 +35,7 @@ mod walk;
 
 pub use scope::Scope;
 pub use tree::{Tree, TreeDiff};
-pub use walk::Options;
+pub use walk::{Counts, Options};
 
 /// Domain of content fingerprints. Changing it invalidates every cache.
 pub const CONTENT_DOMAIN: &str = "tx0 file content v1";
@@ -145,9 +145,24 @@ impl Index {
     ///
     /// On file system errors. The index is unchanged in that case.
     pub fn refresh_with(&mut self, root: &Path, clock_probe: &Path, options: Options) -> io::Result<Changes> {
+        self.refresh_counted(root, clock_probe, options, None)
+    }
+
+    /// [`Index::refresh_with`], counting in `counts` how far it has come.
+    ///
+    /// # Errors
+    ///
+    /// On file system errors. The index is unchanged in that case.
+    pub fn refresh_counted(
+        &mut self,
+        root: &Path,
+        clock_probe: &Path,
+        options: Options,
+        counts: Option<&Counts>,
+    ) -> io::Result<Changes> {
         let scanned_at_ns = probe_clock(clock_probe);
         let mut changes = Changes::default();
-        let walk::Walked { mut files, skipped } = walk::walk(root, options)?;
+        let walk::Walked { mut files, skipped } = walk::walk(root, options, counts)?;
         files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
         changes.skipped = skipped;
         changes.skipped.sort_unstable();
@@ -194,7 +209,7 @@ impl Index {
         }
 
         let to_read: Vec<&str> = paired.iter().filter(|p| p.3).map(|p| p.0.as_str()).collect();
-        let mut read = walk::fingerprint_all(root, &to_read, options.threads)?.into_iter();
+        let mut read = walk::fingerprint_all(root, &to_read, options.threads, counts)?.into_iter();
         drop(to_read);
 
         // Nothing can fail from here on, so the old entries can be moved instead of copied.

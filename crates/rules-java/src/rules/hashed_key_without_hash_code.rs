@@ -26,7 +26,8 @@ impl HashedKeyWithoutHashCode {
             Level::Warning,
             &["bug"],
             "a hashed collection holds a type that redefines `equals` but inherits the identity `hashCode`",
-        ))
+        )
+        .at_depth(tx0_config::Depth::Project))
     }
 }
 

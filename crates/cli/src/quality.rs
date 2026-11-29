@@ -97,7 +97,7 @@ pub(crate) fn metrics(args: &[&str], context: &Context, out: &mut dyn Write) -> 
     let root = take_text(&mut args, "--root")?;
     let target = Target::find(&crate::paths(&args)?, root)?;
     let rules = checker();
-    let tree = Tree::open(&target.root, &rules, context, None)?;
+    let tree = Tree::open(&target.root, &rules, context, &crate::check::Choice::default())?;
     let measuring = Measuring::new(&tree)?;
     let measured = measuring.measure(&target.scope)?;
     let duplication = measuring.duplication(&measured)?;

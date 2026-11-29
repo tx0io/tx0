@@ -102,7 +102,15 @@ impl std::fmt::Debug for TaintRule {
 impl TaintRule {
     #[must_use]
     pub fn new(info: RuleInfo, kind: Kinds, what: &'static str, resolve: &'static dyn Resolve) -> Self {
-        Self { info, kind, what, resolve, options: Options::default(), across_only: false }
+        // Values are followed across functions and files: the deepest analysis.
+        Self {
+            info: info.at_depth(tx0_config::Depth::Deep),
+            kind,
+            what,
+            resolve,
+            options: Options::default(),
+            across_only: false,
+        }
     }
 
     /// Also follows values through calls nobody describes.
