@@ -224,11 +224,13 @@ fn presets_turn_on_their_rules_and_are_listed() {
     let preset = catalog.preset("cwe-top-25").unwrap();
     assert_eq!(listing.lines().count(), catalog.rules().filter(|r| preset.selects(r)).count());
     let unknown = super::RuleFilter { preset: Some("cwe-top-52".into()), ..Default::default() };
-    let error = super::rules_listing_with(&checker, &dir, None, &unknown, &Choice::default(), false).unwrap_err();
+    let error =
+        super::rules_listing_with(&checker, &dir, None, &unknown, &Choice::default(), false).unwrap_err();
     assert!(error.to_string().contains("cwe-top-25"), "{error}");
 
     let packs = super::packs_listing(&dir, &Choice::default(), false).unwrap();
-    let line = |name: &str| packs.lines().find(|l| l.trim_start().starts_with(name)).unwrap_or_default().to_owned();
+    let line =
+        |name: &str| packs.lines().find(|l| l.trim_start().starts_with(name)).unwrap_or_default().to_owned();
     assert!(line("cwe-top-25").contains("chosen in presets"), "{packs}");
     assert!(line("owasp-top-10").contains("not chosen"), "{packs}");
     let json = super::packs_listing(&dir, &Choice::default(), true).unwrap();

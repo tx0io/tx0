@@ -55,7 +55,9 @@ impl Depth {
     pub const fn description(self) -> &'static str {
         match self {
             Self::Fast => "One file at a time, including the flow of values within its functions.",
-            Self::Project => "The declarations of the whole project: types, imports and members across files.",
+            Self::Project => {
+                "The declarations of the whole project: types, imports and members across files."
+            }
             Self::Deep => "Values followed across functions and files, such as input that reaches a query.",
         }
     }
