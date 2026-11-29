@@ -1058,7 +1058,7 @@ pub(crate) fn run(
     let outcome = match outcome {
         Ok(outcome) => outcome,
         Err(error) => {
-            if !options.delta {
+            if !options.delta && !context.no_cache {
                 crate::last::save(last, checked, digest, None);
             }
             return Err(error);
@@ -1066,7 +1066,11 @@ pub(crate) fn run(
     };
     // A JSON report of every finding of the whole tree is, line for line, the body of the
     // record: it is written once and serves both.
+    // Without a record to write, the lines are written as they are formatted instead, so
+    // millions of findings are not held twice.
     let json_body = (options.format == Format::Json
+        && !context.no_cache
+        && checked.all.len() <= crate::last::RECORD_FINDINGS
         && !options.delta
         && !checked.is_partial()
         && outcome.status.is_none()
@@ -1077,7 +1081,7 @@ pub(crate) fn run(
     .then(|| timed(context, "render lines", || crate::last::json_pieces(checked)));
     let json_body = json_body.as_deref();
     let outcome = thread::scope(|scope| -> Result<report::Outcome, Error> {
-        let recording = (!options.delta).then(|| {
+        let recording = (!options.delta && !context.no_cache).then(|| {
             scope.spawn(move || {
                 let started = Instant::now();
                 crate::last::save(last, checked, digest, json_body);

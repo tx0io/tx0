@@ -14,6 +14,11 @@
 //! When the second file grows large, both are merged into the record. A check of the whole
 //! tree replaces both.
 //!
+//! The record holds at most [`RECORD_FINDINGS`] findings and [`RECORD_BYTES`] bytes. A check
+//! with more leaves no record, and removes the one before, which would be out of date: the
+//! next `--delta` then has nothing to compare with, and ids are found by checking again.
+//! `--no-cache` neither reads nor writes analyses, and leaves the record as it is.
+//!
 //! Findings are matched with the entries by identity, which leaves out the path, so code
 //! that moved to another file keeps its status, as it keeps its id.
 
@@ -37,6 +42,13 @@ const PART_HEADER: &str = "tx0 last part v3";
 
 /// Lines of the second file beyond which it is merged into the record.
 const PART_LIMIT: usize = 4096;
+
+/// The most findings a record holds; a check with more writes none. Generated trees can
+/// have millions, whose record would take gigabytes on disk and in memory.
+pub(crate) const RECORD_FINDINGS: usize = 1_000_000;
+
+/// The most bytes the lines of a record take; a check whose lines take more writes none.
+const RECORD_BYTES: usize = 512 << 20;
 
 /// A finding of a previous check.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -198,6 +210,10 @@ fn sort_entries(entries: &mut [Entry]) {
 /// `lines`, when given, are the entries of a check of the whole tree as [`body_of`] writes
 /// them, already written for the report.
 pub(crate) fn save(path: &Path, checked: &Checked, config: &str, lines: Option<&[String]>) {
+    if checked.all.len() > RECORD_FINDINGS {
+        forget(path);
+        return;
+    }
     if !checked.is_partial() {
         let tree = checked
             .tree
@@ -248,6 +264,12 @@ pub(crate) fn save(path: &Path, checked: &Checked, config: &str, lines: Option<&
     let _ = crate::atomic::replace(&part_path(path), text.as_bytes(), false);
 }
 
+/// Removes the record and the file of parts.
+fn forget(path: &Path) {
+    let _ = fs::remove_file(path);
+    let _ = fs::remove_file(part_path(path));
+}
+
 fn body(entries: &[Entry]) -> String {
     let mut body = String::new();
     for entry in entries {
@@ -261,6 +283,15 @@ fn body(entries: &[Entry]) -> String {
 /// large tree run to hundreds of megabytes: they are hashed and written where they are,
 /// without being copied behind the header first.
 fn write_record<S: AsRef<str>>(path: &Path, made: &Made, entries: &[S]) {
+    write_record_within(path, made, entries, RECORD_BYTES);
+}
+
+/// [`write_record`] with at most `limit` bytes of lines.
+fn write_record_within<S: AsRef<str>>(path: &Path, made: &Made, entries: &[S], limit: usize) {
+    if entries.iter().map(|piece| piece.as_ref().len()).sum::<usize>() > limit {
+        forget(path);
+        return;
+    }
     let made = write_made(made);
     let mut hasher = StableHasher::new("tx0 last record v1");
     hasher.write_raw(made.as_bytes());
@@ -459,6 +490,20 @@ fn read_entry(line: &str) -> Option<Entry> {
 #[cfg(test)]
 mod tests {
     use tx0_diagnostics::{Finding, Severity, Span};
+
+    /// Lines beyond the limit leave no record, and take the one before away, which would no
+    /// longer be that of the last check.
+    #[test]
+    fn a_record_too_large_is_not_written_and_the_old_one_goes() {
+        let dir = tx0_testkit::TempDir::new();
+        let path = dir.path().join("last");
+        let made = super::Made { tool: "t".into(), config: "c".into(), tree: None };
+        super::write_record_within(&path, &made, &["a\n", "b\n"], 4);
+        assert!(path.exists());
+        std::fs::write(super::part_path(&path), "part").unwrap();
+        super::write_record_within(&path, &made, &["a\n", "bb\n"], 4);
+        assert!(!path.exists() && !super::part_path(&path).exists());
+    }
     use tx0_fingerprint::Fingerprint;
 
     #[test]

@@ -17,7 +17,7 @@ use std::path::{Path, PathBuf};
 use tx0_json::Value;
 
 use crate::certainty::Certainty;
-use crate::check::{Tree, shared_checker};
+use crate::check::{Checked, Tree, shared_checker};
 use crate::introduced::{self, Introduced};
 use crate::session::{FileBase, Session, Source};
 use crate::{Context, Error, State, Target, changes, last, timed};
@@ -54,6 +54,13 @@ struct Input {
     session: Option<String>,
     /// `hook_event_name` (Claude Code, Gemini CLI), which hints are answered for.
     event: Option<String>,
+}
+
+/// Writes the record of the last run, unless --no-cache says to store nothing.
+fn save_record(context: &Context, state: &State, checked: &Checked, tree: &Tree<'_>) {
+    if !context.no_cache {
+        timed(context, "save last run", || last::save(&state.last, checked, &tree.config_digest, None));
+    }
 }
 
 /// Checks the files an agent edited, or notes them before an edit: those given, or those
@@ -138,8 +145,8 @@ pub(crate) fn hook(
         return Ok(());
     }
     // The record lets `tx0 fix` and `tx0 explain` find the reported ids without checking the
-    // tree; with nothing reported it is not worth the write.
-    timed(context, "save last run", || last::save(&state.last, &checked, &tree.config_digest, None));
+    // tree; with nothing reported it is not worth the write, and --no-cache stores nothing.
+    save_record(context, &state, &checked, &tree);
     let rendered = timed(context, "render", || {
         introduced::render(
             rules,

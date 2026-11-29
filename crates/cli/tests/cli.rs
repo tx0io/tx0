@@ -292,6 +292,25 @@ fn every_command_takes_help() {
     assert!(matches!(fx.run(&["nonsense", "--help"]), Err(Error::Usage(_))));
 }
 
+/// `--no-cache` writes no record of the run: with millions of findings it would take
+/// gigabytes in the cache.
+#[test]
+fn no_cache_leaves_no_record_of_the_run() {
+    let records = |fx: &Fixture| -> usize {
+        let roots = fx.path("cache/roots");
+        fs::read_dir(&roots)
+            .map_or(0, |dirs| dirs.flatten().filter(|d| d.path().join("last").exists()).count())
+    };
+    for format in ["json", "human"] {
+        let fx = Fixture::new();
+        fx.write("a/src/main.go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n");
+        let _ = fx.run(&["check", &fx.arg("a"), "--no-cache", "--format", format]);
+        assert_eq!(records(&fx), 0, "{format}");
+        let _ = fx.run(&["check", &fx.arg("a"), "--format", format]);
+        assert_eq!(records(&fx), 1, "{format}");
+    }
+}
+
 #[test]
 fn check_rejects_a_broken_configuration() {
     let fx = Fixture::new();
