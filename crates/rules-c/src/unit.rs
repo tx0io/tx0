@@ -81,6 +81,10 @@ use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
 use tx0_rule::{Context, Environment, Report, View};
 use tx0_syntax::{SyntaxNode, SyntaxTree};
 
+/// The fingerprint domains of a unit's compile command and of a preprocessed view.
+static COMMAND: Domain = Domain::new("tx0 c unit command v1");
+static VIEW: Domain = Domain::new("tx0 c unit view v1");
+
 /// Sessions kept for the check threads; a thread waits while all are in use.
 const SESSIONS: usize = 4;
 
@@ -121,8 +125,7 @@ pub fn environment_on(root: &Path, machine: &Path) -> Option<Box<dyn Environment
             if units.commands.contains_key(&path) {
                 continue;
             }
-            static DOMAIN: Domain = Domain::new("tx0 c unit command v1");
-            let mut hasher = DOMAIN.hasher();
+            let mut hasher = COMMAND.hasher();
             hasher.write(&profile_text);
             hasher.write(&command.directory.to_string_lossy().into_owned());
             hasher.write(&command.arguments);
@@ -277,8 +280,7 @@ impl Environment for Units {
         if self.fallback {
             self.bundled_views.fetch_add(1, Ordering::Relaxed);
         }
-        static DOMAIN: Domain = Domain::new("tx0 c unit view v1");
-        let mut hasher = DOMAIN.hasher();
+        let mut hasher = VIEW.hasher();
         hasher.write(&setup.fingerprint);
         hasher.write(&unit.content_fingerprint(&session));
         let mut stopped = false;
