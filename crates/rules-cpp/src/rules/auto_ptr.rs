@@ -35,7 +35,7 @@ impl Rule for AutoPtr {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("auto_ptr") {
+        if !cx.text_has("auto_ptr") {
             return;
         }
         for id in cx.nodes_of(TEMPLATE_ID) {

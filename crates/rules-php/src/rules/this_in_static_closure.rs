@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("static f") {
+    if !cx.text_has("static f") {
         return;
     }
     let mut found = Vec::new();

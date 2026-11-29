@@ -46,7 +46,7 @@ impl Rule for ZeroTimeComparison {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"time") || !cx.text().contains("Time{}") {
+        if !scope::imports(cx.tree(), b"time") || !cx.text_has("Time{}") {
             return;
         }
         let scopes = Scopes::of(cx);

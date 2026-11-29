@@ -47,7 +47,7 @@ impl Rule for UnusedLocal {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.tree().errors().is_empty() || cx.text().contains("with (") || cx.text().contains("eval(") {
+        if !cx.tree().errors().is_empty() || cx.text_has("with (") || cx.text_has("eval(") {
             return;
         }
         let scopes = Scopes::of(cx);

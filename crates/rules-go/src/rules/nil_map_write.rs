@@ -66,7 +66,7 @@ impl Rule for NilMapWrite {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("map[") {
+        if !cx.text_has("map[") {
             return;
         }
         for block in cx.nodes_of(BLOCK) {

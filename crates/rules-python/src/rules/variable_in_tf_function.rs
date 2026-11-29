@@ -36,7 +36,7 @@ impl Rule for VariableInTfFunction {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("Variable") {
+        if !cx.text_has("Variable") {
             return;
         }
         let mut scopes = None;

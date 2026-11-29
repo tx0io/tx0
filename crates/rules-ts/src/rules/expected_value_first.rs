@@ -48,7 +48,7 @@ impl Rule for ExpectedValueFirst {
                 cx.report(subject, "the expected literal is given where the actual value goes").emit();
             }
         }
-        if !cx.text().contains("assert") {
+        if !cx.text_has("assert") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

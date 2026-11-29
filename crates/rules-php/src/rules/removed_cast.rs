@@ -15,7 +15,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("(real") && !cx.text().contains("(unset") && !cx.text().contains("( ") {
+    if !cx.text_has("(real") && !cx.text_has("(unset") && !cx.text_has("( ") {
         return;
     }
     let mut found = Vec::new();

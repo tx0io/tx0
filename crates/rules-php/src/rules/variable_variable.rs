@@ -14,7 +14,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("$$") && !cx.text().contains("${") {
+    if !cx.text_has("$$") && !cx.text_has("${") {
         return;
     }
     // The outermost of nested ones only: `$$$x` is one finding.

@@ -35,7 +35,7 @@ impl Rule for GenericBaseClass {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("Generic[") {
+        if !cx.text_has("Generic[") {
             return;
         }
         for class in cx.nodes_of(CLASS_DEF) {

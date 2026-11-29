@@ -33,7 +33,7 @@ impl Rule for InternalLibraryHeader {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("<bits/") {
+        if !cx.text_has("<bits/") {
             return;
         }
         for include in cx.nodes_of(INCLUDE_DIRECTIVE) {

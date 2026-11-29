@@ -38,7 +38,7 @@ fn has_permission(options: SyntaxNode<'_>) -> bool {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("register_rest_route") {
+    if !cx.text_has("register_rest_route") {
         return;
     }
     let found: Vec<_> = calls(cx)

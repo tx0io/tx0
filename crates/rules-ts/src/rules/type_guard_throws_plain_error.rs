@@ -37,7 +37,7 @@ impl Rule for TypeGuardThrowsPlainError {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("throw new Error") {
+        if !cx.text_has("throw new Error") {
             return;
         }
         for throw in cx.nodes_of(THROW_STMT) {

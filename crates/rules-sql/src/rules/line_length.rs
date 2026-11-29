@@ -38,7 +38,9 @@ impl Rule for LineLength {
         let mut long = None;
         let mut count = 0;
         for line in cx.text().split_inclusive('\n') {
-            let length = line.trim_end_matches(['\n', '\r']).chars().count();
+            let content = line.trim_end_matches(['\n', '\r']);
+            // A character takes at least one byte.
+            let length = if content.len() <= max { content.len() } else { content.chars().count() };
             if length > max {
                 count += 1;
                 long.get_or_insert((offset, line.trim_end_matches(['\n', '\r']).len(), length));

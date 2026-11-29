@@ -41,10 +41,14 @@ impl Rule for TabIndentation {
             return;
         }
         let tree = cx.tree();
+        // Only a text block can hold an indented line that is not code; without one, the
+        // token of a line is needed for the first line only.
+        let blocks = cx.text_has("\"\"\"");
         let mut first = None;
         let mut count = 0usize;
         let mut offset = 0usize;
-        for line in text.split(|b| *b == b'\n') {
+        // The search for line breaks of `str`, faster than a test of each byte.
+        for line in cx.text().split('\n').map(str::as_bytes) {
             let at = offset;
             offset += line.len() + 1;
             let indent = line.iter().take_while(|b| **b == b' ' || **b == b'\t').count();
@@ -52,6 +56,10 @@ impl Rule for TabIndentation {
                 continue;
             }
             let Ok(start) = u32::try_from(at + indent) else { break };
+            if !blocks && first.is_some() {
+                count += 1;
+                continue;
+            }
             let token = tree.token_at_offset(start);
             if token.kind() == TEXT_BLOCK && token.text_range().start < start {
                 continue;

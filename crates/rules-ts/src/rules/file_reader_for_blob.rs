@@ -35,7 +35,7 @@ impl Rule for FileReaderForBlob {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("FileReader") {
+        if !cx.text_has("FileReader") {
             return;
         }
         for expr in cx.nodes_of(NEW_EXPR) {

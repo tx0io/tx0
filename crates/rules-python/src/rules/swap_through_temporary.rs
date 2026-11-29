@@ -35,11 +35,12 @@ impl Rule for SwapThroughTemporary {
 
     fn check(&self, cx: &mut Context<'_>) {
         for block in cx.nodes_of(tx0_python::kind::BLOCK).chain(cx.nodes_of(tx0_python::kind::MODULE)) {
-            let statements: Vec<_> = block.children().collect();
+            // Each statement taken apart once, for the three windows it is in.
+            let statements: Vec<_> = block.children().map(|s| (s, pair(s))).collect();
             for window in statements.windows(3) {
-                let [first, second, third] = window else { continue };
+                let [(first, first_pair), (_, second_pair), (_, third_pair)] = window else { continue };
                 let (Some((tmp, a)), Some((a2, b)), Some((b2, tmp2))) =
-                    (pair(*first), pair(*second), pair(*third))
+                    (*first_pair, *second_pair, *third_pair)
                 else {
                     continue;
                 };
@@ -55,16 +56,15 @@ impl Rule for SwapThroughTemporary {
 /// The target and value of a plain assignment of a name, whose value is a name, attribute
 /// or subscript.
 fn pair(s: tx0_syntax::SyntaxNode<'_>) -> Option<(tx0_syntax::SyntaxNode<'_>, tx0_syntax::SyntaxNode<'_>)> {
-    let parts: Vec<_> = s.children().collect();
-    match (s.kind() == ASSIGN_STMT, parts.as_slice()) {
-        (true, [t, v])
-            if t.kind() == NAME
-                && (v.kind() == NAME
-                    || v.kind() == tx0_python::kind::ATTRIBUTE_EXPR
-                    || v.kind() == tx0_python::kind::SUBSCRIPT_EXPR) =>
-        {
-            Some((*t, *v))
-        }
-        _ => None,
+    if s.kind() != ASSIGN_STMT {
+        return None;
     }
+    let mut parts = s.children();
+    let (t, v) = (parts.next()?, parts.next()?);
+    let plain = parts.next().is_none()
+        && t.kind() == NAME
+        && (v.kind() == NAME
+            || v.kind() == tx0_python::kind::ATTRIBUTE_EXPR
+            || v.kind() == tx0_python::kind::SUBSCRIPT_EXPR);
+    plain.then_some((t, v))
 }

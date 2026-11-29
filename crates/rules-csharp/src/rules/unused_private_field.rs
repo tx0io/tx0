@@ -39,7 +39,7 @@ impl Rule for UnusedPrivateField {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if cx.text().contains("nameof(") && cx.text().contains("GetField") {
+        if cx.text_has("nameof(") && cx.text_has("GetField") {
             return;
         }
         for kind in [CLASS_DECL, STRUCT_DECL] {

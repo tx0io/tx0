@@ -34,7 +34,7 @@ impl Rule for PytzTimezoneUsed {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("pytz") {
+        if !cx.text_has("pytz") {
             return;
         }
         let mut scopes = None;

@@ -33,7 +33,7 @@ impl Rule for OverloadedLogicalOperator {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("operator") {
+        if !cx.text_has("operator") {
             return;
         }
         for name in cx.nodes_of(OPERATOR_NAME) {

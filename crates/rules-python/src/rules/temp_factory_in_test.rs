@@ -39,7 +39,7 @@ impl Rule for TempFactoryInTest {
         if !crate::pytest::is_test_module(cx) {
             return;
         }
-        if !cx.text().contains("_factory") {
+        if !cx.text_has("_factory") {
             return;
         }
         for def in cx.nodes_of(FUNCTION_DEF) {

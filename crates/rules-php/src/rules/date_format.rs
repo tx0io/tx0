@@ -10,7 +10,7 @@ use crate::syntax::{calls, string_value};
 /// `DateTime::createFromFormat`'s output functions, with the node of each.
 pub(crate) fn formats<'a>(cx: &Context<'a>) -> Vec<(SyntaxNode<'a>, String)> {
     let mut out = Vec::new();
-    if !cx.text().contains("date") && !cx.text().contains("format(") {
+    if !cx.text_has("date") && !cx.text_has("format(") {
         return out;
     }
     for call in calls(cx) {

@@ -36,7 +36,7 @@ impl Rule for ReadlinesInLoop {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(".readlines()") {
+        if !cx.text_has(".readlines()") {
             return;
         }
         for stmt in cx.nodes_of(FOR_STMT).chain(cx.nodes_of(COMP_FOR)) {

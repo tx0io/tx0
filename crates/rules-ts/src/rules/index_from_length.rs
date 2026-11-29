@@ -36,7 +36,7 @@ impl Rule for IndexFromLength {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(".length - ") {
+        if !cx.text_has(".length - ") {
             return;
         }
         for expr in cx.nodes_of(INDEX_EXPR) {

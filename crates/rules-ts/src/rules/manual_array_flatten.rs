@@ -37,7 +37,7 @@ impl Rule for ManualArrayFlatten {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("concat") {
+        if !cx.text_has("concat") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

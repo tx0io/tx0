@@ -38,7 +38,7 @@ impl Rule for SortViaWrapperType {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"sort") || !cx.text().contains("Slice(") {
+        if !scope::imports(cx.tree(), b"sort") || !cx.text_has("Slice(") {
             return;
         }
         let scopes = Scopes::of(cx);

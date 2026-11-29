@@ -36,7 +36,7 @@ impl Rule for EmptyFunction {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("pass") {
+        if !cx.text_has("pass") {
             return;
         }
         for def in cx.nodes_of(FUNCTION_DEF) {

@@ -37,7 +37,7 @@ impl Rule for NoContentWithBody {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("204") {
+        if !cx.text_has("204") {
             return;
         }
         for route in routes(cx) {

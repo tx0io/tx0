@@ -68,6 +68,10 @@ impl Rule for NullComparison {
 
 /// Whether a script turns off SQL Server's standard NULL comparisons.
 fn ansi_nulls_off(text: &str) -> bool {
+    // Most scripts never name the setting; only those are split into words.
+    if !text.as_bytes().windows(10).any(|w| w.eq_ignore_ascii_case(b"ansi_nulls")) {
+        return false;
+    }
     let lower = text.to_ascii_lowercase();
     lower
         .split_whitespace()

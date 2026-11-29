@@ -38,7 +38,7 @@ impl Rule for AssertFalseInTest {
         if !crate::pytest::is_test_module(cx) {
             return;
         }
-        if !cx.text().contains("assert False") {
+        if !cx.text_has("assert False") {
             return;
         }
         for stmt in cx.nodes_of(ASSERT_STMT) {

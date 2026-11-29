@@ -45,7 +45,7 @@ impl Rule for HtmlStringSink {
 
     fn check(&self, cx: &mut Context<'_>) {
         // Every sink below is spelled with `HTML` or `write`.
-        if !cx.text().contains("HTML") && !cx.text().contains("write") {
+        if !cx.text_has("HTML") && !cx.text_has("write") {
             return;
         }
         for assign in cx.nodes_of(ASSIGN_EXPR) {

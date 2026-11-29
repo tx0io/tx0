@@ -36,7 +36,7 @@ impl Rule for SmartPointerFromNew {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("new") {
+        if !cx.text_has("new") {
             return;
         }
         for declaration in cx.nodes_of(DECLARATION) {

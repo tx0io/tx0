@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("mktime") {
+    if !cx.text_has("mktime") {
         return;
     }
     let found: Vec<_> = calls(cx)

@@ -1,5 +1,4 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_kotlin::kind::*;
 use tx0_rule::{Context, Rule};
 
 use super::info;
@@ -35,9 +34,8 @@ impl Rule for RunCatchingInCoroutine {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("runCatching") || call.lambdas().len() != 1 || !in_coroutine(node, true) {
+        for call in calls_named(cx, &["runCatching"]) {
+            if call.lambdas().len() != 1 || !in_coroutine(call.node, true) {
                 continue;
             }
             cx.report(call.callee, "`runCatching` in a coroutine also catches its cancellation")

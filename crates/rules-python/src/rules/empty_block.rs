@@ -36,7 +36,7 @@ impl Rule for EmptyBlock {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("pass") {
+        if !cx.text_has("pass") {
             return;
         }
         for stmt in cx.nodes_of(PASS_STMT) {

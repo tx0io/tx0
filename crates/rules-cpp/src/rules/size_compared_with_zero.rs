@@ -37,7 +37,7 @@ impl Rule for SizeComparedWithZero {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("size()") && !cx.text().contains("length()") {
+        if !cx.text_has("size()") && !cx.text_has("length()") {
             return;
         }
         let zero = |n: tx0_syntax::SyntaxNode<'_>| {

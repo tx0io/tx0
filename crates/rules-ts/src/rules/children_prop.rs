@@ -36,7 +36,7 @@ impl Rule for ChildrenProp {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("children") {
+        if !cx.text_has("children") {
             return;
         }
         for attr in cx.nodes_of(JSX_ATTRIBUTE) {

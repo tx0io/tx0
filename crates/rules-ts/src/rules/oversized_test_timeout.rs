@@ -36,7 +36,7 @@ impl Rule for OversizedTestTimeout {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("imeout") {
+        if !cx.text_has("imeout") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {
