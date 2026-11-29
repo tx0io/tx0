@@ -661,21 +661,31 @@ pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
                 h.write(&f);
             }
         }
-        DepKind::Cycle => match project.cycle(file) {
-            None => h.write(&0u8),
-            Some(members) => {
-                h.write(&members.len());
-                for &m in members {
-                    h.write(&**project.path(m));
-                    for (_, t) in project.import_edges(m) {
-                        if members.binary_search(&t).is_ok() {
-                            h.write(&**project.path(t));
+        DepKind::Cycle => {
+            // What is hashed depends on the cycle only, so all its members share the print.
+            let print = project.modules.as_ref().and_then(|modules| {
+                modules.cycle_print(file, |members| {
+                    let mut h = DEPENDENCY.hasher();
+                    h.write(&(DepKind::Cycle as u32));
+                    h.write(&1u8);
+                    h.write(&members.len());
+                    for &m in members {
+                        h.write(&**project.path(m));
+                        for (_, t) in modules.edges(project, m) {
+                            if members.binary_search(&t).is_ok() {
+                                h.write(&**project.path(t));
+                            }
                         }
+                        h.write(&u8::MAX);
                     }
-                    h.write(&u8::MAX);
-                }
+                    h.finish()
+                })
+            });
+            match print {
+                Some(print) => return print,
+                None => h.write(&0u8),
             }
-        },
+        }
         DepKind::Aliased => h.write(&project.possibly_aliased(file)),
         DepKind::Interface => h.write(&summary.interface_print()),
         DepKind::Flows => {}
