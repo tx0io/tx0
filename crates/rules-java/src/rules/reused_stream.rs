@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{
-    CLASS_TYPE, CONDITIONAL_EXPR, DECLARATOR, IF_STMT, LOCAL_VAR_DECL, METHOD_CALL, SWITCH_BLOCK, TRY_STMT,
-    VAR_TYPE,
+    CLASS_TYPE, CONDITIONAL_EXPR, DECLARATOR, IF_STMT, LOCAL_VAR_DECL, METHOD_CALL, RETURN_STMT,
+    SWITCH_BLOCK, THROW_STMT, TRY_STMT, VAR_TYPE,
 };
 use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
@@ -21,7 +21,8 @@ use crate::syntax::{Call, recovered, unparen};
 /// Reported is the second method call on a local variable declared as a `Stream`,
 /// `IntStream`, `LongStream` or `DoubleStream`, or with `var` from a call of `stream()`,
 /// that is never assigned again, when both calls run on the same path: they are not in
-/// different branches of one `if`, `switch`, conditional expression or `try`. `close`,
+/// different branches of one `if`, `switch`, conditional expression or `try`, and the first
+/// is not in a `return` or `throw` statement that ends the method before the second. `close`,
 /// `parallel`, `sequential`, `isParallel` and `onClose` do not use a stream up.
 pub(crate) struct ReusedStream(RuleInfo);
 
@@ -96,7 +97,7 @@ impl Rule for ReusedStream {
                     continue;
                 }
                 let (first, second) = (uses[0], uses[1]);
-                if !exclusive(first, second) && !recovered(second) {
+                if !exclusive(first, second) && !leaves(first, second) && !recovered(second) {
                     found.push((second, first));
                 }
             }
@@ -107,6 +108,15 @@ impl Rule for ReusedStream {
                 .emit();
         }
     }
+}
+
+/// Whether the first use is in a `return` or `throw` statement that does not also hold the
+/// second, so that the method has left by the time the second could run.
+fn leaves(first: SyntaxNode<'_>, second: SyntaxNode<'_>) -> bool {
+    first
+        .ancestors()
+        .find(|a| a.kind() == RETURN_STMT || a.kind() == THROW_STMT)
+        .is_some_and(|stmt| !second.ancestors().any(|a| a == stmt))
 }
 
 /// Whether two nodes lie in different branches of one `if`, `switch`, conditional

@@ -27,17 +27,21 @@ const SAMPLES: &[&str] = &[
 struct Options {
     target: String,
     train: Vec<PathBuf>,
+    /// Builds without tx0's own allocator (the `tx0-alloc` feature of the `tx0` crate).
+    system_alloc: bool,
 }
 
 fn parse(args: &[String]) -> Result<Options, String> {
     let mut target = None;
     let mut train = Vec::new();
+    let mut system_alloc = false;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         let value = || format!("{arg} needs a value");
         match arg.as_str() {
             "--target" => target = Some(args.next().ok_or_else(value)?.clone()),
             "--train" => train.push(PathBuf::from(args.next().ok_or_else(value)?)),
+            "--system-alloc" => system_alloc = true,
             _ => return Err(format!("unknown argument `{arg}`")),
         }
     }
@@ -45,7 +49,7 @@ fn parse(args: &[String]) -> Result<Options, String> {
         Some(target) => target,
         None => host()?,
     };
-    Ok(Options { target, train })
+    Ok(Options { target, train, system_alloc })
 }
 
 pub(crate) fn run(root: &Path, args: &[String]) -> Vec<String> {
@@ -68,7 +72,7 @@ fn build(root: &Path, options: &Options) -> Result<PathBuf, String> {
     eprintln!("pgo: building the instrumented binary");
     let instrumented = cargo_build(
         root,
-        &options.target,
+        options,
         &work.join("instrumented"),
         &format!("-Cprofile-generate={}", profiles.display()),
     )?;
@@ -106,29 +110,62 @@ fn build(root: &Path, options: &Options) -> Result<PathBuf, String> {
     }
 
     eprintln!("pgo: building the optimized binary");
-    cargo_build(
-        root,
-        &options.target,
-        &work.join("optimized"),
-        &format!("-Cprofile-use={}", merged.display()),
-    )
-    .and_then(|built| {
+    // Cargo does not see a change of the profiles it is given, so a build left from other
+    // profiles would be reused; the optimized build always starts from nothing.
+    let optimized = work.join("optimized");
+    let _ = fs::remove_dir_all(&optimized);
+    cargo_build(root, options, &optimized, &format!("-Cprofile-use={}", merged.display())).and_then(|built| {
         let out = work.join(&options.target).join("dist");
         fs::create_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
         let dest = out.join(built.file_name().unwrap_or_default());
         fs::copy(&built, &dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+        strip(&dest, &options.target)?;
         Ok(dest)
     })
 }
 
+/// Removes the symbols of a finished binary, which the dist profile leaves in (see its
+/// comment in Cargo.toml): `llvm-strip` from the `llvm-tools` component for Linux, the
+/// system's `strip -x` for macOS, before any signing. Windows binaries carry no debug
+/// information to remove.
+fn strip(binary: &Path, target: &str) -> Result<(), String> {
+    let mut command = if target.contains("linux") {
+        let mut command = Command::new(llvm_tool("llvm-strip")?);
+        command.arg("--strip-all");
+        command
+    } else if target.contains("apple") {
+        let mut command = Command::new("strip");
+        command.arg("-x");
+        command
+    } else {
+        return Ok(());
+    };
+    let status = command.arg(binary).status().map_err(|e| format!("strip: {e}"))?;
+    if status.success() { Ok(()) } else { Err(format!("stripping {} failed", binary.display())) }
+}
+
 /// Builds `tx0` with the dist profile and extra compiler flags, and returns the binary.
-fn cargo_build(root: &Path, target: &str, target_dir: &Path, flags: &str) -> Result<PathBuf, String> {
+fn cargo_build(root: &Path, options: &Options, target_dir: &Path, flags: &str) -> Result<PathBuf, String> {
+    let target = options.target.as_str();
     let rustflags = match env::var("RUSTFLAGS") {
         Ok(existing) if !existing.is_empty() => format!("{existing} {flags}"),
         _ => flags.to_owned(),
     };
     let status = Command::new(env::var("CARGO").unwrap_or_else(|_| "cargo".into()))
-        .args(["build", "--quiet", "--locked", "--profile", "dist", "--bin", "tx0", "--target", target])
+        .args([
+            "build",
+            "--quiet",
+            "--locked",
+            "--profile",
+            "dist",
+            "--package",
+            "tx0",
+            "--bin",
+            "tx0",
+            "--target",
+            target,
+        ])
+        .args(if options.system_alloc { &["--no-default-features"][..] } else { &[] })
         .arg("--target-dir")
         .arg(target_dir)
         .env("RUSTFLAGS", rustflags)
@@ -141,6 +178,10 @@ fn cargo_build(root: &Path, target: &str, target_dir: &Path, flags: &str) -> Res
     Ok(target_dir.join(target).join("dist").join(format!("tx0{}", env::consts::EXE_SUFFIX)))
 }
 
+/// The threads of every training run. The profile depends on how the work is split, so a
+/// fixed number gives every machine, a laptop or a CI runner, the same profile.
+const TRAINING_THREADS: &str = "8";
+
 /// Checks a tree with all rules. Findings make `tx0` exit with 1, which is fine here.
 fn train(binary: &Path, cache: &Path, tree: &Path) -> Result<(), String> {
     let output = Command::new(binary)
@@ -148,6 +189,7 @@ fn train(binary: &Path, cache: &Path, tree: &Path) -> Result<(), String> {
         .arg(tree)
         .arg(tree)
         .env("TX0_CACHE", cache)
+        .env("TX0_THREADS", TRAINING_THREADS)
         .output()
         .map_err(|e| format!("{}: {e}", binary.display()))?;
     match output.status.code() {
@@ -180,12 +222,17 @@ fn host() -> Result<String, String> {
 
 /// `llvm-profdata` of the active toolchain, from the `llvm-tools` component.
 fn llvm_profdata() -> Result<PathBuf, String> {
+    llvm_tool("llvm-profdata")
+}
+
+/// A tool of the `llvm-tools` component of the active toolchain.
+fn llvm_tool(name: &str) -> Result<PathBuf, String> {
     let sysroot = rustc(&["--print", "sysroot"])?;
     let path = Path::new(&sysroot)
         .join("lib/rustlib")
         .join(host()?)
         .join("bin")
-        .join(format!("llvm-profdata{}", env::consts::EXE_SUFFIX));
+        .join(format!("{name}{}", env::consts::EXE_SUFFIX));
     if path.is_file() {
         Ok(path)
     } else {
@@ -202,6 +249,8 @@ mod tests {
         let args = |list: &[&str]| list.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
         let options =
             parse(&args(&["--target", "x86_64-unknown-linux-musl", "--train", "a", "--train", "b"])).unwrap();
+        assert!(!options.system_alloc);
+        assert!(parse(&args(&["--target", "x", "--system-alloc"])).unwrap().system_alloc);
         assert_eq!(options.target, "x86_64-unknown-linux-musl");
         assert_eq!(options.train.len(), 2);
         assert!(parse(&args(&["--target"])).is_err());

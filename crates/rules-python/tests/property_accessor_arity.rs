@@ -29,6 +29,10 @@ class Box:
         raise NotImplementedError
 
     @property
+    def keys(self) -> NoReturn:
+        self._fail()
+
+    @property
     def stub(self):
         ...
 

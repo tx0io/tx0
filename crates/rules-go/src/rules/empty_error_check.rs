@@ -19,7 +19,7 @@ impl EmptyErrorCheck {
     pub(crate) fn new() -> Self {
         Self(info(
             "empty-error-check",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "an error is checked but not handled",

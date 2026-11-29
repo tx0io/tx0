@@ -1,0 +1,11 @@
+{
+  "name": "tx0",
+  "owner": { "name": "Ole Meyer" },
+  "plugins": [
+    {
+      "name": "tx0",
+      "source": "./tx0",
+      "description": "Static analysis with tx0: findings after every edit, fixes and suppressions by id"
+    }
+  ]
+}

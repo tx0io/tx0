@@ -32,7 +32,7 @@ fn run(root: &Path, config: &Config, cache: Option<&Cache>, today: Date) -> Repo
         cache,
         today,
         threads: 3,
-        tool_version: "test",
+        build: "test",
         measures: true,
     };
     checker().check(&request).unwrap()
@@ -44,7 +44,7 @@ fn write(root: &Path, path: &str, text: &str) {
     fs::write(full, text).unwrap();
 }
 
-const MAIN: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\treturn\n\tprintln(x)\n}\n";
+const MAIN: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\tprintln(x > 0 && x > 0)\n}\n";
 
 #[test]
 fn finds_suppresses_and_caches() {
@@ -63,7 +63,7 @@ fn finds_suppresses_and_caches() {
     let first = run(&root, &config, Some(&store), TODAY);
     let rules: Vec<(&str, &str)> =
         first.findings.iter().map(|f| (f.path.as_str(), f.rule.as_str())).collect();
-    assert_eq!(rules, [("main.go", "tx0/go:self-assignment"), ("main.go", "tx0/go:unreachable-code")]);
+    assert_eq!(rules, [("main.go", "tx0/go:self-assignment"), ("main.go", "tx0/go:identical-operands")]);
     assert_eq!((first.checked, first.cached, first.suppressed), (2, 0, 1));
 
     let second = run(&root, &config, Some(&store), TODAY);
@@ -143,7 +143,7 @@ fn request<'a>(root: &'a Path, index: &'a Index, config: &'a Config) -> Request<
         cache: None,
         today: TODAY,
         threads: 2,
-        tool_version: "test",
+        build: "test",
         measures: true,
     }
 }

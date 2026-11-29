@@ -21,7 +21,7 @@ impl SpecialMethodArity {
     pub(crate) fn new() -> Self {
         Self(info(
             "special-method-arity",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a special method takes a different number of arguments than Python passes it",

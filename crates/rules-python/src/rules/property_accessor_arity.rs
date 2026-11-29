@@ -19,7 +19,7 @@ impl PropertyAccessorArity {
     pub(crate) fn new() -> Self {
         Self(info(
             "property-accessor-arity",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a property accessor takes the wrong arguments, or its getter returns nothing",
@@ -113,9 +113,17 @@ impl Rule for PropertyAccessorArity {
 }
 
 /// Whether a getter's body neither returns a value nor raises, and is more than a
-/// placeholder.
+/// placeholder. A getter annotated `-> NoReturn` or `-> Never` raises through what it
+/// calls.
 fn returns_nothing(def: tx0_syntax::SyntaxNode<'_>) -> bool {
     let statements = body(def);
+    // `-> NoReturn` or `-> Never`: the getter is declared to raise, through a helper.
+    if let Some(first) = statements.first() {
+        let header = &def.text()[..(first.text_range().start - def.text_range().start) as usize];
+        if header.windows(8).any(|w| w == b"NoReturn") || header.windows(8).any(|w| w == b"-> Never") {
+            return false;
+        }
+    }
     let placeholder = statements.iter().all(|s| {
         s.kind() == tx0_python::kind::PASS_STMT
             || (s.kind() == tx0_python::kind::EXPR_STMT && s.text() == b"...")

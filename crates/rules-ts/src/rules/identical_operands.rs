@@ -24,7 +24,7 @@ impl IdenticalOperands {
     pub(crate) fn new() -> Self {
         Self(info(
             "identical-operands",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "both operands of an operator are the same",

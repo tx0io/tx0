@@ -12,12 +12,21 @@
 //! therefore run side by side without sharing anything, and whatever a request allocates
 //! is gone when it ends, which keeps the daemon itself small.
 //!
+//! The daemon also maps the tree's tables of summaries and callers before it forks, and
+//! keeps an overlay of what requests computed since; a child writes what it computed as
+//! a delta before it answers, and the daemon applies deltas in request order (see the
+//! `hot` module).
+//!
 //! Notifications of a change are queued by the system before the change returns to the
 //! program that made it. Before each request the daemon takes every queued notification,
 //! so a request sees every change made before it was sent.
 //!
-//! The daemon ends after a time without requests. With `TX0_DAEMON=1`, `tx0` starts one
-//! when none answers; with `TX0_DAEMON=0` it never asks one.
+//! The daemon ends after a time without requests. A hook that finds no daemon starts one
+//! for the next hook, unless `CI` is set; with `TX0_DAEMON=1` every command it answers does,
+//! with `TX0_DAEMON=ask` none does, and with `TX0_DAEMON=0` none even asks one.
+//!
+//! The daemon builds the rules once before it serves, so a request, which runs in a copy of
+//! the daemon's memory, starts with them.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -38,42 +47,115 @@ pub(crate) fn warm(root: &Path) -> Option<Arc<Warm>> {
     WARM.lock().ok()?.as_ref().filter(|w| w.root == root).cloned()
 }
 
+/// The standard input of a hook that was read to ask a daemon that then did not answer,
+/// for the hook to read instead.
+static INPUT: Mutex<Option<String>> = Mutex::new(None);
+
+/// The standard input that was read for a daemon that did not answer, once.
+pub(crate) fn take_input() -> Option<String> {
+    INPUT.lock().ok()?.take()
+}
+
+/// Whether a command that finds no daemon starts one: with `TX0_DAEMON=1` always, by
+/// default for hooks, which run after every edit of an agent, unless in CI, where a run is
+/// short and nothing should outlive it.
+#[cfg_attr(not(unix), allow(dead_code))]
+fn starts_daemon(mode: &str, command: &str) -> bool {
+    let ci = std::env::var("CI").is_ok_and(|v| !v.is_empty() && v != "false" && v != "0");
+    mode == "1" || (command == "hook" && mode != "ask" && !ci)
+}
+
 /// Unix socket paths are limited to about this many bytes.
 const SOCKET_PATH_LIMIT: usize = 100;
+
+/// Whether a daemon of the tree at `root` answers, for `tx0 doctor`.
+#[cfg(unix)]
+pub(crate) fn running(root: &Path, context: &crate::Context) -> bool {
+    let state = crate::State::for_root(root, context);
+    state.index.parent().is_some_and(|dir| std::os::unix::net::UnixStream::connect(socket(dir)).is_ok())
+}
+
+#[cfg(not(unix))]
+pub(crate) fn running(_: &Path, _: &crate::Context) -> bool {
+    false
+}
 
 /// The socket of the daemon of the tree whose state is in `dir`: next to the state, or,
 /// where that path is too long for a socket, under a short name in the runtime directory.
 #[cfg_attr(not(unix), allow(dead_code))]
 fn socket(dir: &Path) -> PathBuf {
-    let path = dir.join("daemon");
+    // A daemon of another version would answer as that version: each has its own socket.
+    let path = dir.join(format!("daemon-{}", env!("CARGO_PKG_VERSION")));
     if path.as_os_str().len() <= SOCKET_PATH_LIMIT {
         return path;
     }
-    let base = std::env::var_os("XDG_RUNTIME_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
     let name = tx0_fingerprint::Fingerprint::of("tx0 daemon socket", &path.to_string_lossy().into_owned());
-    base.join(format!("tx0-{}", &name.to_hex()[..20]))
+    let name = format!("tx0-{}", &name.to_hex()[..20]);
+    // The runtime directory and the temporary directory can be long too; /tmp is not, and a
+    // directory there that only this user may enter keeps other users from its sockets.
+    let short = |base: &Path| base.join(&name).as_os_str().len() <= SOCKET_PATH_LIMIT;
+    if let Some(base) = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|b| short(b)) {
+        return base.join(name);
+    }
+    let temp = std::env::temp_dir();
+    if temp != Path::new("/tmp") && short(&temp) {
+        return temp.join(name);
+    }
+    private_tmp().map_or_else(|| Path::new("/tmp").join(&name), |dir| dir.join(&name))
+}
+
+/// `/tmp/tx0-<uid>`, created for this user alone, or `None` if it belongs to someone else or
+/// cannot be made.
+#[cfg(unix)]
+fn private_tmp() -> Option<PathBuf> {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+    let uid = std::fs::metadata(std::env::var_os("HOME")?).ok()?.uid();
+    let dir = PathBuf::from(format!("/tmp/tx0-{uid}"));
+    let _ = std::fs::DirBuilder::new().mode(0o700).create(&dir);
+    let meta = std::fs::symlink_metadata(&dir).ok()?;
+    (meta.is_dir() && meta.uid() == uid && meta.permissions().mode() & 0o077 == 0).then_some(dir)
+}
+
+#[cfg(not(unix))]
+fn private_tmp() -> Option<PathBuf> {
+    None
 }
 
 /// Commands a daemon answers.
 #[cfg_attr(not(unix), allow(dead_code))]
 const SERVED: [&str; 6] = ["check", "hook", "fix", "suppress", "explain", "baseline"];
 
-/// Options of the served commands that take a value.
+/// The options of any command that take a value, so that the value is not read as a path.
+/// A test checks that every option the parsers take a value for is listed.
 #[cfg_attr(not(unix), allow(dead_code))]
-const WITH_VALUE: [&str; 13] = [
-    "--profile",
-    "--use",
-    "--format",
-    "--since",
+const WITH_VALUE: [&str; 27] = [
     "--baseline",
-    "--level",
-    "--tier",
-    "--max-findings",
-    "--root",
+    "--block",
+    "--branch",
+    "--budget",
+    "--client",
+    "--color",
+    "--coverage",
+    "--depth",
     "--finding",
-    "--reason",
-    "--until",
+    "--format",
+    "--idle",
+    "--level",
+    "--max-findings",
     "--output",
+    "--pack",
+    "--path",
+    "--profile",
+    "--project",
+    "--reason",
+    "--root",
+    "--since",
+    "--skip",
+    "--sort",
+    "--tier",
+    "--top",
+    "--until",
+    "--use",
 ];
 
 #[cfg(unix)]
@@ -114,6 +196,7 @@ mod unix {
     use tx0_sys::watch::Watcher;
 
     use super::{SERVED, WARM, WITH_VALUE, Warm, socket};
+    use crate::hot::{self, Deltas};
     use crate::{
         Context, Error, State, Target, apply_events, error_text, exit_code, run, today, watch_below,
     };
@@ -154,7 +237,7 @@ mod unix {
         let state = State::for_root(&target.root, context);
         let path = socket(state.index.parent()?);
         let Ok(stream) = UnixStream::connect(&path) else {
-            if mode == "1" {
+            if super::starts_daemon(&mode, command) {
                 start(&target.root);
                 // Said only in a terminal: the hook and tools read standard error.
                 if command != "hook" && context.console.progress() {
@@ -185,7 +268,13 @@ mod unix {
         waiting.progress().set_phase(tx0_check::Phase::Other);
         let answer = ask(stream, args, input.as_deref());
         drop(waiting);
-        let (code, stdout, stderr) = answer.ok()?;
+        let Ok((code, stdout, stderr)) = answer else {
+            // The command runs alone, with the input it would have read.
+            if let (Some(text), Ok(mut slot)) = (input, super::INPUT.lock()) {
+                *slot = Some(text);
+            }
+            return None;
+        };
         let _ = io::stdout().write_all(&stdout);
         let _ = io::stdout().flush();
         let _ = io::stderr().write_all(&stderr);
@@ -198,13 +287,13 @@ mod unix {
     /// Starts a daemon for `root` in the background, for the next command.
     fn start(root: &Path) {
         let Ok(program) = std::env::current_exe() else { return };
-        let _ = Command::new(program)
-            .args(["daemon", "--detach"])
-            .arg(root)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn();
+        let mut command = Command::new(program);
+        command.args(["daemon", "--detach"]);
+        // How long it waits for requests, for tests and for people who want it shorter.
+        if let Ok(idle) = std::env::var("TX0_DAEMON_IDLE") {
+            command.args(["--idle", &idle]);
+        }
+        let _ = command.arg(root).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
     }
 
     /// Sends a request and reads the answer: exit code, standard output and error.
@@ -276,6 +365,7 @@ mod unix {
         let notifications = watcher.descriptor();
         // What the refresh needed for a moment is not needed while the daemon waits.
         process::trim_memory();
+        let _ = crate::check::shared_checker();
 
         let _ = fs::remove_file(&path);
         let listener = UnixListener::bind(&path).map_err(|e| Error::Io(path.clone(), e))?;
@@ -291,10 +381,13 @@ mod unix {
             );
         }
         let mut warm = Arc::new(Warm { root: root.clone(), index });
+        // The summaries and callers of the tree, mapped once and seen by every child.
+        let state_dir = state.index.parent().unwrap_or(&root).to_owned();
+        let mut deltas = Deltas::new(&state_dir);
         let mut last = Instant::now();
-        let mut running = 0usize;
         loop {
-            running = running.saturating_sub(process::reap());
+            deltas.ended(&process::reap_each());
+            let running = deltas.running();
             let left = idle.saturating_sub(last.elapsed());
             if left.is_zero() && running == 0 {
                 break;
@@ -320,18 +413,28 @@ mod unix {
             }
             let Ok((stream, _)) = listener.accept() else { continue };
             last = Instant::now();
-            match process::fork().map_err(io_error)? {
-                Forked::Child => {
+            // Every delta of a request that has answered is applied before the fork.
+            let view = deltas.view();
+            let (n, dir, name) = deltas.start();
+            match process::fork() {
+                Ok(Forked::Child) => {
                     drop(listener);
                     if let Ok(mut slot) = WARM.lock() {
                         *slot = Some(Arc::clone(&warm));
                     }
+                    hot::begin_request(view, dir, name);
                     let code = i32::from(answer(stream, context).is_err());
                     process::exit_now(code);
                 }
-                Forked::Parent(_) => running += 1,
+                Ok(Forked::Parent(pid)) => deltas.forked(n, pid),
+                Err(e) => {
+                    deltas.not_forked(n);
+                    return Err(io_error(e));
+                }
             }
         }
+        // The next daemon starts from what this one's requests computed.
+        deltas.persist(&state_dir);
         let _ = fs::remove_file(&path);
         // The next command without a daemon starts from what the daemon saw.
         let _ = state.save(&warm.index);
@@ -397,6 +500,8 @@ mod unix {
         let mut err = Vec::new();
         (&errors).rewind()?;
         (&errors).read_to_end(&mut err)?;
+        // Before the answer, so the next request sees what this one computed.
+        hot::finish_request();
         stream.write_all(format!("{code} {} {}\n", out.len(), err.len()).as_bytes())?;
         stream.write_all(&out)?;
         stream.write_all(&err)?;
@@ -409,5 +514,52 @@ mod unix {
         let file = fs::OpenOptions::new().read(true).write(true).create_new(true).open(&path)?;
         fs::remove_file(&path)?;
         Ok(file)
+    }
+}
+
+#[cfg(test)]
+mod value_options {
+    use super::WITH_VALUE;
+
+    /// Every option that a command line parser of this crate takes a value for.
+    fn parsed_options() -> Vec<String> {
+        let sources = [
+            include_str!("lib.rs"),
+            include_str!("report.rs"),
+            include_str!("gate.rs"),
+            include_str!("coverage.rs"),
+            include_str!("quality.rs"),
+            include_str!("remote/mod.rs"),
+            include_str!("setup/mod.rs"),
+            include_str!("setup/doctor.rs"),
+        ];
+        let mut options = Vec::new();
+        for source in sources {
+            for call in ["take_text(", "take_value(", "take_all("] {
+                for (at, _) in source.match_indices(call) {
+                    let rest = &source[at + call.len()..];
+                    let Some(open) = rest.find('"') else { continue };
+                    if rest[..open].contains(')') {
+                        continue;
+                    }
+                    let name = &rest[open + 1..];
+                    let Some(close) = name.find('"') else { continue };
+                    let name = &name[..close];
+                    if name.starts_with("--") && !options.iter().any(|o| o == name) {
+                        options.push(name.to_owned());
+                    }
+                }
+            }
+        }
+        options
+    }
+
+    #[test]
+    fn every_option_with_a_value_is_known_to_the_client() {
+        let options = parsed_options();
+        assert!(options.iter().any(|o| o == "--budget"), "{options:?}");
+        for option in &options {
+            assert!(WITH_VALUE.contains(&option.as_str()), "{option} takes a value but is not in WITH_VALUE");
+        }
     }
 }

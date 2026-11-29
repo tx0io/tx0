@@ -18,7 +18,7 @@ impl FinalizeOverload {
     pub(crate) fn new() -> Self {
         Self(info(
             "finalize-overload",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a method named finalize has parameters or a result, so the runtime never calls it",

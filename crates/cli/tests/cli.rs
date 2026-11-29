@@ -279,7 +279,7 @@ fn mcp_serves_tools_to_agents() {
         Some("2025-06-18")
     );
     let tools = replies[1].get("result").unwrap().get("tools").unwrap().as_array().unwrap();
-    assert_eq!(tools.len(), 10);
+    assert_eq!(tools.len(), 12);
     let text = |answer: &tx0_json::Value| {
         let items = answer.get("result").unwrap().get("content").unwrap().as_array().unwrap();
         items[0].get("text").unwrap().as_str().unwrap().to_owned()
@@ -437,7 +437,7 @@ fn rules_run_only_on_files_of_their_language() {
     let listing = fx.run(&["rules", &fx.arg("a"), "--path", "src/main.py"]).unwrap();
     let running: Vec<&str> =
         listing.lines().filter(|l| l.contains("  runs ")).map(|l| l.split(' ').next().unwrap()).collect();
-    assert!(running.contains(&"tx0/python:self-assignment"), "{listing}");
+    assert!(running.contains(&"tx0/python:identical-operands"), "{listing}");
     // The rules that look at every text file run too.
     assert!(
         running.iter().all(|id| id.starts_with("tx0/python:") || id.starts_with("tx0/secrets:")),

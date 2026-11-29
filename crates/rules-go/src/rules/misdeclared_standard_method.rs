@@ -21,7 +21,7 @@ impl MisdeclaredStandardMethod {
     pub(crate) fn new() -> Self {
         Self(info(
             "misdeclared-standard-method",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a method has the name of a standard interface's method but another signature, so it is not used",

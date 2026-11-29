@@ -22,7 +22,7 @@ impl ElementContentConflict {
     pub(crate) fn new() -> Self {
         Self(info(
             "element-content-conflict",
-            Tier::Default,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "a JSX element has children together with `dangerouslySetInnerHTML`, or is a void element with children",

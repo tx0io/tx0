@@ -23,7 +23,7 @@
 
 mod conditions;
 
-use tx0_syntax::scan::{ByteSet, blank_run};
+use tx0_syntax::scan::{ByteSet, blank_run, find_byte};
 use tx0_syntax::{Lexed, SyntaxKind, TriviaClass, scratch};
 
 use self::conditions::{Conditional, Tracker};
@@ -237,11 +237,10 @@ impl Lexer<'_> {
     fn line_comment(&mut self) {
         let mut at = self.pos + 2;
         loop {
-            let Some(newline) = self.text[at..].iter().position(|&byte| byte == b'\n') else {
+            let Some(end) = find_byte(b'\n', self.text, at) else {
                 self.pos = self.text.len();
                 return;
             };
-            let end = at + newline;
             let before = &self.text[self.pos..end];
             if before.ends_with(b"\\") || before.ends_with(b"\\\r") {
                 at = end + 1;
@@ -254,8 +253,17 @@ impl Lexer<'_> {
 
     fn block_comment(&mut self) {
         let start = self.pos;
-        if let Some(at) = self.text[start + 2..].windows(2).position(|pair| pair == b"*/") {
-            self.pos = start + 2 + at + 2;
+        // The first `*` followed by `/`, found a word at a time.
+        let mut from = start + 2;
+        let end = loop {
+            match find_byte(b'*', self.text, from) {
+                Some(star) if self.text.get(star + 1) == Some(&b'/') => break Some(star),
+                Some(star) => from = star + 1,
+                None => break None,
+            }
+        };
+        if let Some(star) = end {
+            self.pos = star + 2;
         } else {
             self.pos = self.text.len();
             self.error(start, self.pos, "unterminated comment");

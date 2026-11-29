@@ -11,14 +11,19 @@ use std::time::{Duration, Instant};
 
 mod agents;
 mod atomic;
+mod certainty;
 mod changes;
 mod check;
+mod clients;
 pub mod console;
 mod coverage;
 pub mod daemon;
 mod explain;
 mod fix;
 mod gate;
+mod hot;
+mod introduced;
+mod jsonc;
 mod last;
 mod live;
 pub mod lsp;
@@ -29,6 +34,8 @@ mod quality;
 mod remote;
 mod report;
 mod reuse;
+mod session;
+mod setup;
 mod suppress;
 mod ui;
 
@@ -36,6 +43,10 @@ use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::Fingerprint;
 use tx0_index::{Changes, Index, Options, Scope, Tree};
 use tx0_sys::watch::{Event, Watcher};
+
+/// Identifies this build in cache keys: the version and a fingerprint of the sources, which
+/// the build script computes.
+pub(crate) const BUILD: &str = concat!(env!("CARGO_PKG_VERSION"), "+", env!("TX0_SOURCES"));
 
 pub const USAGE: &str = "\
 usage: tx0 <command> [options]
@@ -59,8 +70,6 @@ commands:
                          0 shows all
     --root DIR           the root of the tree; by default the nearest directory above
                          the first PATH with tx0.toml or .git
-    --push               then push the findings of the tree to the tx0 server, as
-                         `tx0 push` does; takes its options too
   fix [PATH...]         apply the fixes that keep behaviour
     --unsafe             also apply fixes that may change behaviour
     --finding ID         apply the fix of this finding only, safe or not; may be repeated
@@ -95,12 +104,28 @@ commands:
                          write the current findings to a baseline, by default the file
                          named in tx0.toml or tx0-baseline.txt
   hook [FILE...]         check files after an edit, for the hooks of coding agents; without
-                         FILE, reads the hook's JSON on standard input; prints findings that
-                         are new against HEAD on standard error and exits with 2; checks
-                         with the profile agent unless tx0.toml names one or --profile,
-                         --use or --tier say otherwise
-  init [PATH] [--agents] write a commented tx0.toml; with --agents, print configuration for
-                         coding agents and a section for AGENTS.md instead
+                         FILE, reads the hook's JSON on standard input; prints what the
+                         agent introduced in its session on standard error and exits with 2;
+                         checks with the profile agent unless tx0.toml names one or
+                         --profile, --use or --tier say otherwise
+    --before             note the files before an edit instead, for a hook that runs then
+    --block C            the least certainty that blocks: high (default), medium or low;
+                         less certain findings are hints
+    --budget N           the tokens the report may take (default 1500)
+  setup                  set tx0 up for the agents, CI, pre-commit tools and editors found
+                         in the repository: shows a plan, then writes it
+    --yes, --dry-run     apply without asking; print the changes and write nothing
+    --client NAME        set up this coding agent instead of those found; may be repeated
+    --undo               take back what setup wrote
+  doctor                 check the setup: binary, configuration, tool server, hook, cache,
+                         daemon
+  init [PATH]            write a commented tx0.toml
+  init --agents          tx0 setup --yes for the coding agents only; files outside the
+                         repository are changed only with --user
+    --client NAME        configure this client instead: claude, codex, cursor, gemini,
+                         copilot, cline, windsurf, zed or aider; may be repeated
+    --dry-run            show the changes as a diff and write nothing
+    --user               also change files outside the repository
   rules [PATH] [--path FILE]
                          list the rules with their pack, depth, tier and level, and whether
                          each runs on FILE
@@ -134,20 +159,9 @@ commands:
                          keep the index of PATH in memory and answer check, hook, fix,
                          suppress and explain for it, until no request came for DURATION
                          (such as 30s or 10m; 10m by default); `tx0` asks a running daemon
-                         and works alone otherwise. TX0_DAEMON=1 starts one on demand,
-                         TX0_DAEMON=0 never asks one
-  login [URL]            log in to a tx0 server (by default https://app.tx0.io) in the
-                         browser and keep the token in the system keychain
-    --no-browser         only print the address and the code
-  logout [URL]           revoke and forget the token of a server
-  whoami [URL]           show the account of the token
-  push [PATH]            send the findings of the last check to the tx0 server, as a delta
-                         when the server has the previous push; checks first if the tree
-                         changed since. Source code is sent only when both [server]
-                         snippets in tx0.toml and the server's policy allow it
-    --project ORG/NAME   the project on the server, instead of [server] project
-    --branch NAME        the branch, when git and CI do not say
-    --dry-run            print what would be sent and send nothing
+                         and works alone otherwise. A hook starts one when none answers,
+                         unless CI is set; TX0_DAEMON=1 lets every command start one,
+                         TX0_DAEMON=ask none, and TX0_DAEMON=0 never asks one
   help                   show this text
 
 options:
@@ -350,7 +364,10 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
     let context = context.clone();
     let write = |r: io::Result<()>| r.map_err(|e| Error::Io(PathBuf::from("<output>"), e));
     match args {
+        [] if setup::offer(out)? => Ok(()),
         [] | ["help" | "--help" | "-h"] => write(out.write_all(USAGE.as_bytes())),
+        ["setup", rest @ ..] => setup::run(rest, out),
+        ["doctor", rest @ ..] => setup::doctor::run(rest, &context, out),
         ["--version"] => write(writeln!(out, "tx0 {}", env!("CARGO_PKG_VERSION"))),
         ["check", rest @ ..] => {
             let mut rest = rest.to_vec();
@@ -377,6 +394,7 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
                 dry_run: take_flag(&mut rest, "--dry-run"),
                 diff: take_flag(&mut rest, "--diff"),
                 ids: take_all(&mut rest, "--finding")?,
+                named_safe_only: false,
             };
             let root = take_text(&mut rest, "--root")?;
             fix::run(&Target::find(&paths(&rest)?, root)?, &options, &context, out)
@@ -402,24 +420,18 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
             let output = take_text(&mut rest, "--output")?;
             check::baseline(&Target::find(&paths(&rest)?, None)?, output, &context, out)
         }
-        ["hook", rest @ ..] => {
-            let mut rest = rest.to_vec();
-            let root = take_text(&mut rest, "--root")?;
-            let choice = check::Choice::parse(&mut rest).map_err(|e| Error::Hook(Box::new(e)))?;
-            let choice = if choice.is_empty() { check::Choice::for_hook() } else { choice };
-            let files = paths(&rest)?;
-            agents::hook(&files, root, &choice, &context, io::stdin().lock()).map_err(|e| match e {
-                Error::Feedback(_) => e,
-                other => Error::Hook(Box::new(other)),
-            })
-        }
+        ["hook", rest @ ..] => hook_command(rest, &context, out).map_err(|e| match e {
+            Error::Feedback(_) => e,
+            other => Error::Hook(Box::new(other)),
+        }),
         ["rules", rest @ ..] => rules_command(rest, out),
         ["packs", rest @ ..] => packs_command(rest, out),
         ["init", rest @ ..] => {
             let mut rest = rest.to_vec();
             if take_flag(&mut rest, "--agents") {
-                one_path(&rest)?;
-                write(out.write_all(agents::INIT.as_bytes()))
+                let clients = take_all(&mut rest, "--client")?;
+                let (dry_run, user) = (take_flag(&mut rest, "--dry-run"), take_flag(&mut rest, "--user"));
+                setup::agents(&Target::find(&paths(&rest)?, None)?.root, &clients, dry_run, user, out)
             } else {
                 init(&canonical(&one_path(&rest)?)?, out)
             }
@@ -514,6 +526,27 @@ fn packs_command(rest: &[&str], out: &mut dyn Write) -> Result<(), Error> {
     let choice = check::Choice::parse(&mut rest)?;
     let listing = check::packs_listing(&canonical(&one_path(&rest)?)?, &choice, json)?;
     out.write_all(listing.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+}
+
+/// `tx0 hook [--before] [--block C] [--budget N] [--root DIR] [FILE...]`.
+fn hook_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
+    let mut rest = rest.to_vec();
+    let mut options = agents::HookOptions { before: take_flag(&mut rest, "--before"), ..Default::default() };
+    if let Some(block) = take_text(&mut rest, "--block")? {
+        options.block = certainty::Certainty::parse(block).ok_or_else(|| {
+            Error::Usage(format!("unknown certainty `{block}`, expected high, medium or low"))
+        })?;
+    }
+    if let Some(budget) = take_value(&mut rest, "--budget")? {
+        options.budget = budget;
+    }
+    let root = take_text(&mut rest, "--root")?;
+    let choice = check::Choice::parse(&mut rest)?;
+    if !choice.is_empty() {
+        options.choice = choice;
+    }
+    let files = paths(&rest)?;
+    agents::hook(&files, root, &options, context, io::stdin().lock(), out)
 }
 
 /// `tx0 ui` with its options.
@@ -1121,7 +1154,7 @@ fn init(root: &Path, out: &mut dyn Write) -> Result<(), Error> {
     }
     write!(
         out,
-        "\nnext:\n  tx0 check                  check the tree\n  tx0 check --since main     only findings that are new since main\n\neditors: run `tx0 lsp` as the language server\nagents:  add `tx0 mcp` as a tool server, for example `claude mcp add tx0 -- tx0 mcp`;\n         `tx0 init --agents` prints hooks and configuration for more clients\n"
+        "\nnext:\n  tx0 check                  check the tree\n  tx0 check --since main     only findings that are new since main\n\neditors: run `tx0 lsp` as the language server\nagents:  add `tx0 mcp` as a tool server, for example `claude mcp add tx0 -- tx0 mcp`;\n         `tx0 setup` configures the coding agents it finds\n"
     )
     .map_err(output)
 }

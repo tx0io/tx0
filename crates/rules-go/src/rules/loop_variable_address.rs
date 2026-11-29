@@ -31,7 +31,7 @@ impl LoopVariableAddress {
     pub(crate) fn new() -> Self {
         Self(info(
             "loop-variable-address",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "the address of a range variable is kept beyond its iteration, before Go 1.22, so all copies point to one variable",

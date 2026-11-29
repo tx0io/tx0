@@ -20,7 +20,7 @@ impl LoopPastArrayEnd {
     pub(crate) fn new() -> Self {
         Self(info(
             "loop-past-array-end",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-193"],
             "a loop over an array runs one step past its end because its condition uses `<=`",

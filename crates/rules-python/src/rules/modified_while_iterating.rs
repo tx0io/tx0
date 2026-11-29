@@ -27,7 +27,7 @@ impl ModifiedWhileIterating {
     pub(crate) fn new() -> Self {
         Self(info(
             "modified-while-iterating",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a loop adds to or removes from the collection it is walking",

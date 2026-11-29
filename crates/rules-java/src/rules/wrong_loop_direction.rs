@@ -25,7 +25,7 @@ impl WrongLoopDirection {
     pub(crate) fn new() -> Self {
         Self(info(
             "wrong-loop-direction",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a loop steps its counter away from the bound of its condition",

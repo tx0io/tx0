@@ -20,7 +20,7 @@ impl ArrayEquals {
     pub(crate) fn new() -> Self {
         Self(info(
             "array-equals",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "arrays are compared with `equals`, which compares references",

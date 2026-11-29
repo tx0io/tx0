@@ -15,7 +15,8 @@ use crate::hierarchy::{hierarchy, implicit_method, implicit_supers, methods};
 /// It reports a name that no method of the hierarchy has, and a number of arguments that no
 /// method of that name takes when none of them has variable arity. A call without a
 /// receiver also searches the classes around the call, and is left alone when the file
-/// imports static members that could supply the name.
+/// imports static members that could supply the name. Neither is a receiver whose simple
+/// name a static import could make a field, nor a hierarchy with a stub of a JDK type.
 pub(crate) struct UndeclaredMethodCall(RuleInfo);
 
 impl UndeclaredMethodCall {
@@ -51,6 +52,15 @@ impl Rule for UndeclaredMethodCall {
     }
 }
 
+/// Whether a static import of the file could bring in a field named `name`: an import on
+/// demand, or a single import of that name.
+fn static_field_possible(summary: &tx0_project::Summary, name: &str) -> bool {
+    summary.imports.iter().any(|i| {
+        i.flags & tx0_project::summary::flag::IMPORT_STATIC != 0
+            && (i.flags & tx0_project::summary::flag::ON_DEMAND != 0 || summary.str(i.name) == name)
+    })
+}
+
 /// What a method name finds in a set of hierarchies.
 enum Lookup {
     /// No method of that name.
@@ -71,6 +81,13 @@ impl ProjectRule for UndeclaredMethodCall {
             let owner = summary.str(r.owner);
             // The types whose hierarchies the name is looked up in, and how to name them.
             let (roots, shown): (Vec<TypeId>, String) = match r.kind {
+                // `JvmMetrics.name()` with `import static ...JvmMetricsInfo.*`: the receiver may
+                // be a static field of that name rather than the type.
+                RefKind::Call | RefKind::StaticCall
+                    if !owner.contains('.') && static_field_possible(summary, owner) =>
+                {
+                    continue;
+                }
                 RefKind::Call | RefKind::StaticCall => match cx.resolve(r.ctx, owner) {
                     Resolved::Type(t) => (vec![t], format!("`{}`", cx.decl(t).0.nested_name(t.decl))),
                     _ => continue,
