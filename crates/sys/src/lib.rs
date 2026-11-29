@@ -11,6 +11,7 @@ pub mod alloc;
 pub mod counting;
 pub mod cpu;
 pub mod heap;
+pub mod lock;
 pub mod map;
 pub mod path;
 pub mod process;

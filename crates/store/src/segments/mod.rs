@@ -41,7 +41,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt;
-use std::fs::{self, File, OpenOptions, TryLockError};
+use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufWriter, ErrorKind};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
@@ -814,14 +814,10 @@ impl View {
         let file =
             OpenOptions::new().write(true).create(true).truncate(false).open(self.root.join("lock"))?;
         if wait {
-            file.lock()?;
+            tx0_sys::lock::lock(&file)?;
             return Ok(Some(file));
         }
-        match file.try_lock() {
-            Ok(()) => Ok(Some(file)),
-            Err(TryLockError::WouldBlock) => Ok(None),
-            Err(TryLockError::Error(error)) => Err(error),
-        }
+        Ok(tx0_sys::lock::try_lock(&file)?.then_some(file))
     }
 
     /// Merges runs as sealing does, if no other handle holds the store lock.
@@ -1082,15 +1078,13 @@ fn write_run_of(dir: &Path, id: u64, len: u64, entries: &[Entry]) -> io::Result<
 /// Locks the sidecar of segment `id` if no process holds it. `None` if one does or it is gone.
 fn try_lock_sidecar(dir: &Path, id: u64) -> io::Result<Option<File>> {
     let path = catalog::segment_path(dir, id, SIDECAR);
-    let file = match OpenOptions::new().append(true).open(&path) {
+    let file = match disk::open_append(&path) {
         Ok(file) => file,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error),
     };
-    match file.try_lock() {
-        Ok(()) => {}
-        Err(TryLockError::WouldBlock) => return Ok(None),
-        Err(TryLockError::Error(error)) => return Err(error),
+    if !tx0_sys::lock::try_lock(&file)? {
+        return Ok(None);
     }
     // The writer that sealed the segment may have removed the sidecar and let go of it
     // between the opening and the locking: then the lock is on a file that is no longer there.
@@ -1179,7 +1173,8 @@ impl Writer {
             }
             // Full, or a crash left the sidecar behind the segment: seal what the segment holds.
             let (entries, end) = catalog::scan(&file, SEGMENT_HEADER, file_len)?;
-            disk::sync(&file)?;
+            // Windows syncs only through a handle that may write.
+            disk::sync(&disk::open_append(&catalog::segment_path(&view.dir, id, SEGMENT))?)?;
             let row = write_run_of(&view.dir, id, end, &entries)?;
             disk::remove(&catalog::segment_path(&view.dir, id, SIDECAR))?;
             drop(sidecar);
@@ -1219,13 +1214,9 @@ impl Writer {
                 id += 1;
                 continue;
             };
-            match sidecar.try_lock() {
-                Ok(()) => {}
-                Err(TryLockError::WouldBlock) => {
-                    id += 1;
-                    continue;
-                }
-                Err(TryLockError::Error(error)) => return Err(error),
+            if !tx0_sys::lock::try_lock(&sidecar)? {
+                id += 1;
+                continue;
             }
             let segment_path = catalog::segment_path(&view.dir, id, SEGMENT);
             let Some(segment) = disk::create_new(&segment_path, &format::segment_header(id))? else {

@@ -11,9 +11,10 @@ use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-/// Opens a file for appending. This changes nothing, so it is not a step.
+/// Opens a file for appending. This changes nothing, so it is not a step. The handle may
+/// read as well, which Windows requires of a handle that locks.
 pub(crate) fn open_append(path: &Path) -> io::Result<File> {
-    OpenOptions::new().append(true).open(path)
+    OpenOptions::new().read(true).append(true).open(path)
 }
 
 pub(crate) fn write(file: &mut File, bytes: &[u8]) -> io::Result<()> {
@@ -61,7 +62,7 @@ pub(crate) fn create_new(path: &Path, bytes: &[u8]) -> io::Result<Option<File>> 
     if killed() {
         return Err(kill_error());
     }
-    let mut file = match OpenOptions::new().append(true).create_new(true).open(path) {
+    let mut file = match OpenOptions::new().read(true).append(true).create_new(true).open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == ErrorKind::AlreadyExists => return Ok(None),
         Err(error) => return Err(error),
