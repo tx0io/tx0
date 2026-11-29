@@ -159,6 +159,8 @@ fn lower_tree(tree: &SyntaxTree, scopes: &Scopes<'_>, options: &Options) -> Lowe
     let mut out = Vec::new();
     let mut names: HashMap<String, u32> = HashMap::new();
     let effectful = if options.expanded { Vec::new() } else { effectful_macros(tree.root()) };
+    // The builder of the last body, kept for its buffers.
+    let mut spare = None;
     for def in function_definitions(tree.root()) {
         let Some(body) = def.child(COMPOUND_STMT) else { continue };
         let name = def
@@ -171,9 +173,9 @@ fn lower_tree(tree: &SyntaxTree, scopes: &Scopes<'_>, options: &Options) -> Lowe
         *count += 1;
         let path = if *count > 1 { format!("{name}.{}", *count - 1) } else { name };
         let lowered = if !options.expanded && opaque_as_written(scopes, &effectful, def) {
-            opaque_body(def, &path)
+            opaque_body(def, &path, &mut spare)
         } else {
-            Fn::lower(scopes, def, body, &path, options)
+            Fn::lower(scopes, def, body, &path, options, &mut spare)
         };
         out.push(LoweredBody { node: def.id(), body: lowered });
     }
@@ -246,13 +248,26 @@ fn effectful_macros(root: SyntaxNode<'_>) -> Vec<Vec<u8>> {
     out
 }
 
+/// A builder for a new function body: the spare one, reset, or a new one.
+fn builder(spare: &mut Option<Builder>, key: FuncKey, def: SyntaxNode<'_>) -> Builder {
+    match spare.take() {
+        Some(mut b) => {
+            b.reset(key, BodyKind::Function, span(def));
+            b
+        }
+        None => Builder::new(key, BodyKind::Function, span(def)),
+    }
+}
+
 /// A body that stands for a function the lowering does not understand.
-fn opaque_body(def: SyntaxNode<'_>, path: &str) -> Body {
+fn opaque_body(def: SyntaxNode<'_>, path: &str, spare: &mut Option<Builder>) -> Body {
     let key = FuncKey { package: "".into(), path: path.into() };
-    let mut b = Builder::new(key, BodyKind::Function, span(def));
+    let mut b = builder(spare, key, def);
     b.set_flag(BodyFlags::OPAQUE);
     b.terminate(b.entry(), Terminator::Unreachable, span(def));
-    b.finish().unwrap_or_else(|_| unreachable!("a single terminated block"))
+    let body = b.build().unwrap_or_else(|_| unreachable!("a single terminated block"));
+    *spare = Some(b);
+    body
 }
 
 /// The function definitions at the top level of a tree, and inside `extern "C"`-like
@@ -329,12 +344,13 @@ impl<'a, 's> Fn<'a, 's> {
         body: SyntaxNode<'a>,
         path: &str,
         options: &'s Options,
+        spare: &mut Option<Builder>,
     ) -> Body {
         let key = FuncKey { package: "".into(), path: path.into() };
         let mut f = Fn {
             scopes,
             options,
-            b: Builder::new(key.clone(), BodyKind::Function, span(def)),
+            b: builder(spare, key.clone(), def),
             cur: BlockId::ENTRY,
             vars: HashMap::new(),
             storage: storage_of(scopes, def),
@@ -370,12 +386,15 @@ impl<'a, 's> Fn<'a, 's> {
             }
             f.b.seal(label);
         }
-        f.b.finish().unwrap_or_else(|_| {
-            let mut b = Builder::new(key, BodyKind::Function, span(def));
+        let mut b = f.b;
+        let body = b.build().unwrap_or_else(|_| {
+            b.reset(key, BodyKind::Function, span(def));
             b.set_flag(BodyFlags::OPAQUE);
             b.terminate(b.entry(), Terminator::Unreachable, span(def));
-            b.finish().unwrap_or_else(|_| unreachable!("a single terminated block"))
-        })
+            b.build().unwrap_or_else(|_| unreachable!("a single terminated block"))
+        });
+        *spare = Some(b);
+        body
     }
 
     // Blocks.
