@@ -40,6 +40,9 @@ mod samples;
 #[global_allocator]
 static ALLOCATOR: Counting = Counting::new();
 
+/// The stack of each worker thread.
+const STACK: usize = 256 << 20;
+
 /// Each sample is analysed as many times as it takes to make about this many bytes.
 const SAMPLE_BYTES: usize = 4 << 20;
 
@@ -360,7 +363,12 @@ fn measure(packs: &[LanguagePack], plans: &[Vec<Planned<'_>>], files: &[File], j
     );
     thread::scope(|scope| {
         for _ in 0..jobs.min(files.len()).max(1) {
-            scope.spawn(|| worker(packs, plans, files, &next, &totals));
+            // The real trees have files nested deeper than the parsers of a default stack
+            // reach, and the measuring wrapper adds frames of its own.
+            thread::Builder::new()
+                .stack_size(STACK)
+                .spawn_scoped(scope, || worker(packs, plans, files, &next, &totals))
+                .expect("a worker thread starts");
         }
     });
     totals.into_inner().unwrap_or_else(std::sync::PoisonError::into_inner)
