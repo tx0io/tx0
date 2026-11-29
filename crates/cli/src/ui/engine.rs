@@ -553,19 +553,52 @@ impl Engine<'_> {
         tx0_diagnostics::sort_findings(&mut found);
         let mut replaced = Vec::new();
         for path in touched.iter().chain(&removed) {
-            let mine: Vec<Finding> = found.iter().filter(|f| &f.path == path).cloned().collect();
+            let from = found.partition_point(|f| f.path.as_str() < path.as_str());
+            let to = from + found[from..].partition_point(|f| &f.path == path);
+            let mine = found[from..to].to_vec();
             let fresh: Vec<bool> = mine.iter().map(|f| self.is_fresh(f)).collect();
             // Ids of the file's findings among themselves; `settle` checks them against all.
             let ids = finding_ids(&mine);
-            let start = self.all.partition_point(|f| f.path.as_str() < path.as_str());
-            let end = start + self.all[start..].partition_point(|f| &f.path == path);
-            self.all.splice(start..end, mine.iter().cloned());
-            self.fresh.splice(start..end, fresh.iter().copied());
-            self.ids.splice(start..end, ids.iter().cloned());
             replaced.push((path.clone(), mine, fresh, ids));
         }
+        self.replace_files(&replaced);
         let timing = Timing { millis: millis(start), files: report.checked, cached: report.cached };
         Ok(Some(Update::Files { replaced, timing }))
+    }
+
+    /// Puts the findings of each replaced file in place of those it had, in one pass over
+    /// all findings, which are ordered by path. Of a path replaced twice the later counts.
+    fn replace_files(&mut self, replaced: &[Replaced]) {
+        let mut order: Vec<usize> = (0..replaced.len()).collect();
+        order.sort_by(|&a, &b| replaced[a].0.cmp(&replaced[b].0).then(b.cmp(&a)));
+        order.dedup_by(|a, b| replaced[*a].0 == replaced[*b].0);
+        let added: usize = order.iter().map(|&i| replaced[i].1.len()).sum();
+        let capacity = self.all.len() + added;
+        let (mut all, mut fresh, mut ids) =
+            (Vec::with_capacity(capacity), Vec::with_capacity(capacity), Vec::with_capacity(capacity));
+        let old = std::mem::take(&mut self.all)
+            .into_iter()
+            .zip(std::mem::take(&mut self.fresh))
+            .zip(std::mem::take(&mut self.ids));
+        let mut old = old.peekable();
+        for &i in &order {
+            let (path, mine, mine_fresh, mine_ids) = &replaced[i];
+            while let Some(((finding, f), id)) = old.next_if(|((f, _), _)| f.path.as_str() < path.as_str()) {
+                all.push(finding);
+                fresh.push(f);
+                ids.push(id);
+            }
+            while old.next_if(|((f, _), _)| &f.path == path).is_some() {}
+            all.extend(mine.iter().cloned());
+            fresh.extend(mine_fresh.iter().copied());
+            ids.extend(mine_ids.iter().cloned());
+        }
+        for ((finding, f), id) in old {
+            all.push(finding);
+            fresh.push(f);
+            ids.push(id);
+        }
+        (self.all, self.fresh, self.ids) = (all, fresh, ids);
     }
 
     /// The work after an update was sent: writing the index and the cache, and computing
