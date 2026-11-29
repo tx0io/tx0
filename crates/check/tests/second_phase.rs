@@ -111,6 +111,27 @@ fn an_edit_in_a_body_checks_no_other_file_and_a_signature_checks_its_readers() {
 }
 
 #[test]
+fn a_checker_with_memory_reports_findings_of_the_second_phase_once() {
+    let dir = TempDir::new();
+    let root = dir.path().join("repo");
+    write(
+        &root,
+        "src/a/Shape.java",
+        &SHAPE.replace("double area();", "double area();\n\n  double perimeter();"),
+    );
+    write(&root, "src/b/Square.java", SQUARE);
+    let checker = Checker::with_memory(vec![tx0_java_rules::pack()], 1 << 24);
+    let first = run(&checker, &root, None);
+    assert_eq!(rules(&first).len(), 1);
+    // The analyses come from memory now; the second phase adds its findings to copies.
+    for _ in 0..2 {
+        let again = run(&checker, &root, None);
+        assert_eq!(again.cached, again.checked);
+        assert_eq!(again.findings, first.findings);
+    }
+}
+
+#[test]
 fn positions_of_findings_follow_the_code_when_the_outcome_is_reused() {
     let dir = TempDir::new();
     let root = dir.path().join("repo");

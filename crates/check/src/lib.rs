@@ -789,6 +789,17 @@ impl Checker {
         }
         outcomes.sort_by_key(|(i, _)| *i);
 
+        // Kept here rather than on the checking threads: copies made there would lie among
+        // the freed memory of their parses, which then could not go back to the system while
+        // a server waits. Kept before the second phase adds its findings, which follow from
+        // the whole project and are added again to each copy taken from memory.
+        if let Some(memory) = &self.memory {
+            for (_, outcome) in &outcomes {
+                if let (Some(analysis), Some((key, weight))) = (&outcome.analysis, outcome.remember) {
+                    memory.insert(key, analysis.clone(), weight);
+                }
+            }
+        }
         let mut report = Report::default();
         let mut second: Vec<project::File<'_>> = outcomes
             .iter_mut()
@@ -806,12 +817,6 @@ impl Checker {
                 continue;
             }
             let Some(mut analysis) = outcome.analysis else { continue };
-            // Kept here rather than on the checking threads: copies made there would lie
-            // among the freed memory of their parses, which then could not go back to the
-            // system while a server waits.
-            if let (Some(memory), Some((key, weight))) = (&self.memory, outcome.remember) {
-                memory.insert(key, analysis.clone(), weight);
-            }
             report.checked += 1;
             report.cached += usize::from(outcome.cached);
             report.contents.insert(outcome.path.clone(), outcome.content);
