@@ -788,3 +788,87 @@ impl<'a> Ecma<'_, 'a> {
         self.value_decl(*target, &local, depth + 1)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::{Text, TsPrim, parse};
+
+    fn name(n: &str) -> Text {
+        Text::Name(n.to_owned(), Vec::new())
+    }
+
+    fn generic(n: &str, args: Vec<Text>) -> Text {
+        Text::Name(n.to_owned(), args)
+    }
+
+    #[test]
+    fn names_generics_arrays_and_unions_are_read() {
+        assert_eq!(parse("string"), name("string"));
+        assert_eq!(parse("ns.Inner.Type"), name("ns.Inner.Type"), "qualified names are one name");
+        assert_eq!(parse("Größe"), name("Größe"));
+        assert_eq!(
+            parse("Map<string, number[]>"),
+            generic("Map", vec![name("string"), Text::Array(Box::new(name("number")))])
+        );
+        assert_eq!(
+            parse("Promise<Promise<T>>"),
+            generic("Promise", vec![generic("Promise", vec![name("T")])])
+        );
+        assert_eq!(parse("T[][]"), Text::Array(Box::new(Text::Array(Box::new(name("T"))))));
+        assert_eq!(parse("| A | B"), Text::Union(vec![name("A"), name("B")]), "a leading bar");
+        assert_eq!(parse("(A | B)[]"), Text::Array(Box::new(Text::Union(vec![name("A"), name("B")]))));
+        assert_eq!(parse("((string))"), name("string"));
+    }
+
+    #[test]
+    fn literals_are_their_primitive() {
+        assert_eq!(parse("'a' | \"b\\\"c\" | `t`"), Text::Union(vec![Text::Literal(TsPrim::String); 3]));
+        assert_eq!(parse("1 | -2.5 | 0x1F"), Text::Union(vec![Text::Literal(TsPrim::Number); 3]));
+        assert_eq!(parse("true | false"), Text::Union(vec![Text::Literal(TsPrim::Boolean); 2]));
+    }
+
+    #[test]
+    fn function_types_keep_only_what_they_return() {
+        assert_eq!(parse("(a: number, b?: string) => void"), Text::Function(Box::new(name("void"))));
+        assert_eq!(parse("<T>(x: T) => T[]"), Text::Function(Box::new(Text::Array(Box::new(name("T"))))));
+        assert_eq!(
+            parse("() => () => Promise<void>"),
+            Text::Function(Box::new(Text::Function(Box::new(generic("Promise", vec![name("void")])))))
+        );
+    }
+
+    #[test]
+    fn comments_are_skipped() {
+        assert_eq!(parse("/* the id */ string // trailing"), name("string"));
+        assert_eq!(parse("A /* or */ | B"), Text::Union(vec![name("A"), name("B")]));
+    }
+
+    /// What the model does not read is unknown, never a wrong type.
+    #[test]
+    fn types_the_model_does_not_read_are_unknown() {
+        for text in [
+            "A & B",
+            "T[K]",
+            "{ a: string }",
+            "[string, number]",
+            "<T>",
+            "keyof T",
+            "typeof value",
+            "readonly string[]",
+            "T extends string ? A : B",
+            "Promise<string",
+            "Map<string number>",
+            "string )",
+            "",
+            "?",
+            "(a, b",
+        ] {
+            assert_eq!(parse(text), Text::Unknown, "{text:?}");
+        }
+        // Nesting beyond what any declaration needs gives up instead of recursing on.
+        let deep = format!("{}string{}", "(".repeat(40), ")".repeat(40));
+        assert_eq!(parse(&deep), Text::Unknown);
+        let shallow = format!("{}string{}", "(".repeat(10), ")".repeat(10));
+        assert_eq!(parse(&shallow), name("string"));
+    }
+}
