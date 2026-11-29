@@ -47,20 +47,23 @@ impl Store {
 
 /// The configuration directory of tx0: `TX0_CONFIG_DIR`, else the platform's.
 pub(crate) fn config_dir() -> PathBuf {
-    if let Some(dir) = env::var_os("TX0_CONFIG_DIR").filter(|d| !d.is_empty()) {
+    config_dir_in(&|name| env::var_os(name))
+}
+
+/// [`config_dir`] with the environment variables that `var` gives.
+fn config_dir_in(var: &dyn Fn(&str) -> Option<std::ffi::OsString>) -> PathBuf {
+    if let Some(dir) = var("TX0_CONFIG_DIR").filter(|d| !d.is_empty()) {
         return PathBuf::from(dir);
     }
     if cfg!(windows)
-        && let Some(dir) = env::var_os("APPDATA")
+        && let Some(dir) = var("APPDATA")
     {
         return PathBuf::from(dir).join("tx0");
     }
-    if let Some(dir) = env::var_os("XDG_CONFIG_HOME").filter(|d| !d.is_empty()) {
+    if let Some(dir) = var("XDG_CONFIG_HOME").filter(|d| !d.is_empty()) {
         return PathBuf::from(dir).join("tx0");
     }
-    let home = env::var_os("HOME")
-        .or_else(|| env::var_os("USERPROFILE"))
-        .map_or_else(|| PathBuf::from("."), PathBuf::from);
+    let home = var("HOME").or_else(|| var("USERPROFILE")).map_or_else(|| PathBuf::from("."), PathBuf::from);
     if cfg!(target_os = "macos") {
         home.join("Library/Application Support/tx0")
     } else {
@@ -276,6 +279,40 @@ mod tests {
         assert_eq!(default_server(&dir).as_deref(), Some("https://b"));
         assert!(!dir.join("credentials").exists());
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_configuration_directory_follows_each_system() {
+        let env = |pairs: &'static [(&'static str, &'static str)]| {
+            move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| std::ffi::OsString::from(v))
+        };
+        let home = |rest: &str| PathBuf::from("/home/u").join(rest);
+        // An explicit directory wins everywhere; an empty one counts as unset.
+        assert_eq!(
+            config_dir_in(&env(&[("TX0_CONFIG_DIR", "/x"), ("HOME", "/home/u")])),
+            PathBuf::from("/x")
+        );
+        let platform = if cfg!(target_os = "macos") {
+            home("Library/Application Support/tx0")
+        } else {
+            home(".config/tx0")
+        };
+        assert_eq!(config_dir_in(&env(&[("TX0_CONFIG_DIR", ""), ("HOME", "/home/u")])), platform);
+        // APPDATA is the place on Windows and means nothing elsewhere.
+        let with_appdata = config_dir_in(&env(&[("APPDATA", "/appdata"), ("HOME", "/home/u")]));
+        if cfg!(windows) {
+            assert_eq!(with_appdata, PathBuf::from("/appdata/tx0"));
+        } else {
+            assert_eq!(with_appdata, platform);
+            assert_eq!(
+                config_dir_in(&env(&[("XDG_CONFIG_HOME", "/xdg"), ("HOME", "/home/u")])),
+                PathBuf::from("/xdg/tx0")
+            );
+            assert_eq!(config_dir_in(&env(&[("XDG_CONFIG_HOME", ""), ("HOME", "/home/u")])), platform);
+        }
+        // Without HOME the profile directory, and without either the current directory.
+        assert_eq!(config_dir_in(&env(&[("USERPROFILE", "/home/u")])), platform);
+        assert!(config_dir_in(&env(&[])).starts_with("."));
     }
 
     #[test]

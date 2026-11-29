@@ -111,4 +111,102 @@ mod tests {
         names.sort();
         assert_eq!(names, ["index", "last"]);
     }
+
+    fn names(dir: &Path) -> Vec<String> {
+        let mut names: Vec<String> = fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn paths_with_spaces_and_unicode_are_replaced_and_created() {
+        let dir = tx0_testkit::TempDir::new();
+        let sub = dir.path().join("mit Leerzeichen und Ümlauten ✓");
+        fs::create_dir_all(&sub).unwrap();
+        let path = sub.join("ファイル name.go");
+        replace(&path, b"first", true).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"first");
+        replace(&path, b"second", false).unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"second");
+        assert_eq!(names(&sub), ["ファイル name.go"]);
+    }
+
+    #[test]
+    fn a_failed_write_leaves_the_old_content_and_no_temporary_file() {
+        let dir = tx0_testkit::TempDir::new();
+        let path = dir.path().join("a.go");
+        fs::write(&path, "old").unwrap();
+        let result = replace_with(&path, true, |file| {
+            file.write_all(b"half")?;
+            Err::<(), _>(io::Error::other("the writer gave up"))
+        });
+        assert_eq!(result.unwrap_err().to_string(), "the writer gave up");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "old");
+        assert_eq!(names(dir.path()), ["a.go"]);
+        assert_eq!(replace_with(&path, false, |file| file.write_all(b"new").map(|()| 7)).unwrap(), 7);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "new");
+    }
+
+    #[test]
+    fn a_missing_directory_fails_without_creating_anything() {
+        let dir = tx0_testkit::TempDir::new();
+        let path = dir.path().join("missing/a.go");
+        assert_eq!(replace(&path, b"x", true).unwrap_err().kind(), io::ErrorKind::NotFound);
+        assert!(names(dir.path()).is_empty());
+    }
+
+    /// A read-only file is replaced with the new content and stays read-only, or, where the
+    /// system refuses to replace it, is left as it was; either way nothing else is left.
+    #[test]
+    fn a_read_only_file_is_replaced_whole_or_not_at_all() {
+        let dir = tx0_testkit::TempDir::new();
+        let path = dir.path().join("locked.go");
+        fs::write(&path, "old").unwrap();
+        let mut permissions = fs::metadata(&path).unwrap().permissions();
+        permissions.set_readonly(true);
+        fs::set_permissions(&path, permissions).unwrap();
+        let result = replace(&path, b"new", true);
+        let content = fs::read_to_string(&path).unwrap();
+        let read_only = fs::metadata(&path).unwrap().permissions().readonly();
+        assert_eq!(names(dir.path()), ["locked.go"], "{result:?}");
+        match result {
+            Ok(()) => assert_eq!((content.as_str(), read_only), ("new", true)),
+            Err(_) => assert_eq!(content, "old"),
+        }
+        let mut permissions = fs::metadata(&path).unwrap().permissions();
+        #[allow(clippy::permissions_set_readonly_false)]
+        permissions.set_readonly(false);
+        fs::set_permissions(&path, permissions).unwrap();
+    }
+
+    /// A reader that has the file open keeps reading the old content to its end, and the
+    /// replacement is complete for the next reader. On Windows the open handle may refuse the
+    /// rename; then the old content stays.
+    #[test]
+    fn a_reader_with_the_file_open_sees_old_or_new_content_whole() {
+        use std::io::Read;
+        let dir = tx0_testkit::TempDir::new();
+        let path = dir.path().join("index");
+        let old = vec![b'o'; 100_000];
+        fs::write(&path, &old).unwrap();
+        let mut reader = fs::File::open(&path).unwrap();
+        let mut start = [0; 10];
+        reader.read_exact(&mut start).unwrap();
+        let new = vec![b'n'; 50_000];
+        let result = replace(&path, &new, false);
+        let mut rest = Vec::new();
+        reader.read_to_end(&mut rest).unwrap();
+        assert_eq!(rest.len() + 10, old.len(), "the open file is the old one");
+        assert!(rest.iter().all(|&b| b == b'o'));
+        let now = fs::read(&path).unwrap();
+        match result {
+            Ok(()) => assert_eq!(now, new),
+            Err(_) => assert_eq!(now, old),
+        }
+        drop(reader);
+        assert_eq!(names(dir.path()), ["index"]);
+    }
 }

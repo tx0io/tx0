@@ -453,7 +453,11 @@ pub(crate) struct Probe {
 impl Probe {
     /// The probe of this process: `HOME`, `XDG_CONFIG_HOME` and `PATH`.
     pub(crate) fn of_environment(root: &Path) -> Self {
-        let var = std::env::var_os;
+        Self::of(root, &|name| std::env::var_os(name))
+    }
+
+    /// The probe with the environment variables that `var` gives.
+    fn of(root: &Path, var: &dyn Fn(&str) -> Option<std::ffi::OsString>) -> Self {
         let home = var("HOME").or_else(|| var("USERPROFILE")).map(PathBuf::from);
         let config = var("XDG_CONFIG_HOME")
             .map(PathBuf::from)
@@ -1072,5 +1076,112 @@ mod tests {
         paths.dedup();
         assert_eq!(paths.len(), before, "two changes of one file would undo each other");
         assert!(all.iter().any(|c| matches!(c.edit, Edit::Section { .. }) && c.path == "AGENTS.md"));
+    }
+
+    /// A probe of a made-up machine whose `PATH` is the given directories.
+    fn probe_with_path(path: Vec<std::path::PathBuf>) -> super::Probe {
+        super::Probe {
+            root: std::path::PathBuf::from("/nonexistent"),
+            home: None,
+            config: None,
+            vscode_user: None,
+            path,
+        }
+    }
+
+    #[test]
+    fn programs_are_found_on_path_as_each_system_names_them() {
+        let dir = tx0_testkit::TempDir::new();
+        let (first, second) = (dir.path().join("first dir"), dir.path().join("zweiter-ördner"));
+        std::fs::create_dir_all(&first).unwrap();
+        std::fs::create_dir_all(&second).unwrap();
+        let program = |dir: &std::path::Path, name: &str| {
+            let path = dir.join(name);
+            std::fs::write(&path, "#!/bin/sh\n").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            }
+            path
+        };
+        // Windows runs `name.exe`, `name.cmd` and `name.bat`; elsewhere the name itself.
+        let (claude, codex) = if cfg!(windows) {
+            (program(&second, "claude.cmd"), program(&first, "codex.exe"))
+        } else {
+            (program(&second, "claude"), program(&first, "codex"))
+        };
+        // A directory of the same name is not a program, and relative entries are skipped,
+        // since they depend on where tx0 happens to run.
+        std::fs::create_dir_all(first.join("claude")).unwrap();
+        let probe = probe_with_path(vec!["relative".into(), first.clone(), second.clone()]);
+        assert_eq!(probe.which("claude"), Some(claude));
+        assert_eq!(probe.which("codex"), Some(codex.clone()));
+        assert_eq!(probe.which("gemini"), None);
+        assert!(probe.program("codex") && !probe.program("aider"));
+        // The first directory on PATH wins.
+        let later = if cfg!(windows) { program(&second, "codex.exe") } else { program(&second, "codex") };
+        assert_eq!(probe.which("codex"), Some(codex));
+        let reversed = probe_with_path(vec![second, first]);
+        assert_eq!(reversed.which("codex"), Some(later));
+    }
+
+    #[test]
+    fn a_file_without_permission_to_run_is_not_a_program_on_unix() {
+        let dir = tx0_testkit::TempDir::new();
+        let path = dir.path().join("aider");
+        std::fs::write(&path, "not a program").unwrap();
+        let probe = probe_with_path(vec![dir.path().to_owned()]);
+        if cfg!(unix) {
+            assert_eq!(probe.which("aider"), None, "no execute bit");
+        } else {
+            assert_eq!(probe.which("aider"), None, "no .exe, .cmd or .bat");
+            std::fs::write(dir.path().join("aider.bat"), "@echo off").unwrap();
+            assert_eq!(probe.which("aider"), Some(dir.path().join("aider.bat")));
+        }
+    }
+
+    #[test]
+    fn the_probe_reads_each_system_s_places_from_the_environment() {
+        use std::ffi::OsString;
+        use std::path::{Path, PathBuf};
+        let abs = |p: &str| if cfg!(windows) { PathBuf::from(format!("C:{p}")) } else { PathBuf::from(p) };
+        let vars = |pairs: Vec<(&'static str, OsString)>| {
+            move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| v.clone())
+        };
+        let path_var = std::env::join_paths([abs("/bin"), abs("/usr/local/bin")]).unwrap();
+        let env = vars(vec![
+            ("HOME", abs("/home/u").into()),
+            ("APPDATA", abs("/appdata").into()),
+            ("PATH", path_var),
+        ]);
+        let probe = super::Probe::of(Path::new("/repo"), &env);
+        assert_eq!(probe.home, Some(abs("/home/u")));
+        assert_eq!(probe.config, Some(abs("/home/u").join(".config")));
+        assert_eq!(probe.path, [abs("/bin"), abs("/usr/local/bin")]);
+        let vscode = if cfg!(windows) {
+            abs("/appdata").join("Code/User")
+        } else if cfg!(target_os = "macos") {
+            abs("/home/u").join("Library/Application Support/Code/User")
+        } else {
+            abs("/home/u").join(".config").join("Code/User")
+        };
+        assert_eq!(probe.vscode_user, Some(vscode));
+
+        // An absolute XDG_CONFIG_HOME is taken, a relative one is not; USERPROFILE stands in
+        // for HOME.
+        let env =
+            vars(vec![("USERPROFILE", abs("/profile").into()), ("XDG_CONFIG_HOME", abs("/xdg").into())]);
+        let probe = super::Probe::of(Path::new("/repo"), &env);
+        assert_eq!(probe.home, Some(abs("/profile")));
+        assert_eq!(probe.config, Some(abs("/xdg")));
+        assert!(probe.path.is_empty());
+        let env = vars(vec![("HOME", abs("/home/u").into()), ("XDG_CONFIG_HOME", "relative".into())]);
+        assert_eq!(super::Probe::of(Path::new("/repo"), &env).config, Some(abs("/home/u").join(".config")));
+        let nothing = super::Probe::of(Path::new("/repo"), &|_| None);
+        assert_eq!((nothing.home, nothing.config), (None, None));
+        if !cfg!(windows) {
+            assert_eq!(nothing.vscode_user, None);
+        }
     }
 }

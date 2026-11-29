@@ -155,7 +155,10 @@ fn entries_of_directories_that_are_not_watched_are_not_reported() {
     fs::write(dir.path().join("marker"), "x").unwrap();
     // Once the marker is seen, the writes before it have been seen as well.
     let events = pending_until(&mut watcher, &Event::Changed { path: "marker".into(), is_dir: false });
-    assert!(!events.iter().any(|e| matches!(e, Event::Changed { path, .. } if path.starts_with("build/"))), "{events:?}");
+    assert!(
+        !events.iter().any(|e| matches!(e, Event::Changed { path, .. } if path.starts_with("build/"))),
+        "{events:?}"
+    );
 }
 
 #[test]

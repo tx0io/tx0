@@ -106,7 +106,13 @@ fn non_unicode_file(dir: &Path) -> Option<PathBuf> {
     let name = {
         use std::os::windows::ffi::OsStringExt;
         // An unpaired surrogate: NTFS takes it, but it is not Unicode.
-        std::ffi::OsString::from_wide(&[u16::from(b'b'), 0xD800, u16::from(b'.'), u16::from(b'g'), u16::from(b'o')])
+        std::ffi::OsString::from_wide(&[
+            u16::from(b'b'),
+            0xD800,
+            u16::from(b'.'),
+            u16::from(b'g'),
+            u16::from(b'o'),
+        ])
     };
     let path = dir.join(name);
     match fs::write(&path, b"package bad") {
@@ -204,8 +210,10 @@ fn directories_and_ignored_files_are_not_entries_of_single_paths() {
     fx.write("debug.log", b"x");
     fx.write("src/a.go", b"package a");
     let mut scope = Scope::new(&fx.root, Options::default());
-    let named: Vec<String> =
-        ["src", "build/out.go", "debug.log", "missing.go", "src/a.go"].iter().map(|s| (*s).to_owned()).collect();
+    let named: Vec<String> = ["src", "build/out.go", "debug.log", "missing.go", "src/a.go"]
+        .iter()
+        .map(|s| (*s).to_owned())
+        .collect();
     let entries = Index::entries_of(&mut scope, &named).unwrap();
     let listed: Vec<&str> = entries.iter().map(|e| e.path.as_str()).collect();
     assert_eq!(listed, ["src/a.go"]);

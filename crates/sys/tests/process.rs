@@ -82,7 +82,10 @@ fn every_call_refuses_where_there_is_no_fork() {
     assert_eq!(process::fork().unwrap_err().kind(), ErrorKind::Unsupported);
     assert_eq!(process::redirect(1, 2).unwrap_err().kind(), ErrorKind::Unsupported);
     assert_eq!(process::new_session().unwrap_err().kind(), ErrorKind::Unsupported);
-    assert_eq!(process::wait_readable(&[0], Some(Duration::ZERO)).unwrap_err().kind(), ErrorKind::Unsupported);
+    assert_eq!(
+        process::wait_readable(&[0], Some(Duration::ZERO)).unwrap_err().kind(),
+        ErrorKind::Unsupported
+    );
     assert_eq!(process::reap(), 0);
     assert!(process::reap_each().is_empty());
     process::trim_memory();
