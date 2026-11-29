@@ -39,7 +39,7 @@ impl Rule for StrncpySourceLength {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("strncpy") {
+        if !cx.text_has("strncpy") {
             return;
         }
         let scopes = Scopes::of(cx);

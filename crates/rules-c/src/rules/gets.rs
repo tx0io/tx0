@@ -35,7 +35,7 @@ impl Rule for Gets {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("gets") {
+        if !cx.text_has("gets") {
             return;
         }
         let scopes = Scopes::of(cx);

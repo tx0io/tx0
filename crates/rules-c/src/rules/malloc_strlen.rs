@@ -41,7 +41,7 @@ impl Rule for MallocStrlen {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("malloc") {
+        if !cx.text_has("malloc") {
             return;
         }
         let scopes = Scopes::of(cx);
