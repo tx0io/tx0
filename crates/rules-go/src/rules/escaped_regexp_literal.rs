@@ -40,7 +40,7 @@ impl Rule for EscapedRegexpLiteral {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"regexp") || !cx.text().contains("\\\\") {
+        if !scope::imports(cx.tree(), b"regexp") || !cx.text_has("\\\\") {
             return;
         }
         let scopes = Scopes::of(cx);

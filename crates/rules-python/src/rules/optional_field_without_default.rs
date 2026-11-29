@@ -35,7 +35,7 @@ impl Rule for OptionalFieldWithoutDefault {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("None") && !cx.text().contains("Optional") {
+        if !cx.text_has("None") && !cx.text_has("Optional") {
             return;
         }
         let mut scopes = None;

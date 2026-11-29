@@ -27,7 +27,7 @@ use tx0_rule::Context;
 use tx0_syntax::SyntaxNode;
 use tx0_taint::{Lang, Models, Resolve, Target};
 
-use crate::lower::{ClassInfo, Lowered, is_closed, lower_file, simple_type, simple_written};
+use crate::flow_lower::{ClassInfo, Lowered, is_closed, lower_file, simple_type, simple_written};
 use crate::syntax::attributes;
 use crate::types::type_child;
 
@@ -157,7 +157,7 @@ impl Lang for CsLang<'_> {
             Some((owner, name)) => {
                 let owner = owner.split('<').next().unwrap_or(owner);
                 let owner = owner.rsplit(['.', ':']).next().unwrap_or(owner);
-                format!("{}.{name}", crate::lower::bcl_name(owner))
+                format!("{}.{name}", crate::flow_lower::bcl_name(owner))
             }
             None => symbol.to_owned(),
         }

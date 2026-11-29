@@ -178,6 +178,7 @@ mod nested_conditional;
 mod new_http_client;
 mod not_implemented_thrown;
 mod null_check_wrong_operator;
+mod null_dereference_across_calls;
 mod null_dereferenced_when_null;
 mod null_or_empty_written_out;
 mod null_task_returned;
@@ -205,6 +206,7 @@ mod recursive_property;
 mod redundant_empty_constructor;
 mod redundant_to_string;
 mod reference_equals_value_type;
+mod regex_backtracking;
 mod regex_built_in_loop;
 mod regex_without_timeout;
 mod region_directive;
@@ -352,6 +354,7 @@ fn comparisons_and_operands() -> Vec<Box<dyn Rule>> {
         Box::new(shift_range::ShiftRange::new()),
         Box::new(index_at_length::IndexAtLength::new()),
         Box::new(null_check_wrong_operator::NullCheckWrongOperator::new()),
+        Box::new(null_dereference_across_calls::NullDereferenceAcrossCalls::new()),
     ]
 }
 
@@ -638,6 +641,9 @@ fn security_settings() -> Vec<Box<dyn Rule>> {
         Box::new(xpath_from_strings::XpathFromStrings::new()),
         Box::new(ldap_filter_from_strings::LdapFilterFromStrings::new()),
         Box::new(regex_without_timeout::RegexWithoutTimeout::new()),
+        Box::new(regex_backtracking::RegexExponentialBacktracking::new()),
+        Box::new(regex_backtracking::RegexPolynomialBacktracking::new()),
+        Box::new(regex_backtracking::RegexBacktrackingOnInput::new()),
         Box::new(cors_any_origin::CorsAnyOrigin::new()),
         Box::new(antiforgery_disabled::AntiforgeryDisabled::new()),
         Box::new(request_validation_disabled::RequestValidationDisabled::new()),

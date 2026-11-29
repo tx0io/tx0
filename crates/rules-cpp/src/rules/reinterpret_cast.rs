@@ -33,7 +33,7 @@ impl Rule for ReinterpretCast {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("reinterpret_cast") {
+        if !cx.text_has("reinterpret_cast") {
             return;
         }
         for cast in cx.nodes_of(CXX_CAST_EXPR) {

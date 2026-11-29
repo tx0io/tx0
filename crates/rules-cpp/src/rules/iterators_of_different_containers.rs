@@ -51,7 +51,7 @@ impl Rule for IteratorsOfDifferentContainers {
             "array",
             "forward_list",
         ];
-        if !cx.text().contains("end()") {
+        if !cx.text_has("end()") {
             return;
         }
         let scopes = Scopes::of(cx);

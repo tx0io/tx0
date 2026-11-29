@@ -34,7 +34,7 @@ impl Rule for PatchWithoutSpec {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("patch") {
+        if !cx.text_has("patch") {
             return;
         }
         let names = ["unittest.mock.patch", "mock.patch", "unittest.mock.patch.object", "mock.patch.object"];

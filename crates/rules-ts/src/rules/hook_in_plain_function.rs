@@ -39,7 +39,7 @@ impl Rule for HookInPlainFunction {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("from \"react\"") && !cx.text().contains("from 'react'") {
+        if !cx.text_has("from \"react\"") && !cx.text_has("from 'react'") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

@@ -36,7 +36,7 @@ impl Rule for BusdayWeekmaskInvalid {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("weekmask") {
+        if !cx.text_has("weekmask") {
             return;
         }
         let functions = [

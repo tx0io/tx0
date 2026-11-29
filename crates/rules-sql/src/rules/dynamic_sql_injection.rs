@@ -1,10 +1,12 @@
+use std::collections::HashMap;
+
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 use tx0_sql::kind::{
     ARG_LIST, ASSIGN_STMT, ASSIGNMENT, BINARY_EXPR, CALL_EXPR, DATA_TYPE, EXEC_STMT, NAME_REF, NAMED_ARG,
     OPEN_STMT, PAREN_EXPR, PIPE2, PLUS, SELECT_ITEM, VAR_DECL, VARIABLE_REF,
 };
-use tx0_syntax::{SyntaxNode, SyntaxToken};
+use tx0_syntax::{NodeId, SyntaxNode, SyntaxToken};
 
 use super::info;
 use crate::flow::{own_nodes, routine_of};
@@ -64,10 +66,12 @@ impl Rule for DynamicSqlInjection {
                 executed.extend(call_args(call).into_iter().nth(1));
             }
         }
+        let mut writes: HashMap<NodeId, Vec<Write<'_>>> = HashMap::new();
         for text in executed {
             let Some(routine) = routine_of(text) else { continue };
+            let writes = writes.entry(routine.id()).or_insert_with(|| writes_of(routine));
             let mut seen = Vec::new();
-            if let Some(param) = tainted(&scopes, routine, text, &mut seen) {
+            if let Some(param) = tainted(&scopes, writes, text, &mut seen) {
                 let name = String::from_utf8_lossy(param.name.text()).into_owned();
                 super::report(cx, text, format!("the parameter `{name}` is pasted into dynamic SQL"))
                     .label(param.node, "declared here")
@@ -105,7 +109,7 @@ fn executed_text(exec: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
 /// or through local variables assigned in the routine.
 fn tainted<'a>(
     scopes: &Scopes<'a>,
-    routine: SyntaxNode<'a>,
+    writes: &[Write<'a>],
     expr: SyntaxNode<'a>,
     seen: &mut Vec<String>,
 ) -> Option<Decl<'a>> {
@@ -116,20 +120,20 @@ fn tainted<'a>(
             if b.op.kind() != PIPE2 && b.op.kind() != PLUS {
                 return None;
             }
-            tainted_operand(scopes, routine, b.left, seen)
-                .or_else(|| tainted_operand(scopes, routine, b.right, seen))
+            tainted_operand(scopes, writes, b.left, seen)
+                .or_else(|| tainted_operand(scopes, writes, b.right, seen))
         }
         k if k == CALL_EXPR && call_name(expr).as_deref() == Some("concat") => {
-            call_args(expr).into_iter().find_map(|a| tainted_operand(scopes, routine, a, seen))
+            call_args(expr).into_iter().find_map(|a| tainted_operand(scopes, writes, a, seen))
         }
-        k if k == NAME_REF || k == VARIABLE_REF => through_variable(scopes, routine, expr, seen),
+        k if k == NAME_REF || k == VARIABLE_REF => through_variable(scopes, writes, expr, seen),
         _ => None,
     }
 }
 
 fn tainted_operand<'a>(
     scopes: &Scopes<'a>,
-    routine: SyntaxNode<'a>,
+    writes: &[Write<'a>],
     operand: SyntaxNode<'a>,
     seen: &mut Vec<String>,
 ) -> Option<Decl<'a>> {
@@ -141,10 +145,10 @@ fn tainted_operand<'a>(
             if decl.kind == DeclKind::Parameter && text_type(&decl) {
                 return Some(decl);
             }
-            through_variable(scopes, routine, operand, seen)
+            through_variable(scopes, writes, operand, seen)
         }
         k if k == BINARY_EXPR || k == CALL_EXPR && call_name(operand).as_deref() == Some("concat") => {
-            tainted(scopes, routine, operand, seen)
+            tainted(scopes, writes, operand, seen)
         }
         k if k == CALL_EXPR => {
             let name = call_name(operand)?;
@@ -153,9 +157,7 @@ fn tainted_operand<'a>(
             }
             // Conversions and string functions keep the text of their argument.
             if PASS_THROUGH.contains(&name.as_str()) {
-                return call_args(operand)
-                    .into_iter()
-                    .find_map(|a| tainted_operand(scopes, routine, a, seen));
+                return call_args(operand).into_iter().find_map(|a| tainted_operand(scopes, writes, a, seen));
             }
             None
         }
@@ -172,7 +174,7 @@ fn cx_sanitized(call: SyntaxNode<'_>) -> bool {
 /// last assignment before the read, in the text of the routine.
 fn through_variable<'a>(
     scopes: &Scopes<'a>,
-    routine: SyntaxNode<'a>,
+    writes: &[Write<'a>],
     reference: SyntaxNode<'a>,
     seen: &mut Vec<String>,
 ) -> Option<Decl<'a>> {
@@ -188,23 +190,21 @@ fn through_variable<'a>(
     seen.push(name.clone());
     let read_at = reference.text_range().start;
     let mut last: Option<SyntaxNode<'a>> = None;
-    for node in own_nodes(routine) {
+    for write in writes {
+        let node = write.node;
         if node.text_range().start >= read_at {
             continue;
         }
-        let value = match node.kind() {
-            k if k == ASSIGN_STMT || k == ASSIGNMENT || k == SELECT_ITEM => {
-                let mut children = node.children();
-                let Some(target) = children.next() else { continue };
-                if single_name(target).is_none_or(|t| normalize(t.text()) != name) {
-                    continue;
-                }
-                children.next()
+        let value = if node.kind() == VAR_DECL {
+            if node != decl.node {
+                continue;
             }
-            k if k == VAR_DECL && node == decl.node => {
-                node.children().filter(|c| c.kind() != DATA_TYPE).last()
+            node.children().filter(|c| c.kind() != DATA_TYPE).last()
+        } else {
+            if write.target.as_deref() != Some(name.as_str()) {
+                continue;
             }
-            _ => None,
+            node.children().nth(1)
         };
         if let Some(value) = value
             && last.is_none_or(|l| l.text_range().start < value.text_range().start)
@@ -213,7 +213,31 @@ fn through_variable<'a>(
         }
     }
     let value = last?;
-    tainted(scopes, routine, value, seen).or_else(|| tainted_operand(scopes, routine, value, seen))
+    tainted(scopes, writes, value, seen).or_else(|| tainted_operand(scopes, writes, value, seen))
+}
+
+/// A node of a routine that can give a local variable its value: an assignment, a select
+/// item or a declaration, with the normalized name an assignment assigns to when that is
+/// a single name.
+struct Write<'a> {
+    node: SyntaxNode<'a>,
+    target: Option<String>,
+}
+
+/// The nodes of a routine that can give a variable its value, in the order of
+/// [`own_nodes`], found once per routine rather than once per variable traced.
+fn writes_of(routine: SyntaxNode<'_>) -> Vec<Write<'_>> {
+    own_nodes(routine)
+        .into_iter()
+        .filter_map(|node| match node.kind() {
+            k if k == ASSIGN_STMT || k == ASSIGNMENT || k == SELECT_ITEM => {
+                let target = node.first_child()?;
+                Some(Write { node, target: single_name(target).map(|t| normalize(t.text())) })
+            }
+            k if k == VAR_DECL => Some(Write { node, target: None }),
+            _ => None,
+        })
+        .collect()
 }
 
 /// The one name token of a plain name or variable reference.

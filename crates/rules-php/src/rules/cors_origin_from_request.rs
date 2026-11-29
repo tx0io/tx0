@@ -30,9 +30,7 @@ fn origin_header(header: SyntaxNode<'_>) -> bool {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("Access-Control-Allow-Origin")
-        && !cx.text().contains("access-control-allow-origin")
-    {
+    if !cx.text_has("Access-Control-Allow-Origin") && !cx.text_has("access-control-allow-origin") {
         return;
     }
     let sinks: Vec<_> = calls(cx)

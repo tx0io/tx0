@@ -36,7 +36,7 @@ impl Rule for AsyncTimeoutParameter {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("timeout") || !cx.text().contains("async def") {
+        if !cx.text_has("timeout") || !cx.text_has("async def") {
             return;
         }
         for def in cx.nodes_of(FUNCTION_DEF) {

@@ -45,7 +45,7 @@ impl Rule for FreeNonHeap {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("free") {
+        if !cx.text_has("free") {
             return;
         }
         let scopes = Scopes::of(cx);

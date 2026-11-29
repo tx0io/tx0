@@ -24,7 +24,7 @@ fn check(cx: &mut Context<'_>) {
             found.push((call, name.trim_start_matches("session.cookie_").to_owned()));
         }
     }
-    if cx.text().contains("session_set_cookie_params") {
+    if cx.text_has("session_set_cookie_params") {
         for call in calls(cx).filter(|c| c.name() == "session_set_cookie_params") {
             // The options array of PHP 7.3, or the positional form, whose fifth and sixth
             // arguments are `secure` and `httponly`.

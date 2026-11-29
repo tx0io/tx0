@@ -36,11 +36,7 @@ impl Rule for SmallRsaKey {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("initialize") {
-                continue;
-            }
+        for call in calls_named(cx, &["initialize"]) {
             let Some(receiver) = call.receiver().map(unparen) else { continue };
             let Some(arg) = call.args().first().copied() else { continue };
             let Some(bits) = int_value(arg) else { continue };

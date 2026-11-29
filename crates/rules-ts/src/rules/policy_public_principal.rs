@@ -38,7 +38,7 @@ impl Rule for PolicyPublicPrincipal {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("aws-cdk") || !cx.text().contains("Principal") {
+        if !cx.text_has("aws-cdk") || !cx.text_has("Principal") {
             return;
         }
         for construct in cx.nodes_of(NEW_EXPR) {

@@ -36,7 +36,7 @@ impl Rule for EmptyDatabasePassword {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("connect") && !cx.text().contains("create_engine") {
+        if !cx.text_has("connect") && !cx.text_has("create_engine") {
             return;
         }
         let names = [

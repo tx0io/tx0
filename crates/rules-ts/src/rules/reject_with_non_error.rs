@@ -56,7 +56,7 @@ impl Rule for RejectWithNonError {
             }
         }
         // Both kinds of rejection go through the global `Promise`.
-        if !cx.text().contains("Promise") {
+        if !cx.text_has("Promise") {
             return;
         }
         let mut scopes = None;

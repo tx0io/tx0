@@ -67,6 +67,10 @@ macro_rules! rule {
             }
 
             fn check(&self, cx: &mut tx0_rule::Context<'_>) {
+                // Test inputs are not deployed, and are often wrong on purpose.
+                if cx.in_test_file() {
+                    return;
+                }
                 let check: fn(&mut tx0_rule::Context<'_>) = $check;
                 check(cx);
             }

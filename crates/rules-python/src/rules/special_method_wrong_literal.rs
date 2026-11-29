@@ -39,7 +39,7 @@ impl Rule for SpecialMethodWrongLiteral {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("def __") {
+        if !cx.text_has("def __") {
             return;
         }
         for def in cx.nodes_of(FUNCTION_DEF) {

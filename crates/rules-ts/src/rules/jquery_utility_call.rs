@@ -36,7 +36,7 @@ impl Rule for JqueryUtilityCall {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("$.") && !cx.text().contains("jQuery.") {
+        if !cx.text_has("$.") && !cx.text_has("jQuery.") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

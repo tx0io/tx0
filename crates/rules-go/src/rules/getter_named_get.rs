@@ -37,7 +37,7 @@ impl Rule for GetterNamedGet {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(") Get") {
+        if !cx.text_has(") Get") {
             return;
         }
         for method in cx.nodes_of(FUNC_DECL) {

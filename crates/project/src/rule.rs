@@ -26,7 +26,7 @@ use tx0_fingerprint::{Fingerprint, StableHasher};
 
 use crate::encode::Reader;
 use crate::modules::ExportSet;
-use crate::summary::{Import, Summary, TypeDecl};
+use crate::summary::{Import, NONE, Summary, TypeDecl};
 use crate::view::{Project, Resolved, TypeId};
 
 /// A check that reads the project view. See the [module documentation](self).
@@ -64,6 +64,24 @@ pub enum DepKind {
     Flows = 11,
     /// The imports of the file.
     Imports = 12,
+    /// The directories a Go import path `name` may mean. Like the kinds below, it does not
+    /// depend on `path`, the file that asked.
+    Package = 13,
+    /// The declarations named after the `|` of `name` in the Go package directory before it.
+    Declared = 14,
+    /// The method set of the Go type `dir|Type` in `name`.
+    MethodSet = 15,
+    /// The Go types whose method set has the method `name`.
+    Implementers = 16,
+    /// The files that create values of the type `name`: `dir|Type` for Go, a qualified name
+    /// for Java.
+    Created = 17,
+    /// The lambdas and anonymous classes for the Java type `name`, see
+    /// [`crate::calls`].
+    Functions = 18,
+    /// The Java types of the project that name the type `name` outside the project as a
+    /// direct supertype.
+    ExternalSubtypes = 19,
 }
 
 impl DepKind {
@@ -81,6 +99,13 @@ impl DepKind {
             10 => Self::Interface,
             11 => Self::Flows,
             12 => Self::Imports,
+            13 => Self::Package,
+            14 => Self::Declared,
+            15 => Self::MethodSet,
+            16 => Self::Implementers,
+            17 => Self::Created,
+            18 => Self::Functions,
+            19 => Self::ExternalSubtypes,
             _ => return None,
         })
     }
@@ -138,8 +163,41 @@ impl std::fmt::Debug for ProjectContext<'_> {
     }
 }
 
+/// Runs `f` with a context for questions about `file` outside any rule, as the call targets
+/// of the file's functions ask them, and gives its result with what it read.
+pub fn with_context<R>(
+    project: &Project,
+    file: u32,
+    f: impl FnOnce(&mut ProjectContext<'_>) -> R,
+) -> (R, Vec<(DepKey, Fingerprint)>) {
+    static INFO: std::sync::OnceLock<RuleInfo> = std::sync::OnceLock::new();
+    let info = INFO.get_or_init(|| RuleInfo {
+        id: "tx0/core:calls".to_owned(),
+        tier: tx0_config::Tier::Strict,
+        level: tx0_config::Level::Off,
+        tags: Vec::new(),
+        params: Vec::new(),
+        summary: String::new(),
+        version: 1,
+    });
+    let params = BTreeMap::new();
+    let mut deps = BTreeMap::new();
+    let mut findings = Vec::new();
+    let mut cx = ProjectContext {
+        project,
+        file,
+        rule: info,
+        params: &params,
+        deps: &mut deps,
+        findings: &mut findings,
+        check: NEXT_CHECK.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+    };
+    let out = f(&mut cx);
+    (out, deps.into_iter().collect())
+}
+
 impl<'a> ProjectContext<'a> {
-    fn record(&mut self, kind: DepKind, file: u32, index: u32, name: &str) {
+    pub(crate) fn record(&mut self, kind: DepKind, file: u32, index: u32, name: &str) {
         let key = DepKey { kind, path: Arc::clone(self.project.path(file)), index, name: name.into() };
         if !self.deps.contains_key(&key) {
             let print = dep_print(self.project, &key);
@@ -463,19 +521,45 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
     let mut findings = Vec::new();
     let check = NEXT_CHECK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     for (rule, info, params) in rules {
-        let mut cx = ProjectContext {
-            project,
-            file,
-            rule: info,
-            params,
-            deps: &mut deps,
-            findings: &mut findings,
-            check,
-        };
-        rule.check_project(&mut cx);
+        let before = findings.len();
+        let ran = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut cx = ProjectContext {
+                project,
+                file,
+                rule: info,
+                params,
+                deps: &mut deps,
+                findings: &mut findings,
+                check,
+            };
+            rule.check_project(&mut cx);
+        }));
+        // A rule that fails on one file loses its findings there; the other rules and
+        // files go on.
+        if let Err(payload) = ran {
+            findings.truncate(before);
+            let reason = payload
+                .downcast_ref::<&str>()
+                .map(|s| (*s).to_owned())
+                .or_else(|| payload.downcast_ref::<String>().cloned())
+                .unwrap_or_else(|| "no message".to_owned());
+            findings.push(Pending {
+                rule: FAILED_RULE.to_owned(),
+                anchor: NONE,
+                message: format!(
+                    "{} failed on this file, so its findings here are missing ({reason}); this is a bug in tx0, please report it",
+                    info.id
+                ),
+                notes: Vec::new(),
+                labels: Vec::new(),
+            });
+        }
     }
     Outcome { deps: deps.into_iter().collect(), findings }
 }
+
+/// The rule of the finding that reports a rule that failed: the one of the first phase.
+pub const FAILED_RULE: &str = "tx0/core:internal";
 
 /// Fingerprints of dependencies, computed once per view and shared by all files.
 ///
@@ -484,7 +568,11 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
 /// 28,000 Java files, most of a check's processor time went to waiting on that lock. The map
 /// is split into shards by the key's hash, each behind a lock that readers share.
 #[derive(Debug)]
-pub struct DepMemo(Box<[RwLock<HashMap<DepKey, Fingerprint>>]>);
+pub struct DepMemo(Box<[RwLock<HashMap<DepKey, Fingerprint, FnvBuild>>]>);
+
+/// Keys hash with FNV-1a: they are short and come from the project itself, and the hash is
+/// computed for every dependency of every outcome.
+type FnvBuild = std::hash::BuildHasherDefault<crate::summary::Fnv>;
 
 /// Shards of a [`DepMemo`]: enough that threads rarely meet on one.
 const MEMO_SHARDS: usize = 64;
@@ -499,6 +587,18 @@ impl DepMemo {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// A memo with room for about `dependencies` dependencies, so that its maps do not grow
+    /// step by step while every thread waits on them; a project's files ask a few each.
+    #[must_use]
+    pub fn with_capacity(dependencies: usize) -> Self {
+        let each = dependencies.div_ceil(MEMO_SHARDS);
+        Self(
+            (0..MEMO_SHARDS)
+                .map(|_| RwLock::new(HashMap::with_capacity_and_hasher(each, FnvBuild::default())))
+                .collect(),
+        )
     }
 
     /// The fingerprint of a dependency in `project`, computed once.
@@ -518,12 +618,12 @@ impl DepMemo {
     }
 }
 
-/// The shard of a [`DepMemo`] that holds `key`.
+/// The shard of a [`DepMemo`] that holds `key`, from the high bits of its hash, which the
+/// maps of the shards use least.
 #[allow(clippy::cast_possible_truncation)]
 fn shard_of(key: &DepKey) -> usize {
-    use std::hash::{BuildHasher, BuildHasherDefault, DefaultHasher};
-    // The hash only spreads keys over shards, so a fixed one serves.
-    (BuildHasherDefault::<DefaultHasher>::default().hash_one(key) as usize) % MEMO_SHARDS
+    use std::hash::BuildHasher;
+    ((FnvBuild::default().hash_one(key) >> 40) as usize) % MEMO_SHARDS
 }
 
 /// Whether every dependency of an outcome still has the fingerprint it was recorded with.
@@ -549,9 +649,17 @@ pub fn render(
     let mut occurrences: BTreeMap<(&str, &str, &str), u32> = BTreeMap::new();
     let mut out = Vec::new();
     for pending in &outcome.findings {
-        let Some(severity) = severity_of(&pending.rule) else { continue };
-        let Some(anchor) = summary.anchor(pending.anchor) else { continue };
-        let symbol = summary.str(anchor.symbol);
+        let failed = pending.rule == FAILED_RULE;
+        let Some(severity) = (if failed { Some(Severity::Warning) } else { severity_of(&pending.rule) })
+        else {
+            continue;
+        };
+        // A failure is reported at the start of the file, as in the first phase.
+        let (start, end, line, symbol) = match summary.anchor(pending.anchor) {
+            Some(anchor) => (anchor.start, anchor.end, anchor.line, summary.str(anchor.symbol)),
+            None if failed => (0, 0, 0, ""),
+            None => continue,
+        };
         let occurrence = occurrences.entry((&pending.rule, symbol, &pending.message)).or_insert(0);
         let id = identity(&pending.rule, symbol, &pending.message, *occurrence);
         *occurrence += 1;
@@ -560,7 +668,7 @@ pub fn render(
                 rule: pending.rule.clone(),
                 severity,
                 path: path.to_owned(),
-                span: Span::new(anchor.start, anchor.end),
+                span: Span::new(start, end),
                 message: pending.message.clone(),
                 labels: pending
                     .labels
@@ -574,7 +682,7 @@ pub fn render(
                 fix: None,
                 identity: id,
             },
-            anchor.line,
+            line,
         ));
     }
     out
@@ -597,6 +705,10 @@ fn flows_print(project: &Project, h: &mut StableHasher, key: &str) {
 pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
     let mut h = StableHasher::new("tx0 project dependency v1");
     h.write(&(dep.kind as u32));
+    if crate::calls::is_call_kind(dep.kind) {
+        crate::calls::print(project, dep, &mut h);
+        return h.finish();
+    }
     let Some(file) = project.file_of(&dep.path) else {
         h.write(&0u8);
         return h.finish();
@@ -685,8 +797,9 @@ pub(crate) fn dep_print(project: &Project, dep: &DepKey) -> Fingerprint {
         },
         DepKind::Aliased => h.write(&project.possibly_aliased(file)),
         DepKind::Interface => h.write(&summary.interface_print()),
-        DepKind::Flows => {}
         DepKind::Imports => h.write(&summary.imports_print()),
+        // Answered above.
+        _ => {}
     }
     h.finish()
 }

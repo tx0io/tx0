@@ -12,31 +12,64 @@ fn use_after_free() {
 #include <stdlib.h>
 #include <string.h>
 
-struct node { struct node *next; int value; };
+struct node {
+  node *next;
+  int value;
+  int get() const;
+};
 
-int after(struct node *n, char *buf, int k)
+int after(node *n, char *buf, int k)
 {
   free(n);
   memset(buf, 0, 4);
   return n->value; // want "`n` is used after it was freed"
 }
 
-void walk(struct node *n)
+void walk(node *n)
 {
   free(n);
   n = n->next; // want "`n` is used after it was freed"
 }
 
-void fine(struct node *n, struct node *m, struct node *o)
+int method(node *n)
+{
+  delete n;
+  return n->get(); // want "`n` is used after it was freed"
+}
+
+void fine(node *n, node *m, node *o)
 {
   free(n);
-  n = NULL;
+  n = nullptr;
   free(m);
-  m = malloc(sizeof(*m));
+  m = static_cast<node *>(malloc(sizeof(*m)));
   m->value = 1;
-  free(o);
+  delete o;
   if (o)
-    o->value = 2;
+    o->value = 2; // want "`o` is used after it was freed"
+}
+
+void paths(node *n, int k)
+{
+  if (k > 0)
+    delete n;
+  if (k > 3)
+    n->value = 1; // want "`n` is used after it was freed"
+}
+
+void apart(node *n, int k)
+{
+  if (k)
+    delete n;
+  if (!k)
+    n->value = 1;
+}
+
+void loop(node *head)
+{
+  for (node *n = head; n; n = n->next) { // want "`n` is used after it was freed"
+    delete n;
+  }
 }
 "#,
     );
@@ -425,24 +458,63 @@ fn null_dereference() {
 #include <stddef.h>
 #include <stdio.h>
 
-struct s { int len; const char *name; };
+struct s {
+  int len;
+  const char *name;
+};
 
-int check(struct s *p, struct s *q)
+int check(s *p, s *q)
 {
   if (p == NULL && p->len > 0) // want "`p` is dereferenced where it is NULL"
     return 1;
   if (q || q->len) // want "`q` is dereferenced where it is NULL"
     return 2;
+  return 0;
+}
+
+int body(s *p, s *q)
+{
   if (!p) {
     printf("%s\n", p->name); // want "`p` is dereferenced where it is NULL"
     return 3;
   }
-  if (p != NULL && p->len > 0)
+  if (p != nullptr && p->len > 0)
     return 4;
   if (!q) {
     q = p;
     return q->len;
   }
+  return 0;
+}
+
+int assigned(int n)
+{
+  s *p = nullptr;
+  if (n > 2)
+    return 0;
+  return p->len; // want "`p` is dereferenced where it is NULL"
+}
+
+s *find(int key);
+
+struct maybe {
+  explicit operator bool() const;
+  int error() const;
+};
+
+int object(const maybe &m)
+{
+  if (m)
+    return 0;
+  return m.error();
+}
+
+int declared(int key)
+{
+  if (s *found = find(key))
+    return found->len;
+  if (auto *other = find(key + 1); other == nullptr)
+    return other->len; // want "`other` is dereferenced where it is NULL"
   return 0;
 }
 "#,

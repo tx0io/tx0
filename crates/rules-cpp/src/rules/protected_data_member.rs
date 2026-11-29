@@ -35,7 +35,7 @@ impl Rule for ProtectedDataMember {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("protected") {
+        if !cx.text_has("protected") {
             return;
         }
         for class in cx.nodes_of(CLASS_SPEC) {

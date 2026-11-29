@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("unserialize(") {
+    if !cx.text_has("unserialize(") {
         return;
     }
     let found: Vec<_> = calls(cx)

@@ -36,7 +36,7 @@ impl Rule for ParametrizeWithoutCases {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("parametrize") {
+        if !cx.text_has("parametrize") {
             return;
         }
         let mut scopes = None;

@@ -26,6 +26,7 @@
 mod graph;
 mod hash;
 mod reverse;
+mod scc;
 mod solve;
 
 use tx0_fingerprint::Fingerprint;
@@ -34,6 +35,7 @@ use tx0_summary::{Component, Summary};
 
 pub use graph::{CallGraph, CallTargets, FuncNode, MAX_TARGETS, Targets};
 pub use reverse::{FileContribution, ReverseIndex};
+pub use scc::components;
 pub use solve::{ColdStats, Dep, Entry, Store, Wave, solve_cold, update};
 
 /// The iteration of a cycle from which outputs are widened.

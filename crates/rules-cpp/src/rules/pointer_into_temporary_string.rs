@@ -39,7 +39,7 @@ impl Rule for PointerIntoTemporaryString {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("c_str") && !cx.text().contains("data()") {
+        if !cx.text_has("c_str") && !cx.text_has("data()") {
             return;
         }
         let scopes = Scopes::of(cx);

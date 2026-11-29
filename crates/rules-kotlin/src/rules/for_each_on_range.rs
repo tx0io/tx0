@@ -33,9 +33,8 @@ impl Rule for ForEachOnRange {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("forEach") || call.lambdas().len() != 1 {
+        for call in calls_named(cx, &["forEach"]) {
+            if call.lambdas().len() != 1 {
                 continue;
             }
             let Some(receiver) = call.receiver() else { continue };

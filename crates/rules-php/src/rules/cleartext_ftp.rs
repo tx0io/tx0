@@ -15,7 +15,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("ftp_connect") {
+    if !cx.text_has("ftp_connect") {
         return;
     }
     let found: Vec<_> = calls(cx).filter(|c| c.name() == "ftp_connect").map(|c| c.node).collect();

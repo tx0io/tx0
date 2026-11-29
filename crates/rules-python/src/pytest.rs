@@ -15,7 +15,7 @@ pub(crate) fn is_test(def: SyntaxNode<'_>) -> bool {
 
 /// The functions of a file declared as pytest fixtures.
 pub(crate) fn fixtures<'a>(cx: &Context<'a>, scopes: &mut Option<Scopes<'a>>) -> Vec<SyntaxNode<'a>> {
-    if !cx.text().contains("fixture") {
+    if !cx.text_has("fixture") {
         return Vec::new();
     }
     functions_decorated(cx, scopes, &["pytest.fixture", "pytest.yield_fixture"])

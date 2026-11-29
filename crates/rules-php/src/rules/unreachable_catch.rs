@@ -74,7 +74,7 @@ impl Rule for UnreachableCatch {
     fn check(&self, cx: &mut Context<'_>) {
         // Only names that are certainly the global classes: written with a leading
         // backslash, or in a file without a namespace and without imports of that name.
-        let namespaced = cx.text().contains("namespace ");
+        let namespaced = cx.text_has("namespace ");
         for stmt in cx.nodes_of(TRY_STMT) {
             let mut caught: Vec<(String, tx0_syntax::SyntaxNode<'_>)> = Vec::new();
             for clause in stmt.children().filter(|c| c.kind() == CATCH_CLAUSE) {

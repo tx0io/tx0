@@ -38,7 +38,7 @@ impl Rule for UnawaitedUserEvent {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("userEvent.setup") {
+        if !cx.text_has("userEvent.setup") {
             return;
         }
         let scopes = Scopes::of(cx);

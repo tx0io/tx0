@@ -9,7 +9,7 @@ use std::thread;
 use std::time::Instant;
 
 use tx0_fingerprint::Fingerprint;
-use tx0_store::{Config, SegmentReader, SegmentStore, Store};
+use tx0_store::{Config, SegmentReader, SegmentStore};
 use tx0_testkit::{Rng, TempDir, cases, for_each_seed};
 
 fn config(segment_size: u64) -> Config {
@@ -82,17 +82,17 @@ fn round_trip_and_missing() {
     let dir = TempDir::new();
     let store = SegmentStore::open(dir.path(), Config::default()).unwrap();
     let name = store.put(b"hello").unwrap();
-    assert_eq!(name, Store::name_of(b"hello"));
+    assert_eq!(name, SegmentStore::name_of(b"hello"));
     assert_eq!(store.get(name).unwrap().as_deref(), Some(&b"hello"[..]));
     assert!(store.contains(name));
-    assert!(store.get(Store::name_of(b"other")).unwrap().is_none());
+    assert!(store.get(SegmentStore::name_of(b"other")).unwrap().is_none());
 
     let chosen = Fingerprint::from_bytes([7; 32]);
     store.insert(chosen, b"first").unwrap();
     store.insert(chosen, b"second").unwrap();
     assert_eq!(store.get(chosen).unwrap().as_deref(), Some(&b"first"[..]));
-    assert_eq!(store.put(b"").unwrap(), Store::name_of(b""));
-    assert_eq!(store.get(Store::name_of(b"")).unwrap().as_deref(), Some(&b""[..]));
+    assert_eq!(store.put(b"").unwrap(), SegmentStore::name_of(b""));
+    assert_eq!(store.get(SegmentStore::name_of(b"")).unwrap().as_deref(), Some(&b""[..]));
     assert_eq!(store.stats().objects, 3);
 }
 
@@ -626,7 +626,8 @@ fn concurrent_readers_see_correct_objects_while_a_writer_collects() {
     let published = Arc::new(AtomicUsize::new(0));
     let done = Arc::new(AtomicBool::new(false));
     let start = Arc::new(Barrier::new(5));
-    let names: Arc<Vec<Fingerprint>> = Arc::new((0..OBJECTS).map(|i| Store::name_of(&content(i))).collect());
+    let names: Arc<Vec<Fingerprint>> =
+        Arc::new((0..OBJECTS).map(|i| SegmentStore::name_of(&content(i))).collect());
 
     let writer = {
         let (store, published, start) = (Arc::clone(&store), Arc::clone(&published), Arc::clone(&start));
@@ -717,13 +718,16 @@ fn concurrent_writers_never_return_wrong_bytes_and_lose_nothing_uncollected() {
                         match rng.below(100) {
                             0..50 => {
                                 let i = t + threads * step;
-                                assert_eq!(store.put(&content(i)).unwrap(), Store::name_of(&content(i)));
+                                assert_eq!(
+                                    store.put(&content(i)).unwrap(),
+                                    SegmentStore::name_of(&content(i))
+                                );
                                 mine.push(i);
                                 written.fetch_max(i + 1, Ordering::Relaxed);
                             }
                             50..80 => {
                                 let i = rng.index(written.load(Ordering::Relaxed).max(1));
-                                if let Some(bytes) = store.get(Store::name_of(&content(i))).unwrap() {
+                                if let Some(bytes) = store.get(SegmentStore::name_of(&content(i))).unwrap() {
                                     assert_eq!(bytes, content(i), "wrong bytes for object {i}");
                                 }
                             }
@@ -738,7 +742,7 @@ fn concurrent_writers_never_return_wrong_bytes_and_lose_nothing_uncollected() {
                             }
                             _ => {
                                 if let Some(&i) = mine.last() {
-                                    assert!(collecting || store.contains(Store::name_of(&content(i))));
+                                    assert!(collecting || store.contains(SegmentStore::name_of(&content(i))));
                                 }
                             }
                         }
@@ -751,7 +755,7 @@ fn concurrent_writers_never_return_wrong_bytes_and_lose_nothing_uncollected() {
         let store = SegmentStore::open(dir.path(), config(segment_size)).unwrap();
         let mut present = 0;
         for &i in &mine {
-            match store.get(Store::name_of(&content(i))).unwrap() {
+            match store.get(SegmentStore::name_of(&content(i))).unwrap() {
                 Some(bytes) => {
                     assert_eq!(bytes, content(i));
                     present += 1;
@@ -760,14 +764,16 @@ fn concurrent_writers_never_return_wrong_bytes_and_lose_nothing_uncollected() {
             }
         }
         // Equal contents are one object.
-        let distinct: BTreeSet<_> = mine.iter().map(|&i| Store::name_of(&content(i))).collect();
+        let distinct: BTreeSet<_> = mine.iter().map(|&i| SegmentStore::name_of(&content(i))).collect();
         assert!(store.stats().objects <= distinct.len() as u64);
         if !collecting {
             assert_eq!(store.stats().objects, distinct.len() as u64);
         }
         store.verify().unwrap();
-        let after =
-            mine.iter().filter(|&&i| store.get(Store::name_of(&content(i))).unwrap().is_some()).count();
+        let after = mine
+            .iter()
+            .filter(|&&i| store.get(SegmentStore::name_of(&content(i))).unwrap().is_some())
+            .count();
         assert_eq!(after, present, "maintenance changed what is present");
     });
 }
@@ -801,13 +807,13 @@ fn recovery_never_rewrites_what_a_reader_has_read() {
     // An object whose payload holds a forged record exactly where the reader would resume if
     // recovery had cut the segment and appended over it.
     let mut payload = vec![0; known_end - 16 - 40];
-    payload.extend_from_slice(&encode_record(Store::name_of(b"good"), b"evil"));
+    payload.extend_from_slice(&encode_record(SegmentStore::name_of(b"good"), b"evil"));
     let store = SegmentStore::open(root, config(1 << 20)).unwrap();
     let name = store.put(&payload).unwrap();
     store.sync().unwrap();
 
     reader.refresh().unwrap();
-    assert_eq!(reader.get(Store::name_of(b"good")).unwrap(), None);
+    assert_eq!(reader.get(SegmentStore::name_of(b"good")).unwrap(), None);
     assert_eq!(reader.get(name).unwrap(), Some(payload));
     for (i, name) in names.iter().enumerate().skip(1) {
         assert_eq!(reader.get(*name).unwrap(), Some(content(i)));

@@ -14,7 +14,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("__autoload") && !cx.text().contains("__AUTOLOAD") {
+    if !cx.text_has("__autoload") && !cx.text_has("__AUTOLOAD") {
         return;
     }
     let found: Vec<_> = cx

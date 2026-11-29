@@ -36,7 +36,7 @@ impl Rule for TypevarFunctionSignature {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("TypeVar") {
+        if !cx.text_has("TypeVar") {
             return;
         }
         let mut variables: Vec<&[u8]> = Vec::new();

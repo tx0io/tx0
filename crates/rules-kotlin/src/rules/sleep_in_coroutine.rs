@@ -40,11 +40,8 @@ impl Rule for SleepInCoroutine {
         if !Imports::of(cx).uses_package("kotlinx.coroutines") {
             return;
         }
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("sleep") {
-                continue;
-            }
+        for call in calls_named(cx, &["sleep"]) {
+            let node = call.node;
             let Some(receiver) = call.receiver() else { continue };
             let time_unit =
                 receiver.kind() == DOT_EXPR && receiver.first_child().is_some_and(|r| names(r, "TimeUnit"));

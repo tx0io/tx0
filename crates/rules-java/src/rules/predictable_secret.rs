@@ -54,7 +54,7 @@ impl Rule for PredictableSecret {
 
     fn check(&self, cx: &mut Context<'_>) {
         // `Math.random` and `java.util.Random` are both spelled out in the file.
-        if !cx.text().contains("andom") {
+        if !cx.text_has("andom") {
             return;
         }
         let scopes = Scopes::of(cx);

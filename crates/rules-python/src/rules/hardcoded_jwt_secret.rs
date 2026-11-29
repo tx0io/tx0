@@ -35,7 +35,7 @@ impl Rule for HardcodedJwtSecret {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("jwt") {
+        if !cx.text_has("jwt") {
             return;
         }
         let mut scopes = None;

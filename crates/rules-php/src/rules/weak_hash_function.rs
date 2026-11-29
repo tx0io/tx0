@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("md5") && !cx.text().contains("sha1") {
+    if !cx.text_has("md5") && !cx.text_has("sha1") {
         return;
     }
     let mut found = Vec::new();

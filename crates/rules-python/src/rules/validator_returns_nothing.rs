@@ -37,7 +37,7 @@ impl Rule for ValidatorReturnsNothing {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("validator") {
+        if !cx.text_has("validator") {
             return;
         }
         let mut scopes = None;

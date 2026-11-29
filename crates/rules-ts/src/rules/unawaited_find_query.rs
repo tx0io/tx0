@@ -35,10 +35,10 @@ impl Rule for UnawaitedFindQuery {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("@testing-library/") {
+        if !cx.text_has("@testing-library/") {
             return;
         }
-        if !cx.text().contains("find") {
+        if !cx.text_has("find") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

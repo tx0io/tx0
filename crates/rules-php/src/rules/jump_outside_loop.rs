@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("break") && !cx.text().contains("continue") {
+    if !cx.text_has("break") && !cx.text_has("continue") {
         return;
     }
     let mut found = Vec::new();

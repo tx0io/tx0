@@ -33,7 +33,7 @@ impl Rule for SleepPollingInAsync {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("sleep(") || !cx.text().contains("async def") {
+        if !cx.text_has("sleep(") || !cx.text_has("async def") {
             return;
         }
         for stmt in cx.nodes_of(WHILE_STMT) {

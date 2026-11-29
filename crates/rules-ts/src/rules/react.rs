@@ -111,7 +111,7 @@ pub(super) struct State<'a> {
 
 /// The state variables declared with `useState` or `useReducer` in the file.
 pub(super) fn states<'a>(cx: &Context<'a>) -> Vec<State<'a>> {
-    if !cx.text().contains("useState") && !cx.text().contains("useReducer") {
+    if !cx.text_has("useState") && !cx.text_has("useReducer") {
         return Vec::new();
     }
     let mut out = Vec::new();
@@ -158,7 +158,7 @@ pub(super) fn class_base(class: SyntaxNode<'_>) -> Option<&'static str> {
 
 /// The class components of the file with their bodies.
 pub(super) fn class_components<'a>(cx: &Context<'a>) -> Vec<(SyntaxNode<'a>, SyntaxNode<'a>)> {
-    if !cx.text().contains("Component") {
+    if !cx.text_has("Component") {
         return Vec::new();
     }
     let mut out: Vec<_> = cx

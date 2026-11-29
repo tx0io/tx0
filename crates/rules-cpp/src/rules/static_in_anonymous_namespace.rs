@@ -35,7 +35,7 @@ impl Rule for StaticInAnonymousNamespace {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("static") {
+        if !cx.text_has("static") {
             return;
         }
         for namespace in cx.nodes_of(NAMESPACE_DEF) {

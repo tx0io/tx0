@@ -36,7 +36,7 @@ impl Rule for LegacyBrowserSqlStore {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("openDatabase") {
+        if !cx.text_has("openDatabase") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

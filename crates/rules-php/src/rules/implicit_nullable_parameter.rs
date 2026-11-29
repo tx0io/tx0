@@ -28,7 +28,7 @@ fn allows_null(ty: SyntaxNode<'_>) -> bool {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("null") && !cx.text().contains("NULL") {
+    if !cx.text_has("null") && !cx.text_has("NULL") {
         return;
     }
     let mut found = Vec::new();

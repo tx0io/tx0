@@ -36,10 +36,10 @@ impl Rule for GlobalRegexInQuery {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("@testing-library/") {
+        if !cx.text_has("@testing-library/") {
             return;
         }
-        if !cx.text().contains("By") {
+        if !cx.text_has("By") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

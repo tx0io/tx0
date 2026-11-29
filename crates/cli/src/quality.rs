@@ -3,7 +3,6 @@
 //! `tx0-quality`; this module reads the command line and the tool arguments.
 
 use std::io::Write;
-use std::path::PathBuf;
 
 use tx0_config::Level;
 use tx0_diagnostics::{Finding, Severity};
@@ -72,10 +71,6 @@ pub(crate) fn duplicate_findings(
     Ok(tx0_quality::duplication::findings(&duplication, &tree.root, severity, scope))
 }
 
-fn output(e: std::io::Error) -> Error {
-    Error::Io(PathBuf::from("<output>"), e)
-}
-
 fn metrics_options(args: &mut Vec<&str>) -> Result<MetricsOptions, Error> {
     let mut options = MetricsOptions::default();
     if let Some(top) = take_value(args, "--top")? {
@@ -118,7 +113,7 @@ pub(crate) fn metrics(args: &[&str], context: &Context, out: &mut dyn Write) -> 
         }
         text
     };
-    out.write_all(text.as_bytes()).map_err(output)
+    out.write_all(text.as_bytes()).map_err(Error::output)
 }
 
 /// The `metrics` tool: totals and ranked functions for the tree or some paths, with every

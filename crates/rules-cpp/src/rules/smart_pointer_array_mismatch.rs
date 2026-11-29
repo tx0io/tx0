@@ -36,7 +36,7 @@ impl Rule for SmartPointerArrayMismatch {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("_ptr") {
+        if !cx.text_has("_ptr") {
             return;
         }
         for declaration in cx.nodes_of(DECLARATION) {

@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains(" \n") && !cx.text().contains("\t\n") && !cx.text().contains(" \r\n") {
+    if !cx.text_has(" \n") && !cx.text_has("\t\n") && !cx.text_has(" \r\n") {
         return;
     }
     let mut found = Vec::new();

@@ -37,7 +37,7 @@ impl Rule for RedundantResponseModel {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("response_model") {
+        if !cx.text_has("response_model") {
             return;
         }
         for route in routes(cx) {

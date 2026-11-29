@@ -16,7 +16,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("openssl_public_encrypt") && !cx.text().contains("openssl_private_decrypt") {
+    if !cx.text_has("openssl_public_encrypt") && !cx.text_has("openssl_private_decrypt") {
         return;
     }
     let mut found = Vec::new();

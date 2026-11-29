@@ -38,7 +38,7 @@ impl Rule for RedundantCStrCopy {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("c_str") {
+        if !cx.text_has("c_str") {
             return;
         }
         let scopes = Scopes::of(cx);

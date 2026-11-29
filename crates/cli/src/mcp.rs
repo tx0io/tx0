@@ -39,17 +39,18 @@ use tx0_diagnostics::{
     AgentReport, Finding, LineIndex, Severity, SourceTexts, Sources, Status, Summary, edit_hunks, finding_ids,
 };
 use tx0_fingerprint::Fingerprint;
-use tx0_index::{Entry, Index, Scope};
-use tx0_json::{Number, Value};
+use tx0_index::{Entry, Index};
+use tx0_json::Value;
+use tx0_json::build::{self as json, count, num, obj, text};
 use tx0_rpc::{Error as RpcError, LineReader, Message, codes, write_line_framed};
-use tx0_sys::watch::{Event, Watcher};
 
 use crate::certainty::{self, Certainty};
 use crate::check::{Checked, Tree, server_checker};
 use crate::introduced::{self, Introduced};
 use crate::report::{Format, Options, Since};
 use crate::session::{FileBase, Session, Source};
-use crate::{Context, Error, State, Target, watch_below, within};
+use crate::watched::{Watched, changed_paths};
+use crate::{Context, Error, State, Target, within};
 
 /// Files without an analysis in memory above which a call opens the cache on disk.
 const UNSEEN_FOR_STORE: usize = 16;
@@ -127,10 +128,9 @@ struct Server<'a> {
 /// The index of the tree in memory, and how it learns about changes.
 struct Live {
     index: Index,
-    scope: Scope,
     state: State,
     /// `None` where the system cannot watch the tree: then every call refreshes all of it.
-    watcher: Option<Watcher>,
+    watched: Option<Watched>,
 }
 
 /// What the checker holds in memory: the content of each file it analysed, under the
@@ -151,22 +151,6 @@ impl Reply {
     fn text(text: String) -> Self {
         Self { text, structured: None }
     }
-}
-
-fn obj(members: Vec<(&str, Value)>) -> Value {
-    Value::Object(members.into_iter().map(|(k, v)| (k.to_owned(), v)).collect())
-}
-
-fn text(s: &str) -> Value {
-    Value::String(s.to_owned())
-}
-
-fn num(n: impl Into<u64>) -> Value {
-    Value::Number(Number::from(n.into()))
-}
-
-fn count(n: usize) -> Value {
-    num(u64::try_from(n).unwrap_or(u64::MAX))
 }
 
 impl Server<'_> {
@@ -258,47 +242,28 @@ impl Server<'_> {
         let options = crate::check::index_options();
         let Some(current) = live else {
             let state = State::for_root(&self.root, self.context);
-            let mut scope = Scope::new(&self.root, options);
             // Watched before the tree is read, so that no change in between is missed.
-            let watcher = Watcher::new(&self.root)
-                .ok()
-                .and_then(|mut watcher| watch_below(&mut watcher, &mut scope, "").ok().map(|()| watcher));
+            let watched = Watched::start(&self.root).ok();
             let mut index = state.load();
             let changes = index.refresh_with(&self.root, &state.probe, options).map_err(io)?;
             if !changes.is_empty() || changes.read > 0 {
                 state.save(&index).map_err(|e| describe(&e))?;
             }
-            *live = Some(Live { index, scope, state, watcher });
+            *live = Some(Live { index, state, watched });
             return Ok(());
         };
-        let events = current.watcher.as_mut().and_then(|watcher| watcher.pending().ok());
-        let changes = match events {
-            Some(events) if events.is_empty() => return Ok(()),
-            Some(events)
-                if !events.iter().any(|event| match event {
-                    Event::Rescan => true,
-                    Event::Changed { path, is_dir } => {
-                        *is_dir || path.rsplit('/').next() == Some(".gitignore")
-                    }
-                }) =>
-            {
-                let paths: Vec<String> = events
-                    .into_iter()
-                    .filter_map(|event| match event {
-                        Event::Changed { path, .. } => Some(path),
-                        Event::Rescan => None,
-                    })
-                    .collect();
-                current.index.refresh_paths(&mut current.scope, &paths).map_err(io)?
+        let batch = current.watched.as_mut().and_then(|w| w.watcher.pending().ok()).map(changed_paths);
+        let changes = match (batch, &mut current.watched) {
+            (Some((paths, false)), _) if paths.is_empty() => return Ok(()),
+            (Some((paths, false)), Some(watched)) => {
+                current.index.refresh_paths(&mut watched.scope, &paths).map_err(io)?
             }
-            events => {
+            (batch, watched) => {
                 // New directories, moved trees, changed ignore rules, or no watcher: look at
                 // everything again.
-                if events.is_some() {
-                    current.scope = Scope::new(&self.root, options);
-                    if let Some(watcher) = &mut current.watcher {
-                        let _ = watch_below(watcher, &mut current.scope, "");
-                    }
+                if let (Some(_), Some(watched)) = (batch, watched) {
+                    // What cannot be watched now is tried again at the next structural change.
+                    let _ = watched.rewatch();
                 }
                 current.index.refresh_with(&self.root, &current.state.probe, options).map_err(io)?
             }
@@ -311,7 +276,7 @@ impl Server<'_> {
 
     /// Checks the files within `scope` (all for an empty scope) as `tx0 check` does, from the
     /// index in memory.
-    fn checked(&self, scope: Vec<String>) -> Result<(Tree<'_>, Checked), String> {
+    fn checked(&self, scope: &[String]) -> Result<(Tree<'_>, Checked), String> {
         let mut live = self.live.borrow_mut();
         self.refresh(&mut live)?;
         let index = &live.as_ref().expect("refreshed above").index;
@@ -319,7 +284,7 @@ impl Server<'_> {
         let files = if scope.is_empty() {
             index.entries()
         } else {
-            scoped = index.entries().iter().filter(|e| within(&scope, &e.path)).cloned().collect();
+            scoped = index.entries().iter().filter(|e| within(scope, &e.path)).cloned().collect();
             &scoped
         };
         let mut seen = self.seen.borrow_mut();
@@ -332,20 +297,8 @@ impl Server<'_> {
         if unseen > UNSEEN_FOR_STORE {
             tree = self.tree()?;
         }
-        let mut report =
-            self.checker.check(&tree.request(files)).map_err(|e| format!("{}: {e}", self.root.display()))?;
-        report.findings.extend(
-            crate::quality::duplicate_findings(&tree, index.entries(), &scope).map_err(|e| describe(&e))?,
-        );
-        tx0_diagnostics::sort_findings(&mut report.findings);
-        tree.sync();
+        let checked = tree.check_files(files, index.entries(), scope).map_err(|e| describe(&e))?;
         seen.files.extend(files.iter().map(|e| (e.path.clone(), e.content)));
-        // As in a check from the command line, the findings move into `all` rather than
-        // being copied: nothing reads them from the report afterwards.
-        let mut all = std::mem::take(&mut report.findings);
-        all.append(&mut report.problems);
-        tx0_diagnostics::sort_findings(&mut all);
-        let checked = tree.checked(report, all, scope);
         Ok((tree, checked))
     }
 
@@ -476,24 +429,25 @@ impl Server<'_> {
                     info.summary
                 );
                 items.push(obj(vec![
-                    ("id", text_value(&info.id)),
-                    ("level", text_value(effective.level.as_str())),
-                    ("certainty", text_value(certainty.as_str())),
+                    ("id", json::text(&info.id)),
+                    ("level", json::text(effective.level.as_str())),
+                    ("certainty", json::text(certainty.as_str())),
                 ]));
             }
         }
         let header = match pack {
             None => format!("no rule runs on {path}: tx0 does not check its language\n"),
             Some(pack) => format!(
-                "{} rules run on {path} ({}, tier {}); id level certainty summary:\n",
+                "{} {} on {path} ({}, tier {}); id level certainty summary:\n",
                 items.len(),
+                crate::console::noun(items.len(), "rule runs", "rules run"),
                 pack.language.name,
                 tree.config.tier.as_str()
             ),
         };
         Ok(Reply {
             text: header + &text,
-            structured: Some(obj(vec![("path", text_value(&path)), ("rules", Value::Array(items))])),
+            structured: Some(obj(vec![("path", json::text(&path)), ("rules", Value::Array(items))])),
         })
     }
 
@@ -543,7 +497,7 @@ impl Server<'_> {
             let checked = crate::report::check(&tree, &scope, &options).map_err(|e| describe(&e))?;
             (tree, checked)
         } else {
-            self.checked(scope)?
+            self.checked(&scope)?
         };
         let outcome = crate::report::select(&tree, &checked, &options).map_err(|e| describe(&e))?;
         let report = crate::report::render(&tree, &checked, &outcome, Format::Agent);
@@ -585,9 +539,7 @@ impl Server<'_> {
             });
         };
         tree.sync();
-        let mut findings = report.findings;
-        findings.extend(report.problems);
-        tx0_diagnostics::sort_findings(&mut findings);
+        let findings = crate::check::merged(report.findings, report.problems);
         let ids = finding_ids(&findings);
         let masked = tx0_diagnostics::mask_secrets(&content, &findings);
         let shown = masked.as_deref().unwrap_or(&content);
@@ -602,7 +554,7 @@ impl Server<'_> {
             sources: &sources,
         });
         if report.syntax_errors > 0 {
-            let _ = writeln!(out, "note: {path} has syntax errors; its findings may be incomplete");
+            let _ = writeln!(out, "note: {}", crate::report::incomplete(&path));
         }
         let refs: Vec<&Finding> = findings.iter().collect();
         let id_refs: Vec<&str> = ids.iter().map(String::as_str).collect();
@@ -639,7 +591,12 @@ impl Server<'_> {
         let diff = fixed.diff();
         let verb =
             if apply { "applied" } else { "would be applied; call again without apply: false to write them" };
-        let mut out = format!("{} fixes {verb} in {} files\n", fixed.total(), fixed.counts.len());
+        let (n, files) = (fixed.total(), fixed.counts.len());
+        let mut out = format!(
+            "{n} {} {verb} in {files} {}\n",
+            crate::console::noun(n, "fix", "fixes"),
+            crate::console::noun(files, "file", "files")
+        );
         for (id, reason) in &fixed.skipped {
             let _ = writeln!(out, "not fixed: {id}: {reason}");
         }
@@ -791,7 +748,10 @@ impl Server<'_> {
             Some(_) => {
                 let _ = writeln!(
                     out,
-                    "last check: {errors} errors, {warnings} warnings, {notes} notes; gate {}",
+                    "last check: {errors} {}, {warnings} {}, {notes} {}; gate {}",
+                    crate::console::noun(errors, "error", "errors"),
+                    crate::console::noun(warnings, "warning", "warnings"),
+                    crate::console::noun(notes, "note", "notes"),
                     if gate.is_empty() {
                         "passed".to_owned()
                     } else {
@@ -815,9 +775,9 @@ impl Server<'_> {
                 ("configured", Value::Bool(config.is_file())),
                 ("tier", text(tree.config.tier.as_str())),
                 ("checked", Value::Bool(last.is_some())),
-                ("errors", count_value(errors)),
-                ("warnings", count_value(warnings)),
-                ("notes", count_value(notes)),
+                ("errors", json::count(errors)),
+                ("warnings", json::count(warnings)),
+                ("notes", json::count(notes)),
                 ("gate", gate_json(&gate)),
             ])),
         })
@@ -840,10 +800,6 @@ fn since(args: &Args<'_>) -> Result<Option<(String, bool)>, String> {
         (true, None) => Ok(Some(("HEAD".to_owned(), true))),
         (false, revision) => Ok(revision.map(|r| (r, false))),
     }
-}
-
-fn text_value(s: &str) -> Value {
-    text(s)
 }
 
 /// The structured content of `check_changed`: counts and the findings shown, small.
@@ -883,10 +839,6 @@ fn changed_json(
         ),
         ("findings", Value::Array(items.collect())),
     ])
-}
-
-fn count_value(n: usize) -> Value {
-    count(n)
 }
 
 fn gate_json(failed: &[String]) -> Value {

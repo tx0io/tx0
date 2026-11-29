@@ -1,5 +1,4 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_kotlin::kind::*;
 use tx0_rule::{Context, Rule};
 
 use super::info;
@@ -34,9 +33,8 @@ impl Rule for NotifyDataSetChanged {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("notifyDataSetChanged") || call.arg_count() != 0 {
+        for call in calls_named(cx, &["notifyDataSetChanged"]) {
+            if call.arg_count() != 0 {
                 continue;
             }
             cx.report(call.callee, "every item is rebound, though only some may have changed")
