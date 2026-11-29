@@ -168,6 +168,14 @@ impl Env for ProjectEnv<'_, '_> {
         r
     }
 
+    /// The rules of one check of a file run one after another and share the dependencies
+    /// they record (see [`ProjectContext::check_id`]), so the walk of one serves the others;
+    /// rules that resolve differently do not share it.
+    fn walk(&mut self, file: u32) -> Option<[u64; 3]> {
+        let resolve = std::ptr::from_ref(self.resolve).cast::<()>() as usize as u64;
+        Some([self.cx.check_id(), u64::from(file), resolve])
+    }
+
     fn version(&mut self, f: Fid) -> Option<Fingerprint> {
         let mut h = tx0_fingerprint::StableHasher::new("tx0 taint record");
         h.write(&self.cx.content_print(f.0));

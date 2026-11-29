@@ -31,6 +31,14 @@ pub trait Env {
         let _ = f;
         None
     }
+    /// Identifies what the functions reachable from `file` and their call targets are
+    /// derived from, if the environment can tell: the rules of all kinds then share one
+    /// walk over them per file. The environment must have recorded the dependencies of the
+    /// walk for the findings of every rule that shares it.
+    fn walk(&mut self, file: u32) -> Option<[u64; 3]> {
+        let _ = file;
+        None
+    }
 }
 
 /// One step of a trace.

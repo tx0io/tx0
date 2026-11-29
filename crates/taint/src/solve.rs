@@ -714,9 +714,34 @@ fn hex(n: u32) -> Box<str> {
     digits.into_boxed_str()
 }
 
-/// The flows from input to sinks of `kind` that start in the functions of `file`, which
-/// has `count` records, through any number of calls.
-pub fn findings<E: Env>(env: &mut E, file: u32, count: u32, kind: Kinds, options: Options) -> Vec<Flow> {
+/// The functions reachable from those of a file that read input, which are the starts,
+/// and their call graph: the same for every kind of sink.
+struct Walk {
+    key: Option<[u64; 3]>,
+    nodes: Nodes,
+    starts: Vec<FuncKey>,
+    graph: CallGraph,
+}
+
+thread_local! {
+    /// The walk of the file the rules of this thread check: its rules run one after another
+    /// and share the dependencies the first one records, see [`Env::walk`].
+    static WALK: std::cell::RefCell<Option<std::rc::Rc<Walk>>> = const { std::cell::RefCell::new(None) };
+}
+
+fn walk<E: Env>(env: &mut E, file: u32, count: u32) -> std::rc::Rc<Walk> {
+    let key = env.walk(file);
+    if let Some(key) = key
+        && let Some(known) = WALK.with_borrow(|w| w.as_ref().filter(|w| w.key == Some(key)).cloned())
+    {
+        return known;
+    }
+    let walk = std::rc::Rc::new(walk_uncached(env, file, count, key));
+    WALK.with_borrow_mut(|w| *w = key.is_some().then(|| walk.clone()));
+    walk
+}
+
+fn walk_uncached<E: Env>(env: &mut E, file: u32, count: u32, key: Option<[u64; 3]>) -> Walk {
     // The functions reachable from those of the file that read input, with their targets.
     let mut nodes: HashMap<FuncKey, Node> = HashMap::new();
     let mut starts: Vec<FuncKey> = Vec::new();
@@ -731,7 +756,7 @@ pub fn findings<E: Env>(env: &mut E, file: u32, count: u32, kind: Kinds, options
         }
     }
     if starts.is_empty() {
-        return Vec::new();
+        return Walk { key, nodes: Nodes(HashMap::new()), starts, graph: CallGraph::new() };
     }
     while let Some(f) = work.pop() {
         let key = key_of(f);
@@ -740,7 +765,20 @@ pub fn findings<E: Env>(env: &mut E, file: u32, count: u32, kind: Kinds, options
         }
         let Some(rec) = env.record(f) else { continue };
         let mut targets = Vec::with_capacity(rec.calls.len());
-        for c in &rec.calls {
+        // A call matters only if what it returns is used or something is passed to it.
+        let mut used = vec![false; rec.calls.len()];
+        for o in &rec.origins {
+            if let Origin::Ret { call, .. } = *o
+                && let Some(u) = used.get_mut(usize::from(call))
+            {
+                *u = true;
+            }
+        }
+        for (c, used) in rec.calls.iter().zip(used) {
+            if !used && c.receiver.is_empty() && c.args.iter().all(Vec::is_empty) {
+                targets.push(Vec::new());
+                continue;
+            }
             let found = env.resolve(f, c.target.trim_start_matches('~'));
             let mut keys = Vec::with_capacity(found.len());
             for g in found {
@@ -772,15 +810,24 @@ pub fn findings<E: Env>(env: &mut E, file: u32, count: u32, kind: Kinds, options
         funcs.sort_unstable_by(|a, b| a.key.cmp(&b.key));
         graph.set_file(&f.to_string(), funcs);
     }
+    Walk { key, nodes: Nodes(nodes), starts, graph }
+}
+
+/// The flows from input to sinks of `kind` that start in the functions of `file`, which
+/// has `count` records, through any number of calls.
+pub fn findings<E: Env>(env: &mut E, file: u32, count: u32, kind: Kinds, options: Options) -> Vec<Flow> {
+    let walk = walk(env, file, count);
+    if walk.starts.is_empty() {
+        return Vec::new();
+    }
     let domain = TaintDomain { kind: kind.0, options };
-    let nodes = Nodes(nodes);
     let mut store = Store::new();
-    tx0_interproc::solve_cold(&graph, &domain, &nodes, &mut store, 1);
+    tx0_interproc::solve_cold(&walk.graph, &domain, &walk.nodes, &mut store, 1);
 
     let mut out = Vec::new();
     let get = |k: &FuncKey| store.get(k);
-    for key in &starts {
-        let Some(node) = nodes.0.get(key) else { continue };
+    for key in &walk.starts {
+        let Some(node) = walk.nodes.0.get(key) else { continue };
         domain.func(node, &get).findings(file, &mut out);
     }
     out
