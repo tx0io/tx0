@@ -2,8 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{
-    ASSIGN_STMT, BLOCK, DEFER_STMT, EXPR_LIST, EXPR_STMT, FIELD_DECL, FUNC_DECL, FUNC_LIT, GO_STMT, IDENT,
-    INC_DEC_STMT, INDEX_EXPR, NAME, PARAM_DECL, RECEIVER, SELECTOR_EXPR, STRUCT_TYPE, TYPE_SPEC,
+    ASSIGN_STMT, BLOCK, CASE_CLAUSE, COMM_CLAUSE, DEFER_STMT, EXPR_LIST, EXPR_STMT, FIELD_DECL, FUNC_DECL,
+    FUNC_LIT, GO_STMT, IDENT, INC_DEC_STMT, INDEX_EXPR, NAME, PARAM_DECL, RECEIVER, SELECTOR_EXPR,
+    STRUCT_TYPE, TYPE_SPEC,
 };
 use tx0_rule::{Context, Rule};
 use tx0_syntax::{NodeId, SyntaxNode};
@@ -178,7 +179,8 @@ impl Walk<'_> {
         if kind == FUNC_LIT || kind == GO_STMT {
             return;
         }
-        if kind == BLOCK {
+        // The statements of a `case` of a `switch` or a `select` are a block of their own.
+        if kind == BLOCK || kind == CASE_CLAUSE || kind == COMM_CLAUSE {
             self.block(node, held);
             return;
         }
