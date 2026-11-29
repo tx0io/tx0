@@ -38,7 +38,7 @@ impl LockHeldOnReturn {
     pub(crate) fn new() -> Self {
         Self(info(
             "lock-held-on-return",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug", "concurrency"],
             "a mutex that the function unlocks elsewhere is still locked on a path to a `return`",
