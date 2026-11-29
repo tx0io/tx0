@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ASSIGN_STMT, DECORATOR, FALSE_KW, LITERAL, NAME, STRING_LIT, SUBSCRIPT_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use crate::syntax::string_value;
@@ -36,6 +36,10 @@ impl Default for CsrfCheckOff {
 impl Rule for CsrfCheckOff {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DECORATOR, ASSIGN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

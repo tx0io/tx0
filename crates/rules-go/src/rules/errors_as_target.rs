@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{CALL_EXPR, COMPOSITE_LIT, NAME, POINTER_TYPE};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::{self, Decl, DeclKind, Scopes, Target};
@@ -37,6 +37,10 @@ impl Default for ErrorsAsTarget {
 impl Rule for ErrorsAsTarget {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).imports(&["errors"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

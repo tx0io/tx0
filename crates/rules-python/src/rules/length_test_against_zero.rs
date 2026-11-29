@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{
     BANG_EQ, CALL_EXPR, COMPARE_EXPR, CONDITIONAL_EXPR, ELIF_CLAUSE, EQ_EQ, GT, IF_STMT, LITERAL, WHILE_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::api::{builtin_callee, only_argument};
 use crate::scope::Scopes;
@@ -37,6 +37,10 @@ impl Default for LengthTestAgainstZero {
 impl Rule for LengthTestAgainstZero {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[COMPARE_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ATTRIBUTE_EXPR, CALL_EXPR, DECORATOR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::api::{arguments, callee, qualified};
 use crate::scope::Scopes;
@@ -34,6 +34,10 @@ impl Default for SkipWithoutReason {
 impl Rule for SkipWithoutReason {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DECORATOR, CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

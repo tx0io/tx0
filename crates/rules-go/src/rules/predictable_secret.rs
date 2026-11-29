@@ -3,7 +3,7 @@ use tx0_go::kind::{
     ASSIGN_STMT, CALL_EXPR, EXPR_LIST, FUNC_DECL, IDENT, KEYED_ELEMENT, NAME, RETURN_STMT, SELECTOR_EXPR,
     SHORT_VAR_DECL, VAR_SPEC,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -43,6 +43,10 @@ impl Default for PredictableSecret {
 impl Rule for PredictableSecret {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).imports(&["math/rand", "math/rand/v2"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

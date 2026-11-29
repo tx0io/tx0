@@ -17,26 +17,42 @@ use crate::ignore::{Rules, Verdict};
 use crate::{Stat, fingerprint_file, stat_of};
 
 /// How a refresh traverses the tree.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug)]
 pub struct Options {
     /// Follow `.gitignore` files and `.git/info/exclude`.
     pub ignore_files: bool,
     /// Number of threads, at least one.
     pub threads: usize,
+    /// The files whose content matters, by path, such as those some language pack analyzes;
+    /// `None` for every file. A full refresh reads and hashes only these; the others are
+    /// told apart by their metadata (see [`crate::Index::refresh_with`]).
+    pub relevant: Option<fn(&str) -> bool>,
+    /// Leave the relevant files that need reading to the caller, which reads them anyway:
+    /// they get the metadata fingerprint (see [`crate::metadata_fingerprint`]), and the caller
+    /// hashes what it reads and records it with [`crate::Index::record_content`].
+    pub hash_later: bool,
 }
 
 impl Default for Options {
     fn default() -> Self {
-        Self { ignore_files: true, threads: parallelism().min(32) }
+        Self { ignore_files: true, threads: parallelism().min(32), relevant: None, hash_later: false }
     }
 }
 
 /// The number of threads that can run at once, asked of the system once per process: the
-/// answer reads the process's control group files on Linux.
+/// answer reads the process's control group files on Linux. `TX0_THREADS` (a positive
+/// number) overrides it, so that measurements and the training of optimized builds do the
+/// same work on every machine.
 #[must_use]
 pub fn parallelism() -> usize {
     static THREADS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    *THREADS.get_or_init(|| thread::available_parallelism().map_or(1, usize::from))
+    *THREADS.get_or_init(|| {
+        std::env::var("TX0_THREADS")
+            .ok()
+            .and_then(|n| n.trim().parse::<usize>().ok())
+            .filter(|&n| n > 0)
+            .unwrap_or_else(|| thread::available_parallelism().map_or(1, usize::from))
+    })
 }
 
 /// Directories listed on the calling thread before helpers are started: a small tree is

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::TYPE_REF;
 
 use super::info;
@@ -34,6 +34,10 @@ impl Default for ExplicitAny {
 impl Rule for ExplicitAny {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[TYPE_REF]).text(&["any"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

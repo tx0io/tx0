@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{ASSIGN_STMT, BLOCK, CALL_EXPR, EXPR_STMT, FUNC_LIT, INC_DEC_STMT, SHORT_VAR_DECL};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -43,6 +43,10 @@ impl Default for DoubleLock {
 impl Rule for DoubleLock {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BLOCK])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

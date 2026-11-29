@@ -1,6 +1,6 @@
 use tx0_c::kind::{FIELD_DECL, FIELD_DECLARATOR, FIELD_LIST, NAME, STRUCT_SPEC};
 use tx0_config::{RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info_with;
 
@@ -31,6 +31,10 @@ impl Default for TooManyFields {
 impl Rule for TooManyFields {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[STRUCT_SPEC])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

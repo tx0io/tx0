@@ -1,6 +1,6 @@
 use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
 use tx0_go::kind::{BLOCK, FUNC_DECL, IDENT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::code_lines;
@@ -43,6 +43,10 @@ impl Default for LongFunction {
 impl Rule for LongFunction {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNC_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

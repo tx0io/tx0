@@ -3,7 +3,7 @@ use tx0_python::kind::{
     ANN_ASSIGN_STMT, ASSIGN_STMT, ATTRIBUTE_EXPR, AUG_ASSIGN_STMT, BLOCK, CLASS_DEF, FUNCTION_DEF, IDENT,
     NAME, PARAM, PARAMETERS,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use crate::metrics::name_span;
@@ -37,6 +37,10 @@ impl Default for TooManyFields {
 impl Rule for TooManyFields {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

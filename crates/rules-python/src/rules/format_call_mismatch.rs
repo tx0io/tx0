@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ATTRIBUTE_EXPR, CALL_EXPR, STRING_LIT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::api::{Args, callee_last};
@@ -107,6 +107,10 @@ fn field(chars: &[char], mut at: usize, found: &mut Vec<Field>, depth: usize) ->
 impl Rule for FormatCallMismatch {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

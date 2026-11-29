@@ -1,6 +1,6 @@
 use tx0_c::kind::FUNCTION_DEF;
 use tx0_config::{RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{defined_name, info_with};
 
@@ -31,6 +31,10 @@ impl Default for LongFunction {
 impl Rule for LongFunction {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

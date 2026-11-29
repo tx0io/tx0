@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::{Applicability, Edit, Span};
 use tx0_python::kind::{CALL_EXPR, FUNCTION_DEF, IDENT, NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -34,6 +34,10 @@ impl Default for RemovedUnittestAlias {
 impl Rule for RemovedUnittestAlias {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

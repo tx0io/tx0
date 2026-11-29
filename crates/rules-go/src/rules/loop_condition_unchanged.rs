@@ -3,7 +3,7 @@ use tx0_go::kind::{
     ARROW, BINARY_EXPR, BREAK_STMT, CALL_EXPR, FOR_CLAUSE, FOR_STMT, GOTO_STMT, INDEX_EXPR, NAME,
     RETURN_STMT, SELECTOR_EXPR, SLICE_EXPR, STAR, UNARY_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -48,6 +48,10 @@ impl Default for LoopConditionUnchanged {
 impl Rule for LoopConditionUnchanged {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

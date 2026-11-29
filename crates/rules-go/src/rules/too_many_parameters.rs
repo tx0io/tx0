@@ -1,6 +1,6 @@
 use tx0_config::{Level, Param, ParamValue, RuleInfo, Tier};
 use tx0_go::kind::{FUNC_DECL, IDENT, PARAM_DECL, PARAM_LIST};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -40,6 +40,10 @@ impl Default for TooManyParameters {
 impl Rule for TooManyParameters {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNC_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,7 +1,7 @@
 use tx0_config::{Level, ParamValue, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_python::kind::{DOUBLE_STAR_PARAM, FUNCTION_DEF, IDENT, PARAM, PARAMETERS, STAR_PARAM};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use crate::defs::decorator_names;
 use crate::naming::{Style, ignored};
@@ -48,6 +48,10 @@ impl Default for ParameterNaming {
 impl Rule for ParameterNaming {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

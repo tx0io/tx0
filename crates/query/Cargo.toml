@@ -5,14 +5,16 @@ version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
-publish.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
 
 [dependencies]
 tx0-fingerprint.workspace = true
 
 [dev-dependencies]
-tx0-query-reference.workspace = true
-tx0-testkit.workspace = true
+tx0-query-reference = { path = "../query-reference" }
+tx0-testkit = { path = "../testkit" }
 
 [lints]
 workspace = true

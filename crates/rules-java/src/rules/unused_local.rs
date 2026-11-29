@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{DECLARATOR, FOREACH_STMT, LOCAL_VAR_DECL, NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use super::support::{Occurrences, enclosing_code};
@@ -36,6 +36,10 @@ impl Default for UnusedLocal {
 impl Rule for UnusedLocal {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DECLARATOR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

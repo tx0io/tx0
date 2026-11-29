@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_ts::kind::{COMPUTED_NAME, LITERAL, NUMBER, STRING};
 
 use super::info;
@@ -37,6 +37,10 @@ impl Default for RedundantComputedKey {
 impl Rule for RedundantComputedKey {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[COMPUTED_NAME])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

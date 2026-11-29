@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 use tx0_ts::kind::{
     ASSIGN_EXPR, BINARY_EXPR, DECLARATOR, FOR_STMT, IDENT, LITERAL, MINUS2, NAME, NAME_REF, NUMBER, PLUS2,
@@ -24,7 +24,7 @@ impl WrongLoopDirection {
     pub(crate) fn new() -> Self {
         Self(info(
             "wrong-loop-direction",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a loop steps its counter away from the bound of its condition",
@@ -41,6 +41,10 @@ impl Default for WrongLoopDirection {
 impl Rule for WrongLoopDirection {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

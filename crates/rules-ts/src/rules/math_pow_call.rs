@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_ts::kind::{ARG_LIST, DECLARATOR, EXPR_STMT, PAREN_EXPR, RETURN_STMT, SPREAD_ELEMENT};
 
 use super::boolean_ternary::is_primary;
@@ -36,6 +36,10 @@ impl Default for MathPowCall {
 impl Rule for MathPowCall {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_ts::kind::CALL_EXPR, tx0_ts::kind::NEW_EXPR]).tokens(&["pow"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

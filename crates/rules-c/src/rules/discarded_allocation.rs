@@ -1,6 +1,6 @@
 use tx0_c::kind::EXPR_STMT;
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info, library_function};
 use crate::facts::Calls;
@@ -35,6 +35,10 @@ impl Default for DiscardedAllocation {
 impl Rule for DiscardedAllocation {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_c::kind::CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

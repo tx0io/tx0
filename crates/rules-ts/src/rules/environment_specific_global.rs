@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{MEMBER_EXPR, NAME_REF};
 
 use super::info;
@@ -53,6 +53,10 @@ const WINDOW_ONLY: [&[u8]; 12] = [
 impl Rule for EnvironmentSpecificGlobal {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[NAME_REF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

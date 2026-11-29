@@ -30,7 +30,7 @@ impl UnexpectedMultiline {
     pub(crate) fn new() -> Self {
         Self(info(
             "unexpected-multiline",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a line starting with `(`, `[` or a template continues the expression above",
@@ -94,10 +94,9 @@ fn opener(expr: SyntaxNode<'_>) -> Option<SyntaxToken<'_>> {
 /// Whether only whitespace and comments come between the start of a token's line and the
 /// token, with a line break in its leading trivia.
 fn starts_line(text: &str, token: SyntaxToken<'_>) -> bool {
-    // The line break in the trivia is looked for first: on one long line, searching back for
-    // the start of the line from every token would take time in the square of its length.
-    let gap: Vec<u8> = token.leading_trivia().flat_map(|p| p.text().iter().copied()).collect();
-    if !gap.contains(&b'\n') {
+    // The line break is looked for first: without one, the start of the line can be far
+    // back on a long line of minified code.
+    if !token.leading_trivia().any(|piece| piece.text().contains(&b'\n')) {
         return false;
     }
     let start = token.text_range().start as usize;

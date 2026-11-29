@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{CALL_EXPR, DEFER_STMT, FUNC_LIT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -38,6 +38,10 @@ impl Default for DeferEvaluatesNow {
 impl Rule for DeferEvaluatesNow {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DEFER_STMT]).imports(&["time"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

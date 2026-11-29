@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{ASSIGN_EXPR, DECLARATOR, LITERAL, METHOD_DECL, NULL_KW, RETURN_STMT};
@@ -40,6 +40,10 @@ impl Default for NullIntoNonNull {
 impl Rule for NullIntoNonNull {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DECLARATOR, ASSIGN_EXPR, RETURN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

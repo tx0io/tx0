@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::METHOD_CALL;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
@@ -20,7 +20,7 @@ impl ArrayEquals {
     pub(crate) fn new() -> Self {
         Self(info(
             "array-equals",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "arrays are compared with `equals`, which compares references",
@@ -37,6 +37,10 @@ impl Default for ArrayEquals {
 impl Rule for ArrayEquals {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[METHOD_CALL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

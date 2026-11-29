@@ -21,7 +21,7 @@ impl InvalidRegex {
     pub(crate) fn new() -> Self {
         Self(info(
             "invalid-regex",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a literal regular expression or replacement is one that `re` refuses",

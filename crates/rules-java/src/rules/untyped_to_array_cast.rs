@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{ARRAY_TYPE, CAST_EXPR, CLASS_TYPE};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::decl::simple_name;
@@ -36,6 +36,10 @@ impl Default for UntypedToArrayCast {
 impl Rule for UntypedToArrayCast {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CAST_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

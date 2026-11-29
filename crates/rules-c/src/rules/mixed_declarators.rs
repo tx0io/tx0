@@ -1,6 +1,6 @@
 use tx0_c::kind::{DECLARATION, INIT_DECLARATOR, NAME, POINTER_DECLARATOR};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::recovered;
@@ -30,6 +30,10 @@ impl Default for MixedDeclarators {
 impl Rule for MixedDeclarators {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DECLARATION])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{EXPR_LIST, IF_STMT, NAME, SHORT_VAR_DECL};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::{Scopes, Target};
@@ -37,6 +37,10 @@ impl Default for IfInitOnlyInCondition {
 impl Rule for IfInitOnlyInCondition {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

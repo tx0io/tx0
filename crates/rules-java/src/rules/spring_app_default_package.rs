@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{CLASS_DECL, PACKAGE_DECL};
@@ -35,6 +35,10 @@ impl Default for SpringAppDefaultPackage {
 impl Rule for SpringAppDefaultPackage {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

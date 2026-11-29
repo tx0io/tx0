@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use super::support::calls_named;
@@ -35,6 +35,10 @@ impl Default for SameValueAssertion {
 impl Rule for SameValueAssertion {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

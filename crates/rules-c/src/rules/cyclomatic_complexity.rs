@@ -3,7 +3,7 @@ use tx0_c::kind::{
     IF_KW, IF_STMT, PIPE2, QUESTION, WHILE_KW, WHILE_STMT,
 };
 use tx0_config::{RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{defined_name, info_with};
 use crate::syntax::operation;
@@ -40,6 +40,10 @@ const DECISION_TOKENS: [tx0_syntax::SyntaxKind; 8] =
 impl Rule for CyclomaticComplexity {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

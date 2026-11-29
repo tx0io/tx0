@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{CLASS_DECL, DECLARATOR, FIELD_DECL, FINAL_KW, PUBLIC_KW, STATIC_KW};
@@ -34,6 +34,10 @@ impl Default for PublicInstanceField {
 impl Rule for PublicInstanceField {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FIELD_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

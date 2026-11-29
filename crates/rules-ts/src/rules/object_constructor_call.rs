@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_ts::kind::{ARROW_FUNCTION, EXPR_STMT, NEW_EXPR};
 
 use super::{calls, info};
@@ -35,6 +35,10 @@ impl Default for ObjectConstructorCall {
 impl Rule for ObjectConstructorCall {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_ts::kind::CALL_EXPR, tx0_ts::kind::NEW_EXPR]).tokens(&["Object"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

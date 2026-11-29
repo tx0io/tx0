@@ -39,8 +39,8 @@
 //! class of `java.lang` or one imported on demand: a file is taken to mean
 //! `java.lang.String` by `String` unless it declares or imports another `String` itself.
 
-use std::collections::HashMap;
 use std::rc::Rc;
+use tx0_syntax::FastMap;
 
 use tx0_java::kind::{
     AMP2, ANNOTATION_TYPE_DECL, ARRAY_TYPE, BINARY_EXPR, BLOCK, CATCH_CLAUSE, CLASS_BODY, CLASS_DECL,
@@ -148,6 +148,13 @@ pub struct Resolution {
     vars: Vec<VarRecord>,
     /// Resolved identifiers and their variables, sorted by token.
     refs: Vec<(TokenId, u32)>,
+    /// Positions in `refs`, sorted by variable and then by token: the references of each
+    /// variable are one run, found by binary search rather than by a scan of all
+    /// references of the file per question.
+    by_var: Vec<u32>,
+    /// The members (fields, enum constants, record components), sorted by owner, name and
+    /// variable, so that a member is found by binary search.
+    members: Vec<u32>,
     package: Option<String>,
     imports: Vec<Import>,
     /// The names of every type and type parameter the file declares, sorted.
@@ -228,15 +235,12 @@ impl<'a> Scopes<'a> {
     /// The field, enum constant or record component of the given name that a class declares.
     #[must_use]
     pub fn member(&self, owner: SyntaxNode<'_>, name: &[u8]) -> Option<Variable<'a>> {
-        let tree = self.tree;
-        let id = owner.id();
-        (0..index_u32(self.data.vars.len()))
-            .filter(|&v| {
-                let record = &self.data.vars[v as usize];
-                record.owner == Some(id) && record.kind.is_member() && tree.token(record.name).text() == name
-            })
-            .map(|v| self.variable(v))
-            .next()
+        let (tree, vars) = (self.tree, &self.data.vars);
+        let key = |v: u32| (vars[v as usize].owner, tree.token(vars[v as usize].name).text());
+        let wanted = (Some(owner.id()), name);
+        let first = self.data.members.partition_point(|&v| key(v) < wanted);
+        let v = *self.data.members.get(first)?;
+        (key(v) == wanted).then(|| self.variable(v))
     }
 
     /// Every variable of the file, in the order of their declarations.
@@ -247,9 +251,13 @@ impl<'a> Scopes<'a> {
     /// The identifiers that refer to a variable, in text order. The declaration is not
     /// among them.
     pub fn references(&self, var: Variable<'_>) -> impl Iterator<Item = SyntaxToken<'a>> + '_ {
-        let tree = self.tree;
-        let id = var.id;
-        self.data.refs.iter().filter(move |r| r.1 == id).map(move |r| tree.token(r.0))
+        let (tree, refs, id) = (self.tree, &self.data.refs, var.id);
+        let start = self.data.by_var.partition_point(|&i| refs[i as usize].1 < id);
+        self.data.by_var[start..]
+            .iter()
+            .map(move |&i| refs[i as usize])
+            .take_while(move |r| r.1 == id)
+            .map(move |r| tree.token(r.0))
     }
 
     /// The package the file declares, if any.
@@ -749,7 +757,7 @@ impl<'a> Collector<'a> {
 
     fn resolve(mut self) -> Resolution {
         let tree = self.tree;
-        let mut by_name: HashMap<&'a [u8], Vec<usize>> = HashMap::new();
+        let mut by_name: FastMap<&'a [u8], Vec<usize>> = FastMap::default();
         for (i, decl) in self.decls.iter().enumerate() {
             let name = tree.token(self.vars[decl.var as usize].name).text();
             by_name.entry(name).or_default().push(i);
@@ -775,6 +783,13 @@ impl<'a> Collector<'a> {
         }
         refs.sort_by_key(|r| r.0);
         refs.dedup_by_key(|r| r.0);
+        // A stable sort by variable keeps the token order within each variable.
+        let mut by_var: Vec<u32> = (0..index_u32(refs.len())).collect();
+        by_var.sort_by_key(|&i| refs[i as usize].1);
+        let vars = &self.vars;
+        let mut members: Vec<u32> =
+            (0..index_u32(vars.len())).filter(|&v| vars[v as usize].kind.is_member()).collect();
+        members.sort_by_key(|&v| (vars[v as usize].owner, tree.token(vars[v as usize].name).text(), v));
         self.type_names.sort();
         self.type_names.dedup();
         self.top_types.sort();
@@ -782,6 +797,8 @@ impl<'a> Collector<'a> {
         Resolution {
             vars: self.vars,
             refs,
+            by_var,
+            members,
             package: self.package,
             imports: self.imports,
             type_names: self.type_names,

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{JSX_ELEMENT, JSX_EXPRESSION, JSX_FRAGMENT};
 
 use super::info;
@@ -36,6 +36,10 @@ impl Default for NeedlessFragment {
 impl Rule for NeedlessFragment {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[JSX_FRAGMENT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

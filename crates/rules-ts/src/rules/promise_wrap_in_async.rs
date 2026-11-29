@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{ASYNC_KW, RETURN_STMT};
 
 use super::{calls, info, shape};
@@ -35,6 +35,10 @@ impl Default for PromiseWrapInAsync {
 impl Rule for PromiseWrapInAsync {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[RETURN_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

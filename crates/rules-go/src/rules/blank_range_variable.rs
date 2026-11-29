@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::{Applicability, Edit, Span};
 use tx0_go::kind::{EXPR_LIST, RANGE_CLAUSE, RANGE_KW};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -34,6 +34,10 @@ impl Default for BlankRangeVariable {
 impl Rule for BlankRangeVariable {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[RANGE_CLAUSE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

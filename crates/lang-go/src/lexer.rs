@@ -8,9 +8,14 @@
 //! semicolon is an empty token right after that token, so the newline and any comment
 //! before it lead the next token.
 
+use tx0_syntax::scan::find_byte as memchr;
+use tx0_syntax::scan::{ByteSet, blank_run, find_any3};
 use tx0_syntax::{Lexed, SyntaxKind, TriviaClass};
 
 use crate::kind::*;
+
+/// The ASCII bytes of identifiers.
+const IDENTIFIER_BYTES: ByteSet = ByteSet::word(b"");
 
 #[must_use]
 pub fn lex(text: &[u8]) -> Lexed {
@@ -70,13 +75,15 @@ impl Lexer<'_> {
             let start = self.pos;
             match byte {
                 b' ' | b'\t' | b'\r' | b'\n' => {
-                    let rest = &self.text[start..];
-                    let len = rest
-                        .iter()
-                        .position(|&b| !matches!(b, b' ' | b'\t' | b'\r' | b'\n'))
-                        .unwrap_or(rest.len());
-                    newline |= rest[..len].contains(&b'\n');
-                    self.pos += len;
+                    loop {
+                        self.pos = blank_run(self.text, self.pos);
+                        match self.text.get(self.pos) {
+                            Some(b'\n') => newline = true,
+                            Some(b'\r') => {}
+                            _ => break,
+                        }
+                        self.pos += 1;
+                    }
                     self.out.trivia(WHITESPACE, TriviaClass::Whitespace, start);
                 }
                 b'/' if self.peek(1) == b'/' => {
@@ -178,9 +185,7 @@ impl Lexer<'_> {
 
     fn identifier(&mut self, start: usize) -> SyntaxKind {
         loop {
-            let rest = &self.text[self.pos..];
-            self.pos +=
-                rest.iter().position(|&b| !(b.is_ascii_alphanumeric() || b == b'_')).unwrap_or(rest.len());
+            self.pos = IDENTIFIER_BYTES.run(self.text, self.pos);
             if self.peek(0) < 0x80 {
                 break;
             }
@@ -330,9 +335,7 @@ impl Lexer<'_> {
                     break;
                 }
                 Some(_) => {
-                    let rest = &self.text[self.pos..];
-                    self.pos +=
-                        rest.iter().position(|&b| matches!(b, b'"' | b'\\' | b'\n')).unwrap_or(rest.len());
+                    self.pos = find_any3(*b"\"\\\n", self.text, self.pos).unwrap_or(self.text.len());
                 }
             }
         }
@@ -549,26 +552,6 @@ fn decode(text: &[u8], at: usize) -> Option<(char, usize)> {
     let valid = window.utf8_chunks().next()?.valid();
     let c = valid.chars().next()?;
     Some((c, c.len_utf8()))
-}
-
-/// The first `needle` at or after `from`. Comments and raw strings can be long, so this
-/// looks at eight bytes at a time: after XOR with the needle repeated, a matching byte is
-/// zero, and `(x - 0x01..) & !x & 0x80..` flags the first zero byte of a word.
-fn memchr(needle: u8, text: &[u8], from: usize) -> Option<usize> {
-    const ONES: u64 = u64::from_ne_bytes([0x01; 8]);
-    const HIGHS: u64 = u64::from_ne_bytes([0x80; 8]);
-    let pattern = ONES * u64::from(needle);
-    let rest = text.get(from..)?;
-    let (words, tail) = rest.as_chunks::<8>();
-    for (index, word) in words.iter().enumerate() {
-        let x = u64::from_le_bytes(*word) ^ pattern;
-        let zeros = x.wrapping_sub(ONES) & !x & HIGHS;
-        if zeros != 0 {
-            return Some(from + index * 8 + zeros.trailing_zeros() as usize / 8);
-        }
-    }
-    let base = from + words.len() * 8;
-    tail.iter().position(|&byte| byte == needle).map(|i| base + i)
 }
 
 /// Start of the `*/` that ends a block comment, searching from `from`.

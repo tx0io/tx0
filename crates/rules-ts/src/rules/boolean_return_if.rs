@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{BLOCK, ELSE_KW, IF_STMT, RETURN_STMT};
 
@@ -36,6 +36,10 @@ impl Default for BooleanReturnIf {
 impl Rule for BooleanReturnIf {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{CALL_EXPR, INDEX_EXPR, MEMBER_EXPR, NON_NULL_EXPR, QUESTION_DOT};
 
@@ -39,6 +39,10 @@ impl Default for BangAfterOptionalChain {
 impl Rule for BangAfterOptionalChain {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[NON_NULL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

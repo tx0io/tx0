@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{INT_LITERAL, LITERAL};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -33,6 +33,10 @@ impl Default for OctalLiteral {
 impl Rule for OctalLiteral {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[LITERAL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

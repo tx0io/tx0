@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{SYNCHRONIZED_STMT, THIS_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::syntax::{Call, unparen};
@@ -32,6 +32,10 @@ impl Default for LockOnGetClass {
 impl Rule for LockOnGetClass {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[SYNCHRONIZED_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_c::kind::BINARY_EXPR;
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::parts::relational;
 use super::{as_written, info};
@@ -20,7 +20,7 @@ impl ChainedComparison {
     pub(crate) fn new() -> Self {
         Self(info(
             "chained-comparison",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a comparison is compared again as in mathematics, but C compares its 0 or 1 result",
@@ -37,6 +37,10 @@ impl Default for ChainedComparison {
 impl Rule for ChainedComparison {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

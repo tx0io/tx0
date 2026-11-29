@@ -3,7 +3,7 @@ use tx0_python::kind::{
     ARG_LIST, ASSIGN_STMT, ATTRIBUTE_EXPR, CALL_EXPR, CLASS_DEF, DICT_ENTRY, FOR_STMT, FUNCTION_DEF,
     LAMBDA_EXPR, NAME, SUBSCRIPT_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -69,6 +69,10 @@ fn stored(lambda: SyntaxNode<'_>) -> bool {
 impl Rule for LoopVariableClosure {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[LAMBDA_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

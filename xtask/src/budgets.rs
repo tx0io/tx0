@@ -7,6 +7,9 @@
 //! of the samples. Budgets have wide margins, so that a slow or busy machine does not
 //! fail them and a real regression of several times does.
 //!
+//! The hook is measured end to end too: `tx0 hook` after an edit of one file of a git
+//! repository of the samples, at the 95th percentile.
+//!
 //! The `rulecost` binary measures what each rule costs on the samples, and no rule may take
 //! more than [`RULE_SHARE`] of its language's analysis by itself. Facts that several rules
 //! share, such as scopes, are not counted against the rule that happens to ask first.
@@ -74,6 +77,9 @@ const BUDGETS: &[(&str, &str, Limit)] = &[
     ("analyze-allocations", "c", Limit::AtMost(350.0)),
     ("findings", "json", Limit::AtMost(15_000.0)),
     ("warm", "sample", Limit::AtMost(250.0)),
+    // The hook after an edit of one file, p95 in milliseconds, without a daemon as in CI.
+    // The target on a quiet machine is 50; the ceiling leaves room for slow and busy ones.
+    ("hook", "sample", Limit::AtMost(150.0)),
 ];
 
 /// Floors in MB/s for the analysis with the rules of `default`, `recommended` and `strict`,
@@ -100,6 +106,15 @@ pub(crate) fn run(root: &Path) -> Vec<String> {
     };
     match warm(root) {
         Ok(ms) => measured.push(("warm".into(), "sample".into(), ms, "ms".into())),
+        Err(error) => return vec![error],
+    }
+    let work = root.join("target").join(format!("bench-hook-{}", std::process::id()));
+    let hook = crate::hookbench::sample_p95(root, &work);
+    let _ = fs::remove_dir_all(&work);
+    match hook {
+        Ok(p95) => {
+            measured.push(("hook".into(), "sample".into(), p95.as_secs_f64() * 1000.0, "ms-p95".into()));
+        }
         Err(error) => return vec![error],
     }
     let mut problems = check(&measured);

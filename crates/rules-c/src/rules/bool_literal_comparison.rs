@@ -1,6 +1,6 @@
 use tx0_c::kind::{BINARY_EXPR, EQ2, FALSE_KW, LITERAL, NAME_REF, NEQ, TRUE_KW};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
@@ -32,6 +32,10 @@ impl Default for BoolLiteralComparison {
 impl Rule for BoolLiteralComparison {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

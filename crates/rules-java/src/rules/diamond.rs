@@ -3,7 +3,7 @@ use tx0_diagnostics::Applicability;
 use tx0_java::kind::{
     CLASS_BODY, CLASS_TYPE, DECLARATOR, EQ, FIELD_DECL, LOCAL_VAR_DECL, NEW_EXPR, TYPE_ARGS,
 };
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
@@ -39,6 +39,10 @@ impl Default for Diamond {
 impl Rule for Diamond {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[DECLARATOR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

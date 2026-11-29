@@ -13,7 +13,7 @@ impl VarProperty {
     pub(crate) fn new() -> Self {
         Self(info(
             "var-property",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a property is declared with `var` instead of a visibility",

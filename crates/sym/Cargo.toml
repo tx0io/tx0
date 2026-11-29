@@ -1,0 +1,17 @@
+[package]
+name = "tx0-sym"
+description = "Hash-consed terms, persistent maps and a small solver for the symbolic layer."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tx0-sys = { path = "../sys" }
+tx0-testkit = { path = "../testkit" }

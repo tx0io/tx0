@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{
     CLASS_BODY, CLASS_KW, CONSTRUCTOR, GET_ACCESSOR, INDEX_SIGNATURE, METHOD, NAME, PROPERTY_DECL,
     SET_ACCESSOR, STATIC_BLOCK,
@@ -38,6 +38,10 @@ impl Default for TooManyMembers {
 impl Rule for TooManyMembers {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_BODY])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

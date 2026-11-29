@@ -4,7 +4,7 @@ use tx0_java::kind::{
     ARG_LIST, ASSIGN_EXPR, BINARY_EXPR, CONDITIONAL_EXPR, DECLARATOR, FALSE_KW, INSTANCEOF_EXPR, LITERAL,
     PAREN_EXPR, RETURN_STMT, TRUE_KW,
 };
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::{SyntaxKind, SyntaxNode};
 
 use super::info;
@@ -41,6 +41,10 @@ impl Default for BooleanTernary {
 impl Rule for BooleanTernary {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CONDITIONAL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

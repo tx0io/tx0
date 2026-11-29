@@ -1,6 +1,6 @@
 use tx0_c::kind::{BINARY_EXPR, DECLARATION, FOR_STMT, INDEX_EXPR, LT_EQ};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
@@ -20,7 +20,7 @@ impl LoopPastArrayEnd {
     pub(crate) fn new() -> Self {
         Self(info(
             "loop-past-array-end",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-193"],
             "a loop over an array runs one step past its end because its condition uses `<=`",
@@ -37,6 +37,10 @@ impl Default for LoopPastArrayEnd {
 impl Rule for LoopPastArrayEnd {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FOR_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

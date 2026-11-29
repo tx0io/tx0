@@ -25,7 +25,7 @@ pub(crate) fn run(root: &Path, dirs: &[String]) -> Vec<String> {
         return vec!["building tx0 failed".into()];
     }
     let cache = env::temp_dir().join(format!("tx0-bench-{}", std::process::id()));
-    let problems = measure_all(&root.join("target/release/tx0"), &cache, dirs);
+    let problems = measure_all(&root.join("target/release/tx0"), &cache, dirs, UNCHANGED_BUDGET);
     let _ = fs::remove_dir_all(&cache);
     problems
 }
@@ -41,8 +41,9 @@ pub(crate) fn build(root: &Path, packages: &[&str]) -> bool {
 }
 
 /// Measures each tree with `binary`, keeping its cache in `cache`, prints the table and
-/// returns the trees that failed or exceeded their budget.
-fn measure_all(binary: &Path, cache: &Path, dirs: &[String]) -> Vec<String> {
+/// returns the trees that failed or exceeded their budget of `per_unit` per started
+/// [`FILES_PER_BUDGET`] files.
+fn measure_all(binary: &Path, cache: &Path, dirs: &[String], per_unit: Duration) -> Vec<String> {
     let mut problems = Vec::new();
     println!(
         "{:<40} {:>9} {:>11} {:>11} {:>11} {:>11}",
@@ -60,9 +61,7 @@ fn measure_all(binary: &Path, cache: &Path, dirs: &[String]) -> Vec<String> {
                     ms(percentile(&m.warm, 50)),
                     ms(percentile(&m.warm, 99)),
                 );
-                let units = u32::try_from(m.files.div_ceil(FILES_PER_BUDGET).max(1)).unwrap_or(u32::MAX);
-                let budget = UNCHANGED_BUDGET * units;
-                if percentile(&m.warm, 99) > budget {
+                if let Some(budget) = over_budget(m.files, &m.warm, per_unit) {
                     problems.push(format!("{dir}: unchanged refresh above its budget of {}", ms(budget)));
                 }
             }
@@ -70,6 +69,14 @@ fn measure_all(binary: &Path, cache: &Path, dirs: &[String]) -> Vec<String> {
         }
     }
     problems
+}
+
+/// The budget of a tree of `files` files, if the 99th percentile of its sorted unchanged
+/// refreshes `warm` exceeds it.
+fn over_budget(files: usize, warm: &[Duration], per_unit: Duration) -> Option<Duration> {
+    let units = u32::try_from(files.div_ceil(FILES_PER_BUDGET).max(1)).unwrap_or(u32::MAX);
+    let budget = per_unit.saturating_mul(units);
+    (percentile(warm, 99) > budget).then_some(budget)
 }
 
 struct Measurement {
@@ -143,7 +150,22 @@ pub(crate) fn shorten_to(dir: &str, width: usize) -> String {
 mod tests {
     use std::time::Duration;
 
-    use super::{count_files, ms, percentile, shorten};
+    use super::{FILES_PER_BUDGET, count_files, ms, over_budget, percentile, shorten};
+
+    #[test]
+    fn budgets_grow_with_the_files_and_look_at_the_99th_percentile() {
+        let unit = Duration::from_millis(50);
+        let fast: Vec<Duration> = (1..=100).map(|_| Duration::from_millis(10)).collect();
+        assert_eq!(over_budget(10, &fast, unit), None);
+        let mut one_slow = fast.clone();
+        one_slow[99] = Duration::from_secs(1);
+        assert_eq!(over_budget(10, &one_slow, unit), None, "one outlier in a hundred is allowed");
+        let slow: Vec<Duration> = (1..=100).map(|_| Duration::from_millis(80)).collect();
+        assert_eq!(over_budget(10, &slow, unit), Some(unit));
+        assert_eq!(over_budget(0, &slow, unit), Some(unit), "an empty tree still has one unit");
+        assert_eq!(over_budget(FILES_PER_BUDGET + 1, &slow, unit), None, "two units for 20 001 files");
+        assert_eq!(over_budget(usize::MAX, &slow, Duration::MAX), None);
+    }
 
     #[test]
     fn percentiles_pick_ranks_from_sorted_samples() {
@@ -190,11 +212,16 @@ mod tests {
         assert!(measurement.warm.is_sorted());
         let long_name = format!("{tree}/{}", "x".repeat(40));
         fs::create_dir_all(&long_name).unwrap();
-        assert!(super::measure_all(&good, &dir.path().join("cache"), &[long_name]).is_empty());
+        // Budgets are tested above with fixed times; starting a shell on a loaded machine can
+        // take longer than any budget meant for tx0.
+        let unbounded = Duration::MAX;
+        assert!(super::measure_all(&good, &dir.path().join("cache"), &[long_name], unbounded).is_empty());
 
-        let problems = super::measure_all(&bad, &dir.path().join("cache"), std::slice::from_ref(&tree));
+        let problems =
+            super::measure_all(&bad, &dir.path().join("cache"), std::slice::from_ref(&tree), unbounded);
         assert_eq!(problems, [format!("{tree}: no such tree\n")]);
-        let missing = super::measure_all(&dir.path().join("missing"), &dir.path().join("cache"), &[tree]);
+        let missing =
+            super::measure_all(&dir.path().join("missing"), &dir.path().join("cache"), &[tree], unbounded);
         assert!(missing[0].contains("cannot run tx0"), "{missing:?}");
     }
 }

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::{Applicability, Edit, Span};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{INDEX_EXPR, L_BRACK, QUESTION_DOT, R_BRACK};
 
 use super::info;
@@ -83,6 +83,10 @@ fn plain_identifier(name: &str) -> bool {
 impl Rule for QuotedMemberAccess {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[INDEX_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

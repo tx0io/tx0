@@ -1,0 +1,17 @@
+# Written by fetch.py: the bundled header sets and where they come from.
+
+[musl]
+version = "1.2.5"
+url = "https://musl.libc.org/releases/musl-1.2.5.tar.gz"
+sha256 = "a9a118bbe84d8764da0ea0d28b3ab3fae8477fc7e4085d90102b8596fc7c75e4"
+license = "MIT"
+license_file = "musl-COPYRIGHT"
+headers = 218
+
+[libcxx]
+version = "21.1.0"
+url = "https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.0/libcxx-21.1.0.src.tar.xz"
+sha256 = "16338b4b99d1b3162e20c26819a595a39b3c1376df45088227d6d38f8ca1b835"
+license = "Apache-2.0 WITH LLVM-exception"
+license_file = "libcxx-LICENSE.TXT"
+headers = 1092

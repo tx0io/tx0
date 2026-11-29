@@ -396,6 +396,21 @@ void regain(gid_t gid)
   setuid(0);
   setgid(gid);
 }
+
+int revoke(int ouid, uid_t uid, gid_t gid)
+{
+  if (ouid && (setgid(gid) || setuid(uid)))
+    return 1;
+  if (ouid == 0 && (setgid(gid) || setuid(uid)))
+    return 1;
+  return 0;
+}
+
+void restore(uid_t saved_uid, gid_t saved_gid)
+{
+  setreuid(saved_uid, -1);
+  setregid(saved_gid, -1);
+}
 "#,
     );
 }

@@ -20,6 +20,11 @@
 //! builtin __builtin_expect 1
 //! ```
 //!
+//! C++ is a language standard among the others: `flag std -std=gnu++20` lines say how
+//! g++ predefines differently from the C compiler, and `cxx-builtin` and `cxx-attribute`
+//! lines are its answers to `__has_builtin` and `__has_cpp_attribute`, which apply to C++
+//! only. The built-in profile has them from `profiles/capture_cxx.py`.
+//!
 //! `define` lines are as `gcc -dM` prints them, without `#define`. A `flag` line says how
 //! one command-line flag changes the predefined macros; of the flags of one group, such as
 //! the optimization levels or the language standards, the last on a command line counts.
@@ -60,6 +65,10 @@ pub struct Profile {
     pub c_attributes: BTreeMap<String, u64>,
     /// `__has_builtin`, by name.
     pub builtins: BTreeMap<String, u64>,
+    /// `__has_builtin` in C++, by name, besides [`Profile::builtins`].
+    pub cxx_builtins: BTreeMap<String, u64>,
+    /// `__has_cpp_attribute`, by attribute name as written.
+    pub cxx_attributes: BTreeMap<String, u64>,
     /// `__has_feature`, by name.
     pub features: BTreeMap<String, u64>,
     /// `__has_extension`, by name.
@@ -91,6 +100,7 @@ pub(crate) fn define_name(define: &str) -> &str {
 /// The built-in profile: GCC 15 on x86-64 Linux, as captured from a Debian-style
 /// installation.
 const GCC_X86_64_LINUX: &str = include_str!("../profiles/gcc-x86_64-linux-gnu.txt");
+const GCC_X86_64_LINUX_CXX: &str = include_str!("../profiles/gcc-x86_64-linux-gnu-cxx.txt");
 
 impl Profile {
     /// The built-in GCC-like profile for x86-64 Linux.
@@ -100,7 +110,8 @@ impl Profile {
     /// If the built-in profile did not parse, which a test rules out.
     #[must_use]
     pub fn gcc() -> Self {
-        Self::parse(GCC_X86_64_LINUX).expect("the built-in profile parses")
+        Self::parse(&format!("{GCC_X86_64_LINUX}{GCC_X86_64_LINUX_CXX}"))
+            .expect("the built-in profile parses")
     }
 
     /// Reads a profile from its text.
@@ -151,12 +162,15 @@ impl Profile {
                         _ => return Err(bad()),
                     }
                 }
-                "attribute" | "c-attribute" | "builtin" | "feature" | "extension" => {
+                "attribute" | "c-attribute" | "builtin" | "cxx-builtin" | "cxx-attribute" | "feature"
+                | "extension" => {
                     let (name, value) = value(rest)?;
                     let map = match word {
                         "attribute" => &mut profile.attributes,
                         "c-attribute" => &mut profile.c_attributes,
                         "builtin" => &mut profile.builtins,
+                        "cxx-builtin" => &mut profile.cxx_builtins,
+                        "cxx-attribute" => &mut profile.cxx_attributes,
                         "feature" => &mut profile.features,
                         _ => &mut profile.extensions,
                     };
@@ -214,6 +228,8 @@ impl Profile {
             ("attribute", &self.attributes),
             ("c-attribute", &self.c_attributes),
             ("builtin", &self.builtins),
+            ("cxx-builtin", &self.cxx_builtins),
+            ("cxx-attribute", &self.cxx_attributes),
             ("feature", &self.features),
             ("extension", &self.extensions),
         ] {
@@ -287,6 +303,19 @@ impl Profile {
         let name = name.strip_prefix("gnu::").or_else(|| name.strip_prefix("__gnu__::")).unwrap_or(name);
         let bare = name.strip_prefix("__").and_then(|n| n.strip_suffix("__")).unwrap_or(name);
         self.attributes.get(bare).copied().unwrap_or(0)
+    }
+
+    /// The answer to `__has_cpp_attribute(name)` in C++. Spellings with and without the
+    /// underscores around the name are the same attribute.
+    pub(crate) fn has_cpp_attribute(&self, name: &str) -> u64 {
+        if let Some(&value) = self.cxx_attributes.get(name) {
+            return value;
+        }
+        let (scope, attribute) = name.rsplit_once("::").map_or(("", name), |(s, a)| (s, a));
+        let bare = attribute.strip_prefix("__").and_then(|n| n.strip_suffix("__")).unwrap_or(attribute);
+        let scope = scope.strip_prefix("__").and_then(|n| n.strip_suffix("__")).unwrap_or(scope);
+        let key = if scope.is_empty() { bare.to_owned() } else { format!("{scope}::{bare}") };
+        self.cxx_attributes.get(&key).copied().unwrap_or(0)
     }
 
     /// The answer to `__has_c_attribute(name)`.

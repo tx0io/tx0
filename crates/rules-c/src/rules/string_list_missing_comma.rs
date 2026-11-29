@@ -1,6 +1,6 @@
 use tx0_c::kind::{INITIALIZER_LIST, LITERAL, STRING_CONCAT, STRING_LITERAL};
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -34,6 +34,10 @@ impl Default for StringListMissingComma {
 impl Rule for StringListMissingComma {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[INITIALIZER_LIST])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

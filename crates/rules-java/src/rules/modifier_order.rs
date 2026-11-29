@@ -4,7 +4,7 @@ use tx0_java::kind::{
     ABSTRACT_KW, ANNOTATION, DEFAULT_KW, FINAL_KW, MINUS, MODIFIERS, NATIVE_KW, PRIVATE_KW, PROTECTED_KW,
     PUBLIC_KW, SEALED_KW, STATIC_KW, STRICTFP_KW, SYNCHRONIZED_KW, TRANSIENT_KW, VOLATILE_KW,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxToken};
 
 use super::info;
@@ -60,6 +60,10 @@ fn rank(token: SyntaxToken<'_>) -> Option<u8> {
 impl Rule for ModifierOrder {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[MODIFIERS])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{
     ANN_ASSIGN_STMT, ASSIGN_STMT, BLOCK, CLASS_DEF, EQ, FUNCTION_DEF, LIST_EXPR, NAME, TUPLE_EXPR,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -22,7 +22,7 @@ impl SlotsConflict {
     pub(crate) fn new() -> Self {
         Self(info(
             "slots-conflict",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a name in `__slots__` is also a class attribute, and defining the class raises `ValueError`",
@@ -57,6 +57,10 @@ fn defined(stmt: SyntaxNode<'_>) -> Option<(&[u8], SyntaxNode<'_>)> {
 impl Rule for SlotsConflict {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CLASS_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

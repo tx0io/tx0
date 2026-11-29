@@ -583,10 +583,14 @@ dependencies = [
  "tx0-config",
  "tx0-cpp-rules",
  "tx0-csharp-rules",
+ "tx0-css-rules",
  "tx0-diagnostics",
  "tx0-fingerprint",
  "tx0-go-rules",
+ "tx0-html-rules",
  "tx0-index",
+ "tx0-interproc",
+ "tx0-ir",
  "tx0-java-rules",
  "tx0-json",
  "tx0-kotlin-rules",
@@ -600,12 +604,14 @@ dependencies = [
  "tx0-secrets-rules",
  "tx0-sql-rules",
  "tx0-store",
+ "tx0-summary",
  "tx0-syntax",
  "tx0-sys",
  "tx0-testkit",
  "tx0-toml",
  "tx0-ts-rules",
  "tx0-tui",
+ "tx0-xml-rules",
 ]
 
 [[package]]
@@ -721,6 +727,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-css"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-css-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-css",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-syntax",
+]
+
+[[package]]
 name = "tx0-dataflow"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -780,11 +805,43 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-html"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-html-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-css",
+ "tx0-diagnostics",
+ "tx0-html",
+ "tx0-json",
+ "tx0-rule",
+ "tx0-syntax",
+ "tx0-ts",
+]
+
+[[package]]
 name = "tx0-index"
 version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-fingerprint",
  "tx0-format",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-interproc"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-ir",
+ "tx0-summary",
  "tx0-testkit",
 ]
 
@@ -865,6 +922,17 @@ dependencies = [
  "tx0-testkit",
  "tx0-ts",
  "tx0-ts-rules",
+]
+
+[[package]]
+name = "tx0-models"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-ir",
+ "tx0-store",
+ "tx0-summary",
+ "tx0-sys",
 ]
 
 [[package]]
@@ -1047,6 +1115,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-summary"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-ir",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-sym"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-sys",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-syntax"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -1068,6 +1153,7 @@ dependencies = [
  "tx0-config",
  "tx0-fingerprint",
  "tx0-ir",
+ "tx0-models",
  "tx0-project",
  "tx0-rule",
 ]
@@ -1112,6 +1198,25 @@ name = "tx0-tui"
 version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-xml"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-xml-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-syntax",
+ "tx0-xml",
 ]
 
 [[package]]
@@ -1297,20 +1402,27 @@ dependencies = [
  "tx0-config",
  "tx0-cpp-rules",
  "tx0-csharp-rules",
+ "tx0-css-rules",
  "tx0-diagnostics",
+ "tx0-fingerprint",
  "tx0-go-rules",
+ "tx0-html-rules",
  "tx0-java-rules",
+ "tx0-json",
  "tx0-kotlin-rules",
+ "tx0-metrics",
  "tx0-php-rules",
  "tx0-python-rules",
  "tx0-rule",
  "tx0-rust-rules",
  "tx0-secrets-rules",
  "tx0-sql-rules",
+ "tx0-syntax",
  "tx0-sys",
  "tx0-testkit",
  "tx0-ts",
  "tx0-ts-rules",
+ "tx0-xml-rules",
 ]
 
 [[package]]

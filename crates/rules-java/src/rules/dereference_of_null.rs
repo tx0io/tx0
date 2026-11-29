@@ -38,7 +38,7 @@ impl DereferenceOfNull {
     pub(crate) fn new() -> Self {
         Self(info(
             "dereference-of-null",
-            Tier::Default,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "a variable is dereferenced right where a test has shown it to be null",

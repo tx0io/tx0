@@ -23,7 +23,9 @@
 //! onto the page's atomic list of remote frees, which the owner takes over in one swap the
 //! next time it needs a block from that page. A page that becomes full is parked; if a
 //! remote free reaches a parked page, the heap is told so it looks there before it asks the
-//! kernel for more. When a thread ends, its heap is trimmed and parked for the next new
+//! kernel for more. A thread that frees remotely counts itself in the segment for as long as
+//! it reads it, so that the owner, which may take the block back at once, does not give the
+//! segment back under it. When a thread ends, its heap is trimmed and parked for the next new
 //! thread to adopt, with all its pages and pending remote frees, so heaps are never freed
 //! and blocks never need to move.
 //!
@@ -115,6 +117,93 @@ mod imp {
 
     const SMALL: u8 = 1;
     const HUGE: u8 = 2;
+
+    /// With the feature `alloc-check`, freed blocks are filled with [`POISON`], which is
+    /// checked when they are handed out again, and every block taken from a list must lie on
+    /// its page. A block written after it was freed, a block freed twice or a corrupted list
+    /// then stops the program with a message instead of corrupting memory further.
+    const CHECK: bool = cfg!(feature = "alloc-check");
+    const POISON: u8 = 0xdb;
+
+    /// Stops the program over a corrupted heap, without allocating.
+    #[cold]
+    fn corrupt(what: &str, at: *const u8) -> ! {
+        let mut text = [0u8; 160];
+        let mut n = 0;
+        for &b in b"tx0 allocator: ".iter().chain(what.as_bytes()).chain(b" at 0x") {
+            if n < text.len() {
+                text[n] = b;
+                n += 1;
+            }
+        }
+        for shift in (0..16).rev() {
+            if n < text.len() {
+                text[n] = b"0123456789abcdef"[(at.addr() >> (shift * 4)) & 15];
+                n += 1;
+            }
+        }
+        if n < text.len() {
+            text[n] = b'\n';
+            n += 1;
+        }
+        os::error(&text[..n]);
+        std::process::abort()
+    }
+
+    /// Fills a block that is being freed with [`POISON`] after its link, first making sure
+    /// it is not poisoned already.
+    ///
+    /// # Safety
+    ///
+    /// `block` is a live block of `page`.
+    unsafe fn poison(page: *mut Page, block: *mut u8) {
+        // SAFETY: the block is the caller's until it is on a list.
+        unsafe {
+            let size = (*page).size as usize;
+            if size >= 24 && (8..24).all(|i| *block.add(i) == POISON) {
+                corrupt("a block was freed twice", block);
+            }
+            if size > 8 {
+                block.add(8).write_bytes(POISON, size - 8);
+            }
+        }
+    }
+
+    /// Clears the bytes of a block that [`poison`] looks at, so that a block handed out is
+    /// not taken for a freed one if it is freed before they are written.
+    ///
+    /// # Safety
+    ///
+    /// `block` is a block of `page` that is being handed out.
+    unsafe fn unmark(page: *mut Page, block: *mut u8) {
+        // SAFETY: the block is the caller's.
+        unsafe {
+            if (*page).size >= 24 {
+                block.add(8).write_bytes(0, 16);
+            }
+        }
+    }
+
+    /// Makes sure `block`, taken from a list of `page`, is one of its blocks, and that it
+    /// was not written since it was freed if `poisoned`.
+    ///
+    /// # Safety
+    ///
+    /// The calling thread owns the page.
+    unsafe fn verify(page: *mut Page, block: *mut u8, poisoned: bool) {
+        // SAFETY: a block on the page lies in its units; nothing is read before that is known.
+        unsafe {
+            let size = (*page).size as usize;
+            let data = page_data(page);
+            let offset = block.addr().wrapping_sub(data.addr());
+            if offset >= (*page).bump as usize * size || !offset.is_multiple_of(size) {
+                corrupt("a free list points outside its page", block);
+            }
+            if poisoned && (8..size).any(|i| *block.add(i) != POISON) {
+                corrupt("a block was written after it was freed", block);
+            }
+        }
+    }
 
     /// The class that serves `size` bytes at the minimum alignment.
     pub(super) const fn class_of(size: usize) -> usize {
@@ -214,8 +303,16 @@ mod imp {
         offset: usize,
         prev: *mut Segment,
         next: *mut Segment,
+        /// Frees by other threads that may still read the segment, after the block went onto
+        /// a page's list. The segment is not given back while there are any.
+        remote: Remote,
         pages: [Page; UNITS],
     }
+
+    /// A counter on a cache line of its own, so that other threads changing it do not slow
+    /// down the owner, which changes the fields next to it.
+    #[repr(C, align(64))]
+    struct Remote(AtomicUsize);
 
     const _: () = assert!(size_of::<Segment>() <= UNIT);
 
@@ -308,6 +405,13 @@ mod imp {
             fn madvise(addr: *mut c_void, len: usize, advice: c_int) -> c_int;
             fn mremap(old: *mut c_void, old_len: usize, new_len: usize, flags: c_int, ...) -> *mut c_void;
             fn clock_gettime(clock: c_int, time: *mut Timespec) -> c_int;
+            fn write(fd: c_int, buf: *const c_void, count: usize) -> isize;
+        }
+
+        /// Writes `text` to standard error, without allocating.
+        pub(super) fn error(text: &[u8]) {
+            // SAFETY: the buffer is valid for its length.
+            unsafe { write(2, text.as_ptr().cast(), text.len()) };
         }
 
         #[repr(C)]
@@ -545,8 +649,14 @@ mod imp {
             let first = (*page).thread_free.swap(null_mut(), Acquire);
             let mut last = first;
             let mut count = 1;
+            if CHECK {
+                verify(page, first.cast(), true);
+            }
             while !(*last).next.is_null() {
                 last = (*last).next;
+                if CHECK {
+                    verify(page, last.cast(), true);
+                }
                 count += 1;
             }
             (*last).next = (*page).free;
@@ -566,12 +676,19 @@ mod imp {
         unsafe {
             let block = (*page).free;
             if !block.is_null() {
+                if CHECK {
+                    verify(page, block.cast(), true);
+                    unmark(page, block.cast());
+                }
                 (*page).free = (*block).next;
                 (*page).used += 1;
                 return block.cast();
             }
             if (*page).bump < (*page).capacity {
                 let p = page_data(page).add((*page).bump as usize * (*page).size as usize);
+                if CHECK {
+                    unmark(page, p);
+                }
                 (*page).bump += 1;
                 (*page).used += 1;
                 return p;
@@ -724,9 +841,8 @@ mod imp {
             (*segment).used &= !mask;
             (*segment).dirty |= mask;
             (*heap).retired += units;
-            if (*segment).used == 1 && !keep_segment {
-                release_segment(heap, segment);
-            } else if (*heap).retired >= PURGE_EVERY {
+            let released = (*segment).used == 1 && !keep_segment && release_segment(heap, segment);
+            if !released && (*heap).retired >= PURGE_EVERY {
                 let now = os::now();
                 if now >= (*heap).purge_at {
                     purge(heap, false);
@@ -736,12 +852,18 @@ mod imp {
         }
     }
 
+    /// Unmaps an empty segment, unless another thread that freed a block in it may still
+    /// read it; then it stays, empty, until a later purge. Says whether it went.
+    ///
     /// # Safety
     ///
     /// The calling thread owns the heap, and no unit of the segment is in use.
-    unsafe fn release_segment(heap: *mut Heap, segment: *mut Segment) {
+    unsafe fn release_segment(heap: *mut Heap, segment: *mut Segment) -> bool {
         // SAFETY: as guaranteed.
         unsafe {
+            if (*segment).remote.0.load(Acquire) != 0 {
+                return false;
+            }
             let (prev, next) = ((*segment).prev, (*segment).next);
             if prev.is_null() {
                 (*heap).segments = next;
@@ -752,6 +874,7 @@ mod imp {
                 (*next).prev = prev;
             }
             unmap(segment.cast(), SEGMENT);
+            true
         }
     }
 
@@ -774,8 +897,10 @@ mod imp {
                 (*segment).old = (*segment).dirty;
                 let next = (*segment).next;
                 let only = (*heap).segments == segment && next.is_null();
-                if (*segment).used == 1 && (all || ((*segment).dirty == 0 && !only)) {
-                    release_segment(heap, segment);
+                if (*segment).used == 1
+                    && (all || ((*segment).dirty == 0 && !only))
+                    && release_segment(heap, segment)
+                {
                     segment = next;
                     continue;
                 }
@@ -917,6 +1042,9 @@ mod imp {
             // Every block is aligned to at least 8 bytes.
             #[allow(clippy::cast_ptr_alignment)]
             let block = p.cast::<Block>();
+            if CHECK {
+                poison(page, p);
+            }
             if (*segment).heap == heap {
                 (*block).next = (*page).free;
                 (*page).free = block;
@@ -940,6 +1068,13 @@ mod imp {
                     }
                 }
             } else {
+                // Once the block is on the list, the owner may take it, find the page empty,
+                // and give the segment back. Until this thread is done with the segment, the
+                // count of remote frees in it keeps it mapped; the block is still in use while
+                // the count goes up, so the segment cannot be gone before.
+                let owner = (*segment).heap;
+                let class = usize::from((*page).class);
+                (*segment).remote.0.fetch_add(1, SeqCst);
                 let mut first = (*page).thread_free.load(Relaxed);
                 loop {
                     (*block).next = first;
@@ -949,8 +1084,9 @@ mod imp {
                     }
                 }
                 if (*page).full.load(SeqCst) {
-                    (*(*segment).heap).pending[usize::from((*page).class)].store(true, Release);
+                    (*owner).pending[class].store(true, Release);
                 }
+                (*segment).remote.0.fetch_sub(1, Release);
             }
         }
     }

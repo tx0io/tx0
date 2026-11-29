@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::{Applicability, Edit, Span};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{ASSIGN_EXPR, BINARY_EXPR, NAME_REF};
 
 use super::info;
@@ -38,6 +38,10 @@ const OPERATORS: [&str; 12] = ["+", "-", "*", "/", "%", "**", "<<", ">>", ">>>",
 impl Rule for CompoundAssignmentCandidate {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[ASSIGN_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

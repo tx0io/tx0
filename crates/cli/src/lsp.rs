@@ -272,7 +272,8 @@ fn analyse(
         cache: None,
         today: context.today,
         threads: 1,
-        tool_version: env!("CARGO_PKG_VERSION"),
+        build: crate::BUILD,
+        measures: false,
     };
     // No result: every rule is off for this document.
     let Some(report) = checker.check_text(&request, &job.path, &job.text) else { return Some(Vec::new()) };

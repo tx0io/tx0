@@ -72,6 +72,19 @@ libraries are data, in model files of each language pack. A value passed through
 that nothing describes still counts, but only if it is a part of a request, such as a
 field or a parameter a framework filled, and not the request object itself.
 
+## Which rules run on a file
+
+A rule may state what has to be in a file for it to find anything there: nodes of some
+kinds, a token with some text, a substring, an import. The rules a configuration selects are
+sorted by these triggers once. For each file, one pass over its nodes groups them by kind;
+the kinds it holds pick the rules out of that table, and the token texts and imports of the
+file are worked out once, only when a picked rule asks for them. A rule that states nothing
+runs on every file. A file therefore costs in proportion to the rules that can find
+something in it, not to every installed rule. Triggers may only spare work: the rule tests
+run every rule with and without them and require the same findings, and `cargo xtask
+triggers` proposes triggers from the start of a rule's `check` where it understands all of
+it.
+
 ## Not reading unchanged files
 
 The file index keeps size, modification and change times, inode and content fingerprint for
@@ -91,12 +104,11 @@ tested against full refreshes on random histories.
 
 ## Caches
 
-Results live in tiers: memory in a long-running daemon, a local store shared by all
-repositories and worktrees of a user, a team store filled by CI, and a public store of
-summaries of open-source package versions. Objects are immutable and addressed by
-fingerprint, so readers and writers need no coordination. Only CI writes to the team store,
-and it signs what it writes. Artifacts are encrypted on the client before they leave a
-machine.
+Results live in a local store shared by all repositories and worktrees of a user. Objects
+are immutable and addressed by fingerprint, so readers and writers need no coordination.
+The store is designed to gain further tiers behind it: a team store that only CI writes to
+and signs, and a public store of summaries of open-source package versions, with artifacts
+encrypted on the client before they leave a machine. Neither exists yet.
 
 ## Reproducibility
 
@@ -110,18 +122,20 @@ and, after each one, the incremental result is compared with a computation from 
 
 ## Packages
 
-Languages, rules, library models and presets are packages with a manifest, a version and a
-fingerprint. Rules from outside this repository are declarative or run as WebAssembly in a
-sandbox that has no access to files, network or clocks and is limited by counted steps. A
-rule declares what it reads; the engine enforces it, which is what keeps caching correct for
-code we did not write.
+Today the language packs and their rules are built into the binary. The plan is to make
+languages, rules, library models and presets packages with a manifest, a version and a
+fingerprint. Rules from outside this repository would be declarative or run as WebAssembly
+in a sandbox that has no access to files, network or clocks and is limited by counted steps.
+A rule declares what it reads and the engine enforces it, which is what keeps caching
+correct for code we did not write.
 
 ## Precision
 
-A rule enters the default set only when the lower bound of the 95 % confidence interval of
-its precision, measured on held-out code, is at least 0.95. Rules are also tested with
-transformations that must not change their findings: renaming, reformatting, reordering,
-extracting and inlining functions.
+A rule enters the default set only after its findings on a corpus of real projects, written
+by other people, have been reviewed one by one, and every false one has been fixed by
+narrowing the rule or by moving it to a later tier. Each rule has tests with code that must
+get a finding and similar code that must not, and some are also run on transformed code,
+renamed or reformatted, that must get the same findings.
 
 ## Unsafe code
 

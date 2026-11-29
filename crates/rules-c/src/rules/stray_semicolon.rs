@@ -1,7 +1,7 @@
 use tx0_c::kind::{COMPOUND_STMT, EMPTY_STMT, SEMICOLON};
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::{Applicability, Edit, Span};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 
@@ -31,6 +31,10 @@ impl Default for StraySemicolon {
 impl Rule for StraySemicolon {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[COMPOUND_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{CLASS_BODY, CLASS_DECL, INITIALIZER, STATIC_KW};
@@ -32,6 +32,10 @@ impl Default for InstanceInitializer {
 impl Rule for InstanceInitializer {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[INITIALIZER])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

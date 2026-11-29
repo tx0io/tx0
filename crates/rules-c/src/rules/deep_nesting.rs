@@ -3,7 +3,7 @@ use tx0_c::kind::{
     WHILE_KW, WHILE_STMT,
 };
 use tx0_config::{RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info_with;
@@ -35,6 +35,10 @@ impl Default for DeepNesting {
 impl Rule for DeepNesting {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FUNCTION_DEF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

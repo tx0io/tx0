@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{CALL_EXPR, FUNC_DECL, IDENT, PARAM_DECL, PARAM_LIST, TYPE_NAME};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -40,6 +40,10 @@ impl Default for FreshContextWithParameter {
 impl Rule for FreshContextWithParameter {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[CALL_EXPR]).imports(&["context"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

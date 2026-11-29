@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_ts::kind::{COLON, IDENT, NAME_REF, PROPERTY};
 
 use super::info;
@@ -35,6 +35,10 @@ impl Default for ObjectShorthand {
 impl Rule for ObjectShorthand {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[PROPERTY])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

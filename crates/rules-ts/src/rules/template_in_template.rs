@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{TAGGED_TEMPLATE_EXPR, TEMPLATE_EXPR};
 
 use super::{info, shape};
@@ -33,6 +33,10 @@ impl Default for TemplateInTemplate {
 impl Rule for TemplateInTemplate {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[TEMPLATE_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

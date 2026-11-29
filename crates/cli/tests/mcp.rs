@@ -5,6 +5,22 @@ mod common;
 use common::{Project, array_at, at, json, str_at, u64_at};
 use tx0_json::Value;
 
+/// The tools, in the order the server lists them.
+const TOOLS: [&str; 12] = [
+    "check_changed",
+    "rules_for",
+    "check",
+    "check_text",
+    "fix",
+    "explain",
+    "suppress",
+    "rules",
+    "status",
+    "metrics",
+    "coverage",
+    "gate",
+];
+
 const GO_BAD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
 
 /// Sends one message per line and returns the replies, one per line.
@@ -37,8 +53,8 @@ fn is_id(text: &str) -> bool {
 fn an_agent_initializes_lists_and_calls_the_tools() {
     let project = Project::new();
     project.write("src/main.go", GO_BAD);
-    project.write("lib/b.py", "def f(x):\n    x = x\n    return x\n");
-    project.write("tx0.toml", "[rules]\n\"tx0/python:self-assignment\" = \"error\"\n");
+    project.write("lib/b.py", "def f(x):\n    return x or x\n");
+    project.write("tx0.toml", "[rules]\n\"tx0/python:identical-operands\" = \"error\"\n");
     let replies = session(
         &project,
         &["mcp"],
@@ -51,7 +67,7 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
             &call(5, "check", r#"{"paths":["src/"]}"#),
             &call(6, "rules", r#"{"path":"lib/b.py"}"#),
             &call(7, "rules", "{}"),
-            &call(8, "explain", r#"{"rule":"tx0/python:self-assignment","path":"lib/b.py"}"#),
+            &call(8, "explain", r#"{"rule":"tx0/python:identical-operands","path":"lib/b.py"}"#),
             &call(9, "check", r#"{"level":"error"}"#),
         ],
     );
@@ -64,37 +80,24 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
     assert_eq!(str_at(&replies[0], "result.protocolVersion"), "2024-11-05");
     assert_eq!(str_at(&replies[0], "result.serverInfo.name"), "tx0");
     assert!(at(&replies[0], "result.capabilities.tools").as_object().is_some());
-    assert!(str_at(&replies[0], "result.instructions").contains("changed: true"));
+    assert!(str_at(&replies[0], "result.instructions").contains("check_changed"));
     assert!(at(&replies[1], "result").as_object().unwrap().is_empty());
 
     let tools = array_at(&replies[2], "result.tools");
     let names: Vec<&str> = tools.iter().map(|t| str_at(t, "name")).collect();
-    assert_eq!(
-        names,
-        [
-            "check",
-            "check_text",
-            "fix",
-            "explain",
-            "suppress",
-            "rules",
-            "status",
-            "metrics",
-            "coverage",
-            "gate"
-        ]
-    );
+    assert_eq!(names, TOOLS);
     for tool in tools {
         assert_eq!(str_at(tool, "inputSchema.type"), "object");
         assert!(!str_at(tool, "description").is_empty());
-        let structured = ["check", "check_text", "fix"].contains(&str_at(tool, "name"));
+        let structured =
+            ["check_changed", "rules_for", "check", "check_text", "fix"].contains(&str_at(tool, "name"));
         assert_eq!(tool.get("outputSchema").is_some(), structured, "{}", str_at(tool, "name"));
     }
-    assert_eq!(str_at(&tools[0], "inputSchema.properties.paths.type"), "array");
-    assert_eq!(str_at(&tools[0], "inputSchema.properties.changed.type"), "boolean");
-    assert_eq!(str_at(&tools[0], "inputSchema.properties.max_findings.type"), "integer");
+    assert_eq!(str_at(&tools[2], "inputSchema.properties.paths.type"), "array");
+    assert_eq!(str_at(&tools[2], "inputSchema.properties.changed.type"), "boolean");
+    assert_eq!(str_at(&tools[2], "inputSchema.properties.max_findings.type"), "integer");
     let required: Vec<&str> =
-        array_at(&tools[4], "inputSchema.required").iter().map(|r| r.as_str().unwrap()).collect();
+        array_at(&tools[6], "inputSchema.required").iter().map(|r| r.as_str().unwrap()).collect();
     assert_eq!(required, ["id", "reason"]);
 
     let (all, error) = result_text(&replies[3]);
@@ -112,9 +115,9 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
     let paths: Vec<&str> = findings.iter().map(|f| str_at(f, "path")).collect();
     assert_eq!(paths, ["lib/b.py", "src/main.go"]);
     assert_eq!(str_at(&findings[0], "severity"), "error", "tx0.toml applies");
-    assert_eq!((u64_at(&findings[0], "line"), u64_at(&findings[0], "column")), (2, 5));
-    assert!(is_id(str_at(&findings[0], "id")));
-    assert!(all.contains(&format!("  {} 2:5 error tx0/python:self-assignment", str_at(&findings[0], "id"))));
+    assert_eq!((u64_at(&findings[0], "line"), u64_at(&findings[0], "column")), (2, 12));
+    let id = str_at(&findings[0], "id");
+    assert!(is_id(id) && all.contains(&format!("  {id} 2:12 error tx0/python:identical-operands")));
 
     let (scoped, _) = result_text(&replies[4]);
     assert!(scoped.starts_with("tx0: 1 finding (1 warning) in 1 file;"), "{scoped}");
@@ -124,7 +127,7 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
     let rule = rules
         .lines()
         .map(json)
-        .find(|r| str_at(r, "id") == "tx0/python:self-assignment")
+        .find(|r| str_at(r, "id") == "tx0/python:identical-operands")
         .expect("the rule is listed");
     assert_eq!(at(&rule, "runs").as_bool(), Some(true));
     assert_eq!(str_at(&rule, "tier"), "default");
@@ -134,9 +137,9 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
     assert!(unscoped.lines().map(json).all(|r| r.get("runs").is_none()));
 
     let (explain, _) = result_text(&replies[7]);
-    assert!(explain.starts_with("tx0/python:self-assignment\nfinds: "), "{explain}");
+    assert!(explain.starts_with("tx0/python:identical-operands\nfinds: "), "{explain}");
     assert!(
-        explain.ends_with("tx0/python:self-assignment on lib/b.py: error\n  the rule is in tier `default`, the project uses `default` (by default)\n  `tx0/python:self-assignment` in [rules] (line 2)\n"),
+        explain.ends_with("tx0/python:identical-operands on lib/b.py: error\n  the rule is in tier `default`, the project uses `default` (by default)\n  `tx0/python:identical-operands` in [rules] (line 2)\n"),
         "{explain}"
     );
 
@@ -192,8 +195,8 @@ fn the_edit_loop_checks_fixes_and_suppresses_by_id() {
         &project,
         &["mcp"],
         &[
-            &call(1, "fix", &format!(r#"{{"ids":["{brk}"]}}"#)),
-            &call(2, "fix", &format!(r#"{{"ids":["{brk}"],"apply":true}}"#)),
+            &call(1, "fix", &format!(r#"{{"ids":["{brk}"],"apply":false}}"#)),
+            &call(2, "fix", &format!(r#"{{"id":"{brk}"}}"#)),
             &call(3, "suppress", &format!(r#"{{"id":"{assign}","reason":"kept on purpose"}}"#)),
             &call(4, "check", r#"{"delta":true}"#),
             &call(5, "explain", &format!(r#"{{"id":"{brk}"}}"#)),
@@ -203,7 +206,7 @@ fn the_edit_loop_checks_fixes_and_suppresses_by_id() {
     );
     let (preview, error) = result_text(&second[0]);
     assert!(!error, "{preview}");
-    assert!(preview.starts_with("1 fixes would be applied; call again with apply: true"), "{preview}");
+    assert!(preview.starts_with("1 fixes would be applied; call again without apply: false"), "{preview}");
     assert!(preview.contains("--- a/p.go\n+++ b/p.go\n"), "{preview}");
     assert_eq!(at(&second[0], "result.structuredContent.applied").as_bool(), Some(false));
     assert_eq!(at(&second[1], "result.structuredContent.applied").as_bool(), Some(true));
@@ -344,7 +347,7 @@ fn fix_without_ids_changes_nothing() {
     for reply in &replies {
         let (text, error) = result_text(reply);
         assert!(error, "{text}");
-        assert!(text.contains("name the findings to fix"), "{text}");
+        assert!(text.contains("name the finding to fix"), "{text}");
     }
     assert_eq!(project.read("p.go"), go);
 }

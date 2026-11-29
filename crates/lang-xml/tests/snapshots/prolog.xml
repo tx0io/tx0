@@ -1,0 +1,8 @@
+<?xml version="1.0" standalone="no"?>
+<!DOCTYPE note [
+  <!ENTITY writer "Ada">
+  <!-- a comment with > inside -->
+  <!ELEMENT note (#PCDATA)>
+]>
+<?xml-stylesheet type="text/xsl" href="style.xsl"?>
+<note lang='en'>By &writer; &amp; friends &#x263A;<![CDATA[<raw> & text]]><empty/></note>

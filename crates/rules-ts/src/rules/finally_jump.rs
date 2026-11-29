@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     BLOCK, BREAK_STMT, CONTINUE_STMT, FINALLY_CLAUSE, LABELED_STMT, RETURN_STMT, SWITCH_STMT,
@@ -22,7 +22,7 @@ impl FinallyJump {
     pub(crate) fn new() -> Self {
         Self(info(
             "finally-jump",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`return`, `break` or `continue` leaves a `finally` block",
@@ -39,6 +39,10 @@ impl Default for FinallyJump {
 impl Rule for FinallyJump {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[FINALLY_CLAUSE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

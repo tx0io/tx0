@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_ts::kind::{
     ARROW_FUNCTION, FUNCTION_EXPR, JSX_ATTRIBUTE, NAME, NAME_REF, PARAM, PARAM_LIST, TEMPLATE_EXPR,
 };
@@ -40,6 +40,10 @@ impl Default for IndexAsKey {
 impl Rule for IndexAsKey {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[JSX_ATTRIBUTE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

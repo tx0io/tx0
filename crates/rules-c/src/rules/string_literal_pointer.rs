@@ -3,7 +3,7 @@ use tx0_c::kind::{
     STRING_LITERAL,
 };
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::{as_written, info};
 use crate::scope::Scopes;
@@ -34,6 +34,10 @@ impl Default for StringLiteralPointer {
 impl Rule for StringLiteralPointer {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[INIT_DECLARATOR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

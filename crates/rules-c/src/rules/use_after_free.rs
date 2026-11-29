@@ -31,7 +31,7 @@ impl UseAfterFree {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "use-after-free",
-            Tier::Default,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-416"],
             "memory is used through a pointer after the pointer was freed",

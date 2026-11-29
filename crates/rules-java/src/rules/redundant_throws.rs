@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::THROWS_CLAUSE;
@@ -35,6 +35,10 @@ impl Default for RedundantThrows {
 impl Rule for RedundantThrows {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[THROWS_CLAUSE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

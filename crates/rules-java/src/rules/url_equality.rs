@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{CLASS_TYPE, TYPE_ARGS};
@@ -38,6 +38,18 @@ impl Default for UrlEquality {
 impl Rule for UrlEquality {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_java::kind::METHOD_CALL, tx0_java::kind::NEW_EXPR]).tokens(&[
+            "equals",
+            "hashCode",
+            "HashSet",
+            "HashMap",
+            "LinkedHashSet",
+            "LinkedHashMap",
+            "ConcurrentHashMap",
+        ])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

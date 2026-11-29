@@ -4,7 +4,7 @@ use tx0_java::kind::{
     ASSIGN_EXPR, BINARY_EXPR, CAST_EXPR, DECLARATOR, INT_LITERAL, LITERAL, METHOD_DECL, MINUS, PAREN_EXPR,
     PREFIX_EXPR, RETURN_STMT,
 };
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxNode, SyntaxToken};
 
 use super::info;
@@ -45,6 +45,10 @@ impl Default for ConstantOverflow {
 impl Rule for ConstantOverflow {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

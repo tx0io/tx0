@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_ts::kind::{MEMBER_EXPR, NAME_REF, SPREAD_ELEMENT};
 
 use super::{calls, info};
@@ -38,6 +38,10 @@ impl Default for ApplyForSpread {
 impl Rule for ApplyForSpread {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[tx0_ts::kind::CALL_EXPR, tx0_ts::kind::NEW_EXPR]).tokens(&["apply"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

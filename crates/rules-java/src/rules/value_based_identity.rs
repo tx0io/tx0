@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{BINARY_EXPR, LITERAL};
@@ -22,7 +22,7 @@ impl ValueBasedIdentity {
     pub(crate) fn new() -> Self {
         Self(info(
             "value-based-identity",
-            Tier::Default,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "values of a value-based class such as LocalDate or Optional are compared with == or !=",
@@ -39,6 +39,10 @@ impl Default for ValueBasedIdentity {
 impl Rule for ValueBasedIdentity {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

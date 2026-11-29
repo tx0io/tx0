@@ -141,6 +141,18 @@ fn self_import() {
     assert_eq!(report("src/widget.ts", text), 2);
     assert_eq!(report("src/other.ts", text), 1);
     assert_eq!(report("src/index.ts", "export * from \"./index\";\n"), 0);
+    // From a JavaScript module, `./test.js` and `./test.cjs` are other files than `test.mjs`.
+    let javascript = pack_with(Dialect::JAVASCRIPT, Vec::new());
+    let mjs = "import a from \"./test.js\";\nimport \"./test.cjs\";\nimport b from \"./test.mjs\";\n";
+    let findings = tx0_rule::check_file(
+        &javascript,
+        &[(rule.as_ref(), &effective(rule.as_ref()))],
+        "lib/test.mjs",
+        mjs,
+        tx0_diagnostics::suppress::Date { year: 2026, month: 1, day: 1 },
+    )
+    .findings;
+    assert_eq!(findings.len(), 1);
 }
 
 fn effective(rule: &dyn tx0_rule::Rule) -> tx0_config::Effective {

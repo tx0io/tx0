@@ -119,6 +119,8 @@ pub(crate) struct Pp<'a> {
     /// Answers of each asserted predicate.
     pub(crate) assertions: BTreeMap<Sym, Vec<crate::assertion::Answer>>,
     pub(crate) openmp: bool,
+    /// Whether the unit is C++, which `__has_builtin` and `__has_cpp_attribute` answer for.
+    pub(crate) cplusplus: bool,
 }
 
 /// GCC's limit on the depth of `#include`.
@@ -160,6 +162,7 @@ impl<'a> Pp<'a> {
             date_time: None,
             assertions: BTreeMap::new(),
             openmp: config.flags.iter().any(|f| f == "-fopenmp"),
+            cplusplus: config.is_cplusplus(),
         };
         for (name, builtin) in [
             (sym::FILE, Builtin::File),

@@ -45,9 +45,16 @@ pub(crate) fn language_name(name: &str) -> String {
         "java" => "Java".into(),
         "kotlin" => "Kotlin".into(),
         "cpp" => "C++".into(),
+        "sql" => "SQL".into(),
+        other if other.starts_with("sql-") => "SQL".into(),
         "python" => "Python".into(),
         "javascript" => "JavaScript".into(),
         "typescript" | "tsx" => "TypeScript".into(),
+        "html" => "HTML".into(),
+        "css" => "CSS".into(),
+        "scss" => "SCSS".into(),
+        "less" => "Less".into(),
+        "xml" => "XML".into(),
         other => {
             let mut chars = other.chars();
             chars.next().map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())

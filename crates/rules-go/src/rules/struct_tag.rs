@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{FIELD_DECL, IDENT, STRING, STRUCT_TYPE};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -48,6 +48,10 @@ const XML_OPTIONS: [&str; 7] = ["attr", "chardata", "cdata", "innerxml", "commen
 impl Rule for StructTag {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[STRUCT_TYPE])
     }
 
     fn check(&self, cx: &mut Context<'_>) {

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, replace};
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::{SyntaxNode, TriviaClass};
 use tx0_ts::kind::{BLOCK, ELSE_KW, IF_STMT};
 
@@ -34,6 +34,10 @@ impl Default for LonelyIfInElse {
 impl Rule for LonelyIfInElse {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn triggers(&self) -> Triggers {
+        Triggers::nodes(&[IF_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
