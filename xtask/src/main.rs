@@ -95,7 +95,10 @@ fn rule_costs(root: &Path, args: &[String]) -> Vec<String> {
     if !bench::build(root, &["xtask"]) {
         return vec!["building the rule cost benchmark failed".into()];
     }
-    match std::process::Command::new(root.join("target/release/rulecost")).args(args).status() {
+    match std::process::Command::new(crate::bench::target_dir(root).join("release/rulecost"))
+        .args(args)
+        .status()
+    {
         Ok(status) if status.success() => Vec::new(),
         Ok(_) => vec!["rules above their budget, or the measurement failed".into()],
         Err(error) => vec![format!("cannot run the rule cost benchmark: {error}")],
@@ -108,7 +111,10 @@ fn parse_costs(root: &Path, args: &[String]) -> Vec<String> {
     if !bench::build(root, &["xtask"]) {
         return vec!["building the parse benchmark failed".into()];
     }
-    match std::process::Command::new(root.join("target/release/parsecost")).args(args).status() {
+    match std::process::Command::new(crate::bench::target_dir(root).join("release/parsecost"))
+        .args(args)
+        .status()
+    {
         Ok(status) if status.success() => Vec::new(),
         Ok(_) => vec!["the parse measurement failed".into()],
         Err(error) => vec![format!("cannot run the parse benchmark: {error}")],

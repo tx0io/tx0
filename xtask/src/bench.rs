@@ -4,7 +4,7 @@
 //! nothing read). The results are printed as a table, and a run fails if the unchanged case
 //! exceeds its budget at the 99th percentile.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, Instant};
 use std::{env, fs};
@@ -25,9 +25,18 @@ pub(crate) fn run(root: &Path, dirs: &[String]) -> Vec<String> {
         return vec!["building tx0 failed".into()];
     }
     let cache = env::temp_dir().join(format!("tx0-bench-{}", std::process::id()));
-    let problems = measure_all(&root.join("target/release/tx0"), &cache, dirs, UNCHANGED_BUDGET);
+    let problems = measure_all(&target_dir(root).join("release/tx0"), &cache, dirs, UNCHANGED_BUDGET);
     let _ = fs::remove_dir_all(&cache);
     problems
+}
+
+/// The directory cargo builds into: `CARGO_TARGET_DIR` if set (relative to `root` when
+/// relative), otherwise `target` under `root`.
+pub(crate) fn target_dir(root: &Path) -> PathBuf {
+    match env::var_os("CARGO_TARGET_DIR") {
+        Some(dir) if !dir.is_empty() => root.join(dir),
+        _ => root.join("target"),
+    }
 }
 
 /// Builds the binaries of `packages` in release mode.

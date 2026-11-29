@@ -69,9 +69,9 @@ pub(crate) fn run(root: &Path, options: &Options) -> Vec<String> {
         if !crate::bench::build(root, &["tx0"]) {
             return vec!["building tx0 failed".into()];
         }
-        root.join("target/release/tx0")
+        crate::bench::target_dir(root).join("release/tx0")
     };
-    let cache = root.join("target").join(format!("bench-hook-cache-{}", std::process::id()));
+    let cache = crate::bench::target_dir(root).join(format!("bench-hook-cache-{}", std::process::id()));
     let mut problems = Vec::new();
     println!(
         "{:<32} {:<8} {:>5} {:>10} {:>10} {:>10} {:>10}",
@@ -356,7 +356,7 @@ pub(crate) fn sample_p95(root: &Path, work: &Path) -> Result<Duration, String> {
     git(&["init", "-q"])?;
     git(&["add", "."])?;
     git(&["commit", "-q", "-m", "samples"])?;
-    let binary = root.join("target/release/tx0");
+    let binary = crate::bench::target_dir(root).join("release/tx0");
     let cache = work.join("hook-cache");
     let path = tree.join("real_server.go");
     let original = fs::read(&path).map_err(|e| e.to_string())?;

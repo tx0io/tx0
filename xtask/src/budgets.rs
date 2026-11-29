@@ -108,7 +108,7 @@ pub(crate) fn run(root: &Path) -> Vec<String> {
         Ok(ms) => measured.push(("warm".into(), "sample".into(), ms, "ms".into())),
         Err(error) => return vec![error],
     }
-    let work = root.join("target").join(format!("bench-hook-{}", std::process::id()));
+    let work = crate::bench::target_dir(root).join(format!("bench-hook-{}", std::process::id()));
     let hook = crate::hookbench::sample_p95(root, &work);
     let _ = fs::remove_dir_all(&work);
     match hook {
@@ -128,7 +128,7 @@ pub(crate) fn run(root: &Path) -> Vec<String> {
 /// Runs the `rulecost` binary on the samples with the budget per rule, prints its tables and
 /// returns the rules above the budget.
 fn rules(root: &Path) -> Result<Vec<String>, String> {
-    let output = Command::new(root.join("target/release/rulecost"))
+    let output = Command::new(crate::bench::target_dir(root).join("release/rulecost"))
         .arg("--samples")
         .arg(root)
         .args(["--top", "5", "--budget", &RULE_SHARE.to_string()])
@@ -173,7 +173,7 @@ fn check(measured: &[(String, String, f64, String)]) -> Vec<String> {
 
 /// The lines of the `stages` binary: `<stage> <subject> <value> <unit>`.
 fn stages(root: &Path) -> Result<Vec<(String, String, f64, String)>, String> {
-    let output = Command::new(root.join("target/release/stages"))
+    let output = Command::new(crate::bench::target_dir(root).join("release/stages"))
         .arg(root)
         .output()
         .map_err(|e| format!("cannot run the stages benchmark: {e}"))?;
@@ -196,7 +196,7 @@ fn read_stages(text: &str) -> Vec<(String, String, f64, String)> {
 /// The median time of `tx0 check --tier all` on a tree of copies of the samples with
 /// nothing changed, in milliseconds.
 fn warm(root: &Path) -> Result<f64, String> {
-    let work = root.join("target").join(format!("bench-sample-{}", std::process::id()));
+    let work = crate::bench::target_dir(root).join(format!("bench-sample-{}", std::process::id()));
     let result = warm_in(root, &work);
     let _ = fs::remove_dir_all(&work);
     result
@@ -213,7 +213,7 @@ fn warm_in(root: &Path, work: &Path) -> Result<f64, String> {
             fs::write(dir.join(name), &text).map_err(|e| format!("{}: {e}", dir.display()))?;
         }
     }
-    let binary = root.join("target/release/tx0");
+    let binary = crate::bench::target_dir(root).join("release/tx0");
     let cache = work.join("cache");
     let check = || -> Result<Duration, String> {
         let start = Instant::now();

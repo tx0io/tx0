@@ -64,7 +64,7 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Vec<String> {
 
 fn build(root: &Path, options: &Options) -> Result<PathBuf, String> {
     let profdata = llvm_profdata()?;
-    let work = root.join("target/pgo");
+    let work = crate::bench::target_dir(root).join("pgo");
     let profiles = work.join("profiles");
     let _ = fs::remove_dir_all(&profiles);
     fs::create_dir_all(&profiles).map_err(|e| format!("{}: {e}", profiles.display()))?;

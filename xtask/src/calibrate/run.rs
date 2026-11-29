@@ -56,7 +56,7 @@ pub(crate) fn run(root: &Path, corpus: &Corpus, options: &Options) -> Vec<String
         if !crate::bench::build(root, &["tx0"]) {
             return vec!["building tx0 failed".into()];
         }
-        root.join("target/release/tx0")
+        crate::bench::target_dir(root).join("release/tx0")
     };
     let Ok(bytes) = fs::read(&binary) else { return vec![format!("cannot read {}", binary.display())] };
     let version = Fingerprint::of_bytes("tx0 calibrate binary", &bytes).to_hex();
@@ -182,7 +182,7 @@ fn cost(root: &Path, corpus: &Corpus, projects: &[&Project]) -> Vec<String> {
     let part = corpus.work().join("cost.part");
     let mut problems = Vec::new();
     for project in projects {
-        let status = Command::new(root.join("target/release/rulecost"))
+        let status = Command::new(crate::bench::target_dir(root).join("release/rulecost"))
             .args(["--top", "0", "--out"])
             .arg(&part)
             .arg(corpus.tree(project))

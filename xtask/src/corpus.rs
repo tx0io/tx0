@@ -59,9 +59,9 @@ pub(crate) fn run(root: &Path, mut options: Options) -> Vec<String> {
         if !crate::bench::build(root, &["tx0"]) {
             return vec!["building tx0 failed".into()];
         }
-        options.binaries.push(root.join("target/release/tx0"));
+        options.binaries.push(crate::bench::target_dir(root).join("release/tx0"));
     }
-    let cache = root.join("target").join(format!("bench-cache-{}", std::process::id()));
+    let cache = crate::bench::target_dir(root).join(format!("bench-cache-{}", std::process::id()));
     let problems = measure_all(&options, &cache);
     let _ = fs::remove_dir_all(&cache);
     problems

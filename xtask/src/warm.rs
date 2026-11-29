@@ -52,8 +52,9 @@ pub(crate) fn run_check(root: &Path, args: &[String]) -> Vec<String> {
     if !crate::bench::build(root, &["tx0"]) {
         return vec!["building tx0 failed".into()];
     }
-    let binary = root.join("target/release").join(format!("tx0{}", env::consts::EXE_SUFFIX));
-    let cache = root.join("target").join(format!("bench-check-{}", std::process::id()));
+    let binary =
+        crate::bench::target_dir(root).join("release").join(format!("tx0{}", env::consts::EXE_SUFFIX));
+    let cache = crate::bench::target_dir(root).join(format!("bench-check-{}", std::process::id()));
     let result = measure(&binary, &cache, &options);
     let _ = fs::remove_dir_all(&cache);
     match result {
