@@ -557,8 +557,8 @@ impl Checker {
     /// The rules of the pack or overlay in `slot`.
     fn rules_at(&self, slot: usize) -> &[Box<dyn Rule>] {
         match self.packs.get(slot) {
-            Some(pack) => &pack.rules,
-            None => &self.overlays[slot - self.packs.len()].rules,
+            Some(pack) => &pack.rules[..],
+            None => &self.overlays[slot - self.packs.len()].rules[..],
         }
     }
 

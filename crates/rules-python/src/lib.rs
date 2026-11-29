@@ -5,7 +5,7 @@
 //! when a case can only be decided with types, or with other files, the rule stays silent.
 
 use tx0_python::kind::{CLASS_DEF, FUNCTION_DEF, IDENT};
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_syntax::SyntaxNode;
 
 mod api;
@@ -52,15 +52,15 @@ pub fn pack() -> LanguagePack {
         tests,
         generated,
         imports: None,
-        rules: rules::all(),
+        rules: tx0_rule::Rules::lazy(rules::all),
         summarize: Some(taint::summarize),
     }
 }
 
 /// The pack with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
-    LanguagePack { rules, ..pack() }
+pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
+    LanguagePack { rules: rules.into(), ..pack() }
 }
 
 /// The names of the classes and functions around a node, outermost first, joined with

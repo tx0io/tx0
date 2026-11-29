@@ -7,7 +7,7 @@
 //! in the shared IR, and the analyses of `tx0-dataflow` over them.
 
 use tx0_go::kind::{FUNC_DECL, IDENT, RECEIVER, TYPE_NAME, TYPE_SPEC};
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_syntax::SyntaxNode;
 
 pub mod calls;
@@ -44,15 +44,15 @@ pub fn pack() -> LanguagePack {
         tests,
         generated,
         imports: Some(scope::import_paths),
-        rules: rules::all(),
+        rules: tx0_rule::Rules::lazy(rules::all),
         summarize: Some(taint::summarize),
     }
 }
 
 /// The pack with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
-    LanguagePack { rules, ..pack() }
+pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
+    LanguagePack { rules: rules.into(), ..pack() }
 }
 
 /// `Type.Method` for methods, `Function` for functions, the type name inside type

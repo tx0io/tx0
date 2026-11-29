@@ -6,7 +6,7 @@
 //! descriptor of Java web applications, and the `MSBuild` project files of .NET. Such rules
 //! run on a file by its name or by its root element.
 
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_syntax::SyntaxNode;
 use tx0_xml::kind::ELEMENT;
 
@@ -18,12 +18,12 @@ pub use rules::all as rules;
 /// The XML pack with all its rules.
 #[must_use]
 pub fn pack() -> LanguagePack {
-    pack_with(rules::all())
+    pack_with(tx0_rule::Rules::lazy(rules::all))
 }
 
 /// The XML pack with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
     LanguagePack {
         language: &tx0_xml::XML,
         extensions: &[
@@ -36,7 +36,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         skips,
         tests,
         generated,
-        rules,
+        rules: rules.into(),
         summarize: None,
         imports: None,
     }

@@ -7,7 +7,7 @@
 
 use tx0_css::Dialect;
 use tx0_css::kind::{AT_KEYWORD, AT_RULE, PRELUDE, RULE, SELECTOR_LIST};
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_syntax::{SyntaxNode, SyntaxTree};
 
 pub(crate) mod data;
@@ -25,7 +25,7 @@ pub fn packs() -> Vec<LanguagePack> {
 /// The pack of a dialect with all rules.
 #[must_use]
 pub fn pack(dialect: Dialect) -> LanguagePack {
-    pack_with(dialect, rules::all())
+    pack_with(dialect, tx0_rule::Rules::lazy(rules::all))
 }
 
 type Parse = fn(&[u8]) -> SyntaxTree;
@@ -44,7 +44,7 @@ fn parse_less(text: &[u8]) -> SyntaxTree {
 
 /// The pack of a dialect with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(dialect: Dialect, rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+pub fn pack_with(dialect: Dialect, rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
     let (extensions, parse): (&'static [&'static str], Parse) = match dialect {
         Dialect::SCSS => (&["scss"], parse_scss),
         Dialect::LESS => (&["less"], parse_less),
@@ -59,7 +59,7 @@ pub fn pack_with(dialect: Dialect, rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         skips,
         tests,
         generated,
-        rules,
+        rules: rules.into(),
         summarize: None,
         imports: None,
     }

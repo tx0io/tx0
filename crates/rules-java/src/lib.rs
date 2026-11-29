@@ -10,7 +10,7 @@ use tx0_java::kind::{
     ANNOTATION_TYPE_DECL, CLASS_DECL, COMPACT_CONSTRUCTOR_DECL, CONSTRUCTOR_DECL, DECLARATOR, ENUM_CONSTANT,
     ENUM_DECL, FIELD_DECL, INTERFACE_DECL, METHOD_DECL, NAME, RECORD_DECL,
 };
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_syntax::SyntaxNode;
 
 pub mod calls;
@@ -31,12 +31,12 @@ pub use rules::all as rules;
 /// The Java pack with all its rules.
 #[must_use]
 pub fn pack() -> LanguagePack {
-    pack_with(rules::all())
+    pack_with(tx0_rule::Rules::lazy(rules::all))
 }
 
 /// The Java pack with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
     LanguagePack {
         language: &tx0_java::JAVA,
         extensions: &["java"],
@@ -47,7 +47,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         tests,
         generated,
         imports: None,
-        rules,
+        rules: rules.into(),
         summarize: Some(summary::summarize),
     }
 }

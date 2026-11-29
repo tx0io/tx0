@@ -211,7 +211,7 @@ fn key(inputs: &Inputs) -> Fingerprint {
         text_kinds: go.language.text_kinds,
         is_item: go.language.is_item,
     }));
-    let pack = LanguagePack { language, rules: Vec::new(), ..go };
+    let pack = LanguagePack { language, rules: Vec::new().into(), ..go };
     let entry = Entry {
         path: inputs.path.into(),
         stat: Stat { size: 0, mtime_ns: 0, ctime_ns: 0, inode: 0 },
@@ -472,8 +472,8 @@ fn memory_stays_within_its_budget_and_keeps_what_is_used() {
 #[test]
 fn a_shared_extension_goes_to_the_pack_with_more_files_of_its_own() {
     let go = tx0_go_rules::pack;
-    let first = LanguagePack { extensions: &["a", "h"], rules: Vec::new(), ..go() };
-    let second = LanguagePack { extensions: &["b", "h"], rules: Vec::new(), ..go() };
+    let first = LanguagePack { extensions: &["a", "h"], rules: Vec::new().into(), ..go() };
+    let second = LanguagePack { extensions: &["b", "h"], rules: Vec::new().into(), ..go() };
     let checker = crate::Checker::new(vec![first, second]);
     let entry = |path: &str| Entry {
         path: path.into(),
@@ -495,7 +495,7 @@ fn a_configured_dialect_chooses_the_pack_of_its_family() {
     let named = |name: &'static str, extensions: &'static [&'static str]| {
         let go = tx0_go_rules::pack();
         let language = Box::leak(Box::new(tx0_syntax::Language { name, ..*go.language }));
-        LanguagePack { language, extensions, rules: Vec::new(), ..go }
+        LanguagePack { language, extensions, rules: Vec::new().into(), ..go }
     };
     let checker = crate::Checker::new(vec![named("x", &["x"]), named("x-y", &["xy"]), named("z", &["z"])]);
     let mut config = Config::default();

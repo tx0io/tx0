@@ -11,7 +11,7 @@ use tx0_csharp::kind::{
     EVENT_DECL, EVENT_FIELD_DECL, FIELD_DECL, INDEXER_DECL, INTERFACE_DECL, LOCAL_FUNCTION, METHOD_DECL,
     NAME, OPERATOR_DECL, PROPERTY_DECL, RECORD_DECL, STRUCT_DECL, VAR_DECLARATOR,
 };
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_syntax::SyntaxNode;
 
 mod flow_lower;
@@ -26,12 +26,12 @@ pub use rules::all as rules;
 /// The C# pack with all its rules.
 #[must_use]
 pub fn pack() -> LanguagePack {
-    pack_with(rules::all())
+    pack_with(tx0_rule::Rules::lazy(rules::all))
 }
 
 /// The C# pack with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
     LanguagePack {
         language: &tx0_csharp::CSHARP,
         extensions: &["cs"],
@@ -41,7 +41,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         skips,
         tests,
         generated,
-        rules,
+        rules: rules.into(),
         summarize: Some(flows::summarize),
         imports: None,
     }
