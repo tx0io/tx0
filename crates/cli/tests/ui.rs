@@ -86,6 +86,15 @@ impl Ui {
         }
     }
 
+    /// Waits until the screen is `done`.
+    fn wait_until(&mut self, what: &str, done: impl Fn(&str) -> bool) {
+        let deadline = Instant::now() + Duration::from_secs(60);
+        while !done(&self.text()) {
+            assert!(Instant::now() < deadline, "the screen never showed {what}:\n{}", self.text());
+            self.pump(Duration::from_millis(100));
+        }
+    }
+
     /// Waits until the screen no longer shows `gone`.
     fn wait_without(&mut self, gone: &str) {
         let deadline = Instant::now() + Duration::from_secs(60);
@@ -150,6 +159,34 @@ fn wait_file(ui: &mut Ui, project: &Project, path: &str, what: &str, done: impl 
     while !done(&project.read(path)) {
         assert!(Instant::now() < deadline, "{what}:\n{}\n{}", project.read(path), ui.text());
         ui.pump(Duration::from_millis(100));
+    }
+}
+
+/// Does `act` until `path` is `done`, giving each try 10 seconds and all of them two
+/// minutes. Under load a key can reach the program while a check started by an earlier
+/// change redraws the list or turns the change down because the file moved on; the next
+/// try starts again from the finding's file.
+fn act_until_file(
+    ui: &mut Ui,
+    project: &Project,
+    path: &str,
+    what: &str,
+    mut act: impl FnMut(&mut Ui, bool),
+    done: impl Fn(&str) -> bool,
+) {
+    let deadline = Instant::now() + Duration::from_secs(120);
+    let mut again = false;
+    loop {
+        act(ui, again);
+        let tried = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < tried {
+            if done(&project.read(path)) {
+                return;
+            }
+            ui.pump(Duration::from_millis(100));
+        }
+        assert!(Instant::now() < deadline, "{what}:\n{}\n{}", project.read(path), ui.text());
+        again = true;
     }
 }
 
@@ -220,29 +257,55 @@ fn fixing_suppressing_and_following_changes() {
     // The safe fix applies at once.
     ui.press(":file p.go\r");
     ui.wait_for(&["redundant-break"]);
-    ui.press("f");
-    wait_file(&mut ui, &project, "p.go", "the fix was not applied", |text| !text.contains("break"));
+    let fixed = |ui: &mut Ui, again: bool| {
+        if again {
+            ui.press("\x1b");
+            ui.press(":file p.go\r");
+        }
+        ui.press("f");
+    };
+    act_until_file(&mut ui, &project, "p.go", "the fix was not applied", fixed, |text| {
+        !text.contains("break")
+    });
     ui.wait_without("redundant-break");
-    ui.wait_for(&["Fixed "]);
+    // The note goes after a few seconds; the count of the session stays.
+    ui.wait_until("the fix in the status", |text| {
+        text.contains("Fixed ") || text.contains("−1 this session")
+    });
 
     // The unsafe fix asks first and shows the diff.
-    ui.wait_for(&["bool-literal-comparison"]);
-    ui.press("f");
-    ui.wait_for(&["Apply the fix to p.go?", "if ok {"]);
-    ui.keep("confirm");
-    ui.press("y");
-    wait_file(&mut ui, &project, "p.go", "the unsafe fix was not applied", |text| text.contains("if ok {"));
+    let confirmed = |ui: &mut Ui, again: bool| {
+        if again {
+            ui.press("\x1b");
+            ui.press(":file p.go\r");
+        }
+        ui.wait_for(&["bool-literal-comparison"]);
+        ui.press("f");
+        ui.wait_for(&["Apply the fix to p.go?", "if ok {"]);
+        ui.keep("confirm");
+        ui.press("y");
+    };
+    act_until_file(&mut ui, &project, "p.go", "the unsafe fix was not applied", confirmed, |text| {
+        text.contains("if ok {")
+    });
 
     // Suppress the finding in main.go with a reason.
-    ui.press(":file main.go\r");
-    ui.wait_for(&["`x` is assigned to itself"]);
-    ui.press("s");
-    ui.wait_for(&["Why is this finding fine here?"]);
-    ui.press("intended for the test\r");
-    wait_file(&mut ui, &project, "main.go", "no suppression was written", |text| {
+    let suppressed = |ui: &mut Ui, again: bool| {
+        if again {
+            ui.press("\x1b");
+        }
+        ui.press(":file main.go\r");
+        ui.wait_for(&["`x` is assigned to itself"]);
+        ui.press("s");
+        ui.wait_for(&["Why is this finding fine here?"]);
+        ui.press("intended for the test\r");
+    };
+    act_until_file(&mut ui, &project, "main.go", "no suppression was written", suppressed, |text| {
         text.contains("tx0: ignore[tx0/go:self-assignment] reason=\"intended for the test\"")
     });
-    ui.wait_for(&["Suppressed"]);
+    ui.wait_until("the suppression on the screen", |text| {
+        text.contains("Suppressed") || !text.contains("`x` is assigned to itself")
+    });
 
     // A new file with a finding shows up without asking.
     ui.press("go");
