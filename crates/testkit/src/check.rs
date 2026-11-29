@@ -14,7 +14,12 @@ use crate::shrink::shrink;
 /// Replays spent shrinking one failure, unless configured otherwise.
 const SHRINK_BUDGET: u64 = 5_000;
 
-/// Number of generated cases: `TX0_CASES` if set, otherwise `default`.
+/// How many times its default a test runs at most when `TX0_CASES` asks for more.
+const MAX_RAISE: u64 = 16;
+
+/// Number of generated cases: `default`, or more when `TX0_CASES` asks for more. It never
+/// lowers a test's default, and raises it to at most 16 times the default, since a test
+/// with a small default has expensive cases.
 ///
 /// # Panics
 ///
@@ -22,9 +27,14 @@ const SHRINK_BUDGET: u64 = 5_000;
 #[must_use]
 pub fn cases(default: u64) -> u64 {
     match env::var("TX0_CASES") {
-        Ok(value) => value.parse().expect("TX0_CASES must be a number"),
+        Ok(value) => raised(default, value.parse().expect("TX0_CASES must be a number")),
         Err(_) => default,
     }
+}
+
+/// `default` raised towards `asked`, at most `MAX_RAISE` times.
+fn raised(default: u64, asked: u64) -> u64 {
+    asked.clamp(default, default.saturating_mul(MAX_RAISE))
 }
 
 /// Runs `case` once per seed. With `TX0_SEED` set, runs only that seed. A failing seed is
@@ -273,4 +283,17 @@ fn describe(info: &PanicHookInfo<'_>) -> String {
         let _ = write!(text, " (at {}:{})", location.file(), location.line());
     }
     text
+}
+
+#[cfg(test)]
+mod tests {
+    use super::raised;
+
+    #[test]
+    fn asked_cases_never_lower_a_default_and_raise_it_at_most_sixteenfold() {
+        assert_eq!(raised(300, 4096), 4096);
+        assert_eq!(raised(4, 4096), 64);
+        assert_eq!(raised(20_000, 4096), 20_000);
+        assert_eq!(raised(0, 4096), 0);
+    }
 }
