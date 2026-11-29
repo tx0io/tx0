@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use common::{Project, Run, have_git};
+use common::{Project, Run, VSCODE_USER, have_git};
 
 /// Runs the binary with `PATH` limited to `bin`, which holds git and, when asked, tx0, so
 /// that the programs installed on the machine do not count as clients.
@@ -70,7 +70,7 @@ fn every_client(project: &Project) {
         ".cursor",
         ".gemini",
         ".vscode",
-        ".config/Code/User/globalStorage/saoudrizwan.claude-dev",
+        &format!("{VSCODE_USER}/globalStorage/saoudrizwan.claude-dev"),
         ".codeium/windsurf",
         ".config/zed",
         ".config/nvim",
@@ -136,7 +136,7 @@ fn every_file_is_written(project: &Project) {
         assert!(json(&project.read(file)).get(key).and_then(|s| s.get("tx0")).is_some(), "{file}");
     }
     for file in [
-        ".config/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json",
+        &format!("{VSCODE_USER}/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json"),
         ".codeium/windsurf/mcp_config.json",
     ] {
         let text = fs::read_to_string(home(project, file)).unwrap();

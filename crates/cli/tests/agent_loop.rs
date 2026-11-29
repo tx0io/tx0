@@ -6,7 +6,7 @@ mod common;
 
 use std::fmt::Write as _;
 
-use common::{Project, Run, array_at, at, have_git, json, str_at, u64_at};
+use common::{Project, Run, VSCODE_USER, array_at, at, have_git, json, str_at, u64_at};
 use tx0_json::Value;
 
 const GO_OLD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
@@ -461,7 +461,7 @@ fn init_configures_every_client_with_valid_files_and_runs_twice_without_change()
         project.root().join(".gemini/settings.json"),
         project.root().join(".vscode/mcp.json"),
         project.root().join(".zed/settings.json"),
-        home.join(".config/Code/User/globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json"),
+        home.join(VSCODE_USER).join("globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json"),
         home.join(".codeium/windsurf/mcp_config.json"),
     ];
     for file in &json_files {

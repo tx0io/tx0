@@ -148,6 +148,11 @@ pub(crate) fn file_uri(path: &std::path::Path) -> String {
     if text.starts_with('/') { format!("file://{text}") } else { format!("file:///{text}") }
 }
 
+/// The settings directory of VS Code under the home directory, where tx0 looks for it on
+/// this system.
+pub(crate) const VSCODE_USER: &str =
+    if cfg!(target_os = "macos") { "Library/Application Support/Code/User" } else { ".config/Code/User" };
+
 /// Whether `git` can be run.
 pub(crate) fn have_git() -> bool {
     let found = Command::new("git").arg("--version").output().is_ok_and(|o| o.status.success());
