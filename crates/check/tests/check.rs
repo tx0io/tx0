@@ -206,3 +206,45 @@ fn a_file_that_cannot_be_read_fails_the_check() {
     assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
     fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
 }
+
+#[test]
+fn many_files_finish_alike_on_one_thread_and_on_many() {
+    let dir = TempDir::new();
+    let root = dir.path().join("repo");
+    for i in 0..700 {
+        let text = if i % 3 == 0 {
+            "package lib\n\nfunc F(a bool) bool {\n\t// tx0: ignore[tx0/go:identical-operands] reason=\"demo\"\n\treturn a && a\n}\n"
+        } else if i % 3 == 1 {
+            MAIN
+        } else {
+            "package lib\n\n// tx0: ignore[tx0/go:self-assignment]\nfunc G() {}\n"
+        };
+        write(&root, &format!("d{}/f{i}.go", i % 7), text);
+    }
+    let mut index = Index::default();
+    index
+        .refresh_with(
+            &root,
+            &root.join(".git-probe"),
+            Options { ignore_files: true, threads: 2, relevant: None, hash_later: false },
+        )
+        .unwrap();
+    let config = Config::default();
+    let report = |threads| {
+        let request = Request {
+            root: &root,
+            files: index.entries(),
+            config: &config,
+            cache: None,
+            today: TODAY,
+            threads,
+            build: "test",
+            measures: false,
+        };
+        checker().check(&request).unwrap()
+    };
+    let alone = report(1);
+    assert_eq!(alone.checked, 700);
+    assert!(alone.suppressed > 0 && !alone.problems.is_empty());
+    assert_eq!(report(5), alone);
+}

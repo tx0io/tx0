@@ -18,13 +18,13 @@
 //! that moved to another file keeps its status, as it keeps its id.
 
 use std::fs;
-use std::io::{BufRead, BufReader};
+use std::io::{BufRead, BufReader, Write as _};
 use std::path::{Path, PathBuf};
 
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 
 use tx0_diagnostics::{Finding, Gone, Severity};
-use tx0_fingerprint::Fingerprint;
+use tx0_fingerprint::{Fingerprint, StableHasher};
 use tx0_json::Writer;
 
 use crate::check::Checked;
@@ -65,13 +65,17 @@ pub(crate) struct Made {
 /// identity in another file. Returns whether each finding was matched, and whether each
 /// entry was.
 pub(crate) fn matched(entries: &[Entry], findings: &[Finding], scope: &[String]) -> (Vec<bool>, Vec<bool>) {
-    let mut by_identity: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    // Keyed by the fingerprint itself: the record's hex is parsed once per entry rather than
+    // every finding's identity written out as hex. `from_hex` accepts exactly what `to_hex`
+    // writes, so the same entries match.
+    let mut by_identity: HashMap<Fingerprint, Vec<usize>> = HashMap::with_capacity(entries.len());
     for (i, entry) in entries.iter().enumerate() {
-        if within(scope, &entry.gone.path) {
-            by_identity.entry(entry.identity.as_str()).or_default().push(i);
+        if within(scope, &entry.gone.path)
+            && let Some(identity) = Fingerprint::from_hex(&entry.identity)
+        {
+            by_identity.entry(identity).or_default().push(i);
         }
     }
-    let identities: Vec<String> = findings.iter().map(|f| f.identity.to_hex()).collect();
     let mut found = vec![false; findings.len()];
     let mut used = vec![false; entries.len()];
     for same_path in [true, false] {
@@ -79,7 +83,7 @@ pub(crate) fn matched(entries: &[Entry], findings: &[Finding], scope: &[String])
             if found[i] {
                 continue;
             }
-            let Some(candidates) = by_identity.get(identities[i].as_str()) else { continue };
+            let Some(candidates) = by_identity.get(&finding.identity) else { continue };
             let free = candidates
                 .iter()
                 .copied()
@@ -191,13 +195,18 @@ fn sort_entries(entries: &mut [Entry]) {
 
 /// Records the findings of a check, merged with the record when only part of the tree was
 /// checked. The record only helps later checks, so failing to write it is not an error.
-pub(crate) fn save(path: &Path, checked: &Checked, config: &str) {
+/// `lines`, when given, are the entries of a check of the whole tree as [`body_of`] writes
+/// them, already written for the report.
+pub(crate) fn save(path: &Path, checked: &Checked, config: &str, lines: Option<&[String]>) {
     if !checked.is_partial() {
         let tree = checked
             .tree
             .map(|(root, files)| (format!("b3:{}", root.to_hex()), u64::try_from(files).unwrap_or(u64::MAX)));
         let made = Made { tool: env!("CARGO_PKG_VERSION").to_owned(), config: config.to_owned(), tree };
-        write_record(path, &made, &body_of(checked));
+        match lines {
+            Some(lines) => write_record(path, &made, lines),
+            None => write_record(path, &made, &body_of(checked)),
+        }
         // There is often no part to remove.
         let _ = fs::remove_file(part_path(path));
         return;
@@ -216,7 +225,7 @@ pub(crate) fn save(path: &Path, checked: &Checked, config: &str) {
     if part.entries.len() + part.scope.len() > PART_LIMIT {
         // Merged into the record, which is then complete again.
         let made = Made { tool: env!("CARGO_PKG_VERSION").to_owned(), config: config.to_owned(), tree: None };
-        write_record(path, &made, &body(&merge(load_base(path).unwrap_or_default(), part)));
+        write_record(path, &made, &[body(&merge(load_base(path).unwrap_or_default(), part))]);
         // A part left behind is merged again by the next check.
         let _ = fs::remove_file(part_path(path));
         return;
@@ -248,13 +257,18 @@ fn body(entries: &[Entry]) -> String {
     body
 }
 
-/// Writes the record file with `body`, unless it already holds it.
-fn write_record(path: &Path, made: &Made, entries: &str) {
-    let mut body = write_made(made);
-    body.push('\n');
-    body.push_str(entries);
-    let body = body.as_str();
-    let header = format!("{HEADER}{}", Fingerprint::of_bytes("tx0 last record v1", body.as_bytes()).to_hex());
+/// Writes the record file with `entries`, unless it already holds them. The entries of a
+/// large tree run to hundreds of megabytes: they are hashed and written where they are,
+/// without being copied behind the header first.
+fn write_record<S: AsRef<str>>(path: &Path, made: &Made, entries: &[S]) {
+    let made = write_made(made);
+    let mut hasher = StableHasher::new("tx0 last record v1");
+    hasher.write_raw(made.as_bytes());
+    hasher.write_raw(b"\n");
+    for piece in entries {
+        hasher.write_raw(piece.as_ref().as_bytes());
+    }
+    let header = format!("{HEADER}{}", hasher.finish().to_hex());
     let current = fs::File::open(path).ok().and_then(|file| {
         let mut line = String::new();
         BufReader::new(file).read_line(&mut line).ok()?;
@@ -265,12 +279,61 @@ fn write_record(path: &Path, made: &Made, entries: &str) {
     }
     // Through a file of its own: checks that run at once must not rename each other's. A
     // record that cannot be written costs only the comparison of the next check.
-    let _ = crate::atomic::replace(path, format!("{header}\n{body}").as_bytes(), false);
+    let _ = crate::atomic::replace_with(path, false, |file| {
+        file.write_all(format!("{header}\n{made}\n").as_bytes())?;
+        for piece in entries {
+            file.write_all(piece.as_ref().as_bytes())?;
+        }
+        Ok(())
+    });
 }
 
 /// The entries of a check of the whole tree, written straight from its findings.
-fn body_of(checked: &Checked) -> String {
-    tx0_diagnostics::json_lines(&checked.all, &checked.ids, None, &checked.sources())
+fn body_of(checked: &Checked) -> Vec<String> {
+    json_pieces(checked)
+}
+
+/// Findings in one piece of [`json_pieces`]: enough that a thread's start costs little
+/// against writing them.
+const PIECE: usize = 8192;
+
+/// The findings and ids of `checked` as lines of JSON, as [`tx0_diagnostics::json_lines`]
+/// writes them, in pieces that follow each other, written on all cores: the lines of a large
+/// tree take as long to write as the rest of a check after an edit.
+pub(crate) fn json_pieces(checked: &Checked) -> Vec<String> {
+    pieces(&checked.all, &checked.ids, &checked.sources(), PIECE)
+}
+
+fn pieces(
+    all: &[tx0_diagnostics::Finding],
+    ids: &[String],
+    sources: &(dyn tx0_diagnostics::SourceTexts + Sync),
+    size: usize,
+) -> Vec<String> {
+    let n = all.len();
+    if n <= size || ids.len() != n {
+        return vec![tx0_diagnostics::json_lines(all, ids, None, sources)];
+    }
+    let findings: Vec<&tx0_diagnostics::Finding> = all.iter().collect();
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let starts: Vec<usize> = (0..n).step_by(size).collect();
+    let pieces = tx0_parallel::try_map(&starts, tx0_parallel::threads(), |&start| {
+        let range = start..(start + size).min(n);
+        let mut piece = String::with_capacity(range.len() * tx0_diagnostics::JSON_LINE_GUESS);
+        // Writing to a string does not fail.
+        let _ = tx0_diagnostics::write_json_lines(
+            &mut piece,
+            &findings[range.clone()],
+            &ids[range],
+            None,
+            sources,
+        );
+        Ok::<_, std::convert::Infallible>(piece)
+    });
+    match pieces {
+        Ok(pieces) => pieces,
+        Err(never) => match never {},
+    }
 }
 
 /// A recorded finding found by its id.
@@ -385,4 +448,41 @@ fn read_entry(line: &str) -> Option<Entry> {
         },
         json: line.to_owned(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use tx0_diagnostics::{Finding, Severity, Span};
+    use tx0_fingerprint::Fingerprint;
+
+    #[test]
+    fn json_lines_written_in_pieces_are_the_lines_written_at_once() {
+        let texts = ["a\nbb\nccc\n", "x\u{e9}y\n\nz\n"];
+        let paths = ["a.go", "b.go"];
+        let mut all = Vec::new();
+        for (p, path) in paths.iter().enumerate() {
+            for i in 0..7u32 {
+                all.push(Finding {
+                    rule: "tx0/go:r".to_owned(),
+                    severity: Severity::Warning,
+                    path: (*path).to_owned(),
+                    span: Span { start: i % 5, end: i % 5 + 1 },
+                    message: format!("m \"{p}\" {i}"),
+                    labels: Vec::new(),
+                    notes: vec![format!("n{i}")],
+                    fix: None,
+                    identity: Fingerprint::of_bytes(
+                        "test",
+                        &[u8::try_from(p).unwrap(), u8::try_from(i).unwrap()],
+                    ),
+                });
+            }
+        }
+        let ids: Vec<String> = (0..all.len()).map(|i| format!("id{i}")).collect();
+        let sources: tx0_diagnostics::Sources<'_> = paths.iter().copied().zip(texts).collect();
+        let whole = tx0_diagnostics::json_lines(&all, &ids, None, &sources);
+        for size in [1, 3, 7, 13, 100] {
+            assert_eq!(super::pieces(&all, &ids, &sources, size).concat(), whole, "pieces of {size}");
+        }
+    }
 }

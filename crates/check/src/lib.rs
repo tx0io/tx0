@@ -81,6 +81,11 @@ struct Selection {
     /// selections. Most files of a check share one such list, so it is made once rather
     /// than for each file.
     with_overlays: Mutex<Vec<(Overlays, Arc<Dispatch>)>>,
+    /// The rules that read a project file, by position in `rules`, with that file: worked
+    /// out once here rather than by asking every rule for every file.
+    project_files: Vec<(usize, tx0_rule::ProjectFile)>,
+    /// The rules of the second phase among `rules`, shared by the files of the selection.
+    project_rules: Arc<[(usize, Effective)]>,
 }
 
 impl Selection {
@@ -127,6 +132,21 @@ struct Plan<'c> {
 }
 
 impl Plan<'_> {
+    /// The fact of the project file of each rule of the language pack, in the order of the
+    /// rules, as [`project_facts`] gives them.
+    fn facts(&self, projects: &ProjectFiles, root: &Path, path: &str) -> Vec<Option<String>> {
+        let Some(selection) = &self.selection else { return Vec::new() };
+        let mut facts = vec![None; selection.rules.len()];
+        if !selection.project_files.is_empty() {
+            let directory = path.rsplit_once('/').map_or("", |(directory, _)| directory);
+            for (at, file) in &selection.project_files {
+                facts[*at] =
+                    projects.content(root, directory, file.name).map(|content| (file.fact)(&content));
+            }
+        }
+        facts
+    }
+
     /// The rules of the language pack.
     fn pack_rules(&self) -> Vec<(&dyn Rule, &Effective)> {
         self.selection.as_ref().map(|s| s.rules(&self.pack.rules).collect()).unwrap_or_default()
@@ -192,12 +212,7 @@ impl Plan<'_> {
             pack: self.language.unwrap_or(0),
             content,
             summary,
-            rules: selection
-                .rules
-                .iter()
-                .filter(|(i, _)| self.pack.rules[*i].project().is_some())
-                .cloned()
-                .collect(),
+            rules: Arc::clone(&selection.project_rules),
         })
     }
 
@@ -251,7 +266,14 @@ struct Run<'r> {
 struct Memory {
     budget: usize,
     generations: Mutex<Generations>,
+    /// The analysis of the last text checked for each path, as an editor sends one on every
+    /// change: only the newest is kept, so that a long session of edits to one file does not
+    /// fill the memory with versions no one asks for again.
+    texts: Mutex<HashMap<String, (Fingerprint, Analysis)>>,
 }
+
+/// Paths whose last checked text is kept, at most; past that the texts start over.
+const TEXTS_KEPT: usize = 256;
 
 #[derive(Debug, Default)]
 struct Generations {
@@ -272,6 +294,22 @@ impl Memory {
         Some(copy)
     }
 
+    /// The analysis of the text last checked for `path`, if it was the one of `key`.
+    fn get_text(&self, path: &str, key: Fingerprint) -> Option<Analysis> {
+        let texts = self.texts.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        texts.get(path).filter(|(known, _)| *known == key).map(|(_, analysis)| analysis.clone())
+    }
+
+    /// Keeps `analysis` as the one of the text last checked for `path`, in place of the one
+    /// before.
+    fn insert_text(&self, path: &str, key: Fingerprint, analysis: Analysis) {
+        let mut texts = self.texts.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if texts.len() >= TEXTS_KEPT && !texts.contains_key(path) {
+            texts.clear();
+        }
+        texts.insert(path.to_owned(), (key, analysis));
+    }
+
     fn insert(&self, key: Fingerprint, analysis: Analysis, weight: usize) {
         let mut g = self.generations.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         self.insert_locked(&mut g, key, analysis, weight);
@@ -288,6 +326,39 @@ impl Memory {
         g.bytes += weight;
         g.current.insert(key, (analysis, weight));
     }
+}
+
+/// A file's findings with its suppressions applied, the positions its analysis recorded, and
+/// whether it has syntax errors.
+type Finished = (FileReport, Vec<(u32, tx0_diagnostics::Position)>, bool);
+
+/// Files below this many are finished on the calling thread.
+const FINISH_ALONE: usize = 512;
+
+/// Takes the analysis of every readable outcome and finishes it: on all cores when there are
+/// many, in the order of `outcomes` either way.
+fn finish_all(outcomes: &mut [(usize, FileOutcome)], request: &Request<'_>) -> Vec<Option<Finished>> {
+    let one = |outcome: &mut FileOutcome| -> Option<Finished> {
+        if outcome.unreadable {
+            return None;
+        }
+        let mut analysis = outcome.analysis.take()?;
+        let positions = mem::take(&mut analysis.positions);
+        let syntax_errors = analysis.syntax_errors > 0;
+        Some((finish(analysis, &outcome.path, request.today), positions, syntax_errors))
+    };
+    let threads = request.threads.max(1);
+    if outcomes.len() < FINISH_ALONE || threads == 1 {
+        return outcomes.iter_mut().map(|(_, o)| one(o)).collect();
+    }
+    let part = outcomes.len().div_ceil(threads);
+    thread::scope(|scope| {
+        let handles: Vec<_> = outcomes
+            .chunks_mut(part)
+            .map(|chunk| scope.spawn(move || chunk.iter_mut().map(|(_, o)| one(o)).collect::<Vec<_>>()))
+            .collect();
+        handles.into_iter().flat_map(|h| h.join().expect("finishing threads do not panic")).collect()
+    })
 }
 
 /// Encoded analyses on their way to the thread that writes the cache.
@@ -771,7 +842,10 @@ impl Checker {
     /// that checks the same files again and again.
     #[must_use]
     pub fn with_memory(packs: Vec<LanguagePack>, budget: usize) -> Self {
-        Self { memory: Some(Memory { budget, generations: Mutex::default() }), ..Self::new(packs) }
+        Self {
+            memory: Some(Memory { budget, generations: Mutex::default(), texts: Mutex::default() }),
+            ..Self::new(packs)
+        }
     }
 
     /// Gives the pack of a language an environment, made for each check from the root of
@@ -1060,6 +1134,17 @@ impl Checker {
         mut outcomes: Vec<(usize, FileOutcome)>,
         progress: Option<&Progress>,
     ) -> Report {
+        // Kept here rather than on the checking threads: copies made there would lie among
+        // the freed memory of their parses, which then could not go back to the system while
+        // a server waits. Kept before the second phase adds its findings, which follow from
+        // the whole project and are added again to each copy taken from memory.
+        if let Some(memory) = &self.memory {
+            for (_, outcome) in &outcomes {
+                if let (Some(analysis), Some((key, weight))) = (&outcome.analysis, outcome.remember) {
+                    memory.insert(key, analysis.clone(), weight);
+                }
+            }
+        }
         let mut report = Report::default();
         let mut second: Vec<project::File<'_>> = outcomes
             .iter_mut()
@@ -1073,28 +1158,24 @@ impl Checker {
         if let Some(progress) = progress {
             progress.set_phase(Phase::Report);
         }
-        for (_, outcome) in outcomes {
+        // Suppressions are applied on all cores for a large check; the results are merged in
+        // the order of the files.
+        let finished = finish_all(&mut outcomes, request);
+        for ((_, outcome), finished) in outcomes.into_iter().zip(finished) {
             if outcome.unreadable {
                 report.unreadable.push(outcome.path);
                 continue;
             }
-            let Some(mut analysis) = outcome.analysis else { continue };
-            // Kept here rather than on the checking threads: copies made there would lie
-            // among the freed memory of their parses, which then could not go back to the
-            // system while a server waits.
-            if let (Some(memory), Some((key, weight))) = (&self.memory, outcome.remember) {
-                memory.insert(key, analysis.clone(), weight);
-            }
+            let Some((file, positions, syntax_errors)) = finished else { continue };
             report.checked += 1;
             report.cached += usize::from(outcome.cached);
             report.contents.insert(outcome.path.clone(), outcome.content);
-            if analysis.syntax_errors > 0 {
+            if syntax_errors {
                 report.with_syntax_errors.push(outcome.path.clone());
             }
-            if !analysis.positions.is_empty() {
-                report.positions.insert(outcome.path.clone(), std::mem::take(&mut analysis.positions));
+            if !positions.is_empty() {
+                report.positions.insert(outcome.path, positions);
             }
-            let file = finish(analysis, &outcome.path, request.today);
             report.suppressed += file.suppressed;
             report.findings.extend(file.findings);
             report.problems.extend(file.problems);
@@ -1120,16 +1201,24 @@ impl Checker {
         let view = environment.filter(|e| e.covers(path)).and_then(|e| e.view(path, text));
         let content = content_fingerprint(text.as_bytes());
         let key = cache_key(request, pack, path, content, view.as_ref(), plan.key(self), &facts);
-        let (analysis, remember) = self.cached(request, key).unwrap_or_else(|| {
-            let rules = plan.rules(self);
-            let dispatch = plan.dispatch(&rules);
-            let analysis = analyze_guarded(pack, &rules, &dispatch, path, text, &facts, view.as_ref());
-            let weight = self.store(request, key, &analysis, None);
-            (analysis, weight)
+        // An editor sends a new text on every change. The newest analysis of each path is kept
+        // apart from those of files on disk, so the versions in between do not pile up.
+        let remembered = self.memory.as_ref().and_then(|m| m.get_text(path, key));
+        let analysis = remembered.unwrap_or_else(|| {
+            let (analysis, _) = self.cached(request, path, key).unwrap_or_else(|| {
+                let rules = plan.rules(self);
+                let dispatch = plan.dispatch(&rules);
+                let analysis = analyze_guarded(pack, &rules, &dispatch, path, text, &facts, view.as_ref());
+                if request.cache.is_some() {
+                    put(request, None, key, encode::analysis(&analysis));
+                }
+                (analysis, None)
+            });
+            if let Some(memory) = &self.memory {
+                memory.insert_text(path, key, analysis.clone());
+            }
+            analysis
         });
-        if let (Some(memory), Some(weight)) = (&self.memory, remember) {
-            memory.insert(key, analysis.clone(), weight);
-        }
         Some(finish(analysis, path, request.today))
     }
 
@@ -1146,7 +1235,13 @@ impl Checker {
         let listed: Vec<_> = rules.iter().map(|(i, e)| (own[*i].as_ref(), e)).collect();
         let key = rules_key(&listed);
         let dispatch = Arc::new(Dispatch::new(&listed));
-        Selection { rules, key, dispatch, with_overlays: Mutex::default() }
+        let project_files = listed
+            .iter()
+            .enumerate()
+            .filter_map(|(at, (rule, _))| Some((at, rule.project_file()?)))
+            .collect();
+        let project_rules = rules.iter().filter(|(i, _)| own[*i].project().is_some()).cloned().collect();
+        Selection { rules, key, dispatch, with_overlays: Mutex::default(), project_files, project_rules }
     }
 
     /// [`Checker::select`], made once per check for the paths that share a key.
@@ -1161,8 +1256,15 @@ impl Checker {
 
     /// An analysis from memory or from the store, with the weight to keep it in memory under
     /// if it came from the store and a memory is kept.
-    fn cached(&self, request: &Request<'_>, key: Fingerprint) -> Option<(Analysis, Option<usize>)> {
-        if let Some(analysis) = self.memory.as_ref().and_then(|m| m.get(key)) {
+    fn cached(
+        &self,
+        request: &Request<'_>,
+        path: &str,
+        key: Fingerprint,
+    ) -> Option<(Analysis, Option<usize>)> {
+        if let Some(analysis) =
+            self.memory.as_ref().and_then(|m| m.get(key).or_else(|| m.get_text(path, key)))
+        {
             return Some((analysis, None));
         }
         // Decoded straight from the store's read buffer.
@@ -1212,8 +1314,7 @@ impl Checker {
             return Ok(None);
         };
         let pack = plan.pack;
-        let pack_rules = plan.pack_rules();
-        let facts = projects.facts(request.root, &entry.path, &pack_rules);
+        let facts = plan.facts(projects, request.root, &entry.path);
         let unreadable = || plan.reports_unreadable().then(|| FileOutcome::unreadable(entry));
         let environment = plan
             .language
@@ -1243,7 +1344,7 @@ impl Checker {
         let key = cache_key(request, pack, &entry.path, indexed, view.as_ref(), rules_key, &facts);
         let summarize = plan.summarizes();
         let input = |content: Fingerprint, summary| plan.project_input(content, summary);
-        if let Some((analysis, weight)) = self.cached(request, key) {
+        if let Some((analysis, weight)) = self.cached(request, &entry.path, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
                 cached: true,
@@ -1276,7 +1377,7 @@ impl Checker {
         // A file only overlays check has no language whose measures would count. The summary
         // serves only the rules of the second phase; without one among the file's rules it is
         // not made, and made later from the file if another file needs it.
-        let wants_summary = summarize && pack_rules.iter().any(|(r, _)| r.project().is_some());
+        let wants_summary = summarize && plan.selection.as_ref().is_some_and(|s| !s.project_rules.is_empty());
         let (analysis, measures, summary) = if plan.language.is_some() {
             analyze_guarded_measured(
                 pack,
@@ -1492,17 +1593,32 @@ fn cache_key(
     }
     hasher.write(&rules.pack);
     hasher.write(&facts.len());
-    for fact in facts {
-        match fact {
-            Some(fact) => hasher.write(&(1u8, fact)),
-            None => hasher.write(&0u8),
-        }
-    }
+    // The bytes the facts write one by one, written at once: hundreds of rules at a tier give
+    // hundreds of facts per file, nearly all absent, and each write has its cost.
+    hasher.write_raw(&facts_bytes(facts));
     // Likewise nothing without overlays.
     if let Some(overlays) = rules.overlays {
         hasher.write(&(2u8, overlays));
     }
     hasher.finish()
+}
+
+/// What writing each of `facts` to a hasher adds, `0` for an absent fact and `1` and the
+/// string for a present one, as one run of bytes.
+fn facts_bytes(facts: &[Option<String>]) -> Vec<u8> {
+    let mut bytes =
+        Vec::with_capacity(facts.len() + facts.iter().flatten().map(|fact| fact.len() + 8).sum::<usize>());
+    for fact in facts {
+        match fact {
+            Some(fact) => {
+                bytes.push(1);
+                bytes.extend_from_slice(&(fact.len() as u64).to_le_bytes());
+                bytes.extend_from_slice(fact.as_bytes());
+            }
+            None => bytes.push(0),
+        }
+    }
+    bytes
 }
 
 /// The rules that run and their configuration, as part of a cache key.

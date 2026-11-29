@@ -83,6 +83,7 @@ fn summaries_survive_encoding() {
         let s = random_summary(g);
         let bytes = s.encode();
         assert_eq!(Summary::decode(&bytes).as_ref(), Some(&s));
+        assert_eq!(Summary::print_of(&bytes), Some(s.print()));
         // Damaged bytes decode to nothing or to something, but never panic.
         let cut = g.index(bytes.len());
         let _ = Summary::decode(&bytes[..cut]);

@@ -87,3 +87,14 @@ fn file_and_directory_with_one_name_differ() {
     assert_ne!(tree(&a).root(), tree(&b).root());
     assert_eq!(tree(&a).diff(&tree(&b)).paths, ["n", "n/m"]);
 }
+
+#[test]
+fn the_root_alone_is_the_root_of_the_tree() {
+    for_each_seed(3_000, |seed| {
+        let mut rng = Rng::new(seed);
+        let files = random_files(&mut rng);
+        let listed: Vec<(&str, Fingerprint)> =
+            files.iter().map(|(p, c)| (p.as_str(), Fingerprint::of("content", c))).collect();
+        assert_eq!(Tree::root_of_sorted(&listed), tree(&files).root());
+    });
+}

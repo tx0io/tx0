@@ -86,6 +86,7 @@ fn an_edit_in_a_body_checks_no_other_file_and_a_signature_checks_its_readers() {
     let body = run(&checker, &root, Some(&store));
     assert_eq!(body.second_phase.extracted, 1);
     assert_eq!((body.second_phase.rechecked, body.second_phase.reused), (0, 3));
+    assert_eq!(body.second_phase.files, 0, "the result kept under the summaries holds: no view is built");
 
     // A signature: the file that reads the interface is checked again and gets a finding.
     write(
@@ -108,6 +109,27 @@ fn an_edit_in_a_body_checks_no_other_file_and_a_signature_checks_its_readers() {
     assert_eq!(again.second_phase.cached, 1);
     assert_eq!((again.second_phase.rechecked, again.second_phase.reused), (0, 3));
     assert_eq!(again.second_phase.files, 0, "no view is built");
+}
+
+#[test]
+fn a_checker_with_memory_reports_findings_of_the_second_phase_once() {
+    let dir = TempDir::new();
+    let root = dir.path().join("repo");
+    write(
+        &root,
+        "src/a/Shape.java",
+        &SHAPE.replace("double area();", "double area();\n\n  double perimeter();"),
+    );
+    write(&root, "src/b/Square.java", SQUARE);
+    let checker = Checker::with_memory(vec![tx0_java_rules::pack()], 1 << 24);
+    let first = run(&checker, &root, None);
+    assert_eq!(rules(&first).len(), 1);
+    // The analyses come from memory now; the second phase adds its findings to copies.
+    for _ in 0..2 {
+        let again = run(&checker, &root, None);
+        assert_eq!(again.cached, again.checked);
+        assert_eq!(again.findings, first.findings);
+    }
 }
 
 #[test]

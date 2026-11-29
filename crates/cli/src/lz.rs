@@ -93,6 +93,58 @@ pub(crate) fn decompress(input: &[u8]) -> Option<Vec<u8>> {
     }
 }
 
+/// Bytes compressed apart from each other by [`compress_blocks`]: large enough that the
+/// window of each block sees nearly all it would see in one stream.
+const BLOCK: usize = 8 << 20;
+
+/// Compresses `input` in blocks of [`BLOCK`] bytes on all cores: a count of blocks, then each
+/// block's compressed length and stream as [`compress`] writes it.
+#[must_use]
+pub(crate) fn compress_blocks(input: &[u8]) -> Vec<u8> {
+    let blocks: Vec<&[u8]> = input.chunks(BLOCK).collect();
+    compress_pieces(&blocks)
+}
+
+/// Compresses `pieces`, which follow each other, each as one block of [`compress_blocks`]'s
+/// form, on all cores.
+#[must_use]
+pub(crate) fn compress_pieces(pieces: &[&[u8]]) -> Vec<u8> {
+    let packed = tx0_parallel::try_map(pieces, tx0_parallel::threads(), |block| {
+        Ok::<_, std::convert::Infallible>(compress(block))
+    });
+    let packed = match packed {
+        Ok(packed) => packed,
+        Err(never) => match never {},
+    };
+    let mut out = Vec::with_capacity(packed.iter().map(|p| p.len() + 10).sum::<usize>() + 10);
+    push_varint(&mut out, packed.len() as u64);
+    for block in &packed {
+        push_varint(&mut out, block.len() as u64);
+        out.extend_from_slice(block);
+    }
+    out
+}
+
+/// Decompresses what [`compress_blocks`] wrote, on all cores, or `None` if it is not such
+/// a stream.
+#[must_use]
+pub(crate) fn decompress_blocks(input: &[u8]) -> Option<Vec<u8>> {
+    let mut at = 0;
+    let count = usize::try_from(read_varint(input, &mut at)?).ok()?;
+    let mut blocks = Vec::with_capacity(count.min(input.len()));
+    for _ in 0..count {
+        let len = usize::try_from(read_varint(input, &mut at)?).ok()?;
+        blocks.push(input.get(at..at.checked_add(len)?)?);
+        at += len;
+    }
+    if at != input.len() {
+        return None;
+    }
+    let unpacked =
+        tx0_parallel::try_map(&blocks, tx0_parallel::threads(), |block| decompress(block).ok_or(()));
+    Some(unpacked.ok()?.concat())
+}
+
 /// How many bytes `a` and `b` have in common at their start, eight at a time.
 fn common_prefix(a: &[u8], b: &[u8]) -> usize {
     let limit = a.len().min(b.len());
@@ -140,7 +192,7 @@ fn read_varint(input: &[u8], at: &mut usize) -> Option<u64> {
 
 #[cfg(test)]
 mod tests {
-    use super::{compress, decompress};
+    use super::{BLOCK, compress, compress_blocks, compress_pieces, decompress, decompress_blocks};
 
     #[test]
     fn texts_come_back_as_they_were() {
@@ -178,5 +230,25 @@ mod tests {
                 assert_eq!(decompress(&packed[..packed.len() - 1]), None);
             }
         }
+    }
+
+    #[test]
+    fn blocks_come_back_whole_and_in_order() {
+        assert_eq!(decompress_blocks(&compress_blocks(b"")), Some(Vec::new()));
+        let mut text = Vec::new();
+        let mut n = 0u64;
+        while text.len() < 2 * BLOCK + 12_345 {
+            n = n.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            text.extend_from_slice(
+                format!("{{\"line\":{},\"path\":\"src/{}.go\"}}\n", n >> 40, n % 97).as_bytes(),
+            );
+        }
+        let packed = compress_blocks(&text);
+        assert!(packed.len() < text.len() / 2);
+        assert_eq!(decompress_blocks(&packed).as_deref(), Some(text.as_slice()));
+        assert_eq!(decompress_blocks(&packed[..packed.len() - 1]), None);
+        // Pieces of any sizes come back as their concatenation.
+        let pieces: Vec<&[u8]> = vec![&text[..10], &text[10..10], &text[10..BLOCK + 3], &text[BLOCK + 3..]];
+        assert_eq!(decompress_blocks(&compress_pieces(&pieces)).as_deref(), Some(text.as_slice()));
     }
 }

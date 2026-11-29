@@ -603,7 +603,9 @@ impl<'a> Tree<'a> {
         // still current.
         let tree = scope.is_empty().then(|| {
             timed(self.context, "tree root", || {
-                tx0_index::Tree::from_sorted(entries.iter().map(|e| (e.path.as_str(), e.content))).root()
+                let files: Vec<(&str, Fingerprint)> =
+                    entries.iter().map(|e| (e.path.as_str(), e.content)).collect();
+                tx0_index::Tree::root_of_sorted(&files)
             })
         });
         let mut checked = self.checked(report, all, scope.to_vec());
@@ -615,7 +617,7 @@ impl<'a> Tree<'a> {
     /// What a check produced, with ids and the positions its findings use. `all` holds the
     /// findings and problems of `report`, sorted.
     fn checked(&self, mut report: Report, all: Vec<Finding>, scope: Vec<String>) -> Checked {
-        let ids = timed(self.context, "finding ids", || finding_ids(&all));
+        let ids = timed(self.context, "finding ids", || ids_of(&all));
         let known = std::mem::take(&mut report.positions);
         let (positions, changed) = timed(self.context, "find positions", || {
             find_positions(&self.root, &all, &report.contents, known)
@@ -647,6 +649,29 @@ impl<'a> Tree<'a> {
             cache.offer_sync();
         }
     }
+}
+
+/// Findings whose id hashes one thread works out at a time in [`ids_of`].
+const ID_CHUNK: usize = 16_384;
+
+/// The ids of `findings`, as [`finding_ids`] gives them, with the hash of every identity
+/// taken on all cores: one hash per finding is most of the work in a tree with many.
+fn ids_of(findings: &[Finding]) -> Vec<String> {
+    if findings.len() <= ID_CHUNK {
+        return finding_ids(findings);
+    }
+    let chunks: Vec<&[Finding]> = findings.chunks(ID_CHUNK).collect();
+    let parts = tx0_parallel::try_map(&chunks, tx0_parallel::threads(), |chunk| {
+        Ok::<_, std::convert::Infallible>(
+            chunk.iter().map(|f| tx0_diagnostics::id_hash(f.identity)).collect::<Vec<_>>(),
+        )
+    });
+    let hashes = match parts {
+        Ok(parts) => parts.concat(),
+        Err(never) => match never {},
+    };
+    let paths: Vec<&str> = findings.iter().map(|f| f.path.as_str()).collect();
+    tx0_diagnostics::ids_of_hashes(&hashes, &paths)
 }
 
 /// The findings and the problems of a check together, in the order every output uses.
@@ -936,6 +961,10 @@ fn with_contents(
 }
 
 /// Checks the tree of `target` and reports in the format of `options`.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one check from the kept report to the gate, with the record written beside the rendering"
+)]
 pub(crate) fn run(
     target: &Target,
     options: &Options,
@@ -981,47 +1010,123 @@ pub(crate) fn run(
         (_, key) => key,
     };
     drop(files);
-    let outcome = timed(context, "select", || report::select(&tree, &checked, options))?;
-    if let Some(key) = key {
-        // Written as it is formatted, and kept for the next run unless it is too large to keep,
-        // so a large report is neither held in full nor copied.
-        let mut stream = report::Stream { inner: out, error: None };
-        let limit = reuse::limit(store_config(context).budget);
-        let mut keeping = report::Keeping { out: &mut stream, kept: Some(String::new()), limit };
-        let written = timed(context, "render", || {
-            report::render_to(&mut keeping, &tree, &checked, &outcome, options.format)
-        });
-        let kept = keeping.kept;
-        if written.is_err() {
-            let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
-            return Err(Error::output(error));
+    // Without `--delta` the report does not depend on the last-run record, so the record is
+    // written on another thread while the report is rendered and packed. A kept report is
+    // written after the record, whose header it names.
+    let digest = &tree.config_digest;
+    let last = &state.last;
+    let checked = &checked;
+    let outcome = timed(context, "select", || {
+        if options.delta {
+            report::select(&tree, checked, options)
+        } else {
+            report::choose(&tree, checked, options, None)
         }
-        // The human format says how many files came from the cache; a report that says fewer
-        // than all would not be what the next run says.
-        let complete = !human || checked.report.cached == checked.report.checked;
-        if let (true, Some(kept)) = (complete, kept) {
-            let failed =
-                (!outcome.summary.passed()).then(|| outcome.summary.gate.clone().unwrap_or_default());
-            timed(context, "save report", || {
-                reuse::save(&state, key, &reuse::Stored { output: kept.into_bytes(), failed }, limit);
-            });
-        }
-    } else {
-        let mut stream = report::Stream { inner: out, error: None };
-        let written = timed(context, "write", || {
-            if rich {
-                let links = console.links(&tree.root);
-                let look = console.look(links.as_deref());
-                report::terminal(&mut stream, &tree, &checked, &outcome, &look, start.elapsed())
-            } else {
-                report::render_to(&mut stream, &tree, &checked, &outcome, options.format)
+    });
+    let outcome = match outcome {
+        Ok(outcome) => outcome,
+        Err(error) => {
+            if !options.delta {
+                crate::last::save(last, checked, digest, None);
             }
-        });
-        if written.is_err() {
-            let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
-            return Err(Error::output(error));
+            return Err(error);
         }
-    }
+    };
+    // A JSON report of every finding of the whole tree is, line for line, the body of the
+    // record: it is written once and serves both.
+    let json_body = (options.format == Format::Json
+        && !options.delta
+        && !checked.is_partial()
+        && outcome.status.is_none()
+        && outcome.gone.is_empty()
+        && outcome.shown.len() == checked.all.len())
+    .then(|| timed(context, "render lines", || crate::last::json_pieces(checked)));
+    let json_body = json_body.as_deref();
+    let outcome = thread::scope(|scope| -> Result<report::Outcome, Error> {
+        let recording = (!options.delta).then(|| {
+            scope.spawn(move || {
+                let started = Instant::now();
+                crate::last::save(last, checked, digest, json_body);
+                started.elapsed()
+            })
+        });
+        let recorded = || {
+            if let Some(took) = recording.map(|r| r.join().expect("recording does not panic"))
+                && context.timings
+            {
+                eprintln!("save last run: {:.1} ms, beside the rendering", took.as_secs_f64() * 1e3);
+            }
+        };
+        if let (Some(key), Some(body)) = (key, json_body) {
+            // The lines are written out and packed where they are.
+            let mut stream = report::Stream { inner: out, error: None };
+            let written =
+                timed(context, "write", || body.iter().try_for_each(|piece| stream.write_str(piece)));
+            if written.is_err() {
+                recorded();
+                let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
+                return Err(Error::output(error));
+            }
+            let limit = reuse::limit(store_config(context).budget);
+            let packed = timed(context, "pack report", || reuse::pack_pieces(body, limit));
+            recorded();
+            if let Some(packed) = packed {
+                let failed =
+                    (!outcome.summary.passed()).then(|| outcome.summary.gate.clone().unwrap_or_default());
+                timed(context, "save report", || reuse::save_packed(&state, key, &packed, failed.as_deref()));
+            }
+        } else if let Some(key) = key {
+            // Written as it is formatted, and kept for the next run unless it is too large to
+            // keep, so a large report is neither held in full nor copied.
+            let mut stream = report::Stream { inner: out, error: None };
+            let limit = reuse::limit(store_config(context).budget);
+            // Sized for the lines of the findings, so that a large report is not copied again
+            // each time it outgrows its buffer; never beyond what would be kept.
+            let guess = checked.all.len().saturating_mul(tx0_diagnostics::JSON_LINE_GUESS).min(limit);
+            let mut keeping =
+                report::Keeping { out: &mut stream, kept: Some(String::with_capacity(guess)), limit };
+            let written = timed(context, "render", || {
+                report::render_to(&mut keeping, &tree, checked, &outcome, options.format)
+            });
+            let kept = keeping.kept;
+            if written.is_err() {
+                recorded();
+                let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
+                return Err(Error::output(error));
+            }
+            // The human format says how many files came from the cache; a report that says
+            // fewer than all would not be what the next run says.
+            let complete = !human || checked.report.cached == checked.report.checked;
+            let packed = kept
+                .filter(|_| complete)
+                .and_then(|kept| timed(context, "pack report", || reuse::pack(kept.as_bytes(), limit)));
+            recorded();
+            if let Some(packed) = packed {
+                let failed =
+                    (!outcome.summary.passed()).then(|| outcome.summary.gate.clone().unwrap_or_default());
+                timed(context, "save report", || reuse::save_packed(&state, key, &packed, failed.as_deref()));
+            }
+        } else {
+            let mut stream = report::Stream { inner: out, error: None };
+            let written = timed(context, "write", || {
+                if rich {
+                    let links = console.links(&tree.root);
+                    let look = console.look(links.as_deref());
+                    report::terminal(&mut stream, &tree, checked, &outcome, &look, start.elapsed())
+                } else if let Some(body) = json_body {
+                    body.iter().try_for_each(|piece| stream.write_str(piece))
+                } else {
+                    report::render_to(&mut stream, &tree, checked, &outcome, options.format)
+                }
+            });
+            recorded();
+            if written.is_err() {
+                let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
+                return Err(Error::output(error));
+            }
+        }
+        Ok(outcome)
+    })?;
     if let Some(push) = push {
         // What the push says goes to standard error, so the report stays parseable. The rule
         // tier of --tier is the check's; the push sends the findings of the configured tier.
@@ -1033,7 +1138,7 @@ pub(crate) fn run(
             let whole = Target { root: target.root.clone(), scope: Vec::new() };
             crate::remote::push(&whole, push, context, &mut log)?;
         } else {
-            crate::remote::push_checked(&tree, &checked, push, &mut log)?;
+            crate::remote::push_checked(&tree, checked, push, &mut log)?;
         }
     }
     if outcome.summary.passed() { Ok(()) } else { Err(Error::Gate(outcome.summary.gate.unwrap_or_default())) }
@@ -1498,3 +1603,28 @@ pub(crate) fn param_value(value: &ParamValue) -> String {
 
 #[cfg(test)]
 mod pack_tests;
+
+#[cfg(test)]
+mod tests {
+    use tx0_diagnostics::{Finding, Severity, Span, finding_ids};
+    use tx0_fingerprint::Fingerprint;
+
+    #[test]
+    fn ids_taken_on_all_cores_are_the_ids_taken_on_one() {
+        let findings: Vec<Finding> = (0..super::ID_CHUNK * 2 + 77)
+            .map(|i| Finding {
+                rule: "tx0/go:r".to_owned(),
+                severity: Severity::Note,
+                path: format!("p{}.go", i / 100),
+                span: Span { start: 0, end: 1 },
+                message: String::new(),
+                labels: Vec::new(),
+                notes: Vec::new(),
+                fix: None,
+                // Some identities repeat, so ids that share their first symbols are made too.
+                identity: Fingerprint::of_bytes("test", &(i % 5000).to_le_bytes()),
+            })
+            .collect();
+        assert_eq!(super::ids_of(&findings), finding_ids(&findings));
+    }
+}
