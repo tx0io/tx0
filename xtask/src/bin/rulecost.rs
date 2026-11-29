@@ -105,7 +105,7 @@ impl Options {
         let mut options = Self {
             dirs: Vec::new(),
             samples: None,
-            jobs: thread::available_parallelism().map_or(1, usize::from),
+            jobs: tx0_parallel::threads(),
             top: 40,
             out: None,
             budget: None,

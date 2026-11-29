@@ -2,7 +2,8 @@ use tx0_diagnostics::Applicability;
 use tx0_rule::{Context, replace};
 use tx0_rust::kind::{BIN_EXPR, CALL_EXPR, FIELD_EXPR, METHOD_CALL_EXPR, PAREN_EXPR, PATH_EXPR};
 
-use crate::syntax::{bool_literal, one_line, operation};
+use crate::syntax::one_line_cut;
+use crate::syntax::{bool_literal, operation};
 
 declare! {
     /// `done == true` is `done`, and `done == false` is `!done`. The comparison adds nothing
@@ -32,7 +33,7 @@ impl BoolLiteralComparison {
                 (false, true) => format!("!{text}"),
                 (false, false) => format!("!({text})"),
             };
-            let shown = one_line(cx, expr);
+            let shown = one_line_cut(cx, expr);
             cx.report(expr, format!("`{shown}` compares a boolean with a literal"))
                 .fix(
                     Applicability::Safe,

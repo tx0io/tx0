@@ -5,7 +5,7 @@ use tx0_rule::{Context, Rule};
 use super::facts::int_value;
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{one_line, operation, recovered};
+use crate::syntax::{operation, recovered};
 use crate::types::{type_of, unbox};
 
 /// `flags & 0` is always 0, whatever `flags` holds, and `flags &= 0` clears it. A mask of
@@ -61,7 +61,7 @@ impl Rule for MaskWithZero {
         }
         found.sort_by_key(|n| n.id());
         for expr in found {
-            let text = one_line(cx, expr);
+            let text = cx.one_line(expr);
             cx.report(expr, format!("`{text}` masks with 0, so the result is always 0")).emit();
         }
     }

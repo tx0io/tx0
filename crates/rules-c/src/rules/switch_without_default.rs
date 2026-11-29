@@ -46,8 +46,6 @@ impl Rule for SwitchWithoutDefault {
             if has_default || crate::syntax::has_directive(body) || !as_written(&scopes, stmt) {
                 continue;
             }
-            let Some(keyword) = stmt.first_token() else { continue };
-            let _ = keyword;
             cx.report(stmt.first_child().unwrap_or(stmt), "this `switch` has no `default` case").emit();
         }
     }

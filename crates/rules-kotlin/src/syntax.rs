@@ -6,67 +6,20 @@ use std::rc::Rc;
 
 use tx0_kotlin::kind::*;
 use tx0_rule::Context;
-use tx0_syntax::{SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree};
+use tx0_syntax::{SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, shape};
+
+pub(crate) use tx0_syntax::shape::snippet;
+
+pub(crate) use tx0_syntax::shape::{descendants_within, same_tokens};
 
 /// The text of a node.
 pub(crate) fn text(node: SyntaxNode<'_>) -> &str {
     std::str::from_utf8(node.text()).unwrap_or("")
 }
 
-/// The text of a node on one line, with runs of whitespace and line breaks collapsed, and
-/// shortened when it is long.
-pub(crate) fn one_line(node: SyntaxNode<'_>) -> String {
-    // Only the start of a long node is read, so that the cost does not grow with its size.
-    const READ: usize = 1024;
-    let bytes = node.text();
-    let start = String::from_utf8_lossy(&bytes[..bytes.len().min(READ)]);
-    let mut out = String::new();
-    for word in start.split_whitespace() {
-        if !out.is_empty() {
-            out.push(' ');
-        }
-        out.push_str(word);
-        if out.len() > 120 {
-            break;
-        }
-    }
-    if out.chars().count() > 60 || bytes.len() > READ {
-        let cut: String = out.chars().take(57).collect();
-        return format!("{cut}...");
-    }
-    out
-}
-
-/// The expression inside any parentheses.
-pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
-    while node.kind() == PAREN_EXPR {
-        match node.first_child() {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
-/// The nodes under `root` in preorder, without `root` itself; the children of a node are left
-/// out when `enter` is false for it. Walks with a stack of its own, so deep trees are fine.
-pub(crate) fn descendants_within<'a>(
-    root: SyntaxNode<'a>,
-    enter: impl Fn(SyntaxNode<'a>) -> bool,
-) -> impl Iterator<Item = SyntaxNode<'a>> {
-    let mut stack: Vec<SyntaxNode<'a>> = root.first_child().into_iter().collect();
-    std::iter::from_fn(move || {
-        let node = stack.pop()?;
-        if let Some(next) = node.next_sibling() {
-            stack.push(next);
-        }
-        if enter(node)
-            && let Some(child) = node.first_child()
-        {
-            stack.push(child);
-        }
-        Some(node)
-    })
+/// An expression without the parentheses around it.
+pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    shape::innermost(node, PAREN_EXPR)
 }
 
 /// Whether the tree has an ERROR node inside `node`, so that what it means is uncertain.
@@ -472,18 +425,6 @@ pub(crate) fn function_body(decl: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
         return Some(block);
     }
     initializer(decl)
-}
-
-/// Whether two nodes are the same code, token by token.
-pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
-    let (mut left, mut right) = (a.tokens(), b.tokens());
-    loop {
-        match (left.next(), right.next()) {
-            (None, None) => return true,
-            (Some(l), Some(r)) if l.kind() == r.kind() && l.text() == r.text() => {}
-            _ => return false,
-        }
-    }
 }
 
 /// Whether evaluating an expression may give different results each time or change

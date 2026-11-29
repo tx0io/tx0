@@ -9,7 +9,7 @@ use tx0_syntax::SyntaxNode;
 use super::identical_operands::unevaluated;
 use super::{as_written, info};
 use crate::scope::{Decl, DeclKind, Scopes, Target};
-use crate::syntax::{int_literal, literal_token, one_line, operation, unparen};
+use crate::syntax::{int_literal, literal_token, operation, unparen};
 use crate::types::{Base, type_of};
 
 /// `1 << 32`, `x >> -1`: shifting by a negative count, or by at least the width of the
@@ -51,7 +51,7 @@ impl Rule for ShiftRange {
 
     fn check(&self, cx: &mut Context<'_>) {
         let scopes = Scopes::of(cx);
-        for expr in crate::syntax::nodes_of_kinds(cx, &[BINARY_EXPR, ASSIGN_EXPR]) {
+        for expr in cx.nodes_of_kinds(&[BINARY_EXPR, ASSIGN_EXPR]) {
             let Some(op) = operation(expr) else { continue };
             if ![LT2, GT2, LT2_EQ, GT2_EQ].contains(&op.op()) {
                 continue;
@@ -64,7 +64,7 @@ impl Rule for ShiftRange {
                 if count < i128::from(width) {
                     continue;
                 }
-                let left = one_line(cx, op.left);
+                let left = cx.one_line(op.left);
                 format!("`{left}` has {width} bits, so shifting it by {count} is undefined")
             };
             if unevaluated(expr) || !as_written(&scopes, expr) {

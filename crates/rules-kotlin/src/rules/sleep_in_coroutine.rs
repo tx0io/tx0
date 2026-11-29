@@ -51,7 +51,7 @@ impl Rule for SleepInCoroutine {
             if !(names(receiver, "Thread") || time_unit) || !in_coroutine(node, false) {
                 continue;
             }
-            cx.report(call.callee, format!("`{}` blocks the thread of the coroutine", one_line(call.callee)))
+            cx.report(call.callee, format!("`{}` blocks the thread of the coroutine", snippet(call.callee)))
                 .note("`delay` suspends the coroutine without holding the thread")
                 .emit();
         }

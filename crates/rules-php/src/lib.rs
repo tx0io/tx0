@@ -42,6 +42,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         symbol,
         comment_body,
         skips,
+        tests,
         generated,
         rules,
         summarize: Some(flows::summarize),
@@ -77,6 +78,12 @@ fn comment_body(comment: &str) -> &str {
         .or_else(|| comment.strip_prefix('#'))
         .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
         .unwrap_or(comment)
+}
+
+/// Whether a path holds tests: it is in a directory named `test` or `tests`, or its name
+/// ends in `Test.php`, as `PHPUnit` finds them.
+fn tests(path: &str) -> bool {
+    path.ends_with("Test.php") || path.split('/').rev().skip(1).any(|dir| matches!(dir, "test" | "tests"))
 }
 
 /// Dependencies installed by Composer, caches of compiled templates and the copies of

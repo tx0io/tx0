@@ -61,7 +61,7 @@ impl Rule for IdenticalOperands {
             if numeric && !not_floating(&scopes, left) {
                 continue;
             }
-            cx.report(node, format!("both operands of `{}` are `{}`", token_text(op), one_line(left))).emit();
+            cx.report(node, format!("both operands of `{}` are `{}`", token_text(op), snippet(left))).emit();
         }
     }
 }

@@ -6,7 +6,7 @@ use tx0_syntax::SyntaxNode;
 use super::info;
 use super::support::{cookies_without, string_value};
 use crate::scope::Scopes;
-use crate::syntax::{calls_named, one_line, unparen};
+use crate::syntax::{calls_named, unparen};
 
 /// `cookie.setSecure(false)` lets the browser send the cookie over plain HTTP, where anyone
 /// on the network can read it (CWE-614), and `cookie.setHttpOnly(false)` lets scripts of
@@ -56,7 +56,7 @@ impl Rule for CookieProtectionOff {
                 && call.arguments().next().map(unparen).is_some_and(|a| {
                     a.kind() == LITERAL && a.first_token().is_some_and(|t| t.kind() == FALSE_KW)
                 });
-            if !off || !one_line(cx, receiver).to_ascii_lowercase().contains("cookie") {
+            if !off || !cx.one_line(receiver).to_ascii_lowercase().contains("cookie") {
                 continue;
             }
             cx.report(expr, format!("the `{flag}` flag of this cookie is switched off"))

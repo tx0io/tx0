@@ -3,7 +3,9 @@
 use tx0_diagnostics::Span;
 use tx0_rule::{Context, Report};
 use tx0_rust::kind::*;
-use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken, TriviaClass};
+use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken, TriviaClass, shape};
+
+pub(crate) use tx0_syntax::shape::{descendants_within, same_tokens};
 
 /// Type node kinds.
 pub(crate) const TYPES: [SyntaxKind; 14] = [
@@ -30,28 +32,14 @@ pub(crate) fn is_type(kind: SyntaxKind) -> bool {
     TYPES.contains(&kind)
 }
 
-/// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
-pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
-    fn significant(n: SyntaxNode<'_>) -> impl Iterator<Item = (SyntaxKind, &[u8])> {
-        n.tokens().filter(|t| !t.text().is_empty()).map(|t| (t.kind(), t.text()))
-    }
-    significant(a).eq(significant(b))
+/// An expression without the parentheses around it.
+pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    shape::innermost(node, PAREN_EXPR)
 }
 
-/// The node without enclosing parentheses.
-pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
-    while node.kind() == PAREN_EXPR {
-        match node.first_child() {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
-/// The source text of a node on one line, for messages.
-pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
-    // A long node is cut, so that the cost and the message do not grow with its size.
+/// The source text of a node on one line, for messages, cut after its first KiB so that
+/// the cost and the message do not grow with its size.
+pub(crate) fn one_line_cut(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
     const READ: usize = 1024;
     let text = cx.text_of(node);
     if text.len() <= READ {
@@ -64,27 +52,6 @@ pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
     let mut out = text[..end].split_whitespace().take(64).collect::<Vec<_>>().join(" ");
     out.push_str(" ...");
     out
-}
-
-/// The nodes under `root` in preorder, without `root` itself; the children of a node are left
-/// out when `enter` is false for it. Walks with a stack of its own, so deep trees are fine.
-pub(crate) fn descendants_within<'a>(
-    root: SyntaxNode<'a>,
-    enter: impl Fn(SyntaxNode<'a>) -> bool,
-) -> impl Iterator<Item = SyntaxNode<'a>> {
-    let mut stack: Vec<SyntaxNode<'a>> = root.first_child().into_iter().collect();
-    std::iter::from_fn(move || {
-        let node = stack.pop()?;
-        if let Some(next) = node.next_sibling() {
-            stack.push(next);
-        }
-        if enter(node)
-            && let Some(child) = node.first_child()
-        {
-            stack.push(child);
-        }
-        Some(node)
-    })
 }
 
 /// The text of a token as a string.

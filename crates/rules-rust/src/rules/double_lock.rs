@@ -1,6 +1,7 @@
 use tx0_rule::Context;
 use tx0_rust::kind::*;
 
+use crate::syntax::one_line_cut;
 use crate::syntax::*;
 
 declare! {
@@ -46,7 +47,7 @@ impl DoubleLock {
                     later.receiver,
                     format!(
                         "`{}` is locked again while the guard from earlier in this statement is alive",
-                        one_line(cx, later.receiver)
+                        one_line_cut(cx, later.receiver)
                     ),
                 )
                 .emit();

@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{Call, asserted, one_line, operation, unparen};
+use crate::syntax::{Call, asserted, operation, snippet, unparen};
 use crate::types::{is_array, type_of};
 
 /// `items.Count < 0` is always false and `text.Length >= 0` always true: sizes are never
@@ -47,7 +47,7 @@ impl Rule for NegativeSizeCheck {
             if zero.text() != b"0" || !is_size(size) || asserted(expr) {
                 continue;
             }
-            let shown = one_line(cx, expr);
+            let shown = snippet(expr);
             cx.report(expr, format!("`{shown}` is always {result}: sizes are never negative")).emit();
         }
     }

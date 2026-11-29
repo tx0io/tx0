@@ -48,7 +48,7 @@ impl Rule for DuplicateWhenCondition {
                     if let Some(earlier) = seen.iter().find(|e| same_tokens(**e, condition)) {
                         cx.report(
                             condition,
-                            format!("the condition `{}` repeats an earlier entry", one_line(condition)),
+                            format!("the condition `{}` repeats an earlier entry", snippet(condition)),
                         )
                         .label(*earlier, "first tested here")
                         .emit();

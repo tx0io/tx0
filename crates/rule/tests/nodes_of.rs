@@ -41,6 +41,7 @@ fn pack() -> LanguagePack {
         symbol: |_| String::new(),
         comment_body: |c| c,
         skips: |_| false,
+        tests: |_| false,
         generated: |_| false,
         imports: None,
         rules: Vec::new(),

@@ -3,7 +3,7 @@ use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{calls_named, one_line};
+use crate::syntax::calls_named;
 use crate::types::is_class;
 
 /// `counter.equals(other)` on an `AtomicInteger`, `AtomicLong` or `AtomicBoolean` compares
@@ -54,7 +54,7 @@ impl Rule for AtomicEquals {
             if !ATOMICS.iter().any(|q| is_class(&scopes, receiver, q)) {
                 continue;
             }
-            let text = one_line(cx, receiver);
+            let text = cx.one_line(receiver);
             cx.report(expr, format!("`{text}.equals(...)` compares the identity of an atomic value"))
                 .note("compare the results of `get()` instead")
                 .emit();

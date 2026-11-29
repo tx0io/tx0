@@ -6,7 +6,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::{SyntaxNode, TriviaClass};
 
 use super::info;
-use crate::syntax::{has_name, one_line, recovered, report_token, same_tokens};
+use crate::syntax::{has_name, recovered, report_token, same_tokens, snippet};
 
 /// When `if (c) { a(); } else { a(); }` or `c ? x : x` does the same on both sides, the
 /// condition decides nothing. Either one branch was meant to differ or the condition is
@@ -60,7 +60,7 @@ impl Rule for IdenticalBranches {
             let parts: Vec<SyntaxNode<'_>> = expr.children().collect();
             let [_, a, b] = parts.as_slice() else { continue };
             if same_tokens(*a, *b) && has_name(*a) {
-                let shown = one_line(cx, *a);
+                let shown = snippet(*a);
                 cx.report(expr, format!("both results of this conditional are `{shown}`")).emit();
             }
         }

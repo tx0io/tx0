@@ -2,7 +2,8 @@ use tx0_rule::Context;
 use tx0_rust::kind::{CALL_EXPR, MACRO_CALL};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{Call, macro_args, macro_name, one_line, unparen};
+use crate::syntax::one_line_cut;
+use crate::syntax::{Call, macro_args, macro_name, unparen};
 
 declare! {
     /// `mem::replace(&mut v, Vec::new())` and `mem::replace(&mut x, Default::default())` are
@@ -38,7 +39,7 @@ impl ReplaceWithDefault {
             if let [target, value] = args.as_slice()
                 && default_value(*value)
             {
-                let text = one_line(cx, *target);
+                let text = one_line_cut(cx, *target);
                 cx.report(call, format!("`mem::take({text})` does this")).emit();
             }
         }

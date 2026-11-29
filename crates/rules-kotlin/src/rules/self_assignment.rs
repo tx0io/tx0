@@ -58,7 +58,7 @@ impl Rule for SelfAssignment {
                     continue;
                 }
             }
-            cx.report(node, format!("`{}` is assigned to itself", one_line(target))).emit();
+            cx.report(node, format!("`{}` is assigned to itself", snippet(target))).emit();
         }
     }
 }

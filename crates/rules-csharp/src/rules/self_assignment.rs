@@ -6,7 +6,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{one_line, operation, recovered, same_tokens, unparen};
+use crate::syntax::{operation, recovered, same_tokens, snippet, unparen};
 
 /// `x = x` and `this.count = count` written as `count = count` change nothing; usually the
 /// other side was meant to be a parameter or a different member, and the field keeps its old
@@ -52,7 +52,7 @@ impl Rule for SelfAssignment {
             {
                 continue;
             }
-            let shown = one_line(cx, op.left);
+            let shown = snippet(op.left);
             cx.report(assign, format!("`{shown}` is assigned to itself"))
                 .note("the right side was probably meant to be another variable")
                 .emit();

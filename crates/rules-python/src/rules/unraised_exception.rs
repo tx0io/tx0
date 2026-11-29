@@ -7,7 +7,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::{BindingKind, Scopes, Target};
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `ValueError("negative")` on a line of its own: the exception is created and dropped,
 /// and nothing is raised. `raise` was left out.
@@ -79,7 +79,7 @@ impl Rule for UnraisedException {
             if !is_exception(scopes, class, 0) {
                 continue;
             }
-            let name = one_line(cx, class);
+            let name = cx.one_line(class);
             cx.report(call, format!("this `{name}` is created but not raised"))
                 .note("an exception has an effect only when it is raised")
                 .emit();

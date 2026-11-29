@@ -6,7 +6,7 @@ use tx0_syntax::SyntaxNode;
 use super::info;
 use crate::scope::Scopes;
 use crate::syntax::{
-    Call, asserted, calls_named, has_name, may_vary, one_line, operation, recovered, same_tokens, unparen,
+    Call, asserted, calls_named, has_name, may_vary, operation, recovered, same_tokens, unparen,
 };
 use crate::types::{Type, names_class, type_of, unbox};
 
@@ -77,7 +77,7 @@ impl Rule for IdenticalOperands {
                         continue;
                     }
                 }
-                let operand = one_line(cx, left);
+                let operand = cx.one_line(left);
                 cx.report(expr, format!("both operands of `{}` are `{operand}`", op.operator)).emit();
             } else if expr.kind() == METHOD_CALL {
                 let Some(call) = Call::of(expr) else { continue };
@@ -96,7 +96,7 @@ impl Rule for IdenticalOperands {
                 if !same_operands(&scopes, left, right) || recovered(expr) {
                     continue;
                 }
-                let operand = one_line(cx, left);
+                let operand = cx.one_line(left);
                 cx.report(expr, format!("`{operand}` is compared with itself, which is always true")).emit();
             }
         }

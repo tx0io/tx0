@@ -2,7 +2,8 @@ use tx0_diagnostics::Applicability;
 use tx0_rule::{Context, replace};
 use tx0_rust::kind::BIN_EXPR;
 
-use crate::syntax::{int_value, one_line, operation};
+use crate::syntax::one_line_cut;
+use crate::syntax::{int_value, operation};
 
 declare! {
     /// `x + 0`, `x * 1`, `x << 0`, `x | 0`: an operation with its identity element gives the
@@ -21,8 +22,8 @@ impl IdentityOperation {
                 ("+" | "|" | "^", Some(0), _) | ("*", Some(1), _) => op.right,
                 _ => continue,
             };
-            let text = one_line(cx, kept);
-            let whole = one_line(cx, expr);
+            let text = one_line_cut(cx, kept);
+            let whole = one_line_cut(cx, expr);
             let edit = replace(expr, cx.text_of(kept));
             cx.report(expr, format!("`{whole}` is just `{text}`"))
                 .fix(Applicability::Safe, format!("replace with `{text}`"), vec![edit])

@@ -4,7 +4,6 @@ use tx0_rule::{Context, Rule};
 use super::info;
 use super::reference_comparison::comparisons;
 use crate::scope::Scopes;
-use crate::syntax::one_line;
 use crate::types::Type;
 
 /// `count == limit` with two `Integer` variables compares references: it is true for small
@@ -49,7 +48,7 @@ impl Rule for BoxedIdentity {
             if crate::types::type_of(&scopes, left) != crate::types::type_of(&scopes, right) {
                 continue;
             }
-            let (left, right) = (one_line(cx, left), one_line(cx, right));
+            let (left, right) = (cx.one_line(left), cx.one_line(right));
             cx.report(
                 expr,
                 format!("`{left} {operator} {right}` compares the references of two boxed numbers"),

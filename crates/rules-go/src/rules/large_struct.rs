@@ -21,11 +21,8 @@ impl LargeStruct {
             &["maintainability"],
             "a struct declares more fields than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_fields".to_owned(),
-            default: ParamValue::Integer(30),
-            description: "the most fields a struct may declare".to_owned(),
-        }];
+        info.params =
+            vec![Param::new("max_fields", ParamValue::Integer(30), "the most fields a struct may declare")];
         Self(info)
     }
 }

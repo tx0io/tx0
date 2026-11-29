@@ -3,7 +3,7 @@ use tx0_csharp::kind::BINARY_EXPR;
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{calls_named, one_line, operation, string_value, unparen};
+use crate::syntax::{calls_named, operation, snippet, string_value, unparen};
 
 use super::info;
 
@@ -41,7 +41,7 @@ impl Rule for EmptyStringComparison {
         for expr in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operation(expr) else { continue };
             if (op.operator == "==" || op.operator == "!=") && (empty(op.left) || empty(op.right)) {
-                let shown = one_line(cx, expr);
+                let shown = snippet(expr);
                 cx.report(expr, format!("`{shown}` compares whole strings to test for emptiness")).emit();
             }
         }

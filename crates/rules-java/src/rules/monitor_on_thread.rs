@@ -3,7 +3,7 @@ use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{calls_named, one_line};
+use crate::syntax::calls_named;
 use crate::types::{Type, type_of};
 
 /// `worker.wait()` or `worker.notify()` on a `Thread` uses the thread object as a monitor,
@@ -49,7 +49,7 @@ impl Rule for MonitorOnThread {
             if type_of(&scopes, receiver) != Some(Type::Class("java.lang.Thread")) {
                 continue;
             }
-            let text = one_line(cx, receiver);
+            let text = cx.one_line(receiver);
             let name = String::from_utf8_lossy(call.name.text()).into_owned();
             cx.report(expr, format!("`{name}` uses the monitor of the thread `{text}`"))
                 .note("the runtime notifies a thread's monitor when it ends; use a separate lock object")

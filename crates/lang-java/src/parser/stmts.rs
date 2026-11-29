@@ -184,9 +184,7 @@ fn local_declarators(p: &mut P<'_, '_>, var: bool) {
 
 /// A statement where declarations are not allowed: the body of `if`, a loop or a label.
 pub(super) fn statement(p: &mut P<'_, '_>) {
-    let start = p.pos();
     if block_statement(p) == Parsed::Declaration {
-        let _ = start;
         p.error("declarations are not allowed here; use a block");
     }
 }
@@ -360,7 +358,6 @@ fn for_stmt(p: &mut P<'_, '_>) {
             let decl = p.start();
             decls::local_modifiers(p);
             let var = types::type_with(p, true).is_some_and(|parsed| parsed.var);
-            let after_type = p.pos();
             let one_name = p.at_set(NAME_TOKENS.union(TokenSet::new(&[UNDERSCORE])))
                 && matches!(p.nth(1), COLON | L_BRACK);
             if one_name && foreach_ahead(p) {
@@ -382,7 +379,6 @@ fn for_stmt(p: &mut P<'_, '_>) {
                 m.complete(p, FOREACH_STMT);
                 return;
             }
-            let _ = after_type;
             local_declarators(p, var);
             decl.complete(p, LOCAL_VAR_DECL);
             init.complete(p, FOR_INIT);
@@ -534,7 +530,7 @@ pub(super) fn switch_block(p: &mut P<'_, '_>, expression: bool) {
             continue;
         }
         let case = p.start();
-        let pattern = switch_label(p);
+        switch_label(p);
         if p.eat(ARROW) {
             rule_body(p, expression);
             case.complete(p, SWITCH_RULE);
@@ -542,7 +538,6 @@ pub(super) fn switch_block(p: &mut P<'_, '_>, expression: bool) {
             if !p.eat(COLON) {
                 p.error("`:` or `->` expected");
             }
-            let _ = pattern;
             block_statements(p, indent, true);
             case.complete(p, SWITCH_GROUP);
         }
@@ -551,9 +546,8 @@ pub(super) fn switch_block(p: &mut P<'_, '_>, expression: bool) {
     m.complete(p, SWITCH_BLOCK);
 }
 
-/// A `case` or `default` label with its guard. Returns whether its last item is a
-/// pattern.
-fn switch_label(p: &mut P<'_, '_>) -> bool {
+/// A `case` or `default` label with its guard.
+fn switch_label(p: &mut P<'_, '_>) {
     let m = p.start();
     if p.eat(DEFAULT_KW) {
         if p.at(WHEN_KW) {
@@ -561,7 +555,7 @@ fn switch_label(p: &mut P<'_, '_>) -> bool {
             guard(p);
         }
         m.complete(p, SWITCH_LABEL);
-        return false;
+        return;
     }
     p.bump();
     let mut pattern;
@@ -591,7 +585,6 @@ fn switch_label(p: &mut P<'_, '_>) -> bool {
         guard(p);
     }
     m.complete(p, SWITCH_LABEL);
-    pattern
 }
 
 fn guard(p: &mut P<'_, '_>) {

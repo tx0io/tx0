@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::syntax::{calls, one_line, string_value};
+use crate::syntax::{calls, snippet, string_value};
 
 /// `md5($password)`: MD5 and SHA-1 are fast, so an attacker who gets the stored hashes can
 /// try billions of passwords per second, and unsalted ones fall to lookup tables.
@@ -52,7 +52,7 @@ impl Rule for WeakPasswordHash {
                 _ => continue,
             };
             let Some(arg) = arg else { continue };
-            if names_password(&one_line(cx, arg)) {
+            if names_password(&snippet(arg)) {
                 found.push((call.node, algorithm));
             }
         }
