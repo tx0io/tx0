@@ -242,6 +242,11 @@ fn lock(path: &std::path::Path) -> Option<Box<dyn FnOnce()>> {
     #[cfg(windows)]
     {
         use std::os::windows::fs::OpenOptionsExt;
+        // A file that looks unchanged comes from the cache without being read. Taking the
+        // permissions changes its metadata on Unix; here a new time does.
+        let file = std::fs::OpenOptions::new().write(true).open(path).unwrap();
+        file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(2)).unwrap();
+        drop(file);
         let held = std::fs::OpenOptions::new().read(true).share_mode(0).open(path).unwrap();
         Some(Box::new(move || drop(held)))
     }
