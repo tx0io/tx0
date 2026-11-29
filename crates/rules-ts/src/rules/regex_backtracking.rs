@@ -3,7 +3,7 @@ use tx0_regex::redos::{Growth, Options, Semantics, Slow, analyze};
 use tx0_regex::{Dialect, parse};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::{NodeId, SyntaxNode};
-use tx0_ts::kind::{ARG_LIST, CALL_EXPR, DECLARATOR, MEMBER_EXPR, NAME_REF};
+use tx0_ts::kind::{ARG_LIST, CALL_EXPR, DECLARATOR, MEMBER_EXPR, NAME_REF, OBJECT_EXPR};
 
 use super::info;
 use crate::regex::patterns;
@@ -19,7 +19,10 @@ use crate::syntax::{arguments, enclosing_function, member, recovered, unparen};
 /// confirmed by running the input it suggests, as `test`, `exec`, `match`, `replace` and
 /// `split` search for the pattern, on a backtracking matcher that follows the pattern
 /// exactly, lookarounds included. The finding names that input. Patterns matched against
-/// request input are reported by `regex-backtracking-on-input` instead.
+/// request input are reported by `regex-backtracking-on-input` instead. Patterns of a
+/// language definition of the Monaco editor (an object with a `tokenizer`) that refer to
+/// other patterns as `@name` are left out: the editor puts the pattern of `name` in place
+/// of `@name` before it compiles them, so the pattern as written is not the one that runs.
 pub(crate) struct RegexExponentialBacktracking(RuleInfo);
 
 /// `/\s+$/.test(line)`: each start position runs the repetition to the end of the input
@@ -39,7 +42,7 @@ impl RegexExponentialBacktracking {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-exponential-backtracking",
-            Tier::All,
+            Tier::Default,
             Level::Warning,
             &["bug", "security", "cwe-1333"],
             "a regular expression takes exponential time on some inputs, confirmed with an input that shows it",
@@ -63,7 +66,7 @@ impl RegexBacktrackingOnInput {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-backtracking-on-input",
-            Tier::All,
+            Tier::Default,
             Level::Error,
             &["bug", "security", "cwe-1333"],
             "a regular expression that takes super-linear time is matched against request input",
@@ -89,7 +92,7 @@ fn found(cx: &Context<'_>) -> std::rc::Rc<Vec<Found>> {
             let unicode = flags.contains('u') || flags.contains('v');
             let Ok(root) = parse(&p.text, Dialect::JavaScript { unicode }) else { continue };
             let node = tree.node(p.node);
-            if recovered(node) {
+            if recovered(node) || monarch(node, &p.text) {
                 continue;
             }
             let options = Options {
@@ -107,6 +110,17 @@ fn found(cx: &Context<'_>) -> std::rc::Rc<Vec<Found>> {
         }
         out
     })
+}
+
+/// Whether a pattern refers to another as `@name` inside a Monarch language definition,
+/// which the editor expands before it compiles the pattern.
+fn monarch(node: SyntaxNode<'_>, text: &str) -> bool {
+    let reference = text.as_bytes().windows(2).any(|w| w[0] == b'@' && w[1].is_ascii_alphabetic());
+    reference
+        && node
+            .ancestors()
+            .filter(|a| a.kind() == OBJECT_EXPR)
+            .any(|o| super::vue::member(o, "tokenizer").is_some())
 }
 
 /// The values a pattern is matched against: the argument of `test` and `exec`, the string

@@ -105,6 +105,7 @@ mod function_compared_with_nil;
 mod getter_named_get;
 mod gob_decodes_request;
 mod goroutine_dump_in_response;
+mod goroutine_range_never_closed;
 mod goroutine_stuck_sending;
 mod goto_statement;
 mod guarded_delete;
@@ -372,6 +373,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(file_not_closed::FileNotClosed::new()),
         Box::new(fresh_context_with_parameter::FreshContextWithParameter::new()),
         Box::new(goroutine_stuck_sending::GoroutineStuckSending::new()),
+        Box::new(goroutine_range_never_closed::GoroutineRangeNeverClosed::new()),
         Box::new(http_error_without_return::HttpErrorWithoutReturn::new()),
         Box::new(response_body_not_closed::ResponseBodyNotClosed::new()),
         Box::new(rows_error_unchecked::RowsErrorUnchecked::new()),

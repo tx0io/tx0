@@ -49,6 +49,9 @@ class Controller {
     return name.matches("((a|a)*)?b"); // want "request input"
   }
   boolean c(String s) { return s.matches("((a|a)*)?b"); }
+  boolean d(org.springframework.http.ResponseEntity<String> responseEntity) {
+    return responseEntity.getHeaders().getFirst("X").matches("((a|a)*)?b");
+  }
 }
 "#,
     );
