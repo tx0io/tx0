@@ -208,6 +208,46 @@ fn ordinary_collections_work() {
     assert_eq!(big.iter().sum::<u64>(), 5_000_000 * 4_999_999 / 2);
 }
 
+/// An element whose variants leave most of its bytes unwritten, which a `Vec` still moves.
+#[derive(Clone, Copy)]
+enum Task {
+    Open,
+    Visit([u64; 3]),
+}
+
+/// Safe code copies the bytes of a block it never wrote: a `Vec` moves whole elements when it
+/// grows or is reversed, padding and unwritten variants included. Whatever a block held
+/// before it was handed out must not make it look freed when it is freed once, as checked
+/// builds would then stop the program over a correct one.
+#[test]
+fn bytes_a_program_never_wrote_do_not_make_a_block_look_freed() {
+    for elements in [2usize, 3, 4, 8, 16, 100] {
+        for _ in 0..50 {
+            let layout = Layout::array::<Task>(elements).unwrap();
+            // A block of the size the vector will get, written and freed, so that the
+            // vector is likely to get the same memory back.
+            // SAFETY: the layout has a non-zero size; the block is freed with it.
+            unsafe {
+                let p = GLOBAL.alloc(layout);
+                assert!(!p.is_null());
+                p.write_bytes(0x5a, layout.size());
+                GLOBAL.dealloc(p, layout);
+            }
+            let mut tasks: Vec<Task> = Vec::with_capacity(elements);
+            tasks.push(Task::Visit([1, 2, 3]));
+            while tasks.len() < elements {
+                tasks.push(Task::Open);
+            }
+            tasks.reverse();
+            assert!(matches!(tasks.last(), Some(Task::Visit([1, 2, 3]))));
+            // Growing copies the unwritten bytes into a new block; dropping frees both once.
+            tasks.push(Task::Open);
+            tasks.reverse();
+            drop(tasks);
+        }
+    }
+}
+
 /// Threads allocate, free their own blocks and hand others to the next thread, which frees
 /// them: the remote free path, parked full pages and heaps of ended threads being adopted.
 #[test]
