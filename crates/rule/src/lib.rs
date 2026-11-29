@@ -297,6 +297,8 @@ pub struct Context<'a> {
     findings: Vec<Finding>,
     /// Findings so far by the rule, symbol and normalized snippet of their identity.
     occurrences: BTreeMap<Fingerprint, u32>,
+    /// Findings not kept past [`MAX_FINDINGS_PER_RULE`].
+    dropped: usize,
     facts: &'a Facts,
     /// The rules of this analysis of the file.
     rules: &'a [(&'a dyn Rule, &'a Effective)],
@@ -589,6 +591,7 @@ impl<'a> Context<'a> {
             params: self.params,
             findings: Vec::new(),
             occurrences: BTreeMap::new(),
+            dropped: 0,
             facts,
             rules: self.rules,
             at: self.at,
@@ -669,6 +672,10 @@ impl Report<'_, '_> {
 
     pub fn emit(self) {
         let cx = self.cx;
+        if cx.findings.len() >= MAX_FINDINGS_PER_RULE {
+            cx.dropped += 1;
+            return;
+        }
         let snippet = match &self.identity_text {
             Some(text) => text.as_str(),
             None => cx.text.get(self.span.start as usize..self.span.end as usize).unwrap_or(""),
@@ -753,6 +760,30 @@ pub fn failure(path: &str, what: &str, payload: &(dyn Any + Send)) -> Finding {
         notes: Vec::new(),
         fix: None,
         identity: identity(INTERNAL_RULE, what, "", 0),
+    }
+}
+
+/// The most findings one rule keeps in one file. Generated files can hold millions of the
+/// same mistake; past this, a rule's findings in the file are counted, and one finding says
+/// how many were not reported.
+pub const MAX_FINDINGS_PER_RULE: usize = 10_000;
+
+/// The finding that says that `rule` found `dropped` more findings in the file than it
+/// keeps.
+fn too_many(path: &str, rule: &str, dropped: usize) -> Finding {
+    let what = format!("rule `{rule}`");
+    Finding {
+        rule: INTERNAL_RULE.to_owned(),
+        severity: Severity::Warning,
+        path: path.to_owned(),
+        span: Span::new(0, 0),
+        message: format!(
+            "{what} found more than {MAX_FINDINGS_PER_RULE} findings in this file; {dropped} more are not reported"
+        ),
+        labels: Vec::new(),
+        notes: Vec::new(),
+        fix: None,
+        identity: identity(INTERNAL_RULE, &what, "too many findings", 0),
     }
 }
 
@@ -936,6 +967,7 @@ fn summary_of(
         params: &params,
         findings: Vec::new(),
         occurrences: BTreeMap::new(),
+        dropped: 0,
         facts,
         rules: &[],
         at: 0,
@@ -979,6 +1011,7 @@ fn analyze_tree(
             params: &effective.params,
             findings: Vec::new(),
             occurrences: BTreeMap::new(),
+            dropped: 0,
             facts: &facts,
             rules,
             at: i,
@@ -991,7 +1024,12 @@ fn analyze_tree(
         // A file over its budget of time is given up as a whole (see `tx0_budget`).
         tx0_budget::check_now();
         match panic::catch_unwind(AssertUnwindSafe(|| rule.check(&mut cx))) {
-            Ok(()) => findings.append(&mut cx.findings),
+            Ok(()) => {
+                findings.append(&mut cx.findings);
+                if cx.dropped > 0 {
+                    findings.push(too_many(path, &rule.info().id, cx.dropped));
+                }
+            }
             Err(payload) if tx0_budget::is_exceeded(&*payload) => panic::resume_unwind(payload),
             Err(payload) => findings.push(failure(path, &format!("rule `{}`", rule.info().id), &*payload)),
         }
