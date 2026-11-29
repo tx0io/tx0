@@ -124,6 +124,7 @@ fn latent_of(summary: &Summary) -> Vec<(IssueKind, Cond, u8)> {
 }
 
 impl Domain for ValueDomain<'_> {
+    type Input = Body;
     type Out = Summary;
 
     fn analyze(&self, body: &Body, callees: &dyn CalleeSummaries<Summary>) -> Summary {
