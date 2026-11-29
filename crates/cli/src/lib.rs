@@ -21,6 +21,8 @@ pub mod daemon;
 mod explain;
 mod fix;
 mod gate;
+// Only the daemon, which is built for Unix, starts and ends requests.
+#[cfg_attr(not(unix), allow(dead_code))]
 mod hot;
 mod introduced;
 mod jsonc;
