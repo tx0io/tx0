@@ -288,8 +288,14 @@ pub(crate) fn render_to(
                 },
             )?;
             // Syntax errors matter where the agent looks: files it named or that have findings.
+            let with_findings: std::collections::HashSet<&str> =
+                if checked.report.with_syntax_errors.is_empty() {
+                    std::collections::HashSet::new()
+                } else {
+                    findings.iter().map(|f| f.path.as_str()).collect()
+                };
             for path in &checked.report.with_syntax_errors {
-                if checked.scope.contains(path) || findings.iter().any(|f| &f.path == path) {
+                if checked.scope.contains(path) || with_findings.contains(path.as_str()) {
                     writeln!(out, "note: {path} has syntax errors; its findings may be incomplete")?;
                 }
             }
