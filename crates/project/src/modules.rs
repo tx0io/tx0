@@ -156,7 +156,7 @@ impl Modules {
         let mut exports = vec![None; n];
         let mut busy = vec![false; n];
         for file in 0..u32::try_from(n).unwrap_or(0) {
-            export_set(project, &modules, file, &mut exports, &mut busy);
+            export_set(project, &modules, file, &mut exports, &mut busy, 0);
         }
         modules.exports = exports.into_iter().map(Option::unwrap_or_default).collect();
         modules.find_cycles(project);
@@ -346,16 +346,22 @@ fn extension_rank(path: &str) -> usize {
     SOURCE_EXTENSIONS.iter().position(|e| path.ends_with(e)).unwrap_or(SOURCE_EXTENSIONS.len())
 }
 
+/// How many modules passed on with `export *` one list follows inside one another; a chain
+/// longer than this counts as open, since each level is a frame of the stack.
+const MAX_EXPORT_DEPTH: u32 = 64;
+
 /// Lists what `file` exports into `done`, first the modules it passes on. A module met again
-/// while its own list is being made, through a cycle of `export *`, counts as open.
+/// while its own list is being made, through a cycle of `export *`, counts as open, as does
+/// one deeper than [`MAX_EXPORT_DEPTH`].
 fn export_set(
     project: &Project,
     modules: &Modules,
     file: u32,
     done: &mut Vec<Option<ExportSet>>,
     busy: &mut Vec<bool>,
+    depth: u32,
 ) {
-    if done[file as usize].is_some() || busy[file as usize] {
+    if done[file as usize].is_some() || busy[file as usize] || depth > MAX_EXPORT_DEPTH {
         return;
     }
     busy[file as usize] = true;
@@ -385,7 +391,7 @@ fn export_set(
                     open = true;
                 }
                 for t in targets {
-                    export_set(project, modules, t, done, busy);
+                    export_set(project, modules, t, done, busy, depth + 1);
                     match &done[t as usize] {
                         Some(sub) => {
                             open |= sub.open;

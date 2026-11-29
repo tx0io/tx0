@@ -371,7 +371,8 @@ impl Index {
         seen: &mut HashSet<Box<str>>,
     ) -> Vec<GoMethod> {
         let mut out: Vec<GoMethod> = Vec::new();
-        if depth > 8 || !seen.insert(key.into()) {
+        // `seen` holds the path down here, aliases included, which do not count as depth.
+        if depth > 8 || seen.len() >= 64 || !seen.insert(key.into()) {
             return out;
         }
         let Some([t]) = self.go_types.get(key).map(Vec::as_slice) else { return out };

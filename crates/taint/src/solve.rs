@@ -51,6 +51,32 @@ enum Part {
     Cat(Arc<Rope>, Arc<Rope>),
 }
 
+/// Ropes are built one hop at a time, so they can be as deep as they are long; dropping one
+/// recursively would overflow the stack on a long chain of calls. The parts nothing else
+/// shares are taken apart here with a stack of their own.
+impl Drop for Rope {
+    fn drop(&mut self) {
+        let Part::Cat(..) = self.part else { return };
+        let empty = || Part::Hop(Hop { file: 0, anchor: 0, what: Step::Source });
+        let mut stack = Vec::new();
+        if let Part::Cat(a, b) = std::mem::replace(&mut self.part, empty()) {
+            stack.extend([a, b]);
+        }
+        while let Some(rope) = stack.pop() {
+            if let Ok(mut rope) = Arc::try_unwrap(rope)
+                && let Part::Cat(a, b) = std::mem::replace(&mut rope.part, empty())
+            {
+                stack.extend([a, b]);
+            }
+        }
+    }
+}
+
+/// How many origins inside one another a summary follows, as in a chain of calls on the
+/// result of the one before; deeper ones are taken for no flow, since each level is a few
+/// frames of the stack.
+const MAX_ORIGIN_DEPTH: u32 = 256;
+
 const BASES: [u64; 2] = [0x9e37_79b9_7f4a_7c15, 0xc2b2_ae3d_27d4_eb4f];
 
 fn mix(mut x: u64) -> u64 {
@@ -298,6 +324,8 @@ struct Func<'a> {
     /// By origin and whether what reaches it must be a part, see [`Func::slot`].
     memo: Vec<Option<Vec<Alt>>>,
     busy: Vec<bool>,
+    /// Origins being followed inside one another, against [`MAX_ORIGIN_DEPTH`].
+    depth: u32,
 }
 
 impl<'a> Func<'a> {
@@ -344,11 +372,13 @@ impl<'a> Func<'a> {
         if let Some(known) = &self.memo[slot] {
             return known.clone();
         }
-        if self.busy[slot] {
+        if self.busy[slot] || self.depth >= MAX_ORIGIN_DEPTH {
             return Vec::new();
         }
         self.busy[slot] = true;
+        self.depth += 1;
         let out = self.origin_uncached(origin, need);
+        self.depth -= 1;
         self.busy[slot] = false;
         self.memo[slot] = Some(out.clone());
         out
@@ -593,6 +623,7 @@ impl TaintDomain {
             callee,
             memo: vec![None; slots],
             busy: vec![false; slots],
+            depth: 0,
         }
     }
 }
