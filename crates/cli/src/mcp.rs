@@ -553,7 +553,7 @@ impl Server<'_> {
             sources: &sources,
         });
         if report.syntax_errors > 0 {
-            let _ = writeln!(out, "note: {}", crate::report::incomplete(path));
+            let _ = writeln!(out, "note: {}", crate::report::incomplete(&path));
         }
         let refs: Vec<&Finding> = findings.iter().collect();
         let id_refs: Vec<&str> = ids.iter().map(String::as_str).collect();
