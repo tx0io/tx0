@@ -8,8 +8,12 @@
 //! already there and a rule pays only for its own work. The difference shows which rules
 //! carry a fact. Everything that is neither pass is parsing, comments and the framework.
 //!
-//! `rulecost [--jobs N] [--top N] [--out FILE] [--budget PERCENT] DIR...` measures the
-//! files of real trees; `rulecost --samples ROOT [--budget PERCENT]` measures the sample
+//! The rules of the secrets overlay run on every file it handles after the rules of the
+//! file's own pack, as in a check, and are reported together as `secrets`; files only the
+//! overlay handles are read as plain text for it.
+//!
+//! `rulecost [--jobs N] [--top N] [--out FILE] [--budget PERCENT] [--tier T] DIR...`
+//! measures the files of real trees (at tier `all` unless another is given); `rulecost --samples ROOT [--budget PERCENT]` measures the sample
 //! files of the repository many times over, for `cargo xtask bench`. With `--budget`, a rule
 //! whose own cost (second pass) is above that share of its language's analysis time fails
 //! the run.
@@ -27,7 +31,7 @@ use std::time::Duration;
 use std::{env, fs, thread};
 
 use tx0_config::{Catalog, Config, Effective, RuleInfo, Tier, resolve};
-use tx0_rule::{Context, LanguagePack, Rule, Triggers, analyze};
+use tx0_rule::{Context, LanguagePack, Overlay, Rule, Triggers, analyze};
 use tx0_sys::counting::{Counting, thread_allocations};
 
 #[path = "../samples.rs"]
@@ -42,23 +46,25 @@ const SAMPLE_BYTES: usize = 4 << 20;
 fn main() -> ExitCode {
     let Some(options) = Options::parse(env::args().skip(1)) else {
         eprintln!(
-            "usage: rulecost [--jobs N] [--top N] [--out FILE] [--budget PERCENT] DIR... | \
+            "usage: rulecost [--jobs N] [--top N] [--out FILE] [--budget PERCENT] [--tier T] DIR... | \
              rulecost --samples ROOT [--budget PERCENT]"
         );
         return ExitCode::FAILURE;
     };
-    let packs = packs();
+    let Overlay { handles, plain, rules: overlay, .. } = tx0_secrets_rules::overlay();
+    let mut packs = packs();
     let groups = groups(&packs);
     let files = match &options.samples {
         Some(root) => sample_files(root, &packs),
-        None => tree_files(&options.dirs, &packs),
+        None => tree_files(&options.dirs, &packs, handles),
     };
-    let plans = plans(&packs);
+    packs.push(plain);
+    let plans = plans(&packs, &overlay, options.tier);
     let totals = measure(&packs, &plans, &files, options.jobs);
     let mut failed = false;
     let mut out = String::new();
     for (group, members) in &groups {
-        let Some(cost) = merge(&packs, &plans, &totals, members) else { continue };
+        let Some(cost) = merge(&plans, &totals, members, *group == SECRETS) else { continue };
         print_group(group, &cost, options.top);
         for rule in &cost.rules {
             let _ = writeln!(
@@ -98,6 +104,7 @@ struct Options {
     top: usize,
     out: Option<PathBuf>,
     budget: Option<f64>,
+    tier: Tier,
 }
 
 impl Options {
@@ -109,6 +116,7 @@ impl Options {
             top: 40,
             out: None,
             budget: None,
+            tier: Tier::All,
         };
         while let Some(arg) = args.next() {
             match arg.as_str() {
@@ -117,6 +125,7 @@ impl Options {
                 "--out" => options.out = Some(args.next()?.into()),
                 "--budget" => options.budget = Some(args.next()?.parse().ok()?),
                 "--samples" => options.samples = Some(args.next()?.into()),
+                "--tier" => options.tier = Tier::parse(&args.next()?)?,
                 flag if flag.starts_with("--") => return None,
                 dir => options.dirs.push(dir.into()),
             }
@@ -126,35 +135,60 @@ impl Options {
 }
 
 fn packs() -> Vec<LanguagePack> {
-    let mut packs =
-        vec![tx0_go_rules::pack(), tx0_python_rules::pack(), tx0_java_rules::pack(), tx0_c_rules::pack()];
+    let mut packs = vec![
+        tx0_go_rules::pack(),
+        tx0_python_rules::pack(),
+        tx0_java_rules::pack(),
+        tx0_c_rules::pack(),
+        tx0_cpp_rules::pack(),
+        tx0_php_rules::pack(),
+        tx0_rust_rules::pack(),
+        tx0_csharp_rules::pack(),
+        tx0_kotlin_rules::pack(),
+        tx0_html_rules::pack(),
+        tx0_xml_rules::pack(),
+    ];
     packs.extend(tx0_ts_rules::packs());
+    packs.extend(tx0_sql_rules::packs());
+    packs.extend(tx0_css_rules::packs());
     packs
 }
 
 /// Packs that share their rules are reported together: JavaScript, TypeScript and TSX as
-/// `ts`.
+/// `ts`, the dialects of SQL as `sql`, CSS and its preprocessors as `css`. The rules of the
+/// overlay are reported as `secrets`, over the files of all packs and the plain ones (the
+/// slot after the last pack).
 fn groups(packs: &[LanguagePack]) -> BTreeMap<&'static str, Vec<usize>> {
     let mut groups: BTreeMap<&'static str, Vec<usize>> = BTreeMap::new();
     for (i, pack) in packs.iter().enumerate() {
-        let group = match pack.language.name {
-            "javascript" | "typescript" | "tsx" => "ts",
-            name => name,
-        };
-        groups.entry(group).or_default().push(i);
+        groups.entry(group_of(pack)).or_default().push(i);
     }
+    groups.insert(SECRETS, (0..=packs.len()).collect());
     groups
 }
 
-/// A file to analyse: the pack, the path relative to its tree, its text, and how often.
+const SECRETS: &str = "secrets";
+
+fn group_of(pack: &LanguagePack) -> &'static str {
+    match pack.language.name {
+        "javascript" | "typescript" | "tsx" => "ts",
+        "css" | "scss" | "less" => "css",
+        name if name.starts_with("sql") => "sql",
+        name => name,
+    }
+}
+
+/// A file to analyse: the pack (or the plain slot after the last pack), the path relative to
+/// its tree, its text, how often, and whether the overlay checks it.
 struct File {
     pack: usize,
     path: String,
     text: String,
     repeat: usize,
+    overlay: bool,
 }
 
-fn tree_files(dirs: &[PathBuf], packs: &[LanguagePack]) -> Vec<File> {
+fn tree_files(dirs: &[PathBuf], packs: &[LanguagePack], overlay: fn(&str) -> bool) -> Vec<File> {
     let mut files = Vec::new();
     for dir in dirs {
         let mut stack = vec![dir.clone()];
@@ -173,9 +207,14 @@ fn tree_files(dirs: &[PathBuf], packs: &[LanguagePack]) -> Vec<File> {
                     continue;
                 }
                 let Some(relative) = path.strip_prefix(dir).ok().and_then(Path::to_str) else { continue };
-                let Some(pack) = packs.iter().position(|p| p.handles(relative)) else { continue };
+                let covered = overlay(relative);
+                let Some(pack) =
+                    packs.iter().position(|p| p.handles(relative)).or(covered.then_some(packs.len()))
+                else {
+                    continue;
+                };
                 let Ok(text) = fs::read_to_string(&path) else { continue };
-                files.push(File { pack, path: relative.to_owned(), text, repeat: 1 });
+                files.push(File { pack, path: relative.to_owned(), text, repeat: 1, overlay: covered });
             }
         }
     }
@@ -191,7 +230,7 @@ fn sample_files(root: &Path, packs: &[LanguagePack]) -> Vec<File> {
             let text = fs::read_to_string(root.join(path)).expect("read a sample");
             let pack = packs.iter().position(|p| p.handles(path)).expect("a pack for every sample");
             let repeat = SAMPLE_BYTES.div_ceil(text.len().max(1));
-            File { pack, path: (*path).to_owned(), text, repeat }
+            File { pack, path: (*path).to_owned(), text, repeat, overlay: false }
         })
         .collect()
 }
@@ -268,35 +307,46 @@ struct PackCost {
     warm: Vec<Cost>,
 }
 
-/// The rules of each pack that run at tier `all`, with their configuration.
-fn plans(packs: &[LanguagePack]) -> Vec<Vec<(usize, Effective)>> {
+/// The rules of one analysis, with their configuration.
+type RuleList<'r> = Vec<(&'r dyn Rule, &'r Effective)>;
+
+/// A rule to run on the files of a slot, with its configuration, and whether it is a rule of
+/// the overlay.
+struct Planned<'r> {
+    rule: &'r dyn Rule,
+    effective: Effective,
+    overlay: bool,
+}
+
+/// The rules of each slot (each pack, then the plain files) that run at `tier`, with their
+/// configuration: the pack's own, then the overlay's.
+fn plans<'r>(packs: &'r [LanguagePack], overlay: &'r [Box<dyn Rule>], tier: Tier) -> Vec<Vec<Planned<'r>>> {
     let mut catalog = Catalog::new();
-    for pack in packs {
-        for rule in &pack.rules {
-            catalog.add_rule(rule.info().clone());
-        }
+    for rule in packs.iter().flat_map(|p| &p.rules).chain(overlay) {
+        catalog.add_rule(rule.info().clone());
     }
-    let config = Config { tier: Tier::All, ..Config::default() };
+    let config = Config { tier, ..Config::default() };
     packs
         .iter()
         .map(|pack| {
-            let path = format!("file.{}", pack.extensions[0]);
-            let effective = resolve(&catalog, &config, &path);
-            pack.rules
-                .iter()
-                .enumerate()
-                .filter_map(|(i, r)| effective.iter().find(|e| e.rule == r.info().id).map(|e| (i, e.clone())))
+            let path = pack.extensions.first().map_or_else(|| "file.txt".to_owned(), |e| format!("file.{e}"));
+            let resolved = resolve(&catalog, &config, &path);
+            let mut effective: std::collections::HashMap<&str, &Effective> = std::collections::HashMap::new();
+            for e in &resolved {
+                effective.entry(e.rule.as_str()).or_insert(e);
+            }
+            let own = pack.rules.iter().map(|r| (r, false));
+            own.chain(overlay.iter().map(|r| (r, true)))
+                .filter_map(|(r, overlay)| {
+                    let effective = (*effective.get(r.info().id.as_str())?).clone();
+                    Some(Planned { rule: r.as_ref(), effective, overlay })
+                })
                 .collect()
         })
         .collect()
 }
 
-fn measure(
-    packs: &[LanguagePack],
-    plans: &[Vec<(usize, Effective)>],
-    files: &[File],
-    jobs: usize,
-) -> Vec<PackCost> {
+fn measure(packs: &[LanguagePack], plans: &[Vec<Planned<'_>>], files: &[File], jobs: usize) -> Vec<PackCost> {
     let next = AtomicUsize::new(0);
     let totals: Mutex<Vec<PackCost>> = Mutex::new(
         plans
@@ -318,7 +368,7 @@ fn measure(
 
 fn worker(
     packs: &[LanguagePack],
-    plans: &[Vec<(usize, Effective)>],
+    plans: &[Vec<Planned<'_>>],
     files: &[File],
     next: &AtomicUsize,
     totals: &Mutex<Vec<PackCost>>,
@@ -329,23 +379,29 @@ fn worker(
             (plan.iter().map(|_| Slot::default()).collect(), plan.iter().map(|_| Slot::default()).collect())
         })
         .collect();
-    let timed: Vec<Vec<Timed<'_>>> = plans
+    let timed: Vec<Vec<(Timed<'_>, &Planned<'_>)>> = plans
         .iter()
-        .zip(packs)
         .zip(&slots)
-        .map(|((plan, pack), (first, warm))| {
+        .map(|(plan, (first, warm))| {
             plan.iter()
                 .chain(plan)
                 .zip(first.iter().chain(warm))
-                .map(|((i, _), slot)| Timed { rule: pack.rules[*i].as_ref(), slot })
+                .map(|(planned, slot)| (Timed { rule: planned.rule, slot }, planned))
                 .collect::<Vec<_>>()
         })
         .collect();
-    let lists: Vec<Vec<(&dyn Rule, &Effective)>> = timed
+    // For each slot, the rules for files the overlay leaves alone and for those it checks.
+    let lists: Vec<[RuleList<'_>; 2]> = timed
         .iter()
-        .zip(plans)
-        .map(|(timed, plan)| {
-            timed.iter().zip(plan.iter().chain(plan)).map(|(t, (_, e))| (t as &dyn Rule, e)).collect()
+        .map(|timed| {
+            let list = |with_overlay: bool| {
+                timed
+                    .iter()
+                    .filter(|(_, p)| with_overlay || !p.overlay)
+                    .map(|(t, p)| (t as &dyn Rule, &p.effective))
+                    .collect::<Vec<_>>()
+            };
+            [list(false), list(true)]
         })
         .collect();
     let mut mine: Vec<PackCost> = plans.iter().map(|_| PackCost::default()).collect();
@@ -353,9 +409,10 @@ fn worker(
         let i = next.fetch_add(1, Ordering::Relaxed);
         let Some(file) = files.get(i) else { break };
         let cost = &mut mine[file.pack];
+        let list = &lists[file.pack][usize::from(file.overlay)];
         for _ in 0..file.repeat {
             let (time, allocations) = (now(), thread_allocations());
-            drop(analyze(&packs[file.pack], &lists[file.pack], &file.path, &file.text));
+            drop(analyze(&packs[file.pack], list, &file.path, &file.text));
             cost.analyze.add(Cost {
                 nanos: nanos(now().saturating_sub(time)),
                 allocations: thread_allocations() - allocations,
@@ -393,11 +450,13 @@ struct GroupCost {
     rules: Vec<RuleCost>,
 }
 
+/// The cost of a group over its slots: of the overlay's rules for `secrets` (whose
+/// analysis is then that of every file), of the packs' own rules for the others.
 fn merge(
-    packs: &[LanguagePack],
-    plans: &[Vec<(usize, Effective)>],
+    plans: &[Vec<Planned<'_>>],
     totals: &[PackCost],
     members: &[usize],
+    overlay: bool,
 ) -> Option<GroupCost> {
     let mut rules: BTreeMap<String, (Cost, Cost)> = BTreeMap::new();
     let mut group = GroupCost { files: 0, bytes: 0, analysis: 0, analysis_allocations: 0, rules: Vec::new() };
@@ -412,8 +471,8 @@ fn merge(
         // The second pass is not part of a real check.
         group.analysis += total.analyze.nanos.saturating_sub(warm.nanos);
         group.analysis_allocations += total.analyze.allocations.saturating_sub(warm.allocations);
-        for (k, (i, _)) in plans[m].iter().enumerate() {
-            let entry = rules.entry(packs[m].rules[*i].info().id.clone()).or_default();
+        for (k, planned) in plans[m].iter().enumerate().filter(|(_, p)| p.overlay == overlay) {
+            let entry = rules.entry(planned.rule.info().id.clone()).or_default();
             entry.0.add(total.first[k]);
             entry.1.add(total.warm[k]);
         }
