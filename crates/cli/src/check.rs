@@ -924,11 +924,7 @@ pub(crate) fn run(
         && outcome.status.is_none()
         && outcome.gone.is_empty()
         && outcome.shown.len() == checked.all.len())
-    .then(|| {
-        timed(context, "render lines", || {
-            tx0_diagnostics::json_lines(&checked.all, &checked.ids, None, &checked.sources())
-        })
-    });
+    .then(|| timed(context, "render lines", || crate::last::json_pieces(checked)));
     let json_body = json_body.as_deref();
     let outcome = thread::scope(|scope| -> Result<report::Outcome, Error> {
         let recording = (!options.delta).then(|| {
@@ -957,7 +953,7 @@ pub(crate) fn run(
             let mut keeping =
                 report::Keeping { out: &mut stream, kept: Some(String::with_capacity(guess)), limit };
             let written = timed(context, "render", || match json_body {
-                Some(body) => keeping.write_str(body),
+                Some(body) => body.iter().try_for_each(|piece| keeping.write_str(piece)),
                 None => report::render_to(&mut keeping, &tree, checked, &outcome, options.format),
             });
             let kept = keeping.kept;
@@ -986,7 +982,7 @@ pub(crate) fn run(
                     let look = console.look(links.as_deref());
                     report::terminal(&mut stream, &tree, checked, &outcome, &look, start.elapsed())
                 } else if let Some(body) = json_body {
-                    stream.write_str(body)
+                    body.iter().try_for_each(|piece| stream.write_str(piece))
                 } else {
                     report::render_to(&mut stream, &tree, checked, &outcome, options.format)
                 }
