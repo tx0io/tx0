@@ -446,3 +446,80 @@ fn help_names_setup_and_doctor() {
     let help = project.tx0(&["doctor", "--help"]);
     assert!(help.stdout.starts_with("usage: tx0 doctor"), "{}", help.stdout);
 }
+
+/// Puts a program named tx0 into the directory of programs: a script that prints `output`
+/// for `--version`, or a file that cannot run at all.
+fn fake_tx0(project: &Project, runs: bool) {
+    let bin = project.outside("bin");
+    fs::create_dir_all(&bin).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let path = bin.join("tx0");
+        let text = if runs { "#!/bin/sh\necho tx0 0.0.1\n" } else { "#!/nonexistent/interpreter\n" };
+        fs::write(&path, text).unwrap();
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    #[cfg(windows)]
+    {
+        if runs {
+            fs::write(bin.join("tx0.cmd"), "@echo tx0 0.0.1\r\n").unwrap();
+        } else {
+            fs::write(bin.join("tx0.exe"), b"not a program").unwrap();
+        }
+    }
+}
+
+#[test]
+fn doctor_names_another_version_a_broken_binary_and_a_broken_configuration() {
+    let project = Project::new();
+    bin(&project, false);
+    project.write("main.go", "package main\n\nfunc main() {}\n");
+    project.write("tx0.toml", "tier = \"default\"\n");
+
+    fake_tx0(&project, true);
+    let other = tx0(&project, &["doctor"]);
+    assert!(
+        other.stdout.contains("warn  PATH finds tx0 0.0.1 at ")
+            && other.stdout.contains("fix: update or remove the other binary"),
+        "{}",
+        other.stdout
+    );
+    assert!(other.stdout.contains("ok    tx0.toml is valid"), "{}", other.stdout);
+
+    let _ = fs::remove_file(project.outside("bin/tx0"));
+    let _ = fs::remove_file(project.outside("bin/tx0.cmd"));
+    fake_tx0(&project, false);
+    project.write("tx0.toml", "teir = \"strict\"\n");
+    let broken = tx0(&project, &["doctor"]);
+    assert_eq!(broken.code, Some(1), "{broken:?}");
+    assert!(broken.stdout.contains(" does not run\n      fix: reinstall tx0"), "{}", broken.stdout);
+    assert!(broken.stdout.contains("fail  tx0.toml: "), "{}", broken.stdout);
+    assert!(broken.stdout.contains("fail  the tool server does not answer: "), "{}", broken.stdout);
+    assert!(broken.stdout.contains("fail  the hook does not work: "), "{}", broken.stdout);
+
+    let usage = tx0(&project, &["doctor", "extra"]);
+    assert_eq!(usage.code, Some(2), "{usage:?}");
+    assert!(usage.stderr.contains("unknown argument for doctor: extra"), "{}", usage.stderr);
+}
+
+/// A cache that cannot be written is a warning: tx0 falls back to the temporary directory.
+#[cfg(unix)]
+#[test]
+fn doctor_warns_of_a_cache_that_cannot_be_written() {
+    use std::os::unix::fs::PermissionsExt;
+    let project = Project::new();
+    bin(&project, true);
+    project.write("main.go", "package main\n\nfunc main() {}\n");
+    let cache = project.cache();
+    fs::create_dir_all(&cache).unwrap();
+    fs::set_permissions(&cache, fs::Permissions::from_mode(0o555)).unwrap();
+    let writable = fs::write(cache.join("probe"), b"x").is_ok();
+    let run = tx0(&project, &["doctor"]);
+    fs::set_permissions(&cache, fs::Permissions::from_mode(0o755)).unwrap();
+    if writable {
+        return;
+    }
+    assert!(run.stdout.contains("is not writable"), "{}", run.stdout);
+    assert!(run.stdout.contains("fix: set TX0_CACHE to a writable directory"), "{}", run.stdout);
+}
