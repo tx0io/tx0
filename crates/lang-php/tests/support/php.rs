@@ -11,6 +11,7 @@ use std::process::Command;
 /// Parses each listed file and prints one verdict per line.
 const ORACLE: &str = r#"
 if (PHP_VERSION_ID < 80300) { exit(3); }
+if (!function_exists('token_get_all')) { exit(4); }
 foreach (file($argv[1], FILE_IGNORE_NEW_LINES) as $path) {
     $source = file_get_contents($path);
     try {
@@ -41,10 +42,12 @@ pub(crate) fn verdicts(paths: &[PathBuf], scratch: &Path) -> Option<Vec<Verdict>
     let list = scratch.join("sources.txt");
     let names: Vec<String> = paths.iter().map(|path| path.to_string_lossy().into_owned()).collect();
     fs::write(&list, names.join("\n")).expect("write the list of sources");
-    let output = Command::new(php()).arg("-n").arg("-r").arg(ORACLE).arg(&list).output().ok()?;
-    if !output.status.success() {
-        return None;
-    }
+    // Without a php.ini (-n), a tokenizer built as a shared extension, as in the packages of
+    // Debian and Ubuntu, is not loaded; it is then loaded by name.
+    let output = [&["-n"][..], &["-n", "-d", "extension=tokenizer"][..]]
+        .iter()
+        .filter_map(|flags| Command::new(php()).args(*flags).arg("-r").arg(ORACLE).arg(&list).output().ok())
+        .find(|output| output.status.success())?;
     let text = String::from_utf8_lossy(&output.stdout).into_owned();
     let verdicts: Vec<Verdict> = text
         .lines()
