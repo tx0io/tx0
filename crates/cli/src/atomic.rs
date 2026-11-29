@@ -15,7 +15,7 @@ pub(crate) fn replace(path: &Path, bytes: &[u8], durable: bool) -> io::Result<()
     let temp = temp_name(path);
     let written = write_new(&temp, path, bytes, durable).and_then(|()| fs::rename(&temp, path));
     if written.is_err() {
-        let _ = fs::remove_file(&temp);
+        remove_temp(&temp);
     }
     written
 }
@@ -31,9 +31,25 @@ pub(crate) fn replace_with<T>(
     let written =
         write_new_with(&temp, path, durable, write).and_then(|value| fs::rename(&temp, path).map(|()| value));
     if written.is_err() {
-        let _ = fs::remove_file(&temp);
+        remove_temp(&temp);
     }
     written
+}
+
+/// Removes the new file of a replacement that failed. It carries the permissions of the file
+/// it was to replace; on Windows a read-only file cannot be deleted, and the rename over a
+/// read-only file is refused, so the attribute is taken off first.
+fn remove_temp(temp: &Path) {
+    #[cfg(windows)]
+    if let Ok(metadata) = fs::metadata(temp)
+        && metadata.permissions().readonly()
+    {
+        let mut permissions = metadata.permissions();
+        #[allow(clippy::permissions_set_readonly_false, reason = "Windows has one read-only attribute")]
+        permissions.set_readonly(false);
+        let _ = fs::set_permissions(temp, permissions);
+    }
+    let _ = fs::remove_file(temp);
 }
 
 fn write_new(temp: &Path, path: &Path, bytes: &[u8], durable: bool) -> io::Result<()> {
