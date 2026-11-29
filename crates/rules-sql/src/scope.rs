@@ -14,7 +14,7 @@ use std::rc::Rc;
 use tx0_rule::Context;
 use tx0_sql::Dialect;
 use tx0_sql::kind::*;
-use tx0_syntax::{Element, NodeId, SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, TokenId};
+use tx0_syntax::{Element, NodeId, SyntaxNode, SyntaxToken, SyntaxTree, TokenId};
 
 use crate::syntax::{is_name_token, normalize, parts};
 
@@ -525,6 +525,3 @@ pub fn is_assignment_target(token: SyntaxToken<'_>) -> bool {
         _ => false,
     }
 }
-
-/// Every token kind a reference can have.
-pub const REFERENCE_KINDS: [SyntaxKind; 3] = [IDENT, QUOTED_IDENT, VARIABLE];
