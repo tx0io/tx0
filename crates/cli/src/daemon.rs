@@ -107,6 +107,7 @@ fn socket(dir: &Path) -> PathBuf {
 /// `/tmp/tx0-<uid>`, created for this user alone, or `None` if it belongs to someone else or
 /// cannot be made.
 #[cfg(unix)]
+#[allow(clippy::verbose_bit_mask)] // The mask names the permission bits it tests.
 fn private_tmp() -> Option<PathBuf> {
     use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
     let uid = std::fs::metadata(std::env::var_os("HOME")?).ok()?.uid();

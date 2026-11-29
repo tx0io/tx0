@@ -3,6 +3,7 @@ mod common;
 use common::example;
 
 #[test]
+#[allow(clippy::too_many_lines)] // One example class.
 fn lock_order_inversion() {
     example(
         "lock-order-inversion",
