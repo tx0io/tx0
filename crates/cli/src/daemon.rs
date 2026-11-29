@@ -91,17 +91,41 @@ fn socket(dir: &Path) -> PathBuf {
     }
     let name = tx0_fingerprint::Fingerprint::of("tx0 daemon socket", &path.to_string_lossy().into_owned());
     let name = format!("tx0-{}", &name.to_hex()[..20]);
-    // The runtime directory and the temporary directory can be long too; /tmp is not, and a
-    // directory there that only this user may enter keeps other users from its sockets.
-    let short = |base: &Path| base.join(&name).as_os_str().len() <= SOCKET_PATH_LIMIT;
-    if let Some(base) = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|b| short(b)) {
+    // The runtime directory and the temporary directory can be long too, or inherited from
+    // another user; /tmp is not long, and a directory there that only this user may enter
+    // keeps other users from its sockets.
+    let usable = |base: &Path| base.join(&name).as_os_str().len() <= SOCKET_PATH_LIMIT && owned(base);
+    if let Some(base) = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from).filter(|b| usable(b)) {
         return base.join(name);
     }
     let temp = std::env::temp_dir();
-    if temp != Path::new("/tmp") && short(&temp) {
+    if temp != Path::new("/tmp") && usable(&temp) {
         return temp.join(name);
     }
     private_tmp().map_or_else(|| Path::new("/tmp").join(&name), |dir| dir.join(&name))
+}
+
+/// The user this process runs as: the owner of `/proc/self` on Linux, else of the home
+/// directory.
+#[cfg(unix)]
+fn own_uid() -> Option<u32> {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata("/proc/self")
+        .or_else(|_| std::fs::metadata(std::env::var_os("HOME").unwrap_or_default()))
+        .ok()
+        .map(|m| m.uid())
+}
+
+/// Whether `dir` is a directory of this user, where its sockets can be made.
+#[cfg(unix)]
+fn owned(dir: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(dir).is_ok_and(|m| m.is_dir() && Some(m.uid()) == own_uid())
+}
+
+#[cfg(not(unix))]
+fn owned(_: &Path) -> bool {
+    true
 }
 
 /// `/tmp/tx0-<uid>`, created for this user alone, or `None` if it belongs to someone else or
@@ -110,11 +134,12 @@ fn socket(dir: &Path) -> PathBuf {
 #[allow(clippy::verbose_bit_mask)] // The mask names the permission bits it tests.
 fn private_tmp() -> Option<PathBuf> {
     use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
-    let uid = std::fs::metadata(std::env::var_os("HOME")?).ok()?.uid();
+    let uid = own_uid()?;
     let dir = PathBuf::from(format!("/tmp/tx0-{uid}"));
     let _ = std::fs::DirBuilder::new().mode(0o700).create(&dir);
     let meta = std::fs::symlink_metadata(&dir).ok()?;
-    (meta.is_dir() && meta.uid() == uid && meta.permissions().mode() & 0o077 == 0).then_some(dir)
+    // No permission bits for the group or others: the low six bits are zero.
+    (meta.is_dir() && meta.uid() == uid && meta.permissions().mode().trailing_zeros() >= 6).then_some(dir)
 }
 
 #[cfg(not(unix))]
