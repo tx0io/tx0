@@ -35,7 +35,7 @@ impl SyntaxTree {
     pub fn validate(&self) -> Result<(), InvalidTree> {
         self.validate_text()?;
         self.validate_nodes()?;
-        let len = self.text.len();
+        let len = self.text.bytes().len();
         for error in &self.errors {
             ensure!(error.range.end as usize <= len, "error {error} lies outside the text");
         }
@@ -45,7 +45,7 @@ impl SyntaxTree {
 
     fn validate_text(&self) -> Result<(), InvalidTree> {
         let tokens = &self.tokens;
-        let len = self.text.len();
+        let len = self.text.bytes().len();
         ensure!(!tokens.is_empty(), "there are no tokens");
         let last = tokens.len() - 1;
         ensure!(tokens[last].kind == SyntaxKind::EOF, "the last token is not EOF");

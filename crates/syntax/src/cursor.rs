@@ -160,7 +160,14 @@ impl<'a> SyntaxNode<'a> {
 
     #[must_use]
     pub fn text(self) -> &'a [u8] {
-        &self.tree.text[self.text_range().to_range()]
+        &self.tree.text.bytes()[self.text_range().to_range()]
+    }
+
+    /// The text of the node as a string, if it is valid UTF-8 (see
+    /// [`SyntaxTree::text_str`]).
+    #[must_use]
+    pub fn text_str(self) -> Option<&'a str> {
+        self.tree.text_str(self.text_range())
     }
 
     /// The smallest node in this subtree that contains token `id`, if the subtree does.
@@ -236,7 +243,14 @@ impl<'a> SyntaxToken<'a> {
     /// The bytes of the token. Inserted tokens, such as automatic semicolons, are empty.
     #[must_use]
     pub fn text(self) -> &'a [u8] {
-        &self.tree.text[self.text_range().to_range()]
+        &self.tree.text.bytes()[self.text_range().to_range()]
+    }
+
+    /// The text of the token as a string, if it is valid UTF-8 (see
+    /// [`SyntaxTree::text_str`]).
+    #[must_use]
+    pub fn text_str(self) -> Option<&'a str> {
+        self.tree.text_str(self.text_range())
     }
 
     /// Whitespace and comments between the previous token and this one.
@@ -302,7 +316,7 @@ impl<'a> TriviaPiece<'a> {
 
     #[must_use]
     pub fn text(self) -> &'a [u8] {
-        &self.tree.text[self.text_range().to_range()]
+        &self.tree.text.bytes()[self.text_range().to_range()]
     }
 }
 

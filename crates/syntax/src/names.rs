@@ -78,6 +78,9 @@ pub type FastBuild = BuildHasherDefault<FastHasher>;
 /// A hash map with [`FastHasher`].
 pub type FastMap<K, V> = HashMap<K, V, FastBuild>;
 
+/// A hash set with [`FastHasher`].
+pub type FastSet<K> = std::collections::HashSet<K, FastBuild>;
+
 /// The number of a name within one [`Names`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct NameId(pub u32);
