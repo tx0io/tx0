@@ -111,6 +111,9 @@ crate is therefore uploaded once by hand with an API token. crates.io limits how
 crates one account may create in a short time, so the first upload runs over several hours
 unless the limit is raised beforehand.
 
+0.1.0 is not published on crates.io. Until the first version there, the README installs
+from the repository with `cargo install --git https://github.com/tx0io/tx0 tx0 --locked`.
+
 To check that everything can be packaged without uploading:
 
 ```

@@ -2,7 +2,9 @@
 # has published already. Every crate needs a trusted publisher on crates.io first; see
 # docs/releasing.md.
 #
-#   gh workflow run crates-io.yml --ref v0.1.0
+#   gh workflow run crates-io.yml --ref v0.1.1
+#
+# 0.1.0 is not published on crates.io; the release workflow does not run this one.
 
 name: crates-io
 

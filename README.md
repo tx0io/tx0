@@ -152,7 +152,7 @@ curl -LsSf https://tx0.io/install.sh | sh                 # macOS and Linux
 powershell -c "irm https://tx0.io/install.ps1 | iex"      # Windows
 uvx tx0 check                                             # or: pip install tx0
 npx @tx0/cli check                                        # or: npm install -g @tx0/cli
-cargo install tx0 --locked
+cargo install --git https://github.com/tx0io/tx0 tx0 --locked
 docker run --rm -v "$PWD:/src" ghcr.io/tx0io/tx0 check
 ```
 
