@@ -58,25 +58,26 @@ impl Rule for DuplicateCase {
                 .descendants()
                 .filter(|n| n.kind() == CASE_LABEL)
                 .filter(|n| n.ancestors().find(|a| a.kind() == SWITCH_STMT) == Some(switch));
-            let mut seen: Vec<(i128, SyntaxNode<'_>)> = Vec::new();
+            // The labels of each value so far, in order.
+            let mut seen: HashMap<i128, Vec<SyntaxNode<'_>>> = HashMap::new();
             for label in labels {
                 if label.child_token(DOT3).is_some() || !as_written(&scopes, label) {
                     continue;
                 }
                 let Some(expr) = label.first_child() else { continue };
                 let Some(value) = values.of(expr) else { continue };
-                let earlier = seen.iter().find(|(v, e)| {
-                    *v == value
-                        && !scopes.regions().conditional_between(e.text_range().start, expr.text_range().end)
+                let same = seen.entry(value).or_default();
+                let earlier = same.iter().find(|e| {
+                    !scopes.regions().conditional_between(e.text_range().start, expr.text_range().end)
                 });
-                if let Some(&(_, earlier)) = earlier {
+                if let Some(&earlier) = earlier {
                     let text = cx.one_line(expr);
                     cx.report(expr, format!("the case `{text}` has the value {value} of an earlier case"))
                         .label(earlier, "first used here")
                         .note("only the first label with a value is ever chosen")
                         .emit();
                 }
-                seen.push((value, expr));
+                same.push(expr);
             }
         }
     }

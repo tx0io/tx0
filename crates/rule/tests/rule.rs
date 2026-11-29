@@ -24,6 +24,7 @@ fn info(name: &str, params: Vec<Param>) -> RuleInfo {
         params,
         summary: String::new(),
         version: 1,
+        depth: tx0_config::Depth::Fast,
     }
 }
 
@@ -111,7 +112,7 @@ fn pack(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         tests: |_| false,
         generated: |text| text.starts_with("// Code generated"),
         imports: None,
-        rules,
+        rules: rules.into(),
         summarize: None,
     }
 }

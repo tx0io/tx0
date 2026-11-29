@@ -8,7 +8,7 @@
 // Rules name many kinds; importing them all reads better than listing them.
 #![allow(clippy::wildcard_imports)]
 
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_syntax::SyntaxNode;
 
 mod rules;
@@ -19,12 +19,12 @@ pub use rules::all as rules;
 /// The Dockerfile pack with all its rules.
 #[must_use]
 pub fn pack() -> LanguagePack {
-    pack_with(rules::all())
+    pack_with(tx0_rule::Rules::lazy(rules::all))
 }
 
 /// The pack with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
     LanguagePack {
         language: &tx0_dockerfile::DOCKERFILE_LANGUAGE,
         extensions: &["dockerfile", "containerfile", "Dockerfile", "Containerfile"],
@@ -35,7 +35,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         tests: tx0_rule::in_test_directory,
         generated: |_| false,
         imports: None,
-        rules,
+        rules: rules.into(),
         summarize: None,
     }
 }

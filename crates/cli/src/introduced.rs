@@ -205,7 +205,7 @@ pub(crate) fn finding_text(
 pub(crate) fn why(checker: &Checker, finding: &Finding) -> String {
     let first = finding.notes.first().map(|n| n.split(['\n', '\r']).next().unwrap_or("").trim().to_owned());
     first.filter(|n| !n.is_empty()).unwrap_or_else(|| {
-        checker.catalog().rule(&finding.rule).map_or_else(|| finding.message.clone(), |r| r.summary.clone())
+        checker.rule(&finding.rule).map_or_else(|| finding.message.clone(), |r| r.summary.clone())
     })
 }
 

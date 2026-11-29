@@ -5,7 +5,8 @@
 
 use std::path::Path;
 
-use tx0_config::edit::{self, Place, RuleScope};
+use tx0_config::edit::{self, PackField, Place, RuleScope};
+use tx0_config::packs::{self, Depth, Selection};
 use tx0_config::{Catalog, Config, Level, ParamValue, Reason, RuleInfo, Tier};
 use tx0_toml::Value;
 
@@ -16,6 +17,7 @@ use crate::check::{BASELINE_FILE, CONFIG_FILE};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Section {
     General,
+    Packs,
     Rules,
     Overrides,
     Duplicates,
@@ -24,12 +26,20 @@ pub(crate) enum Section {
 }
 
 impl Section {
-    pub(crate) const ALL: [Self; 6] =
-        [Self::General, Self::Rules, Self::Overrides, Self::Duplicates, Self::Gate, Self::Coverage];
+    pub(crate) const ALL: [Self; 7] = [
+        Self::General,
+        Self::Packs,
+        Self::Rules,
+        Self::Overrides,
+        Self::Duplicates,
+        Self::Gate,
+        Self::Coverage,
+    ];
 
     pub(crate) fn title(self) -> &'static str {
         match self {
             Self::General => "General",
+            Self::Packs => "Packs",
             Self::Rules => "Rules",
             Self::Overrides => "Overrides",
             Self::Duplicates => "Duplicates",
@@ -41,6 +51,7 @@ impl Section {
     pub(crate) fn about(self) -> &'static str {
         match self {
             Self::General => "Which rules run and which files are checked.",
+            Self::Packs => "A tier and the deepest rules for each topic, over the tier of General.",
             Self::Rules => "Every installed rule: turn it on or off, set its level and parameters.",
             Self::Overrides => "Settings for some paths only, such as tests or generated code.",
             Self::Duplicates => "How duplicated code is found and reported.",
@@ -93,7 +104,21 @@ pub(crate) enum Edit {
     },
     /// Opens the card of a rule.
     Rule(String),
+    /// The entry of packs in `[packs]`: Enter chooses its tier or depth, left and right step
+    /// its tier.
+    Pack {
+        pattern: String,
+    },
+    /// The tier or the depth of an entry of `[packs]`, as a menu chooses it; `inherit`
+    /// removes it.
+    PackField {
+        pattern: String,
+        field: PackField,
+    },
 }
+
+/// The value that removes the tier or depth of a pack entry, so other entries decide.
+pub(crate) const INHERIT: &str = "inherit";
 
 /// A row of the settings: a setting, a rule, or a heading.
 #[derive(Clone, Debug)]
@@ -193,6 +218,7 @@ impl Settings {
     pub(crate) fn rebuild(&mut self, catalog: &Catalog) {
         self.rows = match self.section() {
             Section::General => self.general(catalog),
+            Section::Packs => self.packs(catalog),
             Section::Rules => match self.rule.clone() {
                 Some(rule) => self.rule_card(catalog, &rule),
                 None => self.catalogue(catalog),
@@ -259,6 +285,106 @@ impl Settings {
         ]
     }
 
+    /// The profile, the deepest rules, and each theme and pack with the tier and depth it
+    /// gets and where they are set.
+    fn packs(&self, catalog: &Catalog) -> Vec<Row> {
+        let mut config = self.config.clone();
+        if let Some(tier) = self.flag_tier {
+            config.tier = tier;
+            config.tier_at = None;
+            config.tier_profile = None;
+        }
+        let profile = config.profile.map_or("none", |(name, _)| name);
+        let mut options = vec!["none".to_owned()];
+        options.extend(packs::PROFILES.iter().map(|p| p.name.to_owned()));
+        let cap =
+            config.depth.iter().filter(|d| d.origin == tx0_config::Origin::File).find_map(|d| match d.rule {
+                tx0_config::DepthRule::Cap(depth) => Some((depth, d.at)),
+                tx0_config::DepthRule::Level(..) => None,
+            });
+        let mut counts: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+        for (_, pack) in catalog.rules_with_packs() {
+            *counts.entry(pack.id).or_default() += 1;
+        }
+        let mut rows = vec![
+            Row::new(
+                "profile",
+                profile.to_owned(),
+                Self::at(config.profile.and_then(|(_, at)| at)),
+                "A named choice of packs, depth and tier: agent (what tx0 hook uses), ci or audit. \
+                 tx0.toml wins over it.",
+                Edit::Choice { place: Place::top(), key: "profile".into(), options, default: "none".into() },
+            ),
+            Row::new(
+                "depth",
+                cap.map_or("deep", |(d, _)| d.as_str()).to_owned(),
+                Self::at(cap.and_then(|(_, at)| at)),
+                "The deepest rules that run where no pack says: fast looks at one file, project at \
+                 declarations across files, deep follows values across functions and files.",
+                Edit::Choice {
+                    place: Place::table("depth"),
+                    key: "default".into(),
+                    options: Depth::ALL.iter().map(|d| d.as_str().to_owned()).collect(),
+                    default: "deep".into(),
+                },
+            ),
+        ];
+        for theme in packs::THEMES {
+            rows.push(Row::heading(theme.name, theme.description));
+            let all = format!("{}/*", theme.name);
+            let mut row = Self::pack_row(&config, &format!("{} (all)", theme.name), &all, None);
+            row.help = format!("Every pack of {}: {}", theme.name, theme.description);
+            rows.push(row);
+            for pack in packs::PACKS.iter().filter(|p| p.theme() == theme.name) {
+                let name = pack.id.split_once('/').map_or(pack.id, |(_, n)| n);
+                let count = counts.get(pack.id).copied().unwrap_or(0);
+                rows.push(Self::pack_row(&config, &format!("  {name}"), pack.id, Some((pack, count))));
+            }
+        }
+        rows
+    }
+
+    /// A row for the entry of `pattern`: the tier and depth the configuration gives it.
+    fn pack_row(
+        config: &Config,
+        label: &str,
+        pattern: &str,
+        pack: Option<(&tx0_config::Pack, usize)>,
+    ) -> Row {
+        // A theme shows what its first pack gets from entries for the theme or above.
+        let probe = pack.map_or_else(
+            || {
+                let theme = pattern.trim_end_matches("/*");
+                packs::PACKS.iter().find(|p| p.theme() == theme).copied().unwrap_or(packs::PACKS[0])
+            },
+            |(p, _)| *p,
+        );
+        let mut scoped = config.clone();
+        if pack.is_none() {
+            scoped.packs.retain(|s| packs::specificity(&s.pattern) <= 1);
+        }
+        let state = crate::check::pack_state(&scoped, &probe);
+        let own = config.packs.iter().rev().find(|s| s.pattern == pattern);
+        let source =
+            own.map_or_else(|| state.tier_from.clone(), |s| crate::check::origin_text(&s.origin, s.at));
+        let help = match pack {
+            Some((p, count)) => format!(
+                "{} ({count} rules). Tier from {}; depth from {}. Enter chooses, left and right step the tier.",
+                p.description, state.tier_from, state.depth_from
+            ),
+            None => String::new(),
+        };
+        let mut row = Row::new(
+            label,
+            format!("{} {} {}", state.tier, self_dot(), state.depth.map_or("deep", Depth::as_str)),
+            source,
+            help,
+            Edit::Pack { pattern: pattern.to_owned() },
+        );
+        row.on = Some(state.tier != "off");
+        row
+    }
+
     /// The rules that match the filter, with their state for the whole project.
     fn catalogue(&self, catalog: &Catalog) -> Vec<Row> {
         let query = self.query.trim().to_lowercase();
@@ -298,6 +424,12 @@ impl Settings {
             Some(Reason::Preset { name, .. }) => format!("preset {name}"),
             Some(Reason::Excluded { .. }) => "excluded".into(),
             Some(Reason::Tier { rule_tier, .. }) => format!("tier {}", rule_tier.as_str()),
+            Some(Reason::ProfileTier { profile, .. }) => format!("profile {profile}"),
+            Some(
+                Reason::Pack { at, origin, .. }
+                | Reason::DepthLevel { at, origin, .. }
+                | Reason::DepthCap { at, origin, .. },
+            ) => crate::check::origin_text(origin, *at),
             None => String::new(),
         };
         (effective.level, source)
@@ -610,9 +742,41 @@ pub(crate) fn apply(text: &str, edit: &Edit, value: Option<&Value>) -> Result<St
             };
             edit::set_rule_param(text, rule, name, param.as_ref())
         }
+        Edit::PackField { pattern, field } => {
+            let value = value.and_then(Value::as_str).filter(|v| *v != INHERIT);
+            let valid = match field {
+                PackField::Tier => value.is_none_or(|v| Selection::parse(v).is_some()),
+                PackField::Depth => value.is_none_or(|v| Depth::parse(v).is_some()),
+            };
+            if !valid {
+                return Err(format!("`{}` is not a {}", value.unwrap_or_default(), field.key()));
+            }
+            edit::set_pack(text, pattern, *field, value)
+        }
+        Edit::Pack { pattern } => {
+            let value = value.and_then(Value::as_str).filter(|v| *v != INHERIT);
+            edit::set_pack(text, pattern, PackField::Tier, value)
+        }
         Edit::None | Edit::Rule(_) => return Err("this row cannot be changed".into()),
     };
     result.map_err(|e| e.0)
+}
+
+/// The separator between the tier and the depth of a pack row.
+fn self_dot() -> &'static str {
+    "/"
+}
+
+/// The tier of a pack row, from its value as shown.
+pub(crate) fn pack_tier(value: &str) -> &str {
+    value.split(" / ").next().unwrap_or(value)
+}
+
+/// The next tier of a pack up or down, between off and all.
+pub(crate) fn step_selection(current: &str, up: bool) -> &'static str {
+    let names = Selection::NAMES;
+    let i = names.iter().position(|n| *n == current).unwrap_or(0);
+    if up { names[(i + 1).min(names.len() - 1)] } else { names[i.saturating_sub(1)] }
 }
 
 pub(crate) fn level_named(name: &str) -> Option<Level> {

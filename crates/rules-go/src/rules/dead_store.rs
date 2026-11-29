@@ -1,5 +1,4 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_dataflow::needed_values;
 use tx0_go::kind::{
     ASSIGN_STMT, COMPOSITE_LIT, EXPR_LIST, IDENT, INC_DEC_STMT, KEYED_ELEMENT, LITERAL_VALUE, NAME,
     SHORT_VAR_DECL, VAR_SPEC,
@@ -67,7 +66,6 @@ impl Rule for DeadStore {
             if body.flags.contains(BodyFlags::OPAQUE) {
                 continue;
             }
-            let mut needed: Option<Vec<bool>> = None;
             let mut keys: Option<Vec<&[u8]>> = None;
             for (index, value) in body.values.iter().enumerate() {
                 let Some(name) = value.name.map(|s| body.symbol(s)) else { continue };
@@ -89,7 +87,7 @@ impl Rule for DeadStore {
                         continue;
                     }
                 }
-                let needed = needed.get_or_insert_with(|| needed_values(body));
+                let needed = lowered.needed();
                 if needed[index] {
                     continue;
                 }

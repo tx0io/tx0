@@ -20,13 +20,16 @@ pub(crate) struct EqualsWithoutHashcodeInHierarchy(RuleInfo);
 
 impl EqualsWithoutHashcodeInHierarchy {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "equals-without-hashcode-in-hierarchy",
-            Tier::Recommended,
-            Level::Warning,
-            &["bug"],
-            "a subclass redefines `equals` while no class in its chain defines `hashCode`",
-        ))
+        Self(
+            info(
+                "equals-without-hashcode-in-hierarchy",
+                Tier::Recommended,
+                Level::Warning,
+                &["bug"],
+                "a subclass redefines `equals` while no class in its chain defines `hashCode`",
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

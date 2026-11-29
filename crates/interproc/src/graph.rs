@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
 use tx0_ir::FuncKey;
 
 use crate::hash::FxMap;
@@ -62,7 +62,8 @@ impl FuncNode {
     /// Fingerprint of the call targets: equal when every site goes to the same functions.
     #[must_use]
     pub fn targets_fingerprint(&self) -> Fingerprint {
-        let mut h = StableHasher::new("tx0 call targets v1");
+        static DOMAIN: Domain = Domain::new("tx0 call targets v1");
+        let mut h = DOMAIN.hasher();
         h.write(&self.sites.len());
         for site in &self.sites {
             h.write(&site.site);

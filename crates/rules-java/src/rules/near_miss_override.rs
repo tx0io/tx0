@@ -27,13 +27,16 @@ pub(crate) struct NearMissOverride(RuleInfo);
 
 impl NearMissOverride {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "method-misses-override",
-            Tier::Recommended,
-            Level::Warning,
-            &["bug"],
-            "a method has the name and arity of an inherited method but does not override it",
-        ))
+        Self(
+            info(
+                "method-misses-override",
+                Tier::Recommended,
+                Level::Warning,
+                &["bug"],
+                "a method has the name and arity of an inherited method but does not override it",
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

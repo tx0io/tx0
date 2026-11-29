@@ -39,7 +39,8 @@ impl std::fmt::Debug for DeepRule {
 impl DeepRule {
     #[must_use]
     pub fn new(info: RuleInfo, kind: EventKind, resolve: &'static dyn Resolve) -> Self {
-        Self { info, kind, resolve, same_file_first: false }
+        // The rule reads the records of other files, after all files are read.
+        Self { info: info.at_depth(tx0_config::Depth::Deep), kind, resolve, same_file_first: false }
     }
 
     /// Where a call resolves to functions in its own file and in others, keeps only those
@@ -60,6 +61,11 @@ impl Rule for DeepRule {
 
     fn project(&self) -> Option<&dyn ProjectRule> {
         Some(self)
+    }
+
+    /// The deep records live among the flow records of summaries.
+    fn reads_flows(&self) -> bool {
+        true
     }
 }
 

@@ -42,6 +42,7 @@ fn overlay() -> Overlay {
         params: Vec::new(),
         summary: "A marker".into(),
         version: 1,
+        depth: tx0_config::Depth::Fast,
     };
     Overlay {
         name: "marker",
@@ -49,7 +50,7 @@ fn overlay() -> Overlay {
         handles: |path| !path.ends_with(".png"),
         largest: 1 << 20,
         plain: tx0_secrets_rules::pack_with(Vec::new()),
-        rules: vec![Box::new(Marker(info))],
+        rules: vec![Box::new(Marker(info)) as Box<dyn Rule>].into(),
     }
 }
 

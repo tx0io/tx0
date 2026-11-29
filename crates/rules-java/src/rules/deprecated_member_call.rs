@@ -16,13 +16,16 @@ pub(crate) struct DeprecatedMemberCall(RuleInfo);
 
 impl DeprecatedMemberCall {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "obsolete-api-call",
-            Tier::Strict,
-            Level::Note,
-            &["smell"],
-            "a call resolves to a method that another file marks `@Deprecated`",
-        ))
+        Self(
+            info(
+                "obsolete-api-call",
+                Tier::Strict,
+                Level::Note,
+                &["smell"],
+                "a call resolves to a method that another file marks `@Deprecated`",
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

@@ -16,13 +16,16 @@ pub(crate) struct ClassNamedLikeSupertype(RuleInfo);
 
 impl ClassNamedLikeSupertype {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "type-named-like-its-supertype",
-            Tier::Recommended,
-            Level::Note,
-            &["smell"],
-            "a type has the same simple name as one of its supertypes",
-        ))
+        Self(
+            info(
+                "type-named-like-its-supertype",
+                Tier::Recommended,
+                Level::Note,
+                &["smell"],
+                "a type has the same simple name as one of its supertypes",
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

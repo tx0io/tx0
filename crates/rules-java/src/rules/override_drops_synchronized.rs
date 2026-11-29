@@ -17,13 +17,16 @@ pub(crate) struct OverrideDropsSynchronized(RuleInfo);
 
 impl OverrideDropsSynchronized {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "override-drops-synchronized",
-            Tier::Recommended,
-            Level::Warning,
-            &["bug", "concurrency"],
-            "a method overrides a `synchronized` method without being `synchronized` itself",
-        ))
+        Self(
+            info(
+                "override-drops-synchronized",
+                Tier::Recommended,
+                Level::Warning,
+                &["bug", "concurrency"],
+                "a method overrides a `synchronized` method without being `synchronized` itself",
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

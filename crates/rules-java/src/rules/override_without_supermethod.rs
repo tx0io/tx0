@@ -18,13 +18,16 @@ pub(crate) struct OverrideWithoutSupermethod(RuleInfo);
 
 impl OverrideWithoutSupermethod {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "override-without-supermethod",
-            Tier::Default,
-            Level::Error,
-            &["bug"],
-            "a method marked `@Override` matches no method of its supertypes",
-        ))
+        Self(
+            info(
+                "override-without-supermethod",
+                Tier::Default,
+                Level::Error,
+                &["bug"],
+                "a method marked `@Override` matches no method of its supertypes",
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

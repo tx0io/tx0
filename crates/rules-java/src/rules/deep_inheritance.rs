@@ -11,18 +11,21 @@ pub(crate) struct DeepInheritance(RuleInfo);
 
 impl DeepInheritance {
     pub(crate) fn new() -> Self {
-        Self(super::support::info_with(
-            "deep-class-hierarchy",
-            Tier::All,
-            Level::Note,
-            &["maintainability"],
-            "a class has more superclasses than the configured limit",
-            &[(
-                "max_depth",
-                tx0_config::ParamValue::Integer(5),
-                "the most superclasses a class may have, `Object` not counted",
-            )],
-        ))
+        Self(
+            super::support::info_with(
+                "deep-class-hierarchy",
+                Tier::All,
+                Level::Note,
+                &["maintainability"],
+                "a class has more superclasses than the configured limit",
+                &[(
+                    "max_depth",
+                    tx0_config::ParamValue::Integer(5),
+                    "the most superclasses a class may have, `Object` not counted",
+                )],
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

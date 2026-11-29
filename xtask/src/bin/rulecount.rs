@@ -256,6 +256,7 @@ fn synthetic(kinds: &[SyntaxKind], shape: Shape, count: usize) -> Vec<Synthetic>
                 params: Vec::new(),
                 summary: String::new(),
                 version: 1,
+                depth: tx0_config::Depth::Fast,
             },
             kinds: Box::leak(
                 vec![if shape == Shape::EmptyAbsent { absent } else { kinds[i % kinds.len()] }]

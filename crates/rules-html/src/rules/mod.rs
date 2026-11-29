@@ -343,6 +343,7 @@ fn info(name: &str, tier: Tier, tags: &[&str], summary: &str, params: &[(&str, i
             .collect(),
         summary: summary.to_owned(),
         version: 1,
+        depth: tx0_config::Depth::Fast,
     }
 }
 

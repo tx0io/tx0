@@ -149,6 +149,7 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
         lombok,
         methods: Vec::new(),
         names: Vec::new(),
+        by_name: HashMap::new(),
         nodes: Vec::new(),
         symbols: Vec::new(),
         params: Vec::new(),
@@ -158,7 +159,7 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
     }
     walker.calls();
     crate::calls::record(tree, &mut walker.b, &walker.decls);
-    if !test {
+    if !test && cx.wants_flows() {
         crate::taint::add_flows(cx, &mut walker.b);
     }
     walker.b.finish()
@@ -170,10 +171,14 @@ struct Walker<'c, 'a> {
     /// The summary index of each type declaration, by node.
     decls: HashMap<NodeId, u32>,
     lombok: bool,
-    /// The methods each type declares: name, number of parameters, variable arity.
+    /// The methods each type declares: name, number of parameters, variable arity. Sorted
+    /// by name once all types are walked.
     methods: Vec<Vec<(String, usize, bool)>>,
     /// The simple name of each type.
     names: Vec<String>,
+    /// The type of each simple name that only one type has, `None` for the others; made
+    /// once all types are walked.
+    by_name: HashMap<String, Option<usize>>,
     /// The declaration of each type.
     nodes: Vec<NodeId>,
     /// The symbol of each type, as `Outer.Inner`.
@@ -436,6 +441,12 @@ impl Walker<'_, '_> {
     /// every recorded type. Bodies of anonymous and local classes and of enum constants are
     /// left out: names in them can refer to members this file does not record.
     fn calls(&mut self) {
+        for methods in &mut self.methods {
+            methods.sort_by(|a, b| a.0.cmp(&b.0));
+        }
+        for (t, name) in self.names.iter().enumerate() {
+            self.by_name.entry(name.clone()).and_modify(|only| *only = None).or_insert(Some(t));
+        }
         let scopes = Scopes::of(self.cx);
         let tree = self.cx.tree();
         let mut seen = std::collections::HashSet::new();
@@ -779,17 +790,17 @@ impl Walker<'_, '_> {
     fn declared_here(&self, kind: RefKind, ctx: u32, owner: &str, name: &str, arity: usize) -> bool {
         let declares = |t: usize| {
             self.methods.get(t).is_some_and(|ms| {
-                ms.iter().any(|(n, a, varargs)| n == name && (*a == arity || (*varargs && arity + 1 >= *a)))
+                let from = ms.partition_point(|(n, ..)| n.as_str() < name);
+                ms[from..]
+                    .iter()
+                    .take_while(|(n, ..)| n == name)
+                    .any(|(_, a, varargs)| *a == arity || (*varargs && arity + 1 >= *a))
             })
         };
         match kind {
             RefKind::LocalCall => declares(ctx as usize),
             RefKind::Call | RefKind::StaticCall if !owner.contains('.') => {
-                let mut same = self.names.iter().enumerate().filter(|(_, n)| *n == owner);
-                match (same.next(), same.next()) {
-                    (Some((t, _)), None) => declares(t),
-                    _ => false,
-                }
+                self.by_name.get(owner).copied().flatten().is_some_and(declares)
             }
             _ => false,
         }

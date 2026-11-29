@@ -24,20 +24,20 @@ use std::time::{Duration, Instant};
 
 use tx0_config::{Effective, Level, ParamValue};
 use tx0_diagnostics::{Finding, Severity};
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
 use tx0_project::{DepMemo, Family, Outcome, Project, ProjectFile, Summary};
 use tx0_rule::{Analysis, LanguagePack};
 
-use crate::{Checker, Request};
+use crate::{Checker, Phase, Request};
 
-const SUMMARY_DOMAIN: &str = "tx0 check summary v1";
+static SUMMARY_DOMAIN: Domain = Domain::new("tx0 check summary v1");
 
 /// Kept under the key of a summary when the file has none, which no summary encodes to.
 const NO_SUMMARY: &[u8] = b"tx0 no summary";
-const OUTCOME_DOMAIN: &str = "tx0 check second phase v2";
-const PHASE_DOMAIN: &str = "tx0 check second phase result v2";
-const PHASE_PRINT_DOMAIN: &str = "tx0 check second phase result by summaries v1";
-const RULES_DOMAIN: &str = "tx0 check second phase rules v1";
+static OUTCOME_DOMAIN: Domain = Domain::new("tx0 check second phase v2");
+static PHASE_DOMAIN: Domain = Domain::new("tx0 check second phase result v2");
+static PHASE_PRINT_DOMAIN: Domain = Domain::new("tx0 check second phase result by summaries v1");
+static RULES_DOMAIN: Domain = Domain::new("tx0 check second phase rules v1");
 
 /// Entries kept in memory before the memory starts over, as for analyses.
 const MEMORY_LIMIT: usize = 200_000;
@@ -122,14 +122,16 @@ pub(crate) fn summary_key(
     pack: &LanguagePack,
     path: &str,
     content: Fingerprint,
+    flows: bool,
 ) -> Fingerprint {
-    let mut h = StableHasher::new(SUMMARY_DOMAIN);
+    let mut h = SUMMARY_DOMAIN.hasher();
     h.write(request.build);
     h.write(pack.language.name);
     h.write(&pack.language.version);
     h.write(&tx0_project::ENCODING_VERSION);
     h.write(path);
     h.write(&content);
+    h.write(&flows);
     h.finish()
 }
 
@@ -154,7 +156,12 @@ pub(crate) struct File<'o> {
 }
 
 /// Runs the second phase and adds its findings to the analyses of the files.
-pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_>]) -> SecondPhase {
+pub(crate) fn run(
+    checker: &Checker,
+    request: &Request<'_>,
+    files: &mut [File<'_>],
+    progress: Option<&crate::Progress>,
+) -> SecondPhase {
     let mut stats = SecondPhase::default();
     let families: Vec<Family> = {
         let mut f: Vec<Family> = files
@@ -189,7 +196,7 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
         return stats;
     }
     let started = Instant::now();
-    let summaries = gather(checker, request, files, &wanted, &mut stats);
+    let summaries = gather(checker, request, files, &wanted, &mut stats, progress);
     stats.summaries_time += started.elapsed();
     let print_key = (stats.unread == 0).then(|| {
         let by_path: HashMap<&str, &Arc<Summary>> = summaries.iter().map(|(p, s)| (&**p, s)).collect();
@@ -206,6 +213,9 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
             .map(|(path, s)| ProjectFile { path: Arc::clone(path), summary: Arc::clone(s) })
             .collect();
         stats.bytes += members.iter().map(|m| m.summary.heap_size()).sum::<usize>();
+        if let Some(progress) = progress {
+            progress.set_phase(Phase::Linking);
+        }
         let print = project_print(family, &members);
         let project = Project::new(family, members);
         stats.files += project.files().len();
@@ -221,7 +231,12 @@ pub(crate) fn run(checker: &Checker, request: &Request<'_>, files: &mut [File<'_
                     && project.file_of(files[i].path).is_some()
             })
             .collect();
-        let outcomes = check_files(checker, request, files, &todo, (&project, print), &memo, &mut stats);
+        if let Some(progress) = progress {
+            progress.set_phase(Phase::CrossFile);
+            progress.set_step_total(todo.len());
+        }
+        let outcomes =
+            check_files(checker, request, files, &todo, (&project, print), &memo, &mut stats, progress);
         stats.outcomes_time += started.elapsed();
         let started = Instant::now();
         result.0 += todo.len();
@@ -256,7 +271,7 @@ fn print_key(
     print: impl Fn(usize) -> Option<Fingerprint>,
 ) -> Fingerprint {
     let mut rules = RulesPrints::default();
-    let mut h = StableHasher::new(PHASE_PRINT_DOMAIN);
+    let mut h = PHASE_PRINT_DOMAIN.hasher();
     h.write(request.build);
     h.write(&tx0_project::ENCODING_VERSION);
     h.write(&wanted.len());
@@ -281,6 +296,7 @@ fn gather_prints(
     files: &[File<'_>],
     wanted: &[usize],
 ) -> Option<Vec<Option<Fingerprint>>> {
+    let flows = checker.wants_flows(request.config);
     let next = AtomicUsize::new(0);
     let missing = std::sync::atomic::AtomicBool::new(false);
     let threads = request.threads.clamp(1, wanted.len().max(1));
@@ -291,7 +307,7 @@ fn gather_prints(
             return Some(Some(summary.print()));
         }
         let pack = &checker.packs[file.input.pack];
-        let key = summary_key(request, pack, file.path, file.input.content);
+        let key = summary_key(request, pack, file.path, file.input.content, flows);
         if let Some(summary) = checker.project.get_summary(key) {
             return Some(Some(summary.print()));
         }
@@ -344,6 +360,7 @@ fn take_by_prints(
     let print_key = print_key(checker, request, files, wanted, |n| prints[n]);
     stats.summaries_time += started.elapsed();
     let started = Instant::now();
+    let flows = checker.wants_flows(request.config);
     let kept = request.cache.and_then(|cache| cache.get(print_key).ok().flatten()).and_then(|bytes| {
         decode_result(&bytes, files, |i| {
             let file = &files[i];
@@ -351,7 +368,7 @@ fn take_by_prints(
                 return Some(Arc::clone(summary));
             }
             let pack = &checker.packs[file.input.pack];
-            cached_summary(checker, request, summary_key(request, pack, file.path, file.input.content))
+            cached_summary(checker, request, summary_key(request, pack, file.path, file.input.content, flows))
         })
     });
     if let Some(kept) = kept {
@@ -375,7 +392,7 @@ fn take_by_prints(
 /// contents, the views from the summaries, and outcomes from the views and the rules.
 fn phase_key(checker: &Checker, request: &Request<'_>, files: &[File<'_>], wanted: &[usize]) -> Fingerprint {
     let mut rules = RulesPrints::default();
-    let mut h = StableHasher::new(PHASE_DOMAIN);
+    let mut h = PHASE_DOMAIN.hasher();
     h.write(request.build);
     h.write(&tx0_project::ENCODING_VERSION);
     h.write(&wanted.len());
@@ -410,6 +427,7 @@ fn kept_result(
     key: Fingerprint,
 ) -> Option<Kept> {
     let bytes = request.cache?.get(key).ok().flatten()?;
+    let flows = checker.wants_flows(request.config);
     let mut summaries = 0;
     let mut kept = decode_result(&bytes, files, |i| {
         let file = &files[i];
@@ -418,7 +436,7 @@ fn kept_result(
         }
         let pack = &checker.packs[file.input.pack];
         summaries += 1;
-        cached_summary(checker, request, summary_key(request, pack, file.path, file.input.content))
+        cached_summary(checker, request, summary_key(request, pack, file.path, file.input.content, flows))
     })?;
     kept.summaries = summaries;
     Some(kept)
@@ -518,7 +536,13 @@ fn gather(
     files: &[File<'_>],
     wanted: &[usize],
     stats: &mut SecondPhase,
+    progress: Option<&crate::Progress>,
 ) -> Vec<(Arc<str>, Arc<Summary>)> {
+    if let Some(progress) = progress {
+        progress.set_phase(Phase::Summaries);
+        progress.set_step_total(wanted.len());
+    }
+    let flows = checker.wants_flows(request.config);
     let next = AtomicUsize::new(0);
     let extracted = AtomicUsize::new(0);
     let cached = AtomicUsize::new(0);
@@ -530,8 +554,16 @@ fn gather(
             .map(|_| {
                 scope.spawn(|| {
                     let mut done = Vec::new();
+                    let mut counted = 0;
                     loop {
                         let n = next.fetch_add(1, Ordering::Relaxed);
+                        if let Some(progress) = progress {
+                            counted += 1;
+                            if counted == 32 || n >= wanted.len() {
+                                progress.add_step(counted);
+                                counted = 0;
+                            }
+                        }
                         let Some(&i) = wanted.get(n) else { return done };
                         let file = &files[i];
                         if let Some(summary) = &file.input.summary {
@@ -540,7 +572,7 @@ fn gather(
                             continue;
                         }
                         let pack = &checker.packs[file.input.pack];
-                        let key = summary_key(request, pack, file.path, file.input.content);
+                        let key = summary_key(request, pack, file.path, file.input.content, flows);
                         match known_summary(checker, request, key) {
                             Known::Summary(summary) => {
                                 cached.fetch_add(1, Ordering::Relaxed);
@@ -557,7 +589,7 @@ fn gather(
                         // A pack that panics on the file has reported it in the first phase;
                         // the file then has no summary.
                         let summary = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            tx0_rule::summarize(pack, file.path, &text)
+                            tx0_rule::summarize(pack, file.path, &text, flows)
                         }))
                         .ok()
                         .flatten();
@@ -631,6 +663,7 @@ fn check_files(
     (project, print): (&Project, Fingerprint),
     memo: &DepMemo,
     stats: &mut SecondPhase,
+    progress: Option<&crate::Progress>,
 ) -> Vec<Arc<Outcome>> {
     let next = AtomicUsize::new(0);
     let reused = AtomicUsize::new(0);
@@ -641,8 +674,16 @@ fn check_files(
             .map(|_| {
                 scope.spawn(|| {
                     let mut done = Vec::new();
+                    let mut counted = 0;
                     loop {
                         let n = next.fetch_add(1, Ordering::Relaxed);
+                        if let Some(progress) = progress {
+                            counted += 1;
+                            if counted == 32 || n >= todo.len() {
+                                progress.add_step(counted);
+                                counted = 0;
+                            }
+                        }
                         let Some(&i) = todo.get(n) else { return done };
                         let file = &files[i];
                         let Some(index) = project.file_of(file.path) else { continue };
@@ -705,13 +746,15 @@ fn check_files(
 // there is still checked against the dependencies it recorded itself.
 
 fn manifest_key(key: Fingerprint) -> Fingerprint {
-    let mut h = StableHasher::new("tx0 check second phase manifest v1");
+    static DOMAIN: Domain = Domain::new("tx0 check second phase manifest v1");
+    let mut h = DOMAIN.hasher();
     h.write(&key);
     h.finish()
 }
 
 fn answers_key(key: Fingerprint, manifest: &Outcome, project: &Project, memo: &DepMemo) -> Fingerprint {
-    let mut h = StableHasher::new("tx0 check second phase answers v1");
+    static DOMAIN: Domain = Domain::new("tx0 check second phase answers v1");
+    let mut h = DOMAIN.hasher();
     h.write(&key);
     h.write(&manifest.deps.len());
     for (dep, _) in &manifest.deps {
@@ -798,7 +841,7 @@ fn outcome_key(
     file: &File<'_>,
     summary: &Summary,
 ) -> Fingerprint {
-    let mut h = StableHasher::new(OUTCOME_DOMAIN);
+    let mut h = OUTCOME_DOMAIN.hasher();
     h.write(request.build);
     h.write(pack.language.name);
     h.write(&pack.language.version);
@@ -817,7 +860,7 @@ impl RulesPrints {
     fn print(&mut self, pack: &LanguagePack, rules: &Arc<[(usize, Effective)]>) -> Fingerprint {
         let at = (std::ptr::from_ref(pack).addr(), rules.as_ptr());
         *self.0.entry(at).or_insert_with(|| {
-            let mut h = StableHasher::new(RULES_DOMAIN);
+            let mut h = RULES_DOMAIN.hasher();
             write_rules(&mut h, pack, rules);
             h.finish()
         })

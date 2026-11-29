@@ -21,13 +21,16 @@ pub(crate) struct UndeclaredMethodCall(RuleInfo);
 
 impl UndeclaredMethodCall {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "undeclared-method-call",
-            Tier::Default,
-            Level::Error,
-            &["bug"],
-            "a call names a method that its receiver's type and supertypes do not declare",
-        ))
+        Self(
+            info(
+                "undeclared-method-call",
+                Tier::Default,
+                Level::Error,
+                &["bug"],
+                "a call names a method that its receiver's type and supertypes do not declare",
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

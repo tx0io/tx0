@@ -97,6 +97,9 @@ impl Rule for NullDereferenceAcrossCalls {
                 {
                     continue;
                 }
+                if !servlet_request(tree, finding) {
+                    continue;
+                }
                 let (message, note) = message(finding);
                 let symbol = cx.symbol(tree.token_at_offset(finding.span.start).parent());
                 cx.report_span(Span::new(finding.span.start, finding.span.end), symbol, message)
@@ -242,4 +245,43 @@ fn targets(
 
 fn model(selector: &str, arity: usize) -> Vec<Target> {
     models().call(selector, arity, false).map(Target::Known).into_iter().collect()
+}
+
+/// Methods of the servlet API's requests that return `null` when the request lacks what
+/// they look for. Other libraries have methods of the same names that do not, such as a
+/// `getHeader` that returns an array.
+const SERVLET: &[&str] = &["getParameter", "getHeader", "getQueryString", "getCookies"];
+
+/// Whether a finding stands: one on a method of [`SERVLET`] only where its receiver is a
+/// parameter or property declared with a type named as a request, such as
+/// `HttpServletRequest`.
+fn servlet_request(tree: &tx0_syntax::SyntaxTree, finding: &Finding) -> bool {
+    use tx0_kotlin::kind::{CALL_EXPR, NAME_REF, PARAM, PROPERTY_DECL};
+    let Kind::ResultDeref { callee, source: Source::Model } = &finding.kind else { return true };
+    if !callee.rsplit('.').next().is_some_and(|m| SERVLET.contains(&m)) {
+        return true;
+    }
+    let Some(span) = finding.call_span else { return false };
+    let Some(call) = tree
+        .token_at_offset(span.start)
+        .parent()
+        .ancestors()
+        .filter(|n| n.kind() == CALL_EXPR && n.text_range().start == span.start)
+        .find(|n| n.text_range().end == span.end)
+        .and_then(crate::syntax::Call::of)
+    else {
+        return false;
+    };
+    let Some(receiver) = call.receiver().filter(|r| r.kind() == NAME_REF) else { return false };
+    let name = receiver.text();
+    for scope in call.node.ancestors() {
+        let decls = scope.children().chain(scope.children().flat_map(tx0_syntax::SyntaxNode::children));
+        for d in decls.filter(|d| d.kind() == PARAM || d.kind() == PROPERTY_DECL) {
+            if crate::syntax::name_of(d).is_some_and(|n| n.as_bytes() == name) {
+                return crate::syntax::declared_type(d)
+                    .is_some_and(|t| crate::syntax::text(t).trim_end_matches('?').ends_with("Request"));
+            }
+        }
+    }
+    false
 }

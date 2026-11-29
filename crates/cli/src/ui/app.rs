@@ -130,6 +130,10 @@ pub(crate) struct Status {
     pub(crate) busy: Option<(&'static str, Instant)>,
     /// Files checked so far and in all, during the first check.
     pub(crate) progress: Option<(usize, usize)>,
+    /// What the engine counts while it works, read for each frame.
+    pub(crate) counts: Option<std::sync::Arc<tx0_check::Progress>>,
+    /// The rate of the analysis over the last frames, for the time left.
+    pub(crate) clock: crate::progress::Clock,
     pub(crate) note: Option<(String, Instant)>,
     pub(crate) failed: Option<String>,
     pub(crate) watch: Watch,
@@ -151,6 +155,9 @@ pub(crate) enum Effect {
     Edit(String, u32, u32),
     Copy(String),
 }
+
+/// How many tiles the overview has: one for each theme.
+const THEME_COUNT: usize = tx0_config::packs::THEMES.len();
 
 pub(crate) struct App {
     pub(crate) model: Model,
@@ -190,6 +197,8 @@ pub(crate) struct App {
     pub(crate) slowest: Vec<(f64, String)>,
     /// The ids of the rules of the catalog, for completion.
     catalog_rules: Vec<String>,
+    /// The pack of each interned rule, worked out once per rule.
+    rule_packs: Vec<Option<u8>>,
 }
 
 impl App {
@@ -229,6 +238,7 @@ impl App {
             input_latency: Vec::new(),
             slowest: Vec::new(),
             catalog_rules,
+            rule_packs: Vec::new(),
         }
     }
 
@@ -286,10 +296,17 @@ impl App {
             .iter()
             .find(|p| p.handles(&finding.path))
             .map_or("other", |p| p.language.name);
+        let depth = info.map_or(tx0_config::Depth::Fast, |r| r.depth);
         let rule = self.model.rules.intern(&finding.rule);
+        if self.rule_packs.len() <= rule as usize {
+            self.rule_packs.resize(rule as usize + 1, None);
+        }
+        let pack = *self.rule_packs[rule as usize].get_or_insert_with(|| {
+            super::model::pack_index(info.map_or("reliability/logic", |r| r.pack().id))
+        });
         let file = self.model.files.intern(&finding.path);
         let language = self.model.languages.intern(language);
-        Item { finding, id, fresh, area, rule, file, language, tier, appeared: None }
+        Item { finding, id, fresh, area, rule, file, language, tier, pack, depth, appeared: None }
     }
 
     #[allow(clippy::too_many_lines)]
@@ -344,6 +361,16 @@ impl App {
             }
             Update::Files { replaced, timing } => {
                 self.update_times.push(timing.millis);
+                // A save shows that it was seen, even when its findings stay the same, but
+                // does not cover what a fix or a suppression just said.
+                let what = match replaced.as_slice() {
+                    [] => String::new(),
+                    [(path, ..)] => path.clone(),
+                    [(path, ..), rest @ ..] => format!("{path} and {} more", rest.len()),
+                };
+                if !what.is_empty() && self.current_note().is_none() {
+                    self.note(format!("Checked {what} again in {}.", super::draw::millis(timing.millis)));
+                }
                 let now = Instant::now();
                 let mut items = std::mem::take(&mut self.model.items);
                 for (path, findings, flags, ids) in replaced {
@@ -367,8 +394,10 @@ impl App {
                 }
                 self.model.set_items(items);
                 self.status.timing = Some(timing);
+                self.status.busy = None;
                 self.record_total();
             }
+            Update::Idle => self.status.busy = None,
             Update::Ids(ids) => {
                 if ids.len() == self.model.items.len() {
                     for (item, id) in self.model.items.iter_mut().zip(ids) {
@@ -582,6 +611,12 @@ impl App {
                     self.model.label(Key::Language, language)
                 } else if let Some(level) = scope.level {
                     super::words::level(level).to_owned()
+                } else if let Some(pack) = scope.pack {
+                    self.model.label(Key::Pack, u32::from(pack))
+                } else if let Some(theme) = scope.theme {
+                    self.model.label(Key::Theme, u32::from(theme))
+                } else if let Some(depth) = scope.depth {
+                    format!("depth {}", depth.as_str())
                 } else if let Some(tier) = scope.tier {
                     format!("tier {}", tier.as_str())
                 } else if let Some(fresh) = scope.fresh {
@@ -605,6 +640,29 @@ impl App {
         self.go_to(0);
         let scope = Scope { area: Some(area), ..Scope::default() };
         self.push(View::new(Kind::Groups(Key::Rule), scope));
+    }
+
+    /// The findings of a theme by pack, as a tile of the overview opens them.
+    pub(crate) fn open_theme(&mut self, theme: u8) {
+        self.go_to(0);
+        // Packs, or the rules of the one pack with findings, or its findings.
+        self.drill(Scope { theme: Some(theme), ..Scope::default() });
+    }
+
+    /// The findings of packs: a theme by pack, or one pack by rule.
+    fn open_packs(&mut self, pattern: &str) -> bool {
+        let pattern = pattern.trim().trim_end_matches("/*");
+        if let Some(theme) = super::model::theme_index(pattern) {
+            self.open_theme(theme);
+            return true;
+        }
+        if tx0_config::packs::pack_named(pattern).is_none() {
+            return false;
+        }
+        self.go_to(0);
+        let scope = Scope { pack: Some(super::model::pack_index(pattern)), ..Scope::default() };
+        self.push(View::new(Kind::Groups(Key::Rule), scope));
+        true
     }
 
     fn open_groups(&mut self, key: Key) {
@@ -667,7 +725,7 @@ impl App {
         let view = self.view();
         match view.kind {
             Kind::Overview => match view.overview.pane {
-                OverviewPane::Areas => self.open_area(Area::ALL[view.overview.area.min(3)]),
+                OverviewPane::Areas => self.open_theme(view.overview.area.min(THEME_COUNT - 1) as u8),
                 OverviewPane::Rules => {
                     if let Some(group) = model.stats.top_rules.get(view.overview.rules.selected) {
                         let scope = Scope { rule: Some(group.value), ..Scope::default() };
@@ -991,7 +1049,8 @@ impl App {
                 };
                 if kind != Kind::Overview && kind != Kind::Detail {
                     if let Some(settings) = self.stack.last_mut().and_then(|v| v.settings.as_mut()) {
-                        settings.section = 1;
+                        settings.section =
+                            Section::ALL.iter().position(|s| *s == Section::Rules).unwrap_or(0);
                         settings.rule = None;
                         settings.in_sections = false;
                     }
@@ -1136,15 +1195,14 @@ impl App {
                     OverviewPane::Files => OverviewPane::Rules,
                 };
             }
-            KeyCode::Char(c @ '1'..='4') => {
-                let area = Area::ALL[(c as usize) - ('1' as usize)];
-                self.open_area(area);
+            KeyCode::Char(c @ '1'..='9') if (c as usize) - ('1' as usize) < THEME_COUNT => {
+                self.open_theme(((c as usize) - ('1' as usize)) as u8);
             }
             KeyCode::Enter | KeyCode::Char('l') | KeyCode::Right if overview.pane != OverviewPane::Areas => {
                 self.open();
             }
             KeyCode::Enter => self.open(),
-            KeyCode::Char('l') | KeyCode::Right => overview.area = (overview.area + 1).min(3),
+            KeyCode::Char('l') | KeyCode::Right => overview.area = (overview.area + 1).min(THEME_COUNT - 1),
             KeyCode::Char('h') | KeyCode::Left => {
                 if overview.pane == OverviewPane::Areas {
                     overview.area = overview.area.saturating_sub(1);
@@ -1352,6 +1410,7 @@ impl App {
             let label = match edit {
                 Edit::Choice { key, .. } => key.clone(),
                 Edit::Level { rule, .. } => short_rule(rule).to_owned(),
+                Edit::PackField { pattern, .. } | Edit::Pack { pattern } => pattern.clone(),
                 _ => String::new(),
             };
             let edit = edit.clone();
@@ -1629,6 +1688,8 @@ impl App {
             "maintainability" => self.open_area(Area::Maintainability),
             "performance" => self.open_area(Area::Performance),
             "rules" => self.open_groups(Key::Rule),
+            "packs" => self.open_groups(Key::Pack),
+            "themes" => self.open_groups(Key::Theme),
             "files" => self.open_groups(Key::File),
             "findings" => self.open_all_findings(),
             "rule" => {
@@ -1659,6 +1720,21 @@ impl App {
             },
             "new" => self.toggle_new(),
             "fixable" => self.toggle_fixable(),
+            "pack" => {
+                if !self.open_packs(argument) {
+                    self.note(format!(
+                        "No pack {argument}: a theme such as security, or a pack such as security/injection."
+                    ));
+                }
+            }
+            "depth" => match tx0_config::Depth::parse(argument) {
+                Some(depth) => {
+                    self.go_to(0);
+                    let scope = Scope { depth: Some(depth), ..Scope::default() };
+                    self.push(View::new(Kind::Groups(Key::Rule), scope));
+                }
+                None => self.note(format!("No depth {argument}: fast, project or deep.")),
+            },
             "level" => match argument {
                 "all" | "note" | "notes" => self.set_level(None),
                 "warning" | "warnings" => self.set_level(Some(Severity::Warning)),
@@ -1744,7 +1820,7 @@ impl App {
         match key.code {
             KeyCode::Tab | KeyCode::BackTab => settings.in_sections = true,
             KeyCode::Char('h') | KeyCode::Left
-                if !matches!(row.as_ref().map(|r| &r.edit), Some(Edit::Level { .. }))
+                if !matches!(row.as_ref().map(|r| &r.edit), Some(Edit::Level { .. } | Edit::Pack { .. }))
                     || settings.section() == Section::General =>
             {
                 self.back();
@@ -1857,6 +1933,44 @@ impl App {
                         if up { (selected + 1).min(options.len() - 1) } else { selected.saturating_sub(1) };
                     let value = Value::from(options[next].as_str());
                     self.change_setting(&row.edit, Some(&value), &label);
+                }
+            }
+            Edit::Pack { pattern } => {
+                let current = settings::pack_tier(&row.value).to_owned();
+                if matches!(code, KeyCode::Enter | KeyCode::Char(' ')) {
+                    let field = |field| Edit::PackField { pattern: pattern.clone(), field };
+                    let tiers = std::iter::once(settings::INHERIT).chain(tx0_config::Selection::NAMES);
+                    let mut entries: Vec<MenuEntry> = tiers
+                        .enumerate()
+                        .map(|(i, name)| MenuEntry {
+                            key: char::from(b'1' + i as u8),
+                            label: format!("tier {name}"),
+                            action: MenuAction::Choose(
+                                field(tx0_config::edit::PackField::Tier),
+                                name.to_owned(),
+                            ),
+                        })
+                        .collect();
+                    for (key, name) in
+                        [('f', "fast"), ('p', "project"), ('d', "deep"), ('n', settings::INHERIT)]
+                    {
+                        entries.push(MenuEntry {
+                            key,
+                            label: format!("depth {name}"),
+                            action: MenuAction::Choose(
+                                field(tx0_config::edit::PackField::Depth),
+                                name.to_owned(),
+                            ),
+                        });
+                    }
+                    let selected =
+                        tx0_config::Selection::NAMES.iter().position(|n| *n == current).map_or(0, |i| i + 1);
+                    self.mode =
+                        Mode::Menu(Menu { title: format!("Tier and depth of {pattern}"), entries, selected });
+                } else {
+                    let up = matches!(code, KeyCode::Right | KeyCode::Char('+' | 'l'));
+                    let next = settings::step_selection(&current, up);
+                    self.change_setting(&row.edit, Some(&Value::from(next)), &label);
                 }
             }
             Edit::Param { default: tx0_config::ParamValue::Bool(_), .. } if code == KeyCode::Char(' ') => {

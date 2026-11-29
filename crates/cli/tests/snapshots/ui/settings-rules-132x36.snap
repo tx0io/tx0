@@ -3,12 +3,12 @@
  <space> on, off       </> search rules      <esc> back            <g> go to             <q> quit
 ╭ Settings ────────╮╭ Rules /self-assignment go 1 ─────────────────────────────────────────────────────────────────────────────────╮
 │ General          ││ Every installed rule: turn it on or off, set its level and parameters.                                       │
-│ Rules            ││                                                                                                              │
-│ Overrides        ││ ✓ go:self-assignment warning  tier default    a value is assigned to itself                                  │
+│ Packs            ││                                                                                                              │
+│ Rules            ││ ✓ go:self-assignment warning  tier default    a value is assigned to itself                                  │
+│ Overrides        ││                                                                                                              │
 │ Duplicates       ││                                                                                                              │
 │ Gate             ││                                                                                                              │
 │ Coverage         ││                                                                                                              │
-│                  ││                                                                                                              │
 │                  ││                                                                                                              │
 │                  ││                                                                                                              │
 │                  ││                                                                                                              │

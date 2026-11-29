@@ -21,6 +21,9 @@ pub(crate) enum Argument {
     Tier,
     Level,
     Group,
+    /// A theme or a pack.
+    Pack,
+    Depth,
     /// Optional: a section of the settings.
     Section,
 }
@@ -50,6 +53,20 @@ pub(crate) const COMMANDS: &[Command] = &[
         aliases: &["perf"],
         argument: Argument::None,
         about: "performance findings by rule",
+    },
+    Command { name: "packs", aliases: &[], argument: Argument::None, about: "all findings by pack" },
+    Command { name: "themes", aliases: &[], argument: Argument::None, about: "all findings by theme" },
+    Command {
+        name: "pack",
+        aliases: &[],
+        argument: Argument::Pack,
+        about: "the findings of a theme by pack, or of a pack by rule",
+    },
+    Command {
+        name: "depth",
+        aliases: &[],
+        argument: Argument::Depth,
+        about: "the findings of rules of one depth",
     },
     Command { name: "rules", aliases: &[], argument: Argument::None, about: "all findings by rule" },
     Command { name: "files", aliases: &[], argument: Argument::None, about: "all findings by file" },
@@ -152,12 +169,30 @@ impl Prompt {
                     ),
                     Some(Argument::Tier) => fixed(argument, &["default", "recommended", "strict", "all"]),
                     Some(Argument::Level) => fixed(argument, &["all", "warning", "error"]),
-                    Some(Argument::Group) => {
-                        fixed(argument, &["rule", "file", "area", "language", "level", "tier", "new"])
+                    Some(Argument::Group) => fixed(
+                        argument,
+                        &[
+                            "rule", "file", "theme", "pack", "area", "language", "level", "tier", "depth",
+                            "new",
+                        ],
+                    ),
+                    Some(Argument::Pack) => {
+                        let names = tx0_config::packs::THEMES
+                            .iter()
+                            .map(|t| (t.name.to_owned(), t.description.to_owned()))
+                            .chain(
+                                tx0_config::packs::PACKS
+                                    .iter()
+                                    .map(|p| (p.id.to_owned(), p.description.to_owned())),
+                            )
+                            .collect();
+                        rank(argument, names)
                     }
-                    Some(Argument::Section) => {
-                        fixed(argument, &["general", "rules", "overrides", "duplicates", "gate", "coverage"])
-                    }
+                    Some(Argument::Depth) => fixed(argument, &["fast", "project", "deep"]),
+                    Some(Argument::Section) => fixed(
+                        argument,
+                        &["general", "packs", "rules", "overrides", "duplicates", "gate", "coverage"],
+                    ),
                     _ => Vec::new(),
                 }
             }

@@ -250,6 +250,13 @@ impl<'t> Parser<'t> {
         token_range(self.tokens, self.trivia, self.pos, self.text)
     }
 
+    /// The significant tokens of the file, EOF last, for grammars that look far ahead.
+    #[inline]
+    #[must_use]
+    pub fn tokens(&self) -> &'t [Token] {
+        self.tokens
+    }
+
     /// Index of the current token, for detecting progress.
     #[inline]
     #[must_use]

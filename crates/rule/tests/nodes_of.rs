@@ -44,7 +44,7 @@ fn pack() -> LanguagePack {
         tests: |_| false,
         generated: |_| false,
         imports: None,
-        rules: Vec::new(),
+        rules: Vec::new().into(),
         summarize: None,
     }
 }
@@ -59,6 +59,7 @@ fn compare(text: &str) -> usize {
             params: Vec::new(),
             summary: "compare".into(),
             version: 1,
+            depth: tx0_config::Depth::Fast,
         },
         checked: AtomicUsize::new(0),
     };

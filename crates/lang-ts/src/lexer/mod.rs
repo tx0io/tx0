@@ -52,8 +52,6 @@ pub(crate) const BAD_ESCAPE: u8 = 8;
 /// token indices, EOF included.
 #[derive(Debug, Default)]
 pub(crate) struct Tokens {
-    pub(crate) kinds: Vec<SyntaxKind>,
-    pub(crate) flags: Vec<u8>,
     /// For a `(`, `[` or `{`, the index of the bracket that closes it, if any; `u32::MAX`
     /// for other tokens.
     pub(crate) closers: Vec<u32>,
@@ -68,19 +66,11 @@ pub(crate) struct Tokens {
 impl Tokens {
     /// Empty tables in buffers the thread kept from the last file.
     fn from_scratch() -> Self {
-        Self {
-            kinds: scratch::take(),
-            flags: scratch::take(),
-            closers: scratch::take(),
-            unbalanced: false,
-            module: false,
-        }
+        Self { closers: scratch::take(), unbalanced: false, module: false }
     }
 
     /// Gives the buffers back to the thread for the next file.
     pub(crate) fn recycle(self) {
-        scratch::give(self.kinds);
-        scratch::give(self.flags);
         scratch::give(self.closers);
     }
 }
@@ -279,11 +269,8 @@ pub(crate) fn lex(text: &[u8], dialect: Dialect, relex: &[Relex]) -> (Lexed, Tok
         amd_module: None,
         generic_signatures: false,
     };
-    let estimate = text.len() / 4 + 16;
-    lexer.tokens.kinds.reserve(estimate);
-    lexer.tokens.flags.reserve(estimate);
     lexer.run();
-    let (closers, count) = (&mut lexer.tokens.closers, lexer.tokens.kinds.len());
+    let (closers, count) = (&mut lexer.tokens.closers, lexer.out.tokens().len());
     closers.resize(count, u32::MAX);
     for &(open, close) in &lexer.pairs {
         closers[open as usize] = close;
@@ -354,9 +341,10 @@ impl Lexer<'_> {
             self.push(kind, start, flags);
         }
         self.tokens.unbalanced |= self.stack.iter().any(|context| !matches!(context, Context::Template));
-        let joined = !self.tokens.kinds.is_empty() && self.out.trivia_pieces().len() == self.trivia_mark;
-        self.out.finish(self.text.len());
-        self.push_info(SyntaxKind::EOF, if joined { JOINED } else { 0 });
+        let joined = !self.out.tokens().is_empty() && self.out.trivia_pieces().len() == self.trivia_mark;
+        self.out.finish_flagged(self.text.len(), if joined { JOINED } else { 0 });
+        self.note_module_syntax(SyntaxKind::EOF);
+        self.prev = SyntaxKind::EOF;
     }
 
     /// A byte order mark and a hashbang line are trivia of the first token.
@@ -373,41 +361,35 @@ impl Lexer<'_> {
     }
 
     fn push(&mut self, kind: SyntaxKind, start: usize, mut flags: u8) {
-        if !self.tokens.kinds.is_empty() && self.out.trivia_pieces().len() == self.trivia_mark {
+        if !self.out.tokens().is_empty() && self.out.trivia_pieces().len() == self.trivia_mark {
             flags |= JOINED;
         }
-        self.out.token(kind, start);
+        self.out.flagged_token(kind, start, flags);
         self.trivia_mark = self.out.trivia_pieces().len();
-        self.push_info(kind, flags);
-    }
-
-    fn push_info(&mut self, kind: SyntaxKind, flags: u8) {
         self.note_module_syntax(kind);
-        self.tokens.kinds.push(kind);
-        self.tokens.flags.push(flags);
         self.prev = kind;
     }
 
-    /// Notes `import` and `export` declarations at the top level and `import.meta`, before
-    /// `kind` is pushed. The keyword decides together with the token after it.
+    /// Notes `import` and `export` declarations at the top level and `import.meta`, once the
+    /// token of `kind` is pushed. The keyword decides together with the token after it.
     fn note_module_syntax(&mut self, kind: SyntaxKind) {
         // Most tokens neither are nor follow `import`, `export` or `.`, and decide nothing.
         if !matches!(self.prev, IMPORT_KW | EXPORT_KW | DOT) && !matches!(kind, IMPORT_KW | EXPORT_KW) {
             self.keyword_at_top_level = false;
             return;
         }
-        let kinds = &self.tokens.kinds;
+        // The token of `kind` is pushed already, so the one before `prev` is third from
+        // the end.
+        let tokens = self.out.tokens();
         // `prev` is the last token pushed, or EOF before the first.
         let declaration = match self.prev {
             IMPORT_KW => self.keyword_at_top_level && !matches!(kind, L_PAREN | DOT),
             EXPORT_KW => self.keyword_at_top_level && kind != AS_KW,
             DOT => {
                 kind == IDENT
-                    && kinds.len() >= 2
-                    && kinds[kinds.len() - 2] == IMPORT_KW
-                    && self
-                        .out
-                        .tokens()
+                    && tokens.len() >= 3
+                    && tokens[tokens.len() - 3].kind == IMPORT_KW
+                    && tokens
                         .last()
                         .is_some_and(|token| &self.text[token.start as usize..self.pos] == b"meta")
             }
@@ -421,7 +403,7 @@ impl Lexer<'_> {
     #[allow(clippy::cast_possible_truncation)]
     fn next_index(&self) -> u32 {
         // Lexed limits the text, and with it the number of tokens, to 32 bits.
-        self.tokens.kinds.len() as u32
+        self.out.tokens().len() as u32
     }
 
     fn peek(&self, ahead: usize) -> u8 {
@@ -472,7 +454,7 @@ impl Lexer<'_> {
                 b'/' if self.peek(1) == b'/' => {
                     self.pos = self.line_end(start);
                     let class = comment_class(&self.text[start..self.pos]);
-                    if class == TriviaClass::Directive && self.tokens.kinds.is_empty() {
+                    if class == TriviaClass::Directive && self.out.tokens().is_empty() {
                         self.check_directive(start, self.pos);
                     }
                     self.out.trivia(LINE_COMMENT, class, start);
@@ -558,7 +540,7 @@ impl Lexer<'_> {
             }
             b'(' => {
                 let control = matches!(self.prev, IF_KW | WHILE_KW | FOR_KW | WITH_KW)
-                    || self.prev == AWAIT_KW && self.tokens.kinds.len() >= 2 && self.before_prev() == FOR_KW;
+                    || self.prev == AWAIT_KW && self.out.tokens().len() >= 2 && self.before_prev() == FOR_KW;
                 self.stack.push(Context::Paren { open: self.next_index(), control });
                 (L_PAREN, 1)
             }
@@ -626,8 +608,8 @@ impl Lexer<'_> {
     }
 
     fn before_prev(&self) -> SyntaxKind {
-        let kinds = &self.tokens.kinds;
-        kinds.len().checked_sub(2).map_or(SyntaxKind::EOF, |at| kinds[at])
+        let tokens = self.out.tokens();
+        tokens.len().checked_sub(2).map_or(SyntaxKind::EOF, |at| tokens[at].kind)
     }
 
     /// The reading the parser asked for at `offset`, if any.

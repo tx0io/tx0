@@ -62,6 +62,8 @@ struct Method {
     name: String,
     direct: Vec<(String, Vec<String>, NodeId)>,
     calls: Vec<(usize, Vec<String>, NodeId)>,
+    /// The locks it calls `unlock()` on, which it may take again without holding them.
+    released: BTreeSet<String>,
 }
 
 /// The name of the lock an expression denotes, or `None` when its identity is not known.
@@ -165,6 +167,7 @@ impl Walker<'_> {
                 if let Some(i) = held[depth..].iter().rposition(|h| *h == lock) {
                     held.remove(depth + i);
                 }
+                self.method.released.insert(lock);
                 continue;
             }
             // `lock(); try { ... } finally { unlock(); signal(); }` holds the lock through the
@@ -329,7 +332,11 @@ fn acquisitions(class: SyntaxNode<'_>, class_name: &str) -> Vec<Acquire> {
     let entry = entry_locks(class, &methods, &infos);
     let mut out = Vec::new();
     for (i, m) in infos.iter().enumerate() {
-        let held_on = |lock: &str, held: &[String]| held.iter().any(|h| h == lock) || entry[i].contains(lock);
+        // A lock the method releases, as `unlock(); wait(); lock();` does, is not held when it
+        // takes it again, whatever its callers hold.
+        let held_on = |lock: &str, held: &[String]| {
+            held.iter().any(|h| h == lock) || (entry[i].contains(lock) && !m.released.contains(lock))
+        };
         for (lock, held, node) in &m.direct {
             out.push(Acquire {
                 lock: lock.clone(),

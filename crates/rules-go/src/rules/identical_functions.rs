@@ -1,3 +1,6 @@
+use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{BLOCK, FUNC_DECL, IDENT, PARAM_LIST, RECEIVER, RESULT, TYPE_NAME};
 use tx0_rule::{Context, Rule};
@@ -44,18 +47,26 @@ impl Rule for IdenticalFunctions {
             .nodes_of(FUNC_DECL)
             .filter(|f| f.child(BLOCK).is_some_and(|b| b.children().count() >= 3))
             .collect();
-        // Comparing every pair is quadratic; only bodies with the same tokens count and first
-        // tokens can be alike, so compare within those groups.
+        // Comparing every pair is quadratic; only bodies with the same significant tokens can
+        // be alike, so group them by their number and a hash of the tokens and compare within
+        // the group.
         let key = |f: SyntaxNode<'_>| {
-            let body = f.child(BLOCK);
-            let count = body.map_or(0, |b| b.tokens().filter(|t| !t.text().is_empty()).count());
-            let start = body.and_then(|b| b.children().next()).map(SyntaxNode::kind);
-            (count, start)
+            let mut hasher = DefaultHasher::new();
+            let mut count = 0usize;
+            let tokens = f.child(BLOCK).into_iter().flat_map(SyntaxNode::tokens);
+            for token in tokens.filter(|t| !t.text().is_empty()) {
+                token.kind().hash(&mut hasher);
+                token.text().hash(&mut hasher);
+                count += 1;
+            }
+            (count, hasher.finish())
         };
-        let keys: Vec<_> = functions.iter().map(|f| key(*f)).collect();
-        for (i, function) in functions.iter().enumerate() {
-            let candidates = functions[..i].iter().zip(&keys[..i]).filter(|(_, k)| **k == keys[i]);
-            let Some(original) = candidates.map(|(f, _)| f).find(|other| alike(**other, *function)) else {
+        let mut groups: HashMap<(usize, u64), Vec<SyntaxNode<'_>>> = HashMap::new();
+        for function in &functions {
+            let group = groups.entry(key(*function)).or_default();
+            let original = group.iter().copied().find(|other| alike(*other, *function));
+            group.push(*function);
+            let Some(original) = original else {
                 continue;
             };
             let (Some(name), Some(first)) = (function.child_token(IDENT), original.child_token(IDENT)) else {
@@ -73,7 +84,7 @@ impl Rule for IdenticalFunctions {
                 crate::symbol(*function),
                 format!("`{name}` has the same parameters and body as `{first}`"),
             )
-            .label(*original, "the first copy")
+            .label(original, "the first copy")
             .emit();
         }
     }

@@ -21,13 +21,16 @@ pub(crate) struct UnimplementedAbstractMethod(RuleInfo);
 
 impl UnimplementedAbstractMethod {
     pub(crate) fn new() -> Self {
-        Self(info(
-            "unimplemented-abstract-method",
-            Tier::Default,
-            Level::Error,
-            &["bug"],
-            "a concrete class lacks a method that one of its supertypes leaves abstract",
-        ))
+        Self(
+            info(
+                "unimplemented-abstract-method",
+                Tier::Default,
+                Level::Error,
+                &["bug"],
+                "a concrete class lacks a method that one of its supertypes leaves abstract",
+            )
+            .at_depth(tx0_config::Depth::Project),
+        )
     }
 }
 

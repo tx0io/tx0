@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::rc::Rc;
+use std::sync::OnceLock;
 
 mod dispatch;
 mod names;
@@ -57,6 +58,13 @@ pub trait Rule: Send + Sync {
     /// The project file whose fact the rule reads through [`Context::project`], if any.
     fn project_file(&self) -> Option<ProjectFile> {
         None
+    }
+
+    /// Whether the rule reads the flow records of summaries. Summaries record the flows of
+    /// their functions only in a check where such a rule is enabled, since finding them
+    /// costs a lowering and an analysis of every function.
+    fn reads_flows(&self) -> bool {
+        false
     }
 
     /// The rule as its own type, for rules of a family that recognize each other among the
@@ -112,10 +120,63 @@ pub struct LanguagePack {
     /// The paths a file imports, for rules whose [`Triggers`] name imports, or `None` if the
     /// pack cannot tell, in which case such rules run on every file.
     pub imports: Option<Imports>,
-    pub rules: Vec<Box<dyn Rule>>,
+    pub rules: Rules,
     /// Extracts what the file declares for the rules of the second phase, if the pack has
     /// any.
     pub summarize: Option<Summarize>,
+}
+
+/// The rules of a pack or overlay. Most runs check files of a few languages, so the rules
+/// of a pack can be made the first time they are asked for rather than when the pack is.
+pub struct Rules {
+    make: fn() -> Vec<Box<dyn Rule>>,
+    made: OnceLock<Vec<Box<dyn Rule>>>,
+}
+
+impl Rules {
+    /// Rules that `make` makes the first time they are asked for.
+    #[must_use]
+    pub const fn lazy(make: fn() -> Vec<Box<dyn Rule>>) -> Self {
+        Self { make, made: OnceLock::new() }
+    }
+
+    /// Whether the rules have been made.
+    #[must_use]
+    pub fn are_made(&self) -> bool {
+        self.made.get().is_some()
+    }
+}
+
+impl From<Vec<Box<dyn Rule>>> for Rules {
+    fn from(rules: Vec<Box<dyn Rule>>) -> Self {
+        Self { make: Vec::new, made: OnceLock::from(rules) }
+    }
+}
+
+impl std::ops::Deref for Rules {
+    type Target = [Box<dyn Rule>];
+
+    fn deref(&self) -> &[Box<dyn Rule>] {
+        self.made.get_or_init(self.make)
+    }
+}
+
+impl<'a> IntoIterator for &'a Rules {
+    type Item = &'a Box<dyn Rule>;
+    type IntoIter = std::slice::Iter<'a, Box<dyn Rule>>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
+impl std::fmt::Debug for Rules {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self.made.get() {
+            Some(rules) => write!(f, "{} rules", rules.len()),
+            None => f.write_str("rules not made yet"),
+        }
+    }
 }
 
 impl std::fmt::Debug for LanguagePack {
@@ -166,7 +227,7 @@ pub struct Overlay {
     pub largest: u64,
     /// Reads the files no language pack handles. Its own rules are not run.
     pub plain: LanguagePack,
-    pub rules: Vec<Box<dyn Rule>>,
+    pub rules: Rules,
 }
 
 impl std::fmt::Debug for Overlay {
@@ -235,6 +296,8 @@ pub struct Context<'a> {
     at: usize,
     project: Option<&'a str>,
     view: Option<&'a (dyn Any + Send)>,
+    /// Whether a summary made with this context records flows.
+    flows: bool,
 }
 
 /// Facts about one file that several rules need, such as what its names refer to. Each is
@@ -394,6 +457,13 @@ impl<'a> Context<'a> {
         self.rules.iter().filter(|(_, e)| e.level != Level::Off).map(|(r, _)| r.info())
     }
 
+    /// Whether the summary of the file records the flows of its functions: some rule that
+    /// reads them is enabled in this check (see [`Rule::reads_flows`]).
+    #[must_use]
+    pub fn wants_flows(&self) -> bool {
+        self.flows
+    }
+
     /// The rules of this analysis of the file, with their configuration.
     #[must_use]
     pub fn rules(&self) -> &'a [(&'a dyn Rule, &'a Effective)] {
@@ -511,6 +581,7 @@ impl<'a> Context<'a> {
             at: self.at,
             project: self.project,
             view: None,
+            flows: self.flows,
         };
         check(&mut cx);
         cx.findings
@@ -731,7 +802,7 @@ pub fn analyze_planned(
         return Analysis::default();
     }
     let tree = (pack.parse)(text.as_bytes());
-    analyze_tree(pack, rules, plan, path, text, &tree, projects, view, false).0
+    analyze_tree(pack, rules, plan, path, text, &tree, projects, view, None).0
 }
 
 /// What [`analyze_measured`] gives for a file.
@@ -745,8 +816,8 @@ pub struct Analyzed {
 }
 
 /// [`analyze_with_view`], with, from the same syntax tree, the measures of the file if
-/// `with_measures` and its summary for the second phase if `with_summary`. Generated files
-/// have neither.
+/// `with_measures` and its summary for the second phase if `with_summary`, with the flows
+/// of its functions if `flows`. Generated files have neither.
 #[must_use]
 #[allow(clippy::too_many_arguments, reason = "everything one analysis of a file depends on")]
 pub fn analyze_measured(
@@ -758,6 +829,7 @@ pub fn analyze_measured(
     view: Option<&View>,
     with_measures: bool,
     with_summary: bool,
+    flows: bool,
 ) -> Analyzed {
     analyze_planned_measured(
         pack,
@@ -769,6 +841,7 @@ pub fn analyze_measured(
         view,
         with_measures,
         with_summary,
+        flows,
     )
 }
 
@@ -785,20 +858,21 @@ pub fn analyze_planned_measured(
     view: Option<&View>,
     with_measures: bool,
     with_summary: bool,
+    flows: bool,
 ) -> Analyzed {
     if (pack.generated)(text) {
         return Analyzed::default();
     }
     let tree = (pack.parse)(text.as_bytes());
     let measures = with_measures.then(|| tx0_metrics::measure(&tree, &pack.symbol));
-    let (analysis, summary) =
-        analyze_tree(pack, rules, plan, path, text, &tree, projects, view, with_summary);
+    let summary = with_summary.then_some(flows);
+    let (analysis, summary) = analyze_tree(pack, rules, plan, path, text, &tree, projects, view, summary);
     Analyzed { analysis, measures, summary }
 }
 
 /// [`analyze`], and the summary of the file for the second phase from the same tree and the
-/// facts the rules computed, if the pack extracts summaries. A generated file has neither
-/// findings nor a summary.
+/// facts the rules computed, with flows, if the pack extracts summaries. A generated file
+/// has neither findings nor a summary.
 #[must_use]
 pub fn analyze_and_summarize(
     pack: &LanguagePack,
@@ -810,19 +884,20 @@ pub fn analyze_and_summarize(
         return (Analysis::default(), None);
     }
     let tree = (pack.parse)(text.as_bytes());
-    analyze_tree(pack, rules, &Plan::new(rules), path, text, &tree, &[], None, true)
+    analyze_tree(pack, rules, &Plan::new(rules), path, text, &tree, &[], None, Some(true))
 }
 
-/// Only the summary of a file, for when its analysis is cached and its summary is not.
+/// Only the summary of a file, for when its analysis is cached and its summary is not; with
+/// the flows of its functions if `flows`.
 #[must_use]
-pub fn summarize(pack: &LanguagePack, path: &str, text: &str) -> Option<Summary> {
+pub fn summarize(pack: &LanguagePack, path: &str, text: &str, flows: bool) -> Option<Summary> {
     pack.summarize?;
     if (pack.generated)(text) {
         return None;
     }
     let tree = (pack.parse)(text.as_bytes());
     let facts = Facts::default();
-    summary_of(pack, path, text, &tree, &facts)
+    summary_of(pack, path, text, &tree, &facts, flows)
 }
 
 fn summary_of(
@@ -831,6 +906,7 @@ fn summary_of(
     text: &str,
     tree: &SyntaxTree,
     facts: &Facts,
+    flows: bool,
 ) -> Option<Summary> {
     static INFO: std::sync::OnceLock<RuleInfo> = std::sync::OnceLock::new();
     let summarize = pack.summarize?;
@@ -842,6 +918,7 @@ fn summary_of(
         params: Vec::new(),
         summary: String::new(),
         version: 1,
+        depth: tx0_config::Depth::Fast,
     });
     let params = BTreeMap::new();
     let cx = Context {
@@ -859,6 +936,7 @@ fn summary_of(
         at: 0,
         project: None,
         view: None,
+        flows,
     };
     Some(summarize(&cx))
 }
@@ -873,7 +951,7 @@ fn analyze_tree(
     tree: &SyntaxTree,
     projects: &[Option<String>],
     view: Option<&View>,
-    with_summary: bool,
+    summary: Option<bool>,
 ) -> (Analysis, Option<Summary>) {
     assert_eq!(plan.len(), rules.len(), "a plan is made for the rules it runs");
     let facts = Facts::default();
@@ -901,6 +979,7 @@ fn analyze_tree(
             at: i,
             project: projects.get(i).and_then(Option::as_deref),
             view: view.map(|v| v.data.as_ref()),
+            flows: summary == Some(true),
         };
         // A rule that panics loses its findings in this file, not the check: the others
         // keep theirs, and the failure is reported where it happened.
@@ -924,7 +1003,7 @@ fn analyze_tree(
         .collect();
     let (directives, problems) = suppress::directives(&comments, text, &index);
     let lines = findings.iter().map(|f| index.line_column(f.span.start).0).collect();
-    let summary = if with_summary { summary_of(pack, path, text, tree, &facts) } else { None };
+    let summary = summary.and_then(|flows| summary_of(pack, path, text, tree, &facts, flows));
     let positions = positions(text, &findings, &directives, &problems);
     (
         Analysis { findings, lines, directives, problems, syntax_errors: tree.errors().len(), positions },

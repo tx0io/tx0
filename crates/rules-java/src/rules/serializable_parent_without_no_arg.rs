@@ -25,7 +25,8 @@ impl SerializableParentWithoutNoArg {
             Level::Error,
             &["bug"],
             "a serializable class extends a non-serializable class that has no constructor without parameters",
-        ))
+        )
+        .at_depth(tx0_config::Depth::Project))
     }
 }
 

@@ -303,6 +303,9 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
         b.set_flags(flag::TEST_FILE);
         return b.finish();
     }
+    if !cx.wants_flows() {
+        return b.finish();
+    }
     let lowered = Lowering::all(cx);
     let dir = directory(path);
     let models = models();

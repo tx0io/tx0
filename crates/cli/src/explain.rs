@@ -29,7 +29,7 @@ pub(crate) fn card(target: &Target, subject: &str, context: &Context) -> Result<
     if subject.contains(':') {
         return rule_card(&checker, subject);
     }
-    let tree = Tree::open(&target.root, &checker, context, None)?;
+    let tree = Tree::open(&target.root, &checker, context, &crate::check::Choice::default())?;
     finding_card(&tree, subject)
 }
 
@@ -131,6 +131,8 @@ fn describe(checker: &Checker, rule: &RuleInfo) -> String {
     let _ = writeln!(out, "languages: {}", languages.join(", "));
     let _ = writeln!(out, "tier: {} ({})", rule.tier.as_str(), tier_text(rule.tier));
     let _ = writeln!(out, "level: {}", rule.level.as_str());
+    let _ = writeln!(out, "pack: {} ({})", rule.pack().id, rule.pack().description);
+    let _ = writeln!(out, "depth: {}", rule.depth.as_str());
     let (certainty, basis) = crate::certainty::of_rule(checker, &rule.id);
     let _ = writeln!(out, "certainty: {} ({})", certainty.as_str(), basis.describe());
     if !rule.tags.is_empty() {

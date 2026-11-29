@@ -267,3 +267,101 @@ public class Comparers
 "#,
     );
 }
+
+#[test]
+fn dictionary_entries_and_lookups_that_are_not_reflection() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+
+public interface IMethod
+{
+    string Name { get; }
+    IMethod MakeGeneric();
+}
+
+public interface IType
+{
+    IMethod GetMethod(Func<IMethod, bool> criteria);
+}
+
+public interface IRequest
+{
+    MethodInfo GetMethod();
+}
+
+public class Lookups
+{
+    private readonly Dictionary<string, string> _names = new Dictionary<string, string>();
+
+    public string Menu(string key)
+    {
+        var entry = _names.FirstOrDefault(e => e.Key.StartsWith(key));
+        return entry.Value ?? "";
+    }
+
+    public object Emit(IType type)
+    {
+        return type.GetMethod(m => m.Name == "Cast").MakeGeneric();
+    }
+
+    public bool Generic(IRequest request)
+    {
+        return request.GetMethod().IsGenericMethod;
+    }
+
+    public object Helper()
+    {
+        return typeof(Lookups).GetMethod("Missing").Invoke(null, null); // want "`GetMethod(...)` can return `null`"
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn nullable_values_tested_with_has_value() {
+    example(
+        "null-dereference-across-calls",
+        r#"
+public struct Rect
+{
+    public double Width;
+}
+
+public class Host
+{
+    private bool _visible;
+
+    private Rect? Bounds()
+    {
+        if (!_visible)
+        {
+            return null;
+        }
+        return new Rect();
+    }
+
+    public double Width()
+    {
+        var bounds = Bounds();
+        if (bounds.HasValue)
+        {
+            return bounds.Value.Width;
+        }
+        return 0;
+    }
+
+    public double Unchecked()
+    {
+        var bounds = Bounds();
+        return bounds.Value.Width; // want "`Host.Bounds(...)` can return `null`"
+    }
+}
+"#,
+    );
+}

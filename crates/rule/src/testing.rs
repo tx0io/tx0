@@ -290,7 +290,7 @@ pub fn run_project(
     let mut summaries = Vec::new();
     for (path, text) in files {
         let pack = packs.iter().find(|p| p.handles(path)).expect("a pack for every example file");
-        if let Some(summary) = crate::summarize(pack, path, text) {
+        if let Some(summary) = crate::summarize(pack, path, text, true) {
             summaries.push(tx0_project::ProjectFile {
                 path: (*path).into(),
                 summary: std::sync::Arc::new(summary),

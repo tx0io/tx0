@@ -1,7 +1,9 @@
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::OnceLock;
 
 use crate::Level;
+use crate::packs::{Depth, Pack};
 
 /// How much a project asks for. Each tier includes the ones before it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -88,6 +90,9 @@ pub struct RuleInfo {
     pub summary: String,
     /// Raised whenever the rule's behaviour changes, so cached results are not reused.
     pub version: u32,
+    /// How far the rule looks: at one file, at the declarations of the whole project, or
+    /// along values across functions and files.
+    pub depth: Depth,
 }
 
 /// The quality a finding is about, as reports group findings: security, reliability (bugs),
@@ -159,6 +164,7 @@ impl RuleInfo {
             params: Vec::new(),
             summary: summary.to_owned(),
             version: 1,
+            depth: Depth::Fast,
         }
     }
 
@@ -175,6 +181,19 @@ impl RuleInfo {
     pub fn area(&self) -> Area {
         Area::of_tags(&self.tags)
     }
+
+    /// The rule with `depth` instead of its own.
+    #[must_use]
+    pub fn at_depth(mut self, depth: Depth) -> Self {
+        self.depth = depth;
+        self
+    }
+
+    /// The pack the rule belongs to, from its id and tags. See [`crate::packs`].
+    #[must_use]
+    pub fn pack(&self) -> &'static Pack {
+        crate::packs::classify(self)
+    }
 }
 
 /// A named selection of rules, such as all rules tagged for a compliance standard.
@@ -183,22 +202,37 @@ pub struct Preset {
     pub name: String,
     /// A rule is selected if it has a tag that starts with one of these.
     pub tag_prefixes: Vec<String>,
+    /// A rule is also selected if it has one of these tags, such as `cwe-89`.
+    pub tags: Vec<String>,
     pub description: String,
 }
 
 impl Preset {
     #[must_use]
     pub fn selects(&self, rule: &RuleInfo) -> bool {
-        rule.tags.iter().any(|tag| self.tag_prefixes.iter().any(|prefix| tag.starts_with(prefix.as_str())))
+        rule.tags.iter().any(|tag| {
+            self.tag_prefixes.iter().any(|prefix| tag.starts_with(prefix.as_str())) || self.tags.contains(tag)
+        })
     }
 }
 
 /// The installed rules and presets.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default)]
 pub struct Catalog {
     rules: BTreeMap<String, RuleInfo>,
     presets: BTreeMap<String, Preset>,
+    /// The pack of each rule, in the order of `rules`, worked out when first asked for: only
+    /// configurations that name packs need them.
+    packs: OnceLock<Vec<&'static Pack>>,
 }
+
+impl PartialEq for Catalog {
+    fn eq(&self, other: &Self) -> bool {
+        self.rules == other.rules && self.presets == other.presets
+    }
+}
+
+impl Eq for Catalog {}
 
 impl Catalog {
     #[must_use]
@@ -209,6 +243,24 @@ impl Catalog {
     /// Adds a rule, replacing one with the same id.
     pub fn add_rule(&mut self, rule: RuleInfo) {
         self.rules.insert(rule.id.clone(), rule);
+        self.packs = OnceLock::new();
+    }
+
+    /// Adds the presets tx0 brings, such as `owasp-top-10` and `cwe-top-25`.
+    pub fn add_builtin_presets(&mut self) {
+        for preset in crate::packs::builtin_presets() {
+            self.add_preset(preset);
+        }
+    }
+
+    /// The packs of the rules, in the order of [`Catalog::rules`].
+    pub(crate) fn packs(&self) -> &[&'static Pack] {
+        self.packs.get_or_init(|| self.rules.values().map(crate::packs::classify).collect())
+    }
+
+    /// Each rule with its pack, sorted by id.
+    pub fn rules_with_packs(&self) -> impl Iterator<Item = (&RuleInfo, &'static Pack)> {
+        self.rules.values().zip(self.packs().iter().copied())
     }
 
     pub fn add_preset(&mut self, preset: Preset) {

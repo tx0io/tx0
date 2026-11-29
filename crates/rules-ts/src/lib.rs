@@ -8,7 +8,7 @@
 //! so there is one pack for each, chosen by the extension of a file, and all three share
 //! their rules.
 
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_syntax::{Language, SyntaxNode, SyntaxToken, SyntaxTree};
 use tx0_ts::Dialect;
 use tx0_ts::kind::{
@@ -54,7 +54,7 @@ pub fn pack(dialect: Dialect) -> LanguagePack {
         tests,
         generated: not_source,
         imports: None,
-        rules: rules::all(),
+        rules: tx0_rule::Rules::lazy(rules::all),
         summarize: Some(summary::summarize),
     }
 }
@@ -84,8 +84,8 @@ fn parse_tsx(text: &[u8]) -> SyntaxTree {
 
 /// The pack of a dialect with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(dialect: Dialect, rules: Vec<Box<dyn Rule>>) -> LanguagePack {
-    LanguagePack { rules, ..pack(dialect) }
+pub fn pack_with(dialect: Dialect, rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
+    LanguagePack { rules: rules.into(), ..pack(dialect) }
 }
 
 /// The names of the declarations around a node, outermost first, joined with dots:

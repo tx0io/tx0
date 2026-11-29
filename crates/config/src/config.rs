@@ -3,6 +3,7 @@ use std::fmt;
 
 use tx0_toml::{Document, Item, Position, Value};
 
+use crate::packs::{self, Depth, Selection};
 use crate::{Catalog, Conditions, CoverageReports, Duplicates, ParamValue, Server, Tier, closest};
 
 /// How a finding is reported, or that the rule does not run.
@@ -111,12 +112,68 @@ impl Gate {
     }
 }
 
+/// Where a pack or depth setting comes from. Settings of the command line win over those
+/// of `tx0.toml`, which win over those of a profile.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Origin {
+    Profile(&'static str),
+    File,
+    Command,
+}
+
+impl Origin {
+    pub(crate) const fn rank(&self) -> u8 {
+        match self {
+            Self::Profile(_) => 0,
+            Self::File => 1,
+            Self::Command => 2,
+        }
+    }
+}
+
+/// An entry of `[packs]`: which tier of the packs a pattern names runs, and how deep their
+/// rules may look. Either may be left to other entries.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PackSetting {
+    /// `*`, `theme/*` or a pack id.
+    pub pattern: String,
+    pub selection: Option<Selection>,
+    /// The deepest rules of the packs that run.
+    pub depth: Option<Depth>,
+    pub at: Option<Position>,
+    pub origin: Origin,
+}
+
+/// What an entry of `[depth]` says.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DepthRule {
+    /// `default = "project"`: rules deeper than this do not run, unless a pack says.
+    Cap(Depth),
+    /// `deep = "default"`: rules of this depth run up to this tier, or not at all.
+    Level(Depth, Selection),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DepthSetting {
+    pub rule: DepthRule,
+    pub at: Option<Position>,
+    pub origin: Origin,
+}
+
 /// The content of `tx0.toml`.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Config {
     pub tier: Tier,
     pub tier_at: Option<Position>,
+    /// The profile whose tier is in force because `tier` is not set.
+    pub tier_profile: Option<&'static str>,
     pub presets: Vec<(String, Position)>,
+    /// The profile in force, from `profile` or the command line.
+    pub profile: Option<(&'static str, Option<Position>)>,
+    /// `[packs]`, with the entries of the profile and the command line.
+    pub packs: Vec<PackSetting>,
+    /// `[depth]`, with the entries of the profile and the command line.
+    pub depth: Vec<DepthSetting>,
     /// Paths that are not analysed at all, as globs relative to the root.
     pub exclude: Vec<String>,
     pub baseline: Option<String>,
@@ -140,7 +197,11 @@ impl Default for Config {
         Self {
             tier: Tier::Default,
             tier_at: None,
+            tier_profile: None,
             presets: Vec::new(),
+            profile: None,
+            packs: Vec::new(),
+            depth: Vec::new(),
             exclude: Vec::new(),
             baseline: None,
             gate: Gate::default(),
@@ -196,9 +257,12 @@ impl From<tx0_toml::Error> for ConfigError {
     }
 }
 
-const TOP_LEVEL: [&str; 11] = [
+const TOP_LEVEL: [&str; 14] = [
     "tier",
+    "profile",
     "presets",
+    "packs",
+    "depth",
     "exclude",
     "baseline",
     "gate",
@@ -239,6 +303,16 @@ impl Config {
     pub fn override_tier(&mut self, tier: Tier) {
         self.tier = tier;
         self.tier_at = None;
+        self.tier_profile = None;
+    }
+
+    /// Whether the configuration names presets or rules, which [`Config::check`] checks
+    /// against the catalog; without, there is nothing to check.
+    #[must_use]
+    pub fn names_rules(&self) -> bool {
+        !self.presets.is_empty()
+            || !self.rules.is_empty()
+            || self.overrides.iter().any(|o| !o.rules.is_empty())
     }
 
     /// Checks the configuration against the installed rules: unknown rules, presets and
@@ -330,6 +404,22 @@ fn read(document: &Document, errors: &mut Vec<ConfigError>) -> Config {
     if let Ok(Some(item)) = root.optional("baseline") {
         note(item.as_str().map(|s| config.baseline = Some(s.to_owned())).map_err(ConfigError::from));
     }
+    if let Ok(Some(item)) = root.optional("packs") {
+        config.packs = pack_settings(&item, errors);
+    }
+    if let Ok(Some(item)) = root.optional("depth") {
+        config.depth = depth_settings(&item, errors);
+    }
+    if let Ok(Some(item)) = root.optional("profile") {
+        let used = item.as_str().map_err(ConfigError::from).and_then(|name| {
+            config.use_profile(name, Some(item.position())).map_err(|e| {
+                ConfigError::at(&item, e).suggest(closest(name, packs::PROFILES.iter().map(|p| p.name)))
+            })
+        });
+        if let Err(e) = used {
+            errors.push(e);
+        }
+    }
     if let Ok(Some(item)) = root.optional("gate") {
         config.gate = gate(&item, errors);
     }
@@ -383,6 +473,219 @@ fn read(document: &Document, errors: &mut Vec<ConfigError>) -> Config {
         config.dialects.insert("sql".to_owned(), dialect);
     }
     config
+}
+
+/// The entries of `[packs]`: a pattern with a tier or `off`, or with a table of `tier`
+/// and `depth`.
+fn pack_settings(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Vec<PackSetting> {
+    let entries = match table.entries() {
+        Ok(entries) => entries,
+        Err(e) => {
+            errors.push(e.into());
+            return Vec::new();
+        }
+    };
+    let mut out = Vec::new();
+    for (key, item) in entries {
+        let pattern = match normalize_pattern(key) {
+            Ok(pattern) => pattern,
+            Err(message) => {
+                let names = packs::PACKS.iter().map(|p| p.id).chain(packs::THEMES.iter().map(|t| t.name));
+                errors.push(ConfigError::at(&item, message).suggest(closest(key, names)));
+                continue;
+            }
+        };
+        let mut setting = PackSetting {
+            pattern,
+            selection: None,
+            depth: None,
+            at: Some(item.position()),
+            origin: Origin::File,
+        };
+        let result = if item.value().as_str().is_some() {
+            selection(&item).map(|s| setting.selection = Some(s))
+        } else {
+            item.entries().map_err(ConfigError::from).and_then(|fields| {
+                for (field, value) in fields {
+                    match field {
+                        "tier" => setting.selection = Some(selection(&value)?),
+                        "depth" => setting.depth = Some(depth(&value)?),
+                        other => {
+                            return Err(ConfigError::at(&value, format!("unknown key `{other}`"))
+                                .suggest(closest(other, ["tier", "depth"])));
+                        }
+                    }
+                }
+                Ok(())
+            })
+        };
+        match result {
+            Ok(()) => out.push(setting),
+            Err(e) => errors.push(e),
+        }
+    }
+    out
+}
+
+use packs::normalize_pattern;
+
+/// The entries of `[depth]`: `default` with a depth, or a depth with a tier or `off`.
+fn depth_settings(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Vec<DepthSetting> {
+    let entries = match table.entries() {
+        Ok(entries) => entries,
+        Err(e) => {
+            errors.push(e.into());
+            return Vec::new();
+        }
+    };
+    let mut out = Vec::new();
+    for (key, item) in entries {
+        let rule = if key == "default" {
+            depth(&item).map(DepthRule::Cap)
+        } else if let Some(d) = Depth::parse(key) {
+            selection(&item).map(|s| DepthRule::Level(d, s))
+        } else {
+            Err(ConfigError::at(&item, format!("unknown key `{key}`"))
+                .suggest(closest(key, ["default", "fast", "project", "deep"])))
+        };
+        match rule {
+            Ok(rule) => out.push(DepthSetting { rule, at: Some(item.position()), origin: Origin::File }),
+            Err(e) => errors.push(e),
+        }
+    }
+    out
+}
+
+fn selection(item: &Item<'_>) -> Result<Selection, ConfigError> {
+    let name = item.as_str()?;
+    Selection::parse(name).ok_or_else(|| {
+        ConfigError::at(
+            item,
+            format!("unknown tier `{name}`, expected one of {}", Selection::NAMES.join(", ")),
+        )
+        .suggest(closest(name, Selection::NAMES))
+    })
+}
+
+fn depth(item: &Item<'_>) -> Result<Depth, ConfigError> {
+    let name = item.as_str()?;
+    Depth::parse(name).ok_or_else(|| {
+        let names = Depth::ALL.map(Depth::as_str);
+        ConfigError::at(item, format!("unknown depth `{name}`, expected one of {}", names.join(", ")))
+            .suggest(closest(name, names))
+    })
+}
+
+impl Config {
+    /// Puts the profile `name` in force in place of the one before: its packs and depth
+    /// below those of `tx0.toml`, and its tier when `tier` is not set.
+    ///
+    /// # Errors
+    ///
+    /// When there is no such profile.
+    pub fn use_profile(&mut self, name: &str, at: Option<Position>) -> Result<(), String> {
+        let profile = packs::profile_named(name).ok_or_else(|| {
+            let names: Vec<&str> = packs::PROFILES.iter().map(|p| p.name).collect();
+            format!("unknown profile `{name}`, expected one of {} or none", names.join(", "))
+        })?;
+        self.clear_profile();
+        let origin = Origin::Profile(profile.name);
+        for (pattern, selection, depth) in profile.packs {
+            self.packs.push(PackSetting {
+                pattern: (*pattern).to_owned(),
+                selection: *selection,
+                depth: *depth,
+                at,
+                origin: origin.clone(),
+            });
+        }
+        if let Some(depth) = profile.depth {
+            self.depth.push(DepthSetting { rule: DepthRule::Cap(depth), at, origin: origin.clone() });
+        }
+        if let (Some(tier), None) = (profile.tier, self.tier_at) {
+            self.tier = tier;
+            self.tier_profile = Some(profile.name);
+        }
+        self.profile = Some((profile.name, at));
+        Ok(())
+    }
+
+    /// Takes the profile in force away, with its packs, depth and tier.
+    pub fn clear_profile(&mut self) {
+        self.packs.retain(|s| !matches!(s.origin, Origin::Profile(_)));
+        self.depth.retain(|s| !matches!(s.origin, Origin::Profile(_)));
+        if self.tier_profile.is_some() {
+            self.tier = Tier::Default;
+            self.tier_profile = None;
+        }
+        self.profile = None;
+    }
+
+    /// Adds the entries of `--use`, which win over `tx0.toml`: items separated by commas,
+    /// each `PACKS:TIER`, `PACKS:TIER:DEPTH` or `PACKS:DEPTH` for packs (`*`, a theme, a
+    /// theme with `/*` or a pack), `DEPTH:TIER` for the rules of a depth, and
+    /// `depth:DEPTH` for the deepest rules that run.
+    ///
+    /// # Errors
+    ///
+    /// For an item that is none of these, saying why.
+    pub fn apply_uses(&mut self, text: &str) -> Result<(), String> {
+        for item in text.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+            let parts: Vec<&str> = item.split(':').map(str::trim).collect();
+            let bad = || {
+                format!(
+                    "`{item}` is not PACKS:TIER[:DEPTH], DEPTH:TIER or depth:DEPTH, such as \
+                     security:all, style:off, security/injection:all:deep, deep:off or depth:project"
+                )
+            };
+            match parts.as_slice() {
+                ["depth", d] => {
+                    let d = Depth::parse(d).ok_or_else(bad)?;
+                    self.depth.push(DepthSetting {
+                        rule: DepthRule::Cap(d),
+                        at: None,
+                        origin: Origin::Command,
+                    });
+                }
+                [d, level] if Depth::parse(d).is_some() => {
+                    let d = Depth::parse(d).ok_or_else(bad)?;
+                    let s = Selection::parse(level).ok_or_else(bad)?;
+                    self.depth.push(DepthSetting {
+                        rule: DepthRule::Level(d, s),
+                        at: None,
+                        origin: Origin::Command,
+                    });
+                }
+                [pattern, rest @ ..] if !rest.is_empty() && rest.len() <= 2 => {
+                    let pattern = normalize_pattern(pattern)?;
+                    let mut setting = PackSetting {
+                        pattern,
+                        selection: None,
+                        depth: None,
+                        at: None,
+                        origin: Origin::Command,
+                    };
+                    for part in rest {
+                        if let Some(s) = Selection::parse(part).filter(|_| setting.selection.is_none()) {
+                            setting.selection = Some(s);
+                        } else if let Some(d) = Depth::parse(part).filter(|_| setting.depth.is_none()) {
+                            setting.depth = Some(d);
+                        } else {
+                            return Err(bad());
+                        }
+                    }
+                    self.packs.push(setting);
+                }
+                _ => return Err(bad()),
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether resolving needs the pack of each rule.
+    pub(crate) fn names_packs(&self) -> bool {
+        !self.packs.is_empty()
+    }
 }
 
 /// The canonical name of the dialect in `[sql]`, if it names a known one.

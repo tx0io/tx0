@@ -1,12 +1,18 @@
  tx0  shop tier strict  · ▲ 3  3 findings in 2 files · 1 new                      Checked 2 files in 4.4 ms  ● watching for changes
  <tab> complete <enter> run
  <↑↓> pick      <esc> cancel
-╭ ● Security ───────────────────╮╭ ● Reliability ────────────────╮╭ ● Maintainability ────────────╮╭ ● Performance ────────────────╮
-│ 0  nothing found              ││ 1                             ││ 2  +1 new                     ││ 0  nothing found              │
-│                               ││ ▲ 1                           ││ ▲ 2                           ││                               │
-│ ░░░░░░░░░░░░░░░░░░░░░░░░  0%  ││ ████████░░░░░░░░░░░░░░░░ 33%  ││ ████████████████░░░░░░░░ 66%  ││ ░░░░░░░░░░░░░░░░░░░░░░░░  0%  │
-│                               ││                               ││ 2 with a fix                  ││                               │
+╭ ● Security ───────────────────╮╭ ● Reliability ────────────────╮╭ ● Performance ────────────────╮╭ ● Maintainability ────────────╮
+│ 0  nothing found              ││ 1                             ││ 0  nothing found              ││ 0  nothing found              │
+│                               ││ ▲ 1                           ││                               ││                               │
+│ ░░░░░░░░░░░░░░░░░░░░░░░░  0%  ││ ████████░░░░░░░░░░░░░░░░ 33%  ││ ░░░░░░░░░░░░░░░░░░░░░░░░  0%  ││ ░░░░░░░░░░░░░░░░░░░░░░░░  0%  │
+│                               ││                               ││                               ││                               │
 ╰ enter opens ─────────────── 1 ╯╰──────────────────────────── 2 ╯╰──────────────────────────── 3 ╯╰──────────────────────────── 4 ╯
+╭ ● Style ──────────────────────╮╭ ● Accessibility ──────────────╮╭ ● Frameworks ─────────────────╮
+│ 2  +1 new                     ││ 0  nothing found              ││ 0  nothing found              │
+│ ▲ 2                           ││                               ││                               │
+│ ████████████████░░░░░░░░ 66%  ││ ░░░░░░░░░░░░░░░░░░░░░░░░  0%  ││ ░░░░░░░░░░░░░░░░░░░░░░░░  0%  │
+│ 2 with a fix                  ││                               ││                               │
+╰──────────────────────────── 5 ╯╰──────────────────────────── 6 ╯╰──────────────────────────── 7 ╯
 ╭ Since the baseline ──────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ 1 new · 2 known  ██████████░░░░░░░░░░░░░░░░░░░░   ✓ 1 safe fix, 1 that needs a look                                              │
 │ Total over the checks of this session ▅  steady                                                                                  │
@@ -17,20 +23,14 @@
 │ ▲      1 go:bool-literal-comparison                 ██████████ ││                                                                │
 │                                                                ││                                                                │
 │                                                                ││                                                                │
-│                                                                ││                                                                │
-│                                                                ││                                                                │
-│                                                                ││                                                                │
-│                                                                ││                                                                │
-│                                                                ││                                                                │
-│                                                                ││                                                                │
-│╭ Commands ─────────────────────────────────╮                   ││                                                                │
-││ new  show only new findings, or all again │                   ││                                                                │
-││ rule  the findings of a rule              │                   ││                                                                │
-││ file  the findings in a file              │                   ││                                                                │
-││ tier  check with another tier             │                   ││                                                                │
-││ help  all keys                            │                   ││                                                                │
-││ quit  leave tx0 ui                        │                   ││                                                                │
-││ rules  all findings by rule               │                   ││                                                                │
-││ files  all findings by file               │                   ││                                                                │
-╰╰───────────────────────────────────────────╯───────────────────╯╰────────────────────────────────────────────────────────────────╯
+│╭ Commands ───────────────────────────────────────────────────╮ ││                                                                │
+││ new  show only new findings, or all again                   │ ││                                                                │
+││ pack  the findings of a theme by pack, or of a pack by rule │ ││                                                                │
+││ rule  the findings of a rule                                │ ││                                                                │
+││ file  the findings in a file                                │ ││                                                                │
+││ tier  check with another tier                               │ ││                                                                │
+││ help  all keys                                              │ ││                                                                │
+││ quit  leave tx0 ui                                          │ ││                                                                │
+││ packs  all findings by pack                                 │ ││                                                                │
+╰╰─────────────────────────────────────────────────────────────╯─╯╰────────────────────────────────────────────────────────────────╯
  :

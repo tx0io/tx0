@@ -13,7 +13,7 @@
 // Rules name many kinds; importing them all reads better than listing them.
 #![allow(clippy::wildcard_imports)]
 
-use tx0_rule::{LanguagePack, Rule};
+use tx0_rule::LanguagePack;
 use tx0_sql::Dialect;
 use tx0_sql::kind::{
     CREATE_FUNCTION_STMT, CREATE_PACKAGE_BODY_STMT, CREATE_PACKAGE_STMT, CREATE_PROCEDURE_STMT,
@@ -64,7 +64,7 @@ pub fn pack(dialect: Option<Dialect>) -> LanguagePack {
         skips,
         tests,
         generated,
-        rules: rules::all(),
+        rules: tx0_rule::Rules::lazy(rules::all),
         summarize: None,
         imports: None,
     }
@@ -72,8 +72,8 @@ pub fn pack(dialect: Option<Dialect>) -> LanguagePack {
 
 /// The pack of a dialect with only the given rules, for tests.
 #[must_use]
-pub fn pack_with(dialect: Option<Dialect>, rules: Vec<Box<dyn Rule>>) -> LanguagePack {
-    LanguagePack { rules, ..pack(dialect) }
+pub fn pack_with(dialect: Option<Dialect>, rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
+    LanguagePack { rules: rules.into(), ..pack(dialect) }
 }
 
 fn parse_ansi(text: &[u8]) -> SyntaxTree {

@@ -38,7 +38,7 @@ pub fn overlay() -> Overlay {
         handles,
         largest: LARGEST,
         plain: pack_with(Vec::new()),
-        rules: rules(),
+        rules: tx0_rule::Rules::lazy(rules),
     }
 }
 
@@ -55,7 +55,7 @@ pub fn handles(path: &str) -> bool {
 /// The pack that reads files no language pack handles, with the given rules, for tests and
 /// for runs of the rules on single files.
 #[must_use]
-pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
+pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
     LanguagePack {
         language: &text::TEXT,
         extensions: &[],
@@ -65,7 +65,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         skips,
         tests,
         generated: |_| false,
-        rules,
+        rules: rules.into(),
         summarize: None,
         imports: None,
     }
@@ -174,6 +174,7 @@ impl Detector {
             params: Vec::new(),
             summary,
             version: 1,
+            depth: tx0_config::Depth::Fast,
         };
         Self { index, spec, info }
     }

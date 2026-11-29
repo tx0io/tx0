@@ -93,9 +93,13 @@ use std::sync::{Arc, Condvar, Mutex};
 
 use tx0_c_preprocess::builtin::{BUILTIN_INCLUDE, BUNDLES, LIBCXX_INCLUDE, MUSL_INCLUDE};
 use tx0_c_preprocess::{Config, Profile, Session, Severity, read_compile_commands};
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint, StableHasher};
 use tx0_rule::{Context, Environment, Report, View};
 use tx0_syntax::{SyntaxNode, SyntaxTree};
+
+/// The fingerprint domains of a unit's compile command and of a preprocessed view.
+static COMMAND: Domain = Domain::new("tx0 c unit command v1");
+static VIEW: Domain = Domain::new("tx0 c unit view v1");
 
 /// Sessions kept for the check threads; a thread waits while all are in use.
 const SESSIONS: usize = 4;
@@ -179,7 +183,7 @@ fn environment_for(root: &Path, machine: &Path, language: Language) -> Option<Bo
             if units.commands.contains_key(&path) || !language.covers(&path) {
                 continue;
             }
-            let mut hasher = StableHasher::new("tx0 c unit command v1");
+            let mut hasher = COMMAND.hasher();
             hasher.write(&domain);
             hasher.write(&profile_text);
             hasher.write(&command.directory.to_string_lossy().into_owned());
@@ -405,7 +409,7 @@ impl Environment for Units {
         if self.fallback {
             self.bundled_views.fetch_add(1, Ordering::Relaxed);
         }
-        let mut hasher = StableHasher::new("tx0 c unit view v1");
+        let mut hasher = VIEW.hasher();
         hasher.write(&setup.fingerprint);
         hasher.write(&unit.content_fingerprint(&session));
         let mut stopped = false;

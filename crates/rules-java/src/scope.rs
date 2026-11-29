@@ -39,6 +39,8 @@
 //! class of `java.lang` or one imported on demand: a file is taken to mean
 //! `java.lang.String` by `String` unless it declares or imports another `String` itself.
 
+use std::cmp::Reverse;
+use std::collections::{BTreeSet, BinaryHeap};
 use std::rc::Rc;
 use tx0_syntax::FastMap;
 
@@ -762,24 +764,60 @@ impl<'a> Collector<'a> {
             let name = tree.token(self.vars[decl.var as usize].name).text();
             by_name.entry(name).or_default().push(i);
         }
-        let mut refs = Vec::new();
-        for use_ in &self.uses {
+        // The uses of each declared name, in preorder as collected.
+        let mut uses_by_name: FastMap<&'a [u8], Vec<usize>> = FastMap::default();
+        for (u, use_) in self.uses.iter().enumerate() {
             let name = use_.token.text();
-            let Some(candidates) = by_name.get(name) else { continue };
-            let n = use_.node;
-            let best = candidates
-                .iter()
-                .map(|&i| &self.decls[i])
-                .filter(|d| d.start <= n && n < d.end)
-                .min_by_key(|d| (d.end - d.start, std::cmp::Reverse(d.start)));
-            let Some(best) = best else { continue };
-            if self.ambiguous.iter().any(|(t, start, end)| t.text() == name && *start <= n && n < *end) {
-                continue;
+            if by_name.contains_key(name) {
+                uses_by_name.entry(name).or_default().push(u);
             }
-            if use_.uncertain.is_some_and(|(start, end)| end - start < best.end - best.start) {
-                continue;
+        }
+        let mut ambiguous_by_name: FastMap<&[u8], Vec<Range>> = FastMap::default();
+        for (token, start, end) in &self.ambiguous {
+            ambiguous_by_name.entry(token.text()).or_default().push((*start, *end));
+        }
+        // Each name is resolved in one sweep over its uses, which come in increasing node
+        // order: declarations enter when their range starts and leave when the smallest of
+        // them has ended. The smallest visible range wins, then the latest start, then the
+        // first declaration.
+        let mut refs = Vec::new();
+        for (name, uses) in &uses_by_name {
+            let mut candidates = by_name[name].clone();
+            candidates.sort_by_key(|&i| self.decls[i].start);
+            let mut next = 0;
+            let mut visible: BTreeSet<(u32, Reverse<u32>, usize)> = BTreeSet::new();
+            let mut hidden = ambiguous_by_name.get(name).cloned().unwrap_or_default();
+            hidden.sort_unstable();
+            let mut next_hidden = 0;
+            let mut hidden_ends: BinaryHeap<Reverse<u32>> = BinaryHeap::new();
+            for &u in uses {
+                let use_ = &self.uses[u];
+                let n = use_.node;
+                while let Some(&i) = candidates.get(next).filter(|&&i| self.decls[i].start <= n) {
+                    let d = &self.decls[i];
+                    visible.insert((d.end.saturating_sub(d.start), Reverse(d.start), i));
+                    next += 1;
+                }
+                while visible.first().is_some_and(|&(.., i)| self.decls[i].end <= n) {
+                    visible.pop_first();
+                }
+                let Some(&(.., best)) = visible.first() else { continue };
+                let best = &self.decls[best];
+                while let Some(&(_, end)) = hidden.get(next_hidden).filter(|&&(start, _)| start <= n) {
+                    hidden_ends.push(Reverse(end));
+                    next_hidden += 1;
+                }
+                while hidden_ends.peek().is_some_and(|&Reverse(end)| end <= n) {
+                    hidden_ends.pop();
+                }
+                if !hidden_ends.is_empty() {
+                    continue;
+                }
+                if use_.uncertain.is_some_and(|(start, end)| end - start < best.end - best.start) {
+                    continue;
+                }
+                refs.push((use_.token.id(), best.var));
             }
-            refs.push((use_.token.id(), best.var));
         }
         refs.sort_by_key(|r| r.0);
         refs.dedup_by_key(|r| r.0);

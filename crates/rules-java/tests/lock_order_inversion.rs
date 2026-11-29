@@ -229,6 +229,36 @@ class Account {
     move();
   }
 
+  private final java.util.concurrent.locks.Lock queueLock = new java.util.concurrent.locks.ReentrantLock();
+
+  void setSuspended() {
+    queueLock.lock();
+    try {
+      wakeUp(); // want "`this` is taken here while `Account.queueLock` is held, and `doWait` takes them"
+    } finally {
+      queueLock.unlock();
+    }
+  }
+
+  private synchronized void wakeUp() {
+    notify();
+  }
+
+  void waitForOthers() {
+    queueLock.lock();
+    try {
+      doWait();
+    } finally {
+      queueLock.unlock();
+    }
+  }
+
+  private synchronized void doWait() {
+    queueLock.unlock();
+    move();
+    queueLock.lock();
+  }
+
   private final Object outer = new Object();
   private final Object inner = new Object();
 

@@ -118,7 +118,8 @@ fn collect(cx: &Context<'_>, scopes: &Scopes<'_>) -> Vec<Pattern> {
 
 /// The pattern as alternatives of sequences, or `None` if it is malformed.
 pub(crate) fn parse(pattern: &str, unicode: bool) -> Option<Vec<Vec<Node>>> {
-    let mut parser = Parser { chars: pattern.char_indices().collect(), at: 0, unicode, failed: false };
+    let mut parser =
+        Parser { chars: pattern.char_indices().collect(), at: 0, unicode, failed: false, depth: 0 };
     let out = parser.alternatives()?;
     (parser.at == parser.chars.len() && !parser.failed).then_some(out)
 }
@@ -129,7 +130,12 @@ struct Parser {
     unicode: bool,
     /// Set when a malformed quantifier is found.
     failed: bool,
+    /// Groups around the current position.
+    depth: u32,
 }
+
+/// Groups within each other in a pattern, at most; a deeper pattern is not looked at.
+const MAX_GROUP_DEPTH: u32 = 256;
 
 impl Parser {
     fn peek(&self) -> Option<char> {
@@ -158,6 +164,10 @@ impl Parser {
             let start = self.offset();
             if let Some((min, max)) = self.quantifier() {
                 let atom = out.pop()?;
+                // `a**` is a syntax error: nothing to repeat.
+                if matches!(atom.kind, Kind::Quantified { .. }) {
+                    return None;
+                }
                 if self.peek() == Some('?') {
                     self.at += 1;
                 }
@@ -206,7 +216,13 @@ impl Parser {
         let kind = match c {
             '(' => {
                 let (capturing, lookaround) = self.group_head()?;
-                let body = self.alternatives()?;
+                if self.depth >= MAX_GROUP_DEPTH {
+                    return None;
+                }
+                self.depth += 1;
+                let body = self.alternatives();
+                self.depth -= 1;
+                let body = body?;
                 if self.peek() != Some(')') {
                     return None;
                 }
@@ -416,5 +432,21 @@ mod tests {
         let parsed = parse("[^a-c]", false).expect("valid");
         assert_eq!(parsed[0][0].kind, Kind::Class { negated: true, items: vec![ClassItem::Range('a', 'c')] });
         assert_eq!(parse("a||b", false).map(|p| p.len()), Some(3));
+        assert!(parse("a**", false).is_none());
+        assert!(parse("a+?", false).is_some());
+    }
+
+    #[test]
+    fn deep_patterns_are_not_looked_at() {
+        let deep = format!("{}a{}", "(".repeat(100_000), ")".repeat(100_000));
+        let parsed = std::thread::Builder::new()
+            .stack_size(1 << 20)
+            .spawn(move || parse(&deep, false).is_none())
+            .expect("spawn a parser thread")
+            .join()
+            .expect("the parser thread finished");
+        assert!(parsed);
+        assert!(parse(&format!("{}a{}", "(".repeat(200), ")".repeat(200)), false).is_some());
+        assert!(parse(&format!("a{}", "+".repeat(100_000)), false).is_none());
     }
 }

@@ -11,6 +11,22 @@
 /// of the pattern and path lengths, whatever the pattern.
 #[must_use]
 pub fn glob_match(glob: &[u8], path: &[u8]) -> bool {
+    // A literal, and `*` before a literal (as `*.rs`), need no table.
+    let special = |b: &u8| matches!(b, b'*' | b'?' | b'[' | b'\\');
+    if !glob.iter().any(special) {
+        return glob == path;
+    }
+    if let [b'*', suffix @ ..] = glob
+        && !suffix.is_empty()
+        && !suffix.iter().any(special)
+    {
+        return path.ends_with(suffix) && !path[..path.len() - suffix.len()].contains(&b'/');
+    }
+    general(glob, path)
+}
+
+/// [`glob_match`] for any pattern.
+fn general(glob: &[u8], path: &[u8]) -> bool {
     thread_local! {
         static MEMO: std::cell::RefCell<Vec<Option<bool>>> = const { std::cell::RefCell::new(Vec::new()) };
     }
@@ -119,4 +135,24 @@ fn class(glob: &[u8], start: usize) -> Option<(impl Fn(u8) -> bool + '_, usize)>
         hit != negated
     };
     Some((matches, i + 1))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{general, glob_match};
+
+    #[test]
+    fn shortcuts_match_as_the_general_matcher_does() {
+        let globs = ["a.rs", "src/a.rs", "*.rs", "*/a.rs", "*s", "*", "*a/b", "a", ""];
+        let paths = ["a.rs", "src/a.rs", "b/a.rs", ".rs", "rs", "x.rs/y", "a/b", "xa/b", "x/a/b", "a", ""];
+        for glob in globs {
+            for path in paths {
+                assert_eq!(
+                    glob_match(glob.as_bytes(), path.as_bytes()),
+                    general(glob.as_bytes(), path.as_bytes()),
+                    "{glob} on {path}"
+                );
+            }
+        }
+    }
 }

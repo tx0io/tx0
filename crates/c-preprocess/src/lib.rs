@@ -124,7 +124,7 @@ use std::ops::Range;
 use std::path::Path;
 use std::sync::Arc;
 
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Domain, Fingerprint};
 use tx0_syntax::SyntaxTree;
 
 pub use config::{
@@ -217,11 +217,6 @@ impl Session {
         self.caching = on;
     }
 
-    /// Drops all cached headers.
-    pub fn clear_cache(&mut self) {
-        self.cache.clear();
-    }
-
     /// Number of cached header entries.
     #[must_use]
     pub fn cached_headers(&self) -> usize {
@@ -258,12 +253,6 @@ impl Session {
     #[must_use]
     pub fn file_text(&self, file: FileId) -> &[u8] {
         &self.files.get(file).text
-    }
-
-    /// The content fingerprint of a file.
-    #[must_use]
-    pub fn file_fingerprint(&self, file: FileId) -> Fingerprint {
-        self.files.get(file).fingerprint
     }
 
     /// The file and byte offset of a file location; `None` for other locations.
@@ -361,7 +350,8 @@ impl Unit {
     /// included it.
     #[must_use]
     pub fn content_fingerprint(&self, session: &Session) -> Fingerprint {
-        let mut hasher = StableHasher::new("tx0 c unit content v1");
+        static DOMAIN: Domain = Domain::new("tx0 c unit content v1");
+        let mut hasher = DOMAIN.hasher();
         for file in self.main.iter().chain(&self.files) {
             hasher.write(session.files.get(*file).fingerprint.as_bytes());
         }
