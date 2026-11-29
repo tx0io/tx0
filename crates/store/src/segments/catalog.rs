@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use tx0_fingerprint::Fingerprint;
 
-use super::disk;
+use super::disk::{self, At};
 use super::format::{
     self, RECORD_HEADER, RECORD_OVERHEAD, RecordHasher, SEGMENT_HEADER, SEGMENT_HEADER_LEN, SIDECAR_ENTRY,
     parse_record_header,
@@ -88,10 +88,10 @@ pub(crate) fn list(dir: &Path) -> io::Result<Listing> {
     let items = match fs::read_dir(dir) {
         Ok(items) => items,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(listing),
-        Err(error) => return Err(error),
+        Err(error) => return Err(error).at(dir),
     };
     for item in items {
-        let file_name = item?.file_name();
+        let file_name = item.at(dir)?.file_name();
         let Some(name) = file_name.to_str() else { continue };
         let Some((stem, ext)) = name.split_once('.') else { continue };
         if Path::new(name).extension().is_some_and(|e| e == "tmp") {
@@ -124,18 +124,19 @@ pub(crate) fn list(dir: &Path) -> io::Result<Listing> {
 /// Opens segment `id` for reading and returns it with its length, if it exists and starts
 /// with its own header. A segment that a writer has only just created may not have one yet.
 pub(crate) fn open_segment(dir: &Path, id: u64) -> io::Result<Option<(File, u64)>> {
-    let file = match File::open(segment_path(dir, id, SEGMENT)) {
+    let path = segment_path(dir, id, SEGMENT);
+    let file = match File::open(&path) {
         Ok(file) => file,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error),
+        Err(error) => return Err(error).at(&path),
     };
-    let len = file.metadata()?.len();
+    let len = file.metadata().at(&path)?.len();
     let mut header = [0; SEGMENT_HEADER_LEN];
     match disk::read_exact_at(&file, &mut header, 0) {
         Ok(()) if header == format::segment_header(id) => Ok(Some((file, len))),
         Ok(()) => Ok(None),
         Err(error) if error.kind() == ErrorKind::UnexpectedEof => Ok(None),
-        Err(error) => Err(error),
+        Err(error) => Err(error).at(&path),
     }
 }
 
@@ -348,7 +349,7 @@ impl Active {
                 }
                 return Ok(());
             }
-            Err(error) => return Err(error),
+            Err(error) => return Err(error).at(&segment_path(dir, id, SIDECAR)),
         };
         let start = usize::try_from(read).unwrap_or(usize::MAX).min(bytes.len());
         let mut consumed = read;
@@ -443,9 +444,9 @@ impl Catalog {
             let run = match known.remove(name) {
                 Some(run) if Some(run.file_len()) == len => Some(run),
                 _ => match File::open(&path) {
-                    Ok(file) => Run::open(&file)?.map(Arc::new),
+                    Ok(file) => Run::open(&file).at(&path)?.map(Arc::new),
                     Err(error) if error.kind() == ErrorKind::NotFound => None,
-                    Err(error) => return Err(error),
+                    Err(error) => return Err(error).at(&path),
                 },
             };
             if let Some(run) = run {
@@ -516,10 +517,11 @@ impl Files {
         if let Some(file) = super::lock(&self.open).get(&id) {
             return Ok(Some(Arc::clone(file)));
         }
-        let file = match File::open(segment_path(dir, id, SEGMENT)) {
+        let path = segment_path(dir, id, SEGMENT);
+        let file = match File::open(&path) {
             Ok(file) => Arc::new(file),
             Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error),
+            Err(error) => return Err(error).at(&path),
         };
         let mut open = super::lock(&self.open);
         if open.len() >= OPEN_FILES {

@@ -18,6 +18,7 @@ use std::process;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, RwLock};
 
+use super::disk::At;
 use super::format::{self, Marks};
 use super::{Catalog, disk, lock, read, write};
 
@@ -116,7 +117,7 @@ impl MarkLog {
 
     /// Picks a file name no other process uses: process ids are reused over time.
     fn claim(&self) -> io::Result<PathBuf> {
-        fs::create_dir_all(&self.dir)?;
+        fs::create_dir_all(&self.dir).at(&self.dir)?;
         let id = process::id();
         let mut n = 0u64;
         loop {
@@ -136,10 +137,10 @@ impl MarkLog {
         let items = match fs::read_dir(&self.dir) {
             Ok(items) => items,
             Err(error) if error.kind() == ErrorKind::NotFound => return self.flush_locked(&mut own, state),
-            Err(error) => return Err(error),
+            Err(error) => return Err(error).at(&self.dir),
         };
         for item in items {
-            let item = item?;
+            let item = item.at(&self.dir)?;
             let path = item.path();
             let named_like_marks = item
                 .file_name()
@@ -152,7 +153,7 @@ impl MarkLog {
             let bytes = match fs::read(&path) {
                 Ok(bytes) => bytes,
                 Err(error) if error.kind() == ErrorKind::NotFound => continue,
-                Err(error) => return Err(error),
+                Err(error) => return Err(error).at(&path),
             };
             for marks in format::decode_marks(&bytes).unwrap_or_default() {
                 let reads = write(state).read_set(marks.segment);

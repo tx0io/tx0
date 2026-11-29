@@ -11,10 +11,21 @@ use std::io::{self, ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+/// Names the file an operation failed on in its error, keeping the kind of the error.
+pub(crate) trait At<T> {
+    fn at(self, path: &Path) -> io::Result<T>;
+}
+
+impl<T> At<T> for io::Result<T> {
+    fn at(self, path: &Path) -> io::Result<T> {
+        self.map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", path.display())))
+    }
+}
+
 /// Opens a file for appending. This changes nothing, so it is not a step. The handle may
 /// read as well, which Windows requires of a handle that locks.
 pub(crate) fn open_append(path: &Path) -> io::Result<File> {
-    OpenOptions::new().read(true).append(true).open(path)
+    OpenOptions::new().read(true).append(true).open(path).at(path)
 }
 
 pub(crate) fn write(file: &mut File, bytes: &[u8]) -> io::Result<()> {
@@ -39,7 +50,7 @@ pub(crate) fn remove(path: &Path) -> io::Result<()> {
         return Err(kill_error());
     }
     match tx0_sys::fs::remove_file(path) {
-        Err(error) if error.kind() != ErrorKind::NotFound => Err(error),
+        Err(error) if error.kind() != ErrorKind::NotFound => Err(error).at(path),
         _ => Ok(()),
     }
 }
@@ -52,7 +63,7 @@ pub(crate) fn claim(path: &Path) -> io::Result<bool> {
     match OpenOptions::new().write(true).create_new(true).open(path) {
         Ok(_) => Ok(true),
         Err(error) if error.kind() == ErrorKind::AlreadyExists => Ok(false),
-        Err(error) => Err(error),
+        Err(error) => Err(error).at(path),
     }
 }
 
@@ -66,9 +77,9 @@ pub(crate) fn create_new(path: &Path, bytes: &[u8]) -> io::Result<Option<File>> 
     let mut file = match OpenOptions::new().read(true).append(true).create_new(true).open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == ErrorKind::AlreadyExists => return Ok(None),
-        Err(error) => return Err(error),
+        Err(error) => return Err(error).at(path),
     };
-    write(&mut file, bytes)?;
+    write(&mut file, bytes).at(path)?;
     Ok(Some(file))
 }
 
@@ -84,7 +95,7 @@ pub(crate) fn commit(temp: &Path, file: &File, path: &Path) -> io::Result<()> {
     if killed() {
         return Err(kill_error());
     }
-    tx0_sys::fs::rename(temp, path)?;
+    tx0_sys::fs::rename(temp, path).at(path)?;
     sync_parent(path)
 }
 
@@ -95,14 +106,14 @@ pub(crate) fn commit(temp: &Path, file: &File, path: &Path) -> io::Result<()> {
 pub(crate) fn replace(path: &Path, bytes: &[u8], durable: bool) -> io::Result<()> {
     let temp = temp_path(path);
     let mut file = create_truncated(&temp)?;
-    write(&mut file, bytes)?;
+    write(&mut file, bytes).at(&temp)?;
     if durable {
-        sync(&file)?;
+        sync(&file).at(&temp)?;
     }
     if killed() {
         return Err(kill_error());
     }
-    tx0_sys::fs::rename(&temp, path)?;
+    tx0_sys::fs::rename(&temp, path).at(path)?;
     if durable { sync_parent(path) } else { Ok(()) }
 }
 
@@ -119,7 +130,7 @@ fn create_truncated(path: &Path) -> io::Result<File> {
     if killed() {
         return Err(kill_error());
     }
-    OpenOptions::new().write(true).create(true).truncate(true).open(path)
+    OpenOptions::new().write(true).create(true).truncate(true).open(path).at(path)
 }
 
 /// Makes a change to the entries of `path`'s directory durable. Only Unix offers this; other

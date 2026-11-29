@@ -59,6 +59,7 @@ mod run;
 mod tests;
 
 use catalog::{Active, Catalog, Entry, Files, Location, MAX_RECORDS, SEGMENT, SIDECAR};
+use disk::At;
 use format::{RECORD_OVERHEAD, SEGMENT_HEADER};
 use marks::MarkLog;
 use run::{Listed, Row, Run, RunWriter};
@@ -454,7 +455,7 @@ impl SegmentStore {
             }
         }
         writer.flush(self)?;
-        disk::sync(&writer.segment)?;
+        disk::sync(&writer.segment).at(&catalog::segment_path(&view.dir, writer.id, SEGMENT))?;
         disk::remove(&catalog::segment_path(&view.dir, id, SEGMENT))?;
         view.files.forget(id);
         let empty: Vec<String> = {
@@ -822,13 +823,13 @@ impl View {
 
     /// Takes the store lock, waiting for it or not.
     fn lock_maintenance(&self, wait: bool) -> io::Result<Option<File>> {
-        let file =
-            OpenOptions::new().write(true).create(true).truncate(false).open(self.root.join("lock"))?;
+        let path = self.root.join("lock");
+        let file = OpenOptions::new().write(true).create(true).truncate(false).open(&path).at(&path)?;
         if wait {
-            tx0_sys::lock::lock(&file)?;
+            tx0_sys::lock::lock(&file).at(&path)?;
             return Ok(Some(file));
         }
-        Ok(tx0_sys::lock::try_lock(&file)?.then_some(file))
+        Ok(tx0_sys::lock::try_lock(&file).at(&path)?.then_some(file))
     }
 
     /// Merges runs as sealing does, if no other handle holds the store lock.
@@ -850,9 +851,10 @@ impl View {
                 catalog.active.remove(&row.id);
                 return catalog.refresh(&self.dir).map(drop);
             }
-            Err(error) => return Err(error),
+            Err(error) => return Err(error).at(&path),
         };
-        let run = Run::open(&file)?.ok_or_else(|| io::Error::other("a run just written is not a run"))?;
+        let run =
+            Run::open(&file).at(&path)?.ok_or_else(|| io::Error::other("a run just written is not a run"))?;
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_owned();
         let mut catalog = write(&self.catalog);
         catalog.active.remove(&row.id);
@@ -1097,16 +1099,16 @@ fn try_lock_sidecar(dir: &Path, id: u64) -> io::Result<Option<File>> {
         Err(error) if cfg!(windows) && error.kind() == ErrorKind::PermissionDenied => return Ok(None),
         Err(error) => return Err(error),
     };
-    if !tx0_sys::lock::try_lock(&file)? {
+    if !tx0_sys::lock::try_lock(&file).at(&path)? {
         return Ok(None);
     }
     // The writer that sealed the segment may have removed the sidecar and let go of it
     // between the opening and the locking: then the lock is on a file that is no longer there.
     match fs::metadata(&path) {
-        Ok(meta) if same_file(&meta, &file.metadata()?) => Ok(Some(file)),
+        Ok(meta) if same_file(&meta, &file.metadata().at(&path)?) => Ok(Some(file)),
         Ok(_) => Ok(None),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error),
+        Err(error) => Err(error).at(&path),
     }
 }
 
@@ -1152,10 +1154,11 @@ impl Writer {
         for id in ids {
             let Some(sidecar) = try_lock_sidecar(&view.dir, id)? else { continue };
             let Some((file, file_len)) = catalog::open_segment(&view.dir, id)? else { continue };
-            let bytes = match fs::read(catalog::segment_path(&view.dir, id, SIDECAR)) {
+            let path = catalog::segment_path(&view.dir, id, SIDECAR);
+            let bytes = match fs::read(&path) {
                 Ok(bytes) => bytes,
                 Err(error) if error.kind() == ErrorKind::NotFound => continue,
-                Err(error) => return Err(error),
+                Err(error) => return Err(error).at(&path),
             };
             let records: Vec<(Fingerprint, u64)> = format::decode_sidecar(&bytes).collect();
             let end = records
@@ -1241,7 +1244,7 @@ impl Writer {
                 id += 1;
                 continue;
             };
-            if !tx0_sys::lock::try_lock(&sidecar)? {
+            if !tx0_sys::lock::try_lock(&sidecar).at(&path)? {
                 id += 1;
                 continue;
             }
@@ -1250,7 +1253,7 @@ impl Writer {
                 id += 1;
                 continue;
             };
-            let mut active = Active::new(File::open(&segment_path)?);
+            let mut active = Active::new(File::open(&segment_path).at(&segment_path)?);
             active.own = true;
             write(&view.catalog).active.insert(id, active);
             store.own.store(id, Ordering::Release);
@@ -1299,8 +1302,13 @@ impl Writer {
         if self.buffer.is_empty() {
             return Ok(());
         }
+        let dir = &store.view.dir;
         let written = disk::write(&mut self.segment, &self.buffer)
-            .and_then(|()| disk::write(&mut self.sidecar, &self.sidecar_buffer));
+            .at(&catalog::segment_path(dir, self.id, SEGMENT))
+            .and_then(|()| {
+                disk::write(&mut self.sidecar, &self.sidecar_buffer)
+                    .at(&catalog::segment_path(dir, self.id, SIDECAR))
+            });
         self.buffer.clear();
         self.sidecar_buffer.clear();
         self.buffer.shrink_to(BUFFER * 2);
@@ -1328,7 +1336,7 @@ impl Writer {
         let view = &store.view;
         self.sealing = true;
         self.flush(store)?;
-        disk::sync(&self.segment)?;
+        disk::sync(&self.segment).at(&catalog::segment_path(&view.dir, self.id, SEGMENT))?;
         let mut offset = SEGMENT_HEADER;
         let entries: Vec<Entry> = self
             .records
