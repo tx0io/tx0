@@ -271,6 +271,39 @@ impl Memory {
     }
 }
 
+/// A file's findings with its suppressions applied, the positions its analysis recorded, and
+/// whether it has syntax errors.
+type Finished = (FileReport, Vec<(u32, tx0_diagnostics::Position)>, bool);
+
+/// Files below this many are finished on the calling thread.
+const FINISH_ALONE: usize = 512;
+
+/// Takes the analysis of every readable outcome and finishes it: on all cores when there are
+/// many, in the order of `outcomes` either way.
+fn finish_all(outcomes: &mut [(usize, FileOutcome)], request: &Request<'_>) -> Vec<Option<Finished>> {
+    let one = |outcome: &mut FileOutcome| -> Option<Finished> {
+        if outcome.unreadable {
+            return None;
+        }
+        let mut analysis = outcome.analysis.take()?;
+        let positions = mem::take(&mut analysis.positions);
+        let syntax_errors = analysis.syntax_errors > 0;
+        Some((finish(analysis, &outcome.path, request.today), positions, syntax_errors))
+    };
+    let threads = request.threads.max(1);
+    if outcomes.len() < FINISH_ALONE || threads == 1 {
+        return outcomes.iter_mut().map(|(_, o)| one(o)).collect();
+    }
+    let part = outcomes.len().div_ceil(threads);
+    thread::scope(|scope| {
+        let handles: Vec<_> = outcomes
+            .chunks_mut(part)
+            .map(|chunk| scope.spawn(move || chunk.iter_mut().map(|(_, o)| one(o)).collect::<Vec<_>>()))
+            .collect();
+        handles.into_iter().flat_map(|h| h.join().expect("finishing threads do not panic")).collect()
+    })
+}
+
 /// Encoded analyses on their way to the thread that writes the cache.
 type Sink = mpsc::SyncSender<(Fingerprint, Vec<u8>)>;
 
@@ -826,22 +859,24 @@ impl Checker {
         report.second_phase = project::run(self, request, &mut second);
         drop(second);
         report.notes = environments.iter().flatten().flat_map(|e| e.notes()).collect();
-        for (_, outcome) in outcomes {
+        // Suppressions are applied on all cores for a large check; the results are merged in
+        // the order of the files.
+        let finished = finish_all(&mut outcomes, request);
+        for ((_, outcome), finished) in outcomes.into_iter().zip(finished) {
             if outcome.unreadable {
                 report.unreadable.push(outcome.path);
                 continue;
             }
-            let Some(mut analysis) = outcome.analysis else { continue };
+            let Some((file, positions, syntax_errors)) = finished else { continue };
             report.checked += 1;
             report.cached += usize::from(outcome.cached);
             report.contents.insert(outcome.path.clone(), outcome.content);
-            if analysis.syntax_errors > 0 {
+            if syntax_errors {
                 report.with_syntax_errors.push(outcome.path.clone());
             }
-            if !analysis.positions.is_empty() {
-                report.positions.insert(outcome.path.clone(), std::mem::take(&mut analysis.positions));
+            if !positions.is_empty() {
+                report.positions.insert(outcome.path, positions);
             }
-            let file = finish(analysis, &outcome.path, request.today);
             report.suppressed += file.suppressed;
             report.findings.extend(file.findings);
             report.problems.extend(file.problems);
