@@ -223,6 +223,7 @@ ordered by tier.
 | strict | `tx0/go:unconditional-recursion` | warning | bug | a function calls itself before anything could stop it, so it recurses until the stack overflows |
 | strict | `tx0/go:unreachable-code` | warning | bug | code that can never run |
 | strict | `tx0/go:untyped-constant-in-group` | warning | bug | a constant in a group of typed constants has a value but no type, so it is untyped |
+| all | `tx0/go:unguarded-field` | warning | bug, concurrency | a struct field that is written under the struct's mutex is accessed elsewhere without it |
 
 ### Maintainability
 
@@ -412,6 +413,9 @@ ordered by tier.
 | strict | `tx0/python:s3-call-without-bucket-owner` | note | security | a boto3 S3 call names a bucket without `ExpectedBucketOwner`, so it would also act on a bucket of the same name in another account |
 | strict | `tx0/python:security-group-open-egress` | note | security | an AWS CDK security group allows all outbound traffic, which lets a compromised instance reach anything |
 | strict | `tx0/python:unencrypted-connection` | warning | security, cwe-319 | a connection is opened with FTP or Telnet, which encrypt nothing |
+| all | `tx0/python:regex-backtracking-on-input` | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| all | `tx0/python:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
+| all | `tx0/python:regex-polynomial-backtracking` | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 ### Reliability
 
@@ -593,6 +597,7 @@ ordered by tier.
 | strict | `tx0/python:unparsable-number-literal` | warning | bug | `int` or `float` is given a string literal it cannot read as a number |
 | strict | `tx0/python:unreachable-code` | warning | bug | code that can never run |
 | strict | `tx0/python:zip-without-strict` | warning | bug | `zip` is called on several iterables without `strict`, so a length mismatch is silently cut off |
+| all | `tx0/python:none-dereference-across-calls` | warning | bug, deep | the result of a call that can return `None` is used without a check |
 
 ### Maintainability
 
@@ -863,6 +868,9 @@ ordered by tier.
 | strict | `tx0/ts:policy-on-all-resources` | warning | security | an IAM policy statement applies its actions to every resource with `"*"` |
 | strict | `tx0/ts:request-value-logged` | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | strict | `tx0/ts:unversioned-bucket` | warning | security | an S3 bucket keeps no earlier versions of its objects |
+| all | `tx0/ts:regex-backtracking-on-input` | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| all | `tx0/ts:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
+| all | `tx0/ts:regex-polynomial-backtracking` | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 ### Reliability
 
@@ -1082,6 +1090,7 @@ ordered by tier.
 | strict | `tx0/ts:unreachable-code` | warning | bug | code that can never run |
 | strict | `tx0/ts:unsafe-optional-chaining` | warning | bug | a `?.` chain ends where `undefined` throws a `TypeError` |
 | strict | `tx0/ts:wrong-loop-direction` | warning | bug | a loop steps its counter away from the bound of its condition |
+| all | `tx0/ts:null-dereference-across-calls` | warning | bug, deep | the result of a call that can return `null` or `undefined` is used without a check |
 
 ### Maintainability
 
@@ -1434,6 +1443,9 @@ ordered by tier.
 | strict | `tx0/java:unbounded-archive-entries` | warning | security, cwe-409 | archive entries are read without any check of their size or count, so a small archive can expand to fill memory or disk |
 | strict | `tx0/java:unencrypted-url` | warning | security, cwe-319 | a connection address uses a protocol without encryption |
 | strict | `tx0/java:webview-javascript-enabled` | warning | security, cwe-79 | JavaScript is switched on for a WebView |
+| all | `tx0/java:regex-backtracking-on-input` | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| all | `tx0/java:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
+| all | `tx0/java:regex-polynomial-backtracking` | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 ### Reliability
 
@@ -1676,6 +1688,8 @@ ordered by tier.
 | strict | `tx0/java:value-based-identity` | error | bug | values of a value-based class such as LocalDate or Optional are compared with == or != |
 | strict | `tx0/java:wrong-loop-direction` | warning | bug | a loop steps its counter away from the bound of its condition |
 | strict | `tx0/java:zero-core-threads` | warning | bug, concurrency | a scheduled executor is built with a core pool size of 0, so its delayed tasks lack a thread |
+| all | `tx0/java:lock-order-inversion` | error | bug, concurrency | two methods take the same two locks in opposite orders, so two threads can deadlock |
+| all | `tx0/java:protocol-violation` | error | bug | a method is called on an object in a state where its type's protocol forbids it, such as a cipher before `init` or a result set after `close` |
 
 ### Maintainability
 
@@ -2176,6 +2190,7 @@ ordered by tier.
 | strict | `tx0/kotlin:static-context-reference` | warning | bug, android | a `Context`, activity, fragment or view is kept in a static property, which leaks it |
 | strict | `tx0/kotlin:swallowed-cancellation` | warning | bug, concurrency | a `CancellationException` is caught and not thrown again, so the coroutine keeps running |
 | strict | `tx0/kotlin:unconfined-dispatcher` | warning | concurrency | `Dispatchers.Unconfined` runs a coroutine on whatever thread resumes it |
+| all | `tx0/kotlin:null-dereference-across-calls` | warning | bug, deep | the result of a call that can return `null`, often a Java method, is used without a check |
 
 ### Maintainability
 
@@ -2705,7 +2720,6 @@ ordered by tier.
 | default | `tx0/php:fetch-url-from-request` | error | security, cwe-918 | the server fetches a URL taken from request input |
 | default | `tx0/php:hardcoded-encryption-key` | error | security, cwe-321 | data is encrypted with a key written in the code |
 | default | `tx0/php:ldap-anonymous-bind` | error | security, cwe-287 | an LDAP bind is made without a password |
-| default | `tx0/php:ldap-filter-from-request` | error | security, cwe-90 | an LDAP filter or base is built from request input |
 | default | `tx0/php:loose-hash-comparison` | error | bug, security, cwe-697 | a hash is compared with `==` or `!=` |
 | default | `tx0/php:mail-header-from-request` | error | security, cwe-93 | mail headers or sendmail options are built from request input |
 | default | `tx0/php:method-from-request` | error | security, cwe-470 | a method to call is chosen by request input |
@@ -2728,7 +2742,6 @@ ordered by tier.
 | default | `tx0/php:weak-password-cost` | error | security, cwe-916 | a password hash is made with a low work factor |
 | default | `tx0/php:weak-rsa-key` | error | security, cwe-326 | a key pair is generated with fewer than 2048 bits |
 | default | `tx0/php:weak-tls-version` | error | security, cwe-327 | a connection is set to use SSL or TLS before 1.2 |
-| default | `tx0/php:xpath-from-request` | error | security, cwe-643 | an XPath expression is built from request input |
 | recommended | `tx0/php:ajax-handler-without-capability` | warning | security, cwe-862 | a WordPress AJAX handler does not check the user's capabilities |
 | recommended | `tx0/php:ajax-handler-without-nonce` | warning | security, cwe-352 | a WordPress AJAX or admin-post handler does not check a nonce |
 | recommended | `tx0/php:all-proxies-trusted` | warning | security, cwe-348 | every address is trusted as a proxy |
@@ -2741,9 +2754,11 @@ ordered by tier.
 | recommended | `tx0/php:eval-call` | warning | security, cwe-95 | a string built at run time is run with `eval` |
 | recommended | `tx0/php:hardcoded-credential` | warning | security, cwe-798 | a password or secret key is written into the source as a literal |
 | recommended | `tx0/php:include-from-request` | error | security, cwe-98 | a file to include is chosen by request input |
+| recommended | `tx0/php:ldap-filter-from-request` | warning | security, cwe-90 | an LDAP filter or base is built from request input |
 | recommended | `tx0/php:log-from-request` | warning | security, cwe-117 | request input is written to a log as it is |
 | recommended | `tx0/php:mass-assignment-from-request` | warning | security, cwe-915 | all request fields are written to a model at once |
 | recommended | `tx0/php:model-unguarded` | warning | security, cwe-915 | mass assignment protection of a model is turned off |
+| recommended | `tx0/php:open-redirect` | warning | security, cwe-601 | a script redirects to a location taken from the request without a check |
 | recommended | `tx0/php:option-name-from-request` | warning | security, cwe-15 | the name of a setting to change is taken from request input |
 | recommended | `tx0/php:path-from-request` | warning | security, cwe-22 | a file path or URL is taken from request input |
 | recommended | `tx0/php:permissive-umask` | warning | security, cwe-732 | the file creation mask lets other users write new files |
@@ -2753,13 +2768,20 @@ ordered by tier.
 | recommended | `tx0/php:redirect-from-request` | warning | security, cwe-601 | a redirect target is taken from request input |
 | recommended | `tx0/php:redirect-without-exit` | warning | security, cwe-698 | a redirect is not followed by `exit` |
 | recommended | `tx0/php:regex-from-request` | warning | security, cwe-1333 | a regular expression is built from request input |
+| recommended | `tx0/php:request-path-in-file-access` | warning | security, cwe-22 | a file is opened, written or included at a path taken from an HTTP request without a check |
+| recommended | `tx0/php:request-url-fetched` | warning | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
+| recommended | `tx0/php:request-value-deserialized` | warning | security, cwe-502 | data taken from an HTTP request is passed to `unserialize` |
+| recommended | `tx0/php:request-value-in-command` | warning | security, cwe-78 | a command is run with a value taken from an HTTP request |
+| recommended | `tx0/php:request-value-in-page` | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
 | recommended | `tx0/php:rsa-without-oaep` | warning | security, cwe-780 | RSA encryption is used without OAEP padding |
 | recommended | `tx0/php:secret-compared-with-equals` | warning | security, cwe-208 | a token, signature or hash is compared with `==` or `===` |
 | recommended | `tx0/php:session-id-from-request` | warning | security, cwe-384 | the session id is set from request input |
+| recommended | `tx0/php:sql-query-from-request` | warning | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | recommended | `tx0/php:unescaped-shell-argument` | warning | security, cwe-78 | a value is put into a shell command without escaping |
 | recommended | `tx0/php:weak-password-hash` | error | security, cwe-916 | a password is hashed with a fast general-purpose hash |
 | recommended | `tx0/php:world-writable-permission` | warning | security, cwe-732 | a file is made writable by every user |
 | recommended | `tx0/php:xml-external-entities` | warning | security, cwe-611 | XML parsing is set to load external entities |
+| recommended | `tx0/php:xpath-from-request` | warning | security, cwe-643 | an XPath expression is built from request input |
 | strict | `tx0/php:any-origin-allowed` | warning | security, cwe-942 | a response allows every origin to read it across sites |
 | strict | `tx0/php:cookie-without-protection` | warning | security, cwe-614 | a cookie is set without the secure and httponly flags |
 | strict | `tx0/php:dynamic-include` | warning | security, cwe-98 | a file is included from a path that depends on a variable |
@@ -2768,10 +2790,14 @@ ordered by tier.
 | strict | `tx0/php:extract-call` | warning | security, cwe-621 | array keys are turned into local variables with `extract` |
 | strict | `tx0/php:forwarded-ip-trusted` | warning | security, cwe-348 | a client address is read from a header the client controls |
 | strict | `tx0/php:hardcoded-ip-address` | note | security, cwe-547 | an IP address is written in the code |
+| strict | `tx0/php:request-value-logged` | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | strict | `tx0/php:shell-command-call` | warning | security, cwe-78 | a shell command is run |
 | strict | `tx0/php:sql-built-by-concatenation` | warning | security, cwe-89 | an SQL query is built by pasting values into its text |
 | strict | `tx0/php:unrestricted-unserialize` | warning | security, cwe-502 | data is unserialized without limiting the classes it may create |
 | strict | `tx0/php:weak-hash-function` | warning | security, cwe-328 | data is hashed with MD5 or SHA-1 |
+| all | `tx0/php:regex-backtracking-on-input` | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| all | `tx0/php:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
+| all | `tx0/php:regex-polynomial-backtracking` | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 ### Reliability
 
@@ -3244,17 +3270,22 @@ ordered by tier.
 | recommended | `tx0/csharp:hardcoded-credential` | warning | security, cwe-798 | a password or secret is written in the code as a string literal |
 | recommended | `tx0/csharp:insecure-deserializer` | warning | security, cwe-502 | a serializer that can create any type from its input is used |
 | recommended | `tx0/csharp:key-derivation-default-hash` | warning | security, cwe-916 | `Rfc2898DeriveBytes` is created without a hash algorithm, so it uses SHA-1 |
+| recommended | `tx0/csharp:ldap-filter-from-request` | warning | security, cwe-90 | an LDAP search filter or path contains a value taken from an HTTP request |
 | recommended | `tx0/csharp:ldap-filter-from-strings` | warning | security, cwe-90 | an LDAP search filter is built by concatenating or interpolating values |
 | recommended | `tx0/csharp:literal-crypto-key` | warning | security, cwe-321 | a cryptographic key is made from a string literal in the code |
 | recommended | `tx0/csharp:obsolete-tls-version` | warning | security, cwe-327 | SSL 3.0, TLS 1.0 or TLS 1.1 is selected explicitly, protocols with known attacks |
-| recommended | `tx0/csharp:open-redirect` | warning | security, cwe-601 | an action redirects to a URL taken from its parameters without checking that it is local |
+| recommended | `tx0/csharp:open-redirect` | warning | security, cwe-601 | an action redirects to a location taken from the request without a check |
 | recommended | `tx0/csharp:predictable-random-secret` | warning | security, cwe-338 | `System.Random` produces a token, password, key, salt or nonce, which an attacker can predict |
 | recommended | `tx0/csharp:raw-html-from-value` | warning | security, cwe-79 | a value is written out as raw HTML with `Html.Raw`, `HtmlString` or `MarkupString`, without encoding |
 | recommended | `tx0/csharp:request-size-unlimited` | warning | security, cwe-770 | the limit on the size of request bodies is removed |
 | recommended | `tx0/csharp:request-validation-disabled` | warning | security, cwe-79 | ASP.NET request validation is switched off with `[ValidateInput(false)]` or `[AllowHtml]` |
+| recommended | `tx0/csharp:request-value-deserialized` | warning | security, cwe-502 | data taken from an HTTP request is deserialized into objects of classes it names |
+| recommended | `tx0/csharp:request-value-in-command` | warning | security, cwe-78 | a process is started with a command or arguments taken from an HTTP request |
+| recommended | `tx0/csharp:request-value-in-page` | warning | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
 | recommended | `tx0/csharp:revocation-check-disabled` | warning | security, cwe-299 | the revocation check of certificates is switched off |
 | recommended | `tx0/csharp:rsa-pkcs1-encryption` | warning | security, cwe-780 | RSA encryption uses PKCS#1 v1.5 padding, which is open to padding oracle attacks |
 | recommended | `tx0/csharp:sql-from-strings` | warning | security, cwe-89 | SQL text is built by concatenating or interpolating values |
+| recommended | `tx0/csharp:sql-query-from-request` | warning | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | recommended | `tx0/csharp:token-validation-disabled` | warning | security, cwe-347 | a security token check is switched off: issuer, audience, lifetime, signature or HTTPS metadata |
 | recommended | `tx0/csharp:type-name-handling` | warning | security, cwe-502 | Json.NET is set to read type names from the JSON, which lets the input choose types |
 | recommended | `tx0/csharp:unguarded-developer-exception-page` | warning | security, cwe-489 | the developer exception page is enabled without checking that the app runs in development |
@@ -3263,11 +3294,19 @@ ordered by tier.
 | recommended | `tx0/csharp:weak-hash` | warning | security, cwe-328 | a broken hash algorithm, MD5 or SHA-1, is used |
 | recommended | `tx0/csharp:world-writable-file-mode` | warning | security, cwe-732 | a file is given permissions that let every user write to it |
 | recommended | `tx0/csharp:xml-resolver-enabled` | warning | security, cwe-611 | an XML reader or document is given an `XmlUrlResolver`, which lets the input load external files and URLs |
+| recommended | `tx0/csharp:xpath-from-request` | warning | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
 | recommended | `tx0/csharp:xpath-from-strings` | warning | security, cwe-643 | an XPath query is built by concatenating or interpolating values |
 | strict | `tx0/csharp:assembly-loaded-from-path` | warning | security, cwe-829 | an assembly is loaded from a file path, which runs whatever code is at that path |
 | strict | `tx0/csharp:command-from-strings` | warning | security, cwe-78 | a process is started with a command line built from strings |
 | strict | `tx0/csharp:predictable-temp-file` | warning | security, cwe-377 | a temporary file is created with `Path.GetTempFileName`, in a shared directory under a guessable name |
 | strict | `tx0/csharp:regex-without-timeout` | warning | security, cwe-1333 | a regular expression built from a variable pattern runs without a timeout |
+| strict | `tx0/csharp:request-path-in-file-access` | warning | security, cwe-22 | a file is opened, written or included at a path taken from an HTTP request without a check |
+| strict | `tx0/csharp:request-url-fetched` | warning | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
+| strict | `tx0/csharp:request-value-in-header` | warning | security, cwe-113 | a response header is set from a value taken from an HTTP request |
+| strict | `tx0/csharp:request-value-logged` | warning | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
+| all | `tx0/csharp:regex-backtracking-on-input` | error | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| all | `tx0/csharp:regex-exponential-backtracking` | warning | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
+| all | `tx0/csharp:regex-polynomial-backtracking` | note | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 ### Reliability
 
@@ -3399,6 +3438,7 @@ ordered by tier.
 | strict | `tx0/csharp:local-clock-read` | warning | bug | `DateTime.Now` is read, the local time, which jumps with daylight saving time and differs between servers |
 | strict | `tx0/csharp:midpoint-rounding-default` | warning | bug | `Math.Round` rounds halves to the nearest even number, as no `MidpointRounding` is given |
 | strict | `tx0/csharp:setter-ignores-value` | warning | bug | a property's setter never uses `value`, so the assigned value is lost |
+| all | `tx0/csharp:null-dereference-across-calls` | warning | bug, deep | the result of a call that can return `null` is dereferenced without a check |
 
 ### Maintainability
 
@@ -3605,7 +3645,8 @@ ordered by tier.
 | default | `tx0/cpp:delete-void-pointer` | error | bug | a `void *` is deleted, which is undefined behaviour and runs no destructor |
 | default | `tx0/cpp:discarded-allocation` | warning | bug, cwe-401 | the result of a function that allocates is discarded, so it can never be released |
 | default | `tx0/cpp:division-by-zero` | warning | bug, cwe-369 | an integer is divided by a constant zero |
-| default | `tx0/cpp:double-free` | warning | bug | memory is freed twice in a row |
+| default | `tx0/cpp:double-close` | warning | bug, cwe-1341 | a stream or directory is closed twice |
+| default | `tx0/cpp:double-free` | warning | bug, cwe-415 | memory is freed twice |
 | default | `tx0/cpp:duplicate-case` | warning | bug | two case labels have the same value |
 | default | `tx0/cpp:duplicate-condition` | warning | bug | a condition of an if-else chain repeats an earlier one |
 | default | `tx0/cpp:empty-if-body` | warning | bug | a semicolon right after the condition of an `if` is its whole body |
@@ -3630,7 +3671,7 @@ ordered by tier.
 | default | `tx0/cpp:misleading-indentation` | warning | bug | a statement is indented as if it belonged to the body of an `if` or loop without braces, but runs after it |
 | default | `tx0/cpp:move-result-discarded` | warning | bug | `std::move(x)` stands alone as a statement and has no effect |
 | default | `tx0/cpp:nested-sizeof` | warning | bug | `sizeof` is applied to the result of another `sizeof` |
-| default | `tx0/cpp:null-dereference` | warning | bug, cwe-476 | a pointer is dereferenced where it is known to be NULL |
+| default | `tx0/cpp:null-dereference` | warning | bug, cwe-476 | a pointer is dereferenced where it is NULL on every path |
 | default | `tx0/cpp:open-create-without-mode` | warning | bug, cwe-732 | `open` is asked to create a file but is not given the permissions for it |
 | default | `tx0/cpp:pointer-into-temporary-string` | error | bug, cwe-416 | a pointer from `c_str()` or `data()` of a temporary string is kept, and the string is destroyed at the end of the statement |
 | default | `tx0/cpp:pointer-to-local-string-returned` | error | bug, cwe-562 | a function returns `c_str()`, `data()` or a view of a local string or vector, which is destroyed on return |
@@ -3640,6 +3681,7 @@ ordered by tier.
 | default | `tx0/cpp:remainder-by-one` | warning | bug | the remainder of a division by one is taken, which is always zero |
 | default | `tx0/cpp:remove-without-erase` | error | bug | `std::remove`, `std::remove_if` or `std::unique` is called for its effect, which leaves the container's size unchanged |
 | default | `tx0/cpp:rethrow-copy` | warning | bug | a handler throws the exception it caught by name, which throws a copy of its static type instead of the original |
+| default | `tx0/cpp:return-freed-pointer` | warning | bug, cwe-416 | a function returns a pointer to memory it has freed |
 | default | `tx0/cpp:return-local-address` | warning | bug | a function returns the address of one of its local variables |
 | default | `tx0/cpp:reversed-compound-assignment` | warning | bug | an assignment is written `=+` or `=-` where `+=` or `-=` was probably meant |
 | default | `tx0/cpp:self-assignment` | warning | bug | a value is assigned to itself |
@@ -3669,6 +3711,7 @@ ordered by tier.
 | default | `tx0/cpp:unreachable-handler` | error | bug | an exception handler comes after a handler for one of its base classes, which catches everything it would |
 | default | `tx0/cpp:unsequenced-modification` | warning | bug | a variable is changed twice, or changed and read, in one expression without a sequence point between |
 | default | `tx0/cpp:unsigned-zero-comparison` | warning | bug | an unsigned value is tested for being negative |
+| default | `tx0/cpp:use-after-close` | warning | bug, cwe-672 | a stream or directory is used after it was closed |
 | default | `tx0/cpp:use-after-free` | warning | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
 | default | `tx0/cpp:view-of-temporary-string` | error | bug, cwe-416 | a `std::string_view` is initialized from a temporary string, which is destroyed at the end of the statement |
 | recommended | `tx0/cpp:allocation-function-without-pair` | warning | bug | a class or file defines `operator new` without the matching `operator delete`, or the other way round |
@@ -3723,6 +3766,7 @@ ordered by tier.
 | strict | `tx0/cpp:macro-parameter-unparenthesized` | warning | bug | a parameter of a macro is used next to an operator without parentheses around it |
 | strict | `tx0/cpp:manual-mutex-locking` | note | concurrency | a function calls `lock()` and `unlock()` on a mutex itself, which leaves it locked when an exception or early return comes between |
 | strict | `tx0/cpp:negative-left-shift` | warning | bug | a negative value is shifted left |
+| strict | `tx0/cpp:null-on-some-path` | warning | bug, cwe-476 | a pointer that a test found NULL on some path is dereferenced on that path |
 | strict | `tx0/cpp:shift-into-sign-bit` | warning | bug | a constant `int` is shifted left into or past its sign bit |
 
 ### Maintainability
