@@ -107,6 +107,10 @@ mod imp {
     const MIN_ALIGN: usize = 16;
     /// Units retired before it is worth looking for units that stayed free and can go back.
     const PURGE_EVERY: usize = 32;
+    /// Units of new pages, at least, after which a heap takes over the remote frees of all its
+    /// pages (see [`sweep`]); also at least an eighth of the units its pages hold, so that the
+    /// work stays in proportion.
+    const SWEEP_EVERY: usize = 16;
     /// How long free units stay resident at least, so that memory freed after one file and
     /// needed again for the next is not handed back and faulted in again in between.
     const PURGE_DELAY_NS: u64 = 250_000_000;
@@ -363,6 +367,10 @@ mod imp {
         pending: [AtomicBool; CLASSES],
         segments: *mut Segment,
         retired: usize,
+        /// Units held by the heap's pages.
+        units: usize,
+        /// Units of the pages made since the last sweep.
+        fresh: usize,
         /// Monotonic time before which no purge happens.
         purge_at: u64,
         huge: [*mut Segment; HUGE_CACHE_SLOTS],
@@ -799,6 +807,9 @@ mod imp {
                     break;
                 }
             }
+            if (*heap).fresh >= SWEEP_EVERY.max((*heap).units / 8) {
+                sweep(heap);
+            }
             let page = new_page(heap, class);
             if page.is_null() {
                 return null_mut();
@@ -844,6 +855,8 @@ mod imp {
                 1
             };
             let mask = run_mask(start, units);
+            (*heap).units += units;
+            (*heap).fresh += units;
             (*segment).used |= mask;
             (*segment).dirty &= !mask;
             (*segment).old &= !mask;
@@ -865,6 +878,52 @@ mod imp {
         }
     }
 
+    /// Takes over the blocks other threads freed on every page of the heap and gives back
+    /// the pages that are empty then; units that were free at the last sweep and still are
+    /// go back to the system.
+    ///
+    /// A block freed by another thread is otherwise taken over only when the owner next needs
+    /// a block of its class. A thread whose requests move on to other classes, such as one
+    /// that reads ever longer messages and hands each to a thread that frees it, would keep
+    /// the pages of every class it left behind, all but empty. This runs when the heap needs
+    /// a new page after it made enough of them since the last sweep.
+    ///
+    /// # Safety
+    ///
+    /// The calling thread owns the heap.
+    unsafe fn sweep(heap: *mut Heap) {
+        // SAFETY: the heap and its pages are ours.
+        unsafe {
+            (*heap).fresh = 0;
+            for class in 0..CLASSES {
+                if (*heap).pending[class].swap(false, Acquire) {
+                    let mut page = (*heap).full[class];
+                    while !page.is_null() {
+                        let next = (*page).next;
+                        if !(*page).thread_free.load(Acquire).is_null() {
+                            (*page).full.store(false, Relaxed);
+                            remove(&mut (*heap).full[class], page);
+                            push(&mut (*heap).queue[class], page);
+                        }
+                        page = next;
+                    }
+                }
+                let mut page = (*heap).queue[class];
+                while !page.is_null() {
+                    let next = (*page).next;
+                    collect(page);
+                    if (*page).used == 0 {
+                        remove(&mut (*heap).queue[class], page);
+                        retire(heap, page, true);
+                    }
+                    page = next;
+                }
+            }
+            // Units that stayed free since the last sweep go back to the system.
+            purge(heap, false);
+        }
+    }
+
     /// Gives an empty page back to its segment. When trimming, an empty segment goes back to
     /// the system at once; otherwise at a purge, once it has stayed empty.
     ///
@@ -879,6 +938,7 @@ mod imp {
             let mask = run_mask(usize::from((*page).start), units);
             (*segment).used &= !mask;
             (*segment).dirty |= mask;
+            (*heap).units -= units;
             (*heap).retired += units;
             let released = (*segment).used == 1 && !keep_segment && release_segment(heap, segment);
             if !released && (*heap).retired >= PURGE_EVERY {
@@ -1255,10 +1315,43 @@ mod imp {
     pub(super) fn mapped() -> usize {
         MAPPED.load(Relaxed)
     }
+
+    /// A heap of its own for a test, a block from it, and the units its pages hold.
+    #[cfg(test)]
+    pub(super) mod probe {
+        use super::{Heap, Layout, alloc_in, new_heap};
+
+        pub(crate) struct TestHeap(*mut Heap);
+
+        impl TestHeap {
+            pub(crate) fn new() -> Self {
+                Self(new_heap())
+            }
+
+            /// A block of `size` bytes, as an address another thread can free.
+            pub(crate) fn alloc(&self, size: usize) -> usize {
+                let layout = Layout::from_size_align(size, 8).unwrap();
+                // SAFETY: only this test uses the heap, from the thread that made it.
+                unsafe { alloc_in(self.0, layout, false) }.expose_provenance()
+            }
+
+            pub(crate) fn units(&self) -> usize {
+                // SAFETY: as above.
+                unsafe { (*self.0).units }
+            }
+        }
+
+        /// Frees a block from any thread.
+        pub(crate) fn free(block: usize) {
+            // SAFETY: the block is live and freed once.
+            unsafe { super::free(std::ptr::with_exposed_provenance_mut(block)) }
+        }
+    }
 }
 
 #[cfg(all(test, target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))]
 mod tests {
+    use super::imp::probe::{TestHeap, free};
     use super::imp::{CLASSES, MAX_SMALL, UNIT, class_for, class_of, class_size, class_units, find_run};
 
     #[test]
@@ -1312,5 +1405,31 @@ mod tests {
         assert_eq!(find_run(u64::MAX, 1), None);
         assert_eq!(find_run(1, 63), Some(1));
         assert_eq!(find_run(0b11, 63), None);
+    }
+
+    #[test]
+    fn blocks_freed_by_another_thread_leave_no_pages_behind_when_sizes_move_on() {
+        // A thread that reads ever longer messages and hands each to another that frees it.
+        let heap = TestHeap::new();
+        let (send, received) = std::sync::mpsc::channel::<usize>();
+        let (ack, acked) = std::sync::mpsc::channel();
+        let freeing = std::thread::spawn(move || {
+            for block in received {
+                free(block);
+                ack.send(()).unwrap();
+            }
+        });
+        let mut size = 1024;
+        let mut most = 0;
+        while size <= MAX_SMALL {
+            send.send(heap.alloc(size)).unwrap();
+            acked.recv().unwrap();
+            most = most.max(heap.units());
+            size += size / 50;
+        }
+        drop(send);
+        freeing.join().unwrap();
+        // Without sweeps every class from 1 KiB up keeps a page: 117 units.
+        assert!(most <= 32, "the heap held {most} units of 64 KiB");
     }
 }

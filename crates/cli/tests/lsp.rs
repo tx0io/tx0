@@ -216,6 +216,25 @@ impl Live {
         }
     }
 
+    /// The response to the request `id`, skipping other messages.
+    #[cfg(target_os = "linux")]
+    fn answer(&self, id: u64) -> Value {
+        loop {
+            let message = self.messages.recv_timeout(std::time::Duration::from_secs(60)).expect("answer");
+            if message.get("id").and_then(Value::as_u64) == Some(id) {
+                return message;
+            }
+        }
+    }
+
+    /// Resident memory of the server in bytes.
+    #[cfg(target_os = "linux")]
+    fn resident(&self) -> usize {
+        let status = std::fs::read_to_string(format!("/proc/{}/status", self.child.id())).unwrap();
+        let line = status.lines().find_map(|l| l.strip_prefix("VmRSS:")).unwrap();
+        line.trim().trim_end_matches("kB").trim().parse::<usize>().unwrap() * 1024
+    }
+
     fn finish(mut self) {
         let mut session = Session::default();
         session.shutdown(99);
@@ -363,4 +382,42 @@ fn broken_framing_ends_the_server_with_an_error() {
 
     let empty = project.tx0_with_input(&["lsp"], b"");
     assert_eq!(empty.code, Some(0), "input that ends between messages ends the session");
+}
+
+/// Each change of a document that grows reads a longer message than the one before, which the
+/// thread that reads them hands on to be freed. The memory stays as large as what the server
+/// holds, however long the session.
+#[cfg(target_os = "linux")]
+#[test]
+fn memory_stays_flat_over_thousands_of_changes_to_a_growing_document() {
+    let project = Project::new();
+    // Of no language: the reading and handing on of the texts is what is measured.
+    let uri = project.uri("logo.png");
+    let mut server = Live::start(&project);
+    let mut session = Session::default();
+    session.initialize(&project).open(&uri, "plaintext", "x");
+    server.send(&mut session);
+    let range = r#""range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}}"#;
+    let action =
+        format!(r#"{{"textDocument":{{"uri":{}}},{range},"context":{{"diagnostics":[]}}}}"#, quoted(&uri));
+    // From 1 KiB to about 220 KiB, through every size in between.
+    let mut text = "x".repeat(1024);
+    let mut warm = 0;
+    for i in 1..=5000u64 {
+        let more = text.len() / 1000 + 1;
+        text.extend((0..more).map(|k| if k % 40 == 39 { '\n' } else { 'x' }));
+        session.change(&uri, i + 1, &text);
+        if i % 50 == 0 {
+            // A request about the current text is answered once it has been handled.
+            session.request(i, "textDocument/codeAction", &action);
+            server.send(&mut session);
+            server.answer(i);
+        }
+        if i == 500 {
+            warm = server.resident();
+        }
+    }
+    let after = server.resident();
+    assert!(after < warm + (5 << 20), "{} KiB after 500 changes, {} KiB after 5000", warm >> 10, after >> 10);
+    server.finish();
 }
