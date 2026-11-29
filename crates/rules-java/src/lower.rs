@@ -57,6 +57,11 @@ use crate::syntax::{Call, operation, unparen};
 /// It bounds the stack the lowering needs.
 const MAX_DEPTH: u32 = 160;
 
+/// Lambdas and classes within each other whose bodies are lowered, at most: each is lowered
+/// within the body around it, and deeper ones are read as opaque so that they cannot
+/// exhaust the stack.
+const MAX_NESTED: u32 = 32;
+
 /// How many statements a body may lower, counting each copy of a `finally` block, as a
 /// multiple of the number of its tokens, before the rest is lowered as opaque.
 const BUDGET_PER_TOKEN: usize = 8;
@@ -107,7 +112,7 @@ impl Lowered {
 fn lower_file(tree: &SyntaxTree, scopes: &Scopes<'_>) -> Lowered {
     let root = tree.root();
     let package = scopes.package().unwrap_or_default().to_owned();
-    let mut shared = Shared { scopes, package, out: Vec::new() };
+    let mut shared = Shared { scopes, package, out: Vec::new(), nested: 0 };
     let mut captured = Vec::new();
     members(&mut shared, root, "", &mut captured);
     shared.out.sort_by_key(|b| b.node);
@@ -223,6 +228,8 @@ struct Shared<'a, 'r> {
     scopes: &'r Scopes<'a>,
     package: String,
     out: Vec<LoweredBody>,
+    /// Lambdas and classes in bodies around the one being lowered.
+    nested: u32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -913,13 +920,18 @@ impl<'a> Fn<'a, '_, '_> {
     /// A class declared among statements: its bodies are lowered on their own, and here it
     /// reads the variables they capture.
     fn local_class(&mut self, decl: SyntaxNode<'a>) {
+        if self.shared.nested >= MAX_NESTED {
+            return;
+        }
         self.classes += 1;
         let name = crate::decl::name_text(decl);
         let path = format!("{}.{}{name}", self.path, self.classes);
         let mut captured = Vec::new();
+        self.shared.nested += 1;
         for body in decl.children().filter(|c| c.kind() == CLASS_BODY || c.kind() == ENUM_BODY) {
             members(&mut *self.shared, body, &path, &mut captured);
         }
+        self.shared.nested -= 1;
         self.read_captures(captured, decl, span(decl));
     }
 
@@ -1814,21 +1826,28 @@ impl<'a> Fn<'a, '_, '_> {
         let unwind = self.handler.map(Edge::to);
         let (next, _) = self.b.call(self.cur, Callee::Static(ctor), args, 1, unwind, at);
         self.cur = next;
-        if let Some(body) = node.child(CLASS_BODY) {
+        if let Some(body) = node.child(CLASS_BODY).filter(|_| self.shared.nested < MAX_NESTED) {
             self.classes += 1;
             let path = format!("{}.{}", self.path, self.classes);
             let mut captured = Vec::new();
+            self.shared.nested += 1;
             members(&mut *self.shared, body, &path, &mut captured);
+            self.shared.nested -= 1;
             self.read_captures(captured, body, span(body));
         }
         object
     }
 
     fn lambda(&mut self, node: SyntaxNode<'a>) -> ValueId {
+        if self.shared.nested >= MAX_NESTED {
+            return self.reads(node);
+        }
         let at = span(node);
         self.lambdas += 1;
         let path = format!("{}.lambda{}", self.path, self.lambdas);
+        self.shared.nested += 1;
         let (body, captures) = Fn::lower(&mut *self.shared, node, path.clone(), BodyKind::Closure);
+        self.shared.nested -= 1;
         self.shared.out.push(LoweredBody { node: node.id(), body });
         let values: Vec<ValueId> = captures.into_iter().map(|t| self.read_local(t)).collect();
         let func = self.b.intern(&path);
