@@ -25,7 +25,19 @@ use crate::{crate_manifests, read, rust_files, shown};
 const LAYERS: &[(&str, &[&str])] = &[
     (
         "support",
-        &["testkit", "fingerprint", "glob", "json", "toml", "sys", "coverage", "net", "parallel", "sym"],
+        &[
+            "testkit",
+            "fingerprint",
+            "glob",
+            "json",
+            "toml",
+            "sys",
+            "coverage",
+            "net",
+            "parallel",
+            "sym",
+            "regex",
+        ],
     ),
     ("formats", &["format", "syntax", "ir", "store", "diagnostics", "rpc", "tui", "summary"]),
     (
@@ -48,12 +60,16 @@ const LAYERS: &[(&str, &[&str])] = &[
             "lang-sql",
             "lang-ts",
             "lang-xml",
+            "lang-dockerfile",
+            "lang-hcl",
+            "lang-yaml",
         ],
     ),
     ("configuration", &["config", "c-preprocess", "interproc", "models"]),
     ("project view", &["project"]),
     ("rule interface", &["rule"]),
-    ("analyses", &["taint"]),
+    ("analyses", &["taint", "nullflow", "typestate"]),
+    ("combined analyses", &["deep"]),
     (
         "rule packs",
         &[
@@ -72,11 +88,19 @@ const LAYERS: &[(&str, &[&str])] = &[
             "rules-sql",
             "rules-ts",
             "rules-xml",
+            "rules-dockerfile",
+            "rules-terraform",
+            "rules-yaml",
         ],
     ),
     ("engines", &["check", "quality"]),
     ("command line", &["cli"]),
 ];
+
+/// Dependencies within one layer that are there on purpose: the dependent crate, the crate
+/// it uses, and why.
+const SIDEWAYS: &[(&str, &str, &str)] =
+    &[("rules-cpp", "rules-c", "C++ reuses the translation-unit view and the path analysis of C")];
 
 /// Helpers that rule packs share, by name, with the crate that owns them.
 const SHARED: &[(&str, &str)] = &[
@@ -175,7 +199,9 @@ fn layering(root: &Path) -> Vec<String> {
         for dependency in dependencies(text) {
             let Some(target) = by_package.get(&dependency) else { continue };
             let Some(&target_layer) = layer_of.get(target.as_str()) else { continue };
-            if target_layer >= layer {
+            let sideways =
+                SIDEWAYS.iter().any(|(from, to, _)| *from == dir.as_str() && *to == target.as_str());
+            if target_layer > layer || (target_layer == layer && !sideways) {
                 problems.push(format!(
                     "crates/{dir} ({}) depends on crates/{target} ({}), which is not in a lower layer",
                     LAYERS[layer].0, LAYERS[target_layer].0
