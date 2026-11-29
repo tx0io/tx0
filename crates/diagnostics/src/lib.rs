@@ -23,7 +23,8 @@ pub use agent::{AgentRefs, AgentReport, Gone, Status, Summary, agent, agent_find
 pub use diff::{edit_hunks, unified_diff};
 pub use edit::{EditError, apply_edits};
 pub use finding::{
-    Applicability, Edit, Finding, Fix, IdentityParts, Label, Severity, Span, identity, sort_findings,
+    Applicability, Edit, Finding, Fix, IDENTITY_VERSION, IdentityParts, Label, Severity, Span, identity,
+    sort_findings,
 };
 pub use id::{
     ALPHABET, BODY_LENGTH, ID_LENGTH, IdError, MIN_PREFIX, finding_ids, id_hash, ids_of_hashes,

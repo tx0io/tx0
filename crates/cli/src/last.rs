@@ -427,6 +427,12 @@ fn read_made(line: &str) -> Option<Made> {
 fn read_entry(line: &str) -> Option<Entry> {
     let value = tx0_json::parse(line).ok()?;
     let text = |key: &str| value.get(key)?.as_str().map(str::to_owned);
+    // Entries of another identity scheme cannot be matched; records from before the field
+    // have the first.
+    let version = value.get("identity_version").map_or(Some(1), tx0_json::Value::as_u64)?;
+    if version != tx0_diagnostics::IDENTITY_VERSION {
+        return None;
+    }
     let range = value.get("range")?;
     let number = |key: &str| u32::try_from(range.get(key)?.as_u64()?).ok();
     let severity = match value.get("severity")?.as_str()? {
@@ -484,5 +490,18 @@ mod tests {
         for size in [1, 3, 7, 13, 100] {
             assert_eq!(super::pieces(&all, &ids, &sources, size).concat(), whole, "pieces of {size}");
         }
+    }
+
+    #[test]
+    fn entries_of_another_identity_scheme_are_not_read() {
+        let line = r#"{"id":"X","rule":"tx0/go:r","severity":"warning","path":"a.go","message":"m","identity":"ab","identity_version":1,"range":{"start_offset":0,"end_offset":1,"start_line":1,"start_column":1,"end_line":1,"end_column":2},"labels":[],"notes":[],"fix":null}"#;
+        assert!(super::read_entry(line).is_some());
+        assert!(
+            super::read_entry(&line.replace(r#","identity_version":1"#, "")).is_some(),
+            "from before the field"
+        );
+        assert!(
+            super::read_entry(&line.replace(r#""identity_version":1"#, r#""identity_version":2"#)).is_none()
+        );
     }
 }

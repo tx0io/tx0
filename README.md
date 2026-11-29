@@ -241,6 +241,11 @@ another finding. A prefix of 4 to 8 symbols works too, as long as it names one f
 same code with the same problem in several files gets one longer id per file, which starts
 like the shared one.
 
+The JSON output and the reports `tx0 push` sends give each finding's full identity with
+`identity_version`, now 1. Flagged code longer than 4 KiB counts by its first and last 2 KiB
+and its length. A future change of how identities are computed raises the version, and tx0
+then gives both identities for at least one release, so baselines and servers can move over.
+
 A finding counts as new when its file changed and the same finding, compared by rule and
 identity rather than by line, was not there before. Code that was moved or reformatted keeps
 its old findings out of the report; a change that makes old code unreachable shows up.

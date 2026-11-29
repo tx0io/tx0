@@ -193,6 +193,7 @@ fn machine_outputs_are_valid_and_complete() {
     for line in json_lines(&findings, &ids, None, &sources()).lines() {
         let Value::Obj(fields) = parse(line) else { panic!("object expected") };
         assert!(fields.contains_key("identity") && fields.contains_key("fix") && fields.contains_key("id"));
+        assert_eq!(fields["identity_version"], Value::Num(1));
     }
 
     let doc = parse(&sarif(&findings, &ids, &sources(), "0.0.0", &[]));

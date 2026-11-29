@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::agent::Status;
-use crate::{Finding, LineIndex, Position, Span};
+use crate::{Finding, IDENTITY_VERSION, LineIndex, Position, Span};
 use tx0_json::Writer;
 
 /// Source texts by path, held in memory.
@@ -331,6 +331,7 @@ pub fn write_json_lines(
             .field("severity", finding.severity.as_str())
             .field("path", &finding.path);
         w.field("message", &finding.message).field("identity", finding.identity.hex_into(&mut digits));
+        w.field_number("identity_version", IDENTITY_VERSION);
         if let Some(status) = status.and_then(|s| s.get(i)) {
             w.field("status", status.as_str());
         }

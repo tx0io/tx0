@@ -233,6 +233,7 @@ impl Envelope<'_> {
     pub(crate) fn to_json(&self) -> String {
         let mut w = Writer::new();
         w.begin_object().field("format", "tx0-report").field_number("version", 1).field("kind", self.kind());
+        w.field_number("identity_version", tx0_diagnostics::IDENTITY_VERSION);
         w.key("tool").begin_object().field("name", "tx0").field("version", &self.tool_version);
         w.field("config_digest", &self.config_digest).end_object();
         w.field("project", &self.project);
@@ -420,6 +421,7 @@ mod tests {
         };
         let value = tx0_json::parse(&envelope.to_json()).unwrap();
         assert_eq!(value.get("kind").and_then(Value::as_str), Some("snapshot"));
+        assert_eq!(value.get("identity_version").and_then(Value::as_u64), Some(1));
         assert_eq!(value.get("findings").and_then(Value::as_array).map(<[_]>::len), Some(2));
         assert_eq!(value.get("summary").and_then(|s| s.get("warnings")).and_then(Value::as_u64), Some(2));
         let base = Pushed::of(&findings[..1]);

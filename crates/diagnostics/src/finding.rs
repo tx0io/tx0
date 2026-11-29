@@ -139,6 +139,11 @@ const IDENTITY_WHOLE: usize = 4 << 10;
 /// The bytes at each end of a longer flagged text that count for an identity.
 const IDENTITY_WINDOW: usize = 2 << 10;
 
+/// The version of the identity scheme above, given with identities where they are exchanged
+/// or stored. A change of the scheme raises it, and tx0 then gives both identities for at
+/// least one release.
+pub const IDENTITY_VERSION: u64 = 1;
+
 /// The hasher of identities before anything is written to it. Deriving it from the domain
 /// costs as much as hashing a short finding, so it is done once.
 static IDENTITY_HASHER: LazyLock<StableHasher> =
