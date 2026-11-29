@@ -35,7 +35,7 @@ impl Rule for IsMountedCall {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("isMounted") {
+        if !cx.text_has("isMounted") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

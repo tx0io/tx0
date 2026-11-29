@@ -38,7 +38,7 @@ impl Rule for PolicyOnAllResources {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("aws-cdk") {
+        if !cx.text_has("aws-cdk") {
             return;
         }
         for construct in cx.nodes_of(NEW_EXPR) {

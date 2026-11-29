@@ -38,7 +38,7 @@ impl Rule for ConstructorCalledBothWays {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("new ") {
+        if !cx.text_has("new ") {
             return;
         }
         let scopes = Scopes::of(cx);

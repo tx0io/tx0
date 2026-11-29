@@ -38,7 +38,7 @@ impl Rule for SizeofContainer {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("sizeof") {
+        if !cx.text_has("sizeof") {
             return;
         }
         let scopes = Scopes::of(cx);

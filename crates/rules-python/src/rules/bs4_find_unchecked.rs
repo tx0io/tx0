@@ -35,7 +35,7 @@ impl Rule for Bs4FindUnchecked {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("find") && !cx.text().contains("select_one") || !imports_from(cx, "bs4") {
+        if !cx.text_has("find") && !cx.text_has("select_one") || !imports_from(cx, "bs4") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

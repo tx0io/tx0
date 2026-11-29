@@ -41,7 +41,7 @@ impl Rule for ConstructorStartsAsyncWork {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("constructor") {
+        if !cx.text_has("constructor") {
             return;
         }
         let mut scopes = None;

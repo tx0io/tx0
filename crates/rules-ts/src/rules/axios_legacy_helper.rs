@@ -34,7 +34,7 @@ impl Rule for AxiosLegacyHelper {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("axios.") {
+        if !cx.text_has("axios.") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

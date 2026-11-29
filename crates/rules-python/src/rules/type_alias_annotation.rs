@@ -35,7 +35,7 @@ impl Rule for TypeAliasAnnotation {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("TypeAlias") {
+        if !cx.text_has("TypeAlias") {
             return;
         }
         for stmt in cx.nodes_of(ANN_ASSIGN_STMT) {

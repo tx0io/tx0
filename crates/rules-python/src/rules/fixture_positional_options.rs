@@ -34,7 +34,7 @@ impl Rule for FixturePositionalOptions {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("fixture(") {
+        if !cx.text_has("fixture(") {
             return;
         }
         let mut scopes = None;

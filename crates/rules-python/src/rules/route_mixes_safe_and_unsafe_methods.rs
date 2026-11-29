@@ -40,14 +40,14 @@ impl Rule for RouteMixesSafeAndUnsafeMethods {
 
     fn check(&self, cx: &mut Context<'_>) {
         let mut lists: Vec<SyntaxNode<'_>> = Vec::new();
-        if cx.text().contains("methods") {
+        if cx.text_has("methods") {
             for route in routes(cx) {
                 if route.framework == Framework::Flask && route.method == b"route" {
                     lists.extend(keyword(route.call, b"methods"));
                 }
             }
         }
-        if cx.text().contains("require_http_methods") {
+        if cx.text_has("require_http_methods") {
             let mut scopes = None;
             for (call, _) in
                 calls_named(cx, &mut scopes, &["django.views.decorators.http.require_http_methods"])

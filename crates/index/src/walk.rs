@@ -156,7 +156,7 @@ pub(crate) fn walk(root: &Path, options: Options, counts: Option<&Counts>) -> io
     if jobs.is_empty() {
         return Ok(walked);
     }
-    let shared = (Mutex::new(Queue { jobs, busy: 0, error: None }), Condvar::new());
+    let shared = (Mutex::new(Queue { jobs, busy: 0, error: None }), Condvar::new(), AtomicUsize::new(0));
     let results: Vec<io::Result<Walked>> = thread::scope(|scope| {
         let handles: Vec<_> = (0..options.threads.max(1))
             .map(|_| scope.spawn(|| worker(&shared, &filter, options, counts)))
@@ -175,15 +175,20 @@ pub(crate) fn walk(root: &Path, options: Options, counts: Option<&Counts>) -> io
 }
 
 fn worker(
-    shared: &(Mutex<Queue>, Condvar),
+    shared: &(Mutex<Queue>, Condvar, AtomicUsize),
     filter: &Filter,
     options: Options,
     counts: Option<&Counts>,
 ) -> io::Result<Walked> {
-    let (lock, ready) = shared;
+    let (lock, ready, idle) = shared;
     let mut out = Walked::default();
+    // Directories found are walked by the thread that found them, depth first, without the
+    // lock; they go to the shared queue only while other threads wait for work. A tree of
+    // many small directories otherwise passes every directory through the lock and wakes a
+    // thread for each.
+    let mut local: Vec<Job> = Vec::new();
     loop {
-        let job = {
+        if local.is_empty() {
             let mut queue = lock.lock().expect("queue lock");
             loop {
                 if queue.error.is_some() {
@@ -191,38 +196,47 @@ fn worker(
                 }
                 if let Some(job) = queue.jobs.pop() {
                     queue.busy += 1;
-                    break job;
+                    local.push(job);
+                    break;
                 }
                 if queue.busy == 0 {
                     ready.notify_all();
                     return Ok(out);
                 }
+                idle.fetch_add(1, Ordering::Relaxed);
                 queue = ready.wait(queue).expect("queue lock");
+                idle.fetch_sub(1, Ordering::Relaxed);
             }
-        };
-        let mut found = Vec::new();
+        }
+        let job = local.pop().expect("a job was taken");
         let before = out.files.len();
-        let result = visit(&job, filter, options, &mut out, &mut found);
+        let result = visit(&job, filter, options, &mut out, &mut local);
         if let Some(counts) = counts {
             counts.listed.fetch_add(out.files.len() - before, Ordering::Relaxed);
         }
-        let mut queue = lock.lock().expect("queue lock");
-        queue.busy -= 1;
-        let new_jobs = found.len();
-        match result {
-            Ok(()) => queue.jobs.extend(found),
-            Err(error) => {
-                queue.error.get_or_insert(error);
+        if let Err(error) = result {
+            let mut queue = lock.lock().expect("queue lock");
+            queue.error.get_or_insert(error);
+            drop(queue);
+            ready.notify_all();
+            return Ok(out);
+        }
+        if local.len() > 1 && idle.load(Ordering::Relaxed) > 0 {
+            // Hand all but one to the threads that wait.
+            let shared_jobs: Vec<Job> = local.drain(1..).collect();
+            let woken = shared_jobs.len();
+            lock.lock().expect("queue lock").jobs.extend(shared_jobs);
+            for _ in 0..woken {
+                ready.notify_one();
             }
         }
-        let finished = queue.error.is_some() || (queue.busy == 0 && queue.jobs.is_empty());
-        drop(queue);
-        if finished {
-            ready.notify_all();
-        } else {
-            // This thread takes one of the new jobs itself; wake one sleeper for each other.
-            for _ in 1..new_jobs {
-                ready.notify_one();
+        if local.is_empty() {
+            let mut queue = lock.lock().expect("queue lock");
+            queue.busy -= 1;
+            let finished = queue.busy == 0 && queue.jobs.is_empty();
+            drop(queue);
+            if finished {
+                ready.notify_all();
             }
         }
     }

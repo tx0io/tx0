@@ -37,7 +37,7 @@ impl Rule for NullishTernary {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("null ?") && !cx.text().contains("undefined ?") {
+        if !cx.text_has("null ?") && !cx.text_has("undefined ?") {
             return;
         }
         for expr in cx.nodes_of(CONDITIONAL_EXPR) {

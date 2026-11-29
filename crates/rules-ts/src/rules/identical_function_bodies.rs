@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-use std::hash::{DefaultHasher, Hash, Hasher};
 
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
@@ -58,13 +57,18 @@ impl Rule for IdenticalFunctionBodies {
             if tokens > MAX_TOKENS {
                 continue;
             }
-            let mut hasher = DefaultHasher::new();
+            // FNV-1a over the texts and their lengths: a hash of the standard library costs
+            // several times as much per token, and a collision only costs a comparison.
+            let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
             let mut count = 0;
             for token in body.tokens().filter(|t| !t.text().is_empty()) {
-                token.text().hash(&mut hasher);
+                let text = token.text();
+                for byte in text.iter().copied().chain([u8::try_from(text.len() % 256).unwrap_or(0)]) {
+                    hash = (hash ^ u64::from(byte)).wrapping_mul(0x0100_0000_01b3);
+                }
                 count += 1;
             }
-            let key = (count, hasher.finish());
+            let key = (count, hash);
             match groups.get(&key) {
                 Some(first) if !same_texts(shape::body(*first), body) => {}
                 Some(first) => {

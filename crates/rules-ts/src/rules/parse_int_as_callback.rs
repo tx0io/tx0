@@ -37,7 +37,7 @@ impl Rule for ParseIntAsCallback {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("parseInt") {
+        if !cx.text_has("parseInt") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

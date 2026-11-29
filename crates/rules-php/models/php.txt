@@ -1,0 +1,165 @@
+# Taint models of PHP and its extensions. Functions are `php.name`, in lowercase.
+
+input-global $_GET
+input-global $_POST
+input-global $_REQUEST
+input-global $_COOKIE
+input-global $_FILES
+
+# Numbers, checks and escaping.
+sanitize     php.intval                    all
+sanitize     php.floatval                  all
+sanitize     php.boolval                   all
+sanitize     php.abs                       all
+sanitize     php.count                     all
+sanitize     php.strlen                    all
+sanitize     php.md5                       all
+sanitize     php.sha1                      all
+sanitize     php.hash                      all
+sanitize     php.crc32                     all
+sanitize     php.password_hash             all
+sanitize     php.uniqid                    all
+sanitize     php.base64_encode             html,sql,command,path,url,redirect,header,log,code
+sanitize     php.bin2hex                   all
+sanitize     php.number_format             all
+sanitize     php.date                      all
+sanitize     php.htmlspecialchars          html
+sanitize     php.htmlentities              html
+sanitize     php.strip_tags                html
+sanitize     php.json_encode               log,header
+sanitize     php.urlencode                 html,header,log,redirect,url,command,path,sql
+sanitize     php.rawurlencode              html,header,log,redirect,url,command,path,sql
+sanitize     php.escapeshellarg            command
+sanitize     php.escapeshellcmd            command
+sanitize     php.basename                  path,command
+sanitize     php.addslashes                sql
+sanitize     php.mysqli_real_escape_string sql
+sanitize     php.mysql_real_escape_string  sql
+sanitize     php.mysql_escape_string       sql
+sanitize     php.pg_escape_string          sql
+sanitize     php.pg_escape_literal         sql
+sanitize     php.sqlite_escape_string      sql
+sanitize     *.real_escape_string          sql
+sanitize     *.escape_string               sql
+sanitize     *.quote                       sql
+sanitize     *.escapestring                sql
+sanitize     php.ldap_escape               ldap
+sanitize     php.preg_quote                code
+guard        php.is_numeric                arg0 all
+guard        php.ctype_digit               arg0 all
+guard        php.ctype_alnum               arg0 all
+guard        php.ctype_alpha               arg0 all
+guard        php.ctype_xdigit              arg0 all
+guard        php.in_array                  arg0 all
+guard        php.array_key_exists          arg0 all
+guard        php.preg_match                arg1 all
+guard        php.filter_var                arg0 all
+guard        php.is_int                    arg0 all
+clean        php.isset
+clean        php.empty
+clean        php.file_exists
+clean        php.is_file
+clean        php.is_dir
+clean        php.time
+clean        php.rand
+clean        php.mt_rand
+clean        php.random_int
+propagate    php.sprintf                   args -> return
+propagate    php.trim                      args -> return
+propagate    php.implode                   args -> return
+
+# Code.
+sink         php.eval                      arg0 code
+sink         php.assert                    arg0 code
+sink         php.create_function           args code
+sink         php.include                   arg0 path
+sink         php.unserialize               arg0 deserialize
+
+# Commands.
+sink         php.system                    arg0 command
+sink         php.exec                      arg0 command
+sink         php.shell_exec                arg0 command
+sink         php.passthru                  arg0 command
+sink         php.popen                     arg0 command
+sink         php.proc_open                 arg0 command
+sink         php.pcntl_exec                arg0 command
+
+# Files.
+sink         php.file_get_contents         arg0 path
+sink         php.file_put_contents         arg0 path
+sink         php.fopen                     arg0 path
+sink         php.file                      arg0 path
+sink         php.readfile                  arg0 path
+sink         php.unlink                    arg0 path
+sink         php.copy                      args path
+sink         php.rename                    args path
+sink         php.rmdir                     arg0 path
+sink         php.mkdir                     arg0 path
+sink         php.opendir                   arg0 path
+sink         php.scandir                   arg0 path
+sink         php.move_uploaded_file        arg1 path
+sink         php.parse_ini_file            arg0 path
+sink         php.simplexml_load_file       arg0 path
+
+# Outgoing requests.
+sink         php.curl_init                 arg0 url
+sink         php.fsockopen                 arg0 url
+sink         php.get_headers               arg0 url
+
+# SQL.
+sink         php.mysqli_query              arg1 sql
+sink         php.mysqli_real_query         arg1 sql
+sink         php.mysqli_multi_query        arg1 sql
+sink         php.mysqli_prepare            arg1 sql
+sink         php.mysql_query               arg0 sql
+sink         php.mysql_unbuffered_query    arg0 sql
+sink         php.pg_query                  args sql
+sink         php.pg_send_query             args sql
+sink         php.sqlite_query              args sql
+sink         php.sqlsrv_query              arg1 sql
+sink         php.odbc_exec                 arg1 sql
+sink         *.query                       arg0 sql  if:arg0:sql
+sink         *.exec                        arg0 sql  if:arg0:sql
+sink         *.prepare                     arg0 sql  if:arg0:sql
+sink         *.multi_query                 arg0 sql  if:arg0:sql
+sink         *.real_query                  arg0 sql  if:arg0:sql
+sink         *.get_results                 arg0 sql  if:arg0:sql
+sink         *.get_row                     arg0 sql  if:arg0:sql
+sink         *.get_var                     arg0 sql  if:arg0:sql
+sink         *.get_col                     arg0 sql  if:arg0:sql
+sink         *.raw                         arg0 sql
+sink         *.selectraw                   arg0 sql
+sink         *.whereraw                    arg0 sql
+sink         *.orwhereraw                  arg0 sql
+sink         *.havingraw                   arg0 sql
+sink         *.orderbyraw                  arg0 sql
+sink         *.groupbyraw                  arg0 sql
+sink         *.executequery                arg0 sql  if:arg0:sql
+sink         *.executestatement            arg0 sql  if:arg0:sql
+sink         *.createquery                 arg0 sql  if:arg0:sql
+sink         *.createnativequery           arg0 sql  if:arg0:sql
+
+# HTML.
+sink         php.echo                      args html
+sink         php.exit                      arg0 html
+sink         php.printf                    args html
+sink         php.vprintf                   args html
+sink         php.print_r/1                 arg0 html
+
+# Redirects and headers. A `Location:` header is a redirect.
+sink         php.header                    arg0 header
+
+# Logs.
+sink         php.error_log                 arg0 log
+sink         php.syslog                    arg1 log
+
+# LDAP.
+sink         php.ldap_search               args1 ldap
+sink         php.ldap_list                 args1 ldap
+sink         php.ldap_read                 args1 ldap
+
+# XPath.
+returns      domxpath.new                  domxpath
+sink         domxpath.query                arg0 xpath
+sink         domxpath.evaluate             arg0 xpath
+sink         *.xpath                       arg0 xpath

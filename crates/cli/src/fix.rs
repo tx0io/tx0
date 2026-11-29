@@ -9,7 +9,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
 
 use tx0_diagnostics::{
     Applicability, Edit, Finding, Paint, apply_edits, edit_hunks, link, paint, unified_diff,
@@ -74,7 +73,7 @@ pub(crate) fn run(
     if !options.dry_run {
         write(&tree, &fixed)?;
     }
-    let output = |e| Error::Io(PathBuf::from("<output>"), e);
+    let output = Error::output;
     if console.rich() {
         rich(&tree, &fixed, options, console, out).map_err(output)?;
         if options.ids.len() == fixed.skipped.len() && !options.ids.is_empty() {
@@ -91,7 +90,13 @@ pub(crate) fn run(
         let _ = writeln!(report, "not fixed: {id}: {reason}");
     }
     let verb = if options.dry_run { "would be applied" } else { "applied" };
-    let _ = writeln!(report, "{} fixes {verb} in {} files", fixed.total(), fixed.counts.len());
+    let (n, files) = (fixed.total(), fixed.counts.len());
+    let _ = writeln!(
+        report,
+        "{n} {} {verb} in {files} {}",
+        crate::console::noun(n, "fix", "fixes"),
+        crate::console::noun(files, "file", "files")
+    );
     if options.diff {
         // The diff alone on standard output, so it can be piped to `git apply`.
         out.write_all(fixed.diff().as_bytes()).map_err(output)?;

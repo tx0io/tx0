@@ -14,7 +14,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("enum ") {
+    if !cx.text_has("enum ") {
         return;
     }
     let found: Vec<_> = cx

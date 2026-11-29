@@ -19,9 +19,11 @@ fn check(cx: &mut Context<'_>) {
     for block in cx.nodes_of(BLOCK) {
         let names: Vec<String> = declarations(block).map(|d| d.name()).collect();
         for shorthand in ["margin", "padding"] {
-            let all = ["top", "right", "bottom", "left"]
-                .iter()
-                .all(|side| names.iter().any(|n| *n == format!("{shorthand}-{side}")));
+            let all = ["top", "right", "bottom", "left"].iter().all(|side| {
+                names
+                    .iter()
+                    .any(|n| n.strip_prefix(shorthand).and_then(|r| r.strip_prefix('-')) == Some(side))
+            });
             if all && !names.iter().any(|n| n == shorthand) {
                 found.push((block, shorthand));
             }

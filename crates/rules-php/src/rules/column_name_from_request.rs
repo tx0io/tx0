@@ -17,10 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("orderBy")
-        && !cx.text().contains("groupBy")
-        && !cx.text().contains("latest")
-        && !cx.text().contains("oldest")
+    if !cx.text_has("orderBy") && !cx.text_has("groupBy") && !cx.text_has("latest") && !cx.text_has("oldest")
     {
         return;
     }

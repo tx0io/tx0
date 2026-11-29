@@ -35,7 +35,7 @@ impl Rule for PydanticMangledAttribute {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("__") {
+        if !cx.text_has("__") {
             return;
         }
         let mut scopes = None;

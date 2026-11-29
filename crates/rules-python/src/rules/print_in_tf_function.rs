@@ -36,7 +36,7 @@ impl Rule for PrintInTfFunction {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("print") {
+        if !cx.text_has("print") {
             return;
         }
         let mut scopes = None;

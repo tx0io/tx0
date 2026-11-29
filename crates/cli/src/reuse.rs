@@ -18,10 +18,13 @@ use crate::State;
 use crate::check::{BASELINE_FILE, CONFIG_FILE, Tree};
 use crate::report::{Format, Options};
 
-const HEADER: &str = "tx0 report v1 ";
+const HEADER: &str = "tx0 report v2 ";
 
 /// Reports kept per root; the oldest are removed.
 const KEPT: usize = 4;
+
+/// Reports up to this size are kept as they are; larger ones compressed.
+const RAW_SIZE: usize = 64 << 20;
 
 /// Reports larger than this are never kept, whatever the cache's budget.
 const MAX_SIZE: u64 = 1 << 30;
@@ -105,7 +108,7 @@ pub(crate) fn load(state: &State, key: Fingerprint) -> Option<Stored> {
     let (head, rest) = split_line(&bytes)?;
     let head = std::str::from_utf8(head).ok()?.strip_prefix(HEADER)?;
     let (stored_key, record) = head.split_once(' ')?;
-    if stored_key != key.to_hex() || record != record_header(state)? {
+    if stored_key != key.to_hex() || record != main_record_header(state)? {
         return None;
     }
     let (verdict, output) = split_line(rest)?;
@@ -116,13 +119,31 @@ pub(crate) fn load(state: &State, key: Fingerprint) -> Option<Stored> {
             Some(value.as_array()?.iter().map(|v| v.as_str().map(str::to_owned)).collect::<Option<_>>()?)
         }
     };
-    Some(Stored { output: output.to_vec(), failed })
+    let output = match output.split_first()? {
+        (b'R', raw) => raw.to_vec(),
+        (b'Z', packed) => crate::lz::decompress(packed)?,
+        _ => return None,
+    };
+    Some(Stored { output, failed })
 }
 
-/// Keeps a report under `key`, unless it is larger than `limit` bytes (see [`limit`]).
-/// Failing to keep it is not an error.
+/// Keeps a report under `key`, unless what is written is larger than `limit` bytes (see
+/// [`limit`]). Failing to keep it is not an error.
 pub(crate) fn save(state: &State, key: Fingerprint, stored: &Stored, limit: usize) {
-    if stored.output.len() > limit {
+    // Findings repeat their rules, paths and messages: a large report is kept compressed,
+    // which takes a third of its size or less. A smaller one is kept as it is, so that
+    // taking it costs no more than reading it.
+    let packed = if stored.output.len() > RAW_SIZE {
+        let mut packed = vec![b'Z'];
+        packed.extend_from_slice(&crate::lz::compress(&stored.output));
+        packed
+    } else {
+        let mut raw = Vec::with_capacity(stored.output.len() + 1);
+        raw.push(b'R');
+        raw.extend_from_slice(&stored.output);
+        raw
+    };
+    if packed.len() > limit {
         return;
     }
     let Some(record) = record_header(state) else { return };
@@ -143,7 +164,7 @@ pub(crate) fn save(state: &State, key: Fingerprint, stored: &Stored, limit: usiz
         }
     };
     let mut bytes = format!("{HEADER}{} {record}\n{verdict}\n", key.to_hex()).into_bytes();
-    bytes.extend_from_slice(&stored.output);
+    bytes.extend_from_slice(&packed);
     let _ = crate::atomic::replace(&file(state, key), &bytes, false);
     prune(&dir);
 }
@@ -170,6 +191,17 @@ fn record_header(state: &State) -> Option<String> {
     if crate::last::part_path(&state.last).exists() {
         return None;
     }
+    main_record_header(state)
+}
+
+/// The first line of the last-run record itself, whatever checked parts are kept beside it.
+///
+/// A check of part of the tree, such as a hook, keeps its entries beside the record and
+/// leaves the record as it was. A report kept with that record is still the report of the
+/// whole tree while its key holds, which covers the content of every file: a check of the
+/// whole tree would write that same record and drop the parts, which is what
+/// [`drop_parts`] then does.
+fn main_record_header(state: &State) -> Option<String> {
     let mut file = fs::File::open(&state.last).ok()?;
     let mut buffer = [0u8; 128];
     let mut filled = 0;
@@ -183,6 +215,12 @@ fn record_header(state: &State) -> Option<String> {
     let (line, _) = split_line(&buffer[..filled])?;
     let hash = std::str::from_utf8(line).ok()?.strip_prefix(crate::last::HEADER)?;
     (!hash.is_empty() && !hash.contains(' ')).then(|| hash.to_owned())
+}
+
+/// Drops the entries of checked parts kept beside the last-run record, after a report kept
+/// with the record was taken: the record is then what a check of the whole tree writes.
+pub(crate) fn drop_parts(state: &State) {
+    let _ = fs::remove_file(crate::last::part_path(&state.last));
 }
 
 fn split_line(bytes: &[u8]) -> Option<(&[u8], &[u8])> {

@@ -43,7 +43,7 @@ impl Rule for StrncatSize {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("strncat") {
+        if !cx.text_has("strncat") {
             return;
         }
         let scopes = Scopes::of(cx);

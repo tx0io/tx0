@@ -33,7 +33,9 @@ pub(crate) const BASELINE_FILE: &str = "tx0-baseline.txt";
 
 /// The packs and rules that ship with tx0.
 pub(crate) fn checker() -> Checker {
-    with_overlays(Checker::new(packs())).with_environment("c", tx0_c_rules::environment)
+    with_overlays(Checker::new(packs()))
+        .with_environment("c", tx0_c_rules::environment)
+        .with_environment("cpp", tx0_cpp_rules::environment)
 }
 
 /// The packs and rules that ship with tx0, built once per process. A daemon builds them
@@ -48,6 +50,7 @@ pub(crate) fn shared_checker() -> &'static Checker {
 pub(crate) fn server_checker() -> Checker {
     with_overlays(Checker::with_memory(packs(), SERVER_MEMORY))
         .with_environment("c", tx0_c_rules::environment)
+        .with_environment("cpp", tx0_cpp_rules::environment)
 }
 
 /// `checker` with the overlays that ship with tx0, whose rules look at files whatever their
@@ -95,6 +98,11 @@ pub(crate) fn relevant(path: &str) -> bool {
 /// pack analyzes (see [`relevant`]).
 pub(crate) fn index_options() -> tx0_index::Options {
     tx0_index::Options { relevant: Some(relevant), ..tx0_index::Options::default() }
+}
+
+/// What belongs to the tree at `root`, decided path by path, with the options of the index.
+pub(crate) fn index_scope(root: &Path) -> tx0_index::Scope {
+    tx0_index::Scope::new(root, index_options())
 }
 
 /// What a long-running server keeps of analyses in memory, at most.
@@ -148,7 +156,7 @@ pub(crate) fn cache_prune(context: &Context, budget: Option<u64>, out: &mut dyn 
         collected.dropped,
         collected.kept
     )
-    .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+    .map_err(Error::output)
 }
 
 /// What archives of the cache are labelled with: analyses are keyed by the version of tx0,
@@ -172,13 +180,13 @@ pub(crate) fn cache_export(context: &Context, file: &str, out: &mut dyn Write) -
         archive.finish().map(|(_, summary)| summary)
     };
     if file == "-" {
-        return write(out).map(drop).map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+        return write(out).map(drop).map_err(Error::output);
     }
     let path = PathBuf::from(file);
     let summary =
         crate::atomic::replace_with(&path, false, |f| write(f)).map_err(|e| Error::Io(path.clone(), e))?;
     writeln!(out, "exported {} objects, {}, to {file}", summary.objects, human_size(summary.bytes))
-        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+        .map_err(Error::output)
 }
 
 /// `tx0 cache import FILE`: adds the objects of an archive to the store. The archive is
@@ -224,7 +232,7 @@ pub(crate) fn cache_import(context: &Context, file: &str, out: &mut dyn Write) -
         human_size(read.bytes),
         read.objects - added
     )
-    .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+    .map_err(Error::output)
 }
 
 fn human_size(bytes: u64) -> String {
@@ -288,9 +296,7 @@ impl Choice {
             }
         }
         if let Some(tier) = self.tier {
-            config.tier = tier;
-            config.tier_at = None;
-            config.tier_profile = None;
+            config.override_tier(tier);
         }
         for items in &self.uses {
             config.apply_uses(items).map_err(Error::Usage)?;
@@ -447,16 +453,35 @@ impl<'a> Tree<'a> {
 
     /// Records in the saved index the contents the check hashed for entries the refresh left
     /// unhashed, so that the next refresh trusts them.
-    fn record_contents(&self, contents: &BTreeMap<String, tx0_fingerprint::Fingerprint>) {
+    /// Files the check did not read, such as those no rule runs on, are hashed here, so that
+    /// every entry the next refresh trusts holds a content fingerprint. Gives the contents of
+    /// every entry of `files` that was left unhashed.
+    fn record_contents(
+        &self,
+        files: &[tx0_index::Entry],
+        contents: &BTreeMap<String, tx0_fingerprint::Fingerprint>,
+    ) -> BTreeMap<String, tx0_fingerprint::Fingerprint> {
+        let hashed: BTreeMap<String, tx0_fingerprint::Fingerprint> = files
+            .iter()
+            .filter(|e| unhashed(e))
+            .filter_map(|e| {
+                let content = match contents.get(&e.path) {
+                    Some(content) => *content,
+                    None => tx0_index::fingerprint_file(&self.root.join(&e.path)).ok()?,
+                };
+                Some((e.path.clone(), content))
+            })
+            .collect();
         let state = State::for_root(&self.root, self.context);
         let mut index = state.load();
         let mut recorded = false;
-        for (path, content) in contents {
+        for (path, content) in &hashed {
             recorded |= index.record_content(path, *content);
         }
         if recorded && let Err(error) = state.save(&index) {
             eprintln!("tx0: warning: the index was not saved: {error}");
         }
+        hashed
     }
 
     /// The entries of a scope that names only files, made without the index; `None` for
@@ -468,7 +493,7 @@ impl<'a> Tree<'a> {
         {
             return Ok(None);
         }
-        let mut tree = tx0_index::Scope::new(&self.root, tx0_index::Options::default());
+        let mut tree = index_scope(&self.root);
         tx0_index::Index::entries_of(&mut tree, scope).map(Some).map_err(|e| Error::Io(self.root.clone(), e))
     }
 
@@ -536,9 +561,11 @@ impl<'a> Tree<'a> {
         if let Some(progress) = progress.filter(|_| self.config.duplicates.reported()) {
             progress.set_phase(tx0_check::Phase::Duplicates);
         }
-        if files.iter().any(|e| unhashed(e) && report.contents.contains_key(&e.path)) {
-            timed(self.context, "record contents", || self.record_contents(&report.contents));
-        }
+        let hashed = if files.iter().any(unhashed) {
+            timed(self.context, "record contents", || self.record_contents(files, &report.contents))
+        } else {
+            BTreeMap::new()
+        };
         report.findings.extend(crate::quality::duplicate_findings(self, all, scope)?);
         if let Some(progress) = progress {
             progress.set_phase(tx0_check::Phase::Report);
@@ -570,10 +597,7 @@ impl<'a> Tree<'a> {
         }
         timed(self.context, "sync cache", || self.sync());
         let all = timed(self.context, "merge findings", || {
-            let mut all = std::mem::take(&mut report.findings);
-            all.append(&mut report.problems);
-            tx0_diagnostics::sort_findings(&mut all);
-            all
+            merged(std::mem::take(&mut report.findings), std::mem::take(&mut report.problems))
         });
         // The files a check of the whole tree saw, for telling later whether its findings are
         // still current.
@@ -584,12 +608,13 @@ impl<'a> Tree<'a> {
         });
         let mut checked = self.checked(report, all, scope.to_vec());
         checked.tree = tree.map(|root| (root, entries.len()));
+        checked.hashed = hashed;
         Ok(checked)
     }
 
     /// What a check produced, with ids and the positions its findings use. `all` holds the
     /// findings and problems of `report`, sorted.
-    pub(crate) fn checked(&self, mut report: Report, all: Vec<Finding>, scope: Vec<String>) -> Checked {
+    fn checked(&self, mut report: Report, all: Vec<Finding>, scope: Vec<String>) -> Checked {
         let ids = timed(self.context, "finding ids", || finding_ids(&all));
         let known = std::mem::take(&mut report.positions);
         let (positions, changed) = timed(self.context, "find positions", || {
@@ -607,6 +632,7 @@ impl<'a> Tree<'a> {
             scope,
             since: None,
             tree: None,
+            hashed: BTreeMap::new(),
         }
     }
 
@@ -621,6 +647,13 @@ impl<'a> Tree<'a> {
             cache.offer_sync();
         }
     }
+}
+
+/// The findings and the problems of a check together, in the order every output uses.
+pub(crate) fn merged(mut findings: Vec<Finding>, problems: Vec<Finding>) -> Vec<Finding> {
+    findings.extend(problems);
+    tx0_diagnostics::sort_findings(&mut findings);
+    findings
 }
 
 /// Positions of the offsets that findings use, by path, each table sorted by offset.
@@ -739,8 +772,6 @@ impl tx0_diagnostics::SourceTexts for FileTexts<'_> {
     }
 }
 
-/// The text of the file at `path` below `root`, if it is still the one with the fingerprint
-/// the check recorded in `contents`.
 /// The spans of the findings that point at secrets, by path.
 pub(crate) type SecretSpans = BTreeMap<String, Vec<tx0_diagnostics::Span>>;
 
@@ -753,6 +784,8 @@ pub(crate) fn secret_spans(findings: &[Finding]) -> SecretSpans {
     spans
 }
 
+/// The text of the file at `path` below `root`, if it is still the one with the fingerprint
+/// the check recorded in `contents`.
 fn read_unchanged(
     root: &Path,
     path: &str,
@@ -818,6 +851,9 @@ pub(crate) struct Checked {
     /// The root fingerprint and file count of the index that was checked, when the check
     /// covered the whole of it.
     pub(crate) tree: Option<(Fingerprint, usize)>,
+    /// The contents of the files the index left unhashed, as the check recorded them in the
+    /// index (see `tx0_index::Options::hash_later`).
+    pub(crate) hashed: BTreeMap<String, tx0_fingerprint::Fingerprint>,
 }
 
 impl Checked {
@@ -888,7 +924,7 @@ fn with_contents(
     entries: &[tx0_index::Entry],
     contents: &BTreeMap<String, tx0_fingerprint::Fingerprint>,
 ) -> Option<Vec<tx0_index::Entry>> {
-    entries.iter().any(|e| unhashed(e) && contents.contains_key(&e.path)).then(|| {
+    entries.iter().any(unhashed).then(|| {
         entries
             .iter()
             .map(|entry| match contents.get(&entry.path) {
@@ -924,7 +960,8 @@ pub(crate) fn run(
         timed(context, "report key", || reuse::key(&tree, keyed, &target.scope, options))
     });
     if let Some(stored) = key.and_then(|key| timed(context, "load report", || reuse::load(&state, key))) {
-        out.write_all(&stored.output).map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+        reuse::drop_parts(&state);
+        out.write_all(&stored.output).map_err(Error::output)?;
         return stored.failed.map_or(Ok(()), |failed| Err(Error::Gate(failed)));
     }
     let checked = match &files {
@@ -936,7 +973,7 @@ pub(crate) fn run(
     let key = match (&files, key) {
         (Some(files), Some(_)) => {
             let keyed = if tree.config.duplicates.reported() { files.all() } else { files.entries() };
-            match with_contents(keyed, &checked.report.contents) {
+            match with_contents(keyed, &checked.hashed) {
                 Some(hashed) => reuse::key(&tree, &hashed, &target.scope, options),
                 None => key,
             }
@@ -957,7 +994,7 @@ pub(crate) fn run(
         let kept = keeping.kept;
         if written.is_err() {
             let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
-            return Err(Error::Io(PathBuf::from("<output>"), error));
+            return Err(Error::output(error));
         }
         // The human format says how many files came from the cache; a report that says fewer
         // than all would not be what the next run says.
@@ -982,13 +1019,13 @@ pub(crate) fn run(
         });
         if written.is_err() {
             let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
-            return Err(Error::Io(PathBuf::from("<output>"), error));
+            return Err(Error::output(error));
         }
     }
     if let Some(push) = push {
         // What the push says goes to standard error, so the report stays parseable. The rule
         // tier of --tier is the check's; the push sends the findings of the configured tier.
-        out.flush().map_err(|e| Error::Io(PathBuf::from("<output>"), e))?;
+        out.flush().map_err(Error::output)?;
         let mut log = std::io::stderr();
         if !options.choice.is_empty() || !target.scope.is_empty() {
             // The cache is held by one tree at a time.
@@ -1020,8 +1057,14 @@ pub(crate) fn baseline(
     let baseline = Baseline::of(&checked.all);
     fs::write(&file, baseline.encode()).map_err(|e| Error::Io(file.clone(), e))?;
     if !console.rich() {
-        return writeln!(out, "wrote {} findings to {}", baseline.len(), file.display())
-            .map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+        let n = baseline.len();
+        return writeln!(
+            out,
+            "wrote {n} {} to {}",
+            crate::console::noun(n, "finding", "findings"),
+            file.display()
+        )
+        .map_err(Error::output);
     }
     let look = console.look(None);
     let mut text = String::new();
@@ -1030,7 +1073,7 @@ pub(crate) fn baseline(
     let _ =
         writeln!(text, " wrote {} to {shown}", crate::console::plural(baseline.len(), "finding", "findings"));
     let _ = report::hint(&mut text, &look, "`tx0 check --new` reports only the findings that are not in it");
-    out.write_all(text.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+    out.write_all(text.as_bytes()).map_err(Error::output)
 }
 
 pub(crate) fn load_config(root: &Path, checker: &Checker) -> Result<Config, Error> {

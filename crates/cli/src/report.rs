@@ -10,7 +10,7 @@ use tx0_diagnostics::suppress::Baseline;
 use tx0_diagnostics::{
     AgentRefs, Finding, Gone, Look, Paint, RuleMeta, Severity, Status, Summary, paint, symbol,
 };
-use tx0_index::{Index, Options as IndexOptions, Scope};
+use tx0_index::Index;
 use tx0_json::Writer;
 
 use crate::changes;
@@ -159,7 +159,7 @@ pub(crate) fn check(tree: &Tree<'_>, scope: &[String], options: &Options) -> Res
     // The same files a full refresh would index, decided path by path without a walk.
     let mut index = Index::default();
     let paths: Vec<String> = changed.all().iter().cloned().collect();
-    let mut walk = Scope::new(&tree.root, IndexOptions::default());
+    let mut walk = crate::check::index_scope(&tree.root);
     timed(tree.context, "refresh changed", || index.refresh_paths(&mut walk, &paths))
         .map_err(|e| Error::Io(tree.root.clone(), e))?;
     drop(asking);
@@ -287,7 +287,7 @@ pub(crate) fn render_to(
             // Syntax errors matter where the agent looks: files it named or that have findings.
             for path in &checked.report.with_syntax_errors {
                 if checked.scope.contains(path) || findings.iter().any(|f| &f.path == path) {
-                    writeln!(out, "note: {path} has syntax errors; its findings may be incomplete")?;
+                    writeln!(out, "note: {}", incomplete(path))?;
                 }
             }
             Ok(())
@@ -331,14 +331,18 @@ fn human(
 ) -> fmt::Result {
     tx0_diagnostics::write_human(out, findings, ids, sources)?;
     let (summary, report) = (&outcome.summary, &checked.report);
+    let noun = crate::console::noun;
+    let (total, files) = (summary.total(), summary.files);
     writeln!(
         out,
-        "{} findings in {} files; {} files checked, {} from the cache, {} findings suppressed",
-        summary.total(),
-        summary.files,
+        "{total} {} in {files} {}; {} {} checked, {} from the cache, {} {} suppressed",
+        noun(total, "finding", "findings"),
+        noun(files, "file", "files"),
         report.checked,
+        noun(report.checked, "file", "files"),
         report.cached,
-        report.suppressed
+        report.suppressed,
+        noun(report.suppressed, "finding", "findings")
     )?;
     if summary.omitted > 0 {
         writeln!(out, "{} more findings not shown (--max-findings {})", summary.omitted, summary.limit)?;
@@ -357,10 +361,10 @@ fn human(
         }
     }
     for path in &report.with_syntax_errors {
-        writeln!(out, "note: {path} has syntax errors; its findings may be incomplete")?;
+        writeln!(out, "note: {}", incomplete(path))?;
     }
     for path in &report.unreadable {
-        writeln!(out, "note: {path} is not valid UTF-8 and was not checked")?;
+        writeln!(out, "note: {}", unreadable(path))?;
     }
     // Without a [gate] table the verdict is the number of findings, said above.
     if tree.config.gate.at.is_some() {
@@ -370,6 +374,16 @@ fn human(
         }
     }
     Ok(())
+}
+
+/// The note on a file with syntax errors, in every format.
+pub(crate) fn incomplete(path: &str) -> String {
+    format!("{path} has syntax errors; its findings may be incomplete")
+}
+
+/// The note on a file that was not read as text, in every format.
+fn unreadable(path: &str) -> String {
+    format!("{path} is not valid UTF-8 and was not checked")
 }
 
 /// Findings above which a report on a terminal suggests ways to see fewer.
@@ -442,10 +456,10 @@ pub(crate) fn terminal(
         }
     }
     for path in &report.with_syntax_errors {
-        note(out, look, &format!("{path} has syntax errors; its findings may be incomplete"))?;
+        note(out, look, &incomplete(path))?;
     }
     for path in &report.unreadable {
-        note(out, look, &format!("{path} is not valid UTF-8 and was not checked"))?;
+        note(out, look, &unreadable(path))?;
     }
     if tree.config.gate.at.is_some() {
         match &summary.gate {

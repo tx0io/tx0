@@ -36,7 +36,7 @@ impl Rule for LengthGuardBeforeSome {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(".some(") {
+        if !cx.text_has(".some(") {
             return;
         }
         for expr in cx.nodes_of(BINARY_EXPR) {

@@ -88,7 +88,7 @@ impl Rule for UnknownGoosValue {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"runtime") || !cx.text().contains("runtime.GO") {
+        if !scope::imports(cx.tree(), b"runtime") || !cx.text_has("runtime.GO") {
             return;
         }
         let scopes = Scopes::of(cx);

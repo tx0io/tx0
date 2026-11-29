@@ -17,6 +17,8 @@ use tx0_rule::{LanguagePack, Rule};
 use tx0_syntax::SyntaxNode;
 
 mod classes;
+mod flows;
+mod lower;
 mod rules;
 pub mod scope;
 mod syntax;
@@ -43,7 +45,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         tests,
         generated,
         rules,
-        summarize: None,
+        summarize: Some(flows::summarize),
         imports: None,
     }
 }

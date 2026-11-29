@@ -224,6 +224,8 @@ impl Interner {
 #[derive(Debug, Default)]
 struct Scratch {
     live: Vec<bool>,
+    /// The values defined in reachable blocks.
+    defined: Vec<bool>,
     rank: Vec<u32>,
     idom: Vec<BlockId>,
     global: Vec<bool>,
@@ -1394,12 +1396,37 @@ impl Builder {
     /// whether the undefined value is among them.
     fn resolve_operands(&mut self, order: &[BlockId]) -> bool {
         let mut undef_used = false;
-        let undef = self.undef;
+        let undef = self.undef();
+        // A value whose definition is in an unreachable block, such as the iterator of a
+        // loop that a `goto` jumps into, reads as undefined where reachable code uses it.
+        let mut defined = take(&mut self.scratch.defined);
+        defined.clear();
+        defined.resize(self.values.len(), false);
+        defined[undef.index()] = true;
+        for &b in order {
+            let data = &self.blocks[b.index()];
+            for &param in &data.params {
+                defined[param.index()] = true;
+            }
+            for inst in &data.insts {
+                for &dst in inst.defs_in(&self.operands) {
+                    defined[dst.index()] = true;
+                }
+            }
+            if let Some(Terminator::Call { call, .. }) = &data.term {
+                for &dst in &self.operands[call.dsts.range()] {
+                    defined[dst.index()] = true;
+                }
+            }
+        }
         let values = &mut self.values;
         let operands = &mut self.operands;
         let mut fix = |v: &mut ValueId| {
             *v = resolve(values, *v);
-            undef_used |= Some(*v) == undef;
+            if !defined[v.index()] {
+                *v = undef;
+            }
+            undef_used |= *v == undef;
         };
         for &old in order {
             let data = &mut self.blocks[old.index()];
@@ -1410,6 +1437,7 @@ impl Builder {
             staged_term_uses_mut(term, operands, &mut fix);
             term.for_each_edge_mut(|edge, _| operands[edge.args.range()].iter_mut().for_each(&mut fix));
         }
+        self.scratch.defined = defined;
         undef_used
     }
 

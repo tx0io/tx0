@@ -50,7 +50,13 @@ impl Rule for HardcodedIpAddress {
             if literal.parent().is_some_and(|p| p.kind() == IMPORT_SPEC) {
                 continue;
             }
-            let Some(value) = string_value(token.text()) else { continue };
+            // An address has at least seven characters and dots; without a backslash the
+            // value is the text between the quotes, so most strings are left before decoding.
+            let raw = token.text();
+            if raw.len() < 9 || !raw.contains(&b'.') && !raw.contains(&b'\\') {
+                continue;
+            }
+            let Some(value) = string_value(raw) else { continue };
             let Some(address) = ipv4(&value) else { continue };
             cx.report(literal, format!("the IP address {address} is written into the source"))
                 .note("read addresses from configuration")

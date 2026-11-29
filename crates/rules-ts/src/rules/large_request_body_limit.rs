@@ -37,7 +37,7 @@ impl Rule for LargeRequestBodyLimit {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("limit") {
+        if !cx.text_has("limit") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

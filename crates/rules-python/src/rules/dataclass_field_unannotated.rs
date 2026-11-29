@@ -36,7 +36,7 @@ impl Rule for DataclassFieldUnannotated {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("dataclass") || !cx.text().contains("field(") {
+        if !cx.text_has("dataclass") || !cx.text_has("field(") {
             return;
         }
         for class in cx.nodes_of(CLASS_DEF) {

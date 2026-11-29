@@ -20,13 +20,13 @@ use std::time::{Duration, Instant};
 
 use tx0_check::{Phase, Progress};
 use tx0_diagnostics::{Finding, LineIndex, Look, Paint, Severity, finding_ids, paint, symbol};
-use tx0_index::{Index, Options as IndexOptions, Scope};
+use tx0_index::{Index, Scope};
 use tx0_sys::term::{Terminal, Waker};
-use tx0_sys::watch::{Event, Watcher};
 
-use crate::check::{Tree, checker};
+use crate::check::{Tree, checker, index_scope};
 use crate::console::{Console, count, duration, plural};
-use crate::{Context, Error, State, Target, fix, watch_below};
+use crate::watched::{Watched, changed_paths};
+use crate::{Context, Error, State, Target, fix};
 
 /// How long the engine waits for more changes before it writes the index and the cache.
 const QUIET: Duration = Duration::from_millis(150);
@@ -196,34 +196,21 @@ fn switch_to_ui(root: &Path) -> Result<(), Error> {
 
 /// Turns change notifications into requests.
 fn watch_tree(root: &Path, requests: &Sender<Request>, updates: &Sender<Update>, waker: &Waker) {
-    let options = crate::check::index_options();
-    let mut scope = Scope::new(root, options);
-    let mut watcher = match Watcher::new(root)
-        .and_then(|mut w| watch_below(&mut w, &mut scope, "").map(|()| w))
-    {
-        Ok(watcher) => watcher,
+    let mut watched = match Watched::start(root) {
+        Ok(watched) => watched,
         Err(error) => {
             let _ = updates.send(Update::Failed(format!("{} cannot be watched: {error}", root.display())));
             waker.wake();
             return;
         }
     };
-    while let Ok(events) = watcher.wait() {
-        let structural = events.iter().any(|event| match event {
-            Event::Rescan => true,
-            Event::Changed { path, is_dir } => *is_dir || path.rsplit('/').next() == Some(".gitignore"),
-        });
+    while let Ok(events) = watched.watcher.wait() {
+        let (paths, structural) = changed_paths(events);
         if structural {
-            scope = Scope::new(root, options);
-            let _ = watch_below(&mut watcher, &mut scope, "");
+            // The engine refreshes everything anyway; a directory that cannot be watched now
+            // is watched again at the next structural change.
+            let _ = watched.rewatch();
         }
-        let paths: Vec<String> = events
-            .into_iter()
-            .filter_map(|event| match event {
-                Event::Changed { path, .. } => Some(path),
-                Event::Rescan => None,
-            })
-            .collect();
         if requests.send(Request::Changed { paths, structural }).is_err() {
             return;
         }
@@ -247,7 +234,7 @@ fn serve(
         target,
         index: state.load(),
         state,
-        scope: Scope::new(&target.root, IndexOptions::default()),
+        scope: index_scope(&target.root),
         items: Arc::new(Vec::new()),
         unsaved: false,
     };
@@ -317,7 +304,7 @@ impl Engine<'_> {
             progress.reset();
             progress.set_phase(Phase::Scanning);
         }
-        self.scope = Scope::new(&root, IndexOptions::default());
+        self.scope = index_scope(&root);
         let counts = progress.as_deref().map(Progress::scan);
         let changes = self
             .index
@@ -570,9 +557,11 @@ impl View {
             }
             if wake.input {
                 let mut buffer = [0u8; 64];
-                let n = terminal.read(&mut buffer).map_err(term_error)?;
+                // At the end of the input, or when the terminal went away, the view goes on
+                // without keys, as a log under a service manager does: it ends on a signal.
+                let n = terminal.read(&mut buffer).unwrap_or(0);
                 if n == 0 {
-                    return Ok(After::Quit);
+                    terminal.close_input();
                 }
                 for &key in &buffer[..n] {
                     match key {

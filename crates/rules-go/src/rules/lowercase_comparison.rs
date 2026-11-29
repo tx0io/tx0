@@ -39,9 +39,7 @@ impl Rule for LowercaseComparison {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"strings")
-            || !(cx.text().contains("ToLower(") || cx.text().contains("ToUpper("))
-        {
+        if !scope::imports(cx.tree(), b"strings") || !(cx.text_has("ToLower(") || cx.text_has("ToUpper(")) {
             return;
         }
         let scopes = Scopes::of(cx);

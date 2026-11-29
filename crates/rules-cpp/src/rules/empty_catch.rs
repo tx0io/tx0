@@ -34,7 +34,7 @@ impl Rule for EmptyCatch {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("catch") {
+        if !cx.text_has("catch") {
             return;
         }
         for clause in cx.nodes_of(CATCH_CLAUSE) {

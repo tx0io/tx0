@@ -35,7 +35,7 @@ impl Rule for CloudwatchReservedNamespace {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("AWS/") {
+        if !cx.text_has("AWS/") {
             return;
         }
         for call in cx.nodes_of(CALL_EXPR) {

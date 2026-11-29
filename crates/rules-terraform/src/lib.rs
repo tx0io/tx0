@@ -33,7 +33,7 @@ pub fn pack_with(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         symbol,
         comment_body,
         skips,
-        tests: |_| false,
+        tests: tx0_rule::in_test_directory,
         generated: |_| false,
         imports: None,
         rules,

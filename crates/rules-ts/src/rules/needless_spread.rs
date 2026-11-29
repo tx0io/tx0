@@ -36,7 +36,7 @@ impl Rule for NeedlessSpread {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("...") {
+        if !cx.text_has("...") {
             return;
         }
         for spread in cx.nodes_of(SPREAD_ELEMENT) {

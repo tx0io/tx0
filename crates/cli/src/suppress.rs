@@ -10,7 +10,6 @@
 
 use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
 
 use tx0_diagnostics::LineIndex;
 use tx0_diagnostics::suppress::Date;
@@ -40,7 +39,7 @@ pub(crate) fn run(
     let tree = Tree::open(&target.root, &checker, context, &crate::check::Choice::default())?;
     let done = suppress(&tree, id, reason, until)?;
     writeln!(out, "suppressed {} at {}:{}: {}", done.id, done.path, done.line, done.comment)
-        .map_err(|e| Error::Io(PathBuf::from("<output>"), e))
+        .map_err(Error::output)
 }
 
 /// The comment marker of a file's language.

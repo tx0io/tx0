@@ -34,7 +34,7 @@ impl Rule for EqualityChainToMembership {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains(" or ") {
+        if !cx.text_has(" or ") {
             return;
         }
         for expr in cx.nodes_of(BINARY_EXPR) {

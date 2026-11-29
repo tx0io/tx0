@@ -36,7 +36,7 @@ impl Rule for RethrowCopy {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("catch") {
+        if !cx.text_has("catch") {
             return;
         }
         let scopes = Scopes::of(cx);

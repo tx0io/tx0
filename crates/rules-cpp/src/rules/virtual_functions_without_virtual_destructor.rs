@@ -38,7 +38,7 @@ impl Rule for VirtualFunctionsWithoutVirtualDestructor {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("virtual") {
+        if !cx.text_has("virtual") {
             return;
         }
         for class in cx.nodes_of(CLASS_SPEC) {

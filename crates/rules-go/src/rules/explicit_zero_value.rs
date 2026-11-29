@@ -38,7 +38,7 @@ impl Rule for ExplicitZeroValue {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("var ") {
+        if !cx.text_has("var ") {
             return;
         }
         let scopes = Scopes::of(cx);

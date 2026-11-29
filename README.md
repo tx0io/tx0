@@ -629,6 +629,7 @@ commands were made, as it is on CI runners of one kind.
 | [`tx0-ir`](crates/ir) | Function bodies as control flow graphs in SSA form, shared by all languages |
 | [`tx0-dataflow`](crates/dataflow) | Dataflow analyses over the IR: constants, liveness, definite assignment, nullness; function summaries |
 | [`tx0-summary`](crates/summary) | Function summaries as specs with preconditions and latent issues, in a canonical encoding with fingerprints per component |
+| [`tx0-regex`](crates/regex) | Regular expressions of the backtracking engines in one syntax tree, and the search for patterns that take super-linear time |
 | [`tx0-interproc`](crates/interproc) | Runs analyses bottom-up over the call graph, in parallel and incrementally with early cutoff |
 | [`tx0-sym`](crates/sym) | Hash-consed terms, persistent maps and a small solver for the symbolic layer |
 | [`tx0-models`](crates/models) | Library models as rows of text, compiled into packs of summaries that are read in place |

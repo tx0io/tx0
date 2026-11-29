@@ -17,7 +17,7 @@ rule! {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("throw new") {
+    if !cx.text_has("throw new") {
         return;
     }
     let found: Vec<_> = cx

@@ -228,6 +228,11 @@ pub(crate) fn duration(elapsed: std::time::Duration) -> String {
     }
 }
 
+/// The noun for `n` things: `one` if `n` is 1, else `many`.
+pub(crate) fn noun<'a>(n: impl TryInto<u8>, one: &'a str, many: &'a str) -> &'a str {
+    if n.try_into().ok() == Some(1) { one } else { many }
+}
+
 /// `n` and the noun, in the plural unless `n` is 1.
 pub(crate) fn plural(n: usize, one: &str, many: &str) -> String {
     format!("{} {}", count(n), if n == 1 { one } else { many })

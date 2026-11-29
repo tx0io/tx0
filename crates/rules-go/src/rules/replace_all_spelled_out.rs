@@ -39,9 +39,7 @@ impl Rule for ReplaceAllSpelledOut {
 
     fn check(&self, cx: &mut Context<'_>) {
         let tree = cx.tree();
-        if (!scope::imports(tree, b"strings") && !scope::imports(tree, b"bytes"))
-            || !cx.text().contains("-1)")
-        {
+        if (!scope::imports(tree, b"strings") && !scope::imports(tree, b"bytes")) || !cx.text_has("-1)") {
             return;
         }
         let scopes = Scopes::of(cx);

@@ -187,67 +187,20 @@ impl Plan {
         let mut comp_of = vec![u32::MAX; n];
         let mut members = Lists::default();
         let mut cyclic: Vec<bool> = Vec::new();
-        // Tarjan's algorithm without recursion. Components come out callees first.
-        let mut index = vec![u32::MAX; n];
-        let mut low = vec![0u32; n];
-        let mut stack: Vec<u32> = Vec::new();
-        let mut frames: Vec<(u32, usize)> = Vec::new();
-        let mut next = 0u32;
-        let mut group: Vec<u32> = Vec::new();
-        for root in 0..u32::try_from(n).expect("ids fit u32") {
-            if !live(root) || index[root as usize] != u32::MAX {
-                continue;
+        let callees = |v: u32| graph.node(v).map_or(&[][..], |node| &node.callees[..]);
+        crate::scc::components(n, live, callees, |group| {
+            let c = u32::try_from(cyclic.len()).expect("components fit u32");
+            for &w in group.iter() {
+                comp_of[w as usize] = c;
             }
-            index[root as usize] = next;
-            low[root as usize] = next;
-            next += 1;
-            stack.push(root);
-            frames.push((root, 0));
-            while let Some(frame) = frames.last_mut() {
-                let v = frame.0;
-                let callees = &graph.node(v).expect("live").callees;
-                if let Some(&w) = callees.get(frame.1) {
-                    frame.1 += 1;
-                    if !live(w) {
-                        continue;
-                    }
-                    if index[w as usize] == u32::MAX {
-                        index[w as usize] = next;
-                        low[w as usize] = next;
-                        next += 1;
-                        stack.push(w);
-                        frames.push((w, 0));
-                    } else if comp_of[w as usize] == u32::MAX {
-                        // Still on the stack: not yet assigned to a component.
-                        low[v as usize] = low[v as usize].min(index[w as usize]);
-                    }
-                    continue;
-                }
-                frames.pop();
-                if let Some(&(u, _)) = frames.last() {
-                    low[u as usize] = low[u as usize].min(low[v as usize]);
-                }
-                if low[v as usize] == index[v as usize] {
-                    let c = u32::try_from(cyclic.len()).expect("components fit u32");
-                    group.clear();
-                    loop {
-                        let w = stack.pop().expect("v is on the stack");
-                        comp_of[w as usize] = c;
-                        group.push(w);
-                        if w == v {
-                            break;
-                        }
-                    }
-                    if group.len() > 1 {
-                        group.sort_unstable_by(|&a, &b| graph.key(a).cmp(graph.key(b)));
-                    }
-                    let self_call =
-                        group.len() == 1 && graph.node(v).expect("live").callees.binary_search(&v).is_ok();
-                    cyclic.push(group.len() > 1 || self_call);
-                    members.push(&group);
-                }
+            if group.len() > 1 {
+                group.sort_unstable_by(|&a, &b| graph.key(a).cmp(graph.key(b)));
             }
-        }
+            let v = group[0];
+            let self_call = group.len() == 1 && callees(v).binary_search(&v).is_ok();
+            cyclic.push(group.len() > 1 || self_call);
+            members.push(group);
+        });
         let (down, up) = Self::edges(graph, &comp_of, &mut members, cyclic.len());
         Self { generation: graph.generation(), comp_of, members, callees: down, callers: up, cyclic }
     }

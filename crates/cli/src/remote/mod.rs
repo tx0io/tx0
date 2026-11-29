@@ -20,7 +20,7 @@ mod snippets;
 
 use std::fmt::Write as _;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::{Duration, Instant};
 
 use tx0_config::SnippetLevel;
@@ -35,10 +35,6 @@ use crate::{Context, Error, State, Target, refreshed};
 
 /// The server `tx0 login` uses when none is named or configured.
 pub(crate) const DEFAULT_SERVER: &str = "https://app.tx0.io";
-
-fn output(e: std::io::Error) -> Error {
-    Error::Io(PathBuf::from("<output>"), e)
-}
 
 fn env(name: &str) -> Option<String> {
     std::env::var(name).ok().map(|v| v.trim().to_owned()).filter(|v| !v.is_empty())
@@ -88,12 +84,12 @@ pub(crate) fn login(url: Option<&str>, open_browser: bool, out: &mut dyn Write) 
     let mut interval = number("interval").unwrap_or(5).clamp(1, 60);
     let expires = Instant::now() + Duration::from_secs(number("expires_in").unwrap_or(600).min(3600));
     writeln!(out, "To log in to {url}, open\n\n  {verification}\n\nand enter the code\n\n  {user_code}\n")
-        .map_err(output)?;
+        .map_err(Error::output)?;
     if open_browser && open(&complete) {
-        writeln!(out, "(opened in your browser)").map_err(output)?;
+        writeln!(out, "(opened in your browser)").map_err(Error::output)?;
     }
-    writeln!(out, "waiting for the approval...").map_err(output)?;
-    out.flush().map_err(output)?;
+    writeln!(out, "waiting for the approval...").map_err(Error::output)?;
+    out.flush().map_err(Error::output)?;
     let token = loop {
         let left = expires.saturating_duration_since(Instant::now()).as_secs();
         crate::progress::say(format!(
@@ -135,10 +131,10 @@ pub(crate) fn login(url: Option<&str>, open_browser: bool, out: &mut dyn Write) 
     let who = Api::new(&url, Some(token))?.get("/auth/me").ok().filter(Answer::ok);
     let email = who.as_ref().and_then(|a| a.body.get("user")?.get("email")?.as_str().map(str::to_owned));
     match email {
-        Some(email) => writeln!(out, "logged in to {url} as {email}").map_err(output)?,
-        None => writeln!(out, "logged in to {url}").map_err(output)?,
+        Some(email) => writeln!(out, "logged in to {url} as {email}").map_err(Error::output)?,
+        None => writeln!(out, "logged in to {url}").map_err(Error::output)?,
     }
-    writeln!(out, "the token is kept in {}", store.describe()).map_err(output)
+    writeln!(out, "the token is kept in {}", store.describe()).map_err(Error::output)
 }
 
 /// `tx0 logout [URL]`: revokes the stored token on the server and forgets it.
@@ -147,7 +143,7 @@ pub(crate) fn logout(url: Option<&str>, out: &mut dyn Write) -> Result<(), Error
     let Some(url) =
         url.map(|u| u.trim_end_matches('/').to_owned()).or_else(|| credentials::default_server(&dir))
     else {
-        return writeln!(out, "not logged in").map_err(output);
+        return writeln!(out, "not logged in").map_err(Error::output);
     };
     let token = credentials::load(&dir, &url);
     let mut revoked = false;
@@ -171,9 +167,9 @@ pub(crate) fn logout(url: Option<&str>, out: &mut dyn Write) -> Result<(), Error
     }
     if credentials::remove(&dir, &url).map_err(|e| Error::Io(dir.clone(), e))? {
         let how = if revoked { "revoked the token and forgot it" } else { "forgot the token" };
-        writeln!(out, "logged out of {url}: {how}").map_err(output)
+        writeln!(out, "logged out of {url}: {how}").map_err(Error::output)
     } else {
-        writeln!(out, "not logged in to {url}").map_err(output)
+        writeln!(out, "not logged in to {url}").map_err(Error::output)
     }
 }
 
@@ -192,11 +188,11 @@ pub(crate) fn whoami(url: Option<&str>, out: &mut dyn Write) -> Result<(), Error
     }
     let user = answer.body.get("user");
     let text = |key: &str| user.and_then(|u| u.get(key)).and_then(Value::as_str).unwrap_or("");
-    writeln!(out, "{} ({}) on {url}{source}", text("email"), text("name")).map_err(output)?;
+    writeln!(out, "{} ({}) on {url}{source}", text("email"), text("name")).map_err(Error::output)?;
     let orgs = answer.body.get("orgs").and_then(Value::as_array).unwrap_or(&[]);
     for org in orgs {
         let field = |key: &str| org.get(key).and_then(Value::as_str).unwrap_or("");
-        writeln!(out, "  {} ({})", field("slug"), field("role")).map_err(output)?;
+        writeln!(out, "  {} ({})", field("slug"), field("role")).map_err(Error::output)?;
     }
     Ok(())
 }
@@ -236,7 +232,7 @@ fn current(tree: &Tree<'_>, out: &mut dyn Write) -> Result<(Vec<Entry>, TreeRoot
     {
         return Ok((entries, (root, files)));
     }
-    writeln!(out, "the last check is not of the tree as it is; checking it").map_err(output)?;
+    writeln!(out, "the last check is not of the tree as it is; checking it").map_err(Error::output)?;
     let checked = tree.check_index(&index, &[])?;
     last::save(&state.last, &checked, &tree.config_digest);
     Ok((last::entries(&checked), (root, files)))
@@ -485,7 +481,7 @@ fn send(
     let mut json = report.to_json();
     if options.dry_run {
         describe(out, &url, &report, json.len(), base.as_ref(), signature_kind(token.as_deref()))?;
-        writeln!(out, "dry run: nothing was sent; the report would be:\n{json}").map_err(output)?;
+        writeln!(out, "dry run: nothing was sent; the report would be:\n{json}").map_err(Error::output)?;
         return Ok(());
     }
     let token = token.expect("checked above");
@@ -574,7 +570,8 @@ fn describe(
                 .and_then(|b| b.reason.as_deref())
                 .map(|r| format!(" ({})", r.replace('_', " ")))
                 .unwrap_or_default();
-            let _ = writeln!(text, "  snapshot of {total} findings{why}");
+            let findings = crate::console::noun(total, "finding", "findings");
+            let _ = writeln!(text, "  snapshot of {total} {findings}{why}");
         }
         Body::Delta { base, delta, .. } => {
             let _ = writeln!(
@@ -616,7 +613,7 @@ fn describe(
             if s.redacted { ", secrets blanked" } else { "" }
         );
     }
-    out.write_all(text.as_bytes()).map_err(output)
+    out.write_all(text.as_bytes()).map_err(Error::output)
 }
 
 /// What the server made of a push.
@@ -650,7 +647,7 @@ fn accepted(out: &mut dyn Write, answer: &Answer, analysis: &str) -> Result<(), 
     if let Some(url) = answer.text("url") {
         let _ = writeln!(text, "  {url}");
     }
-    out.write_all(text.as_bytes()).map_err(output)
+    out.write_all(text.as_bytes()).map_err(Error::output)
 }
 
 /// The name of this machine, shown when a login is approved.

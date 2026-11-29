@@ -51,7 +51,7 @@ impl Rule for InexactBigdecimalLiteral {
 
     fn check(&self, cx: &mut Context<'_>) {
         // The class is named where it is created.
-        if !cx.text().contains("BigDecimal") {
+        if !cx.text_has("BigDecimal") {
             return;
         }
         let scopes = Scopes::of(cx);

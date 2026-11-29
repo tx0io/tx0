@@ -65,7 +65,7 @@ fn selects(node: tx0_syntax::SyntaxNode<'_>) -> bool {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("CURL_SSLVERSION_") && !cx.text().contains("STREAM_CRYPTO_METHOD_") {
+    if !cx.text_has("CURL_SSLVERSION_") && !cx.text_has("STREAM_CRYPTO_METHOD_") {
         return;
     }
     let found: Vec<_> = cx
