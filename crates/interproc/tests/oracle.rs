@@ -231,3 +231,27 @@ fn cycles_terminate_under_widening() {
     assert!(unconverged == 0 || unconverged == n);
     assert_eq!(unconverged > 0, stats.topped == 1);
 }
+
+/// A member of a cycle finds the current output of another member at once: a search
+/// through the members made one cycle of tens of thousands of functions, as large C# class
+/// libraries have, cost the square of its size per round.
+#[test]
+fn a_large_cycle_is_solved_in_time_linear_in_its_size() {
+    use std::time::{Duration, Instant};
+    let n = 200_000;
+    let mut program = Program { funcs: Vec::new(), files: 1 };
+    for i in 0..n {
+        program.funcs.push(Some(support::Func {
+            file: 0,
+            seed: 12 + i64::try_from(i % 4).unwrap(),
+            stamp: 0,
+            sites: vec![Some(vec![key((i + 1) % n)])],
+        }));
+    }
+    let started = Instant::now();
+    let mut store = Store::new();
+    let stats = solve_cold(&program.graph(), &LatDomain, &program.bodies(), &mut store, 1);
+    assert!(started.elapsed() < Duration::from_secs(60), "took {:?}", started.elapsed());
+    assert_eq!((stats.sccs, stats.largest), (1, n));
+    assert_eq!(store.len(), n);
+}

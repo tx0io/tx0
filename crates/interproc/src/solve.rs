@@ -170,6 +170,9 @@ struct Plan {
     generation: u64,
     /// Component per function id; `u32::MAX` for ids not in the graph.
     comp_of: Vec<u32>,
+    /// The place of each function id among the members of its component, so that a member
+    /// finds the current output of another without a search through a cycle of thousands.
+    slot: Vec<u32>,
     /// Members per component, sorted by stable key.
     members: Lists,
     /// Components of callees per component, without itself.
@@ -185,6 +188,7 @@ impl Plan {
         let n = graph.capacity();
         let live = |id: u32| graph.node(id).is_some();
         let mut comp_of = vec![u32::MAX; n];
+        let mut slot = vec![u32::MAX; n];
         let mut members = Lists::default();
         let mut cyclic: Vec<bool> = Vec::new();
         let callees = |v: u32| graph.node(v).map_or(&[][..], |node| &node.callees[..]);
@@ -196,13 +200,16 @@ impl Plan {
             if group.len() > 1 {
                 group.sort_unstable_by(|&a, &b| graph.key(a).cmp(graph.key(b)));
             }
+            for (at, &w) in (0u32..).zip(group.iter()) {
+                slot[w as usize] = at;
+            }
             let v = group[0];
             let self_call = group.len() == 1 && callees(v).binary_search(&v).is_ok();
             cyclic.push(group.len() > 1 || self_call);
             members.push(group);
         });
         let (down, up) = Self::edges(graph, &comp_of, &mut members, cyclic.len());
-        Self { generation: graph.generation(), comp_of, members, callees: down, callers: up, cyclic }
+        Self { generation: graph.generation(), comp_of, slot, members, callees: down, callers: up, cyclic }
     }
 
     /// Callees and callers per component.
@@ -312,8 +319,8 @@ struct Cx<'a, S> {
     graph: &'a CallGraph,
     sites: &'a [CallTargets],
     comp_of: &'a [u32],
+    slot: &'a [u32],
     this: u32,
-    members: &'a [u32],
     current: &'a [S],
     lookup: &'a dyn Lookup<S>,
     deps: RefCell<Vec<Dep>>,
@@ -331,8 +338,7 @@ impl<S> CalleeSummaries<S> for Cx<'_, S> {
             return None;
         };
         if self.comp_of[id as usize] == self.this {
-            let at = self.members.iter().position(|&m| m == id).expect("member of this component");
-            return Some(&self.current[at]);
+            return Some(&self.current[self.slot[id as usize] as usize]);
         }
         let entry = self.lookup.get(id);
         let fp = entry.map(|e| e.fps[component.index()]);
@@ -383,8 +389,8 @@ fn solve_comp<D: Domain>(
                 graph,
                 sites: &node.func.sites,
                 comp_of: &plan.comp_of,
+                slot: &plan.slot,
                 this: c,
-                members,
                 current: &current,
                 lookup,
                 deps: RefCell::new(std::mem::take(&mut deps[i])),
