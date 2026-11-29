@@ -47,7 +47,7 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 | `tx0/python:os-system` | recommended | warning | fast | security, cwe-78 | `os.system` or `os.popen` runs a command built at run time |
 | `tx0/python:request-value-evaluated` | recommended | warning | deep | security, cwe-94 | a value taken from an HTTP request is run as code or compiled as a template |
 | `tx0/python:request-value-in-command` | recommended | warning | deep | security, cwe-78 | a process is started with a command taken from an HTTP request |
-| `tx0/python:sql-formatting` | recommended | warning | fast | security, cwe-89 | an SQL query is built by formatting values into its text |
+| `tx0/python:sql-built-from-strings` | recommended | warning | fast | security, cwe-89 | an SQL query is built by formatting values into its text |
 | `tx0/python:sql-query-from-request` | recommended | warning | deep | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | `tx0/python:subprocess-shell` | recommended | warning | fast | security, cwe-78 | a command built at run time is run through the shell |
 | `tx0/python:xpath-from-request` | recommended | warning | deep | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
@@ -62,8 +62,8 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 | `tx0/ts:request-value-evaluated` | recommended | warning | deep | security, cwe-94 | a value taken from an HTTP request is run as code or compiled as a template |
 | `tx0/ts:request-value-in-command` | recommended | warning | deep | security, cwe-78 | a process is started with a command taken from an HTTP request |
 | `tx0/ts:shell-command-string` | recommended | warning | fast | security, cwe-78 | a command line built from values is run through a shell by `child_process` |
+| `tx0/ts:sql-built-from-strings` | recommended | warning | fast | security, cwe-89 | an SQL statement is built from a template or concatenation with values |
 | `tx0/ts:sql-query-from-request` | recommended | warning | deep | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
-| `tx0/ts:sql-string-building` | recommended | warning | fast | security, cwe-89 | an SQL statement is built from a template or concatenation with values |
 | `tx0/ts:template-compiled-from-variable` | recommended | warning | fast | security | a template is compiled from a string built with values, so those values can inject template code |
 | `tx0/ts:xml-external-entities` | recommended | warning | fast | security, cwe-611 | an XML parser is configured to expand external entities |
 | `tx0/ts:xpath-from-request` | recommended | warning | deep | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
@@ -76,8 +76,8 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 |---|---|---|---|---|---|
 | `tx0/java:command-from-strings` | recommended | warning | fast | security, cwe-78 | an operating system command is built by joining strings at run time |
 | `tx0/java:ldap-filter-from-request` | recommended | warning | deep | security, cwe-90 | an LDAP search filter contains a value taken from an HTTP request without escaping |
-| `tx0/java:query-from-strings` | recommended | warning | fast | security, cwe-89 | a database query is built by joining strings at run time |
 | `tx0/java:request-value-in-command` | recommended | warning | deep | security, cwe-78 | a process is started with a command taken from an HTTP request |
+| `tx0/java:sql-built-from-strings` | recommended | warning | fast | security, cwe-89 | a database query is built by joining strings at run time |
 | `tx0/java:sql-query-from-request` | recommended | warning | deep | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | `tx0/java:unhardened-xml-parser` | recommended | warning | fast | security, cwe-611 | an XML parser factory is created without any setting that limits external entities |
 | `tx0/java:xpath-from-request` | recommended | warning | deep | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
@@ -111,7 +111,6 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 | `tx0/php:code-from-request` | default | error | fast | security, cwe-94 | code or a function to call is taken from request input |
 | `tx0/php:column-name-from-request` | default | error | fast | security, cwe-89 | a column name in a query is taken from request input |
 | `tx0/php:command-from-request` | default | error | fast | security, cwe-78 | a shell command is built from request input |
-| `tx0/php:ldap-filter-from-request` | default | error | fast | security, cwe-90 | an LDAP filter or base is built from request input |
 | `tx0/php:method-from-request` | default | error | fast | security, cwe-470 | a method to call is chosen by request input |
 | `tx0/php:parse-str-without-result` | default | error | fast | bug, security, cwe-621 | `parse_str` is called without the array for its result |
 | `tx0/php:prepare-without-placeholders` | default | error | fast | security, cwe-89 | `$wpdb->prepare` is called without placeholders or values |
@@ -120,17 +119,21 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 | `tx0/php:setting-from-request` | default | error | fast | security, cwe-15 | a PHP setting or environment variable is set from request input |
 | `tx0/php:sql-from-request` | default | error | fast | security, cwe-89 | an SQL query is built from request input |
 | `tx0/php:variables-from-request` | default | error | fast | security, cwe-621 | request input chooses the names of variables |
-| `tx0/php:xpath-from-request` | default | error | fast | security, cwe-643 | an XPath expression is built from request input |
 | `tx0/php:backtick-shell-operator` | recommended | warning | fast | maintainability, security | a shell command is run with backticks |
 | `tx0/php:eval-call` | recommended | warning | fast | security, cwe-95 | a string built at run time is run with `eval` |
 | `tx0/php:include-from-request` | recommended | error | fast | security, cwe-98 | a file to include is chosen by request input |
+| `tx0/php:ldap-filter-from-request` | recommended | warning | deep | security, cwe-90 | an LDAP filter or base is built from request input |
 | `tx0/php:log-from-request` | recommended | warning | fast | security, cwe-117 | request input is written to a log as it is |
 | `tx0/php:option-name-from-request` | recommended | warning | fast | security, cwe-15 | the name of a setting to change is taken from request input |
 | `tx0/php:raw-query-fragment-concatenation` | recommended | warning | fast | security, cwe-89 | a value is pasted into a raw query fragment |
+| `tx0/php:request-value-in-command` | recommended | warning | deep | security, cwe-78 | a command is run with a value taken from an HTTP request |
+| `tx0/php:sql-query-from-request` | recommended | warning | deep | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | `tx0/php:unescaped-shell-argument` | recommended | warning | fast | security, cwe-78 | a value is put into a shell command without escaping |
 | `tx0/php:xml-external-entities` | recommended | warning | fast | security, cwe-611 | XML parsing is set to load external entities |
+| `tx0/php:xpath-from-request` | recommended | warning | deep | security, cwe-643 | an XPath expression is built from request input |
 | `tx0/php:dynamic-include` | strict | warning | fast | security, cwe-98 | a file is included from a path that depends on a variable |
 | `tx0/php:extract-call` | strict | warning | fast | security, cwe-621 | array keys are turned into local variables with `extract` |
+| `tx0/php:request-value-logged` | strict | warning | deep | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | `tx0/php:shell-command-call` | strict | warning | fast | security, cwe-78 | a shell command is run |
 | `tx0/php:sql-built-by-concatenation` | strict | warning | fast | security, cwe-89 | an SQL query is built by pasting values into its text |
 
@@ -146,11 +149,17 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/csharp:dtd-processing-enabled` | recommended | warning | fast | security, cwe-611 | an XML reader is set to process DTDs, which can read files and exhaust memory |
+| `tx0/csharp:ldap-filter-from-request` | recommended | warning | deep | security, cwe-90 | an LDAP search filter or path contains a value taken from an HTTP request |
 | `tx0/csharp:ldap-filter-from-strings` | recommended | warning | fast | security, cwe-90 | an LDAP search filter is built by concatenating or interpolating values |
+| `tx0/csharp:request-value-in-command` | recommended | warning | deep | security, cwe-78 | a process is started with a command or arguments taken from an HTTP request |
 | `tx0/csharp:sql-from-strings` | recommended | warning | fast | security, cwe-89 | SQL text is built by concatenating or interpolating values |
+| `tx0/csharp:sql-query-from-request` | recommended | warning | deep | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | `tx0/csharp:xml-resolver-enabled` | recommended | warning | fast | security, cwe-611 | an XML reader or document is given an `XmlUrlResolver`, which lets the input load external files and URLs |
+| `tx0/csharp:xpath-from-request` | recommended | warning | deep | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
 | `tx0/csharp:xpath-from-strings` | recommended | warning | fast | security, cwe-643 | an XPath query is built by concatenating or interpolating values |
 | `tx0/csharp:command-from-strings` | strict | warning | fast | security, cwe-78 | a process is started with a command line built from strings |
+| `tx0/csharp:request-value-in-header` | strict | warning | deep | security, cwe-113 | a response header is set from a value taken from an HTTP request |
+| `tx0/csharp:request-value-logged` | strict | warning | deep | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 
 #### C++
 
@@ -159,6 +168,20 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 | `tx0/cpp:format-from-variable` | recommended | warning | fast | security, cwe-134 | a variable is used as the format of `printf` without other arguments |
 | `tx0/cpp:printf-writes-count` | recommended | warning | fast | security, cwe-134 | a format of `printf` has the `%n` conversion, which writes to memory |
 | `tx0/cpp:shell-command-from-variable` | recommended | warning | fast | security, cwe-78 | a shell command is run from a string that is not a literal |
+
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/actions:script-injection` | default | error | fast | security, cwe-94 | A script interpolates text that the author of an issue, pull request or commit controls |
+| `tx0/actions:input-injection` | recommended | warning | fast | security, cwe-94 | A step of a composite action interpolates an input into its script |
+| `tx0/actions:unsecure-commands-allowed` | recommended | error | fast | security, cwe-94 | A workflow turns the disabled `set-env` and `add-path` commands back on |
+
+#### Terraform
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/terraform:azure-sql-public` | strict | note | fast | security | A database server accepts connections from public networks |
 
 #### SQL
 
@@ -223,12 +246,14 @@ File paths from input that leave the directory meant for them.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/php:path-from-request` | recommended | warning | fast | security, cwe-22 | a file path or URL is taken from request input |
+| `tx0/php:request-path-in-file-access` | recommended | warning | deep | security, cwe-22 | a file is opened, written or included at a path taken from an HTTP request without a check |
 
 #### C#
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/csharp:archive-entry-path-traversal` | recommended | warning | fast | security, cwe-22 | the name of an archive entry is joined to a directory without checking that the result stays inside it |
+| `tx0/csharp:request-path-in-file-access` | strict | warning | deep | security, cwe-22 | a file is opened, written or included at a path taken from an HTTP request without a check |
 
 ### `security/ssrf`
 
@@ -263,6 +288,20 @@ Servers that send requests to addresses from input.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/php:fetch-url-from-request` | default | error | fast | security, cwe-918 | the server fetches a URL taken from request input |
+| `tx0/php:request-url-fetched` | recommended | warning | deep | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
+
+#### C#
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/csharp:request-url-fetched` | strict | warning | deep | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
+
+#### Terraform
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/terraform:aws-imdsv1-allowed` | recommended | warning | fast | security, cwe-918 | An EC2 instance allows the version 1 metadata service, which needs no session token |
+| `tx0/terraform:aws-imds-tokens-not-required` | strict | note | fast | security, cwe-918 | An EC2 instance does not require tokens for its metadata service |
 
 ### `security/xss`
 
@@ -314,8 +353,9 @@ Input written into pages without the encoding of its place.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/php:echo-request-input` | default | error | fast | security, cwe-79 | request input is printed into the page without escaping |
 | `tx0/php:response-from-request` | default | error | fast | security, cwe-79 | a response body is built from request input without escaping |
+| `tx0/php:echo-request-input` | recommended | error | fast | security, cwe-79 | request input is printed into the page without escaping |
+| `tx0/php:request-value-in-page` | recommended | warning | deep | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
 
 #### C#
 
@@ -323,6 +363,7 @@ Input written into pages without the encoding of its place.
 |---|---|---|---|---|---|
 | `tx0/csharp:raw-html-from-value` | recommended | warning | fast | security, cwe-79 | a value is written out as raw HTML with `Html.Raw`, `HtmlString` or `MarkupString`, without encoding |
 | `tx0/csharp:request-validation-disabled` | recommended | warning | fast | security, cwe-79 | ASP.NET request validation is switched off with `[ValidateInput(false)]` or `[AllowHtml]` |
+| `tx0/csharp:request-value-in-page` | recommended | warning | deep | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
 
 #### HTML
 
@@ -395,6 +436,7 @@ Objects read from untrusted data with formats that run code.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/php:unserialize-from-request` | default | error | fast | security, cwe-502 | request input is unserialized |
+| `tx0/php:request-value-deserialized` | recommended | warning | deep | security, cwe-502 | data taken from an HTTP request is passed to `unserialize` |
 | `tx0/php:unrestricted-unserialize` | strict | warning | fast | security, cwe-502 | data is unserialized without limiting the classes it may create |
 
 #### C#
@@ -403,6 +445,7 @@ Objects read from untrusted data with formats that run code.
 |---|---|---|---|---|---|
 | `tx0/csharp:unsafe-type-resolver` | default | warning | fast | security, cwe-502 | `JavaScriptSerializer` is given a `SimpleTypeResolver`, which lets the input choose types |
 | `tx0/csharp:insecure-deserializer` | recommended | warning | fast | security, cwe-502 | a serializer that can create any type from its input is used |
+| `tx0/csharp:request-value-deserialized` | recommended | warning | deep | security, cwe-502 | data taken from an HTTP request is deserialized into objects of classes it names |
 | `tx0/csharp:type-name-handling` | recommended | warning | fast | security, cwe-502 | Json.NET is set to read type names from the JSON, which lets the input choose types |
 
 ### `security/open-redirect`
@@ -437,13 +480,14 @@ Redirects to locations from input.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/php:open-redirect` | recommended | warning | deep | security, cwe-601 | a script redirects to a location taken from the request without a check |
 | `tx0/php:redirect-from-request` | recommended | warning | fast | security, cwe-601 | a redirect target is taken from request input |
 
 #### C#
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/csharp:open-redirect` | recommended | warning | fast | security, cwe-601 | an action redirects to a URL taken from its parameters without checking that it is local |
+| `tx0/csharp:open-redirect` | recommended | warning | deep | security, cwe-601 | an action redirects to a location taken from the request without a check |
 
 ### `security/crypto`
 
@@ -459,7 +503,7 @@ Weak algorithms, keys and randomness, and TLS without verification.
 | `tx0/go:insecure-cipher-suite` | recommended | warning | fast | security, cwe-327 | a TLS configuration names a cipher suite that is known to be insecure |
 | `tx0/go:jwt-unverified` | recommended | warning | fast | security, cwe-347 | a JSON Web Token is read without checking its signature, or may be unsigned |
 | `tx0/go:password-fast-hash` | recommended | warning | fast | security, cwe-916 | a password is hashed with a fast general-purpose hash instead of a password hashing function |
-| `tx0/go:predictable-random-secret` | recommended | warning | fast | security, cwe-338 | a token, key, password or salt is made from `math/rand`, whose output can be predicted |
+| `tx0/go:predictable-secret` | recommended | warning | fast | security, cwe-338 | a token, key, password or salt is made from `math/rand`, whose output can be predicted |
 | `tx0/go:raw-block-encryption` | recommended | warning | fast | security, cwe-327 | data is encrypted with a block cipher directly, without a mode of operation |
 | `tx0/go:ssh-host-key-ignored` | recommended | warning | fast | security, cwe-322 | an SSH client accepts any host key, so it cannot tell the server from an impostor |
 | `tx0/go:timing-unsafe-mac-compare` | recommended | warning | fast | security, cwe-208 | a MAC or signature is compared in time that depends on its content |
@@ -480,7 +524,7 @@ Weak algorithms, keys and randomness, and TLS without verification.
 |---|---|---|---|---|---|
 | `tx0/python:constant-iv` | recommended | warning | fast | security, cwe-329 | data is encrypted with an initialization vector or nonce written in the source |
 | `tx0/python:constant-salt` | recommended | warning | fast | security, cwe-760 | a password is hashed with a salt written in the source |
-| `tx0/python:insecure-random` | recommended | warning | fast | security, cwe-338 | a token, password or key is made with the predictable `random` module |
+| `tx0/python:predictable-secret` | recommended | warning | fast | security, cwe-338 | a token, password or key is made with the predictable `random` module |
 | `tx0/python:ssh-unknown-host-accepted` | recommended | warning | fast | security, cwe-295 | a `paramiko` SSH client accepts servers whose host key it does not know |
 | `tx0/python:tls-verify-disabled` | recommended | warning | fast | security, cwe-295 | the certificate or host name of a TLS server is not checked |
 | `tx0/python:token-signature-ignored` | recommended | warning | fast | security, cwe-347 | `jwt.decode` is told to skip the signature check |
@@ -551,7 +595,7 @@ Weak algorithms, keys and randomness, and TLS without verification.
 |---|---|---|---|---|---|
 | `tx0/c:ecb-cipher-mode` | recommended | warning | fast | security, cwe-327 | a block cipher is used in ECB mode, which encrypts equal blocks to equal ciphertext |
 | `tx0/c:outdated-tls-protocol` | recommended | warning | fast | security, cwe-327 | an SSL or TLS method or minimum version older than TLS 1.2 is selected |
-| `tx0/c:predictable-random-secret` | recommended | warning | fast | security, cwe-338 | a value that looks like a secret is made with `rand`, whose output can be predicted |
+| `tx0/c:predictable-secret` | recommended | warning | fast | security, cwe-338 | a value that looks like a secret is made with `rand`, whose output can be predicted |
 | `tx0/c:short-asymmetric-key` | recommended | warning | fast | security, cwe-326 | an RSA, DSA or Diffie-Hellman key or group is generated with fewer than 2048 bits |
 | `tx0/c:tls-verification-disabled` | recommended | warning | fast | security, cwe-295 | the verification of TLS certificates is turned off |
 | `tx0/c:weak-cryptography` | recommended | warning | fast | security, cwe-327 | a hash or cipher that is broken for security purposes is used |
@@ -616,6 +660,52 @@ Weak algorithms, keys and randomness, and TLS without verification.
 | `tx0/cpp:tls-verification-disabled` | recommended | warning | fast | security, cwe-295 | the verification of TLS certificates is turned off |
 | `tx0/cpp:weak-cryptography` | recommended | warning | fast | security, cwe-327 | a hash or cipher that is broken for security purposes is used |
 | `tx0/cpp:c-random-generator` | strict | note | fast | security, cwe-338 | random numbers come from `rand`, whose quality and range are poor and whose state is shared |
+
+#### Dockerfile
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/dockerfile:package-signature-check-off` | recommended | warning | fast | security, cwe-347 | A package manager in the build installs packages without checking their signatures or source |
+| `tx0/dockerfile:tls-verification-off` | recommended | warning | fast | security, cwe-295 | A download in the build or a setting of the image turns off the check of server certificates |
+
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/kubernetes:ingress-without-tls` | strict | note | fast | security, cwe-319 | An Ingress serves its hosts without TLS |
+
+#### Terraform
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/terraform:aws-cloudfront-allows-http` | recommended | warning | fast | security, cwe-319 | A CloudFront distribution serves viewers over plain HTTP |
+| `tx0/terraform:aws-cloudfront-old-tls` | recommended | warning | fast | security, cwe-326 | A CloudFront distribution accepts outdated TLS versions |
+| `tx0/terraform:aws-ebs-unencrypted` | recommended | warning | fast | security, cwe-311 | An EBS volume is not encrypted |
+| `tx0/terraform:aws-efs-unencrypted` | recommended | warning | fast | security, cwe-311 | An EFS file system is not encrypted |
+| `tx0/terraform:aws-instance-disk-unencrypted` | recommended | warning | fast | security, cwe-311 | A disk of an EC2 instance is created unencrypted |
+| `tx0/terraform:aws-lb-http-listener` | recommended | warning | fast | security, cwe-319 | A load balancer listener serves plain HTTP instead of redirecting to HTTPS |
+| `tx0/terraform:aws-lb-old-tls-policy` | recommended | warning | fast | security, cwe-326 | A load balancer listener accepts TLS 1.0 or 1.1 |
+| `tx0/terraform:aws-rds-unencrypted` | recommended | warning | fast | security, cwe-311 | An RDS, DocumentDB or Neptune database stores its data unencrypted |
+| `tx0/terraform:aws-redshift-unencrypted` | recommended | warning | fast | security, cwe-311 | A Redshift cluster is not encrypted |
+| `tx0/terraform:aws-search-unencrypted` | recommended | warning | fast | security, cwe-311 | An OpenSearch or Elasticsearch domain is not encrypted at rest |
+| `tx0/terraform:aws-sqs-unencrypted` | recommended | warning | fast | security, cwe-311 | An SQS queue turns its server-side encryption off |
+| `tx0/terraform:azure-app-ftp-allowed` | recommended | warning | fast | security, cwe-319 | An App Service app accepts deployments over plain FTP |
+| `tx0/terraform:azure-app-https-off` | recommended | warning | fast | security, cwe-319 | An App Service app accepts plain HTTP |
+| `tx0/terraform:azure-app-old-tls` | recommended | warning | fast | security, cwe-326 | An App Service app accepts TLS 1.0 or 1.1 |
+| `tx0/terraform:azure-database-ssl-off` | recommended | warning | fast | security, cwe-319 | A PostgreSQL or MySQL server accepts unencrypted connections |
+| `tx0/terraform:azure-redis-plain-port` | recommended | warning | fast | security, cwe-319 | An Azure Cache for Redis opens its port without TLS |
+| `tx0/terraform:azure-sql-old-tls` | recommended | warning | fast | security, cwe-326 | A SQL server accepts TLS 1.0 or 1.1 |
+| `tx0/terraform:azure-storage-https-off` | recommended | warning | fast | security, cwe-319 | A storage account accepts plain HTTP |
+| `tx0/terraform:azure-storage-old-tls` | recommended | warning | fast | security, cwe-326 | A storage account accepts TLS 1.0 or 1.1 |
+| `tx0/terraform:gcp-sql-unencrypted-allowed` | recommended | warning | fast | security, cwe-319 | A Cloud SQL instance accepts unencrypted connections |
+| `tx0/terraform:aws-cloudtrail-unencrypted` | strict | note | fast | security, cwe-311 | A CloudTrail trail has no KMS key for its logs |
+| `tx0/terraform:aws-eks-secrets-unencrypted` | strict | note | fast | security, cwe-311 | An EKS cluster does not encrypt Kubernetes secrets with a KMS key |
+| `tx0/terraform:aws-elasticache-rest-unencrypted` | strict | note | fast | security, cwe-311 | An ElastiCache replication group stores data unencrypted |
+| `tx0/terraform:aws-elasticache-transit-unencrypted` | strict | note | fast | security, cwe-319 | An ElastiCache replication group sends data unencrypted |
+| `tx0/terraform:aws-search-node-traffic-unencrypted` | strict | note | fast | security, cwe-319 | The nodes of an OpenSearch or Elasticsearch domain talk unencrypted |
+| `tx0/terraform:aws-sns-unencrypted` | strict | note | fast | security, cwe-311 | An SNS topic has no KMS key, so messages are not encrypted with a key you control |
+| `tx0/terraform:azure-key-vault-network-open` | strict | note | fast | security | A key vault accepts connections from any network |
+| `tx0/terraform:azure-key-vault-purge-protection-off` | strict | note | fast | security | A key vault can be purged before its retention period ends |
 
 #### SQL
 
@@ -755,6 +845,47 @@ Authentication, sessions, cookies, CSRF, permissions and privileges.
 | `tx0/cpp:chroot-without-chdir` | recommended | warning | fast | security, cwe-243 | `chroot` is called without a `chdir` after it, so the working directory stays outside the jail |
 | `tx0/cpp:ignored-privilege-change` | recommended | warning | fast | security, cwe-252 | the result of a call that drops privileges is ignored, so a failure leaves them in place |
 
+#### Dockerfile
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/dockerfile:last-user-root` | recommended | warning | fast | security, cwe-250 | The final stage switches back to root after its last USER, so the container runs as root |
+| `tx0/dockerfile:no-user` | strict | note | fast | security, cwe-250 | The final stage never sets a user, so the container runs as the base image's user, often root |
+
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/actions:write-all-permissions` | recommended | warning | fast | security, cwe-250 | A workflow or job grants its token write access to everything |
+| `tx0/compose:container-runtime-socket` | recommended | error | fast | security, cwe-250 | A service mounts the socket of the container runtime, which controls every container of the host |
+| `tx0/compose:dangerous-capability` | recommended | warning | fast | security, cwe-250 | A service adds a Linux capability that lets it act on the host, such as SYS_ADMIN |
+| `tx0/compose:privileged-service` | recommended | warning | fast | security, cwe-250 | A service runs privileged, with all devices and capabilities of the host |
+| `tx0/kubernetes:container-runtime-socket` | recommended | error | fast | security, cwe-250 | A pod mounts the socket of the container runtime, which controls every container of the node |
+| `tx0/kubernetes:dangerous-capability` | recommended | warning | fast | security, cwe-250 | A container adds a Linux capability that lets it act on the node, such as SYS_ADMIN or NET_ADMIN |
+| `tx0/kubernetes:host-process-container` | recommended | warning | fast | security, cwe-250 | A Windows container runs as a process of the host |
+| `tx0/kubernetes:privileged-container` | recommended | warning | fast | security, cwe-250 | A container runs privileged, with all the devices and capabilities of the node |
+| `tx0/kubernetes:runs-as-root` | recommended | warning | fast | security, cwe-250 | A container is set to run as root, by `runAsUser: 0` or `runAsNonRoot: false` |
+
+#### Terraform
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/terraform:aws-eks-public-endpoint` | recommended | warning | fast | security, cwe-284 | The API endpoint of an EKS cluster is open to the whole internet |
+| `tx0/terraform:aws-lambda-url-public` | recommended | warning | fast | security, cwe-306 | A Lambda function URL needs no authentication |
+| `tx0/terraform:aws-open-all-ports` | recommended | warning | fast | security, cwe-284 | A security group lets any address reach every port |
+| `tx0/terraform:aws-rds-public` | recommended | warning | fast | security, cwe-284 | An RDS database instance is reachable from the internet |
+| `tx0/terraform:aws-redshift-public` | recommended | warning | fast | security, cwe-284 | A Redshift cluster is reachable from the internet |
+| `tx0/terraform:azure-aks-rbac-off` | recommended | warning | fast | security, cwe-284 | An AKS cluster turns Kubernetes RBAC off |
+| `tx0/terraform:azure-container-public` | recommended | warning | fast | security, cwe-284 | A storage container can be read anonymously |
+| `tx0/terraform:azure-database-firewall-open` | recommended | warning | fast | security, cwe-284 | A database firewall rule allows every IPv4 address |
+| `tx0/terraform:azure-open-all-ports` | recommended | warning | fast | security, cwe-284 | A network security rule lets any address reach every port |
+| `tx0/terraform:azure-storage-public-blobs` | recommended | warning | fast | security, cwe-284 | A storage account lets containers allow anonymous reads |
+| `tx0/terraform:azure-vm-password-login` | recommended | warning | fast | security, cwe-287 | A Linux virtual machine accepts password logins |
+| `tx0/terraform:gcp-gke-basic-auth` | recommended | warning | fast | security, cwe-287 | A GKE cluster accepts a static user name and password |
+| `tx0/terraform:gcp-gke-legacy-abac` | recommended | warning | fast | security, cwe-284 | A GKE cluster uses legacy attribute-based access control |
+| `tx0/terraform:gcp-open-all-ports` | recommended | warning | fast | security, cwe-284 | A firewall rule lets any address reach every port |
+| `tx0/terraform:gcp-public-member` | recommended | warning | fast | security, cwe-284 | A Cloud Storage bucket or BigQuery dataset grants access to all users |
+
 #### SQL
 
 | Rule | Tier | Level | Depth | Tags | Finds |
@@ -796,15 +927,15 @@ Credentials and keys written into code and files.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/python:hardcoded-aws-key` | recommended | warning | fast | security, cwe-798 | an AWS access key ID or secret access key is written in the source |
+| `tx0/python:hardcoded-credential` | recommended | warning | fast | security, cwe-798 | a password or secret key is written in the source |
 | `tx0/python:hardcoded-flask-secret` | recommended | warning | fast | security, cwe-798 | a Flask application's secret key is written in the source |
 | `tx0/python:hardcoded-jwt-secret` | recommended | warning | fast | security, cwe-798 | a JSON Web Token is signed or checked with a key written in the source |
-| `tx0/python:hardcoded-password` | recommended | warning | fast | security, cwe-798 | a password or secret key is written in the source |
 
 #### JavaScript and TypeScript
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/ts:mnemonic-phrase-literal` | default | error | fast | security | a wallet recovery phrase is written into the source |
+| `tx0/ts:mnemonic-phrase-literal` | default | error | fast | security, cwe-798 | a wallet recovery phrase is written into the source |
 | `tx0/ts:hardcoded-credential` | recommended | warning | fast | security, cwe-798 | a password, API key or other secret is written into the source as a literal |
 | `tx0/ts:private-key-literal` | recommended | warning | fast | security, cwe-321 | a string literal contains a PEM private key |
 | `tx0/ts:secret-logged` | recommended | warning | fast | security | a password, token or other secret is written to a log |
@@ -828,7 +959,7 @@ Credentials and keys written into code and files.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/c:hardcoded-password` | recommended | warning | fast | security, cwe-798 | a password or secret is written into the source as a string literal |
+| `tx0/c:hardcoded-credential` | recommended | warning | fast | security, cwe-798 | a password or secret is written into the source as a string literal |
 | `tx0/c:literal-cryptographic-key` | recommended | warning | fast | security, cwe-321 | a cryptographic key or initialization vector is given as a string literal |
 
 #### PHP
@@ -857,323 +988,343 @@ Credentials and keys written into code and files.
 |---|---|---|---|---|---|
 | `tx0/cpp:hardcoded-password` | recommended | warning | fast | security, cwe-798 | a password or secret is written into the source as a string literal |
 
+#### Dockerfile
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/dockerfile:secret-in-build-variable` | recommended | warning | fast | security, cwe-798 | An ENV or ARG with a credential's name has a value written into the Dockerfile, which stays in the image |
+
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/compose:secret-in-environment` | recommended | warning | fast | security, cwe-798 | A service's environment has a credential written into the Compose file |
+| `tx0/kubernetes:secret-in-env` | recommended | warning | fast | security, cwe-798 | An environment variable with a credential's name has its value written into the manifest |
+
+#### Terraform
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/terraform:provider-credentials` | recommended | error | fast | security, cwe-798 | A provider block has a credential written into it |
+| `tx0/terraform:variable-secret-default` | recommended | warning | fast | security, cwe-798 | A variable with a credential's name has a default value written into the configuration |
+
 #### Secrets (every text file)
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/secrets:age-secret-key` | default | error | fast | security, secrets, cwe-798 | An age secret key is written into the file |
-| `tx0/secrets:airtable-token` | default | error | fast | security, secrets, cwe-798 | An Airtable personal access token is written into the file |
-| `tx0/secrets:anthropic-admin-key` | default | error | fast | security, secrets, cwe-798 | An Anthropic admin key is written into the file |
-| `tx0/secrets:anthropic-api-key` | default | error | fast | security, secrets, cwe-798 | An Anthropic API key is written into the file |
-| `tx0/secrets:anthropic-oauth-token` | default | error | fast | security, secrets, cwe-798 | An Anthropic OAuth token is written into the file |
-| `tx0/secrets:atlassian-api-token` | default | error | fast | security, secrets, cwe-798 | An Atlassian API token is written into the file |
-| `tx0/secrets:aws-access-key-id` | default | error | fast | security, secrets, cwe-798 | An AWS access key ID is written into the file |
-| `tx0/secrets:aws-mws-key` | default | error | fast | security, secrets, cwe-798 | An Amazon Marketplace Web Service key is written into the file |
-| `tx0/secrets:aws-session-token` | default | error | fast | security, secrets, cwe-798 | An AWS session token is written into the file |
-| `tx0/secrets:azure-app-config-secret` | default | error | fast | security, secrets, cwe-798 | An Azure App Configuration connection secret is written into the file |
-| `tx0/secrets:azure-client-secret` | default | error | fast | security, secrets, cwe-798 | A Microsoft Entra client secret is written into the file |
-| `tx0/secrets:azure-shared-access-key` | default | error | fast | security, secrets, cwe-798 | An Azure shared access key is written into the file |
-| `tx0/secrets:azure-signalr-key` | default | error | fast | security, secrets, cwe-798 | An Azure SignalR access key is written into the file |
-| `tx0/secrets:azure-storage-key` | default | error | fast | security, secrets, cwe-798 | An Azure storage account key is written into the file |
-| `tx0/secrets:bitbucket-app-password` | default | error | fast | security, secrets, cwe-798 | A Bitbucket app password is written into the file |
-| `tx0/secrets:braintree-access-token` | default | error | fast | security, secrets, cwe-798 | A Braintree access token is written into the file |
-| `tx0/secrets:brevo-api-key` | default | error | fast | security, secrets, cwe-798 | A Brevo API key is written into the file |
-| `tx0/secrets:buildkite-token` | default | error | fast | security, secrets, cwe-798 | A Buildkite API token is written into the file |
-| `tx0/secrets:circleci-token` | default | error | fast | security, secrets, cwe-798 | A CircleCI personal API token is written into the file |
-| `tx0/secrets:clickup-token` | default | error | fast | security, secrets, cwe-798 | A ClickUp personal token is written into the file |
-| `tx0/secrets:clojars-token` | default | error | fast | security, secrets, cwe-798 | A Clojars deploy token is written into the file |
-| `tx0/secrets:cloudinary-url` | default | error | fast | security, secrets, cwe-798 | A Cloudinary URL with its API secret is written into the file |
-| `tx0/secrets:contentful-token` | default | error | fast | security, secrets, cwe-798 | A Contentful management token is written into the file |
-| `tx0/secrets:databricks-token` | default | error | fast | security, secrets, cwe-798 | A Databricks personal access token is written into the file |
-| `tx0/secrets:dbt-cloud-token` | default | error | fast | security, secrets, cwe-798 | A dbt Cloud token is written into the file |
-| `tx0/secrets:defined-networking-key` | default | error | fast | security, secrets, cwe-798 | A Defined Networking API key is written into the file |
-| `tx0/secrets:digitalocean-token` | default | error | fast | security, secrets, cwe-798 | A DigitalOcean token is written into the file |
-| `tx0/secrets:discord-webhook` | default | error | fast | security, secrets, cwe-798 | A Discord webhook URL is written into the file |
-| `tx0/secrets:dockerhub-token` | default | error | fast | security, secrets, cwe-798 | A Docker Hub access token is written into the file |
-| `tx0/secrets:doppler-token` | default | error | fast | security, secrets, cwe-798 | A Doppler token is written into the file |
-| `tx0/secrets:dropbox-token` | default | error | fast | security, secrets, cwe-798 | A Dropbox access token is written into the file |
-| `tx0/secrets:duffel-token` | default | error | fast | security, secrets, cwe-798 | A Duffel access token is written into the file |
-| `tx0/secrets:dynatrace-token` | default | error | fast | security, secrets, cwe-798 | A Dynatrace API token is written into the file |
-| `tx0/secrets:easypost-api-key` | default | error | fast | security, secrets, cwe-798 | An EasyPost API key is written into the file |
-| `tx0/secrets:facebook-access-token` | default | error | fast | security, secrets, cwe-798 | A Facebook access token is written into the file |
-| `tx0/secrets:figma-token` | default | error | fast | security, secrets, cwe-798 | A Figma personal access token is written into the file |
-| `tx0/secrets:firebase-cloud-messaging-key` | default | error | fast | security, secrets, cwe-798 | A Firebase Cloud Messaging server key is written into the file |
-| `tx0/secrets:flutterwave-secret-key` | default | error | fast | security, secrets, cwe-798 | A Flutterwave secret key is written into the file |
-| `tx0/secrets:flyio-token` | default | error | fast | security, secrets, cwe-798 | A Fly.io access token is written into the file |
-| `tx0/secrets:frameio-token` | default | error | fast | security, secrets, cwe-798 | A Frame.io developer token is written into the file |
-| `tx0/secrets:gcp-api-key` | default | error | fast | security, secrets, cwe-798 | A Google API key is written into the file |
-| `tx0/secrets:gcp-oauth-access-token` | default | error | fast | security, secrets, cwe-798 | A Google OAuth access token is written into the file |
-| `tx0/secrets:gcp-oauth-client-secret` | default | error | fast | security, secrets, cwe-798 | A Google OAuth client secret is written into the file |
-| `tx0/secrets:gcp-service-account-key` | default | error | fast | security, secrets, cwe-798 | A Google Cloud service account key is written into the file |
-| `tx0/secrets:github-app-token` | default | error | fast | security, secrets, cwe-798 | A GitHub app installation token is written into the file |
-| `tx0/secrets:github-fine-grained-token` | default | error | fast | security, secrets, cwe-798 | A GitHub fine-grained access token is written into the file |
-| `tx0/secrets:github-oauth-token` | default | error | fast | security, secrets, cwe-798 | A GitHub OAuth access token is written into the file |
-| `tx0/secrets:github-personal-token` | default | error | fast | security, secrets, cwe-798 | A GitHub personal access token is written into the file |
-| `tx0/secrets:github-refresh-token` | default | error | fast | security, secrets, cwe-798 | A GitHub refresh token is written into the file |
-| `tx0/secrets:github-user-token` | default | error | fast | security, secrets, cwe-798 | A GitHub user-to-server token is written into the file |
-| `tx0/secrets:gitlab-agent-token` | default | error | fast | security, secrets, cwe-798 | A GitLab agent token is written into the file |
-| `tx0/secrets:gitlab-deploy-token` | default | error | fast | security, secrets, cwe-798 | A GitLab deploy token is written into the file |
-| `tx0/secrets:gitlab-feed-token` | default | error | fast | security, secrets, cwe-798 | A GitLab feed token is written into the file |
-| `tx0/secrets:gitlab-flag-token` | default | error | fast | security, secrets, cwe-798 | A GitLab feature flag client token is written into the file |
-| `tx0/secrets:gitlab-job-token` | default | error | fast | security, secrets, cwe-798 | A GitLab CI job token is written into the file |
-| `tx0/secrets:gitlab-mail-token` | default | error | fast | security, secrets, cwe-798 | A GitLab incoming mail token is written into the file |
-| `tx0/secrets:gitlab-oauth-secret` | default | error | fast | security, secrets, cwe-798 | A GitLab OAuth application secret is written into the file |
-| `tx0/secrets:gitlab-personal-token` | default | error | fast | security, secrets, cwe-798 | A GitLab personal access token is written into the file |
-| `tx0/secrets:gitlab-runner-registration-token` | default | error | fast | security, secrets, cwe-798 | A GitLab runner registration token is written into the file |
-| `tx0/secrets:gitlab-runner-token` | default | error | fast | security, secrets, cwe-798 | A GitLab runner authentication token is written into the file |
-| `tx0/secrets:gitlab-scim-token` | default | error | fast | security, secrets, cwe-798 | A GitLab SCIM token is written into the file |
-| `tx0/secrets:gitlab-trigger-token` | default | error | fast | security, secrets, cwe-798 | A GitLab pipeline trigger token is written into the file |
-| `tx0/secrets:google-chat-webhook` | default | error | fast | security, secrets, cwe-798 | A Google Chat webhook URL is written into the file |
-| `tx0/secrets:grafana-cloud-token` | default | error | fast | security, secrets, cwe-798 | A Grafana Cloud token is written into the file |
-| `tx0/secrets:grafana-service-account-token` | default | error | fast | security, secrets, cwe-798 | A Grafana service account token is written into the file |
-| `tx0/secrets:groq-api-key` | default | error | fast | security, secrets, cwe-798 | A Groq API key is written into the file |
-| `tx0/secrets:harness-token` | default | error | fast | security, secrets, cwe-798 | A Harness access token is written into the file |
-| `tx0/secrets:heroku-api-key` | default | error | fast | security, secrets, cwe-798 | A Heroku API key is written into the file |
-| `tx0/secrets:hubspot-token` | default | error | fast | security, secrets, cwe-798 | A HubSpot private app token is written into the file |
-| `tx0/secrets:huggingface-token` | default | error | fast | security, secrets, cwe-798 | A Hugging Face access token is written into the file |
-| `tx0/secrets:infracost-api-key` | default | error | fast | security, secrets, cwe-798 | An Infracost API key is written into the file |
-| `tx0/secrets:jfrog-api-key` | default | error | fast | security, secrets, cwe-798 | A JFrog API key is written into the file |
-| `tx0/secrets:langsmith-api-key` | default | error | fast | security, secrets, cwe-798 | A LangSmith API key is written into the file |
-| `tx0/secrets:linear-api-key` | default | error | fast | security, secrets, cwe-798 | A Linear API key is written into the file |
-| `tx0/secrets:linear-oauth-token` | default | error | fast | security, secrets, cwe-798 | A Linear OAuth token is written into the file |
-| `tx0/secrets:mailchimp-api-key` | default | error | fast | security, secrets, cwe-798 | A Mailchimp API key is written into the file |
-| `tx0/secrets:mapbox-secret-token` | default | error | fast | security, secrets, cwe-798 | A Mapbox secret token is written into the file |
-| `tx0/secrets:neon-api-key` | default | error | fast | security, secrets, cwe-798 | A Neon API key is written into the file |
-| `tx0/secrets:newrelic-insert-key` | default | error | fast | security, secrets, cwe-798 | A New Relic insert key is written into the file |
-| `tx0/secrets:newrelic-user-key` | default | error | fast | security, secrets, cwe-798 | A New Relic user API key is written into the file |
-| `tx0/secrets:notion-token` | default | error | fast | security, secrets, cwe-798 | A Notion integration token is written into the file |
-| `tx0/secrets:npm-token` | default | error | fast | security, secrets, cwe-798 | A npm access token is written into the file |
-| `tx0/secrets:onepassword-service-token` | default | error | fast | security, secrets, cwe-798 | A 1Password service account token is written into the file |
-| `tx0/secrets:openai-api-key` | default | error | fast | security, secrets, cwe-798 | An OpenAI API key is written into the file |
-| `tx0/secrets:perplexity-api-key` | default | error | fast | security, secrets, cwe-798 | A Perplexity API key is written into the file |
-| `tx0/secrets:pinecone-api-key` | default | error | fast | security, secrets, cwe-798 | A Pinecone API key is written into the file |
-| `tx0/secrets:plaid-access-token` | default | error | fast | security, secrets, cwe-798 | A Plaid access token is written into the file |
-| `tx0/secrets:planetscale-password` | default | error | fast | security, secrets, cwe-798 | A PlanetScale database password is written into the file |
-| `tx0/secrets:planetscale-token` | default | error | fast | security, secrets, cwe-798 | A PlanetScale service token is written into the file |
-| `tx0/secrets:postman-api-key` | default | error | fast | security, secrets, cwe-798 | A Postman API key is written into the file |
-| `tx0/secrets:prefect-api-key` | default | error | fast | security, secrets, cwe-798 | A Prefect API key is written into the file |
-| `tx0/secrets:private-key-base64` | default | error | fast | security, secrets, cwe-321 | A base64-encoded private key is written into the file |
-| `tx0/secrets:private-key-dsa` | default | error | fast | security, secrets, cwe-321 | A DSA private key is written into the file |
-| `tx0/secrets:private-key-ec` | default | error | fast | security, secrets, cwe-321 | An EC private key is written into the file |
-| `tx0/secrets:private-key-openssh` | default | error | fast | security, secrets, cwe-321 | An OpenSSH private key is written into the file |
-| `tx0/secrets:private-key-pgp` | default | error | fast | security, secrets, cwe-321 | A PGP private key block is written into the file |
-| `tx0/secrets:private-key-pkcs8` | default | error | fast | security, secrets, cwe-321 | A PKCS #8 private key is written into the file |
-| `tx0/secrets:private-key-putty` | default | error | fast | security, secrets, cwe-321 | A PuTTY private key is written into the file |
-| `tx0/secrets:private-key-rsa` | default | error | fast | security, secrets, cwe-321 | An RSA private key is written into the file |
-| `tx0/secrets:private-key-ssh2` | default | error | fast | security, secrets, cwe-321 | An SSH2 private key is written into the file |
-| `tx0/secrets:pulumi-token` | default | error | fast | security, secrets, cwe-798 | A Pulumi access token is written into the file |
-| `tx0/secrets:pypi-token` | default | error | fast | security, secrets, cwe-798 | A PyPI upload token is written into the file |
-| `tx0/secrets:razorpay-live-key` | default | error | fast | security, secrets, cwe-798 | A Razorpay live key is written into the file |
-| `tx0/secrets:readme-api-key` | default | error | fast | security, secrets, cwe-798 | A ReadMe API key is written into the file |
-| `tx0/secrets:render-api-key` | default | error | fast | security, secrets, cwe-798 | A Render API key is written into the file |
-| `tx0/secrets:replicate-token` | default | error | fast | security, secrets, cwe-798 | A Replicate API token is written into the file |
-| `tx0/secrets:rubygems-api-key` | default | error | fast | security, secrets, cwe-798 | A RubyGems API key is written into the file |
-| `tx0/secrets:scalingo-token` | default | error | fast | security, secrets, cwe-798 | A Scalingo API token is written into the file |
-| `tx0/secrets:sendgrid-api-key` | default | error | fast | security, secrets, cwe-798 | A SendGrid API key is written into the file |
-| `tx0/secrets:sentry-org-token` | default | error | fast | security, secrets, cwe-798 | A Sentry organization token is written into the file |
-| `tx0/secrets:sentry-user-token` | default | error | fast | security, secrets, cwe-798 | A Sentry user token is written into the file |
-| `tx0/secrets:shippo-token` | default | error | fast | security, secrets, cwe-798 | A Shippo API token is written into the file |
-| `tx0/secrets:shopify-access-token` | default | error | fast | security, secrets, cwe-798 | A Shopify access token is written into the file |
-| `tx0/secrets:shopify-shared-secret` | default | error | fast | security, secrets, cwe-798 | A Shopify shared secret is written into the file |
-| `tx0/secrets:slack-app-token` | default | error | fast | security, secrets, cwe-798 | A Slack app-level token is written into the file |
-| `tx0/secrets:slack-bot-token` | default | error | fast | security, secrets, cwe-798 | A Slack bot token is written into the file |
-| `tx0/secrets:slack-config-token` | default | error | fast | security, secrets, cwe-798 | A Slack configuration token is written into the file |
-| `tx0/secrets:slack-legacy-token` | default | error | fast | security, secrets, cwe-798 | A Slack legacy workspace token is written into the file |
-| `tx0/secrets:slack-refresh-token` | default | error | fast | security, secrets, cwe-798 | A Slack refresh token is written into the file |
-| `tx0/secrets:slack-user-token` | default | error | fast | security, secrets, cwe-798 | A Slack user token is written into the file |
-| `tx0/secrets:slack-webhook` | default | error | fast | security, secrets, cwe-798 | A Slack incoming webhook URL is written into the file |
-| `tx0/secrets:slack-workflow-webhook` | default | error | fast | security, secrets, cwe-798 | A Slack workflow webhook URL is written into the file |
-| `tx0/secrets:sourcegraph-token` | default | error | fast | security, secrets, cwe-798 | A Sourcegraph access token is written into the file |
-| `tx0/secrets:square-access-token` | default | error | fast | security, secrets, cwe-798 | A Square access token is written into the file |
-| `tx0/secrets:square-legacy-token` | default | error | fast | security, secrets, cwe-798 | A Square legacy access token is written into the file |
-| `tx0/secrets:square-oauth-secret` | default | error | fast | security, secrets, cwe-798 | A Square OAuth secret is written into the file |
-| `tx0/secrets:stripe-live-restricted-key` | default | error | fast | security, secrets, cwe-798 | A Stripe live restricted key is written into the file |
-| `tx0/secrets:stripe-live-secret-key` | default | error | fast | security, secrets, cwe-798 | A Stripe live secret key is written into the file |
-| `tx0/secrets:stripe-webhook-secret` | default | error | fast | security, secrets, cwe-798 | A Stripe webhook signing secret is written into the file |
-| `tx0/secrets:supabase-secret-key` | default | error | fast | security, secrets, cwe-798 | A Supabase secret API key is written into the file |
-| `tx0/secrets:supabase-token` | default | error | fast | security, secrets, cwe-798 | A Supabase access token is written into the file |
-| `tx0/secrets:tailscale-key` | default | error | fast | security, secrets, cwe-798 | A Tailscale key is written into the file |
-| `tx0/secrets:tavily-api-key` | default | error | fast | security, secrets, cwe-798 | A Tavily API key is written into the file |
-| `tx0/secrets:teamcity-token` | default | error | fast | security, secrets, cwe-798 | A TeamCity access token is written into the file |
-| `tx0/secrets:telegram-bot-token` | default | error | fast | security, secrets, cwe-798 | A Telegram bot token is written into the file |
-| `tx0/secrets:terraform-cloud-token` | default | error | fast | security, secrets, cwe-798 | A Terraform Cloud API token is written into the file |
-| `tx0/secrets:twitter-bearer-token` | default | error | fast | security, secrets, cwe-798 | An X (Twitter) bearer token is written into the file |
-| `tx0/secrets:typeform-token` | default | error | fast | security, secrets, cwe-798 | A Typeform personal token is written into the file |
-| `tx0/secrets:vault-batch-token` | default | error | fast | security, secrets, cwe-798 | A HashiCorp Vault batch token is written into the file |
-| `tx0/secrets:vault-service-token` | default | error | fast | security, secrets, cwe-798 | A HashiCorp Vault service token is written into the file |
-| `tx0/secrets:xai-api-key` | default | error | fast | security, secrets, cwe-798 | A xAI API key is written into the file |
-| `tx0/secrets:adobe-client-secret` | recommended | error | fast | security, secrets, cwe-798 | An Adobe client secret is written into the file |
-| `tx0/secrets:adyen-api-key` | recommended | error | fast | security, secrets, cwe-798 | An Adyen API key is written into the file |
-| `tx0/secrets:agora-certificate` | recommended | error | fast | security, secrets, cwe-798 | An Agora app certificate is written into the file |
-| `tx0/secrets:akamai-client-token` | recommended | error | fast | security, secrets, cwe-798 | An Akamai EdgeGrid credential is written into the file |
-| `tx0/secrets:alchemy-api-key` | recommended | error | fast | security, secrets, cwe-798 | An Alchemy API key is written into the file |
-| `tx0/secrets:algolia-admin-key` | recommended | error | fast | security, secrets, cwe-798 | An Algolia admin API key is written into the file |
-| `tx0/secrets:alibaba-access-key-id` | recommended | error | fast | security, secrets, cwe-798 | An Alibaba Cloud AccessKey ID is written into the file |
-| `tx0/secrets:amplitude-api-key` | recommended | error | fast | security, secrets, cwe-798 | An Amplitude API key is written into the file |
-| `tx0/secrets:amqp-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in an AMQP URL is written into the file |
-| `tx0/secrets:artifactory-api-key` | recommended | error | fast | security, secrets, cwe-798 | An Artifactory API key is written into the file |
-| `tx0/secrets:asana-token` | recommended | error | fast | security, secrets, cwe-798 | An Asana personal access token is written into the file |
-| `tx0/secrets:assemblyai-api-key` | recommended | error | fast | security, secrets, cwe-798 | An AssemblyAI API key is written into the file |
-| `tx0/secrets:auth0-client-secret` | recommended | error | fast | security, secrets, cwe-798 | An Auth0 client secret is written into the file |
-| `tx0/secrets:aws-secret-access-key` | recommended | error | fast | security, secrets, cwe-798 | An AWS secret access key is written into the file |
-| `tx0/secrets:aws-temporary-access-key-id` | recommended | error | fast | security, secrets, cwe-798 | An AWS temporary access key ID is written into the file |
-| `tx0/secrets:azure-container-registry-password` | recommended | error | fast | security, secrets, cwe-798 | An Azure Container Registry password is written into the file |
-| `tx0/secrets:azure-devops-token` | recommended | error | fast | security, secrets, cwe-798 | An Azure DevOps personal access token is written into the file |
-| `tx0/secrets:azure-openai-api-key` | recommended | error | fast | security, secrets, cwe-798 | An Azure OpenAI API key is written into the file |
-| `tx0/secrets:azure-sas-token` | recommended | error | fast | security, secrets, cwe-798 | An Azure shared access signature is written into the file |
-| `tx0/secrets:azure-search-admin-key` | recommended | error | fast | security, secrets, cwe-798 | An Azure AI Search admin key is written into the file |
-| `tx0/secrets:basic-auth-header` | recommended | error | fast | security, secrets, cwe-798 | A password in a basic authentication header is written into the file |
-| `tx0/secrets:binance-api-secret` | recommended | error | fast | security, secrets, cwe-798 | A Binance API secret is written into the file |
-| `tx0/secrets:bing-maps-key` | recommended | error | fast | security, secrets, cwe-798 | A Bing Maps key is written into the file |
-| `tx0/secrets:bitbucket-client-secret` | recommended | error | fast | security, secrets, cwe-798 | A Bitbucket client secret is written into the file |
-| `tx0/secrets:bitly-token` | recommended | error | fast | security, secrets, cwe-798 | A Bitly access token is written into the file |
-| `tx0/secrets:box-client-secret` | recommended | error | fast | security, secrets, cwe-798 | A Box client secret is written into the file |
-| `tx0/secrets:braintree-sandbox-token` | recommended | error | fast | security, secrets, cwe-798 | A Braintree sandbox access token is written into the file |
-| `tx0/secrets:braze-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Braze API key is written into the file |
-| `tx0/secrets:bugsnag-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Bugsnag API key is written into the file |
-| `tx0/secrets:clickhouse-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in a ClickHouse URL is written into the file |
-| `tx0/secrets:cloudflare-api-token` | recommended | error | fast | security, secrets, cwe-798 | A Cloudflare API token is written into the file |
-| `tx0/secrets:cloudflare-origin-ca-key` | recommended | error | fast | security, secrets, cwe-798 | A Cloudflare origin CA key is written into the file |
-| `tx0/secrets:cloudinary-api-secret` | recommended | error | fast | security, secrets, cwe-798 | A Cloudinary API secret is written into the file |
-| `tx0/secrets:codecov-token` | recommended | error | fast | security, secrets, cwe-798 | A Codecov upload token is written into the file |
-| `tx0/secrets:cohere-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Cohere API key is written into the file |
-| `tx0/secrets:connection-string-password` | recommended | error | fast | security, secrets, cwe-798 | A password in a connection string is written into the file |
-| `tx0/secrets:consul-token` | recommended | error | fast | security, secrets, cwe-798 | A Consul ACL token is written into the file |
-| `tx0/secrets:contentful-delivery-token` | recommended | error | fast | security, secrets, cwe-798 | A Contentful delivery token is written into the file |
-| `tx0/secrets:cratesio-token` | recommended | error | fast | security, secrets, cwe-798 | A crates.io API token is written into the file |
-| `tx0/secrets:datadog-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Datadog API key is written into the file |
-| `tx0/secrets:datadog-app-key` | recommended | error | fast | security, secrets, cwe-798 | A Datadog application key is written into the file |
-| `tx0/secrets:datocms-token` | recommended | error | fast | security, secrets, cwe-798 | A DatoCMS API token is written into the file |
-| `tx0/secrets:deepgram-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Deepgram API key is written into the file |
-| `tx0/secrets:deepseek-api-key` | recommended | error | fast | security, secrets, cwe-798 | A DeepSeek API key is written into the file |
-| `tx0/secrets:discord-bot-token` | recommended | error | fast | security, secrets, cwe-798 | A Discord bot token is written into the file |
-| `tx0/secrets:docker-registry-auth` | recommended | error | fast | security, secrets, cwe-798 | A registry password in a Docker client configuration is written into the file |
-| `tx0/secrets:dropbox-app-secret` | recommended | error | fast | security, secrets, cwe-798 | A Dropbox app secret is written into the file |
-| `tx0/secrets:duo-secret-key` | recommended | error | fast | security, secrets, cwe-798 | A Duo secret key is written into the file |
-| `tx0/secrets:etherscan-api-key` | recommended | error | fast | security, secrets, cwe-798 | An Etherscan API key is written into the file |
-| `tx0/secrets:etsy-api-key` | recommended | error | fast | security, secrets, cwe-798 | An Etsy API key is written into the file |
-| `tx0/secrets:facebook-app-secret` | recommended | error | fast | security, secrets, cwe-798 | A Facebook app secret is written into the file |
-| `tx0/secrets:fastly-api-token` | recommended | error | fast | security, secrets, cwe-798 | A Fastly API token is written into the file |
-| `tx0/secrets:fauna-secret` | recommended | error | fast | security, secrets, cwe-798 | A Fauna secret is written into the file |
-| `tx0/secrets:firebase-database-secret` | recommended | error | fast | security, secrets, cwe-798 | A Firebase database secret is written into the file |
-| `tx0/secrets:freshdesk-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Freshdesk API key is written into the file |
-| `tx0/secrets:ftp-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in an FTP URL is written into the file |
-| `tx0/secrets:gcp-oauth-refresh-token` | recommended | error | fast | security, secrets, cwe-798 | A Google OAuth refresh token is written into the file |
-| `tx0/secrets:github-client-secret` | recommended | error | fast | security, secrets, cwe-798 | A GitHub OAuth client secret is written into the file |
-| `tx0/secrets:gitlab-legacy-token` | recommended | error | fast | security, secrets, cwe-798 | A GitLab token is written into the file |
-| `tx0/secrets:gocardless-token` | recommended | error | fast | security, secrets, cwe-798 | A GoCardless access token is written into the file |
-| `tx0/secrets:google-client-secret` | recommended | error | fast | security, secrets, cwe-798 | A Google OAuth client secret of the legacy kind is written into the file |
-| `tx0/secrets:grafana-legacy-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Grafana API key is written into the file |
-| `tx0/secrets:here-api-key` | recommended | error | fast | security, secrets, cwe-798 | A HERE API key is written into the file |
-| `tx0/secrets:heroku-legacy-key` | recommended | error | fast | security, secrets, cwe-798 | A Heroku API key of the legacy kind is written into the file |
-| `tx0/secrets:honeycomb-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Honeycomb API key is written into the file |
-| `tx0/secrets:http-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in an HTTP URL is written into the file |
-| `tx0/secrets:hubspot-api-key` | recommended | error | fast | security, secrets, cwe-798 | A HubSpot API key is written into the file |
-| `tx0/secrets:infura-project-secret` | recommended | error | fast | security, secrets, cwe-798 | An Infura project secret is written into the file |
-| `tx0/secrets:instagram-token` | recommended | error | fast | security, secrets, cwe-798 | An Instagram access token is written into the file |
-| `tx0/secrets:intercom-token` | recommended | error | fast | security, secrets, cwe-798 | An Intercom access token is written into the file |
-| `tx0/secrets:jdbc-password` | recommended | error | fast | security, secrets, cwe-798 | A password in a JDBC URL is written into the file |
-| `tx0/secrets:jenkins-api-token` | recommended | error | fast | security, secrets, cwe-798 | A Jenkins API token is written into the file |
-| `tx0/secrets:jfrog-reference-token` | recommended | error | fast | security, secrets, cwe-798 | A JFrog reference token is written into the file |
-| `tx0/secrets:jira-api-token` | recommended | error | fast | security, secrets, cwe-798 | A Jira API token is written into the file |
-| `tx0/secrets:jumpcloud-api-key` | recommended | error | fast | security, secrets, cwe-798 | A JumpCloud API key is written into the file |
-| `tx0/secrets:jwt` | recommended | error | fast | security, secrets, cwe-798 | A JSON Web Token is written into the file |
-| `tx0/secrets:kaggle-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Kaggle API key is written into the file |
-| `tx0/secrets:launchdarkly-key` | recommended | error | fast | security, secrets, cwe-798 | A LaunchDarkly API or SDK key is written into the file |
-| `tx0/secrets:ldap-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in an LDAP URL is written into the file |
-| `tx0/secrets:linkedin-client-secret` | recommended | error | fast | security, secrets, cwe-798 | A LinkedIn client secret is written into the file |
-| `tx0/secrets:logdna-ingestion-key` | recommended | error | fast | security, secrets, cwe-798 | A Mezmo ingestion key is written into the file |
-| `tx0/secrets:loggly-token` | recommended | error | fast | security, secrets, cwe-798 | A Loggly customer token is written into the file |
-| `tx0/secrets:mailgun-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Mailgun API key is written into the file |
-| `tx0/secrets:mailgun-key` | recommended | error | fast | security, secrets, cwe-798 | A Mailgun private API key is written into the file |
-| `tx0/secrets:mailjet-secret` | recommended | error | fast | security, secrets, cwe-798 | A Mailjet API secret is written into the file |
-| `tx0/secrets:mandrill-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Mandrill API key is written into the file |
-| `tx0/secrets:mapbox-token` | recommended | error | fast | security, secrets, cwe-798 | A Mapbox token is written into the file |
-| `tx0/secrets:meilisearch-master-key` | recommended | error | fast | security, secrets, cwe-798 | A Meilisearch master key is written into the file |
-| `tx0/secrets:messagebird-api-key` | recommended | error | fast | security, secrets, cwe-798 | A MessageBird API key is written into the file |
-| `tx0/secrets:mistral-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Mistral API key is written into the file |
-| `tx0/secrets:mixpanel-secret` | recommended | error | fast | security, secrets, cwe-798 | A Mixpanel API secret is written into the file |
-| `tx0/secrets:mollie-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Mollie API key is written into the file |
-| `tx0/secrets:mongodb-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in a MongoDB URL is written into the file |
-| `tx0/secrets:mqtt-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in an MQTT URL is written into the file |
-| `tx0/secrets:mysql-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in a MySQL URL is written into the file |
-| `tx0/secrets:nats-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in a NATS URL is written into the file |
-| `tx0/secrets:netlify-token` | recommended | error | fast | security, secrets, cwe-798 | A Netlify personal access token is written into the file |
-| `tx0/secrets:netrc-password` | recommended | error | fast | security, secrets, cwe-798 | A password in a netrc entry is written into the file |
-| `tx0/secrets:newrelic-license-key` | recommended | error | fast | security, secrets, cwe-798 | A New Relic license key is written into the file |
-| `tx0/secrets:nomad-token` | recommended | error | fast | security, secrets, cwe-798 | A Nomad ACL token is written into the file |
-| `tx0/secrets:npm-legacy-token` | recommended | error | fast | security, secrets, cwe-798 | A npm token is written into the file |
-| `tx0/secrets:npm-registry-auth` | recommended | error | fast | security, secrets, cwe-798 | A npm registry credential is written into the file |
-| `tx0/secrets:nuget-api-key` | recommended | error | fast | security, secrets, cwe-798 | A NuGet API key is written into the file |
-| `tx0/secrets:octopus-api-key` | recommended | error | fast | security, secrets, cwe-798 | An Octopus Deploy API key is written into the file |
-| `tx0/secrets:okta-api-token` | recommended | error | fast | security, secrets, cwe-798 | An Okta API token in an authorization header is written into the file |
-| `tx0/secrets:okta-token` | recommended | error | fast | security, secrets, cwe-798 | An Okta API token assigned to a name is written into the file |
-| `tx0/secrets:onelogin-client-secret` | recommended | error | fast | security, secrets, cwe-798 | An OneLogin client secret is written into the file |
-| `tx0/secrets:openweather-api-key` | recommended | error | fast | security, secrets, cwe-798 | An OpenWeather API key is written into the file |
-| `tx0/secrets:opsgenie-api-key` | recommended | error | fast | security, secrets, cwe-798 | An Opsgenie API key is written into the file |
-| `tx0/secrets:oracle-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in an Oracle URL is written into the file |
-| `tx0/secrets:pagerduty-api-key` | recommended | error | fast | security, secrets, cwe-798 | A PagerDuty API key is written into the file |
-| `tx0/secrets:paypal-client-secret` | recommended | error | fast | security, secrets, cwe-798 | A PayPal client secret is written into the file |
-| `tx0/secrets:plaid-sandbox-token` | recommended | error | fast | security, secrets, cwe-798 | A Plaid sandbox access token is written into the file |
-| `tx0/secrets:plivo-auth-token` | recommended | error | fast | security, secrets, cwe-798 | A Plivo auth token is written into the file |
-| `tx0/secrets:postgres-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in a PostgreSQL URL is written into the file |
-| `tx0/secrets:postmark-token` | recommended | error | fast | security, secrets, cwe-798 | A Postmark server token is written into the file |
-| `tx0/secrets:private-key-encrypted` | recommended | error | fast | security, secrets, cwe-321 | A passphrase-protected private key is written into the file |
-| `tx0/secrets:pubnub-secret-key` | recommended | error | fast | security, secrets, cwe-798 | A PubNub secret key is written into the file |
-| `tx0/secrets:pusher-secret` | recommended | error | fast | security, secrets, cwe-798 | A Pusher app secret is written into the file |
-| `tx0/secrets:quickbooks-client-secret` | recommended | error | fast | security, secrets, cwe-798 | A QuickBooks client secret is written into the file |
-| `tx0/secrets:razorpay-test-key` | recommended | error | fast | security, secrets, cwe-798 | A Razorpay test key is written into the file |
-| `tx0/secrets:recurly-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Recurly API key is written into the file |
-| `tx0/secrets:reddit-client-secret` | recommended | error | fast | security, secrets, cwe-798 | A Reddit client secret is written into the file |
-| `tx0/secrets:redis-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in a Redis URL is written into the file |
-| `tx0/secrets:resend-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Resend API key is written into the file |
-| `tx0/secrets:rollbar-token` | recommended | error | fast | security, secrets, cwe-798 | A Rollbar access token is written into the file |
-| `tx0/secrets:salesforce-security-token` | recommended | error | fast | security, secrets, cwe-798 | A Salesforce security token is written into the file |
-| `tx0/secrets:sanity-token` | recommended | error | fast | security, secrets, cwe-798 | A Sanity API token is written into the file |
-| `tx0/secrets:scaleway-access-key` | recommended | error | fast | security, secrets, cwe-798 | A Scaleway access key is written into the file |
-| `tx0/secrets:segment-write-key` | recommended | error | fast | security, secrets, cwe-798 | A Segment write key is written into the file |
-| `tx0/secrets:sentry-auth-token` | recommended | error | fast | security, secrets, cwe-798 | A Sentry auth token is written into the file |
-| `tx0/secrets:shopify-legacy-password` | recommended | error | fast | security, secrets, cwe-798 | A Shopify private app password is written into the file |
-| `tx0/secrets:shortcut-api-token` | recommended | error | fast | security, secrets, cwe-798 | A Shortcut API token is written into the file |
-| `tx0/secrets:slack-signing-secret` | recommended | error | fast | security, secrets, cwe-798 | A Slack signing secret is written into the file |
-| `tx0/secrets:smtp-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in an SMTP URL is written into the file |
-| `tx0/secrets:snowflake-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in a Snowflake URL is written into the file |
-| `tx0/secrets:snyk-token` | recommended | error | fast | security, secrets, cwe-798 | A Snyk API token is written into the file |
-| `tx0/secrets:sparkpost-api-key` | recommended | error | fast | security, secrets, cwe-798 | A SparkPost API key is written into the file |
-| `tx0/secrets:splunk-hec-token` | recommended | error | fast | security, secrets, cwe-798 | A Splunk HTTP event collector token is written into the file |
-| `tx0/secrets:spotify-client-secret` | recommended | error | fast | security, secrets, cwe-798 | A Spotify client secret is written into the file |
-| `tx0/secrets:sqlserver-url-password` | recommended | error | fast | security, secrets, cwe-798 | A password in a SQL Server URL is written into the file |
-| `tx0/secrets:storyblok-token` | recommended | error | fast | security, secrets, cwe-798 | A Storyblok access token is written into the file |
-| `tx0/secrets:stripe-legacy-key` | recommended | error | fast | security, secrets, cwe-798 | A Stripe key is written into the file |
-| `tx0/secrets:stripe-test-secret-key` | recommended | error | fast | security, secrets, cwe-798 | A Stripe test secret key is written into the file |
-| `tx0/secrets:sumologic-access-key` | recommended | error | fast | security, secrets, cwe-798 | A Sumo Logic access key is written into the file |
-| `tx0/secrets:teams-webhook` | recommended | error | fast | security, secrets, cwe-798 | A Microsoft Teams webhook URL is written into the file |
-| `tx0/secrets:tencent-secret-id` | recommended | error | fast | security, secrets, cwe-798 | A Tencent Cloud SecretId is written into the file |
-| `tx0/secrets:testpypi-token` | recommended | error | fast | security, secrets, cwe-798 | A TestPyPI upload token is written into the file |
-| `tx0/secrets:tmdb-api-key` | recommended | error | fast | security, secrets, cwe-798 | A TMDB API key is written into the file |
-| `tx0/secrets:together-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Together AI API key is written into the file |
-| `tx0/secrets:tomtom-api-key` | recommended | error | fast | security, secrets, cwe-798 | A TomTom API key is written into the file |
-| `tx0/secrets:travis-token` | recommended | error | fast | security, secrets, cwe-798 | A Travis CI token is written into the file |
-| `tx0/secrets:trello-token` | recommended | error | fast | security, secrets, cwe-798 | A Trello API key or token is written into the file |
-| `tx0/secrets:twilio-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Twilio API key is written into the file |
-| `tx0/secrets:twilio-auth-token` | recommended | error | fast | security, secrets, cwe-798 | A Twilio auth token is written into the file |
-| `tx0/secrets:twitch-client-secret` | recommended | error | fast | security, secrets, cwe-798 | A Twitch client secret is written into the file |
-| `tx0/secrets:twitter-api-secret` | recommended | error | fast | security, secrets, cwe-798 | An X (Twitter) API secret is written into the file |
-| `tx0/secrets:typesense-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Typesense API key is written into the file |
-| `tx0/secrets:vimeo-access-token` | recommended | error | fast | security, secrets, cwe-798 | A Vimeo access token is written into the file |
-| `tx0/secrets:vonage-api-secret` | recommended | error | fast | security, secrets, cwe-798 | A Vonage API secret is written into the file |
-| `tx0/secrets:wandb-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Weights & Biases API key is written into the file |
-| `tx0/secrets:woocommerce-key` | recommended | error | fast | security, secrets, cwe-798 | A WooCommerce consumer key or secret is written into the file |
-| `tx0/secrets:yandex-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Yandex Cloud API key is written into the file |
-| `tx0/secrets:yelp-api-key` | recommended | error | fast | security, secrets, cwe-798 | A Yelp API key is written into the file |
-| `tx0/secrets:zendesk-api-token` | recommended | error | fast | security, secrets, cwe-798 | A Zendesk API token is written into the file |
-| `tx0/secrets:zoho-token` | recommended | error | fast | security, secrets, cwe-798 | A Zoho OAuth token is written into the file |
-| `tx0/secrets:bearer-token` | strict | warning | fast | security, secrets, cwe-798 | A bearer token in an authorization header is written into the file |
-| `tx0/secrets:hardcoded-api-key` | strict | warning | fast | security, secrets, cwe-798 | An API key is written into the file |
-| `tx0/secrets:hardcoded-password` | strict | warning | fast | security, secrets, cwe-798 | A password is written into the file |
-| `tx0/secrets:hardcoded-private-key` | strict | warning | fast | security, secrets, cwe-798 | A private key value is written into the file |
-| `tx0/secrets:hardcoded-secret` | strict | warning | fast | security, secrets, cwe-798 | A secret is written into the file |
-| `tx0/secrets:hardcoded-token` | strict | warning | fast | security, secrets, cwe-798 | A token is written into the file |
+| `tx0/secrets:age-secret-key` | default | error | fast | security, secrets, cwe-798 | an age secret key is written into the file |
+| `tx0/secrets:airtable-token` | default | error | fast | security, secrets, cwe-798 | an Airtable personal access token is written into the file |
+| `tx0/secrets:anthropic-admin-key` | default | error | fast | security, secrets, cwe-798 | an Anthropic admin key is written into the file |
+| `tx0/secrets:anthropic-api-key` | default | error | fast | security, secrets, cwe-798 | an Anthropic API key is written into the file |
+| `tx0/secrets:anthropic-oauth-token` | default | error | fast | security, secrets, cwe-798 | an Anthropic OAuth token is written into the file |
+| `tx0/secrets:atlassian-api-token` | default | error | fast | security, secrets, cwe-798 | an Atlassian API token is written into the file |
+| `tx0/secrets:aws-access-key-id` | default | error | fast | security, secrets, cwe-798 | an AWS access key ID is written into the file |
+| `tx0/secrets:aws-mws-key` | default | error | fast | security, secrets, cwe-798 | an Amazon Marketplace Web Service key is written into the file |
+| `tx0/secrets:aws-session-token` | default | error | fast | security, secrets, cwe-798 | an AWS session token is written into the file |
+| `tx0/secrets:azure-app-config-secret` | default | error | fast | security, secrets, cwe-798 | an Azure App Configuration connection secret is written into the file |
+| `tx0/secrets:azure-client-secret` | default | error | fast | security, secrets, cwe-798 | a Microsoft Entra client secret is written into the file |
+| `tx0/secrets:azure-shared-access-key` | default | error | fast | security, secrets, cwe-798 | an Azure shared access key is written into the file |
+| `tx0/secrets:azure-signalr-key` | default | error | fast | security, secrets, cwe-798 | an Azure SignalR access key is written into the file |
+| `tx0/secrets:azure-storage-key` | default | error | fast | security, secrets, cwe-798 | an Azure storage account key is written into the file |
+| `tx0/secrets:bitbucket-app-password` | default | error | fast | security, secrets, cwe-798 | a Bitbucket app password is written into the file |
+| `tx0/secrets:braintree-access-token` | default | error | fast | security, secrets, cwe-798 | a Braintree access token is written into the file |
+| `tx0/secrets:brevo-api-key` | default | error | fast | security, secrets, cwe-798 | a Brevo API key is written into the file |
+| `tx0/secrets:buildkite-token` | default | error | fast | security, secrets, cwe-798 | a Buildkite API token is written into the file |
+| `tx0/secrets:circleci-token` | default | error | fast | security, secrets, cwe-798 | a CircleCI personal API token is written into the file |
+| `tx0/secrets:clickup-token` | default | error | fast | security, secrets, cwe-798 | a ClickUp personal token is written into the file |
+| `tx0/secrets:clojars-token` | default | error | fast | security, secrets, cwe-798 | a Clojars deploy token is written into the file |
+| `tx0/secrets:cloudinary-url` | default | error | fast | security, secrets, cwe-798 | a Cloudinary URL with its API secret is written into the file |
+| `tx0/secrets:contentful-token` | default | error | fast | security, secrets, cwe-798 | a Contentful management token is written into the file |
+| `tx0/secrets:databricks-token` | default | error | fast | security, secrets, cwe-798 | a Databricks personal access token is written into the file |
+| `tx0/secrets:dbt-cloud-token` | default | error | fast | security, secrets, cwe-798 | a dbt Cloud token is written into the file |
+| `tx0/secrets:defined-networking-key` | default | error | fast | security, secrets, cwe-798 | a Defined Networking API key is written into the file |
+| `tx0/secrets:digitalocean-token` | default | error | fast | security, secrets, cwe-798 | a DigitalOcean token is written into the file |
+| `tx0/secrets:discord-webhook` | default | error | fast | security, secrets, cwe-798 | a Discord webhook URL is written into the file |
+| `tx0/secrets:dockerhub-token` | default | error | fast | security, secrets, cwe-798 | a Docker Hub access token is written into the file |
+| `tx0/secrets:doppler-token` | default | error | fast | security, secrets, cwe-798 | a Doppler token is written into the file |
+| `tx0/secrets:dropbox-token` | default | error | fast | security, secrets, cwe-798 | a Dropbox access token is written into the file |
+| `tx0/secrets:duffel-token` | default | error | fast | security, secrets, cwe-798 | a Duffel access token is written into the file |
+| `tx0/secrets:dynatrace-token` | default | error | fast | security, secrets, cwe-798 | a Dynatrace API token is written into the file |
+| `tx0/secrets:easypost-api-key` | default | error | fast | security, secrets, cwe-798 | an EasyPost API key is written into the file |
+| `tx0/secrets:facebook-access-token` | default | error | fast | security, secrets, cwe-798 | a Facebook access token is written into the file |
+| `tx0/secrets:figma-token` | default | error | fast | security, secrets, cwe-798 | a Figma personal access token is written into the file |
+| `tx0/secrets:firebase-cloud-messaging-key` | default | error | fast | security, secrets, cwe-798 | a Firebase Cloud Messaging server key is written into the file |
+| `tx0/secrets:flutterwave-secret-key` | default | error | fast | security, secrets, cwe-798 | a Flutterwave secret key is written into the file |
+| `tx0/secrets:flyio-token` | default | error | fast | security, secrets, cwe-798 | a Fly.io access token is written into the file |
+| `tx0/secrets:frameio-token` | default | error | fast | security, secrets, cwe-798 | a Frame.io developer token is written into the file |
+| `tx0/secrets:gcp-api-key` | default | error | fast | security, secrets, cwe-798 | a Google API key is written into the file |
+| `tx0/secrets:gcp-oauth-access-token` | default | error | fast | security, secrets, cwe-798 | a Google OAuth access token is written into the file |
+| `tx0/secrets:gcp-oauth-client-secret` | default | error | fast | security, secrets, cwe-798 | a Google OAuth client secret is written into the file |
+| `tx0/secrets:gcp-service-account-key` | default | error | fast | security, secrets, cwe-798 | a Google Cloud service account key is written into the file |
+| `tx0/secrets:github-app-token` | default | error | fast | security, secrets, cwe-798 | a GitHub app installation token is written into the file |
+| `tx0/secrets:github-fine-grained-token` | default | error | fast | security, secrets, cwe-798 | a GitHub fine-grained access token is written into the file |
+| `tx0/secrets:github-oauth-token` | default | error | fast | security, secrets, cwe-798 | a GitHub OAuth access token is written into the file |
+| `tx0/secrets:github-personal-token` | default | error | fast | security, secrets, cwe-798 | a GitHub personal access token is written into the file |
+| `tx0/secrets:github-refresh-token` | default | error | fast | security, secrets, cwe-798 | a GitHub refresh token is written into the file |
+| `tx0/secrets:github-user-token` | default | error | fast | security, secrets, cwe-798 | a GitHub user-to-server token is written into the file |
+| `tx0/secrets:gitlab-agent-token` | default | error | fast | security, secrets, cwe-798 | a GitLab agent token is written into the file |
+| `tx0/secrets:gitlab-deploy-token` | default | error | fast | security, secrets, cwe-798 | a GitLab deploy token is written into the file |
+| `tx0/secrets:gitlab-feed-token` | default | error | fast | security, secrets, cwe-798 | a GitLab feed token is written into the file |
+| `tx0/secrets:gitlab-flag-token` | default | error | fast | security, secrets, cwe-798 | a GitLab feature flag client token is written into the file |
+| `tx0/secrets:gitlab-job-token` | default | error | fast | security, secrets, cwe-798 | a GitLab CI job token is written into the file |
+| `tx0/secrets:gitlab-mail-token` | default | error | fast | security, secrets, cwe-798 | a GitLab incoming mail token is written into the file |
+| `tx0/secrets:gitlab-oauth-secret` | default | error | fast | security, secrets, cwe-798 | a GitLab OAuth application secret is written into the file |
+| `tx0/secrets:gitlab-personal-token` | default | error | fast | security, secrets, cwe-798 | a GitLab personal access token is written into the file |
+| `tx0/secrets:gitlab-runner-registration-token` | default | error | fast | security, secrets, cwe-798 | a GitLab runner registration token is written into the file |
+| `tx0/secrets:gitlab-runner-token` | default | error | fast | security, secrets, cwe-798 | a GitLab runner authentication token is written into the file |
+| `tx0/secrets:gitlab-scim-token` | default | error | fast | security, secrets, cwe-798 | a GitLab SCIM token is written into the file |
+| `tx0/secrets:gitlab-trigger-token` | default | error | fast | security, secrets, cwe-798 | a GitLab pipeline trigger token is written into the file |
+| `tx0/secrets:google-chat-webhook` | default | error | fast | security, secrets, cwe-798 | a Google Chat webhook URL is written into the file |
+| `tx0/secrets:grafana-cloud-token` | default | error | fast | security, secrets, cwe-798 | a Grafana Cloud token is written into the file |
+| `tx0/secrets:grafana-service-account-token` | default | error | fast | security, secrets, cwe-798 | a Grafana service account token is written into the file |
+| `tx0/secrets:groq-api-key` | default | error | fast | security, secrets, cwe-798 | a Groq API key is written into the file |
+| `tx0/secrets:harness-token` | default | error | fast | security, secrets, cwe-798 | a Harness access token is written into the file |
+| `tx0/secrets:heroku-api-key` | default | error | fast | security, secrets, cwe-798 | a Heroku API key is written into the file |
+| `tx0/secrets:hubspot-token` | default | error | fast | security, secrets, cwe-798 | a HubSpot private app token is written into the file |
+| `tx0/secrets:huggingface-token` | default | error | fast | security, secrets, cwe-798 | a Hugging Face access token is written into the file |
+| `tx0/secrets:infracost-api-key` | default | error | fast | security, secrets, cwe-798 | an Infracost API key is written into the file |
+| `tx0/secrets:jfrog-api-key` | default | error | fast | security, secrets, cwe-798 | a JFrog API key is written into the file |
+| `tx0/secrets:langsmith-api-key` | default | error | fast | security, secrets, cwe-798 | a LangSmith API key is written into the file |
+| `tx0/secrets:linear-api-key` | default | error | fast | security, secrets, cwe-798 | a Linear API key is written into the file |
+| `tx0/secrets:linear-oauth-token` | default | error | fast | security, secrets, cwe-798 | a Linear OAuth token is written into the file |
+| `tx0/secrets:mailchimp-api-key` | default | error | fast | security, secrets, cwe-798 | a Mailchimp API key is written into the file |
+| `tx0/secrets:mapbox-secret-token` | default | error | fast | security, secrets, cwe-798 | a Mapbox secret token is written into the file |
+| `tx0/secrets:neon-api-key` | default | error | fast | security, secrets, cwe-798 | a Neon API key is written into the file |
+| `tx0/secrets:newrelic-insert-key` | default | error | fast | security, secrets, cwe-798 | a New Relic insert key is written into the file |
+| `tx0/secrets:newrelic-user-key` | default | error | fast | security, secrets, cwe-798 | a New Relic user API key is written into the file |
+| `tx0/secrets:notion-token` | default | error | fast | security, secrets, cwe-798 | a Notion integration token is written into the file |
+| `tx0/secrets:npm-token` | default | error | fast | security, secrets, cwe-798 | a npm access token is written into the file |
+| `tx0/secrets:onepassword-service-token` | default | error | fast | security, secrets, cwe-798 | a 1Password service account token is written into the file |
+| `tx0/secrets:openai-api-key` | default | error | fast | security, secrets, cwe-798 | an OpenAI API key is written into the file |
+| `tx0/secrets:perplexity-api-key` | default | error | fast | security, secrets, cwe-798 | a Perplexity API key is written into the file |
+| `tx0/secrets:pinecone-api-key` | default | error | fast | security, secrets, cwe-798 | a Pinecone API key is written into the file |
+| `tx0/secrets:plaid-access-token` | default | error | fast | security, secrets, cwe-798 | a Plaid access token is written into the file |
+| `tx0/secrets:planetscale-password` | default | error | fast | security, secrets, cwe-798 | a PlanetScale database password is written into the file |
+| `tx0/secrets:planetscale-token` | default | error | fast | security, secrets, cwe-798 | a PlanetScale service token is written into the file |
+| `tx0/secrets:postman-api-key` | default | error | fast | security, secrets, cwe-798 | a Postman API key is written into the file |
+| `tx0/secrets:prefect-api-key` | default | error | fast | security, secrets, cwe-798 | a Prefect API key is written into the file |
+| `tx0/secrets:private-key-base64` | default | error | fast | security, secrets, cwe-321 | a base64-encoded private key is written into the file |
+| `tx0/secrets:private-key-dsa` | default | error | fast | security, secrets, cwe-321 | a DSA private key is written into the file |
+| `tx0/secrets:private-key-ec` | default | error | fast | security, secrets, cwe-321 | an EC private key is written into the file |
+| `tx0/secrets:private-key-openssh` | default | error | fast | security, secrets, cwe-321 | an OpenSSH private key is written into the file |
+| `tx0/secrets:private-key-pgp` | default | error | fast | security, secrets, cwe-321 | a PGP private key block is written into the file |
+| `tx0/secrets:private-key-pkcs8` | default | error | fast | security, secrets, cwe-321 | a PKCS #8 private key is written into the file |
+| `tx0/secrets:private-key-putty` | default | error | fast | security, secrets, cwe-321 | a PuTTY private key is written into the file |
+| `tx0/secrets:private-key-rsa` | default | error | fast | security, secrets, cwe-321 | an RSA private key is written into the file |
+| `tx0/secrets:private-key-ssh2` | default | error | fast | security, secrets, cwe-321 | an SSH2 private key is written into the file |
+| `tx0/secrets:pulumi-token` | default | error | fast | security, secrets, cwe-798 | a Pulumi access token is written into the file |
+| `tx0/secrets:pypi-token` | default | error | fast | security, secrets, cwe-798 | a PyPI upload token is written into the file |
+| `tx0/secrets:razorpay-live-key` | default | error | fast | security, secrets, cwe-798 | a Razorpay live key is written into the file |
+| `tx0/secrets:readme-api-key` | default | error | fast | security, secrets, cwe-798 | a ReadMe API key is written into the file |
+| `tx0/secrets:render-api-key` | default | error | fast | security, secrets, cwe-798 | a Render API key is written into the file |
+| `tx0/secrets:replicate-token` | default | error | fast | security, secrets, cwe-798 | a Replicate API token is written into the file |
+| `tx0/secrets:rubygems-api-key` | default | error | fast | security, secrets, cwe-798 | a RubyGems API key is written into the file |
+| `tx0/secrets:scalingo-token` | default | error | fast | security, secrets, cwe-798 | a Scalingo API token is written into the file |
+| `tx0/secrets:sendgrid-api-key` | default | error | fast | security, secrets, cwe-798 | a SendGrid API key is written into the file |
+| `tx0/secrets:sentry-org-token` | default | error | fast | security, secrets, cwe-798 | a Sentry organization token is written into the file |
+| `tx0/secrets:sentry-user-token` | default | error | fast | security, secrets, cwe-798 | a Sentry user token is written into the file |
+| `tx0/secrets:shippo-token` | default | error | fast | security, secrets, cwe-798 | a Shippo API token is written into the file |
+| `tx0/secrets:shopify-access-token` | default | error | fast | security, secrets, cwe-798 | a Shopify access token is written into the file |
+| `tx0/secrets:shopify-shared-secret` | default | error | fast | security, secrets, cwe-798 | a Shopify shared secret is written into the file |
+| `tx0/secrets:slack-app-token` | default | error | fast | security, secrets, cwe-798 | a Slack app-level token is written into the file |
+| `tx0/secrets:slack-bot-token` | default | error | fast | security, secrets, cwe-798 | a Slack bot token is written into the file |
+| `tx0/secrets:slack-config-token` | default | error | fast | security, secrets, cwe-798 | a Slack configuration token is written into the file |
+| `tx0/secrets:slack-legacy-token` | default | error | fast | security, secrets, cwe-798 | a Slack legacy workspace token is written into the file |
+| `tx0/secrets:slack-refresh-token` | default | error | fast | security, secrets, cwe-798 | a Slack refresh token is written into the file |
+| `tx0/secrets:slack-user-token` | default | error | fast | security, secrets, cwe-798 | a Slack user token is written into the file |
+| `tx0/secrets:slack-webhook` | default | error | fast | security, secrets, cwe-798 | a Slack incoming webhook URL is written into the file |
+| `tx0/secrets:slack-workflow-webhook` | default | error | fast | security, secrets, cwe-798 | a Slack workflow webhook URL is written into the file |
+| `tx0/secrets:sourcegraph-token` | default | error | fast | security, secrets, cwe-798 | a Sourcegraph access token is written into the file |
+| `tx0/secrets:square-access-token` | default | error | fast | security, secrets, cwe-798 | a Square access token is written into the file |
+| `tx0/secrets:square-legacy-token` | default | error | fast | security, secrets, cwe-798 | a Square legacy access token is written into the file |
+| `tx0/secrets:square-oauth-secret` | default | error | fast | security, secrets, cwe-798 | a Square OAuth secret is written into the file |
+| `tx0/secrets:stripe-live-restricted-key` | default | error | fast | security, secrets, cwe-798 | a Stripe live restricted key is written into the file |
+| `tx0/secrets:stripe-live-secret-key` | default | error | fast | security, secrets, cwe-798 | a Stripe live secret key is written into the file |
+| `tx0/secrets:stripe-webhook-secret` | default | error | fast | security, secrets, cwe-798 | a Stripe webhook signing secret is written into the file |
+| `tx0/secrets:supabase-secret-key` | default | error | fast | security, secrets, cwe-798 | a Supabase secret API key is written into the file |
+| `tx0/secrets:supabase-token` | default | error | fast | security, secrets, cwe-798 | a Supabase access token is written into the file |
+| `tx0/secrets:tailscale-key` | default | error | fast | security, secrets, cwe-798 | a Tailscale key is written into the file |
+| `tx0/secrets:tavily-api-key` | default | error | fast | security, secrets, cwe-798 | a Tavily API key is written into the file |
+| `tx0/secrets:teamcity-token` | default | error | fast | security, secrets, cwe-798 | a TeamCity access token is written into the file |
+| `tx0/secrets:telegram-bot-token` | default | error | fast | security, secrets, cwe-798 | a Telegram bot token is written into the file |
+| `tx0/secrets:terraform-cloud-token` | default | error | fast | security, secrets, cwe-798 | a Terraform Cloud API token is written into the file |
+| `tx0/secrets:twitter-bearer-token` | default | error | fast | security, secrets, cwe-798 | an X (Twitter) bearer token is written into the file |
+| `tx0/secrets:typeform-token` | default | error | fast | security, secrets, cwe-798 | a Typeform personal token is written into the file |
+| `tx0/secrets:vault-batch-token` | default | error | fast | security, secrets, cwe-798 | a HashiCorp Vault batch token is written into the file |
+| `tx0/secrets:vault-service-token` | default | error | fast | security, secrets, cwe-798 | a HashiCorp Vault service token is written into the file |
+| `tx0/secrets:xai-api-key` | default | error | fast | security, secrets, cwe-798 | a xAI API key is written into the file |
+| `tx0/secrets:adobe-client-secret` | recommended | error | fast | security, secrets, cwe-798 | an Adobe client secret is written into the file |
+| `tx0/secrets:adyen-api-key` | recommended | error | fast | security, secrets, cwe-798 | an Adyen API key is written into the file |
+| `tx0/secrets:agora-certificate` | recommended | error | fast | security, secrets, cwe-798 | an Agora app certificate is written into the file |
+| `tx0/secrets:akamai-client-token` | recommended | error | fast | security, secrets, cwe-798 | an Akamai EdgeGrid credential is written into the file |
+| `tx0/secrets:alchemy-api-key` | recommended | error | fast | security, secrets, cwe-798 | an Alchemy API key is written into the file |
+| `tx0/secrets:algolia-admin-key` | recommended | error | fast | security, secrets, cwe-798 | an Algolia admin API key is written into the file |
+| `tx0/secrets:alibaba-access-key-id` | recommended | error | fast | security, secrets, cwe-798 | an Alibaba Cloud AccessKey ID is written into the file |
+| `tx0/secrets:amplitude-api-key` | recommended | error | fast | security, secrets, cwe-798 | an Amplitude API key is written into the file |
+| `tx0/secrets:amqp-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in an AMQP URL is written into the file |
+| `tx0/secrets:artifactory-api-key` | recommended | error | fast | security, secrets, cwe-798 | an Artifactory API key is written into the file |
+| `tx0/secrets:asana-token` | recommended | error | fast | security, secrets, cwe-798 | an Asana personal access token is written into the file |
+| `tx0/secrets:assemblyai-api-key` | recommended | error | fast | security, secrets, cwe-798 | an AssemblyAI API key is written into the file |
+| `tx0/secrets:auth0-client-secret` | recommended | error | fast | security, secrets, cwe-798 | an Auth0 client secret is written into the file |
+| `tx0/secrets:aws-secret-access-key` | recommended | error | fast | security, secrets, cwe-798 | an AWS secret access key is written into the file |
+| `tx0/secrets:aws-temporary-access-key-id` | recommended | error | fast | security, secrets, cwe-798 | an AWS temporary access key ID is written into the file |
+| `tx0/secrets:azure-container-registry-password` | recommended | error | fast | security, secrets, cwe-798 | an Azure Container Registry password is written into the file |
+| `tx0/secrets:azure-devops-token` | recommended | error | fast | security, secrets, cwe-798 | an Azure DevOps personal access token is written into the file |
+| `tx0/secrets:azure-openai-api-key` | recommended | error | fast | security, secrets, cwe-798 | an Azure OpenAI API key is written into the file |
+| `tx0/secrets:azure-sas-token` | recommended | error | fast | security, secrets, cwe-798 | an Azure shared access signature is written into the file |
+| `tx0/secrets:azure-search-admin-key` | recommended | error | fast | security, secrets, cwe-798 | an Azure AI Search admin key is written into the file |
+| `tx0/secrets:basic-auth-header` | recommended | error | fast | security, secrets, cwe-798 | a password in a basic authentication header is written into the file |
+| `tx0/secrets:binance-api-secret` | recommended | error | fast | security, secrets, cwe-798 | a Binance API secret is written into the file |
+| `tx0/secrets:bing-maps-key` | recommended | error | fast | security, secrets, cwe-798 | a Bing Maps key is written into the file |
+| `tx0/secrets:bitbucket-client-secret` | recommended | error | fast | security, secrets, cwe-798 | a Bitbucket client secret is written into the file |
+| `tx0/secrets:bitly-token` | recommended | error | fast | security, secrets, cwe-798 | a Bitly access token is written into the file |
+| `tx0/secrets:box-client-secret` | recommended | error | fast | security, secrets, cwe-798 | a Box client secret is written into the file |
+| `tx0/secrets:braintree-sandbox-token` | recommended | error | fast | security, secrets, cwe-798 | a Braintree sandbox access token is written into the file |
+| `tx0/secrets:braze-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Braze API key is written into the file |
+| `tx0/secrets:bugsnag-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Bugsnag API key is written into the file |
+| `tx0/secrets:clickhouse-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in a ClickHouse URL is written into the file |
+| `tx0/secrets:cloudflare-api-token` | recommended | error | fast | security, secrets, cwe-798 | a Cloudflare API token is written into the file |
+| `tx0/secrets:cloudflare-origin-ca-key` | recommended | error | fast | security, secrets, cwe-798 | a Cloudflare origin CA key is written into the file |
+| `tx0/secrets:cloudinary-api-secret` | recommended | error | fast | security, secrets, cwe-798 | a Cloudinary API secret is written into the file |
+| `tx0/secrets:codecov-token` | recommended | error | fast | security, secrets, cwe-798 | a Codecov upload token is written into the file |
+| `tx0/secrets:cohere-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Cohere API key is written into the file |
+| `tx0/secrets:connection-string-password` | recommended | error | fast | security, secrets, cwe-798 | a password in a connection string is written into the file |
+| `tx0/secrets:consul-token` | recommended | error | fast | security, secrets, cwe-798 | a Consul ACL token is written into the file |
+| `tx0/secrets:contentful-delivery-token` | recommended | error | fast | security, secrets, cwe-798 | a Contentful delivery token is written into the file |
+| `tx0/secrets:cratesio-token` | recommended | error | fast | security, secrets, cwe-798 | a crates.io API token is written into the file |
+| `tx0/secrets:datadog-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Datadog API key is written into the file |
+| `tx0/secrets:datadog-app-key` | recommended | error | fast | security, secrets, cwe-798 | a Datadog application key is written into the file |
+| `tx0/secrets:datocms-token` | recommended | error | fast | security, secrets, cwe-798 | a DatoCMS API token is written into the file |
+| `tx0/secrets:deepgram-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Deepgram API key is written into the file |
+| `tx0/secrets:deepseek-api-key` | recommended | error | fast | security, secrets, cwe-798 | a DeepSeek API key is written into the file |
+| `tx0/secrets:discord-bot-token` | recommended | error | fast | security, secrets, cwe-798 | a Discord bot token is written into the file |
+| `tx0/secrets:docker-registry-auth` | recommended | error | fast | security, secrets, cwe-798 | a registry password in a Docker client configuration is written into the file |
+| `tx0/secrets:dropbox-app-secret` | recommended | error | fast | security, secrets, cwe-798 | a Dropbox app secret is written into the file |
+| `tx0/secrets:duo-secret-key` | recommended | error | fast | security, secrets, cwe-798 | a Duo secret key is written into the file |
+| `tx0/secrets:etherscan-api-key` | recommended | error | fast | security, secrets, cwe-798 | an Etherscan API key is written into the file |
+| `tx0/secrets:etsy-api-key` | recommended | error | fast | security, secrets, cwe-798 | an Etsy API key is written into the file |
+| `tx0/secrets:facebook-app-secret` | recommended | error | fast | security, secrets, cwe-798 | a Facebook app secret is written into the file |
+| `tx0/secrets:fastly-api-token` | recommended | error | fast | security, secrets, cwe-798 | a Fastly API token is written into the file |
+| `tx0/secrets:fauna-secret` | recommended | error | fast | security, secrets, cwe-798 | a Fauna secret is written into the file |
+| `tx0/secrets:firebase-database-secret` | recommended | error | fast | security, secrets, cwe-798 | a Firebase database secret is written into the file |
+| `tx0/secrets:freshdesk-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Freshdesk API key is written into the file |
+| `tx0/secrets:ftp-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in an FTP URL is written into the file |
+| `tx0/secrets:gcp-oauth-refresh-token` | recommended | error | fast | security, secrets, cwe-798 | a Google OAuth refresh token is written into the file |
+| `tx0/secrets:github-client-secret` | recommended | error | fast | security, secrets, cwe-798 | a GitHub OAuth client secret is written into the file |
+| `tx0/secrets:gitlab-legacy-token` | recommended | error | fast | security, secrets, cwe-798 | a GitLab token is written into the file |
+| `tx0/secrets:gocardless-token` | recommended | error | fast | security, secrets, cwe-798 | a GoCardless access token is written into the file |
+| `tx0/secrets:google-client-secret` | recommended | error | fast | security, secrets, cwe-798 | a Google OAuth client secret of the legacy kind is written into the file |
+| `tx0/secrets:grafana-legacy-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Grafana API key is written into the file |
+| `tx0/secrets:here-api-key` | recommended | error | fast | security, secrets, cwe-798 | a HERE API key is written into the file |
+| `tx0/secrets:heroku-legacy-key` | recommended | error | fast | security, secrets, cwe-798 | a Heroku API key of the legacy kind is written into the file |
+| `tx0/secrets:honeycomb-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Honeycomb API key is written into the file |
+| `tx0/secrets:http-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in an HTTP URL is written into the file |
+| `tx0/secrets:hubspot-api-key` | recommended | error | fast | security, secrets, cwe-798 | a HubSpot API key is written into the file |
+| `tx0/secrets:infura-project-secret` | recommended | error | fast | security, secrets, cwe-798 | an Infura project secret is written into the file |
+| `tx0/secrets:instagram-token` | recommended | error | fast | security, secrets, cwe-798 | an Instagram access token is written into the file |
+| `tx0/secrets:intercom-token` | recommended | error | fast | security, secrets, cwe-798 | an Intercom access token is written into the file |
+| `tx0/secrets:jdbc-password` | recommended | error | fast | security, secrets, cwe-798 | a password in a JDBC URL is written into the file |
+| `tx0/secrets:jenkins-api-token` | recommended | error | fast | security, secrets, cwe-798 | a Jenkins API token is written into the file |
+| `tx0/secrets:jfrog-reference-token` | recommended | error | fast | security, secrets, cwe-798 | a JFrog reference token is written into the file |
+| `tx0/secrets:jira-api-token` | recommended | error | fast | security, secrets, cwe-798 | a Jira API token is written into the file |
+| `tx0/secrets:jumpcloud-api-key` | recommended | error | fast | security, secrets, cwe-798 | a JumpCloud API key is written into the file |
+| `tx0/secrets:jwt` | recommended | error | fast | security, secrets, cwe-798 | a JSON Web Token is written into the file |
+| `tx0/secrets:kaggle-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Kaggle API key is written into the file |
+| `tx0/secrets:launchdarkly-key` | recommended | error | fast | security, secrets, cwe-798 | a LaunchDarkly API or SDK key is written into the file |
+| `tx0/secrets:ldap-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in an LDAP URL is written into the file |
+| `tx0/secrets:linkedin-client-secret` | recommended | error | fast | security, secrets, cwe-798 | a LinkedIn client secret is written into the file |
+| `tx0/secrets:logdna-ingestion-key` | recommended | error | fast | security, secrets, cwe-798 | a Mezmo ingestion key is written into the file |
+| `tx0/secrets:loggly-token` | recommended | error | fast | security, secrets, cwe-798 | a Loggly customer token is written into the file |
+| `tx0/secrets:mailgun-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Mailgun API key is written into the file |
+| `tx0/secrets:mailgun-key` | recommended | error | fast | security, secrets, cwe-798 | a Mailgun private API key is written into the file |
+| `tx0/secrets:mailjet-secret` | recommended | error | fast | security, secrets, cwe-798 | a Mailjet API secret is written into the file |
+| `tx0/secrets:mandrill-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Mandrill API key is written into the file |
+| `tx0/secrets:mapbox-token` | recommended | error | fast | security, secrets, cwe-798 | a Mapbox token is written into the file |
+| `tx0/secrets:meilisearch-master-key` | recommended | error | fast | security, secrets, cwe-798 | a Meilisearch master key is written into the file |
+| `tx0/secrets:messagebird-api-key` | recommended | error | fast | security, secrets, cwe-798 | a MessageBird API key is written into the file |
+| `tx0/secrets:mistral-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Mistral API key is written into the file |
+| `tx0/secrets:mixpanel-secret` | recommended | error | fast | security, secrets, cwe-798 | a Mixpanel API secret is written into the file |
+| `tx0/secrets:mollie-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Mollie API key is written into the file |
+| `tx0/secrets:mongodb-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in a MongoDB URL is written into the file |
+| `tx0/secrets:mqtt-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in an MQTT URL is written into the file |
+| `tx0/secrets:mysql-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in a MySQL URL is written into the file |
+| `tx0/secrets:nats-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in a NATS URL is written into the file |
+| `tx0/secrets:netlify-token` | recommended | error | fast | security, secrets, cwe-798 | a Netlify personal access token is written into the file |
+| `tx0/secrets:netrc-password` | recommended | error | fast | security, secrets, cwe-798 | a password in a netrc entry is written into the file |
+| `tx0/secrets:newrelic-license-key` | recommended | error | fast | security, secrets, cwe-798 | a New Relic license key is written into the file |
+| `tx0/secrets:nomad-token` | recommended | error | fast | security, secrets, cwe-798 | a Nomad ACL token is written into the file |
+| `tx0/secrets:npm-legacy-token` | recommended | error | fast | security, secrets, cwe-798 | a npm token is written into the file |
+| `tx0/secrets:npm-registry-auth` | recommended | error | fast | security, secrets, cwe-798 | a npm registry credential is written into the file |
+| `tx0/secrets:nuget-api-key` | recommended | error | fast | security, secrets, cwe-798 | a NuGet API key is written into the file |
+| `tx0/secrets:octopus-api-key` | recommended | error | fast | security, secrets, cwe-798 | an Octopus Deploy API key is written into the file |
+| `tx0/secrets:okta-api-token` | recommended | error | fast | security, secrets, cwe-798 | an Okta API token in an authorization header is written into the file |
+| `tx0/secrets:okta-token` | recommended | error | fast | security, secrets, cwe-798 | an Okta API token assigned to a name is written into the file |
+| `tx0/secrets:onelogin-client-secret` | recommended | error | fast | security, secrets, cwe-798 | an OneLogin client secret is written into the file |
+| `tx0/secrets:openweather-api-key` | recommended | error | fast | security, secrets, cwe-798 | an OpenWeather API key is written into the file |
+| `tx0/secrets:opsgenie-api-key` | recommended | error | fast | security, secrets, cwe-798 | an Opsgenie API key is written into the file |
+| `tx0/secrets:oracle-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in an Oracle URL is written into the file |
+| `tx0/secrets:pagerduty-api-key` | recommended | error | fast | security, secrets, cwe-798 | a PagerDuty API key is written into the file |
+| `tx0/secrets:paypal-client-secret` | recommended | error | fast | security, secrets, cwe-798 | a PayPal client secret is written into the file |
+| `tx0/secrets:plaid-sandbox-token` | recommended | error | fast | security, secrets, cwe-798 | a Plaid sandbox access token is written into the file |
+| `tx0/secrets:plivo-auth-token` | recommended | error | fast | security, secrets, cwe-798 | a Plivo auth token is written into the file |
+| `tx0/secrets:postgres-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in a PostgreSQL URL is written into the file |
+| `tx0/secrets:postmark-token` | recommended | error | fast | security, secrets, cwe-798 | a Postmark server token is written into the file |
+| `tx0/secrets:private-key-encrypted` | recommended | error | fast | security, secrets, cwe-321 | a passphrase-protected private key is written into the file |
+| `tx0/secrets:pubnub-secret-key` | recommended | error | fast | security, secrets, cwe-798 | a PubNub secret key is written into the file |
+| `tx0/secrets:pusher-secret` | recommended | error | fast | security, secrets, cwe-798 | a Pusher app secret is written into the file |
+| `tx0/secrets:quickbooks-client-secret` | recommended | error | fast | security, secrets, cwe-798 | a QuickBooks client secret is written into the file |
+| `tx0/secrets:razorpay-test-key` | recommended | error | fast | security, secrets, cwe-798 | a Razorpay test key is written into the file |
+| `tx0/secrets:recurly-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Recurly API key is written into the file |
+| `tx0/secrets:reddit-client-secret` | recommended | error | fast | security, secrets, cwe-798 | a Reddit client secret is written into the file |
+| `tx0/secrets:redis-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in a Redis URL is written into the file |
+| `tx0/secrets:resend-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Resend API key is written into the file |
+| `tx0/secrets:rollbar-token` | recommended | error | fast | security, secrets, cwe-798 | a Rollbar access token is written into the file |
+| `tx0/secrets:salesforce-security-token` | recommended | error | fast | security, secrets, cwe-798 | a Salesforce security token is written into the file |
+| `tx0/secrets:sanity-token` | recommended | error | fast | security, secrets, cwe-798 | a Sanity API token is written into the file |
+| `tx0/secrets:scaleway-access-key` | recommended | error | fast | security, secrets, cwe-798 | a Scaleway access key is written into the file |
+| `tx0/secrets:segment-write-key` | recommended | error | fast | security, secrets, cwe-798 | a Segment write key is written into the file |
+| `tx0/secrets:sentry-auth-token` | recommended | error | fast | security, secrets, cwe-798 | a Sentry auth token is written into the file |
+| `tx0/secrets:shopify-legacy-password` | recommended | error | fast | security, secrets, cwe-798 | a Shopify private app password is written into the file |
+| `tx0/secrets:shortcut-api-token` | recommended | error | fast | security, secrets, cwe-798 | a Shortcut API token is written into the file |
+| `tx0/secrets:slack-signing-secret` | recommended | error | fast | security, secrets, cwe-798 | a Slack signing secret is written into the file |
+| `tx0/secrets:smtp-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in an SMTP URL is written into the file |
+| `tx0/secrets:snowflake-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in a Snowflake URL is written into the file |
+| `tx0/secrets:snyk-token` | recommended | error | fast | security, secrets, cwe-798 | a Snyk API token is written into the file |
+| `tx0/secrets:sparkpost-api-key` | recommended | error | fast | security, secrets, cwe-798 | a SparkPost API key is written into the file |
+| `tx0/secrets:splunk-hec-token` | recommended | error | fast | security, secrets, cwe-798 | a Splunk HTTP event collector token is written into the file |
+| `tx0/secrets:spotify-client-secret` | recommended | error | fast | security, secrets, cwe-798 | a Spotify client secret is written into the file |
+| `tx0/secrets:sqlserver-url-password` | recommended | error | fast | security, secrets, cwe-798 | a password in a SQL Server URL is written into the file |
+| `tx0/secrets:storyblok-token` | recommended | error | fast | security, secrets, cwe-798 | a Storyblok access token is written into the file |
+| `tx0/secrets:stripe-legacy-key` | recommended | error | fast | security, secrets, cwe-798 | a Stripe key is written into the file |
+| `tx0/secrets:stripe-test-secret-key` | recommended | error | fast | security, secrets, cwe-798 | a Stripe test secret key is written into the file |
+| `tx0/secrets:sumologic-access-key` | recommended | error | fast | security, secrets, cwe-798 | a Sumo Logic access key is written into the file |
+| `tx0/secrets:teams-webhook` | recommended | error | fast | security, secrets, cwe-798 | a Microsoft Teams webhook URL is written into the file |
+| `tx0/secrets:tencent-secret-id` | recommended | error | fast | security, secrets, cwe-798 | a Tencent Cloud SecretId is written into the file |
+| `tx0/secrets:testpypi-token` | recommended | error | fast | security, secrets, cwe-798 | a TestPyPI upload token is written into the file |
+| `tx0/secrets:tmdb-api-key` | recommended | error | fast | security, secrets, cwe-798 | a TMDB API key is written into the file |
+| `tx0/secrets:together-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Together AI API key is written into the file |
+| `tx0/secrets:tomtom-api-key` | recommended | error | fast | security, secrets, cwe-798 | a TomTom API key is written into the file |
+| `tx0/secrets:travis-token` | recommended | error | fast | security, secrets, cwe-798 | a Travis CI token is written into the file |
+| `tx0/secrets:trello-token` | recommended | error | fast | security, secrets, cwe-798 | a Trello API key or token is written into the file |
+| `tx0/secrets:twilio-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Twilio API key is written into the file |
+| `tx0/secrets:twilio-auth-token` | recommended | error | fast | security, secrets, cwe-798 | a Twilio auth token is written into the file |
+| `tx0/secrets:twitch-client-secret` | recommended | error | fast | security, secrets, cwe-798 | a Twitch client secret is written into the file |
+| `tx0/secrets:twitter-api-secret` | recommended | error | fast | security, secrets, cwe-798 | an X (Twitter) API secret is written into the file |
+| `tx0/secrets:typesense-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Typesense API key is written into the file |
+| `tx0/secrets:vimeo-access-token` | recommended | error | fast | security, secrets, cwe-798 | a Vimeo access token is written into the file |
+| `tx0/secrets:vonage-api-secret` | recommended | error | fast | security, secrets, cwe-798 | a Vonage API secret is written into the file |
+| `tx0/secrets:wandb-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Weights & Biases API key is written into the file |
+| `tx0/secrets:woocommerce-key` | recommended | error | fast | security, secrets, cwe-798 | a WooCommerce consumer key or secret is written into the file |
+| `tx0/secrets:yandex-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Yandex Cloud API key is written into the file |
+| `tx0/secrets:yelp-api-key` | recommended | error | fast | security, secrets, cwe-798 | a Yelp API key is written into the file |
+| `tx0/secrets:zendesk-api-token` | recommended | error | fast | security, secrets, cwe-798 | a Zendesk API token is written into the file |
+| `tx0/secrets:zoho-token` | recommended | error | fast | security, secrets, cwe-798 | a Zoho OAuth token is written into the file |
+| `tx0/secrets:bearer-token` | strict | warning | fast | security, secrets, cwe-798 | a bearer token in an authorization header is written into the file |
+| `tx0/secrets:hardcoded-api-key` | strict | warning | fast | security, secrets, cwe-798 | an API key is written into the file |
+| `tx0/secrets:hardcoded-password` | strict | warning | fast | security, secrets, cwe-798 | a password is written into the file |
+| `tx0/secrets:hardcoded-private-key` | strict | warning | fast | security, secrets, cwe-798 | a private key value is written into the file |
+| `tx0/secrets:hardcoded-secret` | strict | warning | fast | security, secrets, cwe-798 | a secret is written into the file |
+| `tx0/secrets:hardcoded-token` | strict | warning | fast | security, secrets, cwe-798 | a token is written into the file |
 
 #### SQL
 
@@ -1210,13 +1361,14 @@ Secrets and personal data in logs, responses and shared storage.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/python:django-locals-context` | strict | warning | fast | security | `locals()` is passed as the context of a Django template |
+| `tx0/python:django-locals-context` | strict | warning | fast | security, cwe-200 | `locals()` is passed as the context of a Django template |
 | `tx0/python:listen-on-any-address` | strict | warning | fast | security, cwe-200 | a socket or server is given the address `0.0.0.0` or `::` |
 
 #### JavaScript and TypeScript
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/ts:unsafe-referrer-policy` | default | warning | fast | security, cwe-200 | the referrer policy sends the full URL of pages to other sites, also over plain HTTP |
 | `tx0/ts:dotfiles-served` | recommended | warning | fast | security, cwe-538 | a static file server is told to serve files whose names start with a dot |
 
 #### Java
@@ -1268,6 +1420,19 @@ Secrets and personal data in logs, responses and shared storage.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/cpp:erased-before-free` | recommended | warning | fast | security, cwe-14 | memory is cleared with `memset` right before it is freed, which the compiler may drop |
+
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/actions:secret-printed` | recommended | warning | fast | security, cwe-532 | A script prints a secret to the log |
+
+#### Terraform
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/terraform:sensitive-output-unmarked` | recommended | warning | fast | security, cwe-532 | An output with a credential's name is not marked `sensitive`, so it is printed after each apply |
+| `tx0/terraform:sensitive-variable-unmarked` | recommended | warning | fast | security, cwe-532 | A variable with a credential's name is not marked `sensitive`, so plans print its value |
 
 #### HTML
 
@@ -1370,6 +1535,12 @@ File permissions, temporary files and checks raced by changes.
 | `tx0/cpp:check-then-open` | recommended | warning | fast | security, cwe-367 | a file is checked with `access` and opened by name afterwards, so it may have changed in between |
 | `tx0/cpp:world-writable-mode` | recommended | warning | fast | security, cwe-732 | a file is given permissions that let every user write to it |
 
+#### Dockerfile
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/dockerfile:world-writable-permissions` | recommended | warning | fast | security, cwe-732 | A RUN instruction makes files writable by every user of the container |
+
 #### SQL
 
 | Rule | Tier | Level | Depth | Tags | Finds |
@@ -1446,7 +1617,7 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 |---|---|---|---|---|---|
 | `tx0/go:bidi-control-character` | default | warning | fast | security, cwe-451 | the source contains a character that reorders how text is displayed, so code reads differently than it runs |
 | `tx0/go:cors-any-origin` | recommended | warning | fast | security, cwe-942 | a response allows every origin, or the origin the request names, to read it |
-| `tx0/go:hardcoded-ip-address` | strict | warning | fast | security, maintainability | an IP address is written into the source as a string literal |
+| `tx0/go:hardcoded-ip-address` | strict | warning | fast | security, cwe-547 | an IP address is written into the source as a string literal |
 | `tx0/go:listen-all-interfaces` | strict | warning | fast | security, cwe-1327 | a server listens on the unspecified address, which accepts connections on every interface |
 | `tx0/go:profiling-endpoint-import` | strict | warning | fast | security, cwe-489 | `net/http/pprof` is imported for its side effect, which adds profiling endpoints to the default server |
 
@@ -1459,19 +1630,18 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | `tx0/python:django-debug-setting` | recommended | warning | fast | security, cwe-489 | a Django settings module turns `DEBUG` on, or allows every host name |
 | `tx0/python:flask-debug` | recommended | warning | fast | security, cwe-489 | a Flask application is run in debug mode |
 | `tx0/python:graphiql-explorer-on` | strict | note | fast | security | a GraphQL view is served with its interactive explorer turned on, which publishes the whole schema |
-| `tx0/python:hardcoded-ip-address` | strict | note | fast | security | an IP address is written in the source |
+| `tx0/python:hardcoded-ip-address` | strict | warning | fast | security, cwe-547 | an IP address is written into the source as a string literal |
 
 #### JavaScript and TypeScript
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/ts:unsafe-referrer-policy` | default | warning | fast | security | the referrer policy sends the full URL of pages to other sites, also over plain HTTP |
 | `tx0/ts:cors-any-origin` | recommended | warning | fast | security, cwe-942 | the CORS policy lets every website read the responses |
 | `tx0/ts:csp-unsafe-source` | recommended | warning | fast | security, cwe-693 | a content security policy allows inline script or `eval` |
 | `tx0/ts:debug-error-handler` | recommended | warning | fast | security | an Express app installs the development error handler, which sends stack traces to clients |
 | `tx0/ts:proxy-forwards-client-ip` | recommended | warning | fast | security | a proxy is configured to forward the client's IP address to the server behind it |
 | `tx0/ts:security-header-disabled` | recommended | warning | fast | security, cwe-693 | a protective response header of helmet is turned off |
-| `tx0/ts:hardcoded-ip-address` | strict | warning | fast | security | a string literal is an IP address of a particular machine |
+| `tx0/ts:hardcoded-ip-address` | strict | warning | fast | security, cwe-547 | an IP address is written into the source as a string literal |
 
 #### Java
 
@@ -1493,7 +1663,7 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/c:hardcoded-ip-address` | strict | warning | fast | security | an IP address is written into the source as a string literal |
+| `tx0/c:hardcoded-ip-address` | strict | warning | fast | security, cwe-547 | an IP address is written into the source as a string literal |
 
 #### PHP
 
@@ -1524,6 +1694,33 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | `tx0/csharp:unguarded-developer-exception-page` | recommended | warning | fast | security, cwe-489 | the developer exception page is enabled without checking that the app runs in development |
 | `tx0/csharp:assembly-loaded-from-path` | strict | warning | fast | security, cwe-829 | an assembly is loaded from a file path, which runs whatever code is at that path |
 
+#### Dockerfile
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/dockerfile:add-from-url` | recommended | warning | fast | security, cwe-494 | ADD downloads a file from a URL without a checksum |
+| `tx0/dockerfile:remote-script-into-shell` | recommended | warning | fast | security, cwe-494 | A RUN instruction pipes a download into a shell, which runs whatever the server sends |
+
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/actions:action-on-branch` | recommended | warning | fast | security, cwe-829 | A workflow runs an action from a branch such as `main`, which changes with every push |
+| `tx0/actions:docker-action-floating-tag` | recommended | warning | fast | security, cwe-829 | A step runs a container image by its `latest` tag or by no tag |
+| `tx0/actions:privileged-checkout-of-pull-request` | recommended | error | fast | security, cwe-829 | A workflow triggered with the base repository's rights checks out the code of a pull request |
+| `tx0/actions:remote-script-into-shell` | recommended | warning | fast | security, cwe-494 | A script pipes a download straight into a shell |
+| `tx0/actions:self-hosted-runner-on-pull-requests` | recommended | warning | fast | security | A job runs pull request code on a self-hosted runner, which keeps state between jobs |
+| `tx0/actions:unpinned-action` | recommended | warning | fast | security, cwe-829 | A workflow runs a third-party action by a tag or branch, which its owner can move to other code |
+| `tx0/actions:checkout-persists-credentials` | strict | note | fast | security | actions/checkout leaves the job's token in the repository's git configuration |
+| `tx0/actions:missing-permissions` | strict | note | fast | security | A workflow does not set the permissions of its token, so it gets the repository's default |
+| `tx0/actions:secrets-inherit` | strict | note | fast | security | A job passes every secret of the repository to a reusable workflow |
+
+#### Terraform
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/terraform:module-source-unpinned` | recommended | warning | fast | security, cwe-829 | A module comes from a registry or repository without a version, so it changes under the configuration |
+
 #### HTML
 
 | Rule | Tier | Level | Depth | Tags | Finds |
@@ -1546,7 +1743,7 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 
 ### `security/iac`
 
-Cloud infrastructure written as code: public buckets, open policies, unencrypted storage.
+Infrastructure written as code: public buckets, open policies, privileged containers, unencrypted storage.
 
 #### Python
 
@@ -1568,16 +1765,92 @@ Cloud infrastructure written as code: public buckets, open policies, unencrypted
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/ts:admin-port-open-to-world` | default | warning | fast | security | a security group lets the whole internet reach SSH, RDP or another administration port |
-| `tx0/ts:policy-allows-all-actions` | default | warning | fast | security | an IAM policy statement allows every action with `"*"` |
-| `tx0/ts:public-storage-bucket` | default | warning | fast | security | an S3 bucket is defined so that anyone on the internet can read it |
-| `tx0/ts:unencrypted-cloud-storage` | default | warning | fast | security | a block volume, file system, database or search domain is defined with encryption at rest turned off |
+| `tx0/ts:admin-port-open-to-world` | default | warning | fast | security, cwe-284 | a security group lets the whole internet reach SSH, RDP or another administration port |
+| `tx0/ts:policy-allows-all-actions` | default | warning | fast | security, cwe-732 | an IAM policy statement allows every action with `"*"` |
+| `tx0/ts:public-storage-bucket` | default | warning | fast | security, cwe-732 | an S3 bucket is defined so that anyone on the internet can read it |
+| `tx0/ts:unencrypted-cloud-storage` | default | warning | fast | security, cwe-311 | a block volume, file system, database or search domain is defined with encryption at rest turned off |
 | `tx0/ts:bucket-allows-plain-http` | recommended | warning | fast | security | an S3 bucket accepts requests over plain HTTP, because it does not enforce TLS |
 | `tx0/ts:policy-public-principal` | recommended | warning | fast | security | a resource policy grants access to any principal, that is, to everyone |
 | `tx0/ts:publicly-accessible-resource` | recommended | warning | fast | security | a database or instance is given a public address that the internet can reach |
 | `tx0/ts:unencrypted-messaging` | recommended | warning | fast | security | an SNS topic, SQS queue or SageMaker notebook is defined without encryption at rest |
 | `tx0/ts:policy-on-all-resources` | strict | warning | fast | security | an IAM policy statement applies its actions to every resource with `"*"` |
 | `tx0/ts:unversioned-bucket` | strict | warning | fast | security | an S3 bucket keeps no earlier versions of its objects |
+
+#### Dockerfile
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/dockerfile:ssh-port-exposed` | recommended | warning | fast | security | The image exposes port 22, the port of an SSH server |
+| `tx0/dockerfile:sudo-in-run` | recommended | warning | fast | security | A RUN instruction uses sudo, which builds do not need and which leaves sudo in the image |
+| `tx0/dockerfile:base-image-without-digest` | strict | note | fast | security, cwe-1357 | A stage starts from an image named by tag alone, which its publisher can point at other content |
+
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/compose:host-ipc` | recommended | warning | fast | security | A service shares the IPC namespace of the host |
+| `tx0/compose:host-network` | recommended | warning | fast | security | A service shares the network namespace of the host |
+| `tx0/compose:host-pid` | recommended | warning | fast | security | A service shares the process namespace of the host |
+| `tx0/compose:host-user-namespace` | recommended | warning | fast | security | A service turns off user namespace remapping |
+| `tx0/compose:security-profile-disabled` | recommended | warning | fast | security | A service turns off seccomp, AppArmor or SELinux confinement |
+| `tx0/compose:sensitive-host-mount` | recommended | warning | fast | security | A service mounts a system directory of the host, such as `/`, `/etc` or `/proc` |
+| `tx0/kubernetes:apparmor-unconfined` | recommended | warning | fast | security | A pod or container runs without an AppArmor profile |
+| `tx0/kubernetes:cluster-admin-binding` | recommended | warning | fast | security, cwe-269 | A binding grants the cluster-admin role |
+| `tx0/kubernetes:host-ipc` | recommended | warning | fast | security | A pod shares the IPC namespace of its node |
+| `tx0/kubernetes:host-network` | recommended | warning | fast | security | A pod shares the network namespace of its node |
+| `tx0/kubernetes:host-path-volume` | recommended | warning | fast | security | A pod mounts a directory of the node through a hostPath volume |
+| `tx0/kubernetes:host-pid` | recommended | warning | fast | security | A pod shares the process namespace of its node and sees all its processes |
+| `tx0/kubernetes:host-port` | recommended | warning | fast | security | A container binds a port of the node itself |
+| `tx0/kubernetes:node-port-service` | recommended | warning | fast | security | A Service of type NodePort opens a port on every node of the cluster |
+| `tx0/kubernetes:privilege-escalation-allowed` | recommended | warning | fast | security, cwe-269 | A container allows its processes to gain more privileges than their parent |
+| `tx0/kubernetes:proc-mount-unmasked` | recommended | warning | fast | security | A container sees /proc of the node unmasked |
+| `tx0/kubernetes:rbac-escalation` | recommended | warning | fast | security, cwe-269 | An RBAC rule grants `escalate`, `bind` or `impersonate`, which let its subjects gain more rights |
+| `tx0/kubernetes:rbac-reads-secrets` | recommended | warning | fast | security | An RBAC rule lets its subjects read Secrets |
+| `tx0/kubernetes:rbac-wildcard` | recommended | warning | fast | security, cwe-269 | An RBAC rule grants every verb or every resource with `*` |
+| `tx0/kubernetes:seccomp-unconfined` | recommended | warning | fast | security | A pod or container runs without a seccomp profile |
+| `tx0/kubernetes:shared-process-namespace` | recommended | warning | fast | security | The containers of a pod share one process namespace and can see and signal each other |
+| `tx0/compose:database-port-published` | strict | note | fast | security | A service publishes a database port on every interface of the host |
+| `tx0/kubernetes:capabilities-not-dropped` | strict | note | fast | security | A container keeps the default Linux capabilities instead of dropping ALL |
+| `tx0/kubernetes:privilege-escalation-not-blocked` | strict | note | fast | security, cwe-269 | A container does not set `allowPrivilegeEscalation: false` |
+| `tx0/kubernetes:run-as-non-root-unset` | strict | note | fast | security | Neither a container nor its pod requires a non-root user |
+| `tx0/kubernetes:service-account-token-mounted` | strict | note | fast | security | A pod gets its service account token mounted without saying it needs it |
+| `tx0/kubernetes:writable-root-filesystem` | strict | note | fast | security | A container can write to its root filesystem |
+
+#### Terraform
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/terraform:aws-cloudtrail-validation-off` | recommended | warning | fast | security, cwe-354 | A CloudTrail trail does not validate its log files |
+| `tx0/terraform:aws-iam-admin-policy` | recommended | warning | fast | security, cwe-269 | A policy statement allows every action on every resource |
+| `tx0/terraform:aws-iam-not-action-allow` | recommended | warning | fast | security, cwe-269 | A policy statement allows by `NotAction`, which grants every action not listed, new ones included |
+| `tx0/terraform:aws-iam-pass-role-any` | recommended | warning | fast | security, cwe-269 | A policy statement lets its holder pass any role to a service, and so gain that role's rights |
+| `tx0/terraform:aws-instance-public-ip` | recommended | warning | fast | security | An EC2 instance gets a public IP address |
+| `tx0/terraform:aws-kms-rotation-off` | recommended | warning | fast | security, cwe-324 | A symmetric KMS key is never rotated |
+| `tx0/terraform:aws-open-admin-port` | recommended | warning | fast | security, cwe-284 | A security group lets any address reach an administration or database port |
+| `tx0/terraform:aws-policy-public-principal` | recommended | warning | fast | security, cwe-284 | A resource policy grants access to any principal without a condition |
+| `tx0/terraform:aws-s3-public-access-block-off` | recommended | warning | fast | security, cwe-284 | A public access block of S3 turns one of its protections off |
+| `tx0/terraform:aws-s3-public-acl` | recommended | warning | fast | security, cwe-284 | An S3 bucket's ACL lets anyone, or any AWS account, read it |
+| `tx0/terraform:azure-open-admin-port` | recommended | warning | fast | security, cwe-284 | A network security rule lets any address reach an administration or database port |
+| `tx0/terraform:gcp-open-admin-port` | recommended | warning | fast | security, cwe-284 | A firewall rule lets any address reach an administration or database port |
+| `tx0/terraform:gcp-primitive-role` | recommended | warning | fast | security, cwe-269 | A project grants the basic Owner or Editor role |
+| `tx0/terraform:gcp-serial-port-enabled` | recommended | warning | fast | security | A Compute Engine instance enables its interactive serial console |
+| `tx0/terraform:aws-api-gateway-method-open` | strict | note | fast | security, cwe-306 | An API Gateway method needs no authorization |
+| `tx0/terraform:aws-cloudtrail-single-region` | strict | note | fast | security, cwe-778 | A CloudTrail trail records one region only |
+| `tx0/terraform:aws-ecr-mutable-tags` | strict | note | fast | security | An ECR repository lets tags be pushed again with other images |
+| `tx0/terraform:aws-ecr-scan-off` | strict | note | fast | security | An ECR repository does not scan images when they are pushed |
+| `tx0/terraform:aws-iam-service-wildcard` | strict | note | fast | security, cwe-269 | A policy statement allows every action of a service on every resource |
+| `tx0/terraform:aws-lb-invalid-headers-kept` | strict | note | fast | security | An application load balancer passes on HTTP headers that are not valid |
+| `tx0/terraform:aws-s3-access-logging-missing` | strict | note | fast | security, cwe-778 | An S3 bucket has no access logging in the file that creates it |
+| `tx0/terraform:aws-subnet-public-ip` | strict | note | fast | security | A subnet gives every instance launched in it a public IP address |
+| `tx0/terraform:aws-vpc-flow-logs-missing` | strict | note | fast | security, cwe-778 | A file creates a VPC and no flow log |
+| `tx0/terraform:azure-aks-local-accounts` | strict | note | fast | security | An AKS cluster keeps its local accounts |
+| `tx0/terraform:azure-storage-network-open` | strict | note | fast | security | A storage account accepts connections from any network |
+| `tx0/terraform:gcp-bucket-uniform-access-off` | strict | note | fast | security | A Cloud Storage bucket uses object ACLs instead of uniform bucket-level access |
+| `tx0/terraform:gcp-gke-network-policy-off` | strict | note | fast | security | A GKE cluster enforces no network policies |
+| `tx0/terraform:gcp-gke-public-nodes` | strict | note | fast | security | The nodes of a GKE cluster have public addresses |
+| `tx0/terraform:gcp-ip-forwarding` | strict | note | fast | security | A Compute Engine instance forwards packets for other addresses |
+| `tx0/terraform:gcp-kms-rotation-missing` | strict | note | fast | security, cwe-324 | A Cloud KMS key has no rotation period |
+| `tx0/terraform:gcp-os-login-off` | strict | note | fast | security | A Compute Engine instance turns OS Login off |
 
 ## Reliability
 
@@ -1608,6 +1881,7 @@ Values that are null or nil where they are used.
 |---|---|---|---|---|---|
 | `tx0/python:none-result-used` | default | warning | fast | bug | the result of calling a function of the same file that never returns a value is used, which is always `None` |
 | `tx0/python:optional-field-without-default` | recommended | warning | fast | bug | a Pydantic model field is annotated as optional but has no default, so it is still required |
+| `tx0/python:none-dereference-across-calls` | all | warning | fast | bug, deep | the result of a call that can return `None` is used without a check |
 
 #### JavaScript and TypeScript
 
@@ -1616,16 +1890,17 @@ Values that are null or nil where they are used.
 | `tx0/ts:bang-after-optional-chain` | recommended | warning | fast | bug | `!` claims that an optional chain, which may give `undefined`, is set |
 | `tx0/ts:optional-method-called-unchecked` | recommended | warning | project | bug | a method that its declared type marks optional is called without a check |
 | `tx0/ts:unsafe-optional-chaining` | strict | warning | fast | bug | a `?.` chain ends where `undefined` throws a `TypeError` |
+| `tx0/ts:null-dereference-across-calls` | all | warning | fast | bug, deep | the result of a call that can return `null` or `undefined` is used without a check |
 
 #### Java
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/java:null-into-non-null` | default | error | fast | bug | null is assigned to, or returned from, something annotated as never null |
 | `tx0/java:equals-null` | recommended | warning | fast | bug | `equals` is called with `null` |
 | `tx0/java:null-check-after-dereference` | recommended | warning | fast | bug, cwe-476 | a variable is compared with null after every path to the check has dereferenced it |
 | `tx0/java:null-from-compute` | recommended | warning | fast | bug | a map's mapping function returns `null`, which stores nothing or removes the entry |
 | `tx0/java:null-from-to-string` | recommended | warning | fast | bug | a method callers rely on for a description or a copy hands back `null` |
+| `tx0/java:null-into-non-null` | recommended | error | fast | bug | null is assigned to, or returned from, something annotated as never null |
 | `tx0/java:null-varargs-argument` | recommended | warning | fast | bug | `null` alone is passed where a reflective method expects variable arguments, so it stands for the whole array rather than one null element |
 | `tx0/java:unchecked-optional-get` | recommended | warning | fast | bug | the value of an `Optional` is taken with `get()` without checking that it is there |
 | `tx0/java:dereference-of-null` | strict | error | fast | bug | a variable is dereferenced right where a test has shown it to be null |
@@ -1638,6 +1913,7 @@ Values that are null or nil where they are used.
 |---|---|---|---|---|---|
 | `tx0/kotlin:equals-null-call` | default | warning | fast | bug | `equals(null)` is false for every receiver that is not null |
 | `tx0/kotlin:safe-call-then-not-null` | recommended | warning | fast | bug | a safe call is followed by `!!`, which throws when the safe call gave `null` |
+| `tx0/kotlin:null-dereference-across-calls` | all | warning | fast | bug, deep | the result of a call that can return `null`, often a Java method, is used without a check |
 
 #### C
 
@@ -1663,21 +1939,23 @@ Values that are null or nil where they are used.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/csharp:equals-null` | default | warning | fast | bug | `Equals(null)` is called on a value, which is either false or throws |
-| `tx0/csharp:null-check-wrong-operator` | default | warning | fast | bug | a value is used on the side of `&&` or `||` where it is known to be null |
+| `tx0/csharp:null-check-wrong-operator` | default | warning | fast | bug | a value is used on the side of `&&` or `\|\|` where it is known to be null |
 | `tx0/csharp:null-dereferenced-when-null` | default | error | fast | bug | a variable is dereferenced in the branch where it was just tested to be null |
 | `tx0/csharp:null-task-returned` | default | warning | fast | bug | a method that returns a task returns `null`, which throws when awaited |
 | `tx0/csharp:to-string-returns-null` | default | warning | fast | bug | an override of `ToString` returns `null` |
 | `tx0/csharp:nullable-value-unchecked` | recommended | warning | fast | bug | `.Value` is read from a nullable value that the method never tests for a value |
+| `tx0/csharp:null-dereference-across-calls` | all | warning | fast | bug, deep | the result of a call that can return `null` is dereferenced without a check |
 
 #### C++
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/cpp:check-after-dereference` | default | warning | fast | bug, cwe-476 | a pointer is tested for NULL after it was already dereferenced |
-| `tx0/cpp:null-dereference` | default | warning | fast | bug, cwe-476 | a pointer is dereferenced where it is known to be NULL |
+| `tx0/cpp:null-dereference` | default | warning | fast | bug, cwe-476 | a pointer is dereferenced where it is NULL on every path |
 | `tx0/cpp:string-compared-with-null` | default | error | fast | bug, cwe-476 | a `std::string` is compared with `nullptr`, `NULL` or `0`, which constructs a string from a null pointer |
 | `tx0/cpp:string-from-null` | default | error | fast | bug, cwe-476 | a `std::string` is constructed from `0`, `NULL` or `nullptr`, which is undefined behaviour |
 | `tx0/cpp:this-compared-with-null` | default | error | fast | bug | `this` is compared with null, which the compiler may assume false since calling a member through a null pointer is undefined |
+| `tx0/cpp:null-on-some-path` | strict | warning | fast | bug, cwe-476 | a pointer that a test found NULL on some path is dereferenced on that path |
 
 #### SQL
 
@@ -1686,13 +1964,13 @@ Values that are null or nil where they are used.
 | `tx0/sql:arithmetic-with-null` | default | error | fast | bug | an arithmetic or concatenation operand is the literal NULL, so the result is always NULL |
 | `tx0/sql:case-when-null` | default | error | fast | bug | a simple `CASE` has a `WHEN NULL` branch, which is never taken |
 | `tx0/sql:not-in-null-literal` | default | error | fast | bug | a `NOT IN` list holds NULL, so the test is never true |
-| `tx0/sql:not-null-variable-without-value` | default | error | fast | bug | a PL/SQL `NOT NULL` variable or constant is declared without an initial value |
 | `tx0/sql:null-comparison` | default | error | fast | bug | a value is compared with NULL using `=` or `<>`, which is never true |
 | `tx0/sql:when-others-then-null` | default | error | fast | bug | a `WHEN OTHERS` handler does nothing, so every error is silently discarded |
 | `tx0/sql:coalesce-null-argument` | recommended | warning | fast | bug | a fallback function such as `COALESCE` is given NULL as a fallback |
 | `tx0/sql:in-null-literal` | recommended | warning | fast | bug | an `IN` list holds NULL, which matches nothing |
 | `tx0/sql:not-in-nullable-subquery` | recommended | warning | fast | bug | `NOT IN` tests a subquery whose column may be NULL, which makes the test never true |
 | `tx0/sql:not-null-column-without-default` | recommended | warning | fast | bug | a `NOT NULL` column without a default is added to an existing table |
+| `tx0/sql:not-null-variable-without-value` | recommended | error | fast | bug | a PL/SQL `NOT NULL` variable or constant is declared without an initial value |
 | `tx0/sql:null-test-on-not-null-column` | recommended | warning | fast | bug | `IS NULL` tests a column that the file declares `NOT NULL`, so the test is never true |
 
 ### `reliability/resources`
@@ -1742,6 +2020,7 @@ Files, connections, cancel functions and other resources that are not released.
 | `tx0/c:leak-on-early-return` | recommended | warning | fast | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
 | `tx0/c:realloc-same-pointer` | recommended | warning | fast | bug, cwe-401 | the result of `realloc` is assigned to the pointer it was given, which is lost if it fails |
 | `tx0/c:stream-not-closed` | recommended | warning | fast | bug, cwe-775 | a function returns while a stream or directory it opened is still open |
+| `tx0/c:leak-across-calls` | all | warning | fast | bug, cwe-401 | a new allocation returned by a function the code calls is lost when the caller returns |
 
 #### Rust
 
@@ -1763,6 +2042,7 @@ Files, connections, cancel functions and other resources that are not released.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/cpp:discarded-allocation` | default | warning | fast | bug, cwe-401 | the result of a function that allocates is discarded, so it can never be released |
+| `tx0/cpp:use-after-close` | default | warning | fast | bug, cwe-672 | a stream or directory is used after it was closed |
 | `tx0/cpp:leak-on-early-return` | recommended | warning | fast | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
 | `tx0/cpp:realloc-same-pointer` | recommended | warning | fast | bug, cwe-401 | the result of `realloc` is assigned to the pointer it was given, which is lost if it fails |
 | `tx0/cpp:unique-ptr-release-discarded` | recommended | error | fast | bug, cwe-401 | the pointer that `release()` of a `std::unique_ptr` returns is dropped, and the object is never deleted |
@@ -1823,7 +2103,7 @@ Errors and exceptions that are ignored, swallowed, too broad or lost.
 | `tx0/python:class-skips-exception-base` | recommended | warning | fast | smell | a class derives from `BaseException` directly, so `except Exception` misses it |
 | `tx0/python:error-page-sent-as-ok` | recommended | warning | fast | bug | a Flask error handler returns a body without a status code, so the error is answered with `200 OK` |
 | `tx0/python:exit-reraises-exception` | recommended | warning | fast | maintainability | `__exit__` raises the exception it was given, where returning a false value lets it propagate unchanged |
-| `tx0/python:finally-control-flow` | recommended | warning | fast | bug | a `finally` block jumps away with `return`, `break` or `continue` and drops any pending exception |
+| `tx0/python:finally-jump` | recommended | warning | fast | bug | a `finally` block jumps away with `return`, `break` or `continue` and drops any pending exception |
 | `tx0/python:raises-broad-exception` | recommended | warning | fast | bug | a test expects `Exception` or `BaseException` to be raised, which any error satisfies |
 | `tx0/python:silent-exception-handler` | recommended | warning | fast | smell | an `except` clause for `Exception` or `BaseException` does nothing but `pass` |
 | `tx0/python:yield-without-finally` | recommended | warning | fast | bug | a generator context manager's cleanup after `yield` is skipped when the block raises |
@@ -1842,8 +2122,8 @@ Errors and exceptions that are ignored, swallowed, too broad or lost.
 | `tx0/ts:reject-with-non-error` | recommended | warning | fast | smell | a literal is thrown or used to reject a promise, so it carries no stack trace |
 | `tx0/ts:useless-catch` | recommended | warning | fast | smell | a `catch` clause only throws the error it caught again |
 | `tx0/ts:error-without-message` | strict | warning | fast | smell | `new Error()` gets no text that explains the failure |
+| `tx0/ts:finally-jump` | strict | warning | fast | bug | `return`, `break` or `continue` leaves a `finally` block |
 | `tx0/ts:type-guard-throws-plain-error` | strict | warning | fast | smell | a type check throws a plain `Error` where a `TypeError` says what went wrong |
-| `tx0/ts:unsafe-finally` | strict | warning | fast | bug | `return`, `break` or `continue` leaves a `finally` block |
 
 #### Java
 
@@ -1875,10 +2155,10 @@ Errors and exceptions that are ignored, swallowed, too broad or lost.
 |---|---|---|---|---|---|
 | `tx0/kotlin:catch-after-broader-catch` | default | warning | fast | bug | a `catch` clause follows one for a supertype of its exception, so it never runs |
 | `tx0/kotlin:exception-not-thrown` | default | error | fast | bug | an exception object is built and discarded, and nothing raises it |
-| `tx0/kotlin:return-in-finally` | default | warning | fast | bug | a `finally` block returns or jumps, which discards an exception in flight |
 | `tx0/kotlin:catch-that-only-rethrows` | recommended | warning | fast | smell | a `catch` block only throws the caught exception again |
 | `tx0/kotlin:empty-catch` | recommended | warning | fast | smell | a `catch` block is empty, so the exception disappears without a trace |
 | `tx0/kotlin:print-stack-trace` | recommended | warning | fast | smell | `printStackTrace()` writes an exception to standard error instead of a log |
+| `tx0/kotlin:return-in-finally` | recommended | warning | fast | bug | a `finally` block returns or jumps, which discards an exception in flight |
 | `tx0/kotlin:throw-in-equals-hashcode-tostring` | recommended | warning | fast | bug | `equals`, `hashCode` or `toString` throws, though callers such as collections and loggers expect them to return |
 | `tx0/kotlin:throw-in-finally` | recommended | warning | fast | bug | a `finally` block throws, which replaces an exception in flight |
 | `tx0/kotlin:catch-generic-exception` | strict | warning | fast | smell | a `catch` catches `Exception` or `RuntimeException` rather than the failures expected |
@@ -1926,7 +2206,7 @@ Errors and exceptions that are ignored, swallowed, too broad or lost.
 | `tx0/rust:partial-cmp-unwrap` | recommended | warning | fast | bug | `partial_cmp(..).unwrap()` panics when a float is NaN, where `total_cmp` orders every value |
 | `tx0/rust:boxed-error-in-public-api` | strict | warning | fast | maintainability | a public function of a library returns `Box<dyn Error>`, which its callers cannot match on |
 | `tx0/rust:discarded-error` | strict | note | fast | smell | `.ok()` is called on a result only to throw the error away |
-| `tx0/rust:error-cause-discarded` | strict | warning | fast | maintainability | `map_err(|_| ...)` replaces an error with another and drops the original, with its message and source |
+| `tx0/rust:error-cause-discarded` | strict | warning | fast | maintainability | `map_err(\|_\| ...)` replaces an error with another and drops the original, with its message and source |
 | `tx0/rust:unit-error-type` | strict | note | fast | smell | a public function returns a `Result` whose error type is `()` |
 
 #### C#
@@ -1970,6 +2250,12 @@ Errors and exceptions that are ignored, swallowed, too broad or lost.
 | `tx0/cpp:catch-only-rethrows` | strict | note | fast | smell | every handler of a `try` only rethrows, so the `try` has no effect |
 | `tx0/cpp:generic-exception-thrown` | strict | note | fast | smell | `std::exception` itself is thrown, which carries no message and no type a handler can tell apart |
 
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/actions:continue-on-error` | strict | note | fast | maintainability | A job or step continues when it fails, so its failure does not fail the workflow |
+
 #### SQL
 
 | Rule | Tier | Level | Depth | Tags | Finds |
@@ -2010,7 +2296,9 @@ Races, locks, threads, goroutines, coroutines and async code.
 | `tx0/go:copied-lock` | recommended | warning | fast | bug, concurrency | a value that contains a lock is copied |
 | `tx0/go:empty-critical-section` | recommended | warning | fast | bug, concurrency | a lock is released right after it is taken, protecting nothing |
 | `tx0/go:goroutine-stuck-sending` | recommended | warning | fast | bug, concurrency, resources | a goroutine sends its result on an unbuffered channel that the function may stop waiting for, and then blocks forever |
-| `tx0/go:lock-held-on-return` | recommended | warning | fast | bug, concurrency | a mutex that the function unlocks elsewhere is still locked on a path to a `return` |
+| `tx0/go:lock-held-on-return` | strict | warning | fast | bug, concurrency | a mutex that the function unlocks elsewhere is still locked on a path to a `return` |
+| `tx0/go:goroutine-range-never-closed` | all | warning | fast | bug, concurrency, resources | a goroutine ranges over a channel that the function sends on but never closes, so it waits forever |
+| `tx0/go:unguarded-field` | all | warning | fast | bug, concurrency | a struct field that is written under the struct's mutex is accessed elsewhere without it |
 
 #### Python
 
@@ -2050,7 +2338,6 @@ Races, locks, threads, goroutines, coroutines and async code.
 | `tx0/java:unsafe-lazy-init` | default | warning | fast | bug, concurrency | a field is initialized lazily with a check outside the lock, but is not `volatile` |
 | `tx0/java:virtual-thread-daemon-change` | default | warning | fast | bug | a virtual thread is asked to change its daemon flag or priority, or for its group, which it rejects or ignores |
 | `tx0/java:caught-monitor-state` | recommended | warning | fast | bug | an IllegalMonitorStateException is caught, which only signals a missing synchronized block |
-| `tx0/java:lock-held-on-return` | recommended | warning | fast | bug, concurrency, cwe-667 | a lock the method releases on some paths is still held on a path that returns |
 | `tx0/java:lock-on-get-class` | recommended | warning | fast | bug, concurrency | a `synchronized` block locks `getClass()`, which differs between subclasses |
 | `tx0/java:monitor-without-lock` | recommended | warning | fast | bug, concurrency | `wait`, `notify` or `notifyAll` is called outside `synchronized` code |
 | `tx0/java:mutable-enum-field` | recommended | warning | fast | smell, concurrency | an enum has an instance field that is not `final`, making its constants shared mutable state |
@@ -2067,9 +2354,11 @@ Races, locks, threads, goroutines, coroutines and async code.
 | `tx0/java:wait-holding-two-locks` | recommended | warning | fast | bug | wait() is called while two monitors are held, so the outer one stays locked while waiting |
 | `tx0/java:wait-outside-loop` | recommended | warning | fast | bug, concurrency | `wait()` is called without a loop that checks the condition again |
 | `tx0/java:early-thread-start` | strict | warning | fast | concurrency | a constructor starts a thread before the object is fully built |
+| `tx0/java:lock-held-on-return` | strict | warning | fast | bug, concurrency, cwe-667 | a lock the method releases on some paths is still held on a path that returns |
 | `tx0/java:lock-on-value` | strict | warning | fast | bug, concurrency | a `synchronized` block locks a string or a boxed primitive, which other code may share |
 | `tx0/java:notify-one` | strict | warning | fast | smell, concurrency | `notify()` wakes a single waiting thread chosen by the runtime |
 | `tx0/java:zero-core-threads` | strict | warning | fast | bug, concurrency | a scheduled executor is built with a core pool size of 0, so its delayed tasks lack a thread |
+| `tx0/java:lock-order-inversion` | all | error | fast | bug, concurrency | two methods take the same two locks in opposite orders, so two threads can deadlock |
 
 #### Kotlin
 
@@ -2161,12 +2450,24 @@ Races, locks, threads, goroutines, coroutines and async code.
 
 Use after free, double free, bounds, uninitialized memory and unsafe code.
 
+#### Go
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/go:index-out-of-bounds-across-calls` | all | warning | fast | bug, cwe-129 | an index is out of range through a call: the length or a negative number passed to a parameter that indexes on every path |
+
 #### JavaScript and TypeScript
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/ts:delete-variable` | default | warning | fast | bug | `delete` is applied to a variable, which it cannot remove |
 | `tx0/ts:delete-leaves-array-hole` | recommended | warning | fast | bug | `delete` removes an array element and leaves a hole, without shortening the array |
+
+#### Java
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/java:index-out-of-bounds-across-calls` | all | warning | fast | bug, cwe-129 | an index is out of range through a call: the length or a negative number passed to a parameter that indexes on every path |
 
 #### C
 
@@ -2178,7 +2479,6 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/c:literal-copy-overflows-array` | default | warning | fast | bug, cwe-787 | a string literal longer than an array is copied into it with `strcpy` or `sprintf` |
 | `tx0/c:memset-swapped` | default | warning | fast | bug | `memset` is called with a length of zero, its last two arguments swapped |
 | `tx0/c:nested-sizeof` | default | warning | fast | bug | `sizeof` is applied to the result of another `sizeof` |
-| `tx0/c:pointer-ordered-with-zero` | default | warning | fast | bug | a pointer is compared with zero by `<`, `<=`, `>` or `>=` instead of being tested for NULL |
 | `tx0/c:release-mismatch` | default | warning | fast | bug, cwe-762 | a resource is released with the function for another kind of resource |
 | `tx0/c:return-freed-pointer` | default | warning | fast | bug, cwe-416 | a function returns a pointer to memory it has freed |
 | `tx0/c:scanf-unbounded-string` | default | warning | fast | bug, security, cwe-120 | `scanf` reads a string into a buffer with no limit on its length |
@@ -2190,7 +2490,7 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/c:sprintf-reads-destination` | default | warning | fast | bug | `sprintf` reads from the buffer it writes to |
 | `tx0/c:string-copy-overlaps` | default | warning | fast | bug | a string is copied or appended within the same buffer, so source and destination overlap |
 | `tx0/c:strlen-offset-allocation` | default | warning | fast | bug, cwe-131 | the size of an allocation adds to the string given to `strlen` instead of to its length |
-| `tx0/c:strncat-size` | default | warning | fast | bug, security | `strncat` is given the size of its destination as the number of characters to append |
+| `tx0/c:strncat-size` | default | warning | fast | bug, security, cwe-805 | `strncat` is given the size of its destination as the number of characters to append |
 | `tx0/c:uninitialized-const-local` | default | warning | fast | bug | a `const` local variable is declared without an initializer and can never get a value |
 | `tx0/c:unsequenced-modification` | default | warning | fast | bug | a variable is changed twice, or changed and read, in one expression without a sequence point between |
 | `tx0/c:va-start-not-last-parameter` | default | warning | fast | bug | `va_start` is given a parameter other than the last named one, which is undefined |
@@ -2200,20 +2500,21 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/c:malloc-strlen` | recommended | warning | fast | bug | memory for a copy of a string is allocated without room for its terminating zero |
 | `tx0/c:memset-character-zero` | recommended | warning | fast | bug | `memset` fills memory with the character `'0'` where the byte zero was probably meant |
 | `tx0/c:pack-pragma-not-restored` | recommended | warning | fast | bug | a header changes the packing of structs with `#pragma pack` and does not restore it |
+| `tx0/c:pointer-ordered-with-zero` | recommended | warning | fast | bug | a pointer is compared with zero by `<`, `<=`, `>` or `>=` instead of being tested for NULL |
 | `tx0/c:putenv-local-buffer` | recommended | warning | fast | bug, cwe-562 | `putenv` is given a local array, which the environment keeps using after the function returns |
 | `tx0/c:realloc-to-zero` | recommended | warning | fast | bug | `realloc` is called with a size of zero, whose result the implementation chooses |
 | `tx0/c:self-initialization` | recommended | warning | fast | bug, cwe-457 | a variable is initialized with its own value, which is indeterminate at that point |
 | `tx0/c:sizeof-division-mismatch` | recommended | warning | fast | bug | the size of one array is divided by the size of an element of another array |
 | `tx0/c:snprintf-result-accumulated` | recommended | warning | fast | bug, cwe-787 | the result of `snprintf` is added to an offset or pointer without a check, though it is the length the output would have had |
 | `tx0/c:sscanf-unbounded-string` | recommended | warning | fast | security, cwe-120 | `sscanf` copies a word of its input into a buffer with no limit on its length |
-| `tx0/c:strncpy-source-length` | recommended | warning | fast | bug, security | the limit of `strncpy` is the length of its source |
+| `tx0/c:strncpy-source-length` | recommended | warning | fast | bug, security, cwe-805 | the limit of `strncpy` is the length of its source |
 | `tx0/c:unchecked-allocation-use` | recommended | warning | fast | bug, cwe-690 | memory from `malloc` is used right away without a test that the allocation succeeded |
 | `tx0/c:va-start-without-end` | recommended | warning | fast | bug | a function starts reading its variable arguments with `va_start` or `va_copy` but never calls `va_end` |
 | `tx0/c:vfork-call` | recommended | warning | fast | security, cwe-662 | a process is created with `vfork`, whose child shares the parent's memory |
 | `tx0/c:double-free` | strict | warning | fast | bug, cwe-415 | memory is freed twice |
 | `tx0/c:free-non-heap` | strict | warning | fast | bug | `free` is given memory that was not allocated on the heap |
 | `tx0/c:free-pointer-offset` | strict | warning | fast | bug, cwe-761 | `free` is given a pointer computed by adding to or subtracting from another pointer |
-| `tx0/c:gets` | strict | warning | fast | bug, security | `gets` is called |
+| `tx0/c:gets` | strict | warning | fast | bug, security, cwe-242 | `gets` is called, which cannot limit what it writes |
 | `tx0/c:getwd` | strict | warning | fast | security, cwe-242 | `getwd` is called |
 | `tx0/c:local-address-in-global` | strict | warning | fast | bug, cwe-562 | the address of a local variable is stored in a global variable, where it outlives the variable |
 | `tx0/c:loop-past-array-end` | strict | warning | fast | bug, cwe-193 | a loop over an array runs one step past its end because its condition uses `<=` |
@@ -2224,16 +2525,19 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/c:unbounded-string-copy` | strict | warning | fast | security, cwe-120 | a string is copied or appended with a function that does not know the size of the destination |
 | `tx0/c:uninitialized-read` | strict | warning | fast | bug, cwe-457 | a local variable is read before any value is assigned to it |
 | `tx0/c:use-after-free` | strict | warning | fast | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
+| `tx0/c:double-free-across-calls` | all | warning | fast | bug, cwe-415 | memory is freed again after a function the code calls freed it, or the other way round |
+| `tx0/c:index-out-of-bounds-across-calls` | all | warning | fast | bug, cwe-129 | an index is out of bounds through a call: a negative number passed to a parameter that indexes on every path |
+| `tx0/c:use-after-free-across-calls` | all | warning | fast | bug, cwe-416 | memory is used after a function the code calls freed it |
 
 #### Rust
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/rust:dangling-cstring-pointer` | default | error | fast | bug, security | `as_ptr` is called on a temporary `CString`, whose memory is freed at once |
+| `tx0/rust:dangling-cstring-pointer` | default | error | fast | bug, security, cwe-825 | `as_ptr` is called on a temporary `CString`, whose memory is freed at once |
 | `tx0/rust:drop-of-reference` | default | warning | fast | bug | `drop` or `mem::forget` is called with a reference, which does nothing |
 | `tx0/rust:mutable-from-shared-reference` | default | error | fast | bug, unsafe | a function takes only shared references and returns a mutable one, which lets two `&mut` to the same data exist |
 | `tx0/rust:pointer-to-temporary` | default | error | fast | bug, unsafe | a raw pointer is taken from a temporary value that is dropped at the end of the statement |
-| `tx0/rust:uninitialized-memory` | default | error | fast | bug, security | a value is made from uninitialized memory |
+| `tx0/rust:uninitialized-memory` | default | error | fast | bug, security, cwe-908 | a value is made from uninitialized memory |
 | `tx0/rust:const-to-mut-cast` | recommended | warning | fast | bug, security | a shared reference or `*const` pointer is cast to `*mut` |
 | `tx0/rust:missing-safety-doc` | recommended | warning | fast | security | a public `unsafe fn` has no `# Safety` section in its documentation |
 | `tx0/rust:set-len-on-uninitialized` | recommended | warning | fast | bug, unsafe | a vector made with `with_capacity` gets its length set with `set_len` before its elements are written |
@@ -2253,10 +2557,10 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/cpp:delete-form-mismatch` | default | error | fast | bug, cwe-762 | memory from `new[]` is freed with `delete`, or memory from `new` with `delete[]` |
 | `tx0/cpp:delete-of-smart-pointer-get` | default | error | fast | bug, cwe-415 | the pointer from `get()` of a smart pointer is deleted, and the smart pointer deletes it again |
 | `tx0/cpp:delete-void-pointer` | default | error | fast | bug | a `void *` is deleted, which is undefined behaviour and runs no destructor |
-| `tx0/cpp:double-free` | default | warning | fast | bug | memory is freed twice in a row |
+| `tx0/cpp:double-free` | default | warning | fast | bug, cwe-415 | memory is freed twice |
 | `tx0/cpp:free-non-heap` | default | warning | fast | bug | `free` is given memory that was not allocated on the heap |
 | `tx0/cpp:free-pointer-offset` | default | warning | fast | bug, cwe-761 | `free` is given a pointer computed by adding to or subtracting from another pointer |
-| `tx0/cpp:gets` | default | warning | fast | bug, security | `gets` is called |
+| `tx0/cpp:gets` | default | warning | fast | bug, security, cwe-242 | `gets` is called |
 | `tx0/cpp:getwd` | default | warning | fast | security, cwe-242 | `getwd` is called |
 | `tx0/cpp:loop-past-array-end` | default | warning | fast | bug, cwe-193 | a loop over an array runs one step past its end because its condition uses `<=` |
 | `tx0/cpp:member-delete-form-mismatch` | default | error | fast | bug, cwe-762 | a destructor frees a member made with `new[]` using `delete`, or one made with `new` using `delete[]` |
@@ -2265,9 +2569,9 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/cpp:memset-value-truncated` | default | warning | fast | bug | `memset` is given a fill value that does not fit in a byte |
 | `tx0/cpp:nested-sizeof` | default | warning | fast | bug | `sizeof` is applied to the result of another `sizeof` |
 | `tx0/cpp:pointer-into-temporary-string` | default | error | fast | bug, cwe-416 | a pointer from `c_str()` or `data()` of a temporary string is kept, and the string is destroyed at the end of the statement |
-| `tx0/cpp:pointer-to-local-string-returned` | default | error | fast | bug, cwe-562 | a function returns `c_str()` or `data()` of a local string or vector, or a view of a local string, which is destroyed when the function returns |
-| `tx0/cpp:reference-to-local-returned` | default | error | fast | bug, cwe-562 | a function that returns a reference returns a local variable or by-value parameter, which is destroyed when the function returns |
+| `tx0/cpp:pointer-to-local-string-returned` | default | error | fast | bug, cwe-562 | a function returns `c_str()`, `data()` or a view of a local string or vector, which is destroyed on return |
 | `tx0/cpp:release-mismatch` | default | warning | fast | bug, cwe-762 | a resource is released with the function for another kind of resource |
+| `tx0/cpp:return-freed-pointer` | default | warning | fast | bug, cwe-416 | a function returns a pointer to memory it has freed |
 | `tx0/cpp:scanf-unbounded-string` | default | warning | fast | bug, security, cwe-120 | `scanf` reads a string into a buffer with no limit on its length |
 | `tx0/cpp:self-move` | default | error | fast | bug | a variable is assigned `std::move` of itself, which may leave it empty |
 | `tx0/cpp:sizeof-array-parameter` | default | warning | fast | bug | `sizeof` is applied to a parameter declared as an array, which is a pointer |
@@ -2277,7 +2581,7 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/cpp:smart-pointer-from-get` | default | error | fast | bug, cwe-415 | a smart pointer is initialized with `get()` of another smart pointer, so two owners delete the same object |
 | `tx0/cpp:smart-pointer-to-local` | default | error | fast | bug, cwe-590 | a smart pointer takes the address of a local variable, and deletes memory that `new` did not allocate |
 | `tx0/cpp:sprintf-reads-destination` | default | warning | fast | bug | `sprintf` reads from the buffer it writes to |
-| `tx0/cpp:strncat-size` | default | warning | fast | bug, security | `strncat` is given the size of its destination as the number of characters to append |
+| `tx0/cpp:strncat-size` | default | warning | fast | bug, security, cwe-805 | `strncat` is given the size of its destination as the number of characters to append |
 | `tx0/cpp:uninitialized-read` | default | warning | fast | bug, cwe-457 | a local variable is read before any value is assigned to it |
 | `tx0/cpp:unsequenced-modification` | default | warning | fast | bug | a variable is changed twice, or changed and read, in one expression without a sequence point between |
 | `tx0/cpp:use-after-free` | default | warning | fast | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
@@ -2287,6 +2591,7 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/cpp:malloc-strlen` | recommended | warning | fast | bug | memory for a copy of a string is allocated without room for its terminating zero |
 | `tx0/cpp:move-of-forwarding-reference` | recommended | warning | fast | bug | a forwarding reference is passed on with `std::move`, which moves from lvalues the caller still owns |
 | `tx0/cpp:putenv-local-buffer` | recommended | warning | fast | bug, cwe-562 | `putenv` is given a local array, which the environment keeps using after the function returns |
+| `tx0/cpp:reference-to-local-returned` | recommended | error | fast | bug, cwe-562 | a function that returns a reference returns a local variable or by-value parameter, which is destroyed when the function returns |
 | `tx0/cpp:shared-ptr-from-this` | recommended | warning | fast | bug | a `std::shared_ptr` is created from `this`, which starts a second, independent owner count for the object |
 | `tx0/cpp:sizeof-container` | recommended | warning | fast | bug | `sizeof` is applied to a standard container or string, which gives the size of the object and not of its elements |
 | `tx0/cpp:sscanf-unbounded-string` | recommended | warning | fast | security, cwe-120 | `sscanf` copies a word of its input into a buffer with no limit on its length |
@@ -2296,6 +2601,12 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/cpp:local-address-in-global` | strict | warning | fast | bug, cwe-562 | the address of a local variable is stored in a global variable, where it outlives the variable |
 | `tx0/cpp:unbounded-sprintf` | strict | warning | fast | security, cwe-120 | `sprintf` writes formatted text into a buffer whose size it does not know |
 | `tx0/cpp:unbounded-string-copy` | strict | warning | fast | security, cwe-120 | a string is copied or appended with a function that does not know the size of the destination |
+
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/kubernetes:unsafe-sysctl` | recommended | warning | fast | security | A pod sets a sysctl outside the safe set, which can affect other pods of the node |
 
 ### `reliability/arithmetic`
 
@@ -2316,6 +2627,7 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | `tx0/go:replace-count-zero` | default | warning | fast | bug | `strings.Replace` or `bytes.Replace` is told to make no replacements |
 | `tx0/go:split-count-zero` | default | warning | fast | bug | `strings.SplitN` or `bytes.SplitN` is asked for zero parts and returns nil |
 | `tx0/go:narrowing-parsed-int` | recommended | warning | fast | security, cwe-190 | a parsed integer is converted to a smaller type without a bounds check, so it may wrap |
+| `tx0/go:division-by-zero-across-calls` | all | warning | fast | bug, cwe-369 | an integer divisor is zero through a call: 0 passed to a parameter that divides on every path |
 
 #### Python
 
@@ -2333,14 +2645,14 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/ts:arithmetic-on-non-number` | default | warning | fast | bug | arithmetic is done with `undefined`, an object or array literal, or a string that is not a number, which gives `NaN` |
-| `tx0/ts:bitwise-logic` | default | warning | fast | bug | `|` or `&` combines two boolean conditions where `||` or `&&` was meant |
+| `tx0/ts:bitwise-logic` | default | warning | fast | bug | `\|` or `&` combines two boolean conditions where `\|\|` or `&&` was meant |
 | `tx0/ts:comparison-with-non-number` | default | warning | fast | bug | a relational comparison has `undefined`, an object or array literal or a function as an operand, so it is always false or meaningless |
 | `tx0/ts:lost-increment` | default | warning | fast | bug | a variable is assigned its own postfix increment, so it keeps its old value |
 | `tx0/ts:math-call-with-array` | default | warning | fast | bug | `Math.max` or `Math.min` is given an array, which it converts to `NaN` |
 | `tx0/ts:negative-zero-comparison` | default | warning | fast | bug | a value is compared with `-0`, which comparisons do not tell from `0` |
 | `tx0/ts:parse-int-as-callback` | default | warning | fast | bug | `parseInt` is passed directly to `map`, which gives it the index as the radix |
 | `tx0/ts:parse-int-radix` | default | warning | fast | bug | `parseInt` is given a radix outside 2 to 36, so it always returns NaN |
-| `tx0/ts:bitwise-truncation` | strict | warning | fast | bug | a number is truncated with `~~x` or `x | 0`, which also wraps values beyond 32 bits |
+| `tx0/ts:bitwise-truncation` | strict | warning | fast | bug | a number is truncated with `~~x` or `x \| 0`, which also wraps values beyond 32 bits |
 | `tx0/ts:loss-of-precision` | strict | warning | fast | bug | a number literal has more precision than a double holds |
 
 #### Java
@@ -2365,6 +2677,7 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | `tx0/java:odd-remainder` | recommended | warning | fast | bug | an odd check compares `% 2` with 1, which fails for negative numbers |
 | `tx0/java:repeated-alternation-overflow` | recommended | warning | fast | bug | a regular expression repeats a group of single-character alternatives without bound, which recurses once per character and overflows the stack on long input |
 | `tx0/java:sign-extended-byte` | recommended | warning | fast | bug | a signed byte is combined with shifted bits without a mask, so its sign bits overwrite them |
+| `tx0/java:division-by-zero-across-calls` | all | warning | fast | bug, cwe-369 | an integer divisor is zero through a call: 0 passed to a parameter that divides on every path |
 
 #### Kotlin
 
@@ -2398,7 +2711,7 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | `tx0/c:signed-one-bit-field` | recommended | warning | fast | bug | a bit-field of one bit has a signed type, so it holds 0 and -1 rather than 0 and 1 |
 | `tx0/c:time-in-narrow-integer` | recommended | warning | fast | bug, cwe-197 | the result of `time` is stored in an integer of 32 bits or fewer, which overflows in 2038 |
 | `tx0/c:allocation-size-product` | strict | warning | fast | security, cwe-190 | the size given to `malloc` or `realloc` is a product that may overflow unchecked |
-| `tx0/c:bitwise-operator-on-truth-values` | strict | warning | fast | bug | `&` or `|` combines two comparisons or negations, where `&&` or `||` was likely meant |
+| `tx0/c:bitwise-operator-on-truth-values` | strict | warning | fast | bug | `&` or `\|` combines two comparisons or negations, where `&&` or `\|\|` was likely meant |
 | `tx0/c:bitwise-precedence` | strict | warning | fast | bug | a comparison is an operand of a bitwise operator without parentheses |
 | `tx0/c:division-by-zero` | strict | warning | fast | bug, cwe-369 | an integer is divided by a constant zero |
 | `tx0/c:negative-left-shift` | strict | warning | fast | bug | a negative value is shifted left |
@@ -2407,6 +2720,7 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | `tx0/c:signed-unsigned-comparison` | strict | warning | fast | bug | a signed variable is compared with an unsigned one, so a negative value compares as a large one |
 | `tx0/c:stream-character-in-char` | strict | warning | fast | bug, cwe-197 | the result of `getchar`, `getc` or `fgetc` is stored in a `char`, where `EOF` cannot be told apart |
 | `tx0/c:unsigned-negation` | strict | warning | fast | bug, cwe-191 | an unsigned value is negated, which gives a large positive number |
+| `tx0/c:division-by-zero-across-calls` | all | warning | fast | bug, cwe-369 | a divisor is zero through a call: 0 passed to a parameter that divides on every path |
 
 #### PHP
 
@@ -2418,7 +2732,7 @@ Overflow, division, precision, signs, shifts and numeric literals.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/rust:bit-mask-comparison-constant` | default | warning | fast | bug | a value masked with `&` or `|` is compared with a constant that the mask makes impossible |
+| `tx0/rust:bit-mask-comparison-constant` | default | warning | fast | bug | a value masked with `&` or `\|` is compared with a constant that the mask makes impossible |
 | `tx0/rust:nan-comparison` | default | warning | fast | bug | a value is compared with NaN, which no comparison matches |
 | `tx0/rust:step-by-zero` | default | error | fast | bug | `step_by(0)` is called, which panics |
 | `tx0/rust:zero-divided-by-zero` | default | warning | fast | bug | `0.0 / 0.0` is written to get NaN, which reads like a mistake |
@@ -2521,7 +2835,7 @@ Unreachable code, endless loops, decided conditions and fall-through.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/ts:case-with-logical-operator` | default | warning | fast | bug | a `case` label combines values with `||`, `&&` or `,`, so it matches only one of them |
+| `tx0/ts:case-with-logical-operator` | default | warning | fast | bug | a `case` label combines values with `\|\|`, `&&` or `,`, so it matches only one of them |
 | `tx0/ts:duplicate-case` | default | warning | fast | bug | a case of a switch repeats an earlier one |
 | `tx0/ts:empty-if-body` | default | warning | fast | bug | an `if` or `else` branch is a lone `;`, so the code after it runs unconditionally |
 | `tx0/ts:identical-branches` | default | warning | fast | bug | every branch of an if-else or conditional expression is the same |
@@ -2567,7 +2881,7 @@ Unreachable code, endless loops, decided conditions and fall-through.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/kotlin:duplicate-if-condition` | default | warning | fast | bug | a condition in an `if`-`else if` chain repeats an earlier one, so its branch never runs |
+| `tx0/kotlin:duplicate-if-condition` | default | warning | fast | bug | a condition in a chain of `if` and `else if` repeats an earlier one, so its branch never runs |
 | `tx0/kotlin:duplicate-when-condition` | default | warning | fast | bug | a `when` condition repeats an earlier one, so its branch never runs for that value |
 | `tx0/kotlin:misleading-if-indentation` | default | warning | fast | bug | a statement after an `if` without braces is indented like the `if` branch, but runs unconditionally |
 | `tx0/kotlin:unreachable-code` | default | warning | fast | bug | a statement follows a `return`, `throw`, `break` or `continue` and never runs |
@@ -2587,7 +2901,7 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/c:duplicate-case` | default | warning | fast | bug | two case labels have the same value |
 | `tx0/c:empty-if-body` | default | warning | fast | bug | a semicolon right after the condition of an `if` is its whole body |
 | `tx0/c:impossible-condition` | default | warning | fast | bug, cwe-570 | two comparisons of the same value with constants make a condition that is always false or always true |
-| `tx0/c:impossible-mask-comparison` | default | warning | fast | bug, cwe-570 | the result of `&` or `|` with a constant is compared with a value it can never equal |
+| `tx0/c:impossible-mask-comparison` | default | warning | fast | bug, cwe-570 | the result of `&` or `\|` with a constant is compared with a value it can never equal |
 | `tx0/c:loop-steps-other-variable` | default | warning | fast | bug, cwe-835 | a `for` loop tests one variable and steps another, so its condition never changes |
 | `tx0/c:return-value-in-void-function` | default | warning | fast | bug | a function declared to return `void` returns a value |
 | `tx0/c:switch-on-boolean` | default | warning | fast | bug | a `switch` selects on a comparison or a logical expression, which has only two values |
@@ -2607,10 +2921,10 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/c:endless-loop-without-exit` | strict | warning | fast | bug, cwe-835 | a loop without a condition has no `break`, `return`, `goto` or call in its body, so it spins forever |
 | `tx0/c:goto-into-block` | strict | warning | fast | bug | a `goto` jumps into a block past declarations that initialize variables |
 | `tx0/c:infinite-recursion` | strict | warning | fast | bug, cwe-674 | a function calls itself on every path, so it never returns |
-| `tx0/c:loop-counter-wrong-direction` | strict | warning | fast | bug, cwe-835 | a `for` loop steps its counter away from the bound its condition tests |
 | `tx0/c:misleading-indentation` | strict | warning | fast | bug | a statement is indented as if it belonged to the body of an `if` or loop without braces, but runs after it |
 | `tx0/c:nested-loop-same-counter` | strict | warning | fast | bug | a loop nested in another one counts with the same variable and starts it over |
 | `tx0/c:return-local-address` | strict | warning | fast | bug | a function returns the address of one of its local variables |
+| `tx0/c:wrong-loop-direction` | strict | warning | fast | bug, cwe-835 | a `for` loop steps its counter away from the bound its condition tests |
 
 #### PHP
 
@@ -2624,12 +2938,12 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/php:jump-outside-loop` | default | error | fast | bug | `break` or `continue` has no loop to leave at that level |
 | `tx0/php:loop-condition-never-changes` | default | error | fast | bug | nothing in a `while` loop changes the variables of its condition |
 | `tx0/php:stray-semicolon-body` | default | warning | fast | bug | an if, elseif, else or foreach has an empty statement as its body |
-| `tx0/php:unconditional-recursion` | default | error | fast | bug | a function calls itself on every path |
 | `tx0/php:unreachable-code` | default | warning | fast | bug | a statement follows a return, throw, exit, break or continue in the same block |
 | `tx0/php:wrong-loop-direction` | default | warning | fast | bug | a for loop's update moves its counter away from the bound of its condition |
 | `tx0/php:infinite-loop` | recommended | warning | fast | bug | a loop with a constant true condition has no way out |
 | `tx0/php:loop-runs-once` | recommended | warning | fast | bug | a loop body always leaves the loop in its first iteration |
 | `tx0/php:switch-fallthrough` | recommended | warning | fast | bug | a case with statements falls through into the next case |
+| `tx0/php:unconditional-recursion` | recommended | error | fast | bug | a function calls itself on every path |
 
 #### Rust
 
@@ -2661,24 +2975,30 @@ Unreachable code, endless loops, decided conditions and fall-through.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/cpp:constant-assignment-condition` | default | warning | fast | bug | a condition assigns a constant where a comparison was meant |
 | `tx0/cpp:continue-in-do-while-false` | default | error | fast | bug | `continue` inside `do { ... } while (false)` jumps to the condition, which ends the loop, so it acts as `break` |
 | `tx0/cpp:duplicate-case` | default | warning | fast | bug | two case labels have the same value |
 | `tx0/cpp:duplicate-condition` | default | warning | fast | bug | a condition of an if-else chain repeats an earlier one |
 | `tx0/cpp:empty-if-body` | default | warning | fast | bug | a semicolon right after the condition of an `if` is its whole body |
 | `tx0/cpp:empty-loop-body` | default | warning | fast | bug | a semicolon right after the head of a loop is its whole body, and the block after it runs once |
-| `tx0/cpp:impossible-condition` | default | warning | fast | bug, cwe-570 | two comparisons of the same value with constants make a condition that is always false or always true |
 | `tx0/cpp:loop-condition-never-changes` | default | error | fast | bug | the condition of a `while` loop compares local variables that the loop never changes, so it runs forever or not at all |
 | `tx0/cpp:misleading-indentation` | default | warning | fast | bug | a statement is indented as if it belonged to the body of an `if` or loop without braces, but runs after it |
 | `tx0/cpp:return-local-address` | default | warning | fast | bug | a function returns the address of one of its local variables |
 | `tx0/cpp:unreachable-handler` | default | error | fast | bug | an exception handler comes after a handler for one of its base classes, which catches everything it would |
 | `tx0/cpp:assignment-in-condition` | recommended | warning | fast | bug | a condition is an assignment without parentheses that mark it as meant |
+| `tx0/cpp:constant-assignment-condition` | recommended | warning | fast | bug | a condition assigns a constant where a comparison was meant |
 | `tx0/cpp:fallthrough` | recommended | warning | fast | bug | a case of a switch falls through into the next one without saying so |
 | `tx0/cpp:feof-loop` | recommended | warning | fast | bug | a loop tests `feof` before reading, so it runs once more after the last read fails |
 | `tx0/cpp:identical-branches` | recommended | warning | fast | bug | both branches of an if-else or a conditional expression are the same |
+| `tx0/cpp:impossible-condition` | recommended | warning | fast | bug, cwe-570 | two comparisons of the same value with constants make a condition that is always false or always true |
 | `tx0/cpp:loop-variable-too-small` | recommended | warning | fast | bug | a loop counter of type `char` or `short` is compared with a wider bound, so it may wrap around before reaching it |
 | `tx0/cpp:comma-in-condition` | strict | warning | fast | bug | the condition of an `if` or loop is a comma expression, so only its last part decides |
 | `tx0/cpp:goto-into-block` | strict | warning | fast | bug | a `goto` jumps into a block past declarations that initialize variables |
+
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/actions:condition-always-true` | default | error | fast | bug | An `if:` mixes `${{ }}` with other text, which makes it a non-empty string that is always true |
 
 #### SQL
 
@@ -2686,17 +3006,17 @@ Unreachable code, endless loops, decided conditions and fall-through.
 |---|---|---|---|---|---|
 | `tx0/sql:duplicate-if-condition` | default | error | fast | bug | an `ELSIF` tests the same condition as an earlier branch, so it is never taken |
 | `tx0/sql:duplicate-when-branch` | default | error | fast | bug | a `CASE` tests the same condition twice, so the later branch is never taken |
-| `tx0/sql:function-without-return` | default | error | fast | bug | a function body has no `RETURN` statement |
 | `tx0/sql:identical-if-branches` | default | error | fast | bug | the branches of an `IF` and its `ELSE` are the same code |
 | `tx0/sql:join-without-condition` | default | error | fast | bug | a join other than a cross or natural join has no `ON` or `USING` condition |
-| `tx0/sql:loop-without-exit` | default | error | fast | bug | a loop has no way out: no exit, return, jump or raised error, and its condition is always true |
 | `tx0/sql:return-value-in-procedure` | default | error | fast | bug | a PL/SQL or MySQL procedure returns a value |
-| `tx0/sql:reverse-loop-bounds` | default | error | fast | bug | a numeric `FOR` loop has its lower bound above its upper bound, so it never runs |
 | `tx0/sql:rownum-never-matches` | default | error | fast | bug | a test such as `ROWNUM > 1` or `ROWNUM = 2` can never be true |
 | `tx0/sql:unreachable-code` | default | error | fast | bug | a statement follows a `RETURN`, `RAISE`, `GOTO` or `EXIT` and never runs |
 | `tx0/sql:case-statement-without-else` | recommended | warning | fast | bug | a `CASE` statement has no `ELSE`, so an unmatched value raises an error |
+| `tx0/sql:function-without-return` | recommended | error | fast | bug | a function body has no `RETURN` statement |
 | `tx0/sql:identical-case-results` | recommended | warning | fast | bug | every branch of a `CASE` expression gives the same result |
 | `tx0/sql:join-condition-one-sided` | recommended | warning | fast | bug | the condition of a join does not refer to the table being joined |
+| `tx0/sql:loop-without-exit` | recommended | error | fast | bug | a loop has no way out: no exit, return, jump or raised error, and its condition is always true |
+| `tx0/sql:reverse-loop-bounds` | recommended | error | fast | bug | a numeric `FOR` loop has its lower bound above its upper bound, so it never runs |
 | `tx0/sql:trigger-returns-results` | recommended | warning | fast | bug | a T-SQL trigger returns rows to the client of the statement that fired it |
 
 ### `reliability/logic`
@@ -2732,6 +3052,7 @@ Expressions and statements that do not do what they appear to do.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/python:assert-tuple` | default | warning | fast | bug | an assertion tests a tuple, which is always true |
 | `tx0/python:assignment-contradicts-annotation` | default | warning | fast | bug | a variable annotated with a builtin type is assigned a literal of another type in the same statement |
 | `tx0/python:cloudwatch-reserved-namespace` | default | warning | fast | bug | custom CloudWatch metrics are published to a namespace starting with `AWS/`, which AWS reserves and rejects |
 | `tx0/python:decorator-order` | default | warning | fast | bug | a method's decorators are stacked in an order that fails or no longer works |
@@ -2828,7 +3149,6 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/java:self-bulk-operation` | default | warning | fast | bug | a collection is passed to its own `addAll`, `removeAll`, `retainAll` or `containsAll` |
 | `tx0/java:static-member-annotation` | default | error | fast | bug | an injection or validation annotation sits on a static field, where it is ignored |
 | `tx0/java:unproxied-annotation` | default | warning | fast | bug | a transaction, async or cache annotation sits on a private or static method, where a proxy cannot apply it |
-| `tx0/java:unreadable-serialized-subclass` | default | error | project | bug | a serializable class extends a non-serializable class that has no constructor without parameters |
 | `tx0/java:final-proxied-class` | recommended | error | fast | bug | a class that the framework subclasses at run time is final, or an entity has final methods |
 | `tx0/java:fresh-get-instance` | recommended | warning | fast | bug | a static getInstance() creates a new object on every call |
 | `tx0/java:hex-byte-without-padding` | recommended | warning | fast | bug | bytes are turned into hexadecimal with `Integer.toHexString` in a loop without padding, so bytes below 16 lose their leading zero |
@@ -2838,14 +3158,16 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/java:self-assignment` | recommended | warning | fast | bug | a variable is assigned to itself |
 | `tx0/java:unannotated-setup` | recommended | warning | fast | bug | a JUnit 4 or 5 test class has a `setUp` or `tearDown` method without the annotation that would make the framework call it |
 | `tx0/java:unlaunchable-main` | recommended | warning | fast | bug | a static method named `main` has a signature the launcher does not accept, so the class cannot be started through it |
+| `tx0/java:unreadable-serialized-subclass` | recommended | error | project | bug | a serializable class extends a non-serializable class that has no constructor without parameters |
 | `tx0/java:unstored-scoped-value` | recommended | warning | fast | bug | a `ScopedValue` is created somewhere other than the initializer of a static final field, so code that reads it may hold another instance |
 | `tx0/java:digest-in-field` | strict | warning | fast | bug | a `MessageDigest` is kept in an instance field, so concurrent calls on the same object mix their input |
 | `tx0/java:invisible-annotation-lookup` | strict | error | fast | bug | reflection looks for an annotation that is not retained at run time, so it is never found |
 | `tx0/java:logger-of-other-class` | strict | warning | fast | bug | a logger is named after another class than the one it is declared in |
 | `tx0/java:mixed-box-conditional` | strict | error | fast | bug | a conditional expression mixes different numeric boxes, so both are unboxed and converted |
 | `tx0/java:narrowing-compound-assignment` | strict | warning | fast | bug | a compound assignment stores a wider value into a narrower variable, which casts it silently, dropping fractions or high bits |
-| `tx0/java:non-short-circuit-logic` | strict | warning | fast | bug | boolean conditions are joined with & or | instead of && or ||, so both sides always run |
+| `tx0/java:non-short-circuit-logic` | strict | warning | fast | bug | boolean conditions are joined with & or \| instead of && or \|\|, so both sides always run |
 | `tx0/java:static-written-from-instance` | strict | warning | fast | bug | an instance method or constructor assigns a static field, which all instances share |
+| `tx0/java:protocol-violation` | all | error | fast | bug | a method is called on an object in a state where its type's protocol forbids it, such as a cipher before `init` or a result set after `close` |
 
 #### Kotlin
 
@@ -2854,7 +3176,7 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/kotlin:has-next-calls-next` | default | error | fast | bug | an iterator's `hasNext` calls `next`, which moves the iterator instead of only looking |
 | `tx0/kotlin:identical-operands` | default | warning | fast | bug | both operands of an operator or comparison are the same |
 | `tx0/kotlin:self-assignment` | default | warning | fast | bug | an assignment writes back the value the variable already holds |
-| `tx0/kotlin:unary-operator-on-own-line` | default | warning | fast | bug | a `-` or `+` expression on the line after an assignment is a statement of its own, and its value is dropped |
+| `tx0/kotlin:unary-operator-on-own-line` | recommended | warning | fast | bug | a `-` or `+` expression on the line after an assignment is a statement of its own, and its value is dropped |
 
 #### C
 
@@ -2865,7 +3187,7 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/c:include-guard-defines-other-name` | default | warning | fast | bug | a header's guard tests one macro and then defines another, so the guard never closes |
 | `tx0/c:line-comment-continued` | default | warning | fast | bug | a `//` comment ends in a backslash, which makes the next line part of the comment |
 | `tx0/c:literal-given-to-writing-function` | default | warning | fast | bug, cwe-758 | a string literal is passed where a function writes, as to `strtok`, `mkstemp` or the destination of `strcpy` |
-| `tx0/c:logical-operator-with-constant` | default | warning | fast | bug | `&&` or `||` has an integer literal other than 0 or 1 as an operand, where a bitwise operator was likely meant |
+| `tx0/c:logical-operator-with-constant` | default | warning | fast | bug | `&&` or `\|\|` has an integer literal other than 0 or 1 as an operand, where a bitwise operator was likely meant |
 | `tx0/c:macro-redefined` | default | warning | fast | bug | a macro is defined a second time with another body while the first definition is in force |
 | `tx0/c:macro-repeats-side-effect` | default | warning | fast | bug | an argument with a side effect is evaluated more than once by the macro it is given to |
 | `tx0/c:reversed-compound-assignment` | default | warning | fast | bug | an assignment is written `=+` or `=-` where `+=` or `-=` was probably meant |
@@ -2897,7 +3219,6 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/php:foreach-reference-reused` | default | error | fast | bug | a `foreach` reference variable is reused as a value variable without `unset` |
 | `tx0/php:identical-operands` | default | warning | fast | bug | a comparison or logical operator has the same operand on both sides |
 | `tx0/php:identical-replacement` | default | error | fast | bug | a replacement call replaces text with the same text |
-| `tx0/php:iso-year-with-month` | default | error | fast | bug | a date format combines the ISO week year with a month or day |
 | `tx0/php:low-precedence-assignment` | default | warning | fast | bug | an assignment is combined with `and`, `or` or `xor`, which bind more loosely than `=` |
 | `tx0/php:negation-before-comparison` | default | error | fast | bug | `!` applies to the left operand of a comparison instead of the comparison |
 | `tx0/php:overwritten-assignment` | default | error | fast | bug | a variable is assigned twice in a row without the first value being used |
@@ -2907,14 +3228,15 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/php:self-outside-class` | default | error | fast | bug | `self`, `static` or `parent` is used outside a class |
 | `tx0/php:strict-types-not-first` | default | error | fast | bug | `declare(strict_types=1)` is not the first statement |
 | `tx0/php:this-in-static-closure` | default | error | fast | bug | `$this` is used in a static closure |
-| `tx0/php:twelve-hour-without-meridiem` | default | error | fast | bug | a date format has a 12-hour clock hour but no am or pm |
 | `tx0/php:value-returned-from-void` | default | error | fast | bug | a function declared `void` or `never` returns |
 | `tx0/php:captured-variable-modified` | recommended | warning | fast | bug | a variable captured by value is updated inside the closure |
 | `tx0/php:concatenation-with-arithmetic` | recommended | warning | fast | bug | `.` and `+` or `-` are mixed without parentheses |
 | `tx0/php:env-outside-config` | recommended | warning | fast | bug | `env()` is read outside the configuration files of a Laravel application |
+| `tx0/php:iso-year-with-month` | recommended | error | fast | bug | a date format combines the ISO week year with a month or day |
 | `tx0/php:nested-named-function` | recommended | warning | fast | bug | a named function is declared inside another function |
 | `tx0/php:position-as-boolean` | recommended | warning | fast | bug | a string position or array key that can be 0 is tested for truth |
 | `tx0/php:preg-quote-without-delimiter` | recommended | warning | fast | bug | `preg_quote` without a delimiter is put into a pattern delimited by `/` |
+| `tx0/php:twelve-hour-without-meridiem` | recommended | error | fast | bug | a date format has a 12-hour clock hour but no am or pm |
 
 #### Rust
 
@@ -2936,7 +3258,6 @@ Expressions and statements that do not do what they appear to do.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/csharp:component-parameter-not-public` | default | warning | fast | bug | a Blazor `[Parameter]` property is not public, so the component cannot receive it |
-| `tx0/csharp:doubled-unary` | default | warning | fast | bug | a unary operator is applied twice in a row, as in `!!x` or `- -x` |
 | `tx0/csharp:identical-operands` | default | warning | fast | bug | both operands of a binary operator are the same expression |
 | `tx0/csharp:lambda-unsubscribe` | default | warning | fast | bug | a lambda or anonymous method is removed from an event, which removes nothing |
 | `tx0/csharp:overwritten-before-read` | default | warning | fast | bug | a local variable is assigned and then assigned again on the next statement, so the first value is never read |
@@ -2945,11 +3266,12 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/csharp:self-assignment` | default | warning | fast | bug | a variable, field or property is assigned to itself |
 | `tx0/csharp:several-unmatched-value-parameters` | default | error | fast | bug | a Blazor component declares more than one parameter that captures unmatched values |
 | `tx0/csharp:body-on-get-action` | recommended | warning | fast | bug | a GET action reads a parameter from the request body, which GET requests do not reliably carry |
-| `tx0/csharp:bool-literal-operand` | recommended | warning | fast | bug | `true` or `false` is an operand of `&&` or `||`, so the condition is fixed or the literal does nothing |
+| `tx0/csharp:bool-literal-operand` | recommended | warning | fast | bug | `true` or `false` is an operand of `&&` or `\|\|`, so the condition is fixed or the literal does nothing |
 | `tx0/csharp:component-parameter-with-logic` | recommended | warning | fast | bug | a Blazor `[Parameter]` property has code in its accessors, which runs on every render of the parent |
 | `tx0/csharp:delegate-begin-invoke` | recommended | warning | fast | bug | a delegate is called asynchronously with `BeginInvoke`, which .NET Core and later do not support |
 | `tx0/csharp:disposable-owner-not-disposable` | recommended | warning | fast | bug | a class creates a stream, timer, connection or similar resource in a field but does not implement `IDisposable` |
-| `tx0/csharp:eager-boolean-operator` | recommended | warning | fast | bug | two comparisons are joined with `&` or `|`, which evaluate both sides where `&&` and `||` would stop early |
+| `tx0/csharp:doubled-unary` | recommended | warning | fast | bug | a unary operator is applied twice in a row, as in `!!x` or `- -x` |
+| `tx0/csharp:eager-boolean-operator` | recommended | warning | fast | bug | two comparisons are joined with `&` or `\|`, which evaluate both sides where `&&` and `\|\|` would stop early |
 | `tx0/csharp:empty-guid-created` | recommended | warning | fast | bug | `new Guid()` creates the all-zero GUID, where `Guid.NewGuid()` was likely meant |
 | `tx0/csharp:parameter-overwritten-unread` | recommended | warning | fast | bug | a parameter is assigned in the first statement of its method, before its value is ever read |
 | `tx0/csharp:second-service-provider` | recommended | warning | fast | bug | `BuildServiceProvider` is called while services are still being registered, which creates a second container |
@@ -2980,12 +3302,46 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/cpp:macro-body-unparenthesized` | strict | warning | fast | bug | a macro that stands for an expression with an operator has no parentheses around it |
 | `tx0/cpp:macro-parameter-unparenthesized` | strict | warning | fast | bug | a parameter of a macro is used next to an operator without parentheses around it |
 
+#### Dockerfile
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/dockerfile:copy-sources-to-file` | default | error | fast | bug | COPY or ADD has several sources and a destination that does not end with `/`, which fails |
+| `tx0/dockerfile:duplicate-stage-name` | default | error | fast | bug | Two stages have the same name |
+| `tx0/dockerfile:repeated-cmd` | default | error | fast | bug | A stage has several CMD instructions and only the last takes effect |
+| `tx0/dockerfile:repeated-entrypoint` | default | error | fast | bug | A stage has several ENTRYPOINT instructions and only the last takes effect |
+| `tx0/dockerfile:repeated-healthcheck` | default | error | fast | bug | A stage has several HEALTHCHECK instructions and only the last takes effect |
+| `tx0/dockerfile:apt-install-without-yes` | recommended | error | fast | bug | apt-get installs packages without `-y`, so it waits for a confirmation that a build cannot give |
+| `tx0/dockerfile:apt-update-in-own-step` | recommended | warning | fast | bug | `apt-get update` runs in a step of its own, so later installs can use a stale cached index |
+| `tx0/dockerfile:global-arg-not-redeclared` | recommended | warning | fast | bug | A stage uses an argument declared only before the first FROM, which is empty inside stages |
+| `tx0/dockerfile:path-replaced` | recommended | warning | fast | bug | ENV sets PATH without the previous PATH, which drops the directories of the base image |
+| `tx0/dockerfile:shell-form-entrypoint` | recommended | warning | fast | bug | ENTRYPOINT is in shell form, so the program runs under `sh -c` and does not get stop signals |
+| `tx0/dockerfile:yum-install-without-yes` | recommended | error | fast | bug | yum, dnf or zypper installs packages without assuming yes, so it waits for a confirmation |
+| `tx0/dockerfile:pipe-without-pipefail` | strict | note | fast | bug | A RUN instruction pipes commands under `sh`, so the failure of a command before the last goes unnoticed |
+
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/actions:disabled-workflow-command` | default | error | fast | bug | A script uses the `set-env` or `add-path` workflow command, which GitHub disabled |
+| `tx0/actions:duplicate-step-id` | default | error | fast | bug | Two steps of a job have the same id |
+| `tx0/compose:duplicate-host-port` | default | error | fast | bug | Two services publish the same host port, and the second cannot start |
+| `tx0/kubernetes:duplicate-container-name` | default | error | fast | bug | Two containers of a pod have the same name, which the API server rejects |
+| `tx0/kubernetes:duplicate-container-port` | default | error | fast | bug | A container lists the same port and protocol twice |
+| `tx0/kubernetes:duplicate-env-name` | default | error | fast | bug | A container defines the same environment variable twice, and the later value wins |
+
+#### Terraform
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/terraform:duplicate-address` | default | error | fast | bug | Two resources, data sources, modules, variables or outputs of a file have the same address |
+| `tx0/terraform:duplicate-attribute` | default | error | fast | bug | A block sets the same attribute twice, which Terraform rejects |
+
 #### SQL
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/sql:aggregate-in-where` | default | error | fast | bug | an aggregate function is used in `WHERE` or a join condition |
-| `tx0/sql:aggregate-without-group-by` | default | error | fast | bug | a select list mixes aggregates with plain columns and the query has no `GROUP BY` |
 | `tx0/sql:between-reversed-bounds` | default | error | fast | bug | the lower bound of `BETWEEN` is greater than the upper bound, so the test is never true |
 | `tx0/sql:constant-assigned` | default | error | fast | bug | a PL/SQL constant is assigned a value |
 | `tx0/sql:count-in-exists` | default | error | fast | bug | `EXISTS` tests a query that aggregates without grouping, which always returns a row |
@@ -2998,16 +3354,14 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/sql:in-parameter-assigned` | default | error | fast | bug | a PL/SQL `IN` parameter is assigned a value |
 | `tx0/sql:insert-select-column-count` | default | error | fast | bug | the query of an `INSERT ... SELECT` returns a different number of columns than the column list names |
 | `tx0/sql:insert-value-count` | default | error | fast | bug | a row of an `INSERT` has a different number of values than the column list has columns |
-| `tx0/sql:merge-without-terminator` | default | error | fast | bug | a T-SQL `MERGE` statement does not end with `;` |
 | `tx0/sql:nested-aggregate` | default | error | fast | bug | an aggregate function is applied to another aggregate of the same query |
 | `tx0/sql:others-handler-not-last` | default | error | fast | bug | a `WHEN OTHERS` handler is followed by other handlers |
-| `tx0/sql:reraise-outside-handler` | default | error | fast | bug | a bare `RAISE` or `THROW`, which raises the current error again, is outside an error handler |
 | `tx0/sql:row-reference-in-statement-trigger` | default | error | fast | bug | an Oracle statement-level trigger refers to `:NEW` or `:OLD` |
 | `tx0/sql:rownum-before-order` | default | error | fast | bug | `ROWNUM` limits rows in the same query that sorts them, so the limit applies before the sort |
 | `tx0/sql:subquery-column-count` | default | error | fast | bug | a single value is compared with a subquery that returns several columns |
-| `tx0/sql:undeclared-variable` | default | error | fast | bug | a T-SQL variable is used in a batch or routine that does not declare it |
 | `tx0/sql:unterminated-before-with` | default | error | fast | bug | a T-SQL statement starting with `WITH` or `THROW` follows a statement not ended by `;` |
 | `tx0/sql:window-function-in-where` | default | error | fast | bug | a window function is used in `WHERE`, where it cannot be computed |
+| `tx0/sql:aggregate-without-group-by` | recommended | error | fast | bug | a select list mixes aggregates with plain columns and the query has no `GROUP BY` |
 | `tx0/sql:ambiguous-column` | recommended | error | fast | bug | an unqualified column exists in more than one table of the query |
 | `tx0/sql:ansi-nulls-off` | recommended | warning | fast | bug | `ANSI_NULLS` or `QUOTED_IDENTIFIER` is turned off, which is deprecated and changes comparisons |
 | `tx0/sql:cascade-removal` | recommended | warning | fast | bug | `TRUNCATE` or `DROP` with `CASCADE` also removes dependent tables or objects |
@@ -3018,12 +3372,15 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/sql:left-join-filtered-in-where` | recommended | warning | fast | bug | a `WHERE` condition on the table of a `LEFT JOIN` removes the rows the join adds |
 | `tx0/sql:like-matches-everything` | recommended | warning | fast | bug | a `LIKE` pattern of only `%` matches every value that is not NULL |
 | `tx0/sql:limit-without-order-in-change` | recommended | warning | fast | bug | an `UPDATE` or `DELETE` limits its rows without `ORDER BY`, so which rows change is arbitrary |
+| `tx0/sql:merge-without-terminator` | recommended | error | fast | bug | a T-SQL `MERGE` statement does not end with `;` |
 | `tx0/sql:nolock-hint` | recommended | warning | fast | bug | a query reads uncommitted data through `NOLOCK` or `READ UNCOMMITTED` |
 | `tx0/sql:order-by-in-subquery` | recommended | warning | fast | bug | a subquery, view or common table expression is ordered without a row limit, so the order is lost |
+| `tx0/sql:reraise-outside-handler` | recommended | error | fast | bug | a bare `RAISE` or `THROW`, which raises the current error again, is outside an error handler |
 | `tx0/sql:select-without-from-oracle` | recommended | warning | fast | bug | an Oracle query has no `FROM` clause, which versions before 23 reject |
 | `tx0/sql:self-assignment` | recommended | warning | fast | bug | a column or variable is assigned its own value |
 | `tx0/sql:top-percent-order` | recommended | warning | fast | bug | a view orders its rows with `TOP 100 PERCENT ... ORDER BY`, which SQL Server ignores |
 | `tx0/sql:trigger-single-row` | recommended | warning | fast | bug | a T-SQL trigger reads `inserted` or `deleted` into a variable, as if one row changed |
+| `tx0/sql:undeclared-variable` | recommended | error | fast | bug | a T-SQL variable is used in a batch or routine that does not declare it |
 | `tx0/sql:view-select-star` | recommended | warning | fast | bug | a view selects `*`, whose columns are fixed when the view is created |
 | `tx0/sql:delete-without-where` | strict | warning | fast | bug | a `DELETE` has no `WHERE` clause and removes every row |
 | `tx0/sql:global-cursor` | strict | warning | fast | bug | a T-SQL cursor is declared without `LOCAL` and is global to the session |
@@ -3068,7 +3425,6 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/css:grid-areas-not-rectangular` | default | warning | fast | bug | grid template areas are not a rectangle of rectangular areas |
 | `tx0/css:important-in-keyframes` | default | warning | fast | bug | a declaration in a keyframe is marked important and ignored |
 | `tx0/css:late-import` | default | warning | fast | bug | an @import comes after other rules and is ignored |
-| `tx0/css:media-query-missing-space` | default | warning | fast | bug | a media query writes a keyword directly before a parenthesis |
 | `tx0/css:missing-semicolon` | default | warning | fast | bug | a declaration runs into the next because a semicolon is missing |
 | `tx0/css:parent-selector-at-root` | default | warning | fast | bug | a top-level SCSS rule refers to a parent selector |
 | `tx0/css:unspaced-calc-operator` | default | warning | fast | bug | an operator in a math function has no spaces around it |
@@ -3076,6 +3432,7 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/css:deep-combinator` | recommended | warning | fast | bug | a selector uses a piercing combinator that browsers removed |
 | `tx0/css:duplicate-keyframes` | recommended | warning | fast | bug | two keyframe animations have the same name |
 | `tx0/css:float-with-absolute-position` | recommended | warning | fast | bug | a float has no effect on an absolutely positioned element |
+| `tx0/css:media-query-missing-space` | recommended | warning | fast | bug | a media query writes a keyword directly before a parenthesis |
 | `tx0/css:prefixed-without-standard` | recommended | warning | fast | bug | a vendor-prefixed property has no standard property beside it |
 | `tx0/css:standard-before-prefixed` | recommended | warning | fast | bug | a standard property comes before its vendor-prefixed form |
 
@@ -3107,10 +3464,10 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/go:command-name-with-arguments` | default | warning | fast | bug | the name of a program to run contains its arguments, so no such program is found |
 | `tx0/go:discarded-query-edit` | default | warning | fast | bug | the query of a URL is changed on a parsed copy that is then dropped |
 | `tx0/go:discarded-result` | default | warning | fast | bug | a function that only computes a value is called and its value is thrown away |
+| `tx0/go:format-arguments` | default | warning | fast | bug | a format and its arguments do not match |
 | `tx0/go:identical-arguments` | default | warning | fast | bug | a function that compares or replaces is given the same expression twice |
 | `tx0/go:invalid-status-code` | default | warning | fast | bug | a response is given a status code that does not have three digits, which panics |
 | `tx0/go:invalid-strconv-size` | default | warning | fast | bug | a `strconv` function is given a base or bit size it does not accept |
-| `tx0/go:printf` | default | warning | fast | bug | a format and its arguments do not match |
 | `tx0/go:redirect-status-not-3xx` | default | warning | fast | bug | `http.Redirect` is given a status code that does not redirect |
 | `tx0/go:replacer-odd-arguments` | default | warning | fast | bug | `strings.NewReplacer` is given an odd number of strings, which panics |
 | `tx0/go:seek-arguments-swapped` | default | warning | fast | bug | `Seek` is given the origin as its offset and the offset as its origin |
@@ -3135,10 +3492,10 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/python:busday-weekmask-invalid` | default | warning | fast | bug | a NumPy business-day function is given a week mask that is not seven days long or names an unknown day |
 | `tx0/python:call-arguments-mismatch` | default | warning | fast | bug | a call does not fit the parameters of a function defined in the same file |
 | `tx0/python:callback-arity-mismatch` | default | warning | fast | bug | a lambda takes a different number of arguments than the builtin calls it with |
+| `tx0/python:format-arguments` | default | warning | fast | bug | a `%` format and its values do not match |
 | `tx0/python:format-call-mismatch` | default | warning | fast | bug | a literal `str.format` template and its arguments do not fit together |
 | `tx0/python:literal-misuse` | default | warning | fast | bug | a literal is called, searched with `in` or indexed, which its type does not support |
 | `tx0/python:logging-format-mismatch` | default | warning | fast | bug | a logging call's `%` format and its arguments do not fit together |
-| `tx0/python:percent-format` | default | warning | fast | bug | a `%` format and its values do not match |
 | `tx0/python:preprocess-result-ignored` | default | warning | fast | bug | the value of Flask's `preprocess_request()` is dropped, though a non-`None` value is the response that must be sent |
 | `tx0/python:pytz-tzinfo-argument` | default | warning | fast | bug | a `pytz` time zone is passed as `tzinfo`, which gives a wrong offset |
 | `tx0/python:raises-context-unused` | default | warning | fast | bug | `pytest.raises` is called as a statement, so it checks nothing |
@@ -3158,7 +3515,7 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/python:discarded-result` | strict | warning | fast | bug | the result of a call that has no other effect is dropped |
 | `tx0/python:request-header-subscript` | strict | note | fast | bug | a request header is read with `[...]`, which fails the request when the client did not send it |
 | `tx0/python:special-method-arity` | strict | warning | fast | bug | a special method takes a different number of arguments than Python passes it |
-| `tx0/python:subprocess-run-unchecked` | strict | note | fast | bug | `subprocess.run` is called without `check`, so a failing command goes unnoticed |
+| `tx0/python:subprocess-run-unchecked` | strict | warning | fast | bug | `subprocess.run` is called without `check`, so a failing command goes unnoticed |
 
 #### JavaScript and TypeScript
 
@@ -3198,7 +3555,6 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/java:discarded-scoped-binding` | default | warning | fast | bug | the binding returned by `ScopedValue.where` is dropped, so the value is never bound |
-| `tx0/java:format-arguments` | default | warning | fast | bug | a format string and its arguments do not match |
 | `tx0/java:ignored-result` | default | warning | fast | bug | the result of a method of an immutable value is not used |
 | `tx0/java:invalid-chrono-unit` | default | error | fast | bug | a date or time value is given a ChronoUnit it does not support, which throws |
 | `tx0/java:lookup-of-unrelated-type` | default | warning | project | bug | a collection is searched for a value of a type unrelated to its elements or keys |
@@ -3214,6 +3570,7 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/java:call-of-method-marked-for-removal` | recommended | warning | project | bug | a call resolves to a method marked `@Deprecated(forRemoval = true)` |
 | `tx0/java:duplicate-lifecycle-method` | recommended | warning | fast | bug | a test class has two setup or teardown methods of the same kind, which run in no fixed order |
 | `tx0/java:exposed-static-state` | recommended | warning | fast | smell, security, cwe-500, cwe-582 | a `public static` field can be reassigned, or holds an array whose elements anyone can change |
+| `tx0/java:format-arguments` | recommended | warning | fast | bug | a format string and its arguments do not match |
 | `tx0/java:ignored-status-result` | recommended | warning | fast | bug | a method that reports failure through its result is called and the result is dropped |
 | `tx0/java:unknown-group-name` | recommended | warning | fast | bug | a matcher asks for a named group that none of the regular expressions of its method defines, which throws at run time |
 | `tx0/java:legacy-date-api` | strict | warning | fast | smell | dates are handled with Date, Calendar or SimpleDateFormat instead of java.time |
@@ -3229,10 +3586,10 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/kotlin:comparison-result-unused` | default | warning | fast | bug | a comparison or type check is a statement of its own, and its result is dropped |
 | `tx0/kotlin:format-argument-count` | default | error | fast | bug | a format string asks for more or fewer arguments than are passed |
 | `tx0/kotlin:literal-cast-to-other-type` | default | warning | fast | bug | a string literal is cast to a number type, or a number literal to `String`, which always fails |
 | `tx0/kotlin:unconditional-self-call` | default | error | fast | bug | a function calls itself with its own arguments before doing anything else, and never returns |
+| `tx0/kotlin:comparison-result-unused` | recommended | warning | fast | bug | a comparison or type check is a statement of its own, and its result is dropped |
 | `tx0/kotlin:legacy-date-api` | strict | warning | fast | maintainability | `java.util.Date` or `Calendar` is used where `java.time` offers immutable types |
 
 #### C
@@ -3293,11 +3650,11 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/csharp:format-arguments` | default | warning | fast | bug | a composite format string refers to more arguments than are passed, or is malformed |
 | `tx0/csharp:ignored-immutable-result` | default | warning | fast | bug | a method of a date, time span or immutable collection is called for its result, and the result is dropped |
 | `tx0/csharp:ignored-pure-call` | default | warning | fast | bug | a static method that only computes a value, such as `Math.Max` or `Path.Combine`, is called and its result dropped |
-| `tx0/csharp:ignored-read-count` | default | warning | fast | bug | the number of bytes or characters a `Read` call returns is ignored |
 | `tx0/csharp:same-argument-twice` | default | warning | fast | bug | a method that compares or combines two values is given the same expression twice |
 | `tx0/csharp:type-of-type` | default | warning | fast | bug | `GetType()` is called on a `Type`, which gives the type of type objects |
 | `tx0/csharp:cast-after-as` | recommended | warning | fast | bug | the result of `as` is used directly, which throws `NullReferenceException` instead of a clear cast error |
 | `tx0/csharp:ignored-linq-result` | recommended | warning | fast | bug | the result of a LINQ query method is ignored, so the query never runs |
+| `tx0/csharp:ignored-read-count` | recommended | warning | fast | bug | the number of bytes or characters a `Read` call returns is ignored |
 | `tx0/csharp:log-template-arguments` | recommended | warning | fast | bug | a log message template has a different number of placeholders than arguments |
 | `tx0/csharp:singleton-db-context` | recommended | warning | fast | bug | an Entity Framework `DbContext` is registered as a singleton, though it is not thread-safe |
 
@@ -3306,17 +3663,38 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/cpp:comparison-result-as-one` | default | warning | fast | bug | the result of `strcmp` or `memcmp` is compared with 1 or -1, though only its sign is defined |
-| `tx0/cpp:empty-result-discarded` | default | error | fast | bug | the result of `empty()` is dropped; the call only tests the container and changes nothing |
+| `tx0/cpp:double-close` | default | warning | fast | bug, cwe-1341 | a stream or directory is closed twice |
+| `tx0/cpp:empty-result-discarded` | default | error | fast | bug | the result of `empty()` is dropped, though the call only tests the container and changes nothing |
 | `tx0/cpp:format-arguments` | default | warning | fast | bug | a format string of `printf` and its arguments do not match |
 | `tx0/cpp:move-result-discarded` | default | warning | fast | bug | `std::move(x)` stands alone as a statement and has no effect |
 | `tx0/cpp:removed-library-function` | recommended | warning | fast | smell | a function or class template is used that C++17 removed from the standard library |
+
+#### Dockerfile
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/dockerfile:copy-from-unknown-stage` | default | error | fast | bug | COPY --from names a stage that no earlier FROM defines |
+| `tx0/dockerfile:invalid-exposed-port` | default | error | fast | bug | EXPOSE names a port outside 1 to 65535 or a protocol other than tcp, udp and sctp |
+| `tx0/dockerfile:unknown-instruction` | default | error | fast | bug | A line starts with a word that is no Dockerfile instruction |
+
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/actions:unknown-needs` | default | error | fast | bug | A job needs a job that the workflow does not define |
+| `tx0/kubernetes:invalid-port` | default | error | fast | bug | A port number is outside 1 to 65535 |
+| `tx0/kubernetes:removed-api-version` | default | error | fast | bug | An object uses an API version that current Kubernetes releases no longer serve |
+| `tx0/kubernetes:selector-mismatch` | default | error | fast | bug | The selector of a workload does not match the labels of its pod template |
+| `tx0/kubernetes:unknown-volume-mount` | default | error | fast | bug | A container mounts a volume that its pod does not define |
+| `tx0/compose:unknown-dependency` | recommended | error | fast | bug | A service depends on a service that the file does not define |
+| `tx0/actions:deprecated-workflow-command` | strict | note | fast | maintainability | A script uses the deprecated `set-output` or `save-state` workflow command |
+| `tx0/compose:obsolete-version` | strict | note | fast | maintainability | A Compose file has a top-level `version`, which current Compose ignores |
 
 #### SQL
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/sql:coalesce-single-argument` | default | error | fast | bug | `COALESCE` is called with one argument, so it has no fallback |
-| `tx0/sql:end-name-mismatch` | default | error | fast | bug | the name after `END` differs from the name of the subprogram or package it ends |
 | `tx0/sql:format-argument-count` | default | error | fast | bug | a `format` call or `RAISE` message has a different number of placeholders than arguments |
 | `tx0/sql:identical-function-arguments` | default | error | fast | bug | `NULLIF`, `COALESCE`, `NVL` or `ISNULL` is given the same expression twice |
 | `tx0/sql:label-mismatch` | default | error | fast | bug | the label after `END LOOP` differs from the label of the loop |
@@ -3324,6 +3702,7 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/sql:legacy-raiserror` | default | error | fast | bug | `RAISERROR` is written in the old form without parentheses, which SQL Server removed |
 | `tx0/sql:select-into-count-mismatch` | default | error | fast | bug | a `SELECT ... INTO` selects a different number of values than it has variables |
 | `tx0/sql:conversion-without-format` | recommended | warning | fast | bug | a string is converted to a date without a format mask, so the session's settings decide |
+| `tx0/sql:end-name-mismatch` | recommended | error | fast | bug | the name after `END` differs from the name of the subprogram or package it ends |
 | `tx0/sql:unknown-table-reference` | recommended | error | fast | bug | a column is qualified with a name that is not a table or alias of the query |
 | `tx0/sql:deprecated-large-type` | strict | warning | fast | maintainability | a deprecated large object type such as `text`, `image` or `LONG` is used |
 
@@ -3333,9 +3712,9 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 |---|---|---|---|---|---|
 | `tx0/html:invalid-id` | default | warning | fast | bug | an id is empty or holds whitespace |
 | `tx0/html:malformed-attribute-name` | default | warning | fast | bug | an attribute name holds a quote or a less-than sign |
-| `tx0/html:obsolete-element` | default | warning | fast | maintainability | an element is obsolete in HTML |
 | `tx0/html:unknown-button-type` | default | warning | fast | bug | a button has a type that does not exist and submits the form |
 | `tx0/html:obsolete-attribute` | recommended | warning | fast | maintainability | an element uses an obsolete attribute |
+| `tx0/html:obsolete-element` | recommended | warning | fast | maintainability | an element is obsolete in HTML |
 | `tx0/html:unknown-input-type` | recommended | warning | fast | bug | an input has a type that does not exist |
 
 #### CSS, SCSS and Less
@@ -3344,19 +3723,19 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 |---|---|---|---|---|---|
 | `tx0/css:color-function-arguments` | default | warning | fast | bug | a color function has the wrong number of components |
 | `tx0/css:fractional-z-index` | default | warning | fast | bug | a z-index is not an integer |
-| `tx0/css:invalid-hex-color` | default | warning | fast | bug | a hex color has the wrong number of digits or a letter that is not a digit |
 | `tx0/css:invalid-keyframe-selector` | default | warning | fast | bug | a keyframe selector is not from, to or a percentage |
 | `tx0/css:legacy-gradient-direction` | default | warning | fast | bug | a linear gradient gives its direction without to |
 | `tx0/css:negative-value-not-allowed` | default | warning | fast | bug | a property that takes no negative values is set to one |
 | `tx0/css:unitless-length` | default | warning | fast | bug | a length is given as a number without a unit |
-| `tx0/css:unknown-annotation` | default | warning | fast | bug | a declaration has a ! annotation that does not exist |
 | `tx0/css:unknown-unit` | default | warning | fast | bug | a value uses a unit that does not exist |
 | `tx0/css:content-on-element` | recommended | warning | fast | bug | content with text is set on a rule that targets no pseudo-element |
 | `tx0/css:ignored-by-display` | recommended | warning | fast | bug | a property has no effect with the display value of the same rule |
+| `tx0/css:invalid-hex-color` | recommended | warning | fast | bug | a hex color has the wrong number of digits or a letter that is not a digit |
 | `tx0/css:invalid-keyword-value` | recommended | warning | fast | bug | a property is set to a keyword it does not accept |
 | `tx0/css:legacy-ie-filter` | recommended | warning | fast | maintainability | a declaration uses a filter or behavior of old Internet Explorer |
 | `tx0/css:legacy-ie-hack` | recommended | warning | fast | maintainability | a stylesheet uses a hack for old Internet Explorer |
 | `tx0/css:sass-import-deprecated` | recommended | warning | fast | maintainability | an SCSS file loads another with the deprecated @import |
+| `tx0/css:unknown-annotation` | recommended | warning | fast | bug | a declaration has a ! annotation that does not exist |
 | `tx0/css:unknown-at-rule` | recommended | warning | fast | bug | a stylesheet uses an at-rule that does not exist |
 | `tx0/css:unknown-color-name` | recommended | warning | fast | bug | a color property is set to a name that is not a color |
 | `tx0/css:unknown-function` | recommended | warning | fast | bug | a value calls a function that does not exist |
@@ -3439,12 +3818,12 @@ Equality, identity, hashing and comparison.
 | `tx0/kotlin:compare-to-exact-value` | default | warning | fast | bug | the result of `compareTo` is tested for equality with a value other than zero |
 | `tx0/kotlin:equals-ignores-argument` | default | warning | fast | bug | `equals` returns `true` or `false` for every argument |
 | `tx0/kotlin:equals-without-hashcode` | default | error | fast | bug | a class overrides `equals` without `hashCode` |
-| `tx0/kotlin:self-recursive-equals-or-tostring` | default | error | fast | bug | `equals` uses `==` on `this`, or `toString` uses `this` in a string, and calls itself forever |
 | `tx0/kotlin:array-equality` | recommended | warning | fast | bug | arrays are compared with `==`, which compares their identity, not their elements |
 | `tx0/kotlin:decimal-equality-with-scale` | recommended | warning | fast | bug | `==` on a `BigDecimal` treats 2.0 and 2.00 as different values |
 | `tx0/kotlin:equals-with-narrow-parameter` | recommended | warning | fast | bug | `equals` is declared with a parameter other than `Any?`, which overloads instead of overriding |
 | `tx0/kotlin:float-literal-equality` | recommended | warning | fast | bug | a value is compared with `==` to a decimal fraction that no float or double holds exactly |
 | `tx0/kotlin:identity-comparison-with-literal` | recommended | warning | fast | bug | `===` compares identity with a literal, whose instances may or may not be shared |
+| `tx0/kotlin:self-recursive-equals-or-tostring` | recommended | error | fast | bug | `equals` uses `==` on `this`, or `toString` uses `this` in a string, and calls itself forever |
 
 #### PHP
 
@@ -3464,13 +3843,13 @@ Equality, identity, hashing and comparison.
 |---|---|---|---|---|---|
 | `tx0/csharp:array-equals-reference` | default | warning | fast | bug | `Equals` is called on an array, which compares references and not elements |
 | `tx0/csharp:compare-to-sign` | default | warning | fast | bug | the result of `CompareTo` or `Compare` is tested for being exactly 1 or -1 |
-| `tx0/csharp:recursive-equality-operator` | default | error | fast | bug | an `==` or `!=` operator compares its own operands with `==` or `!=`, which calls itself until the stack overflows |
 | `tx0/csharp:reference-equals-value-type` | default | warning | fast | bug | `ReferenceEquals` is given a value type, which is boxed into a new object, so the result is always false |
 | `tx0/csharp:abs-of-hash-code` | recommended | warning | fast | bug | `Math.Abs` is applied to a hash code, which throws for `int.MinValue` |
 | `tx0/csharp:equality-operator-without-equals` | recommended | warning | fast | bug | a type defines `==` but does not override `Equals`, so the two kinds of equality disagree |
 | `tx0/csharp:equals-casts-unchecked` | recommended | warning | fast | bug | `Equals(object)` casts its argument without checking its type, so comparing with another type throws |
 | `tx0/csharp:equals-without-get-hash-code` | recommended | warning | fast | bug | a type overrides `Equals` but not `GetHashCode`, so equal objects may hash differently |
 | `tx0/csharp:negative-hash-index` | recommended | warning | fast | bug | a hash code taken modulo a size is used as an index, which is negative for negative hash codes |
+| `tx0/csharp:recursive-equality-operator` | recommended | error | fast | bug | an `==` or `!=` operator compares its own operands with `==` or `!=`, which calls itself until the stack overflows |
 | `tx0/csharp:floating-point-equality` | strict | warning | fast | bug | a floating-point value is compared with `==` or `!=` to a fractional literal, which rounding rarely matches exactly |
 
 #### SQL
@@ -3513,11 +3892,11 @@ Indexes, iteration, keys and the contents of collections.
 | `tx0/python:estimator-init-sets-fitted-attribute` | recommended | warning | fast | bug | a scikit-learn estimator's `__init__` sets an attribute ending in `_`, which marks fitted state |
 | `tx0/python:modified-while-iterating` | recommended | warning | fast | bug | a loop adds to or removes from the collection it is walking |
 | `tx0/python:comprehension-key-never-varies` | strict | warning | fast | bug | a dict comprehension uses the same literal key for every element |
-| `tx0/python:duplicate-dict-key` | strict | warning | fast | bug | a dict display gives the same key twice |
+| `tx0/python:duplicate-key` | strict | warning | fast | bug | a dict display gives the same key twice |
 | `tx0/python:list-call-without-pagination` | strict | note | fast | bug | a boto3 listing call reads one page of results and passes no continuation token, so later pages are missed |
 | `tx0/python:returned-tuple-lengths-differ` | strict | warning | fast | bug | a function returns tuples of different lengths on different paths, so unpacking its result fails on some of them |
 | `tx0/python:stop-iteration-in-generator` | strict | warning | fast | bug | a generator raises `StopIteration`, which Python turns into `RuntimeError` |
-| `tx0/python:zip-without-strict` | strict | note | fast | bug | `zip` is called on several iterables without `strict`, so a length mismatch is silently cut off |
+| `tx0/python:zip-without-strict` | strict | warning | fast | bug | `zip` is called on several iterables without `strict`, so a length mismatch is silently cut off |
 
 #### JavaScript and TypeScript
 
@@ -3550,14 +3929,14 @@ Indexes, iteration, keys and the contents of collections.
 | `tx0/java:capacity-from-key` | default | warning | fast | bug | `computeIfAbsent` on a map with integer keys is given a collection constructor, which takes the key as the new collection's capacity |
 | `tx0/java:duplicate-factory-element` | default | warning | fast | bug | `Set.of` or `Map.of` gets the same element or key twice and throws when it runs |
 | `tx0/java:immutable-collection-mutation` | default | error | fast | bug | a collection from an unmodifiable or fixed-size factory is changed, which throws |
-| `tx0/java:out-of-range-comparison` | default | error | fast | bug | a byte, short or char is compared with a constant outside its range, so the result never changes |
 | `tx0/java:primitive-array-as-list` | default | warning | fast | bug | an array of primitives passed to `Arrays.asList` becomes the single element of the list |
-| `tx0/java:unordered-sorted-collection` | default | warning | fast | bug | a sorted set, sorted map or priority queue is created without a comparator for elements of a class of this file that is not Comparable, so adding one throws |
+| `tx0/java:unordered-sorted-collection` | default | warning | fast | bug | a sorted collection is created without a comparator for elements of a class of this file that is not `Comparable`, so adding one throws |
 | `tx0/java:untyped-to-array-cast` | default | warning | fast | bug | the `Object[]` from `toArray()` is cast to a more specific array type |
 | `tx0/java:anonymous-collection-subclass` | recommended | warning | fast | bug | a collection is filled in an anonymous subclass with an initializer block |
 | `tx0/java:index-removal-skips-element` | recommended | error | fast | bug | elements are removed by index in a loop counting up, so the element after each removed one is skipped |
 | `tx0/java:iterator-next-without-end` | recommended | warning | fast | bug | next() of an iterator neither checks for the end nor delegates, so it fails with the wrong exception |
 | `tx0/java:modified-while-iterating` | recommended | warning | fast | bug | a collection is changed inside an enhanced `for` loop over it |
+| `tx0/java:out-of-range-comparison` | recommended | error | fast | bug | a byte, short or char is compared with a constant outside its range, so the result never changes |
 | `tx0/java:primitive-array-stream-of` | recommended | warning | fast | bug | `Stream.of` is given an array of a primitive type, so it makes a stream of one element, the array |
 | `tx0/java:record-array-component` | recommended | warning | fast | bug | a record holds an array, which its generated `equals` and `hashCode` compare by identity |
 | `tx0/java:index-of-positive` | strict | warning | fast | bug | the result of indexOf is compared with > 0, which misses a match at the start |
@@ -3612,10 +3991,16 @@ Indexes, iteration, keys and the contents of collections.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/cpp:container-changed-in-range-for` | default | error | fast | bug | a range `for` adds or removes elements of the container it iterates, which invalidates its iterators |
-| `tx0/cpp:erase-invalidates-loop-iterator` | default | error | fast | bug | a loop erases the element its iterator points to and then increments that iterator, which is no longer valid |
+| `tx0/cpp:container-changed-in-range-for` | recommended | error | fast | bug | a range `for` adds or removes elements of the container it iterates, which invalidates its iterators |
+| `tx0/cpp:erase-invalidates-loop-iterator` | recommended | error | fast | bug | a loop erases the element its iterator points to and then increments that iterator, which is no longer valid |
 | `tx0/cpp:strncmp-short-length` | recommended | warning | fast | bug | `strncmp` compares fewer characters than the string literal it is given has |
 | `tx0/cpp:auto-from-brace-list` | strict | note | fast | bug | a variable declared `auto` is initialized with `= {...}`, which makes it a `std::initializer_list` |
+
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/yaml:duplicate-key` | default | error | fast | bug | A mapping has the same key twice, and one of the values is lost |
 
 #### SQL
 
@@ -3678,7 +4063,7 @@ Strings, characters, escapes and regular expressions that do not match.
 | `tx0/python:regex-anchor-binds-one-alternative` | recommended | warning | fast | bug | a pattern starts with `^` or ends with `$` around several alternatives, but the anchor applies only to the first or last of them |
 | `tx0/python:regex-combining-mark-in-class` | recommended | warning | fast | bug | a character class of a pattern holds a combining mark, which is matched apart from the letter it decorates |
 | `tx0/python:regex-duplicate-class-member` | recommended | warning | fast | bug | a bracket set in a pattern names the same character twice |
-| `tx0/python:regex-empty-alternative` | recommended | warning | fast | bug | `||` or a `|` at either end of a pattern adds a choice that matches nothing at all |
+| `tx0/python:regex-empty-alternative` | recommended | warning | fast | bug | `\|\|` or a `\|` at either end of a pattern adds a choice that matches nothing at all |
 | `tx0/python:regex-empty-group` | recommended | warning | fast | bug | a pattern has parentheses with nothing between them |
 | `tx0/python:regex-lazy-quantifier-at-end` | recommended | warning | fast | bug | a pattern ends with a lazy quantifier, which then matches as little as possible, usually nothing |
 | `tx0/python:regex-repeated-empty` | recommended | warning | fast | bug | a quantifier of a pattern repeats a group that can match the empty string, so the repetition adds nothing but work |
@@ -3708,7 +4093,7 @@ Strings, characters, escapes and regular expressions that do not match.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/java:char-as-capacity` | default | warning | fast | bug | a character passed to a string builder's constructor sets its capacity, not its content |
-| `tx0/java:grapheme-in-regex-class` | default | warning | fast | bug | a character class of a regular expression contains a combining mark or joiner, so it matches the parts of a character separately, not the character |
+| `tx0/java:grapheme-in-regex-class` | default | warning | fast | bug | a character class of a regular expression contains a combining mark or joiner, so it matches the parts of a character separately |
 | `tx0/java:invalid-regex` | default | error | fast | bug | a pattern string is malformed, so Pattern.compile throws |
 | `tx0/java:regex-control-escape-range` | default | warning | fast | bug | a regular expression uses `\c` with a character outside `@` to `_`, so it matches a different character than the control character meant |
 | `tx0/java:regex-duplicate-alternative` | default | warning | fast | bug | an alternative of a regular expression repeats an earlier one, so it can never be the one that matches |
@@ -3787,9 +4172,9 @@ Strings, characters, escapes and regular expressions that do not match.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/sql:empty-string-comparison` | default | error | fast | bug | a value is compared with `''`, which Oracle treats as NULL, so the comparison is never true |
 | `tx0/sql:executesql-non-unicode` | default | error | fast | bug | `sp_executesql` is given its statement as a string literal without the `N` prefix |
 | `tx0/sql:string-addition` | default | error | fast | bug | two strings are joined with `+` in a dialect where `+` adds numbers |
+| `tx0/sql:empty-string-comparison` | recommended | error | fast | bug | a value is compared with `''`, which Oracle treats as NULL, so the comparison is never true |
 | `tx0/sql:string-type-without-length` | recommended | warning | fast | bug | a T-SQL string or binary type has no length, so values are cut to 1 or 30 characters |
 | `tx0/sql:unicode-literal-without-prefix` | strict | warning | fast | bug | a T-SQL string literal with characters outside ASCII has no `N` prefix |
 
@@ -3826,7 +4211,7 @@ Dates, durations, time zones, locales and character sets.
 | `tx0/python:strftime-hour-marker-mismatch` | default | warning | fast | bug | a date format uses the 12-hour `%I` without `%p`, or the 24-hour `%H` with `%p`, so the time reads wrong |
 | `tx0/python:naive-utc-datetime` | recommended | warning | fast | bug | `datetime.utcnow` or `utcfromtimestamp` makes a UTC time without a time zone |
 | `tx0/python:naive-datetime-now` | strict | warning | fast | bug | `datetime.now()` or `datetime.today()` makes a local time without a time zone |
-| `tx0/python:open-without-encoding` | strict | note | fast | bug | a file is opened in text mode without an encoding, so it is read with the platform's default |
+| `tx0/python:open-without-encoding` | strict | warning | fast | bug | a file is opened in text mode without an encoding, so it is read with the platform's default |
 
 #### Java
 
@@ -3957,8 +4342,8 @@ Overriding, constructors, cloning, serialization, finalizers and enums.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/kotlin:recursive-property-accessor` | default | error | fast | bug | a property's getter reads the property, or its setter assigns it, instead of `field` |
 | `tx0/kotlin:data-class-array-property` | recommended | warning | fast | bug | a data class has an array property, which its `equals` and `hashCode` compare by identity |
+| `tx0/kotlin:recursive-property-accessor` | recommended | error | fast | bug | a property's getter reads the property, or its setter assigns it, instead of `field` |
 
 #### C
 
@@ -4030,7 +4415,7 @@ Repeated work and searches that cost more than they need to.
 | `tx0/go:defer-in-loop` | recommended | warning | fast | performance, resources | a `defer` inside a loop runs only when the function returns |
 | `tx0/go:lowercase-comparison` | recommended | warning | fast | performance | two strings are converted to one case to compare them, where `EqualFold` compares in place |
 | `tx0/go:timer-per-iteration` | recommended | warning | fast | performance | `time.After` in a `select` inside a loop makes a new timer on every iteration |
-| `tx0/go:compare-for-equality` | strict | warning | fast | style, performance | the three-way `Compare` of `strings` or `bytes` is used only to test equality |
+| `tx0/go:compare-for-equality` | all | warning | fast | style, performance | the three-way `Compare` of `strings` or `bytes` is used only to test equality |
 
 #### Python
 
@@ -4145,6 +4530,24 @@ Repeated work and searches that cost more than they need to.
 | `tx0/cpp:postfix-increment-of-iterator` | strict | note | fast | performance | the step of a `for` loop increments an iterator with `it++`, which copies the iterator for a value nobody uses |
 | `tx0/cpp:strlen-in-loop-condition` | strict | warning | fast | performance | the condition of a loop calls `strlen` on a string the loop does not change, once per step |
 
+#### Dockerfile
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/dockerfile:apk-cache-kept` | strict | note | fast | performance | `apk add` keeps the package index in the layer |
+| `tx0/dockerfile:apt-installs-recommends` | strict | note | fast | performance | apt-get installs recommended packages as well as the ones named |
+| `tx0/dockerfile:apt-lists-kept` | strict | note | fast | performance | A step installs with apt-get and leaves the package lists in its layer |
+| `tx0/dockerfile:dnf-cache-kept` | strict | note | fast | performance | yum or dnf installs packages and leaves its cache in the layer |
+| `tx0/dockerfile:pip-cache-kept` | strict | note | fast | performance | pip installs packages and keeps its download cache in the layer |
+
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/actions:missing-timeout` | strict | note | fast | performance | A job sets no timeout, so a hung job runs for six hours |
+| `tx0/kubernetes:missing-resource-limits` | strict | note | fast | performance | A container sets no memory limit, so it can take the memory of its node |
+| `tx0/kubernetes:missing-resource-requests` | strict | note | fast | performance | A container requests no CPU or memory, so the scheduler places it blindly |
+
 #### SQL
 
 | Rule | Tier | Level | Depth | Tags | Finds |
@@ -4196,8 +4599,8 @@ Allocations, copies, boxing and string building.
 |---|---|---|---|---|---|
 | `tx0/go:range-over-rune-conversion` | recommended | warning | fast | performance | a string is converted to runes only to range over them, which ranging over the string does |
 | `tx0/go:buffer-conversion` | strict | warning | fast | performance | the content of a buffer is converted between string and bytes instead of read in the wanted form |
-| `tx0/go:print-of-sprintf` | strict | warning | fast | style, performance | a string formatted with `fmt.Sprintf` is printed right away instead of formatting while printing |
 | `tx0/go:string-concat-in-loop` | strict | warning | fast | performance | a string grows by `+=` in a loop, which copies it on every iteration |
+| `tx0/go:print-of-sprintf` | all | warning | fast | style, performance | a string formatted with `fmt.Sprintf` is printed right away instead of formatting while printing |
 
 #### Python
 
@@ -4286,11 +4689,11 @@ Allocations, copies, boxing and string building.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/cpp:return-std-move` | default | warning | fast | performance | a local variable or by-value parameter is returned through `std::move`, which prevents copy elision |
 | `tx0/cpp:heavy-parameter-copied` | recommended | warning | fast | performance | a string or container parameter is taken by value and only read, so every call copies it for nothing |
 | `tx0/cpp:move-of-const` | recommended | warning | fast | performance | `std::move` is applied to a `const` object, which cannot be moved from and is copied instead |
 | `tx0/cpp:move-operation-without-noexcept` | recommended | warning | fast | performance | a move constructor or move assignment is not `noexcept`, so containers copy elements instead of moving them |
 | `tx0/cpp:range-for-copies-element` | recommended | warning | fast | performance | a range `for` copies each string or container element into a loop variable that is only read |
+| `tx0/cpp:return-std-move` | recommended | warning | fast | performance | a local variable or by-value parameter is returned through `std::move`, which prevents copy elision |
 | `tx0/cpp:emplace-of-temporary` | strict | note | fast | performance | `emplace_back` or `emplace` is given a pair or tuple built in place, which constructs a temporary and moves it |
 | `tx0/cpp:redundant-c-str-copy` | strict | note | fast | performance | a `std::string` is built from `c_str()` of another string, which measures it again and drops the length |
 | `tx0/cpp:stream-endl` | strict | note | fast | performance | `std::endl` ends a line in a stream and also flushes it, which is slow when done for every line |
@@ -4404,25 +4807,34 @@ Regular expressions that backtrack or are compiled again and again.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/python:regex-exponential-backtracking` | default | warning | fast | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/python:regex-nested-repetition` | recommended | warning | fast | security, cwe-1333, performance | a repeated group of a pattern holds a part that is itself repeated without bound and can match the same text, which backtracks exponentially |
-| `tx0/python:regex-char-alternation` | strict | warning | fast | performance | a group of a regular expression chooses between single characters with `|` |
+| `tx0/python:regex-char-alternation` | strict | warning | fast | performance | a group of a regular expression chooses between single characters with `\|` |
 | `tx0/python:regex-lazy-dot-before-char` | strict | note | fast | performance | a pattern uses a lazy `.*?` or `.+?` followed by one character, where a negated class finds the same text without backtracking |
 | `tx0/python:regex-plain-substitution` | strict | note | fast | performance | `re.sub` replaces a pattern without special characters, which `str.replace` does without a regular expression |
+| `tx0/python:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| `tx0/python:regex-polynomial-backtracking` | all | note | fast | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 #### JavaScript and TypeScript
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/ts:regex-backtracking-on-input` | default | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| `tx0/ts:regex-exponential-backtracking` | default | warning | fast | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/ts:regex-nested-repetition` | recommended | warning | fast | security, cwe-1333 | an unbounded repetition in a regular expression contains another one, which can backtrack exponentially |
+| `tx0/ts:regex-polynomial-backtracking` | all | note | fast | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 #### Java
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/java:regex-exponential-backtracking` | default | warning | fast | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/java:regex-compiled-in-loop` | recommended | warning | fast | performance | a constant regular expression is compiled inside a loop, so the same pattern is parsed on every pass |
 | `tx0/java:regex-nested-quantifier` | recommended | warning | fast | bug, security, cwe-1333 | a repeated part of a regular expression contains another unbounded repetition, which can take exponential time |
 | `tx0/java:regex-replace-literal` | recommended | warning | fast | performance | `replaceAll` is given a pattern with no regular expression syntax |
-| `tx0/java:regex-char-alternation` | strict | warning | fast | style, performance | a choice between single characters in a regular expression is written with | instead of a class |
+| `tx0/java:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| `tx0/java:regex-char-alternation` | all | warning | fast | style, performance | a choice between single characters in a regular expression is written with \| instead of a class |
+| `tx0/java:regex-polynomial-backtracking` | all | note | fast | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 #### Kotlin
 
@@ -4434,8 +4846,11 @@ Regular expressions that backtrack or are compiled again and again.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/php:regex-exponential-backtracking` | default | warning | fast | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/php:regex-from-request` | recommended | warning | fast | security, cwe-1333 | a regular expression is built from request input |
 | `tx0/php:regex-for-literal` | strict | note | fast | performance | a regular expression matches only a fixed string |
+| `tx0/php:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| `tx0/php:regex-polynomial-backtracking` | all | note | fast | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 #### Rust
 
@@ -4448,8 +4863,11 @@ Regular expressions that backtrack or are compiled again and again.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/csharp:regex-exponential-backtracking` | default | warning | fast | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/csharp:regex-built-in-loop` | recommended | warning | fast | performance | a `Regex` is created inside a loop, so its pattern is parsed again on every round |
 | `tx0/csharp:regex-without-timeout` | strict | warning | fast | security, cwe-1333 | a regular expression built from a variable pattern runs without a timeout |
+| `tx0/csharp:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| `tx0/csharp:regex-polynomial-backtracking` | all | note | fast | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 ## Maintainability
 
@@ -4463,59 +4881,59 @@ Size and complexity of functions, classes and files.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/go:deep-nesting` | recommended | warning | fast | maintainability | control statements are nested deeper than the configured maximum |
-| `tx0/go:high-complexity` | recommended | warning | fast | maintainability | a function has more independent paths through it than the configured maximum |
-| `tx0/go:long-function` | recommended | warning | fast | maintainability | a function has more lines of code than the configured maximum |
-| `tx0/go:long-parameter-list` | recommended | warning | fast | maintainability | a function takes more parameters than the configured maximum |
-| `tx0/go:complex-condition` | strict | warning | fast | maintainability | a boolean expression chains more `&&` and `||` operators than the configured maximum |
 | `tx0/go:exported-returns-unexported` | strict | warning | fast | smell | an exported function returns a value of an unexported type |
 | `tx0/go:large-interface` | strict | warning | fast | maintainability | an interface declares more methods than the configured maximum |
 | `tx0/go:large-struct` | strict | warning | fast | maintainability | a struct declares more fields than the configured maximum |
-| `tx0/go:large-switch` | strict | warning | fast | maintainability | a switch has more cases than the configured maximum |
-| `tx0/go:long-case-clause` | strict | warning | fast | maintainability | a case of a switch has more lines of code than the configured maximum |
-| `tx0/go:long-file` | strict | warning | fast | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/go:many-results` | strict | warning | fast | maintainability | a function returns more results than the configured maximum |
 | `tx0/go:nested-anonymous-struct` | strict | warning | fast | maintainability | anonymous struct types are nested three levels deep |
-| `tx0/go:nesting-weighted-complexity` | strict | warning | fast | maintainability | a function's branches, weighted by how deeply they are nested, exceed the configured maximum |
-| `tx0/go:switch-in-case` | strict | warning | fast | maintainability | a switch is written inside a case of another switch |
-| `tx0/go:too-many-returns` | strict | warning | fast | maintainability | a function has more `return` statements than the configured maximum |
+| `tx0/go:nested-switch` | strict | warning | fast | maintainability | a switch is written inside a case of another switch |
+| `tx0/go:complex-condition` | all | warning | fast | maintainability | a boolean expression chains more `&&` and `\|\|` operators than the configured maximum |
+| `tx0/go:cyclomatic-complexity` | all | warning | fast | maintainability | a function has more independent paths through it than the configured maximum |
+| `tx0/go:deep-nesting` | all | warning | fast | maintainability | control statements are nested deeper than the configured maximum |
+| `tx0/go:long-case-clause` | all | warning | fast | maintainability | a case of a switch has more lines of code than the configured maximum |
+| `tx0/go:long-file` | all | warning | fast | maintainability | a file has more lines of code than the configured maximum |
+| `tx0/go:long-function` | all | warning | fast | maintainability | a function has more lines of code than the configured maximum |
+| `tx0/go:nesting-weighted-complexity` | all | warning | fast | maintainability | a function's branches, weighted by how deeply they are nested, exceed the configured maximum |
+| `tx0/go:too-many-cases` | all | warning | fast | maintainability | a switch has more cases than the configured maximum |
+| `tx0/go:too-many-parameters` | all | warning | fast | maintainability | a function takes more parameters than the configured maximum |
+| `tx0/go:too-many-returns` | all | warning | fast | maintainability | a function has more `return` statements than the configured maximum |
 
 #### Python
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/python:cyclomatic-complexity` | recommended | warning | fast | maintainability | a function has more independent paths than the limit |
-| `tx0/python:nesting-depth` | recommended | warning | fast | maintainability | control statements are nested deeper than the limit |
 | `tx0/python:several-calls-in-raises-block` | recommended | warning | fast | maintainability | a block that expects an exception or a warning holds several statements, so it is unclear which one is meant to raise |
-| `tx0/python:tangled-function` | recommended | warning | fast | maintainability | a function's branches and loops, weighted by how deep they nest, exceed the configured limit |
-| `tx0/python:boolean-complexity` | strict | warning | fast | maintainability | an expression joins more conditions with `and` and `or` than the limit |
-| `tx0/python:complex-class` | strict | warning | fast | maintainability | the methods of a class together have more paths than the configured limit |
-| `tx0/python:file-length` | strict | warning | fast | maintainability | a module has more lines of code than the limit |
-| `tx0/python:function-length` | strict | warning | fast | maintainability | a function exceeds the configured count of code lines |
-| `tx0/python:many-instance-attributes` | strict | warning | fast | maintainability | the methods of a class assign more attributes of `self` than the configured limit |
-| `tx0/python:too-many-locals` | strict | warning | fast | maintainability | a function binds more local variables than the configured limit |
-| `tx0/python:too-many-parameters` | strict | warning | fast | maintainability | a function takes more parameters than the limit |
-| `tx0/python:too-many-returns` | strict | warning | fast | maintainability | a function has more `return` statements than the limit |
+| `tx0/python:complex-class` | all | warning | fast | maintainability | the methods of a class together have more paths than the configured limit |
+| `tx0/python:complex-condition` | all | warning | fast | maintainability | an expression joins more conditions with `and` and `or` than the limit |
+| `tx0/python:cyclomatic-complexity` | all | warning | fast | maintainability | a function has more independent paths than the limit |
+| `tx0/python:deep-nesting` | all | warning | fast | maintainability | control statements are nested deeper than the limit |
+| `tx0/python:long-file` | all | warning | fast | maintainability | a module has more lines of code than the limit |
+| `tx0/python:long-function` | all | warning | fast | maintainability | a function exceeds the configured count of code lines |
+| `tx0/python:nesting-weighted-complexity` | all | warning | fast | maintainability | a function's branches and loops, weighted by how deep they nest, exceed the configured limit |
+| `tx0/python:too-many-fields` | all | warning | fast | maintainability | the methods of a class assign more attributes of `self` than the configured limit |
+| `tx0/python:too-many-locals` | all | warning | fast | maintainability | a function binds more local variables than the configured limit |
+| `tx0/python:too-many-parameters` | all | warning | fast | maintainability | a function takes more parameters than the limit |
+| `tx0/python:too-many-returns` | all | warning | fast | maintainability | a function has more `return` statements than the limit |
 
 #### JavaScript and TypeScript
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/ts:branch-count` | recommended | warning | fast | maintainability | a function has more decision points than the configured maximum |
-| `tx0/ts:case-count` | recommended | warning | fast | maintainability | a switch has more cases than the configured maximum |
-| `tx0/ts:deep-function-nesting` | recommended | warning | fast | maintainability | functions are nested inside each other deeper than the configured maximum |
-| `tx0/ts:logical-operator-count` | recommended | warning | fast | maintainability | an expression chains more `&&`, `||` and `??` operators than the configured maximum |
-| `tx0/ts:long-function-body` | recommended | warning | fast | maintainability | a function body spans more lines than the configured maximum |
-| `tx0/ts:nesting-depth` | recommended | warning | fast | maintainability | control statements are nested deeper than the configured maximum |
-| `tx0/ts:nesting-weighted-complexity` | recommended | warning | fast | maintainability | a function's branches, weighted by how deeply they are nested, add up to more than the configured maximum |
-| `tx0/ts:parameter-count` | recommended | warning | fast | maintainability | a function takes more parameters than the configured maximum |
-| `tx0/ts:class-member-count` | strict | warning | fast | maintainability | a class declares more members than the configured maximum |
-| `tx0/ts:file-length` | strict | warning | fast | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/ts:json-deep-clone` | strict | warning | fast | smell | an object is copied by printing it as JSON and parsing it again |
 | `tx0/ts:loop-with-several-exits` | strict | warning | fast | smell | a loop body leaves the iteration or the loop with more than one `break` or `continue` |
-| `tx0/ts:return-count` | strict | warning | fast | maintainability | a function has more `return` statements than the configured maximum |
-| `tx0/ts:switch-in-switch` | strict | warning | fast | maintainability | a switch is inside a case of another switch |
+| `tx0/ts:nested-switch` | strict | warning | fast | maintainability | a switch is inside a case of another switch |
+| `tx0/ts:complex-condition` | all | warning | fast | maintainability | an expression chains more `&&`, `\|\|` and `??` operators than the configured maximum |
+| `tx0/ts:cyclomatic-complexity` | all | warning | fast | maintainability | a function has more decision points than the configured maximum |
+| `tx0/ts:deep-function-nesting` | all | warning | fast | maintainability | functions are nested inside each other deeper than the configured maximum |
+| `tx0/ts:deep-nesting` | all | warning | fast | maintainability | control statements are nested deeper than the configured maximum |
+| `tx0/ts:long-file` | all | warning | fast | maintainability | a file has more lines of code than the configured maximum |
+| `tx0/ts:long-function` | all | warning | fast | maintainability | a function body spans more lines than the configured maximum |
+| `tx0/ts:nesting-weighted-complexity` | all | warning | fast | maintainability | a function's branches, weighted by how deeply they are nested, add up to more than the configured maximum |
 | `tx0/ts:regex-complexity` | all | warning | fast | maintainability | a regular expression has more groups, alternatives, classes and quantifiers than the configured maximum |
+| `tx0/ts:too-many-cases` | all | warning | fast | maintainability | a switch has more cases than the configured maximum |
+| `tx0/ts:too-many-members` | all | warning | fast | maintainability | a class declares more members than the configured maximum |
+| `tx0/ts:too-many-parameters` | all | warning | fast | maintainability | a function takes more parameters than the configured maximum |
+| `tx0/ts:too-many-returns` | all | warning | fast | maintainability | a function has more `return` statements than the configured maximum |
 
 #### Java
 
@@ -4523,38 +4941,38 @@ Size and complexity of functions, classes and files.
 |---|---|---|---|---|---|
 | `tx0/java:several-main-methods` | recommended | warning | fast | smell | a class declares more than one method named `main`, so which one starts the program depends on the launcher's rules |
 | `tx0/java:brain-method` | strict | warning | fast | maintainability | a method is long, branches a lot and nests deeply at once, the mark of a method that does the work of several |
-| `tx0/java:class-fan-out` | strict | warning | fast | maintainability | a class refers to more distinct types than the limit |
 | `tx0/java:complex-regex` | strict | warning | fast | maintainability | a regular expression has more parts than the limit, so it is hard to read and to change safely |
-| `tx0/java:cyclomatic-complexity` | strict | warning | fast | maintainability | a method has more independent paths through it than the limit |
-| `tx0/java:deep-nesting` | strict | warning | fast | maintainability | control statements are nested deeper than the limit |
-| `tx0/java:field-count` | strict | warning | fast | maintainability | the number of fields of a class is above the limit |
-| `tx0/java:long-anonymous-class` | strict | warning | fast | maintainability | an anonymous class has more lines of code than the limit |
-| `tx0/java:long-boolean-expression` | strict | warning | fast | maintainability | a boolean expression joins more conditions with `&&` and `||` than the limit |
-| `tx0/java:long-case` | strict | warning | fast | maintainability | a `case` of a `switch` has more lines of code than the limit |
-| `tx0/java:long-file` | strict | warning | fast | maintainability | a file has more lines of code than the limit |
 | `tx0/java:long-inner-class` | strict | warning | fast | maintainability | a nested or anonymous class has more lines of code than the limit, so it hides a class's worth of logic inside another |
-| `tx0/java:long-lambda` | strict | warning | fast | maintainability | a lambda body has more lines of code than the limit |
-| `tx0/java:long-method` | strict | warning | fast | maintainability | a method body has more lines of code than the limit |
-| `tx0/java:long-parameter-list` | strict | warning | fast | maintainability | the parameter list of a method or constructor is longer than the limit |
-| `tx0/java:many-loop-jumps` | strict | warning | fast | maintainability | a loop has more exits and restarts than the limit allows |
-| `tx0/java:method-count` | strict | warning | fast | maintainability | the number of methods of a type is above the limit |
 | `tx0/java:nested-conditional` | strict | warning | fast | maintainability | a conditional expression is nested inside another one |
-| `tx0/java:nesting-weighted-complexity` | strict | warning | fast | maintainability | a method's branches, weighted by how deep they are nested, add up past the limit |
-| `tx0/java:return-count` | strict | warning | fast | maintainability | the number of `return` statements in a method is above the limit |
 | `tx0/java:several-loggers` | strict | warning | fast | smell | a class declares more than one logger, so its messages are split across categories for no clear reason |
 | `tx0/java:several-top-level-types` | strict | warning | fast | maintainability | a file declares more than one top-level type |
 | `tx0/java:static-import-count` | strict | warning | fast | maintainability | a file has more static imports than the limit, so it is hard to tell where its unqualified names come from |
+| `tx0/java:class-fan-out` | all | warning | fast | maintainability | a class refers to more distinct types than the limit |
+| `tx0/java:complex-condition` | all | warning | fast | maintainability | a boolean expression joins more conditions with `&&` and `\|\|` than the limit |
+| `tx0/java:cyclomatic-complexity` | all | warning | fast | maintainability | a method has more independent paths through it than the limit |
 | `tx0/java:deep-class-hierarchy` | all | note | project | maintainability | a class has more superclasses than the configured limit |
+| `tx0/java:deep-nesting` | all | warning | fast | maintainability | control statements are nested deeper than the limit |
+| `tx0/java:long-anonymous-class` | all | warning | fast | maintainability | an anonymous class has more lines of code than the limit |
+| `tx0/java:long-case-clause` | all | warning | fast | maintainability | a `case` of a `switch` has more lines of code than the limit |
+| `tx0/java:long-file` | all | warning | fast | maintainability | a file has more lines of code than the limit |
+| `tx0/java:long-function` | all | warning | fast | maintainability | a method body has more lines of code than the limit |
+| `tx0/java:long-lambda` | all | warning | fast | maintainability | a lambda body has more lines of code than the limit |
+| `tx0/java:many-loop-jumps` | all | warning | fast | maintainability | a loop has more exits and restarts than the limit allows |
+| `tx0/java:nesting-weighted-complexity` | all | warning | fast | maintainability | a method's branches, weighted by how deep they are nested, add up past the limit |
+| `tx0/java:too-many-fields` | all | warning | fast | maintainability | the number of fields of a class is above the limit |
+| `tx0/java:too-many-methods` | all | warning | fast | maintainability | the number of methods of a type is above the limit |
+| `tx0/java:too-many-parameters` | all | warning | fast | maintainability | the parameter list of a method or constructor is longer than the limit |
+| `tx0/java:too-many-returns` | all | warning | fast | maintainability | the number of `return` statements in a method is above the limit |
 
 #### Kotlin
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/kotlin:elvis-returns-null` | default | warning | fast | smell | `?: null` gives `null` when the value is already `null` |
+| `tx0/kotlin:elvis-returns-null` | recommended | warning | fast | smell | `?: null` gives `null` when the value is already `null` |
 | `tx0/kotlin:nested-implicit-it` | recommended | warning | fast | smell | a lambda uses the implicit `it` inside another lambda that has an implicit `it` too |
 | `tx0/kotlin:nesting-weighted-complexity` | recommended | warning | fast | maintainability | a function is harder to follow than the configured maximum, counting branches by how deeply they are nested |
 | `tx0/kotlin:null-check-returns-same` | recommended | warning | fast | smell | `if (x != null) x else null` gives back `x` in both cases |
-| `tx0/kotlin:complex-boolean-expression` | strict | warning | fast | maintainability | a condition combines more `&&` and `||` operators than the configured maximum |
+| `tx0/kotlin:complex-boolean-expression` | strict | warning | fast | maintainability | a condition combines more `&&` and `\|\|` operators than the configured maximum |
 | `tx0/kotlin:cyclomatic-complexity` | strict | warning | fast | maintainability | a function has more independent paths than the configured maximum |
 | `tx0/kotlin:deep-nesting` | strict | warning | fast | maintainability | control structures are nested deeper than the configured maximum |
 | `tx0/kotlin:long-file` | strict | warning | fast | maintainability | a file has more lines of code than the configured maximum |
@@ -4570,24 +4988,24 @@ Size and complexity of functions, classes and files.
 |---|---|---|---|---|---|
 | `tx0/c:case-label-in-nested-block` | recommended | warning | fast | smell | a `case` or `default` label of a `switch` stands inside a nested block or statement |
 | `tx0/c:array-parameter-with-size` | strict | warning | fast | smell | a parameter is declared as an array with a length, which the compiler ignores |
-| `tx0/c:boolean-expression-complexity` | strict | warning | fast | maintainability | a condition joins more `&&` and `||` operators than the configured maximum |
 | `tx0/c:calloc-size-first` | strict | warning | fast | smell | `calloc` is given the size of an element first and the number of elements second |
-| `tx0/c:cognitive-complexity` | strict | warning | fast | maintainability | a function is harder to follow than the configured maximum, counting nesting and breaks in its flow |
-| `tx0/c:cyclomatic-complexity` | strict | warning | fast | maintainability | a function has more independent paths than the configured maximum |
 | `tx0/c:deep-pointer-nesting` | strict | warning | fast | maintainability | a declaration has more than two levels of pointers |
-| `tx0/c:file-length` | strict | warning | fast | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/c:function-count` | strict | warning | fast | maintainability | a file defines more functions than the configured maximum |
-| `tx0/c:function-length` | strict | warning | fast | maintainability | a function body has more lines of code than the configured maximum |
 | `tx0/c:include-count` | strict | warning | fast | maintainability | a file includes more headers than the configured maximum |
-| `tx0/c:local-variable-count` | strict | warning | fast | maintainability | a function declares more local variables than the configured maximum |
 | `tx0/c:loop-with-several-breaks` | strict | warning | fast | maintainability | a loop is left by more than one `break` |
 | `tx0/c:nested-conditional` | strict | warning | fast | smell | a conditional expression is nested in another one |
 | `tx0/c:nested-switch` | strict | warning | fast | maintainability | a `switch` stands inside a `case` of another `switch` |
-| `tx0/c:nesting-depth` | strict | warning | fast | maintainability | control statements are nested deeper than the configured maximum |
-| `tx0/c:parameter-count` | strict | warning | fast | maintainability | a function takes more parameters than the configured maximum |
-| `tx0/c:return-count` | strict | warning | fast | maintainability | a function has more `return` statements than the configured maximum |
-| `tx0/c:struct-field-count` | strict | warning | fast | maintainability | a struct has more fields than the configured maximum |
-| `tx0/c:switch-case-count` | strict | warning | fast | maintainability | a `switch` has more cases than the configured maximum |
+| `tx0/c:complex-condition` | all | warning | fast | maintainability | a condition joins more `&&` and `\|\|` operators than the configured maximum |
+| `tx0/c:cyclomatic-complexity` | all | warning | fast | maintainability | a function has more independent paths than the configured maximum |
+| `tx0/c:deep-nesting` | all | warning | fast | maintainability | control statements are nested deeper than the configured maximum |
+| `tx0/c:long-file` | all | warning | fast | maintainability | a file has more lines of code than the configured maximum |
+| `tx0/c:long-function` | all | warning | fast | maintainability | a function body has more lines of code than the configured maximum |
+| `tx0/c:nesting-weighted-complexity` | all | warning | fast | maintainability | a function is harder to follow than the configured maximum, counting nesting and breaks in its flow |
+| `tx0/c:too-many-cases` | all | warning | fast | maintainability | a `switch` has more cases than the configured maximum |
+| `tx0/c:too-many-fields` | all | warning | fast | maintainability | a struct has more fields than the configured maximum |
+| `tx0/c:too-many-locals` | all | warning | fast | maintainability | a function declares more local variables than the configured maximum |
+| `tx0/c:too-many-parameters` | all | warning | fast | maintainability | a function takes more parameters than the configured maximum |
+| `tx0/c:too-many-returns` | all | warning | fast | maintainability | a function has more `return` statements than the configured maximum |
 
 #### PHP
 
@@ -4610,7 +5028,7 @@ Size and complexity of functions, classes and files.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/rust:complex-condition` | recommended | warning | fast | maintainability | a boolean expression has more `&&` and `||` operators than the configured maximum |
+| `tx0/rust:complex-condition` | recommended | warning | fast | maintainability | a boolean expression has more `&&` and `\|\|` operators than the configured maximum |
 | `tx0/rust:deep-nesting` | recommended | warning | fast | maintainability | control flow is nested deeper than the configured maximum |
 | `tx0/rust:high-complexity` | recommended | warning | fast | maintainability | a function has more decision points than the configured maximum |
 | `tx0/rust:long-file` | recommended | warning | fast | maintainability | a file has more lines than the configured maximum |
@@ -4625,7 +5043,7 @@ Size and complexity of functions, classes and files.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/csharp:complex-condition` | recommended | warning | fast | maintainability | a condition combines more `&&` and `||` operators than the configured maximum |
+| `tx0/csharp:complex-condition` | recommended | warning | fast | maintainability | a condition combines more `&&` and `\|\|` operators than the configured maximum |
 | `tx0/csharp:deep-nesting` | recommended | warning | fast | maintainability | statements are nested deeper than the configured maximum |
 | `tx0/csharp:high-complexity` | recommended | warning | fast | maintainability | a method has more independent paths than the configured maximum |
 | `tx0/csharp:long-method` | recommended | warning | fast | maintainability | a method has more lines of code than the configured maximum |
@@ -4644,7 +5062,7 @@ Size and complexity of functions, classes and files.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/cpp:nested-conditional` | strict | warning | fast | smell | a conditional expression is nested in another one |
-| `tx0/cpp:boolean-expression-complexity` | all | warning | fast | maintainability | a condition joins more `&&` and `||` operators than the configured maximum |
+| `tx0/cpp:boolean-expression-complexity` | all | warning | fast | maintainability | a condition joins more `&&` and `\|\|` operators than the configured maximum |
 | `tx0/cpp:class-member-count` | all | warning | fast | maintainability | a class declares more member functions than the limit, which suggests it does several jobs |
 | `tx0/cpp:cyclomatic-complexity` | all | warning | fast | maintainability | a function has more independent paths than the configured maximum |
 | `tx0/cpp:file-length` | all | warning | fast | maintainability | a file has more lines of code than the configured maximum |
@@ -4701,7 +5119,7 @@ Code, literals and branches written twice.
 |---|---|---|---|---|---|
 | `tx0/go:duplicate-import` | recommended | warning | fast | maintainability | a file imports the same package twice under different names |
 | `tx0/go:identical-functions` | strict | warning | fast | maintainability | two functions of a file have the same parameters, results and body |
-| `tx0/go:repeated-string-literal` | strict | warning | fast | maintainability | the same string literal is written more times than the configured maximum in one file |
+| `tx0/go:repeated-string-literal` | all | warning | fast | maintainability | the same string literal is written more times than the configured maximum in one file |
 
 #### Python
 
@@ -4710,9 +5128,9 @@ Code, literals and branches written twice.
 | `tx0/python:duplicate-import` | recommended | warning | fast | smell | the same module or name is imported twice in one scope |
 | `tx0/python:duplicate-parametrize-case` | recommended | warning | fast | smell | `pytest.mark.parametrize` lists the same case twice |
 | `tx0/python:repeated-branch-body` | recommended | warning | fast | maintainability | two branches of an if-elif chain have the same body, so their conditions could be joined |
-| `tx0/python:duplicate-function-body` | strict | warning | fast | maintainability | two functions of a file have the same body |
-| `tx0/python:duplicate-string-literal` | strict | note | fast | maintainability | the same string literal is written several times in one file |
 | `tx0/python:same-literal-every-return` | strict | warning | fast | maintainability | every `return` of a function gives the same literal, so the result tells the caller nothing |
+| `tx0/python:identical-functions` | all | warning | fast | maintainability | two functions of a file have the same body |
+| `tx0/python:repeated-string-literal` | all | note | fast | maintainability | the same string literal is written several times in one file |
 
 #### JavaScript and TypeScript
 
@@ -4720,16 +5138,16 @@ Code, literals and branches written twice.
 |---|---|---|---|---|---|
 | `tx0/ts:repeated-collection-element` | recommended | warning | fast | smell | the initial values of a `Set` list the same literal twice |
 | `tx0/ts:repeated-type-member` | recommended | warning | fast | smell | a union or intersection type lists the same type twice |
-| `tx0/ts:duplicate-string` | strict | warning | fast | maintainability | the same string literal is written more often than the configured maximum in a file |
-| `tx0/ts:identical-function-bodies` | strict | warning | fast | maintainability | two functions in a file have the same body |
+| `tx0/ts:identical-functions` | strict | warning | fast | maintainability | two functions in a file have the same body |
 | `tx0/ts:scattered-overloads` | strict | warning | fast | smell | the overload signatures of a function or method are not next to each other |
+| `tx0/ts:repeated-string-literal` | all | warning | fast | maintainability | the same string literal is written more often than the configured maximum in a file |
 
 #### Java
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/java:regex-duplicate-class-member` | recommended | warning | fast | smell | a bracket expression in a pattern names one character more than once |
-| `tx0/java:repeated-string-literal` | strict | warning | fast | maintainability | the same string literal is written several times in a file |
+| `tx0/java:repeated-string-literal` | all | warning | fast | maintainability | the same string literal is written several times in a file |
 
 #### Kotlin
 
@@ -4774,10 +5192,10 @@ Code, literals and branches written twice.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/css:duplicate-declaration` | default | warning | fast | smell | a block repeats a declaration with the same value |
-| `tx0/css:duplicate-selector-in-list` | default | warning | fast | smell | a selector list repeats a selector |
+| `tx0/css:duplicate-declaration` | recommended | warning | fast | smell | a block repeats a declaration with the same value |
 | `tx0/css:duplicate-import` | recommended | warning | fast | smell | a stylesheet imports the same file twice |
 | `tx0/css:duplicate-selector` | recommended | warning | fast | smell | a selector is written as a rule twice at the same level |
+| `tx0/css:duplicate-selector-in-list` | recommended | warning | fast | smell | a selector list repeats a selector |
 
 ### `maintainability/dead-code`
 
@@ -4802,7 +5220,7 @@ Unused, empty and commented-out code.
 | `tx0/python:unused-variable` | recommended | warning | fast | maintainability | a local variable is assigned but never read |
 | `tx0/python:useless-reraise` | recommended | warning | fast | smell | every `except` clause of a `try` raises the caught exception again unchanged |
 | `tx0/python:write-only-private-field` | recommended | warning | fast | smell | a class assigns a private attribute `self.__name` that nothing reads |
-| `tx0/python:disabled-code-comment` | strict | note | fast | smell | a comment holds code that was switched off |
+| `tx0/python:commented-out-code` | strict | note | fast | smell | a comment holds code that was switched off |
 | `tx0/python:empty-block` | strict | note | fast | maintainability | an `if`, loop or `with` block holds only `pass` and no comment saying why |
 | `tx0/python:empty-function` | strict | note | fast | maintainability | a function's body is only `pass`, with no docstring or comment saying why it is empty |
 | `tx0/python:unused-parameter` | strict | note | fast | maintainability | a parameter of a function is never used in its body |
@@ -4820,7 +5238,7 @@ Unused, empty and commented-out code.
 | `tx0/ts:unused-local` | recommended | warning | fast | smell | a local variable, function or class is declared but never read |
 | `tx0/ts:write-only-collection` | recommended | warning | fast | smell | an array, set or map is filled but never read |
 | `tx0/ts:body-left-empty` | strict | warning | fast | smell | a function or method has an empty body without a comment that says why |
-| `tx0/ts:disabled-code-comment` | strict | warning | fast | maintainability | a comment holds code that was switched off |
+| `tx0/ts:commented-out-code` | strict | warning | fast | maintainability | a comment holds code that was switched off |
 | `tx0/ts:empty-class` | strict | warning | fast | smell | a class declares no members and extends nothing |
 | `tx0/ts:export-never-imported` | strict | warning | project | smell, maintainability | a module exports a name that no other module of the project imports |
 | `tx0/ts:unused-trailing-parameter` | strict | warning | fast | smell | the last parameters of a function are never used in its body |
@@ -4829,18 +5247,18 @@ Unused, empty and commented-out code.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/java:loop-value-never-read` | default | warning | fast | smell | a variable is updated on each pass of a loop, but only its own updates ever read it |
-| `tx0/java:dead-local-variable` | recommended | warning | fast | smell | a local variable is never read or written after its declaration |
 | `tx0/java:dead-private-field` | recommended | warning | fast | smell | nothing in its file reads or writes a private field |
 | `tx0/java:dead-private-type` | recommended | warning | fast | smell | nothing in its file refers to a private nested type |
 | `tx0/java:dead-store` | recommended | warning | fast | smell | a value is assigned to a local variable, and every path overwrites it or ends before reading it |
 | `tx0/java:empty-block` | recommended | warning | fast | smell | a block of an `if`, `else`, `try`, `finally`, `synchronized` or initializer is empty |
 | `tx0/java:empty-source-file` | recommended | warning | fast | maintainability | a source file declares no type, method or module, so it holds nothing to compile |
 | `tx0/java:ignored-private-parameter` | recommended | warning | fast | smell | a private method ignores one of its parameters |
+| `tx0/java:loop-value-never-read` | recommended | warning | fast | smell | a variable is updated on each pass of a loop, but only its own updates ever read it |
 | `tx0/java:raw-empty-collection` | recommended | warning | fast | smell | an empty collection constant of raw type is used instead of its typed factory method |
 | `tx0/java:regex-empty-group` | recommended | warning | fast | smell | a group of a regular expression is empty, so it matches nothing |
 | `tx0/java:uncalled-private-method` | recommended | warning | fast | smell | nothing in its file calls a private method |
-| `tx0/java:code-in-comment` | strict | warning | fast | maintainability | a comment holds code that was switched off |
+| `tx0/java:unused-variable` | recommended | warning | fast | smell | a local variable is never read or written after its declaration |
+| `tx0/java:commented-out-code` | strict | warning | fast | maintainability | a comment holds code that was switched off |
 | `tx0/java:empty-class` | strict | warning | fast | smell | a class declares nothing and extends nothing |
 | `tx0/java:empty-method` | strict | warning | fast | smell | a method has an empty body without a comment |
 
@@ -4869,11 +5287,11 @@ Unused, empty and commented-out code.
 | `tx0/c:dead-store` | strict | warning | fast | smell, cwe-563 | a value assigned to a local variable is never read |
 | `tx0/c:empty-block` | strict | warning | fast | smell | the body of an `if`, `else` or loop is an empty block without a comment |
 | `tx0/c:empty-function-body` | strict | warning | fast | smell | a function is defined with an empty body and no comment that says why |
-| `tx0/c:unused-local-variable` | strict | warning | fast | smell | a local variable is declared but never used |
 | `tx0/c:unused-macro` | strict | warning | fast | smell | a macro defined in a source file is never used in it |
 | `tx0/c:unused-parameter` | strict | warning | fast | smell | a parameter of a function definition is never used in its body |
 | `tx0/c:unused-static-function` | strict | warning | fast | smell | a `static` function is defined but never used in its file |
 | `tx0/c:unused-static-variable` | strict | warning | fast | smell | a `static` variable at file scope is never used in its file |
+| `tx0/c:unused-variable` | strict | warning | fast | smell | a local variable is declared but never used |
 
 #### PHP
 
@@ -4895,7 +5313,7 @@ Unused, empty and commented-out code.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/rust:leftover-dbg` | default | warning | fast | smell | a `dbg!` invocation is left in the code |
+| `tx0/rust:leftover-dbg` | recommended | warning | fast | smell | a `dbg!` invocation is left in the code |
 | `tx0/rust:leftover-placeholder` | recommended | warning | fast | smell | a `todo!` placeholder is left in the code |
 | `tx0/rust:unused-async` | strict | note | fast | smell | an `async fn` contains no `.await` |
 
@@ -5092,7 +5510,7 @@ Structure, coupling, visibility, global state and other code smells.
 | `tx0/java:logic-before-super-call` | strict | warning | fast | maintainability | a constructor runs more statements before its `super(...)` or `this(...)` call than the limit |
 | `tx0/java:loop-inequality` | strict | warning | fast | smell | a counting loop ends on `!=` instead of `<` or `>` |
 | `tx0/java:missing-serial-version` | strict | warning | fast | smell | a serializable class leaves its stream version to be computed from its shape |
-| `tx0/java:no-op-arithmetic` | strict | warning | fast | smell | an arithmetic or bit operation leaves its operand unchanged, as x * 1 or x | 0 |
+| `tx0/java:no-op-arithmetic` | strict | warning | fast | smell | an arithmetic or bit operation leaves its operand unchanged, as x * 1 or x \| 0 |
 | `tx0/java:now-without-zone` | strict | warning | fast | maintainability | the current date or time is read with `now()` and no zone or clock, so it depends on the default zone of the machine and cannot be fixed in tests |
 | `tx0/java:optional-in-signature` | strict | warning | fast | smell | a method or constructor takes an `Optional` parameter |
 | `tx0/java:optional-wrapped-container` | strict | warning | fast | smell | a method hands back an Optional around a collection, map or array |
@@ -5134,8 +5552,8 @@ Structure, coupling, visibility, global state and other code smells.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/c:directive-extra-tokens` | default | warning | fast | smell | a directive is followed by tokens it does not take, outside a comment |
 | `tx0/c:diagnostic-pragma-not-restored` | recommended | warning | fast | smell | a header turns a compiler warning off with a pragma and does not restore it |
+| `tx0/c:directive-extra-tokens` | recommended | warning | fast | smell | a directive is followed by tokens it does not take, outside a comment |
 | `tx0/c:implicit-int-function` | recommended | warning | fast | smell | a function is defined without a return type, which C99 no longer allows |
 | `tx0/c:null-check-before-free` | recommended | warning | fast | smell | a pointer is tested for NULL before `free`, which accepts NULL anyway |
 | `tx0/c:qualified-return-type` | recommended | warning | fast | smell | a function returns a value of a `const` or `volatile` type, a qualifier that has no effect on a returned value |
@@ -5144,7 +5562,6 @@ Structure, coupling, visibility, global state and other code smells.
 | `tx0/c:bit-field-of-narrow-type` | strict | warning | fast | smell | a bit-field is declared with `char`, `short` or `long`, types the standard leaves to the implementation for bit-fields |
 | `tx0/c:build-time-macro` | strict | warning | fast | maintainability | the date or time of compilation is used through `__DATE__`, `__TIME__` or `__TIMESTAMP__` |
 | `tx0/c:cast-drops-const` | strict | warning | fast | smell, cwe-704 | a cast turns a pointer to `const` data into a pointer through which the data can be written |
-| `tx0/c:conditional-directive-depth` | strict | warning | fast | maintainability | conditional directives are nested deeper than the configured maximum |
 | `tx0/c:constant-if-condition` | strict | warning | fast | smell | the condition of an `if` is a constant, so one branch never runs |
 | `tx0/c:direct-recursion` | strict | warning | fast | maintainability | a function calls itself |
 | `tx0/c:exit-status-out-of-range` | strict | warning | fast | smell | the program exits with a negative status or one above 255, which the system truncates |
@@ -5176,6 +5593,7 @@ Structure, coupling, visibility, global state and other code smells.
 | `tx0/c:stringize-with-paste` | strict | warning | fast | smell | a macro body applies both `#` and `##`, which the preprocessor may evaluate in either order |
 | `tx0/c:switch-without-default` | strict | warning | fast | smell | a `switch` has no `default` case |
 | `tx0/c:unchecked-number-parse` | strict | warning | fast | smell | a number is parsed with `atoi` or `atof`, which cannot report invalid input |
+| `tx0/c:conditional-directive-depth` | all | warning | fast | maintainability | conditional directives are nested deeper than the configured maximum |
 | `tx0/c:function-like-macro` | all | warning | fast | maintainability | a function-like macro computes a value that a function could compute |
 | `tx0/c:magic-number` | all | warning | fast | maintainability | a value is compared with a numeric literal other than 0, 1 or 2 that has no name saying what it is |
 | `tx0/c:mutable-global-variable` | all | warning | fast | maintainability | a variable is defined at file scope without `const`, so any code that sees it can change it |
@@ -5184,10 +5602,10 @@ Structure, coupling, visibility, global state and other code smells.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/php:final-private-method` | default | warning | fast | smell | a private method is declared `final` |
 | `tx0/php:case-terminated-by-semicolon` | recommended | warning | fast | maintainability | a `case` label ends with a semicolon |
 | `tx0/php:constant-condition` | recommended | warning | fast | smell | an if condition is a literal |
 | `tx0/php:dollar-brace-interpolation` | recommended | warning | fast | maintainability | a string interpolates with the deprecated `${...}` form |
+| `tx0/php:final-private-method` | recommended | warning | fast | smell | a private method is declared `final` |
 | `tx0/php:for-counter-modified-in-body` | recommended | warning | fast | smell | the counter of a `for` loop is also changed in its body |
 | `tx0/php:implicit-nullable-parameter` | recommended | warning | fast | maintainability | a parameter's type is nullable only through its `null` default |
 | `tx0/php:non-canonical-cast` | recommended | warning | fast | maintainability | a cast is written with a long name that PHP 8.5 deprecates |
@@ -5216,7 +5634,7 @@ Structure, coupling, visibility, global state and other code smells.
 | `tx0/rust:double-negation` | recommended | warning | fast | smell | a negation is applied directly to a negation |
 | `tx0/rust:exit-in-library` | recommended | warning | fast | smell | library code calls `std::process::exit` |
 | `tx0/rust:inherent-to-string` | recommended | warning | fast | smell | a type defines its own `to_string` method instead of implementing `Display` |
-| `tx0/rust:wildcard-in-or-pattern` | recommended | warning | fast | smell | a `|` pattern lists alternatives next to `_`, which matches everything anyway |
+| `tx0/rust:wildcard-in-or-pattern` | recommended | warning | fast | smell | a `\|` pattern lists alternatives next to `_`, which matches everything anyway |
 | `tx0/rust:deny-warnings-in-source` | strict | warning | fast | maintainability | `#![deny(warnings)]` in the source makes the crate fail to build whenever a new compiler adds a warning |
 | `tx0/rust:identity-map` | strict | note | fast | smell | `map` is called with a closure that returns its argument |
 | `tx0/rust:identity-operation` | strict | warning | fast | smell | an arithmetic or bitwise operation with its identity element |
@@ -5277,7 +5695,7 @@ Structure, coupling, visibility, global state and other code smells.
 | `tx0/cpp:multiple-inheritance` | strict | note | fast | maintainability | a class derives from more than one base class |
 | `tx0/cpp:mutable-global-variable` | strict | note | fast | maintainability | a variable at namespace scope is not `const`, so any code in the program can change it |
 | `tx0/cpp:non-reentrant-function` | strict | warning | fast | smell | a library function that returns a pointer to shared static storage is called |
-| `tx0/cpp:overloaded-logical-operator` | strict | warning | fast | smell | `operator&&`, `operator||` or `operator,` is overloaded, which loses the evaluation order and short-circuiting of the built-in operator |
+| `tx0/cpp:overloaded-logical-operator` | strict | warning | fast | smell | `operator&&`, `operator\|\|` or `operator,` is overloaded, which loses the evaluation order and short-circuiting of the built-in operator |
 | `tx0/cpp:owning-raw-pointer` | strict | note | fast | maintainability | a variable of raw pointer type is initialized with `new`, so the code has to remember to delete it |
 | `tx0/cpp:printf-style-output` | strict | note | fast | smell | text is formatted with `printf` or a relative, whose arguments the compiler does not match against the format |
 | `tx0/cpp:protected-data-member` | strict | note | fast | maintainability | a class has data members that are `protected`, which every derived class can change |
@@ -5287,6 +5705,43 @@ Structure, coupling, visibility, global state and other code smells.
 | `tx0/cpp:switch-without-default` | strict | warning | fast | smell | a `switch` has no `default` case |
 | `tx0/cpp:unchecked-number-parse` | strict | warning | fast | smell | a number is parsed with `atoi` or `atof`, which cannot report invalid input |
 | `tx0/cpp:unscoped-enum` | strict | note | fast | maintainability | a named enumeration is not scoped, so its enumerators enter the surrounding scope and convert to integers |
+
+#### Dockerfile
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/dockerfile:base-image-latest` | recommended | warning | fast | maintainability | A stage starts from the `latest` tag of an image, which points at a new image after each release |
+| `tx0/dockerfile:base-image-untagged` | recommended | warning | fast | maintainability | A stage starts from an image named without a tag, which means its `latest` tag |
+| `tx0/dockerfile:relative-workdir` | recommended | warning | fast | maintainability | WORKDIR is a relative path before any absolute one, so it depends on the base image's directory |
+| `tx0/dockerfile:apt-upgrade` | strict | note | fast | maintainability | A step upgrades all packages of the base image, which a newer base image does better |
+| `tx0/dockerfile:apt-version-unpinned` | strict | note | fast | maintainability | apt-get installs packages without a version, so the image changes with the archive |
+| `tx0/dockerfile:cd-in-run` | strict | note | fast | maintainability | A RUN instruction changes directory with `cd`, which lasts only for that step |
+| `tx0/dockerfile:fixed-platform` | strict | note | fast | maintainability | A FROM instruction fixes the platform of its stage to one architecture |
+| `tx0/dockerfile:missing-healthcheck` | strict | note | fast | maintainability | The image has no HEALTHCHECK, so a running but stuck container counts as healthy |
+| `tx0/dockerfile:npm-install-in-build` | strict | note | fast | maintainability | `npm install` resolves dependencies anew in the build instead of installing the lock file |
+| `tx0/dockerfile:pip-version-unpinned` | strict | note | fast | maintainability | pip installs a package by name alone, so the image changes with each release of the package |
+| `tx0/dockerfile:shell-form-cmd` | strict | note | fast | maintainability | CMD is in shell form, so the program runs under `sh -c` and does not get stop signals |
+
+#### Kubernetes, GitHub Actions and Compose (YAML)
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/compose:image-latest-tag` | recommended | warning | fast | maintainability | A service runs an image by its `latest` tag or by no tag |
+| `tx0/kubernetes:image-latest-tag` | recommended | warning | fast | maintainability | A container image is named by the `latest` tag or by no tag, so each pull may run other code |
+| `tx0/kubernetes:default-namespace` | strict | note | fast | maintainability | An object is placed in the `default` namespace |
+| `tx0/kubernetes:missing-liveness-probe` | strict | note | fast | maintainability | A long-running container has no liveness probe, so a hung process is never restarted |
+| `tx0/kubernetes:missing-readiness-probe` | strict | note | fast | maintainability | A long-running container has no readiness probe, so it gets traffic before it is ready |
+
+#### Terraform
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/terraform:aws-rds-backups-off` | recommended | warning | fast | maintainability | An RDS database keeps no automated backups |
+| `tx0/terraform:gcp-sql-backups-off` | recommended | warning | fast | maintainability | A Cloud SQL instance keeps no backups |
+| `tx0/terraform:aws-dynamodb-recovery-off` | strict | note | fast | maintainability | A DynamoDB table has no point-in-time recovery |
+| `tx0/terraform:aws-rds-deletion-protection-off` | strict | note | fast | maintainability | An RDS database can be deleted without turning a protection off first |
+| `tx0/terraform:aws-s3-versioning-off` | strict | note | fast | maintainability | Versioning of an S3 bucket is suspended, so overwritten objects are lost |
+| `tx0/terraform:provider-version-unconstrained` | strict | note | fast | maintainability | A required provider has no version constraint |
 
 #### SQL
 
@@ -5367,14 +5822,13 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/go:malformed-test-name` | default | warning | fast | bug | a test function is named so that `go test` never runs it |
 | `tx0/go:parallel-test-sets-env` | default | warning | fast | bug, test | a test calls both `t.Parallel` and `t.Setenv`, which panics |
 | `tx0/go:shadowed-assertion-else` | default | warning | fast | bug | the `else` branch of a type assertion uses the new variable, which holds a zero value there |
-| `tx0/go:testmain-skips-run` | default | warning | fast | bug, test | `TestMain` never calls `m.Run`, so none of the package's tests run |
+| `tx0/go:testmain-skips-run` | default | warning | fast | bug, test | a `TestMain` that never calls `m.Run`, so none of the package's tests run |
 
 #### Python
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/python:assert-always-true` | default | warning | fast | bug | an assertion tests a non-empty string or display, which is always true |
-| `tx0/python:assert-tuple` | default | warning | fast | bug | an assertion tests a tuple, which is always true |
 | `tx0/python:assertion-after-raising-call` | default | warning | fast | bug | an assertion is the last statement of a block that expects an exception, so it never runs |
 | `tx0/python:assertion-in-try-caught` | default | warning | fast | bug | a test asserts inside a `try` whose handler catches `AssertionError`, so the assertion can never fail the test |
 | `tx0/python:assertion-literal-type-mismatch` | default | warning | fast | bug | a test compares a string literal with a number literal, or text with bytes, which are never equal |
@@ -5392,19 +5846,19 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/python:test-parameter-default` | recommended | warning | fast | bug | a test function gives a parameter a default value, so pytest neither injects a fixture for it nor parametrizes it |
 | `tx0/python:assert-false-in-test` | strict | note | fast | maintainability | a test fails on purpose with `assert False`, where `pytest.fail` or `self.fail` says so with a reason |
 | `tx0/python:assert-joined-conditions` | strict | note | fast | maintainability | a test asserts several conditions joined with `and`, so a failure does not say which one was false |
-| `tx0/python:default-fixture-scope` | strict | note | fast | style | a pytest fixture is given `scope="function"`, which is already the default |
 | `tx0/python:environ-changed-in-test` | strict | note | fast | maintainability | a test changes `os.environ` directly, so the change leaks into the tests that run after it |
 | `tx0/python:fixture-addfinalizer` | strict | note | fast | maintainability | a pytest fixture registers its teardown with `request.addfinalizer`, where code after `yield` reads in order |
-| `tx0/python:length-test-against-zero` | strict | note | fast | style | the length of a value is compared with zero where its truth value says the same |
 | `tx0/python:patch-with-constant-lambda` | strict | note | fast | maintainability | `mock.patch` replaces a function with a lambda that returns a fixed value, where `return_value=` says the same |
 | `tx0/python:patch-without-spec` | strict | note | fast | maintainability | `mock.patch` replaces an object with a mock that accepts any call, because neither `autospec` nor `spec` is given |
-| `tx0/python:repeated-prefix-test` | strict | note | fast | style | `startswith` or `endswith` is called several times on one value, joined with `or` |
 | `tx0/python:temp-factory-in-test` | strict | note | fast | maintainability | a test asks for `tmp_path_factory` or `tmpdir_factory`, the session-wide fixtures, where `tmp_path` gives it its own directory |
 | `tx0/python:test-passes-by-returning` | strict | note | fast | maintainability | a test starts by returning early under a condition, so it passes silently instead of being reported as skipped |
-| `tx0/python:vague-test-assertion` | strict | note | fast | style | `assertTrue` or `assertFalse` tests a comparison that a specific assertion would report better |
 | `tx0/python:bare-pytest-helper-names` | all | note | fast | style | names are imported from `pytest` one by one, where `pytest.raises` and `pytest.fixture` read as pytest's at the call |
+| `tx0/python:default-fixture-scope` | all | note | fast | style | a pytest fixture is given `scope="function"`, which is already the default |
 | `tx0/python:fixture-parentheses-mixed` | all | note | fast | style | a file writes `@pytest.fixture` both with and without empty parentheses |
 | `tx0/python:generator-fixture-without-cleanup` | all | note | fast | style | a pytest fixture ends with `yield` and has no teardown after it, where `return` says the same |
+| `tx0/python:length-test-against-zero` | all | note | fast | style | the length of a value is compared with zero where its truth value says the same |
+| `tx0/python:repeated-prefix-test` | all | note | fast | style | `startswith` or `endswith` is called several times on one value, joined with `or` |
+| `tx0/python:vague-test-assertion` | all | note | fast | style | `assertTrue` or `assertFalse` tests a comparison that a specific assertion would report better |
 
 #### JavaScript and TypeScript
 
@@ -5414,7 +5868,6 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/ts:assertion-outside-test` | default | warning | fast | bug | an assertion runs in the body of a suite or at the top of a test file, outside any test |
 | `tx0/ts:async-callback-in-throw-assertion` | default | warning | fast | bug | `toThrow` is given an async function, whose errors become a rejected promise instead of a throw |
 | `tx0/ts:duplicate-test-title` | default | warning | fast | bug | two tests of the same suite have the same title |
-| `tx0/ts:empty-test-title` | default | warning | fast | smell | a test or suite has an empty title |
 | `tx0/ts:focused-test` | default | warning | fast | bug | a test or suite is marked with `.only`, so the other tests of the file do not run |
 | `tx0/ts:interpolated-inline-snapshot` | default | warning | fast | bug | an inline snapshot is written as a template with substitutions, which the snapshot updater cannot keep |
 | `tx0/ts:literal-only-assertion` | default | warning | fast | bug | an assertion checks a literal against a literal, so its outcome never depends on the code under test |
@@ -5425,6 +5878,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/ts:unawaited-async-assertion` | default | warning | fast | bug | an assertion on a promise with `resolves` or `rejects` is neither awaited nor returned |
 | `tx0/ts:duplicate-test-table-row` | recommended | warning | fast | smell | a table of test cases lists the same row twice |
 | `tx0/ts:early-return-in-test` | recommended | warning | fast | smell | a test returns early without a value, so it passes without checking anything |
+| `tx0/ts:empty-test-title` | recommended | warning | fast | smell | a test or suite has an empty title |
 | `tx0/ts:for-loop-equality-test` | recommended | warning | fast | bug | a `for` loop that steps by more than one tests its end with `!==`, so it can step past the end and never stop |
 | `tx0/ts:literal-widening-assertion` | recommended | warning | fast | smell | a literal is asserted with `as` to the primitive type it already has |
 | `tx0/ts:mock-call-not-at-top-level` | recommended | warning | fast | bug | `jest.mock` or `vi.mock` is called inside a function, where its hoisting does not reach the imports |
@@ -5434,10 +5888,10 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/ts:test-checks-nothing` | recommended | warning | fast | smell | a test runs no code at all, so it passes without checking anything |
 | `tx0/ts:test-sleeps-fixed-time` | recommended | warning | fast | smell | a test waits for a fixed time instead of for the condition it needs |
 | `tx0/ts:ui-test-debug-call` | recommended | warning | fast | smell | a UI test pauses or dumps state with a debugging call left in it |
-| `tx0/ts:angle-bracket-assertion` | strict | warning | fast | style | a type assertion is written `<T>value` instead of `value as T` |
 | `tx0/ts:combined-assertion` | strict | warning | fast | smell | one assertion checks several conditions joined with `&&`, so a failure does not say which one |
 | `tx0/ts:skipped-test` | strict | warning | fast | smell | a test or suite is skipped, so it passes without running |
 | `tx0/ts:throw-assertion-without-error` | strict | warning | fast | smell | an assertion that code throws accepts any error, not the one expected |
+| `tx0/ts:angle-bracket-assertion` | all | warning | fast | style | a type assertion is written `<T>value` instead of `value as T` |
 | `tx0/ts:prefix-test-by-hand` | all | warning | fast | style | a string is tested for a prefix with `indexOf(...) === 0` or a slice, where `startsWith` says it directly |
 
 #### Java
@@ -5533,12 +5987,11 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/csharp:fact-with-parameters` | default | warning | fast | bug | an xUnit `[Fact]` or MSTest `[TestMethod]` has parameters, which nothing supplies |
-| `tx0/csharp:impossible-mask-test` | default | warning | fast | bug | a value masked with `&` or `|` is compared with a constant that the mask can never produce |
+| `tx0/csharp:impossible-mask-test` | default | warning | fast | bug | a value masked with `&` or `\|` is compared with a constant that the mask can never produce |
 | `tx0/csharp:test-class-not-public` | default | warning | fast | bug | an MSTest `[TestClass]` is not public, so none of its tests run |
 | `tx0/csharp:test-data-arity` | default | warning | fast | bug | a data row of a test has a different number of values than the test has parameters |
 | `tx0/csharp:test-method-not-public` | default | warning | fast | bug | a method marked as a test is not public, so the test framework does not run it |
 | `tx0/csharp:test-setup-wrong-signature` | default | warning | fast | bug | an MSTest setup or cleanup method has a signature the framework does not accept, so it never runs |
-| `tx0/csharp:theory-without-data` | default | warning | fast | bug | an xUnit `[Theory]` has no data attribute, so it has no cases to run |
 | `tx0/csharp:unawaited-throws-assertion` | default | error | fast | bug | `Assert.ThrowsAsync` is called without `await`, so the test ends before the assertion is checked |
 | `tx0/csharp:unsigned-sign-test` | default | warning | fast | bug | an unsigned value is tested for being negative or non-negative, which has a fixed answer |
 | `tx0/csharp:constant-assertion` | recommended | warning | fast | bug | an assertion checks a literal, `Assert.True(true)` or the like, so it can never fail or always fails |
@@ -5546,6 +5999,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/csharp:duplicate-test-data` | recommended | warning | fast | bug | a test has the same data row twice, so one case runs twice and was probably meant to be another |
 | `tx0/csharp:odd-test-with-one` | recommended | warning | fast | bug | a remainder by 2 is compared with 1, which is false for negative odd numbers |
 | `tx0/csharp:test-without-assertion` | recommended | warning | fast | smell | a test method calls no assertion, so it passes as long as nothing throws |
+| `tx0/csharp:theory-without-data` | recommended | warning | fast | bug | an xUnit `[Theory]` has no data attribute, so it has no cases to run |
 | `tx0/csharp:skipped-test-without-reason` | strict | warning | fast | maintainability | a test is skipped or ignored without a reason |
 | `tx0/csharp:sleep-in-test` | strict | warning | fast | smell | a test waits with `Thread.Sleep` or `Task.Delay`, which makes it slow and flaky |
 | `tx0/csharp:boolean-assert-of-comparison` | all | warning | fast | style | `Assert.True` or `Assert.IsTrue` is given an equality comparison, which hides both values when it fails |
@@ -5581,32 +6035,32 @@ Names that do not follow the conventions of the language or hide others.
 | `tx0/go:duration-name-with-unit` | strict | warning | fast | style | a `time.Duration` is named after a unit, which suggests a plain number |
 | `tx0/go:error-variable-name` | strict | warning | fast | style | a package-level error variable is not named with the prefix `Err` or `err` |
 | `tx0/go:getter-named-get` | strict | warning | fast | style | a getter method is named with the prefix `Get` |
-| `tx0/go:receiver-name-mismatch` | strict | warning | fast | style | methods of one type name their receiver differently, or call it `this` or `self` |
 | `tx0/go:receiver-named-self` | strict | warning | fast | style | a method receiver is named `this` or `self` instead of after its type |
 | `tx0/go:shadowed-builtin` | strict | warning | fast | maintainability | a declaration reuses the name of a predeclared function or type such as `len`, `copy` or `string` |
-| `tx0/go:single-method-interface-name` | strict | warning | fast | style | an interface with a single method is not named after the method with `-er` |
 | `tx0/go:stuttering-name` | strict | warning | fast | style | an exported name repeats the name of its package |
-| `tx0/go:underscore-name` | strict | warning | fast | style | a function or local variable is named with underscores instead of mixed caps |
+| `tx0/go:receiver-name-mismatch` | all | warning | fast | style | methods of one type name their receiver differently, or call it `this` or `self` |
+| `tx0/go:single-method-interface-name` | all | warning | fast | style | an interface with a single method is not named after the method with `-er` |
+| `tx0/go:underscore-name` | all | warning | fast | style | a function or local variable is named with underscores instead of mixed caps |
 
 #### Python
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/python:ambiguous-name` | strict | warning | fast | style | a variable, parameter, function or class is named `l`, `O` or `I` |
 | `tx0/python:case-only-name-clash` | strict | warning | fast | smell | two members of a class have names that are equal apart from upper and lower case |
-| `tx0/python:class-attribute-name-style` | strict | note | fast | style | a name assigned in a class body follows neither the configured style nor `UPPER_CASE` |
-| `tx0/python:class-name-style` | strict | note | fast | style | the name of a class does not follow the configured case style |
-| `tx0/python:exception-name-suffix` | strict | note | fast | style | an exception class's name does not end in `Error`, `Exception` or `Warning` |
-| `tx0/python:function-name-style` | strict | note | fast | style | the name of a function does not follow the configured case style |
 | `tx0/python:member-named-after-class` | strict | warning | fast | smell | a method or attribute of a class has the class's own name |
-| `tx0/python:method-name-style` | strict | note | fast | style | the name of a method does not follow the configured case style |
-| `tx0/python:module-name-style` | strict | note | fast | style | a file's name is not a lowercase module name |
-| `tx0/python:parameter-name-style` | strict | note | fast | style | a parameter's name does not follow the configured case style |
 | `tx0/python:regex-named-group-unused` | strict | note | fast | maintainability | a pattern names a group that the file never refers to by that name |
 | `tx0/python:shadowed-builtin` | strict | warning | fast | smell | a variable hides a builtin of the same name |
-| `tx0/python:variable-name-style` | strict | note | fast | style | a local variable's name does not follow the configured case style |
+| `tx0/python:ambiguous-name` | all | warning | fast | style | a variable, parameter, function or class is named `l`, `O` or `I` |
+| `tx0/python:class-attribute-naming` | all | note | fast | style | a name assigned in a class body follows neither the configured style nor `UPPER_CASE` |
+| `tx0/python:class-naming` | all | note | fast | style | the name of a class does not follow the configured case style |
+| `tx0/python:exception-name-suffix` | all | note | fast | style | an exception class's name does not end in `Error`, `Exception` or `Warning` |
 | `tx0/python:first-parameter-name` | all | note | fast | style | the first parameter of a method is not named `self`, or that of a class method not `cls` |
+| `tx0/python:function-naming` | all | note | fast | style | the name of a function does not follow the configured case style |
+| `tx0/python:method-naming` | all | note | fast | style | the name of a method does not follow the configured case style |
+| `tx0/python:module-naming` | all | note | fast | style | a file's name is not a lowercase module name |
+| `tx0/python:parameter-naming` | all | note | fast | style | a parameter's name does not follow the configured case style |
 | `tx0/python:slice-prefix-comparison` | all | note | fast | style | a slice from the start or end of a string is compared with a literal of the same length, which `startswith` or `endswith` says directly |
+| `tx0/python:variable-naming` | all | note | fast | style | a local variable's name does not follow the configured case style |
 
 #### JavaScript and TypeScript
 
@@ -5616,16 +6070,16 @@ Names that do not follow the conventions of the language or hide others.
 | `tx0/ts:input-public-name-differs` | recommended | warning | fast | smell | an Angular input is bound under another name than its property |
 | `tx0/ts:output-on-prefix` | recommended | warning | fast | style | an Angular output is named with the prefix `on`, which templates reserve for handlers |
 | `tx0/ts:output-public-name-differs` | recommended | warning | fast | smell | an Angular output is bound under another name than its property |
-| `tx0/ts:rename-to-same-name` | recommended | warning | fast | style | an import, export or pattern spells out a rename whose target equals its source |
 | `tx0/ts:restricted-name-shadowed` | recommended | warning | fast | smell | a declaration hides `undefined`, `NaN`, `Infinity`, `eval` or `arguments` |
-| `tx0/ts:class-naming` | strict | warning | fast | style | a class or type name does not follow the configured case style |
-| `tx0/ts:function-naming` | strict | warning | fast | style | a function or method name does not follow the configured case style |
-| `tx0/ts:new-on-lowercase-name` | strict | warning | fast | style | `new` is applied to a name starting with a lower-case letter |
 | `tx0/ts:shadowed-variable` | strict | warning | fast | smell | a declaration hides a variable of an enclosing scope |
-| `tx0/ts:typeof-on-declared-name` | strict | warning | fast | style | `typeof` tests a declared variable or a property against `"undefined"` |
-| `tx0/ts:variable-naming` | strict | warning | fast | style | a variable or parameter name does not follow the configured case style |
+| `tx0/ts:class-naming` | all | warning | fast | style | a class or type name does not follow the configured case style |
+| `tx0/ts:function-naming` | all | warning | fast | style | a function or method name does not follow the configured case style |
+| `tx0/ts:new-on-lowercase-name` | all | warning | fast | style | `new` is applied to a name starting with a lower-case letter |
 | `tx0/ts:property-copied-to-same-name` | all | warning | fast | style | a variable is declared with the value of a property of the same name, which destructuring writes once |
+| `tx0/ts:rename-to-same-name` | all | warning | fast | style | an import, export or pattern spells out a rename whose target equals its source |
 | `tx0/ts:state-setter-naming` | all | warning | fast | style | the setter of a `useState` pair is not named after its state, as `value` and `setValue` |
+| `tx0/ts:typeof-on-declared-name` | all | warning | fast | style | `typeof` tests a declared variable or a property against `"undefined"` |
+| `tx0/ts:variable-naming` | all | warning | fast | style | a variable or parameter name does not follow the configured case style |
 
 #### Java
 
@@ -5637,25 +6091,25 @@ Names that do not follow the conventions of the language or hide others.
 | `tx0/java:type-named-like-its-supertype` | recommended | note | project | smell | a type has the same simple name as one of its supertypes |
 | `tx0/java:abstract-class-naming` | strict | warning | fast | style | the name of an abstract class does not match the naming pattern |
 | `tx0/java:charset-by-name` | strict | warning | fast | style | a standard charset is looked up by its name, where a constant of `StandardCharsets` names it without a lookup or a checked exception |
-| `tx0/java:constant-naming` | strict | warning | fast | style | the name of a constant does not match the configured pattern |
 | `tx0/java:contextual-keyword-name` | strict | warning | fast | smell | a declaration is named with a word that later Java versions made a keyword |
 | `tx0/java:field-named-like-class` | strict | warning | fast | style | a field has the name of the class that declares it, apart from case |
-| `tx0/java:field-naming` | strict | warning | fast | style | the name of a field does not match the configured pattern |
 | `tx0/java:hardcoded-region-name` | strict | warning | fast | maintainability | an AWS region is given as a string literal, which ties the code to one region and is not checked until run time |
 | `tx0/java:inherited-call-shadows-outer-method` | strict | note | project | smell | an inner class calls an inherited method without a receiver while an enclosing class declares one of the same name |
 | `tx0/java:local-hides-field` | strict | warning | fast | smell | a local variable has the name of a field of its class, which it hides |
-| `tx0/java:local-naming` | strict | warning | fast | style | the name of a local variable or parameter does not match the configured pattern |
-| `tx0/java:lowercase-literal-suffix` | strict | warning | fast | style | a numeric literal ends in a lower case l, f or d, and l looks like the digit 1 |
-| `tx0/java:method-naming` | strict | warning | fast | style | a method name does not match the configured pattern |
 | `tx0/java:names-differ-by-case` | strict | warning | fast | smell | a field name differs from a method name only in case |
 | `tx0/java:nested-field-hides-outer` | strict | warning | fast | smell | a nested class declares a field with the name of a field of its enclosing class, so the simple name means different fields inside and outside |
-| `tx0/java:package-naming` | strict | warning | fast | style | the name of a package does not match the configured pattern |
 | `tx0/java:qualified-type-name` | strict | warning | fast | style | a type is written with its package where its simple name already refers to it |
 | `tx0/java:static-call-names-subtype` | strict | note | project | smell | a static method is called through a subclass of the class that declares it |
 | `tx0/java:static-method-hides` | strict | warning | fast | smell | a static method has the name and parameter count of a static method of its superclass in this file, so which one runs depends on the declared type, not the object |
-| `tx0/java:type-naming` | strict | warning | fast | style | a class, interface, enum or record name does not match the configured pattern |
 | `tx0/java:type-parameter-hides-outer` | strict | warning | fast | smell | a method declares a type parameter with the name of a type parameter of its class |
-| `tx0/java:type-parameter-naming` | strict | warning | fast | style | the name of a type parameter does not match the configured pattern |
+| `tx0/java:constant-naming` | all | warning | fast | style | the name of a constant does not match the configured pattern |
+| `tx0/java:field-naming` | all | warning | fast | style | the name of a field does not match the configured pattern |
+| `tx0/java:lowercase-literal-suffix` | all | warning | fast | style | a numeric literal ends in a lower case l, f or d, and l looks like the digit 1 |
+| `tx0/java:method-naming` | all | warning | fast | style | a method name does not match the configured pattern |
+| `tx0/java:package-naming` | all | warning | fast | style | the name of a package does not match the configured pattern |
+| `tx0/java:type-naming` | all | warning | fast | style | a class, interface, enum or record name does not match the configured pattern |
+| `tx0/java:type-parameter-naming` | all | warning | fast | style | the name of a type parameter does not match the configured pattern |
+| `tx0/java:variable-naming` | all | warning | fast | style | the name of a local variable or parameter does not match the configured pattern |
 
 #### Kotlin
 
@@ -5681,11 +6135,11 @@ Names that do not follow the conventions of the language or hide others.
 | `tx0/c:confusable-name` | strict | warning | fast | style | a variable or parameter is named `l`, `O` or `I`, which read like the digits 1 and 0 |
 | `tx0/c:cplusplus-keyword-as-name` | strict | warning | fast | maintainability | a variable, parameter, field or function is named with a keyword of C++ |
 | `tx0/c:local-hides-global` | strict | warning | fast | smell | a local variable or parameter has the name of a variable or function declared at file scope |
-| `tx0/c:lowercase-long-suffix` | strict | warning | fast | style | a literal has the suffix `l`, which looks like the digit `1` |
 | `tx0/c:lowercase-object-macro` | strict | warning | fast | style | a macro without parameters has a name with lowercase letters, which reads like a variable |
 | `tx0/c:macro-named-like-keyword` | strict | warning | fast | smell, cwe-710 | a macro takes the name of a C keyword |
 | `tx0/c:shadowed-variable` | strict | warning | fast | smell | a local variable has the name of a variable or parameter of an enclosing scope in the same function |
 | `tx0/c:typedef-hides-pointer` | strict | warning | fast | style | a `typedef` names a pointer to an object type, hiding the pointer |
+| `tx0/c:lowercase-long-suffix` | all | warning | fast | style | a literal has the suffix `l`, which looks like the digit `1` |
 | `tx0/c:reserved-identifier` | all | warning | fast | maintainability, cwe-710 | a name that starts with two underscores or an underscore and a capital letter is declared |
 
 #### PHP
@@ -5762,98 +6216,98 @@ Idioms of the language and shorter ways to write the same.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/go:bool-literal-comparison` | strict | warning | fast | style | a value is compared with `true` or `false` |
 | `tx0/go:bool-return-if` | strict | warning | fast | style | an `if` returns `true` or `false` where the condition could be returned |
-| `tx0/go:context-not-first` | strict | warning | fast | style | a function takes a `context.Context` after other parameters |
 | `tx0/go:default-case-in-middle` | strict | warning | fast | style | the `default` case stands between other cases instead of first or last |
 | `tx0/go:dot-import` | strict | warning | fast | style | a package is imported with `.`, which hides where its names come from |
-| `tx0/go:else-after-return` | strict | warning | fast | style | an `else` follows a branch that always returns, so its body could follow the `if` unindented |
 | `tx0/go:empty-interface-spelled-out` | strict | warning | fast | style | the empty interface is written `interface{}` where `any` names it |
-| `tx0/go:error-message-style` | strict | warning | fast | style | an error message starts with a capital letter or ends with punctuation or a newline |
-| `tx0/go:errorf-without-arguments` | strict | warning | fast | style | `fmt.Errorf` is called with a constant message and nothing to format |
-| `tx0/go:errors-new-sprintf` | strict | warning | fast | style | `errors.New(fmt.Sprintf(...))` can be written as `fmt.Errorf(...)` |
 | `tx0/go:escaped-regexp-literal` | strict | warning | fast | style | a regular expression is written in a quoted string with doubled backslashes |
 | `tx0/go:explicit-zero-value` | strict | warning | fast | style | a variable is declared with a type and the zero value it would have anyway |
-| `tx0/go:for-true` | strict | warning | fast | style | a loop has the condition `true`, which it needs not |
 | `tx0/go:goto-statement` | strict | warning | fast | style | control jumps to a label with `goto` |
 | `tx0/go:guarded-delete` | strict | warning | fast | style | a key is looked up before it is deleted, which `delete` does not need |
-| `tx0/go:http-status-literal` | strict | warning | fast | style | an HTTP status is written as a number instead of the constant `net/http` defines for it |
-| `tx0/go:if-init-only-in-condition` | strict | warning | fast | style | the init statement of an `if` names a value that only its condition reads |
 | `tx0/go:increment-by-one` | strict | warning | fast | style | a variable is increased or decreased by 1 with an assignment where `++` or `--` says it |
-| `tx0/go:index-for-contains` | strict | warning | fast | style | the result of `Index` is compared with -1 or 0 only to learn whether a text contains another |
 | `tx0/go:initialism-case` | strict | warning | fast | style | an initialism in a name is written in mixed case, as `Id` instead of `ID` |
-| `tx0/go:legacy-octal-literal` | strict | warning | fast | style | an octal number is written with a leading `0` instead of the `0o` prefix |
 | `tx0/go:manual-copy-loop` | strict | warning | fast | style | a loop copies or appends a slice element by element, which `copy` or `append` does in one call |
 | `tx0/go:manual-map-clear` | strict | warning | fast | style | a map is emptied key by key, which `clear` does in one call |
-| `tx0/go:mergeable-cases` | strict | warning | fast | style | adjacent cases of a switch have the same body |
-| `tx0/go:negated-equality` | strict | warning | fast | style | an equality test is negated with `!` instead of using the opposite operator |
 | `tx0/go:nil-check-before-len` | strict | warning | fast | style | a value is checked against nil before its length, which is 0 for nil anyway |
-| `tx0/go:parenthesized-condition` | strict | warning | fast | style | the condition of an `if`, `for` or `switch` is wrapped in parentheses that Go does not need |
-| `tx0/go:redundant-break` | strict | warning | fast | style | a `break` ends a case that would end anyway |
 | `tx0/go:redundant-import-alias` | strict | warning | fast | style | an import is given the name it has anyway |
-| `tx0/go:redundant-make-capacity` | strict | warning | fast | style | `make` is given a capacity or buffer size that is the default anyway |
-| `tx0/go:redundant-return` | strict | warning | fast | style | a function without results ends with a bare `return`, which it would do anyway |
 | `tx0/go:replace-all-spelled-out` | strict | warning | fast | style | `Replace` is given the count -1, which `ReplaceAll` says by its name |
-| `tx0/go:scattered-imports` | strict | warning | fast | style | a file has more than one import declaration |
-| `tx0/go:single-case-select` | strict | warning | fast | style | a `select` has a single case and no `default`, so it is a plain send or receive |
-| `tx0/go:slice-to-length` | strict | warning | fast | style | a slice expression gives the length as its upper bound, which is the default |
 | `tx0/go:sort-via-wrapper-type` | strict | warning | fast | style | a slice is wrapped in a type of `sort` to be sorted, which a function of `sort` does directly |
 | `tx0/go:sprintf-without-arguments` | strict | warning | fast | style | a constant string is formatted without arguments, which gives the string itself |
-| `tx0/go:time-sub-now` | strict | warning | fast | style | a difference with `time.Now()` can be written with `time.Since` or `time.Until` |
-| `tx0/go:ungrouped-parameters` | strict | warning | fast | style | adjacent parameters of the same type each repeat the type instead of sharing it |
 | `tx0/go:unused-receiver` | strict | warning | fast | style | a method names its receiver but never uses it |
-| `tx0/go:yoda-condition` | strict | warning | fast | style | a comparison puts the constant before the value it tests |
+| `tx0/go:bool-literal-comparison` | all | warning | fast | style | a value is compared with `true` or `false` |
+| `tx0/go:context-not-first` | all | warning | fast | style | a function takes a `context.Context` after other parameters |
+| `tx0/go:else-after-return` | all | warning | fast | style | an `else` follows a branch that always returns, so its body could follow the `if` unindented |
+| `tx0/go:error-message-style` | all | warning | fast | style | an error message starts with a capital letter or ends with punctuation or a newline |
+| `tx0/go:errorf-without-arguments` | all | warning | fast | style | `fmt.Errorf` is called with a constant message and nothing to format |
+| `tx0/go:errors-new-sprintf` | all | warning | fast | style | `errors.New(fmt.Sprintf(...))` can be written as `fmt.Errorf(...)` |
+| `tx0/go:for-true` | all | warning | fast | style | a loop has the condition `true`, which it needs not |
+| `tx0/go:http-status-literal` | all | warning | fast | style | an HTTP status is written as a number instead of the constant `net/http` defines for it |
+| `tx0/go:if-init-only-in-condition` | all | warning | fast | style | the init statement of an `if` names a value that only its condition reads |
+| `tx0/go:index-for-contains` | all | warning | fast | style | the result of `Index` is compared with -1 or 0 only to learn whether a text contains another |
+| `tx0/go:legacy-octal-literal` | all | warning | fast | style | an octal number is written with a leading `0` instead of the `0o` prefix |
+| `tx0/go:mergeable-cases` | all | warning | fast | style | adjacent cases of a switch have the same body |
+| `tx0/go:negated-equality` | all | warning | fast | style | an equality test is negated with `!` instead of using the opposite operator |
+| `tx0/go:parenthesized-condition` | all | warning | fast | style | the condition of an `if`, `for` or `switch` is wrapped in parentheses that Go does not need |
+| `tx0/go:redundant-break` | all | warning | fast | style | a `break` ends a case that would end anyway |
+| `tx0/go:redundant-make-capacity` | all | warning | fast | style | `make` is given a capacity or buffer size that is the default anyway |
+| `tx0/go:redundant-return` | all | warning | fast | style | a function without results ends with a bare `return`, which it would do anyway |
+| `tx0/go:scattered-imports` | all | warning | fast | style | a file has more than one import declaration |
+| `tx0/go:single-case-select` | all | warning | fast | style | a `select` has a single case and no `default`, so it is a plain send or receive |
+| `tx0/go:slice-to-length` | all | warning | fast | style | a slice expression gives the length as its upper bound, which is the default |
+| `tx0/go:time-sub-now` | all | warning | fast | style | a difference with `time.Now()` can be written with `time.Since` or `time.Until` |
+| `tx0/go:ungrouped-parameters` | all | warning | fast | style | adjacent parameters of the same type each repeat the type instead of sharing it |
+| `tx0/go:yoda-condition` | all | warning | fast | style | a comparison puts the constant before the value it tests |
 
 #### Python
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/python:any-annotation` | strict | note | fast | style | a parameter or return value is annotated with `Any`, which turns type checking off for it |
-| `tx0/python:bool-literal-comparison` | strict | note | fast | style | a value is compared with `True` or `False` using `==` or `!=` |
-| `tx0/python:collapsible-if` | strict | warning | fast | style | an `if` holds only another `if`, and the two conditions can be joined |
-| `tx0/python:conditional-inside-conditional` | strict | warning | fast | style | a ternary `x if c else y` holds another ternary |
-| `tx0/python:copying-comprehension` | strict | warning | fast | style | a list or set comprehension only copies the items of an iterable |
-| `tx0/python:double-negation` | strict | warning | fast | style | `not` or `~` is applied twice in a row |
-| `tx0/python:empty-collection-call` | strict | note | fast | style | `dict()`, `list()` or `tuple()` is called without arguments where a display is shorter |
-| `tx0/python:explicit-super-arguments` | strict | note | fast | style | `super` is given the class and instance that Python 3 fills in on its own |
-| `tx0/python:fstring-without-placeholders` | strict | warning | fast | style | an f-string has no replacement fields |
-| `tx0/python:if-return-bool` | strict | note | fast | style | an `if` returns `True` in one branch and `False` in the other, instead of returning the condition |
-| `tx0/python:jump-at-block-end` | strict | warning | fast | style | a bare `return` ends a function, or `continue` ends a loop body, where control goes anyway |
-| `tx0/python:lambda-assignment` | strict | note | fast | style | a lambda is assigned to a name where a `def` would give it that name |
-| `tx0/python:late-module-import` | strict | note | fast | style | a module-level import comes after other code |
-| `tx0/python:legacy-typing-generic` | strict | note | fast | style | an annotation uses `typing.List`, `Dict` or another alias where the builtin type takes parameters |
-| `tx0/python:legacy-union-syntax` | strict | note | fast | style | an annotation uses `Optional[X]` or `Union[X, Y]` where `X | None` and `X | Y` say the same |
-| `tx0/python:loop-yield-delegation` | strict | note | fast | style | a `for` loop only yields each item of an iterable, which `yield from` does directly |
-| `tx0/python:missing-parameter-annotation` | strict | note | fast | style | a parameter of a public function has no annotation |
-| `tx0/python:missing-return-annotation` | strict | note | fast | style | a public function has no return annotation |
-| `tx0/python:needless-pass` | strict | warning | fast | style | `pass` stands in a block that has other statements |
-| `tx0/python:negated-comparison` | strict | note | fast | style | `not` is applied to a comparison that has an operator for the opposite test |
-| `tx0/python:none-comparison` | strict | warning | fast | style | a value is compared with `None` using `==` or `!=` |
-| `tx0/python:object-base-class` | strict | warning | fast | style | a class names `object` as its base, which every class already has |
-| `tx0/python:parenthesized-condition` | strict | note | fast | style | the condition of `if`, `elif` or `while`, or the value of `return`, is wrapped in parentheses that do nothing |
-| `tx0/python:regex-single-char-class` | strict | warning | fast | style | brackets in a pattern wrap one letter or digit, which matches the same without them |
-| `tx0/python:regex-verbose-quantifier` | strict | warning | fast | style | a quantifier of a regular expression is written in a longer form than needed, or does nothing |
-| `tx0/python:skip-without-reason` | strict | note | fast | style | a test is skipped or marked as an expected failure without a reason |
+| `tx0/python:any-annotation` | all | note | fast | style | a parameter or return value is annotated with `Any`, which turns type checking off for it |
+| `tx0/python:bool-literal-comparison` | all | note | fast | style | a value is compared with `True` or `False` using `==` or `!=` |
+| `tx0/python:boolean-return-if` | all | note | fast | style | an `if` returns `True` in one branch and `False` in the other, instead of returning the condition |
 | `tx0/python:check-before-remove` | all | note | fast | style | a value is removed from a set after testing that it is there, which `discard` does in one call |
+| `tx0/python:collapsible-if` | all | warning | fast | style | an `if` holds only another `if`, and the two conditions can be joined |
+| `tx0/python:conditional-inside-conditional` | all | warning | fast | style | a ternary `x if c else y` holds another ternary |
 | `tx0/python:conditional-max-min` | all | note | fast | style | an `if` only replaces a variable when another value is larger or smaller, which `max` or `min` says directly |
 | `tx0/python:consecutive-set-adds` | all | note | fast | style | several `add` calls on the same set follow each other, where one `update` or a display does the same |
 | `tx0/python:constant-dict-comprehension` | all | note | fast | style | a dict comprehension maps every key to the same immutable literal, which `dict.fromkeys` says directly |
 | `tx0/python:constructor-around-generator` | all | note | fast | style | `list`, `set` or `dict` is called on a generator expression, where a comprehension says the same |
+| `tx0/python:copying-comprehension` | all | warning | fast | style | a list or set comprehension only copies the items of an iterable |
+| `tx0/python:double-negation` | all | warning | fast | style | `not` or `~` is applied twice in a row |
 | `tx0/python:else-after-return` | all | note | fast | style | an `if` whose branch ends in `return` or `raise` has an `else`, whose body could follow at the outer level |
+| `tx0/python:empty-collection-call` | all | note | fast | style | `dict()`, `list()` or `tuple()` is called without arguments where a display is shorter |
 | `tx0/python:enumerate-index-lookup` | all | note | fast | style | a loop over `enumerate(xs)` indexes `xs[i]` again, where the loop already gives the item |
 | `tx0/python:equality-chain-to-membership` | all | note | fast | style | a value is compared with `==` to several literals joined with `or`, which a membership test says at once |
+| `tx0/python:explicit-super-arguments` | all | note | fast | style | `super` is given the class and instance that Python 3 fills in on its own |
+| `tx0/python:fstring-without-placeholders` | all | warning | fast | style | an f-string has no replacement fields |
 | `tx0/python:generic-base-class` | all | note | fast | style | a class becomes generic by deriving from `Generic[T]`, where Python 3.12 declares type parameters in brackets after the name |
 | `tx0/python:get-with-none-default` | all | note | fast | style | `dict.get` is given `None` as its default, which is already what it returns for a missing key |
 | `tx0/python:isinstance-calls-mergeable` | all | note | fast | style | several `isinstance` calls on the same value are joined with `or`, where one call with a tuple of types says the same |
+| `tx0/python:jump-at-block-end` | all | warning | fast | style | a bare `return` ends a function, or `continue` ends a loop body, where control goes anyway |
 | `tx0/python:keys-call-in-loop` | all | note | fast | style | a loop or comprehension iterates `d.keys()`, where iterating the dict gives the same keys |
+| `tx0/python:lambda-assignment` | all | note | fast | style | a lambda is assigned to a name where a `def` would give it that name |
+| `tx0/python:late-module-import` | all | note | fast | style | a module-level import comes after other code |
+| `tx0/python:legacy-typing-generic` | all | note | fast | style | an annotation uses `typing.List`, `Dict` or another alias where the builtin type takes parameters |
+| `tx0/python:legacy-union-syntax` | all | note | fast | style | an annotation uses `Optional[X]` or `Union[X, Y]` where `X \| None` and `X \| Y` say the same |
 | `tx0/python:long-sleep-instead-of-forever` | all | note | fast | style | a Trio or AnyIO task sleeps for a day or more to wait indefinitely, where `sleep_forever` says so |
+| `tx0/python:loop-yield-delegation` | all | note | fast | style | a `for` loop only yields each item of an iterable, which `yield from` does directly |
 | `tx0/python:map-with-lambda` | all | note | fast | style | `map` or `filter` is given a lambda and its result turned into a collection, where a comprehension reads directly |
 | `tx0/python:mergeable-comparison-chain` | all | note | fast | style | two comparisons joined with `and` share a middle operand, as in `a < b and b < c`, which `a < b < c` writes once |
+| `tx0/python:missing-parameter-annotation` | all | note | fast | style | a parameter of a public function has no annotation |
+| `tx0/python:missing-return-annotation` | all | note | fast | style | a public function has no return annotation |
+| `tx0/python:needless-pass` | all | warning | fast | style | `pass` stands in a block that has other statements |
+| `tx0/python:negated-comparison` | all | note | fast | style | `not` is applied to a comparison that has an operator for the opposite test |
+| `tx0/python:none-comparison` | all | warning | fast | style | a value is compared with `None` using `==` or `!=` |
+| `tx0/python:object-base-class` | all | warning | fast | style | a class names `object` as its base, which every class already has |
+| `tx0/python:parenthesized-condition` | all | note | fast | style | the condition of `if`, `elif` or `while`, or the value of `return`, is wrapped in parentheses that do nothing |
 | `tx0/python:range-len-loop` | all | note | fast | style | a loop runs over `range(len(xs))` and uses the index only to read `xs[i]`, where iterating `xs` gives the items |
 | `tx0/python:redundant-return-none` | all | note | fast | style | a function ends with `return None` although it returns no other value, so the statement repeats what falling off the end does |
 | `tx0/python:regex-class-shorthand` | all | note | fast | style | a pattern spells out a character class that has a shorthand, such as `[0-9]` for `\d` |
 | `tx0/python:regex-needless-group` | all | note | fast | style | a non-capturing group of a pattern has no quantifier and no alternatives, so it groups nothing |
+| `tx0/python:regex-single-char-class` | all | warning | fast | style | brackets in a pattern wrap one letter or digit, which matches the same without them |
+| `tx0/python:regex-verbose-quantifier` | all | warning | fast | style | a quantifier of a regular expression is written in a longer form than needed, or does nothing |
 | `tx0/python:single-task-group` | all | note | fast | style | a task group or nursery starts only one task, which awaiting the coroutine directly does without the group |
+| `tx0/python:skip-without-reason` | all | note | fast | style | a test is skipped or marked as an expected failure without a reason |
 | `tx0/python:sleep-zero-checkpoint` | all | note | fast | style | `trio.sleep(0)` or `anyio.sleep(0)` is awaited to yield to other tasks, where the checkpoint function says so |
 | `tx0/python:standalone-assignment-expression` | all | note | fast | style | an assignment expression `:=` stands as a statement of its own, where a plain `=` says the same |
 | `tx0/python:swap-through-temporary` | all | note | fast | style | two variables are swapped through a temporary in three statements, where `a, b = b, a` does it in one |
@@ -5866,106 +6320,106 @@ Idioms of the language and shorter ways to write the same.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/ts:default-before-case` | recommended | warning | fast | style | a `default` clause is followed by a `case` clause |
-| `tx0/ts:duplicate-import-source` | recommended | warning | fast | style | two import declarations read the same module |
-| `tx0/ts:legacy-module-keyword` | recommended | warning | fast | style | a namespace is declared with the old keyword `module` |
-| `tx0/ts:redundant-boolean-cast` | recommended | warning | fast | style | a value is converted to a boolean where it is tested as one already |
-| `tx0/ts:anonymous-default-export` | strict | warning | fast | style | the default export is a function or class without a name |
-| `tx0/ts:apply-for-spread` | strict | warning | fast | style | `.apply` passes an array of arguments where spread syntax would |
-| `tx0/ts:arguments-object` | strict | warning | fast | style | a function reads the `arguments` object instead of a rest parameter |
-| `tx0/ts:array-literal-candidate` | strict | warning | fast | style | an array is built by calling `Array` where a literal says the same |
-| `tx0/ts:backtick-string-without-placeholder` | strict | warning | fast | style | a template literal has no substitution, so a string would do |
-| `tx0/ts:boolean-return-wrapped` | strict | warning | fast | style | an if statement returns `true` in one branch and `false` in the other |
-| `tx0/ts:boolean-ternary` | strict | warning | fast | style | a conditional expression picks between `true` and `false` |
-| `tx0/ts:call-with-same-this` | strict | warning | fast | style | `.call` or `.apply` passes the same `this` that a plain call would |
-| `tx0/ts:chained-assignment` | strict | warning | fast | style | the value of an assignment or declaration is another assignment |
-| `tx0/ts:collapsible-if` | strict | warning | fast | style | an if statement without else is the only statement of another |
-| `tx0/ts:comma-sequence` | strict | warning | fast | style | the comma operator joins expressions outside a for head |
-| `tx0/ts:compare-to-true-false` | strict | warning | fast | style | an expression is tested against `true` or `false` with an equality operator |
-| `tx0/ts:compound-assignment-candidate` | strict | warning | fast | style | a variable is assigned the result of an operation on itself, written out in full |
-| `tx0/ts:concat-instead-of-template` | strict | warning | fast | style | strings are joined with values by `+` where a template literal would read better |
-| `tx0/ts:date-for-timestamp` | strict | warning | fast | style | a `Date` object is created only to read the current time as a number |
-| `tx0/ts:else-after-return` | strict | warning | fast | style | an `else` follows a branch that always leaves, so it only adds nesting |
-| `tx0/ts:else-if-without-else` | strict | warning | fast | style | an if-else-if chain has no final else |
-| `tx0/ts:empty-interface` | strict | warning | fast | style | an interface declares no members of its own |
-| `tx0/ts:environment-specific-global` | strict | warning | fast | style | a member is read from a name for the global object that only some environments define |
-| `tx0/ts:eqeqeq` | strict | warning | fast | style | `==` or `!=` compares with type conversion |
-| `tx0/ts:explicit-any` | strict | warning | fast | style | a type is written as `any`, which switches off type checking for the value |
-| `tx0/ts:for-as-while` | strict | warning | fast | style | a for loop has a condition but neither initializer nor update |
-| `tx0/ts:global-number-function` | strict | warning | fast | style | `parseInt` or `parseFloat` is called through the global scope instead of `Number` |
-| `tx0/ts:glued-quoted-strings` | strict | warning | fast | style | two quoted strings on one line are glued with `+` |
-| `tx0/ts:has-own-property-call` | strict | warning | fast | style | `hasOwnProperty` is borrowed from the prototype of `Object` and called |
-| `tx0/ts:index-of-existence` | strict | warning | fast | style | the position from `indexOf` is compared only to learn whether an element is present |
-| `tx0/ts:let-annotation-repeats-literal` | strict | warning | fast | style | a `let` initialized with a literal is annotated with the type it would get anyway |
-| `tx0/ts:lonely-if-in-else` | strict | warning | fast | style | an else block holds a single if statement |
-| `tx0/ts:math-pow-call` | strict | warning | fast | style | `Math.pow` raises a number to a power where `**` would |
-| `tx0/ts:min-max-ternary` | strict | warning | fast | style | a conditional expression picks the smaller or larger of two values by hand |
-| `tx0/ts:namespace-declaration` | strict | warning | fast | style | a TypeScript namespace groups code that modules could hold |
-| `tx0/ts:needless-fragment` | strict | warning | fast | style | a JSX fragment wraps a single element or sits directly inside another element |
-| `tx0/ts:negated-if-with-else` | strict | warning | fast | style | an if statement with an else branch tests a negated condition |
-| `tx0/ts:nested-conditional-expression` | strict | warning | fast | style | a conditional expression is an operand of another |
-| `tx0/ts:no-var` | strict | warning | fast | style | a variable is declared with `var` |
-| `tx0/ts:node-builtin-without-protocol` | strict | warning | fast | style | a module that Node has built in is loaded by its bare name, without `node:` |
-| `tx0/ts:object-assign-copy` | strict | warning | fast | style | `Object.assign` copies into an object literal where a spread would |
-| `tx0/ts:object-constructor-call` | strict | warning | fast | style | an empty object is built by calling `Object` instead of writing `{}` |
-| `tx0/ts:object-shorthand` | strict | warning | fast | style | an object property repeats the name of the variable that gives its value |
-| `tx0/ts:optional-also-undefined` | strict | warning | fast | style | a parameter or property marked `?` also lists `undefined` in its type |
-| `tx0/ts:optional-chain-candidate` | strict | warning | fast | style | `a && a.b` tests an object before reading from it where `?.` would |
-| `tx0/ts:parameter-reassigned` | strict | warning | fast | style | a function body gives one of its parameters a new value |
-| `tx0/ts:parse-int-without-radix` | strict | warning | fast | style | `parseInt` is called without a radix |
-| `tx0/ts:prefer-const` | strict | warning | fast | style | a variable declared with `let` is never assigned again |
-| `tx0/ts:promise-all-single` | strict | warning | fast | style | `Promise.all` or a sibling combines a list of only one promise |
-| `tx0/ts:quoted-member-access` | strict | warning | fast | style | a property with a plain name is read with brackets and a string |
-| `tx0/ts:redundant-computed-key` | strict | warning | fast | style | a computed property name is a literal written in brackets |
-| `tx0/ts:redundant-escape` | strict | warning | fast | style | a backslash escapes a character that means the same without it |
-| `tx0/ts:redundant-return-await` | strict | warning | fast | style | `return await` outside a `try` waits for a promise the async function would return anyway |
-| `tx0/ts:require-in-module` | strict | warning | fast | style | `require` loads a module in a file that uses `import` and `export` |
-| `tx0/ts:return-of-fresh-variable` | strict | warning | fast | style | a value is stored in a variable only to be returned or thrown right after |
-| `tx0/ts:reversed-equality-operands` | strict | warning | fast | style | an equality comparison puts the literal before the value it tests |
-| `tx0/ts:self-comparison` | strict | warning | fast | style | a value is compared with itself to test for NaN |
-| `tx0/ts:substr-call` | strict | warning | fast | style | the legacy string method `substr` is called |
-| `tx0/ts:switch-without-default` | strict | warning | fast | style | a switch handles only listed cases and none for other values |
-| `tx0/ts:template-in-template` | strict | warning | fast | style | a template literal is inside a substitution of another |
-| `tx0/ts:this-alias` | strict | warning | fast | style | `this` is copied into a variable |
-| `tx0/ts:tiny-switch` | strict | warning | fast | style | a switch has fewer than three clauses |
-| `tx0/ts:trim-left-right` | strict | warning | fast | style | the legacy names `trimLeft` or `trimRight` are called |
-| `tx0/ts:triple-slash-reference` | strict | warning | fast | style | a `/// <reference path>` comment includes another file instead of an import |
-| `tx0/ts:trivial-type-constraint` | strict | warning | fast | style | a type parameter is constrained to `unknown` or `any`, which every type satisfies |
-| `tx0/ts:unchecked-bang` | strict | warning | fast | style | a `!` claims without a check that a value is neither `null` nor `undefined` |
-| `tx0/ts:undefined-initializer` | strict | warning | fast | style | a variable is declared with `undefined` as its initial value |
-| `tx0/ts:alternatives-of-one-char` | all | warning | fast | style | an alternation lists single characters, as `(a|b|c)`, where a character class says the same |
+| `tx0/ts:alternatives-of-one-char` | all | warning | fast | style | an alternation lists single characters, as `(a\|b\|c)`, where a character class says the same |
+| `tx0/ts:anonymous-default-export` | all | warning | fast | style | the default export is a function or class without a name |
+| `tx0/ts:apply-for-spread` | all | warning | fast | style | `.apply` passes an array of arguments where spread syntax would |
+| `tx0/ts:arguments-object` | all | warning | fast | style | a function reads the `arguments` object instead of a rest parameter |
+| `tx0/ts:array-literal-candidate` | all | warning | fast | style | an array is built by calling `Array` where a literal says the same |
 | `tx0/ts:arrow-block-with-only-return` | all | warning | fast | style | an arrow function's block body only returns an expression, which the expression body writes directly |
 | `tx0/ts:asi-dependent-statement` | all | note | fast | style | a statement ends without a semicolon and relies on automatic semicolon insertion |
 | `tx0/ts:axios-legacy-helper` | all | warning | fast | style | `axios.all` or `axios.spread` is called, helpers that Axios deprecated for `Promise.all` and destructuring |
+| `tx0/ts:backtick-string-without-placeholder` | all | warning | fast | style | a template literal has no substitution, so a string would do |
+| `tx0/ts:bool-literal-comparison` | all | warning | fast | style | an expression is tested against `true` or `false` with an equality operator |
+| `tx0/ts:boolean-return-if` | all | warning | fast | style | an if statement returns `true` in one branch and `false` in the other |
+| `tx0/ts:boolean-ternary` | all | warning | fast | style | a conditional expression picks between `true` and `false` |
+| `tx0/ts:call-with-same-this` | all | warning | fast | style | `.call` or `.apply` passes the same `this` that a plain call would |
+| `tx0/ts:chained-assignment` | all | warning | fast | style | the value of an assignment or declaration is another assignment |
+| `tx0/ts:collapsible-if` | all | warning | fast | style | an if statement without else is the only statement of another |
+| `tx0/ts:comma-sequence` | all | warning | fast | style | the comma operator joins expressions outside a for head |
+| `tx0/ts:compound-assignment-candidate` | all | warning | fast | style | a variable is assigned the result of an operation on itself, written out in full |
+| `tx0/ts:concat-instead-of-template` | all | warning | fast | style | strings are joined with values by `+` where a template literal would read better |
 | `tx0/ts:consecutive-push-calls` | all | warning | fast | style | several `push` calls in a row add to the same array, where one call takes all the values |
 | `tx0/ts:continue-statement` | all | warning | fast | style | a loop skips the rest of an iteration with `continue` |
 | `tx0/ts:conversion-wrapped-in-arrow` | all | warning | fast | style | an arrow function only passes its parameter to `Number`, `String` or `Boolean`, which can be passed directly |
 | `tx0/ts:data-attribute-via-get-attribute` | all | warning | fast | style | a `data-` attribute is read or written through `getAttribute` or `setAttribute` instead of `dataset` |
 | `tx0/ts:date-clone-through-timestamp` | all | warning | fast | style | a date is copied with `new Date(d.getTime())`, where `new Date(d)` does the same |
+| `tx0/ts:date-for-timestamp` | all | warning | fast | style | a `Date` object is created only to read the current time as a number |
+| `tx0/ts:default-before-case` | all | warning | fast | style | a `default` clause is followed by a `case` clause |
 | `tx0/ts:doubled-backslashes-in-string` | all | warning | fast | style | a path or pattern is written with every `\\` doubled, which `String.raw` avoids |
+| `tx0/ts:duplicate-import` | all | warning | fast | style | two import declarations read the same module |
+| `tx0/ts:else-after-return` | all | warning | fast | style | an `else` follows a branch that always leaves, so it only adds nesting |
+| `tx0/ts:else-if-without-else` | all | warning | fast | style | an if-else-if chain has no final else |
+| `tx0/ts:empty-interface` | all | warning | fast | style | an interface declares no members of its own |
+| `tx0/ts:environment-specific-global` | all | warning | fast | style | a member is read from a name for the global object that only some environments define |
+| `tx0/ts:eqeqeq` | all | warning | fast | style | `==` or `!=` compares with type conversion |
+| `tx0/ts:explicit-any` | all | warning | fast | style | a type is written as `any`, which switches off type checking for the value |
 | `tx0/ts:file-reader-for-blob` | all | warning | fast | style | a `FileReader` reads a blob through events where `blob.text()` or `arrayBuffer()` returns a promise |
 | `tx0/ts:find-index-of-value` | all | warning | fast | style | `findIndex` is given a callback that only compares with a value, which `indexOf` does |
+| `tx0/ts:for-as-while` | all | warning | fast | style | a for loop has a condition but neither initializer nor update |
+| `tx0/ts:global-number-function` | all | warning | fast | style | `parseInt` or `parseFloat` is called through the global scope instead of `Number` |
+| `tx0/ts:glued-quoted-strings` | all | warning | fast | style | two quoted strings on one line are glued with `+` |
+| `tx0/ts:has-own-property-call` | all | warning | fast | style | `hasOwnProperty` is borrowed from the prototype of `Object` and called |
 | `tx0/ts:increment-inside-expression` | all | warning | fast | style | `++` or `--` is used inside a larger expression, where its effect and value are easy to misread |
 | `tx0/ts:index-from-length` | all | warning | fast | style | an element is read at `length - n` of the same array, where `at(-n)` says it |
+| `tx0/ts:index-of-existence` | all | warning | fast | style | the position from `indexOf` is compared only to learn whether an element is present |
 | `tx0/ts:interface-with-only-call-signature` | all | warning | fast | style | an interface declares only a call signature, which a function type says directly |
 | `tx0/ts:jquery-utility-call` | all | warning | fast | style | a jQuery helper is called for what the language does built in, as `$.each`, `$.trim` or `$.isArray` |
 | `tx0/ts:legacy-dom-insertion` | all | warning | fast | style | a node is inserted with `appendChild`, `insertBefore` or `replaceChild` where the newer DOM methods are simpler |
+| `tx0/ts:legacy-module-keyword` | all | warning | fast | style | a namespace is declared with the old keyword `module` |
 | `tx0/ts:length-guard-before-some` | all | warning | fast | style | an array's length is checked before `some`, which already gives `false` for an empty array |
+| `tx0/ts:let-annotation-repeats-literal` | all | warning | fast | style | a `let` initialized with a literal is annotated with the type it would get anyway |
 | `tx0/ts:literal-asserted-as-itself` | all | warning | fast | style | a literal is asserted to its own literal type, as `"a" as "a"`, where `as const` says the same |
 | `tx0/ts:lodash-native-equivalent` | all | warning | fast | style | a Lodash or Underscore function is called where a built-in method of the language does the same |
+| `tx0/ts:lonely-if-in-else` | all | warning | fast | style | an else block holds a single if statement |
 | `tx0/ts:manual-array-flatten` | all | warning | fast | style | an array of arrays is flattened with `concat` and spread or `apply`, where `flat()` does it |
 | `tx0/ts:match-used-as-boolean` | all | warning | fast | style | the result of `match` or `exec` is only tested for being truthy, where `test` says that directly |
+| `tx0/ts:math-pow-call` | all | warning | fast | style | `Math.pow` raises a number to a power where `**` would |
 | `tx0/ts:method-taken-from-literal` | all | warning | fast | style | a method is borrowed from a new literal, as `[].slice.call(...)`, instead of from its prototype |
+| `tx0/ts:min-max-ternary` | all | warning | fast | style | a conditional expression picks the smaller or larger of two values by hand |
+| `tx0/ts:namespace-declaration` | all | warning | fast | style | a TypeScript namespace groups code that modules could hold |
 | `tx0/ts:namespace-import` | all | warning | fast | style | everything a module exports is imported under one name with `import * as` |
+| `tx0/ts:needless-fragment` | all | warning | fast | style | a JSX fragment wraps a single element or sits directly inside another element |
 | `tx0/ts:needless-spread` | all | warning | fast | style | an array or object literal is spread into another literal or a call, where its elements can be written directly |
+| `tx0/ts:negated-if-with-else` | all | warning | fast | style | an if statement with an else branch tests a negated condition |
+| `tx0/ts:nested-conditional-expression` | all | warning | fast | style | a conditional expression is an operand of another |
+| `tx0/ts:no-var` | all | warning | fast | style | a variable is declared with `var` |
+| `tx0/ts:node-builtin-without-protocol` | all | warning | fast | style | a module that Node has built in is loaded by its bare name, without `node:` |
 | `tx0/ts:nullish-ternary` | all | warning | fast | style | a conditional expression checks for `null` or `undefined` to pick a fallback, which `??` does directly |
+| `tx0/ts:object-assign-copy` | all | warning | fast | style | `Object.assign` copies into an object literal where a spread would |
+| `tx0/ts:object-constructor-call` | all | warning | fast | style | an empty object is built by calling `Object` instead of writing `{}` |
+| `tx0/ts:object-shorthand` | all | warning | fast | style | an object property repeats the name of the variable that gives its value |
 | `tx0/ts:one-member-char-set` | all | warning | fast | style | a character class lists a single character, as `[a]`, which the character alone matches |
+| `tx0/ts:optional-also-undefined` | all | warning | fast | style | a parameter or property marked `?` also lists `undefined` in its type |
+| `tx0/ts:optional-chain-candidate` | all | warning | fast | style | `a && a.b` tests an object before reading from it where `?.` would |
 | `tx0/ts:parameter-defaulted-in-body` | all | warning | fast | style | a parameter gets a fallback value at the start of the body, which a default parameter value says in the signature |
+| `tx0/ts:parameter-reassigned` | all | warning | fast | style | a function body gives one of its parameters a new value |
+| `tx0/ts:parse-int-without-radix` | all | warning | fast | style | `parseInt` is called without a radix |
+| `tx0/ts:prefer-const` | all | warning | fast | style | a variable declared with `let` is never assigned again |
+| `tx0/ts:promise-all-single` | all | warning | fast | style | `Promise.all` or a sibling combines a list of only one promise |
 | `tx0/ts:prototype-method-assignment` | all | warning | fast | style | a method is added by assigning a function to a constructor's `prototype` |
+| `tx0/ts:quoted-member-access` | all | warning | fast | style | a property with a plain name is read with brackets and a string |
+| `tx0/ts:redundant-boolean-cast` | all | warning | fast | style | a value is converted to a boolean where it is tested as one already |
+| `tx0/ts:redundant-computed-key` | all | warning | fast | style | a computed property name is a literal written in brackets |
+| `tx0/ts:redundant-escape` | all | warning | fast | style | a backslash escapes a character that means the same without it |
+| `tx0/ts:redundant-return-await` | all | warning | fast | style | `return await` outside a `try` waits for a promise the async function would return anyway |
 | `tx0/ts:regexp-constructor-with-literal` | all | warning | fast | style | `new RegExp` is given a string literal where a regular expression literal says the same |
 | `tx0/ts:remove-through-parent` | all | warning | fast | style | a node is removed with `node.parentNode.removeChild(node)` where `node.remove()` does it |
 | `tx0/ts:replace-with-global-regex` | all | warning | fast | style | `replace` is given a regular expression with only the `g` flag and no special characters, where `replaceAll` with a string does the same |
-| `tx0/ts:spread-fallback-object` | all | warning | fast | style | an object spread falls back to `{}` with `||` or `??`, which spreading `null` or `undefined` does by itself |
+| `tx0/ts:require-in-module` | all | warning | fast | style | `require` loads a module in a file that uses `import` and `export` |
+| `tx0/ts:return-of-fresh-variable` | all | warning | fast | style | a value is stored in a variable only to be returned or thrown right after |
+| `tx0/ts:reversed-equality-operands` | all | warning | fast | style | an equality comparison puts the literal before the value it tests |
+| `tx0/ts:self-comparison-for-nan` | all | warning | fast | style | a value is compared with itself to test for NaN |
+| `tx0/ts:spread-fallback-object` | all | warning | fast | style | an object spread falls back to `{}` with `\|\|` or `??`, which spreading `null` or `undefined` does by itself |
+| `tx0/ts:substr-call` | all | warning | fast | style | the legacy string method `substr` is called |
+| `tx0/ts:switch-without-default` | all | warning | fast | style | a switch handles only listed cases and none for other values |
+| `tx0/ts:template-in-template` | all | warning | fast | style | a template literal is inside a substitution of another |
+| `tx0/ts:this-alias` | all | warning | fast | style | `this` is copied into a variable |
+| `tx0/ts:tiny-switch` | all | warning | fast | style | a switch has fewer than three clauses |
+| `tx0/ts:trim-left-right` | all | warning | fast | style | the legacy names `trimLeft` or `trimRight` are called |
+| `tx0/ts:triple-slash-reference` | all | warning | fast | style | a `/// <reference path>` comment includes another file instead of an import |
+| `tx0/ts:trivial-type-constraint` | all | warning | fast | style | a type parameter is constrained to `unknown` or `any`, which every type satisfies |
+| `tx0/ts:unchecked-bang` | all | warning | fast | style | a `!` claims without a check that a value is neither `null` nor `undefined` |
+| `tx0/ts:undefined-initializer` | all | warning | fast | style | a variable is declared with `undefined` as its initial value |
 | `tx0/ts:uses-ternary` | all | warning | fast | style | a value is chosen with the conditional operator `?:` |
 | `tx0/ts:verbose-regex-quantifier` | all | warning | fast | style | a pattern writes a quantifier or class the long way, as `{0,}`, `{1,}`, `{0,1}` or `[0-9]` |
 | `tx0/ts:void-discards-value` | all | warning | fast | style | the `void` operator discards the value of an expression |
@@ -5975,22 +6429,9 @@ Idioms of the language and shorter ways to write the same.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/java:boolean-return-if` | recommended | warning | fast | style | an `if` returns `true` in one branch and `false` in the other instead of returning its condition |
-| `tx0/java:instanceof-covers-null` | recommended | warning | fast | style | a value is compared with `null` right before an `instanceof` test that covers it |
-| `tx0/java:needless-final-jump` | recommended | warning | fast | style | a return or continue is the last statement of its body and changes nothing |
-| `tx0/java:needless-import` | recommended | warning | fast | style | an import repeats another or names a class the file sees anyway |
-| `tx0/java:not-of-equality` | recommended | warning | fast | style | an equality comparison is negated with `!` instead of using the opposite operator |
-| `tx0/java:string-to-string` | recommended | warning | fast | style | a `String` is converted to a `String` with `toString()` |
-| `tx0/java:unused-import` | recommended | warning | fast | style | an imported name is not used in the file |
 | `tx0/java:anonymous-functional-class` | strict | warning | fast | style | an anonymous class implements a functional interface of the JDK with its one method, which a lambda writes without the class |
 | `tx0/java:array-for-varargs` | strict | warning | fast | style | an array is created by hand to pass as the variable arguments of a JDK method, which builds it from the values themselves |
 | `tx0/java:arrow-case-block` | strict | warning | fast | style | a `case ->` block holds only a `yield`, or ends in a `break` that the arrow already implies |
-| `tx0/java:bare-block` | strict | warning | fast | style | a block stands among statements without a statement that owns it |
-| `tx0/java:bool-literal-comparison` | strict | warning | fast | style | a value is compared with `true` or `false` |
-| `tx0/java:boolean-ternary` | strict | warning | fast | style | a conditional expression chooses between `true` and `false` |
-| `tx0/java:c-style-array` | strict | warning | fast | style | array brackets follow the name of a variable or the parameters of a method instead of the type |
-| `tx0/java:class-literal-is-instance` | strict | warning | fast | style | `isInstance` is called on a class literal instead of using `instanceof` |
-| `tx0/java:collapsible-if` | strict | warning | fast | style | an `if` contains only another `if`, and neither has an `else` |
 | `tx0/java:collectors-to-list-call` | strict | warning | fast | style | a stream is collected with `Collectors.toList()` where `Stream.toList()` does it directly |
 | `tx0/java:conditional-common-call` | strict | warning | fast | style | both branches of a conditional expression call the same method with arguments that differ in one place, where the choice could go inside the call |
 | `tx0/java:conditional-operator` | strict | warning | fast | style | a value is chosen with the conditional operator `?:` |
@@ -5998,34 +6439,21 @@ Idioms of the language and shorter ways to write the same.
 | `tx0/java:continue-statement` | strict | warning | fast | style | a loop is continued early with `continue`, so the rest of its body runs only under conditions stated elsewhere |
 | `tx0/java:data-class-as-record` | strict | warning | fast | style | a final class only holds private final fields set by its constructor and read by getters, which a record declares in one line |
 | `tx0/java:default-annotation-argument` | strict | warning | fast | style | an annotation is given a value that is the default of that element anyway |
-| `tx0/java:default-value-initializer` | strict | warning | fast | style | a field initializer repeats the value the field has before it runs |
-| `tx0/java:diamond` | strict | warning | fast | style | the type arguments of an instance creation repeat those of the declared type |
-| `tx0/java:embedded-assignment` | strict | warning | fast | style | the value of an assignment feeds into a larger expression |
-| `tx0/java:empty-string-conversion` | strict | warning | fast | style | a literal is turned into a string by adding it to an empty string |
 | `tx0/java:enum-compared-with-equals` | strict | warning | fast | style | an enum constant is compared with `equals`, where `==` compares it as well and is checked by the compiler |
 | `tx0/java:eq-wrapped-arguments` | strict | warning | fast | style | every argument of a stubbed or verified call is wrapped in `eq`, where the plain values match the same |
 | `tx0/java:escaped-printable-char` | strict | warning | fast | style | a string or character literal spells a printable ASCII character as a Unicode escape |
 | `tx0/java:expected-exception-attribute` | strict | warning | fast | style | a test expects an exception through the `expected` element of `@Test`, which passes when any line of the test throws it |
-| `tx0/java:explicit-array-initializer` | strict | warning | fast | style | an array variable is initialized with new and a type that its declaration already gives |
 | `tx0/java:explicit-default-gatherer-part` | strict | warning | fast | style | a gatherer is built with an explicit default initializer, combiner or finisher, which a shorter factory method leaves out |
-| `tx0/java:float-literal-cast` | strict | warning | fast | style | a double literal is cast to float instead of being written as a float literal |
-| `tx0/java:for-as-while` | strict | warning | fast | style | a `for` loop has only a condition, like a `while` loop |
 | `tx0/java:for-each-add` | strict | warning | fast | style | a stream adds its elements to a collection with `forEach(list::add)`, where `collect` or `toList` builds the collection |
 | `tx0/java:format-passed-to-formatter` | strict | warning | fast | style | a string built with `String.format` is passed to `printf` or a logging call that formats its arguments itself |
 | `tx0/java:format-without-arguments` | strict | warning | fast | style | `String.format` is called with a format that has no specifiers, or only `%s` of one argument, where the literal or `String.valueOf` says it directly |
 | `tx0/java:if-chain-as-switch` | strict | warning | fast | style | a chain of `if` and `else if` compares one variable with a different constant in each condition, which a `switch` lays out as cases |
-| `tx0/java:if-chain-without-else` | strict | warning | fast | style | an if-else-if chain ends without an else |
 | `tx0/java:ignored-caught-exception` | strict | warning | fast | style | the exception caught by a `catch` clause is named but never used, where `_` would say it is ignored on purpose |
 | `tx0/java:implicit-member-visibility` | strict | warning | fast | style | a field of a class has no access modifier, so it is visible to the whole package without saying so |
-| `tx0/java:implied-modifier` | strict | warning | fast | style | a modifier states what the language already implies |
-| `tx0/java:import-on-demand` | strict | warning | fast | style | every class of a package is imported with `*` |
 | `tx0/java:increment-in-expression` | strict | warning | fast | style | an increment or decrement is used inside a larger expression, so the reader has to work out whether the old or the new value is used |
 | `tx0/java:inferable-local-type` | strict | warning | fast | style | a local variable repeats the type of the object it is initialized with, which `var` would infer |
-| `tx0/java:instance-initializer` | strict | warning | fast | style | a named class has an instance initializer block |
 | `tx0/java:instanceof-then-cast` | strict | warning | fast | style | a value is tested with `instanceof` and then cast to the same type, where a type pattern binds it in one step |
-| `tx0/java:labeled-statement` | strict | warning | fast | style | a statement carries a label for a break or continue that jumps out of nested loops |
 | `tx0/java:lambda-as-method-ref` | strict | warning | fast | style | a lambda only passes its parameters on to one method or constructor, which a method reference names directly |
-| `tx0/java:lambda-block-body` | strict | warning | fast | style | a lambda body is a block with a single statement where an expression would do |
 | `tx0/java:literal-last-in-equals` | strict | warning | fast | style | `equals` is called on a variable with a string literal as argument, which throws when the variable is null where the reverse order returns false |
 | `tx0/java:logger-declaration` | strict | warning | fast | style | a logger field is not `private static final`, so it is shared, replaced or created per instance where one per class is meant |
 | `tx0/java:long-number-without-separators` | strict | warning | fast | style | a long decimal number is written without underscores between groups of digits |
@@ -6034,22 +6462,13 @@ Idioms of the language and shorter ways to write the same.
 | `tx0/java:loop-variable-wider-than-elements` | strict | warning | fast | style | a `for` loop declares its variable as `Object` though the collection it walks has a more specific element type |
 | `tx0/java:manual-clamp` | strict | warning | fast | style | a value is limited to a range with nested `Math.min` and `Math.max`, which `Math.clamp` says in one call |
 | `tx0/java:map-check-then-put` | strict | warning | fast | style | a map is checked for a key and then written to, where `putIfAbsent` or `computeIfAbsent` does both in one call |
-| `tx0/java:mergeable-catches` | strict | warning | fast | style | two catch clauses of one try have the same body and could be one multi-catch |
 | `tx0/java:method-body-builder` | strict | warning | fast | style | a class file builder adds a method through `withMethod` with a lambda that only sets its code, which `withMethodBody` takes directly |
-| `tx0/java:missing-override-annotation` | strict | warning | fast | style | a method that overrides a method of Object lacks @Override |
 | `tx0/java:mixed-operator-precedence` | strict | warning | fast | style | operators of different precedence are mixed without parentheses where their order is easily misread |
 | `tx0/java:month-as-number` | strict | warning | fast | style | a month or day of the week is compared with a number, where the `Month` and `DayOfWeek` constants say which one is meant |
 | `tx0/java:multiline-literal-in-operand` | strict | warning | fast | style | a text block is an operand of a concatenation or sits inside a lambda, where its lines break up the expression |
-| `tx0/java:multiple-declarators` | strict | warning | fast | style | several variables are declared in one declaration |
-| `tx0/java:nan-check` | strict | warning | fast | style | a number is compared with itself to test for NaN |
 | `tx0/java:needless-qualified-this` | strict | warning | fast | style | `this` is qualified with the name of the class it already refers to |
 | `tx0/java:needless-text-block-escape` | strict | warning | fast | style | a text block escapes a quote or a line break that it could hold as is |
-| `tx0/java:negated-ternary-condition` | strict | warning | fast | style | the condition of a conditional expression is negated, where swapping the branches reads plainer |
-| `tx0/java:nested-switch` | strict | warning | fast | style | a `switch` is nested inside another `switch` |
-| `tx0/java:nested-try` | strict | warning | fast | style | a `try` with handlers is nested in the block of another one |
 | `tx0/java:null-safe-equals-by-hand` | strict | warning | fast | style | two values are compared with a null check written out, where `Objects.equals` does the same |
-| `tx0/java:optional-null-comparison` | strict | warning | fast | style | an `Optional` is compared with `null` |
-| `tx0/java:overlapping-throws` | strict | warning | fast | style | a throws clause lists an exception twice, or one that another listed exception covers |
 | `tx0/java:private-constructors-non-final` | strict | warning | fast | style | a class has only private constructors but is not final, though nothing outside it can extend it |
 | `tx0/java:prompt-then-readln` | strict | warning | fast | style | a prompt is printed with `IO.print` right before `IO.readln()`, which takes the prompt as its argument |
 | `tx0/java:protected-in-final-class` | strict | warning | fast | style | a final class declares a protected member, though no subclass can exist to use it |
@@ -6059,19 +6478,12 @@ Idioms of the language and shorter ways to write the same.
 | `tx0/java:redundant-abstract-method` | strict | warning | fast | style | an abstract class declares again an abstract method of an interface of this file that it implements |
 | `tx0/java:redundant-record-member` | strict | warning | fast | style | a record declares a constructor or accessor that does exactly what the record would do without it |
 | `tx0/java:regex-long-form-shorthand` | strict | warning | fast | style | a regular expression spells out a class or quantifier that has a short form, such as `[0-9]` for `\d` or `{0,1}` for `?` |
-| `tx0/java:regex-redundant-group` | strict | warning | fast | style | a non-capturing group of a regular expression neither holds a choice nor is repeated, so it changes nothing |
-| `tx0/java:regex-redundant-quantifier` | strict | warning | fast | style | a regular expression has a quantifier {1}, which changes nothing, or {0}, which removes its part |
-| `tx0/java:regex-single-member-class` | strict | warning | fast | style | a bracket expression in a pattern contains just one letter or digit |
 | `tx0/java:repeated-supertype` | strict | warning | fast | style | a class names a supertype it has anyway, such as `extends Object` or an interface its superclass in this file already implements |
-| `tx0/java:return-fresh-local` | strict | warning | fast | style | a local variable is returned or thrown right after it is declared |
 | `tx0/java:reverse-index-loop` | strict | warning | fast | style | a list is walked backwards by index only to read its elements, which a loop over `reversed()` does without indexes |
 | `tx0/java:roundabout-current-time` | strict | warning | fast | style | the current time is built in two steps, such as `Instant.ofEpochMilli(System.currentTimeMillis())`, where one call gives it |
-| `tx0/java:size-compared-for-emptiness` | strict | warning | fast | style | emptiness is tested by comparing a size or length with 0 or by equality with an empty string |
 | `tx0/java:stacked-case-labels` | strict | warning | fast | style | `case` labels without statements are stacked on top of each other, where one label can list all the values |
 | `tx0/java:static-list-sort` | strict | warning | fast | style | a list is sorted with `Collections.sort`, where `List.sort` is the method of the list itself |
 | `tx0/java:stream-chain-shortcut` | strict | warning | fast | style | a stream pipeline takes a longer way to an answer a single operation gives, such as `filter(p).findFirst().isPresent()` for `anyMatch(p)` |
-| `tx0/java:stream-for-each` | strict | warning | fast | style | a stream is created only to call forEach, which the collection has itself |
-| `tx0/java:switch-shape` | strict | warning | fast | style | a `switch` statement lacks a `default`, has it before other labels, or has fewer than three labels |
 | `tx0/java:thread-local-subclass` | strict | warning | fast | style | an anonymous subclass of `ThreadLocal` only overrides `initialValue`, which `ThreadLocal.withInitial` takes as a lambda |
 | `tx0/java:top-level-collector` | strict | warning | fast | style | a stream is collected with a collector that only repeats a stream operation, such as `counting()` for `count()` |
 | `tx0/java:try-fail-catch` | strict | warning | fast | style | a test expects an exception with `try`, `fail()` and an empty `catch`, which an assertion of the thrown exception says directly |
@@ -6080,6 +6492,48 @@ Idioms of the language and shorter ways to write the same.
 | `tx0/java:value-of-in-concatenation` | strict | warning | fast | style | `String.valueOf` converts a value that string concatenation or `append` would convert anyway |
 | `tx0/java:value-switch-statement` | strict | warning | fast | style | every branch of a `switch` statement assigns the same variable or returns, which a `switch` expression says once |
 | `tx0/java:wrapped-repeated-annotation` | strict | warning | fast | style | repeated annotations are wrapped in their container by hand, where they can be written one after another |
+| `tx0/java:bare-block` | all | warning | fast | style | a block stands among statements without a statement that owns it |
+| `tx0/java:bool-literal-comparison` | all | warning | fast | style | a value is compared with `true` or `false` |
+| `tx0/java:boolean-return-if` | all | warning | fast | style | an `if` returns `true` in one branch and `false` in the other instead of returning its condition |
+| `tx0/java:boolean-ternary` | all | warning | fast | style | a conditional expression chooses between `true` and `false` |
+| `tx0/java:c-style-array` | all | warning | fast | style | array brackets follow the name of a variable or the parameters of a method instead of the type |
+| `tx0/java:class-literal-is-instance` | all | warning | fast | style | `isInstance` is called on a class literal instead of using `instanceof` |
+| `tx0/java:collapsible-if` | all | warning | fast | style | an `if` contains only another `if`, and neither has an `else` |
+| `tx0/java:default-value-initializer` | all | warning | fast | style | a field initializer repeats the value the field has before it runs |
+| `tx0/java:diamond` | all | warning | fast | style | the type arguments of an instance creation repeat those of the declared type |
+| `tx0/java:else-if-without-else` | all | warning | fast | style | an if-else-if chain ends without an else |
+| `tx0/java:embedded-assignment` | all | warning | fast | style | the value of an assignment feeds into a larger expression |
+| `tx0/java:empty-string-conversion` | all | warning | fast | style | a literal is turned into a string by adding it to an empty string |
+| `tx0/java:explicit-array-initializer` | all | warning | fast | style | an array variable is initialized with new and a type that its declaration already gives |
+| `tx0/java:float-literal-cast` | all | warning | fast | style | a double literal is cast to float instead of being written as a float literal |
+| `tx0/java:for-as-while` | all | warning | fast | style | a `for` loop has only a condition, like a `while` loop |
+| `tx0/java:implied-modifier` | all | warning | fast | style | a modifier states what the language already implies |
+| `tx0/java:import-on-demand` | all | warning | fast | style | every class of a package is imported with `*` |
+| `tx0/java:instance-initializer` | all | warning | fast | style | a named class has an instance initializer block |
+| `tx0/java:instanceof-covers-null` | all | warning | fast | style | a value is compared with `null` right before an `instanceof` test that covers it |
+| `tx0/java:labeled-statement` | all | warning | fast | style | a statement carries a label for a break or continue that jumps out of nested loops |
+| `tx0/java:lambda-block-body` | all | warning | fast | style | a lambda body is a block with a single statement where an expression would do |
+| `tx0/java:mergeable-catches` | all | warning | fast | style | two catch clauses of one try have the same body and could be one multi-catch |
+| `tx0/java:missing-override-annotation` | all | warning | fast | style | a method that overrides a method of Object lacks @Override |
+| `tx0/java:multiple-declarators` | all | warning | fast | style | several variables are declared in one declaration |
+| `tx0/java:nan-check` | all | warning | fast | style | a number is compared with itself to test for NaN |
+| `tx0/java:needless-final-jump` | all | warning | fast | style | a return or continue is the last statement of its body and changes nothing |
+| `tx0/java:needless-import` | all | warning | fast | style | an import repeats another or names a class the file sees anyway |
+| `tx0/java:negated-ternary-condition` | all | warning | fast | style | the condition of a conditional expression is negated, where swapping the branches reads plainer |
+| `tx0/java:nested-switch` | all | warning | fast | style | a `switch` is nested inside another `switch` |
+| `tx0/java:nested-try` | all | warning | fast | style | a `try` with handlers is nested in the block of another one |
+| `tx0/java:not-of-equality` | all | warning | fast | style | an equality comparison is negated with `!` instead of using the opposite operator |
+| `tx0/java:optional-null-comparison` | all | warning | fast | style | an `Optional` is compared with `null` |
+| `tx0/java:overlapping-throws` | all | warning | fast | style | a throws clause lists an exception twice, or one that another listed exception covers |
+| `tx0/java:regex-redundant-group` | all | warning | fast | style | a non-capturing group of a regular expression neither holds a choice nor is repeated, so it changes nothing |
+| `tx0/java:regex-redundant-quantifier` | all | warning | fast | style | a regular expression has a quantifier {1}, which changes nothing, or {0}, which removes its part |
+| `tx0/java:regex-single-member-class` | all | warning | fast | style | a bracket expression in a pattern contains just one letter or digit |
+| `tx0/java:return-fresh-local` | all | warning | fast | style | a local variable is returned or thrown right after it is declared |
+| `tx0/java:size-compared-for-emptiness` | all | warning | fast | style | emptiness is tested by comparing a size or length with 0 or by equality with an empty string |
+| `tx0/java:stream-for-each` | all | warning | fast | style | a stream is created only to call forEach, which the collection has itself |
+| `tx0/java:string-to-string` | all | warning | fast | style | a `String` is converted to a `String` with `toString()` |
+| `tx0/java:switch-shape` | all | warning | fast | style | a `switch` statement lacks a `default`, has it before other labels, or has fewer than three labels |
+| `tx0/java:unused-import` | all | warning | fast | style | an imported name is not used in the file |
 
 #### Kotlin
 
@@ -6107,7 +6561,7 @@ Idioms of the language and shorter ways to write the same.
 | `tx0/kotlin:negated-emptiness-check` | all | warning | fast | style | `!x.isEmpty()` negates a check that has a positive form, `isNotEmpty()` |
 | `tx0/kotlin:negated-is-or-in` | all | warning | fast | style | `!(x is T)` or `!(x in c)` negates a check that has a negated form of its own |
 | `tx0/kotlin:null-check-in-require` | all | warning | fast | style | `require(x != null)` or `check(x != null)` is written where `requireNotNull` or `checkNotNull` also gives the value as non-null |
-| `tx0/kotlin:null-or-empty-by-hand` | all | warning | fast | style | `x == null || x.isEmpty()` spells out `isNullOrEmpty()` |
+| `tx0/kotlin:null-or-empty-by-hand` | all | warning | fast | style | `x == null \|\| x.isEmpty()` spells out `isNullOrEmpty()` |
 | `tx0/kotlin:object-instead-of-lambda` | all | warning | fast | style | an object expression implements a single-method Java interface that a lambda could implement |
 | `tx0/kotlin:star-import` | all | warning | fast | style | an import brings in every name of a package with `*` |
 | `tx0/kotlin:throw-state-exception` | all | warning | fast | style | `throw IllegalStateException(message)` spells out what `error(message)` does |
@@ -6120,45 +6574,45 @@ Idioms of the language and shorter ways to write the same.
 | `tx0/c:allocation-result-cast` | strict | warning | fast | style | the result of `malloc`, `calloc` or `realloc` is cast, which C does not need |
 | `tx0/c:assignment-in-argument` | strict | warning | fast | style | an argument of a call is an assignment |
 | `tx0/c:auto-storage-class` | strict | warning | fast | style | a local variable is declared with the storage class `auto`, which every local has already |
-| `tx0/c:boolean-literal-comparison` | strict | warning | fast | style | a value is compared with `true` or `false` |
 | `tx0/c:boolean-returned-through-if` | strict | warning | fast | style | an `if` returns `true` in one branch and `false` in the other, where returning the condition says the same |
 | `tx0/c:case-range` | strict | warning | fast | style | a `case` label names a range with `...`, an extension of GNU C |
 | `tx0/c:chained-assignment` | strict | warning | fast | style | an assignment's value is assigned again, as in `a = b = c` |
-| `tx0/c:collapsible-if` | strict | warning | fast | style | an `if` without `else` holds only another `if` without `else`, which could be one condition |
 | `tx0/c:comma-operator` | strict | warning | fast | style | two expressions are joined with the comma operator outside the head of a `for` |
-| `tx0/c:compare-result-as-condition` | strict | warning | fast | style | the result of `strcmp` or `memcmp` is used as a truth value, which is true when the operands differ |
 | `tx0/c:conditional-without-middle` | strict | warning | fast | style | a conditional expression leaves out its middle operand, `a ?: b`, an extension of GNU C |
 | `tx0/c:const-value-parameter-in-declaration` | strict | warning | fast | style | a parameter passed by value is declared `const` in a prototype, where the qualifier means nothing |
-| `tx0/c:default-not-last` | strict | warning | fast | style | the `default` case of a `switch` is not its last case |
-| `tx0/c:else-after-jump` | strict | warning | fast | style | an `else` follows a branch that always returns or jumps |
-| `tx0/c:empty-parameter-list` | strict | warning | fast | style | a function definition has empty parentheses instead of `(void)` |
 | `tx0/c:empty-struct` | strict | warning | fast | style | a struct or union is defined without members, an extension of GNU C |
 | `tx0/c:enum-partly-initialized` | strict | warning | fast | style | some enumerators after the first are given values and others are not |
 | `tx0/c:for-without-init-or-step` | strict | warning | fast | style | a `for` loop has a condition but neither an initialization nor a step, which a `while` says more plainly |
 | `tx0/c:include-after-code` | strict | warning | fast | style | an `#include` comes after the first function definition of the file |
 | `tx0/c:label-address` | strict | warning | fast | style | the address of a label is taken with `&&`, for a computed `goto`, an extension of GNU C |
 | `tx0/c:macro-defined-in-function` | strict | warning | fast | style | a macro is defined or removed inside the body of a function |
-| `tx0/c:mixed-declarators` | strict | warning | fast | style | one declaration declares pointers and non-pointers together |
-| `tx0/c:mixed-logical-operators` | strict | warning | fast | style | `&&` and `||` are mixed without parentheses |
+| `tx0/c:mixed-logical-operators` | strict | warning | fast | style | `&&` and `\|\|` are mixed without parentheses |
 | `tx0/c:nested-function` | strict | warning | fast | style | a function is defined inside another function, an extension of GNU C |
-| `tx0/c:old-style-definition` | strict | warning | fast | style | a function is defined in the old style, with the types of its parameters declared after the parentheses |
 | `tx0/c:range-designator` | strict | warning | fast | style | an initializer names a range of array elements with `[a ... b]`, an extension of GNU C |
-| `tx0/c:redundant-boolean-conditional` | strict | warning | fast | style | a conditional expression chooses between `true` and `false` |
 | `tx0/c:redundant-continue` | strict | warning | fast | style | a `continue` is the last statement of a loop body, where the next pass starts anyway |
 | `tx0/c:redundant-return` | strict | warning | fast | style | a `return` without a value is the last statement of a function, which returns there anyway |
-| `tx0/c:register-storage` | strict | warning | fast | style | a local variable is declared `register` |
-| `tx0/c:single-case-switch` | strict | warning | fast | style | a `switch` has a single `case`, which an `if` says more plainly |
 | `tx0/c:sizeof-char-factor` | strict | warning | fast | style | a size is multiplied by `sizeof(char)`, which is 1 by definition |
 | `tx0/c:statement-expression` | strict | warning | fast | style | a block is used as an expression, `({ ... })`, an extension of GNU C |
 | `tx0/c:undef-directive` | strict | warning | fast | style | a macro definition is removed with `#undef` |
 | `tx0/c:void-pointer-arithmetic` | strict | warning | fast | style | arithmetic is done on a `void *`, an extension of GNU C |
 | `tx0/c:zero-as-null-pointer` | strict | warning | fast | style | the literal `0` is assigned to or compared with a pointer, where `NULL` says it is a pointer |
 | `tx0/c:zero-length-array` | strict | warning | fast | style | an array is declared with length zero, an extension of GNU C |
+| `tx0/c:bool-literal-comparison` | all | warning | fast | style | a value is compared with `true` or `false` |
+| `tx0/c:boolean-ternary` | all | warning | fast | style | a conditional expression chooses between `true` and `false` |
+| `tx0/c:collapsible-if` | all | warning | fast | style | an `if` without `else` holds only another `if` without `else`, which could be one condition |
+| `tx0/c:compare-result-as-condition` | all | warning | fast | style | the result of `strcmp` or `memcmp` is used as a truth value, which is true when the operands differ |
 | `tx0/c:continue-statement` | all | warning | fast | style | a loop skips to its next pass with `continue` |
+| `tx0/c:default-not-last` | all | warning | fast | style | the `default` case of a `switch` is not its last case |
+| `tx0/c:else-after-jump` | all | warning | fast | style | an `else` follows a branch that always returns or jumps |
 | `tx0/c:else-if-without-else` | all | warning | fast | style | a chain of `else if` ends without a final `else` |
+| `tx0/c:empty-parameter-list` | all | warning | fast | style | a function definition has empty parentheses instead of `(void)` |
 | `tx0/c:goto-statement` | all | warning | fast | style | control jumps to a label with `goto` |
+| `tx0/c:mixed-declarators` | all | warning | fast | style | one declaration declares pointers and non-pointers together |
+| `tx0/c:old-style-definition` | all | warning | fast | style | a function is defined in the old style, with the types of its parameters declared after the parentheses |
 | `tx0/c:parameter-reassigned` | all | warning | fast | style | a parameter is assigned a new value in the body of its function |
+| `tx0/c:register-storage` | all | warning | fast | style | a local variable is declared `register` |
 | `tx0/c:several-declarators` | all | warning | fast | style | one declaration declares several names |
+| `tx0/c:single-case-switch` | all | warning | fast | style | a `switch` has a single `case`, which an `if` says more plainly |
 | `tx0/c:unbraced-body` | all | warning | fast | style | the body of an `if`, `else`, `for`, `while` or `do` is a single statement without braces |
 
 #### PHP
@@ -6215,8 +6669,8 @@ Idioms of the language and shorter ways to write the same.
 | `tx0/rust:useless-format` | strict | note | fast | style | `format!` is called with a literal and no arguments |
 | `tx0/rust:wildcard-import` | strict | note | fast | style | a `use` imports every name of a module with `*` |
 | `tx0/rust:zero-index-method` | strict | note | fast | style | `nth(0)` or `get(0)` is called where `next()` or `first()` says it |
-| `tx0/rust:any-for-contains` | all | warning | fast | style | `.iter().any(|x| *x == y)` searches a slice for a value, which `contains(&y)` says |
-| `tx0/rust:as-deref-by-hand` | all | warning | fast | style | `.as_ref().map(|s| s.as_str())` spells out `.as_deref()` |
+| `tx0/rust:any-for-contains` | all | warning | fast | style | `.iter().any(\|x\| *x == y)` searches a slice for a value, which `contains(&y)` says |
+| `tx0/rust:as-deref-by-hand` | all | warning | fast | style | `.as_ref().map(\|s\| s.as_str())` spells out `.as_deref()` |
 | `tx0/rust:binding-to-wildcard` | all | warning | fast | style | a pattern `name @ _` binds a name to a wildcard, which a plain name does |
 | `tx0/rust:box-new-default` | all | warning | fast | style | `Box::new(Default::default())` or `Box::new(T::new())` without arguments is `Box::default()` |
 | `tx0/rust:char-literal-cast-to-byte` | all | warning | fast | style | a character literal is cast to `u8`, where a byte literal says the same |
@@ -6230,9 +6684,9 @@ Idioms of the language and shorter ways to write the same.
 | `tx0/rust:explicit-iter-in-for` | all | warning | fast | style | a `for` loop calls `.iter()` or `.iter_mut()` where `&x` or `&mut x` iterates the same |
 | `tx0/rust:extern-crate-item` | all | warning | fast | style | `extern crate` declares a dependency that the 2018 edition and later find without it |
 | `tx0/rust:filter-map-then-next` | all | warning | fast | style | `.filter_map(f).next()` is what `.find_map(f)` does |
-| `tx0/rust:filter-some-then-unwrap` | all | warning | fast | style | `.filter(|x| x.is_some()).map(|x| x.unwrap())` is what `.flatten()` does |
+| `tx0/rust:filter-some-then-unwrap` | all | warning | fast | style | `.filter(\|x\| x.is_some()).map(\|x\| x.unwrap())` is what `.flatten()` does |
 | `tx0/rust:first-char-compared` | all | warning | fast | style | `s.chars().next() == Some(c)` checks a prefix, which `s.starts_with(c)` says directly |
-| `tx0/rust:flatten-by-identity-closure` | all | warning | fast | style | `filter_map(|x| x)` or `flat_map(|x| x)` passes each element through, which `flatten()` does |
+| `tx0/rust:flatten-by-identity-closure` | all | warning | fast | style | `filter_map(\|x\| x)` or `flat_map(\|x\| x)` passes each element through, which `flatten()` does |
 | `tx0/rust:float-literal-too-precise` | all | warning | fast | style | a float literal has more digits than its type can hold, so the extra ones are lost |
 | `tx0/rust:get-then-is-some` | all | warning | fast | style | `map.get(&k).is_some()` asks for a value only to check that the key exists, which `contains_key` says |
 | `tx0/rust:if-then-panic` | all | warning | fast | style | `if cond { panic!(...) }` spells out what `assert!(!cond, ...)` does |
@@ -6244,10 +6698,10 @@ Idioms of the language and shorter ways to write the same.
 | `tx0/rust:literal-format-argument` | all | warning | fast | style | a formatting macro is given a literal as an argument, which could be part of the format string |
 | `tx0/rust:long-literal-without-separators` | all | warning | fast | style | a long integer literal has no `_` separators, so its magnitude is hard to read |
 | `tx0/rust:loop-over-indices` | all | warning | fast | style | a loop runs over `0..v.len()` and only uses the index to read `v[i]` |
-| `tx0/rust:map-err-identity` | all | warning | fast | style | `map_err(|e| e)` maps an error to itself |
+| `tx0/rust:map-err-identity` | all | warning | fast | style | `map_err(\|e\| e)` maps an error to itself |
 | `tx0/rust:map-or-with-bool` | all | warning | fast | style | `map_or(false, f)` or `map_or(true, f)` spells out `is_some_and(f)` or `is_none_or(f)` |
 | `tx0/rust:map-then-flatten` | all | warning | fast | style | `.map(f).flatten()` is what `.flat_map(f)` or `.filter_map(f)` does in one step |
-| `tx0/rust:map-to-clone` | all | warning | fast | style | `.map(|x| x.clone())` clones each element where `.cloned()` says it |
+| `tx0/rust:map-to-clone` | all | warning | fast | style | `.map(\|x\| x.clone())` clones each element where `.cloned()` says it |
 | `tx0/rust:mixed-case-hex-literal` | all | warning | fast | style | a hexadecimal literal mixes upper- and lowercase digits |
 | `tx0/rust:multiply-by-minus-one` | all | warning | fast | style | a value is multiplied by -1 where the negation operator says it directly |
 | `tx0/rust:negated-equality` | all | warning | fast | style | `!(a == b)` or `!(a != b)` negates a comparison that has a negated form |
@@ -6261,7 +6715,7 @@ Idioms of the language and shorter ways to write the same.
 | `tx0/rust:static-lifetime-in-const` | all | warning | fast | style | a `const` or `static` spells out `'static` on a reference, which is implied there |
 | `tx0/rust:string-literal-as-bytes` | all | warning | fast | style | `"text".as_bytes()` converts a literal at run time where `b"text"` is a byte literal |
 | `tx0/rust:unit-return-type` | all | warning | fast | style | a function declares `-> ()`, which is the default return type |
-| `tx0/rust:unwrap-or-else-panic` | all | warning | fast | style | `unwrap_or_else(|_| panic!(..))` spells out what `expect(..)` does |
+| `tx0/rust:unwrap-or-else-panic` | all | warning | fast | style | `unwrap_or_else(\|_\| panic!(..))` spells out what `expect(..)` does |
 | `tx0/rust:while-let-on-iterator` | all | warning | fast | style | `while let Some(x) = iter.next()` is what a `for` loop over the iterator does |
 | `tx0/rust:while-true` | all | warning | fast | style | `while true` is written for an endless loop, which `loop` says |
 
@@ -6326,6 +6780,12 @@ Idioms of the language and shorter ways to write the same.
 | `tx0/cpp:virtual-with-override` | all | note | fast | style | a member function says both `virtual` and `override` or `final`, and `virtual` adds nothing |
 | `tx0/cpp:void-parameter-list` | all | note | fast | style | a parameter list is written `(void)`, which in C++ means the same as `()` |
 
+#### Dockerfile
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/dockerfile:maintainer-instruction` | strict | note | fast | style | MAINTAINER is deprecated in favor of a label |
+
 #### SQL
 
 | Rule | Tier | Level | Depth | Tags | Finds |
@@ -6374,38 +6834,38 @@ Layout, whitespace, braces and order.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/go:blank-range-variable` | strict | warning | fast | style | a `range` clause names a blank variable that can be left out |
 | `tx0/go:comment-without-space` | strict | warning | fast | style | a comment starts right after the slashes, without a space |
-| `tx0/go:long-line` | strict | warning | fast | style | a line is longer than the configured maximum |
-| `tx0/go:semicolon-joined-statements` | strict | warning | fast | style | two statements are written on one line, separated by a semicolon |
-| `tx0/go:stray-semicolon` | strict | warning | fast | style | a statement or declaration ends in a semicolon that Go inserts by itself |
+| `tx0/go:blank-range-variable` | all | warning | fast | style | a `range` clause names a blank variable that can be left out |
+| `tx0/go:long-line` | all | warning | fast | style | a line is longer than the configured maximum |
+| `tx0/go:semicolon-joined-statements` | all | warning | fast | style | two statements are written on one line, separated by a semicolon |
+| `tx0/go:stray-semicolon` | all | warning | fast | style | a statement or declaration ends in a semicolon that Go inserts by itself |
 
 #### Python
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/python:long-line` | strict | note | fast | style | a line is wider than the configured number of characters |
-| `tx0/python:missing-final-newline` | strict | note | fast | style | a file does not end with a line break |
-| `tx0/python:multiple-imports-per-line` | strict | note | fast | style | one `import` statement imports several modules |
-| `tx0/python:multiple-statements-per-line` | strict | note | fast | style | several statements share one line, joined by `;` or after the colon of a compound statement |
-| `tx0/python:regex-repeated-spaces` | strict | warning | fast | style | a pattern holds a run of spaces that is hard to count |
-| `tx0/python:tab-indentation` | strict | note | fast | style | a line is indented with tabs |
-| `tx0/python:whitespace-at-line-end` | strict | note | fast | style | a line ends in spaces or tabs |
+| `tx0/python:long-line` | all | note | fast | style | a line is wider than the configured number of characters |
+| `tx0/python:missing-final-newline` | all | note | fast | style | a file does not end with a line break |
+| `tx0/python:multiple-imports-per-line` | all | note | fast | style | one `import` statement imports several modules |
+| `tx0/python:multiple-statements-per-line` | all | note | fast | style | several statements share one line, joined by `;` or after the colon of a compound statement |
+| `tx0/python:regex-repeated-spaces` | all | warning | fast | style | a pattern holds a run of spaces that is hard to count |
+| `tx0/python:tab-indentation` | all | note | fast | style | a line is indented with tabs |
+| `tx0/python:whitespace-at-line-end` | all | note | fast | style | a line ends in spaces or tabs |
 
 #### JavaScript and TypeScript
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/ts:line-continuation-string` | strict | warning | fast | style | a string literal continues on the next line after a backslash |
-| `tx0/ts:line-length` | strict | warning | fast | style | a line is longer than the configured maximum |
-| `tx0/ts:missing-braces` | strict | warning | fast | style | the body of a control statement is a single statement without braces |
-| `tx0/ts:pattern-space-run` | strict | warning | fast | style | a `/.../` literal contains a run of spaces |
-| `tx0/ts:promise-wrap-in-async` | strict | warning | fast | style | an async function returns `Promise.resolve` or `Promise.reject` of a value |
 | `tx0/ts:crowded-line` | all | warning | fast | style | two statements are written on the same line |
 | `tx0/ts:doubled-parentheses` | all | warning | fast | style | an expression is wrapped in two pairs of parentheses |
 | `tx0/ts:invisible-line-end-spaces` | all | note | fast | style | a line ends with spaces or tabs |
+| `tx0/ts:line-continuation-string` | all | warning | fast | style | a string literal continues on the next line after a backslash |
+| `tx0/ts:long-line` | all | warning | fast | style | a line is longer than the configured maximum |
+| `tx0/ts:missing-braces` | all | warning | fast | style | the body of a control statement is a single statement without braces |
 | `tx0/ts:no-newline-at-end` | all | note | fast | style | the file does not end with a line break |
 | `tx0/ts:number-literal-trailing-zeros` | all | warning | fast | style | a number literal has a trailing decimal point or zeros after it, as `1.0` or `2.50` |
+| `tx0/ts:pattern-space-run` | all | warning | fast | style | a `/.../` literal contains a run of spaces |
+| `tx0/ts:promise-wrap-in-async` | all | warning | fast | style | an async function returns `Promise.resolve` or `Promise.reject` of a value |
 | `tx0/ts:tab-indentation` | all | note | fast | style | a line is indented with tab characters |
 
 #### Java
@@ -6421,18 +6881,18 @@ Layout, whitespace, braces and order.
 | `tx0/java:import-kind-order` | strict | warning | fast | style | imports of different kinds are interleaved, or a module import comes after other imports |
 | `tx0/java:inconsistent-indentation` | strict | warning | fast | style | a statement or member is indented differently from the others of its block, or no deeper than the line that opens the block |
 | `tx0/java:keyword-after-brace` | strict | warning | fast | style | an `else`, `catch` or `finally` is not placed after a closing brace the way the configured style puts it |
-| `tx0/java:lambda-param-parens` | strict | warning | fast | style | the single untyped parameter of a lambda is put in parentheses |
-| `tx0/java:long-line` | strict | warning | fast | style | a line has more characters than the limit |
 | `tx0/java:member-order` | strict | warning | fast | style | the members of a class are not in the usual order of static fields, instance fields, constructors and methods |
-| `tx0/java:missing-braces` | strict | warning | fast | style | the body of an `if`, `else` or loop is a single statement without braces |
 | `tx0/java:missing-final-newline` | strict | warning | fast | style | the file does not end with a line break, so its last line is not a complete line |
-| `tx0/java:modifier-order` | strict | warning | fast | style | modifiers are written in another order than the one the language specification recommends |
 | `tx0/java:pattern-case-wrapping-if` | strict | warning | fast | style | the body of a pattern `case` is a single `if` without `else`, where a `when` guard on the label would state the condition |
-| `tx0/java:regex-repeated-spaces` | strict | warning | fast | style | a regular expression holds several spaces in a row, which are hard to count |
 | `tx0/java:shared-statement-line` | strict | warning | fast | style | a statement starts on the line where the previous statement ends |
 | `tx0/java:single-line-text-block` | strict | warning | fast | style | a text block holds a single line, which a plain string literal says more simply |
-| `tx0/java:stray-semicolon` | strict | warning | fast | style | a semicolon stands alone where it does nothing |
 | `tx0/java:tab-indentation` | strict | warning | fast | style | lines are indented with tab characters, which show at different widths in different editors |
+| `tx0/java:lambda-param-parens` | all | warning | fast | style | the single untyped parameter of a lambda is put in parentheses |
+| `tx0/java:long-line` | all | warning | fast | style | a line has more characters than the limit |
+| `tx0/java:missing-braces` | all | warning | fast | style | the body of an `if`, `else` or loop is a single statement without braces |
+| `tx0/java:modifier-order` | all | warning | fast | style | modifiers are written in another order than the one the language specification recommends |
+| `tx0/java:regex-repeated-spaces` | all | warning | fast | style | a regular expression holds several spaces in a row, which are hard to count |
+| `tx0/java:stray-semicolon` | all | warning | fast | style | a semicolon stands alone where it does nothing |
 
 #### Kotlin
 
@@ -6446,11 +6906,11 @@ Layout, whitespace, braces and order.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/c:line-length` | strict | warning | fast | style | a line is longer than the configured number of characters |
 | `tx0/c:missing-final-newline` | strict | warning | fast | style | a source file does not end with a newline |
-| `tx0/c:stray-semicolon` | strict | warning | fast | style | a second semicolon after a statement makes an empty statement |
 | `tx0/c:trailing-whitespace` | strict | warning | fast | style | lines of a file end with spaces or tabs |
+| `tx0/c:long-line` | all | warning | fast | style | a line is longer than the configured number of characters |
 | `tx0/c:statements-on-one-line` | all | warning | fast | style | two statements start on the same line |
+| `tx0/c:stray-semicolon` | all | warning | fast | style | a second semicolon after a statement makes an empty statement |
 
 #### PHP
 
@@ -6492,10 +6952,10 @@ Missing and malformed documentation, license headers and task comments.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/go:empty-comment` | strict | warning | fast | style | a block comment has no text |
-| `tx0/go:task-comment` | strict | note | fast | maintainability | a comment marks work still to be done with `TODO`, `FIXME`, `XXX` or `HACK` |
+| `tx0/go:todo-comment` | strict | note | fast | maintainability | a comment marks work still to be done with `TODO`, `FIXME`, `XXX` or `HACK` |
 | `tx0/go:undocumented-blank-import` | strict | warning | fast | maintainability | a package is imported only for its side effects without a comment that says why |
 | `tx0/go:undocumented-exported` | strict | warning | fast | maintainability | an exported function, method or type has no doc comment |
+| `tx0/go:empty-comment` | all | warning | fast | style | a block comment has no text |
 | `tx0/go:missing-license-header` | all | note | fast | maintainability | a file has no copyright or license notice before its package clause |
 
 #### Python
@@ -6503,9 +6963,9 @@ Missing and malformed documentation, license headers and task comments.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/python:todo-comment` | strict | note | fast | maintainability | a comment marks unfinished work with `TODO`, `FIXME` or `XXX` |
-| `tx0/python:undocumented-class` | strict | note | fast | style | a public class has no docstring |
-| `tx0/python:undocumented-function` | strict | note | fast | style | a public function or method has no docstring |
-| `tx0/python:undocumented-module` | strict | note | fast | style | a module has no docstring |
+| `tx0/python:undocumented-class` | all | note | fast | style | a public class has no docstring |
+| `tx0/python:undocumented-function` | all | note | fast | style | a public function or method has no docstring |
+| `tx0/python:undocumented-module` | all | note | fast | style | a module has no docstring |
 
 #### JavaScript and TypeScript
 
@@ -6524,7 +6984,7 @@ Missing and malformed documentation, license headers and task comments.
 | `tx0/java:missing-license-header` | strict | warning | fast | maintainability | a file does not start with a comment that names its copyright or license |
 | `tx0/java:public-member-without-doc` | strict | warning | fast | maintainability | a public declaration that callers can see carries no `/** */` or `///` comment |
 | `tx0/java:slash-run-comment` | strict | warning | fast | style | a line comment starts with four or five slashes followed by text |
-| `tx0/java:task-comment` | strict | note | fast | maintainability | a comment marks work left to do with `TODO`, `FIXME` or `XXX` |
+| `tx0/java:todo-comment` | strict | note | fast | maintainability | a comment marks work left to do with `TODO`, `FIXME` or `XXX` |
 
 #### Kotlin
 
@@ -6717,11 +7177,11 @@ Android lifecycles, views and system services.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/kotlin:fragment-transaction-not-committed` | default | warning | fast | bug, android | a fragment transaction is begun and never committed |
 | `tx0/kotlin:preferences-edit-not-applied` | default | warning | fast | bug, android | changes to `SharedPreferences` are made in an editor that is never applied |
 | `tx0/kotlin:toast-not-shown` | default | warning | fast | bug, android | a `Toast` is made and never shown |
 | `tx0/kotlin:allocation-in-draw` | recommended | warning | fast | performance, android | an object such as a `Paint` or `Rect` is created in `onDraw`, `onMeasure` or `onLayout`, which run for every frame |
 | `tx0/kotlin:async-task` | recommended | warning | fast | smell, android | a class extends `AsyncTask`, which Android deprecated for leaking and losing work |
+| `tx0/kotlin:fragment-transaction-not-committed` | recommended | warning | fast | bug, android | a fragment transaction is begun and never committed |
 | `tx0/kotlin:fragment-view-observed-with-fragment` | recommended | warning | fast | bug, android | a fragment observes data for its view with itself as the lifecycle owner, which outlives the view |
 | `tx0/kotlin:handler-without-looper` | recommended | warning | fast | bug, android | a `Handler` is created without a `Looper`, taking the current thread's implicitly |
 | `tx0/kotlin:lifecycle-launch-when` | recommended | warning | fast | bug, android | `launchWhenStarted` and its kind pause a coroutine instead of cancelling it |
@@ -6808,8 +7268,8 @@ Django models, forms and views.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/python:django-model-without-str` | strict | note | fast | style | a Django model defines no `__str__`, so the admin and shell show it as `Model object (1)` |
 | `tx0/python:django-nullable-text-field` | strict | note | fast | smell | a Django text field allows `NULL`, so an empty value can be stored in two ways |
+| `tx0/python:django-model-without-str` | all | note | fast | style | a Django model defines no `__str__`, so the admin and shell show it as `Model object (1)` |
 
 ### `frameworks/fastapi-flask`
 
