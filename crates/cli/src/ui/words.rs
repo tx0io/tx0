@@ -50,6 +50,8 @@ pub(crate) fn language_name(name: &str) -> String {
         "python" => "Python".into(),
         "javascript" => "JavaScript".into(),
         "typescript" | "tsx" => "TypeScript".into(),
+        "yaml" => "YAML".into(),
+        "hcl" => "Terraform".into(),
         "html" => "HTML".into(),
         "css" => "CSS".into(),
         "scss" => "SCSS".into(),
@@ -72,7 +74,8 @@ pub(crate) fn supported_languages(checker: &Checker) -> String {
             names.push(name);
         }
         for e in pack.extensions {
-            let e = format!(".{e}");
+            // Entries that start with an uppercase letter are file names, such as Dockerfile.
+            let e = if e.starts_with(char::is_uppercase) { (*e).to_owned() } else { format!(".{e}") };
             if !extensions.contains(&e) {
                 extensions.push(e);
             }

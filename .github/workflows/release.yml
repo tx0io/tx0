@@ -262,6 +262,34 @@ jobs:
             --dist dist --npm-main npm-main --out out \
             $([ "${RUNNER_OS}" = Linux ] && echo --docker)
 
+      # The optimized builds once crashed on real projects only, depending on how the
+      # allocator was inlined; the training inputs did not show it. The archive's binary
+      # checks a few projects of different languages at fixed versions with all rules and an
+      # empty cache, and must end with findings or none, never with a signal.
+      - name: Check real projects
+        if: runner.os != 'Windows'
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          mkdir -p real && tar -xzf dist/*.tar.gz -C real --strip-components 1
+          while read -r name url tag; do
+            git clone -q --depth 1 --branch "${tag}" "${url}" "real/${name}"
+            set +e
+            TX0_CACHE="$(mktemp -d)" TX0_DAEMON=0 real/tx0 check --tier all --format json \
+              --root "real/${name}" "real/${name}" > /dev/null
+            code=$?
+            set -e
+            echo "${name} ${tag}: exit ${code}"
+            if [ "${code}" -gt 1 ]; then exit 1; fi
+          done <<'PROJECTS'
+          cJSON https://github.com/DaveGamble/cJSON v1.7.18
+          lz4 https://github.com/lz4/lz4 v1.10.0
+          htop https://github.com/htop-dev/htop 3.3.0
+          vim https://github.com/vim/vim v9.1.0000
+          AntennaPod https://github.com/AntennaPod/AntennaPod 3.5.0
+          PROJECTS
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wheel-${{ matrix.target }}
