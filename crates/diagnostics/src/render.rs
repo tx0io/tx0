@@ -205,7 +205,8 @@ pub fn write_human(
     Ok(())
 }
 
-fn digits(mut n: u32) -> usize {
+/// The number of decimal digits of `n`.
+pub(crate) fn digits(mut n: u32) -> usize {
     let mut count = 1;
     while n >= 10 {
         n /= 10;
