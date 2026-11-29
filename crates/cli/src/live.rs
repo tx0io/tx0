@@ -19,13 +19,13 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
 use tx0_diagnostics::{Finding, LineIndex, Look, Paint, Severity, finding_ids, paint, symbol};
-use tx0_index::{Index, Options as IndexOptions, Scope};
+use tx0_index::{Index, Scope};
 use tx0_sys::term::{Terminal, Waker};
-use tx0_sys::watch::Watcher;
 
 use crate::check::{Tree, checker};
 use crate::console::{Console, count, duration, plural};
-use crate::{Context, Error, State, Target, changed_paths, fix, watch_below};
+use crate::watched::{self, Watched, changed_paths};
+use crate::{Context, Error, State, Target, fix};
 
 /// How long the engine waits for more changes before it writes the index and the cache.
 const QUIET: Duration = Duration::from_millis(150);
@@ -189,23 +189,20 @@ fn switch_to_ui(root: &Path) -> Result<(), Error> {
 
 /// Turns change notifications into requests.
 fn watch_tree(root: &Path, requests: &Sender<Request>, updates: &Sender<Update>, waker: &Waker) {
-    let options = crate::check::index_options();
-    let mut scope = Scope::new(root, options);
-    let mut watcher = match Watcher::new(root)
-        .and_then(|mut w| watch_below(&mut w, &mut scope, "").map(|()| w))
-    {
-        Ok(watcher) => watcher,
+    let mut watched = match Watched::start(root) {
+        Ok(watched) => watched,
         Err(error) => {
             let _ = updates.send(Update::Failed(format!("{} cannot be watched: {error}", root.display())));
             waker.wake();
             return;
         }
     };
-    while let Ok(events) = watcher.wait() {
+    while let Ok(events) = watched.watcher.wait() {
         let (paths, structural) = changed_paths(events);
         if structural {
-            scope = Scope::new(root, options);
-            let _ = watch_below(&mut watcher, &mut scope, "");
+            // The engine refreshes everything anyway; a directory that cannot be watched now
+            // is watched again at the next structural change.
+            let _ = watched.rewatch();
         }
         if requests.send(Request::Changed { paths, structural }).is_err() {
             return;
@@ -228,7 +225,7 @@ fn serve(
         target,
         index: state.load(),
         state,
-        scope: Scope::new(&target.root, IndexOptions::default()),
+        scope: watched::scope(&target.root),
         items: Arc::new(Vec::new()),
         unsaved: false,
     };
@@ -292,7 +289,7 @@ impl Engine<'_> {
     fn full(&mut self, send: &dyn Fn(Update), first: bool) -> Result<(), Error> {
         let start = Instant::now();
         let root = self.target.root.clone();
-        self.scope = Scope::new(&root, IndexOptions::default());
+        self.scope = watched::scope(&root);
         let changes = self
             .index
             .refresh_with(&root, &self.state.probe, crate::check::index_options())

@@ -187,16 +187,14 @@ mod unix {
     use std::sync::Arc;
     use std::time::{Duration, Instant};
 
-    use tx0_index::{Index, Options, Scope};
+    use tx0_index::Index;
     use tx0_json::{Value, Writer};
     use tx0_sys::process::{self, Forked};
-    use tx0_sys::watch::Watcher;
 
     use super::{SERVED, WARM, WITH_VALUE, Warm, socket};
     use crate::hot::{self, Deltas};
-    use crate::{
-        Context, Error, State, Target, apply_events, error_text, exit_code, run, today, watch_below,
-    };
+    use crate::watched::Watched;
+    use crate::{Context, Error, State, Target, error_text, exit_code, run, today};
 
     const REQUEST: &str = "tx0 request v1";
 
@@ -333,13 +331,10 @@ mod unix {
         if detach {
             let _ = process::new_session();
         }
-        let options = crate::check::index_options();
         let mut index = state.load();
-        index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
-        let mut scope = Scope::new(&root, options);
-        let mut watcher = Watcher::new(&root).map_err(io_error)?;
-        watch_below(&mut watcher, &mut scope, "").map_err(io_error)?;
-        let notifications = watcher.descriptor();
+        index.refresh_with(&root, &state.probe, crate::check::index_options()).map_err(io_error)?;
+        let mut watched = Watched::start(&root).map_err(io_error)?;
+        let notifications = watched.watcher.descriptor();
         // What the refresh needed for a moment is not needed while the daemon waits.
         process::trim_memory();
         let _ = crate::check::shared_checker();
@@ -369,12 +364,10 @@ mod unix {
             if ready[0] || ready[1] {
                 // Every change made before a request was queued before the request arrived.
                 if let Some(held) = Arc::get_mut(&mut warm) {
-                    drain(&mut watcher, &mut held.index, &mut scope, &root, &state.probe, options)
-                        .map_err(io_error)?;
+                    drain(&mut watched, &mut held.index, &state.probe).map_err(io_error)?;
                 } else {
                     let mut index = warm.index.clone();
-                    drain(&mut watcher, &mut index, &mut scope, &root, &state.probe, options)
-                        .map_err(io_error)?;
+                    drain(&mut watched, &mut index, &state.probe).map_err(io_error)?;
                     warm = Arc::new(Warm { root: root.clone(), index });
                 }
             }
@@ -412,17 +405,10 @@ mod unix {
     }
 
     /// Applies every queued notification to the index.
-    fn drain(
-        watcher: &mut Watcher,
-        index: &mut Index,
-        scope: &mut Scope,
-        root: &Path,
-        probe: &Path,
-        options: Options,
-    ) -> io::Result<()> {
-        while process::wait_readable(&[watcher.descriptor()], Some(Duration::ZERO))?[0] {
-            let events = watcher.wait()?;
-            apply_events(watcher, scope, index, root, probe, options, events)?;
+    fn drain(watched: &mut Watched, index: &mut Index, probe: &Path) -> io::Result<()> {
+        while process::wait_readable(&[watched.watcher.descriptor()], Some(Duration::ZERO))?[0] {
+            let events = watched.watcher.wait()?;
+            watched.apply(index, probe, events)?;
         }
         Ok(())
     }

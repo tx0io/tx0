@@ -39,17 +39,17 @@ use tx0_diagnostics::{
     AgentReport, Finding, LineIndex, Severity, SourceTexts, Sources, Status, Summary, edit_hunks, finding_ids,
 };
 use tx0_fingerprint::Fingerprint;
-use tx0_index::{Entry, Index, Scope};
+use tx0_index::{Entry, Index};
 use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, LineReader, Message, codes, write_line_framed};
-use tx0_sys::watch::Watcher;
 
 use crate::certainty::{self, Certainty};
 use crate::check::{Checked, Tree, server_checker};
 use crate::introduced::{self, Introduced};
 use crate::report::{Format, Options, Since};
 use crate::session::{FileBase, Session, Source};
-use crate::{Context, Error, State, Target, changed_paths, watch_below, within};
+use crate::watched::{Watched, changed_paths};
+use crate::{Context, Error, State, Target, within};
 
 /// Files without an analysis in memory above which a call opens the cache on disk.
 const UNSEEN_FOR_STORE: usize = 16;
@@ -127,10 +127,9 @@ struct Server<'a> {
 /// The index of the tree in memory, and how it learns about changes.
 struct Live {
     index: Index,
-    scope: Scope,
     state: State,
     /// `None` where the system cannot watch the tree: then every call refreshes all of it.
-    watcher: Option<Watcher>,
+    watched: Option<Watched>,
 }
 
 /// What the checker holds in memory: the content of each file it analysed, under the
@@ -258,31 +257,28 @@ impl Server<'_> {
         let options = crate::check::index_options();
         let Some(current) = live else {
             let state = State::for_root(&self.root, self.context);
-            let mut scope = Scope::new(&self.root, options);
             // Watched before the tree is read, so that no change in between is missed.
-            let watcher = Watcher::new(&self.root)
-                .ok()
-                .and_then(|mut watcher| watch_below(&mut watcher, &mut scope, "").ok().map(|()| watcher));
+            let watched = Watched::start(&self.root).ok();
             let mut index = state.load();
             let changes = index.refresh_with(&self.root, &state.probe, options).map_err(io)?;
             if !changes.is_empty() || changes.read > 0 {
                 state.save(&index).map_err(|e| describe(&e))?;
             }
-            *live = Some(Live { index, scope, state, watcher });
+            *live = Some(Live { index, state, watched });
             return Ok(());
         };
-        let batch = current.watcher.as_mut().and_then(|watcher| watcher.pending().ok()).map(changed_paths);
-        let changes = match batch {
-            Some((paths, false)) if paths.is_empty() => return Ok(()),
-            Some((paths, false)) => current.index.refresh_paths(&mut current.scope, &paths).map_err(io)?,
-            batch => {
+        let batch = current.watched.as_mut().and_then(|w| w.watcher.pending().ok()).map(changed_paths);
+        let changes = match (batch, &mut current.watched) {
+            (Some((paths, false)), _) if paths.is_empty() => return Ok(()),
+            (Some((paths, false)), Some(watched)) => {
+                current.index.refresh_paths(&mut watched.scope, &paths).map_err(io)?
+            }
+            (batch, watched) => {
                 // New directories, moved trees, changed ignore rules, or no watcher: look at
                 // everything again.
-                if batch.is_some() {
-                    current.scope = Scope::new(&self.root, options);
-                    if let Some(watcher) = &mut current.watcher {
-                        let _ = watch_below(watcher, &mut current.scope, "");
-                    }
+                if let (Some(_), Some(watched)) = (batch, watched) {
+                    // What cannot be watched now is tried again at the next structural change.
+                    let _ = watched.rewatch();
                 }
                 current.index.refresh_with(&self.root, &current.state.probe, options).map_err(io)?
             }

@@ -38,12 +38,12 @@ mod session;
 mod setup;
 mod suppress;
 mod ui;
+mod watched;
 
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::Fingerprint;
-use tx0_index::{Changes, Index, Options, Scope, Tree};
+use tx0_index::{Changes, Index, Tree};
 use tx0_quality::within;
-use tx0_sys::watch::{Event, Watcher};
 
 /// Identifies this build in cache keys: the version and a fingerprint of the sources, which
 /// the build script computes.
@@ -901,11 +901,9 @@ pub fn watch(
     index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
     // The saved index only spares the next refresh work; watching goes on without it.
     let _ = state.save(&index);
-    let mut scope = Scope::new(&root, options);
-    let mut watcher = Watcher::new(&root).map_err(io_error)?;
-    watch_below(&mut watcher, &mut scope, "").map_err(io_error)?;
+    let mut watched = watched::Watched::start(&root).map_err(io_error)?;
     let output = |e| Error::Io(PathBuf::from("<output>"), e);
-    writeln!(out, "watching {} files in {} directories", index.entries().len(), watcher.len())
+    writeln!(out, "watching {} files in {} directories", index.entries().len(), watched.watcher.len())
         .map_err(output)?;
     out.flush().map_err(output)?;
     // The scan read and hashed every file on all cores; what it freed is not needed while
@@ -921,7 +919,8 @@ pub fn watch(
         saving.map_or(Ok(()), |thread| thread.join().unwrap_or(Ok(())))
     };
     while remaining != Some(0) {
-        let events = if unsaved { watcher.wait_for(QUIET) } else { watcher.wait() }.map_err(io_error)?;
+        let events = if unsaved { watched.watcher.wait_for(QUIET) } else { watched.watcher.wait() }
+            .map_err(io_error)?;
         if events.is_empty() {
             if unsaved {
                 finish(saving.take())?;
@@ -932,9 +931,7 @@ pub fn watch(
             continue;
         }
         let start = Instant::now();
-        let changes =
-            apply_events(&mut watcher, &mut scope, &mut index, &root, &state.probe, options, events)
-                .map_err(io_error)?;
+        let changes = watched.apply(&mut index, &state.probe, events).map_err(io_error)?;
         let elapsed = start.elapsed();
         if changes.is_empty() {
             continue;
@@ -956,69 +953,8 @@ pub fn watch(
     Ok(())
 }
 
-/// Brings the index up to date with a batch of change notifications.
-pub(crate) fn apply_events(
-    watcher: &mut Watcher,
-    scope: &mut Scope,
-    index: &mut Index,
-    root: &Path,
-    probe: &Path,
-    options: Options,
-    events: Vec<Event>,
-) -> io::Result<Changes> {
-    let (paths, structural) = changed_paths(events);
-    if structural {
-        // New directories, moved trees or changed rules: look at everything again.
-        *scope = Scope::new(root, options);
-        watch_below(watcher, scope, "")?;
-        let changes = index.refresh_with(root, probe, options);
-        tx0_sys::heap::release_free_memory();
-        return changes;
-    }
-    index.refresh_paths(scope, &paths)
-}
-
-/// The paths a batch of change notifications names, and whether the batch is structural: a
-/// directory or a `.gitignore` changed, or the system lost track, so that what belongs to
-/// the tree and what is watched have to be looked at again.
-pub(crate) fn changed_paths(events: Vec<Event>) -> (Vec<String>, bool) {
-    let mut structural = false;
-    let mut paths = Vec::with_capacity(events.len());
-    for event in events {
-        match event {
-            Event::Rescan => structural = true,
-            Event::Changed { path, is_dir } => {
-                structural |= is_dir || path.rsplit('/').next() == Some(".gitignore");
-                paths.push(path);
-            }
-        }
-    }
-    (paths, structural)
-}
-
 /// How long `tx0 watch` waits for more changes before it writes the index.
 const QUIET: std::time::Duration = std::time::Duration::from_millis(150);
-
-/// Watches `dir` and every directory below it that belongs to the tree.
-pub(crate) fn watch_below(watcher: &mut Watcher, scope: &mut Scope, dir: &str) -> io::Result<()> {
-    watcher.watch(dir)?;
-    let full = if dir.is_empty() { scope.root().to_owned() } else { scope.root().join(dir) };
-    let Ok(entries) = fs::read_dir(full) else { return Ok(()) };
-    let mut subdirs: Vec<String> = entries
-        .filter_map(Result::ok)
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-        .filter_map(|e| {
-            e.file_name().to_str().map(|name| format!("{dir}{}{name}", if dir.is_empty() { "" } else { "/" }))
-        })
-        .collect();
-    subdirs.sort_unstable();
-    for sub in subdirs {
-        if scope.includes(&sub, true) {
-            watch_below(watcher, scope, &sub)?;
-        }
-    }
-    Ok(())
-}
 
 const CONFIG_TEMPLATE: &str = r#"# Configuration of tx0. Every setting is optional.
 
