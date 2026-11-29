@@ -428,10 +428,11 @@ impl<'a> Tree<'a> {
         let mut checked = self.check(&paths)?;
         let mut positions = Vec::with_capacity(found.len());
         for f in &found {
+            let identity = Fingerprint::from_hex(&f.identity);
             let Some(i) = checked
                 .all
                 .iter()
-                .position(|finding| finding.path == f.path && finding.identity.to_hex() == f.identity)
+                .position(|finding| finding.path == f.path && Some(finding.identity) == identity)
             else {
                 return Ok(None);
             };

@@ -284,18 +284,27 @@ pub fn added<'a>(before: &[Directive], after: &'a [Directive]) -> Vec<&'a Direct
 /// merges like any text file.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Baseline {
-    entries: BTreeSet<(String, Fingerprint)>,
+    /// The rules of each identity, so that a finding is looked up without a copy of its
+    /// rule.
+    entries: BTreeMap<Fingerprint, BTreeSet<String>>,
 }
 
 impl Baseline {
     #[must_use]
     pub fn of(findings: &[Finding]) -> Self {
-        Self { entries: findings.iter().map(|f| (f.rule.clone(), f.identity)).collect() }
+        let mut entries: BTreeMap<Fingerprint, BTreeSet<String>> = BTreeMap::new();
+        for f in findings {
+            let rules = entries.entry(f.identity).or_default();
+            if !rules.contains(&f.rule) {
+                rules.insert(f.rule.clone());
+            }
+        }
+        Self { entries }
     }
 
     #[must_use]
     pub fn len(&self) -> usize {
-        self.entries.len()
+        self.entries.values().map(BTreeSet::len).sum()
     }
 
     #[must_use]
@@ -306,13 +315,16 @@ impl Baseline {
     /// Whether the baseline lists a finding.
     #[must_use]
     pub fn contains(&self, finding: &Finding) -> bool {
-        self.entries.contains(&(finding.rule.clone(), finding.identity))
+        self.entries.get(&finding.identity).is_some_and(|rules| rules.contains(&finding.rule))
     }
 
     #[must_use]
     pub fn encode(&self) -> String {
+        let mut sorted: Vec<(&str, &Fingerprint)> =
+            self.entries.iter().flat_map(|(id, rules)| rules.iter().map(move |r| (r.as_str(), id))).collect();
+        sorted.sort_unstable();
         let mut out = String::new();
-        for (rule, identity) in &self.entries {
+        for (rule, identity) in sorted {
             out.push_str(rule);
             out.push(' ');
             out.push_str(&identity.to_hex());
@@ -325,16 +337,17 @@ impl Baseline {
     ///
     /// With the one-based number of the first line that is not `rule identity`.
     pub fn decode(text: &str) -> Result<Self, usize> {
-        let mut entries = BTreeSet::new();
+        let mut entries: BTreeMap<Fingerprint, BTreeSet<String>> = BTreeMap::new();
         for (number, line) in text.lines().enumerate() {
             if line.trim().is_empty() {
                 continue;
             }
-            let parsed = line
+            let (rule, identity) = line
                 .split_once(' ')
                 .filter(|(rule, _)| valid_pattern(rule) && !rule.ends_with('*'))
-                .and_then(|(rule, id)| Some((rule.to_owned(), Fingerprint::from_hex(id)?)));
-            entries.insert(parsed.ok_or(number + 1)?);
+                .and_then(|(rule, id)| Some((rule, Fingerprint::from_hex(id)?)))
+                .ok_or(number + 1)?;
+            entries.entry(identity).or_default().insert(rule.to_owned());
         }
         Ok(Self { entries })
     }
@@ -343,11 +356,15 @@ impl Baseline {
     /// entries that no longer occur.
     #[must_use]
     pub fn split(&self, findings: Vec<Finding>) -> (Vec<Finding>, Vec<Finding>, usize) {
-        let (known, new): (Vec<Finding>, Vec<Finding>) =
-            findings.into_iter().partition(|f| self.entries.contains(&(f.rule.clone(), f.identity)));
+        let (known, new): (Vec<Finding>, Vec<Finding>) = findings.into_iter().partition(|f| self.contains(f));
         let seen: BTreeSet<(&str, Fingerprint)> =
             known.iter().map(|f| (f.rule.as_str(), f.identity)).collect();
-        let stale = self.entries.iter().filter(|(rule, id)| !seen.contains(&(rule.as_str(), *id))).count();
+        let stale = self
+            .entries
+            .iter()
+            .flat_map(|(id, rules)| rules.iter().map(move |r| (r.as_str(), *id)))
+            .filter(|entry| !seen.contains(entry))
+            .count();
         (new, known, stale)
     }
 }

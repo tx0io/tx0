@@ -30,6 +30,7 @@ const BATCH: usize = 4096;
 use tx0_config::Tier;
 use tx0_diagnostics::suppress::Baseline;
 use tx0_diagnostics::{Finding, finding_ids};
+use tx0_fingerprint::Fingerprint;
 use tx0_index::{Index, Options, Scope};
 use tx0_sys::watch::{Event, Watcher};
 
@@ -198,8 +199,9 @@ struct Engine<'a> {
     ids: Vec<String>,
     /// The index changed since it was last written.
     unsaved: bool,
-    /// Keys of the findings of the last recorded check, and the baseline if there is one.
-    known: HashSet<String>,
+    /// Identities of the findings of the last recorded check if it has any, and the
+    /// baseline if there is one.
+    known: Option<HashSet<Fingerprint>>,
     baseline: Option<Baseline>,
     /// The tier chosen in the interface, which a reread `tx0.toml` does not change.
     tier: Option<Tier>,
@@ -235,7 +237,7 @@ fn serve(
         fresh: Vec::new(),
         ids: Vec::new(),
         unsaved: false,
-        known: HashSet::new(),
+        known: None,
         baseline: None,
         tier,
         config_error: None,
@@ -418,8 +420,9 @@ impl Engine<'_> {
 
     /// Reads the last recorded check and the baseline, which tell new findings.
     fn read_records(&mut self) {
-        self.known =
-            last::load(&self.state.last).unwrap_or_default().into_iter().map(|e| e.identity).collect();
+        let recorded = last::load(&self.state.last).unwrap_or_default();
+        self.known = (!recorded.is_empty())
+            .then(|| recorded.iter().filter_map(|e| Fingerprint::from_hex(&e.identity)).collect());
         let file = self.target.root.join(self.baseline_path());
         self.baseline = std::fs::read_to_string(file).ok().and_then(|text| Baseline::decode(&text).ok());
         self.settings_stamp = self.stamp();
@@ -454,7 +457,7 @@ impl Engine<'_> {
         if self.baseline.as_ref().is_some_and(|b| b.contains(finding)) {
             return false;
         }
-        !self.known.is_empty() && !self.known.contains(&finding.identity.to_hex())
+        self.known.as_ref().is_some_and(|known| !known.contains(&finding.identity))
     }
 
     fn files(&self) -> Vec<tx0_index::Entry> {
