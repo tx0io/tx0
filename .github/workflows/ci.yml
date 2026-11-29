@@ -9,8 +9,10 @@ on:
 permissions:
   contents: read
 
+# A pull request cancels its older runs; each commit pushed to main runs on its own, so that
+# a long run never holds back (and has GitHub cancel) the runs of the commits after it.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -57,6 +59,7 @@ jobs:
 
   properties:
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
