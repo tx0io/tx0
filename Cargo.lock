@@ -1124,6 +1124,9 @@ dependencies = [
 [[package]]
 name = "tx0-regex"
 version = "0.1.0"
+dependencies = [
+ "tx0-budget",
+]
 
 [[package]]
 name = "tx0-rpc"

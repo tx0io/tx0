@@ -23,6 +23,7 @@ use crate::{crate_manifests, read, rust_files, shown};
 /// The layer of every crate, by directory, from the bottom. A crate may depend on crates of
 /// lower layers only.
 const LAYERS: &[(&str, &[&str])] = &[
+    ("foundation", &["budget"]),
     (
         "support",
         &[
@@ -35,7 +36,6 @@ const LAYERS: &[(&str, &[&str])] = &[
             "coverage",
             "net",
             "parallel",
-            "budget",
             "sym",
             "regex",
         ],

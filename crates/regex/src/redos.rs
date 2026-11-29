@@ -207,7 +207,10 @@ thread_local! {
 /// its [`TOTAL_BUDGET`] left for it, which ends the analysis without a verdict.
 fn run(program: &Program, input: &[u8], semantics: Semantics, budget: u64) -> Option<crate::vm::Run> {
     let spent = SPENT.get();
-    if spent + budget > TOTAL_BUDGET {
+    // Each run also counts against the optional work of the file being checked, so that a
+    // file of thousands of patterns takes a bounded time; the budget of the run is counted
+    // before it runs, so the point where the file runs out depends on the input alone.
+    if spent + budget > TOTAL_BUDGET || !tx0_budget::optional(budget) {
         return None;
     }
     let r = program.run(input, semantics, budget);

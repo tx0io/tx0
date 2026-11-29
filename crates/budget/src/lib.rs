@@ -33,6 +33,11 @@ pub const FILE_STEPS: u64 = 1 << 34;
 /// command line counts them ([`set_meter`]).
 pub const FILE_MEMORY: u64 = 2 << 30;
 
+/// Units of optional work one file may take: analyses that only add findings and can be
+/// left out without making others wrong, such as the search for slow regular expressions,
+/// which counts the steps of its matcher here ([`optional`]).
+pub const FILE_OPTIONAL: u64 = 1_000_000_000;
+
 /// How long the analysis of one file may take: hundreds of times what the largest real
 /// files take. `TX0_FILE_TIME_LIMIT` (seconds) overrides it.
 pub const FILE_TIME: Duration = Duration::from_secs(120);
@@ -48,6 +53,7 @@ pub struct Exceeded(pub String);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Limits {
     pub steps: u64,
+    pub optional: u64,
     pub memory: u64,
     pub time: Duration,
 }
@@ -55,7 +61,7 @@ pub struct Limits {
 impl Default for Limits {
     /// The budgets of one file: [`FILE_STEPS`], [`FILE_MEMORY`] and [`file_time`].
     fn default() -> Self {
-        Self { steps: FILE_STEPS, memory: FILE_MEMORY, time: file_time() }
+        Self { steps: FILE_STEPS, optional: FILE_OPTIONAL, memory: FILE_MEMORY, time: file_time() }
     }
 }
 
@@ -63,6 +69,7 @@ impl Default for Limits {
 struct Active {
     limits: Limits,
     steps: u64,
+    optional: u64,
     memory_at_start: i64,
     deadline: Option<Instant>,
 }
@@ -121,6 +128,7 @@ pub fn scope_with<R>(limits: Limits, f: impl FnOnce() -> R) -> R {
     let active = Active {
         limits,
         steps: 0,
+        optional: 0,
         memory_at_start: memory(),
         deadline: Instant::now().checked_add(limits.time),
     };
@@ -152,6 +160,24 @@ pub fn step(units: u32) {
     if let Some(units) = due {
         compare(units);
     }
+}
+
+/// Whether `units` more of optional work fit the allowance of the current scope
+/// ([`FILE_OPTIONAL`]), and if so counts them. Past it, the caller leaves the work out,
+/// at the same point for a given input on every machine. Outside a scope, always true.
+#[must_use]
+pub fn optional(units: u64) -> bool {
+    ACTIVE.with(|a| match a.get() {
+        None => true,
+        Some(mut active) => {
+            let fits = active.optional.saturating_add(units) <= active.limits.optional;
+            if fits {
+                active.optional += units;
+                a.set(Some(active));
+            }
+            fits
+        }
+    })
 }
 
 /// The work counted in the current scope so far.
@@ -203,7 +229,18 @@ mod tests {
     use std::panic::{AssertUnwindSafe, catch_unwind};
 
     fn limits(steps: u64, time: Duration) -> Limits {
-        Limits { steps, memory: u64::MAX, time }
+        Limits { steps, optional: 10, memory: u64::MAX, time }
+    }
+
+    #[test]
+    fn optional_work_stops_at_its_allowance() {
+        assert!(optional(u64::MAX), "outside a scope");
+        scope_with(limits(u64::MAX, Duration::from_secs(3600)), || {
+            assert!(optional(6));
+            assert!(!optional(6));
+            assert!(optional(4));
+            assert!(!optional(1));
+        });
     }
 
     #[test]
