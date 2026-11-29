@@ -85,7 +85,7 @@
 //! the cache of analyses holds the file, since the fingerprint needs to know what the unit
 //! read; parsing the expanded text and running rules on it happen only on a miss.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -107,6 +107,9 @@ const SESSIONS: usize = 4;
 /// Units a session preprocesses before it starts over, which bounds the memory its files
 /// and cache of headers hold.
 const UNITS_PER_SESSION: u32 = 256;
+
+/// Files named in the notes for reaching a budget of preprocessing; the rest are counted.
+const EXCEEDED_NOTES: usize = 20;
 
 /// The language of the units an environment views.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -170,6 +173,7 @@ fn environment_for(root: &Path, machine: &Path, language: Language) -> Option<Bo
         language,
         viewed: AtomicUsize::new(0),
         stopped: AtomicUsize::new(0),
+        exceeded: Mutex::new(BTreeSet::new()),
     };
     let domain = match language {
         Language::C => "c",
@@ -329,6 +333,8 @@ struct Units {
     /// Files viewed as translation units so far, and files whose preprocessing stopped.
     viewed: AtomicUsize,
     stopped: AtomicUsize,
+    /// Files whose preprocessing reached a budget, with the budget.
+    exceeded: Mutex<BTreeSet<(String, String)>>,
 }
 
 impl Units {
@@ -379,6 +385,16 @@ impl Environment for Units {
                 viewed + stopped
             ));
         }
+        let exceeded = self.exceeded.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
+        for (path, budget) in exceeded.iter().take(EXCEEDED_NOTES) {
+            out.push(format!("{language}: {path}: {budget}; the file was read as written"));
+        }
+        if exceeded.len() > EXCEEDED_NOTES {
+            out.push(format!(
+                "{language}: {} more files reached a budget of preprocessing and were read as written",
+                exceeded.len() - EXCEEDED_NOTES
+            ));
+        }
         let units = self.bundled_views.load(Ordering::Relaxed);
         if units == 0 {
             return out;
@@ -403,7 +419,9 @@ impl Environment for Units {
     fn view(&self, path: &str, text: &str) -> Option<View> {
         let setup = self.setup(path)?;
         let main = self.root.join(path);
-        let (mut session, units) = self.take();
+        let mut lease = Lease { units: self, session: Some(self.take()) };
+        let (session, units) = lease.session.as_mut().expect("a session");
+        let units = *units;
         session.add_file(&main, text);
         let mut unit = session.preprocess(&setup.config, &main);
         if self.fallback {
@@ -411,7 +429,11 @@ impl Environment for Units {
         }
         let mut hasher = VIEW.hasher();
         hasher.write(&setup.fingerprint);
-        hasher.write(&unit.content_fingerprint(&session));
+        hasher.write(&unit.content_fingerprint(session));
+        if let Some(budget) = unit.exceeded.take() {
+            let mut exceeded = self.exceeded.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            exceeded.insert((path.to_owned(), budget));
+        }
         let mut stopped = false;
         for diagnostic in unit.diagnostics.iter().filter(|d| d.severity >= Severity::Error) {
             hasher.write(&diagnostic.message);
@@ -420,15 +442,35 @@ impl Environment for Units {
         let data: Box<dyn std::any::Any + Send> = match unit.main {
             Some(file) if !stopped && includes(text) => {
                 self.viewed.fetch_add(1, Ordering::Relaxed);
-                Box::new(UnitView::new(&session, &mut unit, file, text))
+                Box::new(UnitView::new(session, &mut unit, file, text))
             }
             _ => {
                 self.stopped.fetch_add(1, Ordering::Relaxed);
                 Box::new(())
             }
         };
-        self.give_back(session, units + 1);
+        if let Some((session, _)) = lease.session.take() {
+            self.give_back(session, units + 1);
+        }
         Some(View { fingerprint: hasher.finish(), data })
+    }
+}
+
+/// A session taken for one unit. One that is not given back, because preprocessing
+/// panicked, is dropped and no longer counted, so that the other threads do not wait for
+/// it forever.
+struct Lease<'u> {
+    units: &'u Units,
+    session: Option<(Session, u32)>,
+}
+
+impl Drop for Lease<'_> {
+    fn drop(&mut self) {
+        if self.session.take().is_some() {
+            let mut state = self.units.sessions.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            state.1 -= 1;
+            self.units.free.notify_one();
+        }
     }
 }
 

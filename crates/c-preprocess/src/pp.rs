@@ -129,10 +129,35 @@ pub(crate) struct Pp<'a> {
     pub(crate) halted: bool,
     /// Whether the unit is C++, which `__has_builtin` and `__has_cpp_attribute` answer for.
     pub(crate) cplusplus: bool,
+    /// Token lists expanded on their own inside one another, as nested macro arguments are.
+    pub(crate) nesting: u32,
+    /// Files entered or replayed so far, and their bytes, against [`MAX_INCLUSIONS`] and
+    /// [`MAX_INCLUDED_BYTES`].
+    pub(crate) inclusions: usize,
+    pub(crate) included_bytes: u64,
 }
 
 /// GCC's limit on the depth of `#include`.
 const MAX_INCLUDE_DEPTH: usize = 200;
+
+// The budgets of one unit. Real units stay far below each; generated or hostile input, such
+// as macros that double their argument at every level or a header without a guard that
+// includes itself twice, would otherwise grow without bound in time and memory. A unit that
+// reaches one stops with a fatal error that names the budget (see [`Unit::exceeded`]), and
+// its file is read as written.
+
+/// Macro locations of a unit: one for every token a replacement puts in place.
+pub const MAX_MACRO_TOKENS: usize = 1 << 23;
+/// Bytes of the tokens made by `#` and `##` in a unit.
+pub const MAX_SCRATCH_BYTES: usize = 64 << 20;
+/// Token lists expanded on their own inside one another, as the arguments of macros used in
+/// the arguments of macros are. Each level is a few frames of the stack.
+pub const MAX_ARGUMENT_NESTING: u32 = 256;
+/// Files entered or replayed from the cache in a unit, guard and `#pragma once` skips not
+/// counted.
+pub const MAX_INCLUSIONS: usize = 1 << 15;
+/// Bytes of the files entered or replayed in a unit.
+pub const MAX_INCLUDED_BYTES: u64 = 1 << 30;
 
 impl<'a> Pp<'a> {
     pub(crate) fn new(s: &'a mut Session, config: &'a Config) -> Self {
@@ -174,6 +199,9 @@ impl<'a> Pp<'a> {
             skimmed_names: Vec::new(),
             halted: false,
             cplusplus: config.is_cplusplus(),
+            nesting: 0,
+            inclusions: 0,
+            included_bytes: 0,
         };
         for (name, builtin) in [
             (sym::FILE, Builtin::File),
@@ -498,6 +526,9 @@ impl<'a> Pp<'a> {
     /// The next token before expansion, padding included.
     #[inline]
     pub(crate) fn next_any(&mut self) -> Token {
+        if self.halted {
+            return Token::eof(Loc(0));
+        }
         if self.pending.len() > self.floor.unwrap_or(0) {
             return self.pending.pop().expect("a pending token");
         }
@@ -505,6 +536,60 @@ impl<'a> Pp<'a> {
             return Token::eof(Loc(0));
         }
         self.lex_file()
+    }
+
+    /// Stops the unit at a budget: a fatal error that names it, after which nothing more is
+    /// read, whatever the configuration.
+    pub(crate) fn exhaust(&mut self, loc: Loc, budget: String) {
+        if self.halted && self.unit.exceeded.is_some() {
+            return;
+        }
+        self.diagnose(loc, Severity::Fatal, format!("{budget}; preprocessing stopped"));
+        self.unit.exceeded = Some(budget);
+        self.halted = true;
+        self.pending.clear();
+        self.ready.clear();
+    }
+
+    /// Whether the macro replacements of the unit have reached their budget, which stops it.
+    pub(crate) fn over_budget(&mut self, loc: Loc) -> bool {
+        if self.halted {
+            return true;
+        }
+        if self.unit.map.entries.len() > MAX_MACRO_TOKENS {
+            self.exhaust(loc, format!("macro expansion exceeds its budget of {MAX_MACRO_TOKENS} tokens"));
+            return true;
+        }
+        if self.unit.map.scratch.len() > MAX_SCRATCH_BYTES {
+            self.exhaust(
+                loc,
+                format!("tokens made by # and ## exceed their budget of {} MiB", MAX_SCRATCH_BYTES >> 20),
+            );
+            return true;
+        }
+        false
+    }
+
+    /// Counts a file entered or replayed against the budgets of inclusions, and whether it
+    /// is over them, which stops the unit.
+    pub(crate) fn over_inclusion_budget(&mut self, file: FileId, from: Loc) -> bool {
+        if self.halted {
+            return true;
+        }
+        self.inclusions += 1;
+        self.included_bytes += self.s.files.get(file).text.len() as u64;
+        if self.inclusions > MAX_INCLUSIONS {
+            self.exhaust(from, format!("inclusions exceed their budget of {MAX_INCLUSIONS} files"));
+            return true;
+        }
+        if self.included_bytes > MAX_INCLUDED_BYTES {
+            self.exhaust(
+                from,
+                format!("included files exceed their budget of {} MiB", MAX_INCLUDED_BYTES >> 20),
+            );
+            return true;
+        }
+        false
     }
 
     pub(crate) fn diagnose(&mut self, loc: Loc, severity: Severity, message: String) {
@@ -659,7 +744,7 @@ impl<'a> Pp<'a> {
             self.unit.stats.guard_skips += 1;
             return true;
         }
-        false
+        self.over_inclusion_budget(file, from)
     }
 
     /// An `#include` among the arguments of a macro. As in GCC, the file is read, and its

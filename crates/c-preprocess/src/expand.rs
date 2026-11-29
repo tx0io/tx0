@@ -12,7 +12,7 @@ use crate::intern::sym;
 use crate::lex;
 use crate::macros::{Builtin, Macro, NOT_PARAM, Shape};
 use crate::map::ARGUMENT;
-use crate::pp::Pp;
+use crate::pp::{MAX_ARGUMENT_NESTING, Pp};
 use crate::token::{DIRECTIVE, Kind, LINE_START, Loc, RUN, Run, SPACE, Token, spaced};
 use crate::{Severity, Sym};
 
@@ -244,6 +244,15 @@ impl Pp<'_> {
 
     /// Replaces a token list on its own, and gives the padding after its last token.
     fn expand_with_padding(&mut self, tokens: Vec<Token>) -> (Vec<Token>, Run) {
+        if self.nesting >= MAX_ARGUMENT_NESTING {
+            let loc = tokens.first().map_or(Loc(0), |t| t.loc);
+            self.exhaust(
+                loc,
+                format!("macro arguments nested deeper than their budget of {MAX_ARGUMENT_NESTING} levels"),
+            );
+            return (Vec::new(), Run::NONE);
+        }
+        self.nesting += 1;
         let floor = self.pending.len();
         let saved_floor = self.floor.replace(floor);
         let saved_carry = std::mem::take(&mut self.carry);
@@ -263,6 +272,7 @@ impl Pp<'_> {
         self.carry = saved_carry;
         let after = std::mem::replace(&mut self.carry_run, saved_run);
         self.ready = saved_ready;
+        self.nesting -= 1;
         (out, after)
     }
 
@@ -407,6 +417,9 @@ impl Pp<'_> {
         let mut paste = false;
         while i < end {
             let b = body[i];
+            if self.over_budget(b.loc) {
+                return;
+            }
             let mut va_param = false;
             let (operand, next): (Vec<Token>, usize);
             if function && b.kind == Kind::Hash && i + 1 < end && params[i + 1] != NOT_PARAM {

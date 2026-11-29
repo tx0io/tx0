@@ -393,7 +393,13 @@ impl Pp<'_> {
                         self.append(own);
                     }
                 }
-                Segment::Child { id, from } => self.replay(*id, *from, false),
+                Segment::Child { id, from } => {
+                    let file = self.s.cache.entries[*id as usize].file;
+                    if self.over_inclusion_budget(file, from.unwrap_or(Loc(0))) {
+                        return;
+                    }
+                    self.replay(*id, *from, false);
+                }
             }
         }
         self.unit.stats.tokens_from_cache += self.unit.tokens.len() as u64 - u64::from(start);

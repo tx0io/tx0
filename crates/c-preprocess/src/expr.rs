@@ -38,11 +38,18 @@ struct Eval<'a, 'c> {
     tokens: &'a [Token],
     pos: usize,
     context: &'a Context<'c>,
+    /// Operators and parentheses the parser is inside of, against [`MAX_NESTING`].
+    depth: u32,
 }
+
+/// How deeply an expression may nest parentheses, unary and conditional operators. The
+/// parser recurses once per level, so without a limit a long enough line would overflow
+/// the stack.
+const MAX_NESTING: u32 = 256;
 
 /// The value of the expression, as bits.
 pub(crate) fn evaluate(tokens: &[Token], context: &Context<'_>) -> Result<u64, String> {
-    let mut eval = Eval { tokens, pos: 0, context };
+    let mut eval = Eval { tokens, pos: 0, context, depth: 0 };
     let value = eval.conditional(true)?;
     if eval.pos < tokens.len() {
         let t = tokens[eval.pos];
@@ -83,6 +90,21 @@ impl Eval<'_, '_> {
 
     /// `a ? b : c`, and the binary operators below it.
     fn conditional(&mut self, live: bool) -> Result<Value, String> {
+        self.nest(|eval| eval.conditional_inner(live))
+    }
+
+    /// Runs `inner` one level deeper, or fails past [`MAX_NESTING`].
+    fn nest(&mut self, inner: impl FnOnce(&mut Self) -> Result<Value, String>) -> Result<Value, String> {
+        if self.depth >= MAX_NESTING {
+            return Err(format!("expression nested deeper than {MAX_NESTING} levels"));
+        }
+        self.depth += 1;
+        let value = inner(self);
+        self.depth -= 1;
+        value
+    }
+
+    fn conditional_inner(&mut self, live: bool) -> Result<Value, String> {
         let condition = self.binary(1, live)?;
         if self.peek().is_none_or(|t| t.kind != Kind::Question) {
             return Ok(condition);
@@ -120,6 +142,10 @@ impl Eval<'_, '_> {
     }
 
     fn unary(&mut self, live: bool) -> Result<Value, String> {
+        self.nest(|eval| eval.unary_inner(live))
+    }
+
+    fn unary_inner(&mut self, live: bool) -> Result<Value, String> {
         let Some(t) = self.peek() else {
             return Err("#if with no expression".into());
         };

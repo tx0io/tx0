@@ -135,6 +135,7 @@ pub use files::FileId;
 pub use intern::Sym;
 pub use map::{ExpansionMap, Inclusion, LineMark, Step};
 pub use noreturn::{NoreturnScanner, noreturn_names};
+pub use pp::{MAX_ARGUMENT_NESTING, MAX_INCLUDED_BYTES, MAX_INCLUSIONS, MAX_MACRO_TOKENS, MAX_SCRATCH_BYTES};
 pub use profile::Profile;
 pub use render::Rendered;
 pub use token::{DIRECTIVE, Kind, LINE_START, Loc, SPACE, Token};
@@ -294,6 +295,9 @@ pub struct Unit {
     /// say do not return, sorted, since their tokens are not kept (see
     /// [`noreturn_names`]).
     pub noreturn: Vec<Vec<u8>>,
+    /// The budget the unit reached, if it reached one (see [`MAX_MACRO_TOKENS`] and the
+    /// others beside it). Preprocessing stopped there with a fatal error.
+    pub exceeded: Option<String>,
     /// How the main file was lexed, which rendering follows.
     pub(crate) dialect: lex::Dialect,
 }
