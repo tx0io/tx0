@@ -454,7 +454,11 @@ fn project_facts_come_from_the_nearest_file_up_to_the_root() {
 
 #[test]
 fn memory_stays_within_its_budget_and_keeps_what_is_used() {
-    let memory = crate::Memory { budget: 1000, generations: std::sync::Mutex::default() };
+    let memory = crate::Memory {
+        budget: 1000,
+        generations: std::sync::Mutex::default(),
+        texts: std::sync::Mutex::default(),
+    };
     let key = |i: u8| Fingerprint::from_bytes([i; 32]);
     for i in 0..100 {
         memory.insert(key(i), Analysis::default(), 100);
@@ -523,4 +527,36 @@ fn facts_written_at_once_hash_as_written_one_by_one() {
     let mut at_once = tx0_fingerprint::StableHasher::new("test");
     at_once.write_raw(&crate::facts_bytes(&facts));
     assert_eq!(at_once.finish(), one_by_one.finish());
+}
+
+#[test]
+fn an_editor_changing_one_file_keeps_one_analysis_of_it_in_memory() {
+    let dir = tx0_testkit::TempDir::new();
+    let config = Config::default();
+    let request = Request {
+        root: dir.path(),
+        files: &[],
+        config: &config,
+        cache: None,
+        today: Date { year: 2026, month: 1, day: 1 },
+        threads: 1,
+        build: "test",
+        measures: false,
+    };
+    let checker = crate::Checker::with_memory(vec![tx0_go_rules::pack()], 64 << 20);
+    let sizes = || {
+        let memory = checker.memory.as_ref().unwrap();
+        let g = memory.generations.lock().unwrap();
+        (g.current.len() + g.previous.len(), memory.texts.lock().unwrap().len())
+    };
+    for i in 0..5000 {
+        let text = format!("package main\n\nfunc main() {{\n\tx := {i}\n\tx = x\n\t_ = x\n}}\n");
+        let report = checker.check_text(&request, "main.go", &text).unwrap();
+        assert_eq!(report.findings.len(), 1);
+        assert_eq!(sizes(), (0, 1), "after {i} changes");
+    }
+    // The newest text is answered from memory.
+    let last = "package main\n\nfunc main() {\n\tx := 4999\n\tx = x\n\t_ = x\n}\n";
+    assert_eq!(checker.check_text(&request, "main.go", last).unwrap().findings.len(), 1);
+    assert_eq!(sizes(), (0, 1));
 }

@@ -232,7 +232,14 @@ struct Run<'r> {
 struct Memory {
     budget: usize,
     generations: Mutex<Generations>,
+    /// The analysis of the last text checked for each path, as an editor sends one on every
+    /// change: only the newest is kept, so that a long session of edits to one file does not
+    /// fill the memory with versions no one asks for again.
+    texts: Mutex<HashMap<String, (Fingerprint, Analysis)>>,
 }
+
+/// Paths whose last checked text is kept, at most; past that the texts start over.
+const TEXTS_KEPT: usize = 256;
 
 #[derive(Debug, Default)]
 struct Generations {
@@ -251,6 +258,22 @@ impl Memory {
         let copy = analysis.clone();
         self.insert_locked(&mut g, key, analysis, weight);
         Some(copy)
+    }
+
+    /// The analysis of the text last checked for `path`, if it was the one of `key`.
+    fn get_text(&self, path: &str, key: Fingerprint) -> Option<Analysis> {
+        let texts = self.texts.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        texts.get(path).filter(|(known, _)| *known == key).map(|(_, analysis)| analysis.clone())
+    }
+
+    /// Keeps `analysis` as the one of the text last checked for `path`, in place of the one
+    /// before.
+    fn insert_text(&self, path: &str, key: Fingerprint, analysis: Analysis) {
+        let mut texts = self.texts.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if texts.len() >= TEXTS_KEPT && !texts.contains_key(path) {
+            texts.clear();
+        }
+        texts.insert(path.to_owned(), (key, analysis));
     }
 
     fn insert(&self, key: Fingerprint, analysis: Analysis, weight: usize) {
@@ -624,7 +647,10 @@ impl Checker {
     /// that checks the same files again and again.
     #[must_use]
     pub fn with_memory(packs: Vec<LanguagePack>, budget: usize) -> Self {
-        Self { memory: Some(Memory { budget, generations: Mutex::default() }), ..Self::new(packs) }
+        Self {
+            memory: Some(Memory { budget, generations: Mutex::default(), texts: Mutex::default() }),
+            ..Self::new(packs)
+        }
     }
 
     /// Gives the pack of a language an environment, made for each check from the root of
@@ -904,16 +930,24 @@ impl Checker {
         let view = environment.filter(|e| e.covers(path)).and_then(|e| e.view(path, text));
         let content = content_fingerprint(text.as_bytes());
         let key = cache_key(request, pack, path, content, view.as_ref(), plan.key(self), &facts);
-        let (analysis, remember) = self.cached(request, key).unwrap_or_else(|| {
-            let rules = plan.rules(self);
-            let dispatch = plan.dispatch(&rules);
-            let analysis = analyze_guarded(pack, &rules, &dispatch, path, text, &facts, view.as_ref());
-            let weight = self.store(request, key, &analysis, None);
-            (analysis, weight)
+        // An editor sends a new text on every change. The newest analysis of each path is kept
+        // apart from those of files on disk, so the versions in between do not pile up.
+        let remembered = self.memory.as_ref().and_then(|m| m.get_text(path, key));
+        let analysis = remembered.unwrap_or_else(|| {
+            let (analysis, _) = self.cached(request, path, key).unwrap_or_else(|| {
+                let rules = plan.rules(self);
+                let dispatch = plan.dispatch(&rules);
+                let analysis = analyze_guarded(pack, &rules, &dispatch, path, text, &facts, view.as_ref());
+                if request.cache.is_some() {
+                    put(request, None, key, encode::analysis(&analysis));
+                }
+                (analysis, None)
+            });
+            if let Some(memory) = &self.memory {
+                memory.insert_text(path, key, analysis.clone());
+            }
+            analysis
         });
-        if let (Some(memory), Some(weight)) = (&self.memory, remember) {
-            memory.insert(key, analysis.clone(), weight);
-        }
         Some(finish(analysis, path, request.today))
     }
 
@@ -950,8 +984,15 @@ impl Checker {
 
     /// An analysis from memory or from the store, with the weight to keep it in memory under
     /// if it came from the store and a memory is kept.
-    fn cached(&self, request: &Request<'_>, key: Fingerprint) -> Option<(Analysis, Option<usize>)> {
-        if let Some(analysis) = self.memory.as_ref().and_then(|m| m.get(key)) {
+    fn cached(
+        &self,
+        request: &Request<'_>,
+        path: &str,
+        key: Fingerprint,
+    ) -> Option<(Analysis, Option<usize>)> {
+        if let Some(analysis) =
+            self.memory.as_ref().and_then(|m| m.get(key).or_else(|| m.get_text(path, key)))
+        {
             return Some((analysis, None));
         }
         // Decoded straight from the store's read buffer.
@@ -1029,7 +1070,7 @@ impl Checker {
         let key = cache_key(request, pack, &entry.path, indexed, view.as_ref(), rules_key, &facts);
         let summarize = plan.summarizes();
         let input = |content: Fingerprint, summary| plan.project_input(content, summary);
-        if let Some((analysis, weight)) = self.cached(request, key) {
+        if let Some((analysis, weight)) = self.cached(request, &entry.path, key) {
             return Ok(Some(FileOutcome {
                 path: entry.path.clone(),
                 cached: true,
