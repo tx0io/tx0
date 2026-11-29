@@ -9,6 +9,8 @@
 //! ends the stream after its literals. Copies may overlap what they produce, as in a run of
 //! one repeated byte.
 
+use tx0_fingerprint::varint;
+
 /// Copies shorter than this cost more to describe than to store.
 const MIN_MATCH: usize = 4;
 
@@ -38,10 +40,10 @@ pub(crate) fn compress(input: &[u8]) -> Vec<u8> {
             && input[candidate..candidate + MIN_MATCH] == input[at..at + MIN_MATCH]
         {
             let length = MIN_MATCH + common_prefix(&input[candidate + MIN_MATCH..], &input[at + MIN_MATCH..]);
-            push_varint(&mut out, (at - literal_start) as u64);
+            varint::put(&mut out, (at - literal_start) as u64);
             out.extend_from_slice(&input[literal_start..at]);
-            push_varint(&mut out, (at - candidate) as u64);
-            push_varint(&mut out, length as u64);
+            varint::put(&mut out, (at - candidate) as u64);
+            varint::put(&mut out, length as u64);
             // The position just before the end of the copy is remembered too, so that what
             // follows a repeat is found again in the next.
             let end = at + length;
@@ -57,9 +59,9 @@ pub(crate) fn compress(input: &[u8]) -> Vec<u8> {
             at += 1 + (misses >> 5);
         }
     }
-    push_varint(&mut out, (input.len() - literal_start) as u64);
+    varint::put(&mut out, (input.len() - literal_start) as u64);
     out.extend_from_slice(&input[literal_start..]);
-    push_varint(&mut out, 0);
+    varint::put(&mut out, 0);
     out
 }
 
@@ -117,9 +119,9 @@ pub(crate) fn compress_pieces(pieces: &[&[u8]]) -> Vec<u8> {
         Err(never) => match never {},
     };
     let mut out = Vec::with_capacity(packed.iter().map(|p| p.len() + 10).sum::<usize>() + 10);
-    push_varint(&mut out, packed.len() as u64);
+    varint::put(&mut out, packed.len() as u64);
     for block in &packed {
-        push_varint(&mut out, block.len() as u64);
+        varint::put(&mut out, block.len() as u64);
         out.extend_from_slice(block);
     }
     out
@@ -167,14 +169,6 @@ fn common_prefix(a: &[u8], b: &[u8]) -> usize {
 fn hash(bytes: &[u8]) -> usize {
     let word = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]);
     (word.wrapping_mul(0x9e37_79b1) >> (32 - TABLE_BITS)) as usize
-}
-
-fn push_varint(out: &mut Vec<u8>, mut n: u64) {
-    while n >= 0x80 {
-        out.push(u8::try_from(n & 0x7f).unwrap_or(0) | 0x80);
-        n >>= 7;
-    }
-    out.push(u8::try_from(n).unwrap_or(0));
 }
 
 fn read_varint(input: &[u8], at: &mut usize) -> Option<u64> {

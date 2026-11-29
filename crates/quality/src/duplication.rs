@@ -10,7 +10,7 @@ use std::io;
 
 use tx0_config::matches_any;
 use tx0_diagnostics::{Finding, LineIndex, Severity, Span, identity};
-use tx0_fingerprint::{Fingerprint, StableHasher};
+use tx0_fingerprint::{Fingerprint, StableHasher, varint};
 use tx0_metrics::clones::{self, Options};
 use tx0_metrics::{TokenStream, cache};
 
@@ -246,50 +246,29 @@ fn line_span(text: &str, lines: &LineIndex, line: u32) -> Span {
     Span::new(start + to_u32(indent), end.max(start + to_u32(indent)))
 }
 
-fn put(out: &mut Vec<u8>, mut n: u64) {
-    while n >= 0x80 {
-        out.push(u8::try_from(n & 0x7f).unwrap_or(0) | 0x80);
-        n >>= 7;
-    }
-    out.push(u8::try_from(n).unwrap_or(0));
-}
-
-fn take(bytes: &mut &[u8]) -> Option<u64> {
-    let mut n = 0u64;
-    for shift in (0..64).step_by(7) {
-        let (&byte, rest) = bytes.split_first()?;
-        *bytes = rest;
-        n |= u64::from(byte & 0x7f) << shift;
-        if byte & 0x80 == 0 {
-            return Some(n);
-        }
-    }
-    None
-}
-
 /// The result with paths as positions in `files`.
 fn encode(d: &Duplication, files: &[&crate::MeasuredFile]) -> Vec<u8> {
     let index = |path: &str| files.binary_search_by(|f| f.path.as_str().cmp(path)).unwrap_or(0) as u64;
     let mut out = Vec::new();
-    put(&mut out, d.code);
-    put(&mut out, d.duplicated);
-    put(&mut out, d.duplicates.len() as u64);
+    varint::put(&mut out, d.code);
+    varint::put(&mut out, d.duplicated);
+    varint::put(&mut out, d.duplicates.len() as u64);
     for dup in &d.duplicates {
         for l in [&dup.copy, &dup.original] {
-            put(&mut out, index(&l.path));
-            put(&mut out, l.first_line.into());
-            put(&mut out, (l.last_line - l.first_line).into());
+            varint::put(&mut out, index(&l.path));
+            varint::put(&mut out, l.first_line.into());
+            varint::put(&mut out, (l.last_line - l.first_line).into());
         }
-        put(&mut out, dup.tokens.into());
+        varint::put(&mut out, dup.tokens.into());
         out.extend_from_slice(&dup.hash.to_le_bytes());
     }
-    put(&mut out, d.files.len() as u64);
+    varint::put(&mut out, d.files.len() as u64);
     for f in &d.files {
-        put(&mut out, index(&f.path));
-        put(&mut out, f.lines.len() as u64);
+        varint::put(&mut out, index(&f.path));
+        varint::put(&mut out, f.lines.len() as u64);
         let mut previous = 0;
         for &line in &f.lines {
-            put(&mut out, (line - previous).into());
+            varint::put(&mut out, (line - previous).into());
             previous = line;
         }
     }
@@ -298,10 +277,15 @@ fn encode(d: &Duplication, files: &[&crate::MeasuredFile]) -> Vec<u8> {
 
 fn decode(mut bytes: &[u8], files: &[&crate::MeasuredFile], options: Options) -> Option<Duplication> {
     let b = &mut bytes;
-    let small = |b: &mut &[u8]| u32::try_from(take(b)?).ok();
-    let path = |b: &mut &[u8]| Some(files.get(usize::try_from(take(b)?).ok()?)?.path.clone());
-    let mut d = Duplication { code: take(b)?, duplicated: take(b)?, options, ..Duplication::default() };
-    for _ in 0..take(b)? {
+    let small = |b: &mut &[u8]| u32::try_from(varint::take(b)?).ok();
+    let path = |b: &mut &[u8]| Some(files.get(usize::try_from(varint::take(b)?).ok()?)?.path.clone());
+    let mut d = Duplication {
+        code: varint::take(b)?,
+        duplicated: varint::take(b)?,
+        options,
+        ..Duplication::default()
+    };
+    for _ in 0..varint::take(b)? {
         let mut place = || {
             let path = path(b)?;
             let first_line = small(b)?;
@@ -313,9 +297,9 @@ fn decode(mut bytes: &[u8], files: &[&crate::MeasuredFile], options: Options) ->
         *b = rest;
         d.duplicates.push(Duplicate { copy, original, tokens, hash: u64::from_le_bytes(*hash) });
     }
-    for _ in 0..take(b)? {
+    for _ in 0..varint::take(b)? {
         let path = path(b)?;
-        let count = usize::try_from(take(b)?).ok()?;
+        let count = usize::try_from(varint::take(b)?).ok()?;
         let mut lines = Vec::with_capacity(count.min(b.len()));
         let mut line = 0u32;
         for _ in 0..count {

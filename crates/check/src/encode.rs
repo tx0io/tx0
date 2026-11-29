@@ -13,7 +13,7 @@ use std::collections::HashMap;
 
 use tx0_diagnostics::suppress::{Date, Directive, Problem, Reach};
 use tx0_diagnostics::{Applicability, Edit, Finding, Fix, Label, Severity, Span};
-use tx0_fingerprint::Fingerprint;
+use tx0_fingerprint::{Fingerprint, varint};
 use tx0_rule::Analysis;
 
 pub(crate) const DOMAIN: &str = "tx0 check analysis v3";
@@ -31,7 +31,7 @@ struct Encoder<'a> {
 
 impl<'a> Encoder<'a> {
     fn number(&mut self, n: u64) {
-        push_number(&mut self.body, n);
+        varint::put(&mut self.body, n);
     }
 
     fn count(&mut self, n: usize) {
@@ -151,14 +151,6 @@ impl<'a> Encoder<'a> {
     }
 }
 
-fn push_number(out: &mut Vec<u8>, mut n: u64) {
-    while n >= 0x80 {
-        out.push(u8::try_from(n & 0x7f).unwrap_or(0) | 0x80);
-        n >>= 7;
-    }
-    out.push(u8::try_from(n).unwrap_or(0));
-}
-
 pub(crate) fn analysis(a: &Analysis) -> Vec<u8> {
     let mut e = Encoder::default();
     e.count(a.findings.len());
@@ -193,9 +185,9 @@ pub(crate) fn analysis(a: &Analysis) -> Vec<u8> {
     let mut out = Vec::with_capacity(MAGIC.len() + 1 + 4 + size + e.body.len());
     out.extend_from_slice(MAGIC);
     out.push(VERSION);
-    push_number(&mut out, e.strings.len() as u64);
+    varint::put(&mut out, e.strings.len() as u64);
     for s in &e.strings {
-        push_number(&mut out, s.len() as u64);
+        varint::put(&mut out, s.len() as u64);
         out.extend_from_slice(s.as_bytes());
     }
     out.extend_from_slice(&e.body);
