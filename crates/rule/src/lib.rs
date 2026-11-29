@@ -749,6 +749,23 @@ pub fn analyze_planned_measured(
     Analyzed { analysis, measures, summary }
 }
 
+/// [`analyze`], and the summary of the file for the second phase from the same tree and the
+/// facts the rules computed, if the pack extracts summaries. A generated file has neither
+/// findings nor a summary.
+#[must_use]
+pub fn analyze_and_summarize(
+    pack: &LanguagePack,
+    rules: &[(&dyn Rule, &Effective)],
+    path: &str,
+    text: &str,
+) -> (Analysis, Option<Summary>) {
+    if (pack.generated)(text) {
+        return (Analysis::default(), None);
+    }
+    let tree = (pack.parse)(text.as_bytes());
+    analyze_tree(pack, rules, &Plan::new(rules), path, text, &tree, &[], None, true)
+}
+
 /// Only the summary of a file, for when its analysis is cached and its summary is not.
 #[must_use]
 pub fn summarize(pack: &LanguagePack, path: &str, text: &str) -> Option<Summary> {
