@@ -235,6 +235,13 @@ fn dependencies(manifest: &str) -> Vec<String> {
     names
 }
 
+/// Whether a line is an attribute that compiles what follows only for tests:
+/// `#[cfg(test)]`, or `#[cfg(all(test, ...))]`.
+fn test_only(line: &str) -> bool {
+    let line = line.trim();
+    line == "#[cfg(test)]" || (line.starts_with("#[cfg(all(test,") && line.ends_with(")]"))
+}
+
 /// The files and directories of modules declared under `#[cfg(test)]`, such as
 /// `#[cfg(test)] mod tests;`.
 fn test_module_files(files: &[PathBuf]) -> Vec<PathBuf> {
@@ -243,7 +250,7 @@ fn test_module_files(files: &[PathBuf]) -> Vec<PathBuf> {
         let text = read(file);
         let mut lines = text.lines();
         while let Some(line) = lines.next() {
-            if line.trim() != "#[cfg(test)]" {
+            if !test_only(line) {
                 continue;
             }
             let Some(next) = lines.next() else { break };
@@ -382,7 +389,7 @@ fn without_tests(code: &str) -> String {
     while let Some(line) = lines.next() {
         out.push_str(line);
         out.push('\n');
-        if line.trim() != "#[cfg(test)]" {
+        if !test_only(line) {
             continue;
         }
         let indent = &line[..line.len() - line.trim_start().len()];
@@ -454,6 +461,14 @@ mod tests {
         format!(
             "[package]\nname = \"{name}\"\n\n[dependencies]\n{lines}\n[dev-dependencies]\ntx0-cli.workspace = true\n"
         )
+    }
+
+    #[test]
+    fn test_modules_under_conditions_are_tests() {
+        assert!(super::test_only("#[cfg(test)]"));
+        assert!(super::test_only("    #[cfg(all(test, unix))]"));
+        assert!(!super::test_only("#[cfg(unix)]"));
+        assert!(!super::test_only("#[cfg(not(test))]"));
     }
 
     #[test]
