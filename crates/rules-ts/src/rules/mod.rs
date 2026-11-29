@@ -204,6 +204,7 @@ mod redundant_computed_key;
 mod redundant_escape;
 mod redundant_return_await;
 mod regex_anchor_scope;
+mod regex_backtracking;
 mod regex_empty_branch;
 mod regex_nested_repetition;
 mod regex_never_matches;
@@ -634,6 +635,9 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(set_lists_character_twice::SetListsCharacterTwice::new()),
         Box::new(pattern_control_code::PatternControlCode::new()),
         Box::new(regex_nested_repetition::RegexNestedRepetition::new()),
+        Box::new(regex_backtracking::RegexExponentialBacktracking::new()),
+        Box::new(regex_backtracking::RegexPolynomialBacktracking::new()),
+        Box::new(regex_backtracking::RegexBacktrackingOnInput::new()),
         Box::new(pattern_space_run::PatternSpaceRun::new()),
         Box::new(regexp_bad_argument::RegexpBadArgument::new()),
         Box::new(relational_chain::RelationalChain::new()),

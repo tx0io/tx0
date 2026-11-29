@@ -281,6 +281,7 @@ mod redundant_nested_conversion;
 mod redundant_response_model;
 mod redundant_return_none;
 mod regex_anchor_binds_one_alternative;
+mod regex_backtracking;
 mod regex_case_range_gap;
 mod regex_char_alternation;
 mod regex_class_shorthand;
@@ -721,6 +722,9 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(regex_named_group_unused::RegexNamedGroupUnused::new()),
         Box::new(regex_needless_group::RegexNeedlessGroup::new()),
         Box::new(regex_nested_repetition::RegexNestedRepetition::new()),
+        Box::new(regex_backtracking::RegexExponentialBacktracking::new()),
+        Box::new(regex_backtracking::RegexPolynomialBacktracking::new()),
+        Box::new(regex_backtracking::RegexBacktrackingOnInput::new()),
         Box::new(regex_octal_escape::RegexOctalEscape::new()),
         Box::new(regex_plain_substitution::RegexPlainSubstitution::new()),
         Box::new(regex_repeated_empty::RegexRepeatedEmpty::new()),
