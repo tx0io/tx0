@@ -213,7 +213,7 @@ fn write_finding(
                 .collect()
         })
         .unwrap_or_default();
-    let gutter = shown.iter().map(|s| digits(s.0 + 1)).max().unwrap_or(1).max(2);
+    let gutter = shown.iter().map(|s| crate::render::digits(s.0 + 1)).max().unwrap_or(1).max(2);
 
     // The title: symbol, level, message, and the rule where it fits.
     let level = finding.severity;
@@ -368,15 +368,6 @@ fn cut(text: &str, room: usize) -> String {
 /// Columns of `text`, one per character.
 fn width(text: &str) -> usize {
     text.chars().count()
-}
-
-fn digits(mut n: u32) -> usize {
-    let mut count = 1;
-    while n >= 10 {
-        n /= 10;
-        count += 1;
-    }
-    count
 }
 
 fn spaces(out: &mut dyn fmt::Write, n: usize) -> fmt::Result {

@@ -25,7 +25,19 @@ use crate::{crate_manifests, read, rust_files, shown};
 const LAYERS: &[(&str, &[&str])] = &[
     (
         "support",
-        &["testkit", "fingerprint", "glob", "json", "toml", "sys", "coverage", "net", "parallel", "sym"],
+        &[
+            "testkit",
+            "fingerprint",
+            "glob",
+            "json",
+            "toml",
+            "sys",
+            "coverage",
+            "net",
+            "parallel",
+            "sym",
+            "regex",
+        ],
     ),
     ("formats", &["format", "syntax", "ir", "store", "diagnostics", "rpc", "tui", "summary"]),
     (
@@ -48,12 +60,16 @@ const LAYERS: &[(&str, &[&str])] = &[
             "lang-sql",
             "lang-ts",
             "lang-xml",
+            "lang-dockerfile",
+            "lang-hcl",
+            "lang-yaml",
         ],
     ),
     ("configuration", &["config", "c-preprocess", "interproc", "models"]),
     ("project view", &["project"]),
     ("rule interface", &["rule"]),
-    ("analyses", &["taint"]),
+    ("analyses", &["taint", "nullflow", "typestate"]),
+    ("combined analyses", &["deep"]),
     (
         "rule packs",
         &[
@@ -72,11 +88,19 @@ const LAYERS: &[(&str, &[&str])] = &[
             "rules-sql",
             "rules-ts",
             "rules-xml",
+            "rules-dockerfile",
+            "rules-terraform",
+            "rules-yaml",
         ],
     ),
     ("engines", &["check", "quality"]),
     ("command line", &["cli"]),
 ];
+
+/// Dependencies within one layer that are there on purpose: the dependent crate, the crate
+/// it uses, and why.
+const SIDEWAYS: &[(&str, &str, &str)] =
+    &[("rules-cpp", "rules-c", "C++ reuses the translation-unit view and the path analysis of C")];
 
 /// Helpers that rule packs share, by name, with the crate that owns them.
 const SHARED: &[(&str, &str)] = &[
@@ -175,7 +199,9 @@ fn layering(root: &Path) -> Vec<String> {
         for dependency in dependencies(text) {
             let Some(target) = by_package.get(&dependency) else { continue };
             let Some(&target_layer) = layer_of.get(target.as_str()) else { continue };
-            if target_layer >= layer {
+            let sideways =
+                SIDEWAYS.iter().any(|(from, to, _)| *from == dir.as_str() && *to == target.as_str());
+            if target_layer > layer || (target_layer == layer && !sideways) {
                 problems.push(format!(
                     "crates/{dir} ({}) depends on crates/{target} ({}), which is not in a lower layer",
                     LAYERS[layer].0, LAYERS[target_layer].0
@@ -209,6 +235,13 @@ fn dependencies(manifest: &str) -> Vec<String> {
     names
 }
 
+/// Whether a line is an attribute that compiles what follows only for tests:
+/// `#[cfg(test)]`, or `#[cfg(all(test, ...))]`.
+fn test_only(line: &str) -> bool {
+    let line = line.trim();
+    line == "#[cfg(test)]" || (line.starts_with("#[cfg(all(test,") && line.ends_with(")]"))
+}
+
 /// The files and directories of modules declared under `#[cfg(test)]`, such as
 /// `#[cfg(test)] mod tests;`.
 fn test_module_files(files: &[PathBuf]) -> Vec<PathBuf> {
@@ -217,7 +250,7 @@ fn test_module_files(files: &[PathBuf]) -> Vec<PathBuf> {
         let text = read(file);
         let mut lines = text.lines();
         while let Some(line) = lines.next() {
-            if line.trim() != "#[cfg(test)]" {
+            if !test_only(line) {
                 continue;
             }
             let Some(next) = lines.next() else { break };
@@ -356,7 +389,7 @@ fn without_tests(code: &str) -> String {
     while let Some(line) = lines.next() {
         out.push_str(line);
         out.push('\n');
-        if line.trim() != "#[cfg(test)]" {
+        if !test_only(line) {
             continue;
         }
         let indent = &line[..line.len() - line.trim_start().len()];
@@ -428,6 +461,14 @@ mod tests {
         format!(
             "[package]\nname = \"{name}\"\n\n[dependencies]\n{lines}\n[dev-dependencies]\ntx0-cli.workspace = true\n"
         )
+    }
+
+    #[test]
+    fn test_modules_under_conditions_are_tests() {
+        assert!(super::test_only("#[cfg(test)]"));
+        assert!(super::test_only("    #[cfg(all(test, unix))]"));
+        assert!(!super::test_only("#[cfg(unix)]"));
+        assert!(!super::test_only("#[cfg(not(test))]"));
     }
 
     #[test]
