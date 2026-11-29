@@ -70,6 +70,14 @@ func (c *Cache) Kind(k int) {
 	}
 }
 
+func (c *Cache) setName(n string) {
+	c.name = n
+}
+
+func (c *Cache) Init() {
+	c.items = map[string][]byte{}
+}
+
 func (c *Cache) Async() {
 	go func() {
 		_ = c.hits
