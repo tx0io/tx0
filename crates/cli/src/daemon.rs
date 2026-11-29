@@ -321,7 +321,7 @@ mod unix {
     /// If another daemon serves the tree, the socket cannot be created, or the system offers
     /// no change notifications.
     pub fn serve(root: &Path, idle: Duration, detach: bool, context: &Context) -> Result<(), Error> {
-        let root = fs::canonicalize(root).map_err(|e| Error::Io(root.to_owned(), e))?;
+        let root = crate::canonical(root)?;
         let io_error = |e| Error::Io(root.clone(), e);
         let state = State::for_root(&root, context);
         let path = socket(state.index.parent().unwrap_or(&root));
