@@ -98,15 +98,22 @@ impl Activity {
             .ok()
             .and_then(|ms| ms.parse().ok())
             .map(Duration::from_millis);
+        // Without a delay, the first plain line is written before the work can end, however
+        // late the thread runs.
+        let (drawn, first) = mpsc::sync_channel::<()>(1);
+        let wait_first = matches!(mode, Mode::Plain) && delay == Some(Duration::ZERO);
         let thread = std::thread::Builder::new()
             .name("tx0-progress".into())
             .spawn(move || match mode {
                 Mode::Live { color, width } => {
                     live(&counts, &state, &stopped, delay.unwrap_or(DELAY), Look { color, width });
                 }
-                Mode::Plain => plain(&counts, &state, &stopped, delay.unwrap_or(PLAIN_AFTER)),
+                Mode::Plain => plain(&counts, &state, &stopped, delay.unwrap_or(PLAIN_AFTER), &drawn),
             })
             .ok();
+        if wait_first && thread.is_some() {
+            let _ = first.recv();
+        }
         Self { progress, shared, stop: Some(stop), thread }
     }
 
@@ -355,7 +362,15 @@ fn live(
     }
 }
 
-fn plain(progress: &Progress, shared: &Mutex<Shared>, stopped: &mpsc::Receiver<()>, after: Duration) {
+/// Writes a line of progress after `after` and then every `PLAIN_EVERY`, and tells `drawn`
+/// after the first.
+fn plain(
+    progress: &Progress,
+    shared: &Mutex<Shared>,
+    stopped: &mpsc::Receiver<()>,
+    after: Duration,
+    drawn: &mpsc::SyncSender<()>,
+) {
     let start = Instant::now();
     let mut clock = Clock::default();
     let mut next = after;
@@ -380,6 +395,7 @@ fn plain(progress: &Progress, shared: &Mutex<Shared>, stopped: &mpsc::Receiver<(
         line.push('\n');
         let mut err = std::io::stderr().lock();
         let _ = err.write_all(line.as_bytes()).and_then(|()| err.flush());
+        let _ = drawn.try_send(());
     }
 }
 
