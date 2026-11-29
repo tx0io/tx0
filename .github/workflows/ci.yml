@@ -129,3 +129,100 @@ jobs:
           persist-credentials: false
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo xtask bench warm bench-tree --runs 15 --budget-ms 3000
+
+  # Every way to install tx0, from archives built here the way the release builds them: the
+  # install scripts, the archive by hand, npm, pip and on Linux the container image. Each is
+  # installed at an older version first, updated, used (check, hook, fix, lsp, mcp, watch, ui,
+  # setup, doctor) and uninstalled again (packaging/e2e/e2e.py, docs/releasing.md).
+  install-smoke:
+    name: install smoke (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, target: x86_64-unknown-linux-musl }
+          - { os: macos-15, target: aarch64-apple-darwin }
+          - { os: windows-2025, target: x86_64-pc-windows-msvc }
+    runs-on: ${{ matrix.os }}
+    env:
+      TARGET: ${{ matrix.target }}
+      # The version of the older build that each channel updates from.
+      OLD: "0.0.9"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: install-smoke-${{ matrix.target }}
+      - name: Install musl tools
+        if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Install the toolchain and the target
+        shell: bash
+        run: |
+          rustup toolchain install --profile minimal
+          rustup target add "${TARGET}"
+      # A quick build of the same sources under an older version number.
+      - name: Build the older version
+        shell: bash
+        run: |
+          python packaging/e2e/version.py "${OLD}"
+          cargo build --locked --package tx0 --bin tx0 --target "${TARGET}"
+          exe=; if [ "${RUNNER_OS}" = Windows ]; then exe=.exe; fi
+          bash packaging/archive.sh "${TARGET}" "${OLD}" "target/${TARGET}/debug/tx0${exe}" dist
+          git checkout -- Cargo.toml Cargo.lock
+      # As the release builds it where it does not train the build first (profile dist).
+      - name: Build the release archive and the npm package
+        shell: bash
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version'])")
+          echo "VERSION=${version}" >> "${GITHUB_ENV}"
+          cargo build --profile dist --locked --package tx0 --bin tx0 --target "${TARGET}"
+          exe=; if [ "${RUNNER_OS}" = Windows ]; then exe=.exe; fi
+          bash packaging/archive.sh "${TARGET}" "${version}" "target/${TARGET}/dist/tx0${exe}" dist
+          python packaging/npm.py main "${version}" out/npm-main
+          npm pack ./out/npm-main --pack-destination npm-main
+      - name: Install, use, update and uninstall
+        shell: bash
+        run: |
+          docker=()
+          if [ "${RUNNER_OS}" = Linux ]; then docker=(--docker); fi
+          python packaging/e2e/e2e.py --version "${VERSION}" --old-version "${OLD}" --target "${TARGET}" \
+            --dist dist --npm-main npm-main --out out --no-real-trees "${docker[@]}"
+
+  # `cargo install --git`, as the README shows it, from this commit; then the checks of the
+  # installed binary, and `cargo uninstall`. A full release build, so not on pull requests.
+  cargo-install:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: cargo install --git
+        env:
+          CARGO_NET_GIT_FETCH_WITH_CLI: "true"
+          # Warnings of the installed crates are the check job's concern, not this one's.
+          RUSTFLAGS: ""
+        run: |
+          cargo install --locked --git "file://${GITHUB_WORKSPACE}" --rev "$(git rev-parse HEAD)" \
+            --root "${RUNNER_TEMP}/cargo-root" tx0
+      - name: Use the installed tx0
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('Cargo.toml', 'rb'))['workspace']['package']['version'])")
+          python packaging/e2e/suite.py use --tx0 "${RUNNER_TEMP}/cargo-root/bin/tx0" --version "${version}"
+      - name: cargo uninstall
+        run: |
+          cargo uninstall --root "${RUNNER_TEMP}/cargo-root" tx0
+          test ! -e "${RUNNER_TEMP}/cargo-root/bin/tx0"

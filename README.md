@@ -156,14 +156,39 @@ cargo install --git https://github.com/tx0io/tx0 tx0 --locked
 docker run --rm -v "$PWD:/src" ghcr.io/tx0io/tx0 check
 ```
 
-The install scripts put `tx0` into `~/.local/bin` after checking its SHA-256 sum. The
-archives, their sums and their build provenance are attached to each
-[release](https://github.com/tx0io/tx0/releases).
+The install scripts download the archive for your system from tx0.io and put `tx0` into
+`~/.local/bin` after checking its SHA-256 sum. The archives, their sums and their build
+provenance are also attached to each [release](https://github.com/tx0io/tx0/releases).
 
 To build from source, with a Rust toolchain installed through [rustup](https://rustup.rs),
 run `cargo install --path crates/cli` in a checkout of this repository. The repository pins
 its Rust version in [rust-toolchain.toml](rust-toolchain.toml), and rustup installs it on
 the first build.
+
+### Uninstalling
+
+In a repository you set up with `tx0 setup`, `tx0 setup --undo` takes back what it wrote.
+Then remove tx0 the way you installed it:
+
+```
+rm ~/.local/bin/tx0                         # install.sh
+Remove-Item ~\.local\bin\tx0.exe            # install.ps1
+npm uninstall -g @tx0/cli
+pip uninstall tx0
+cargo uninstall tx0
+docker rmi ghcr.io/tx0io/tx0
+```
+
+Outside your repositories tx0 keeps only its cache and, once you log in for `tx0 push`, a
+configuration directory. Delete them too to leave nothing behind:
+
+| System | Cache | Configuration |
+|---|---|---|
+| Linux | `~/.cache/tx0` (`$XDG_CACHE_HOME/tx0` if set) | `~/.config/tx0` (`$XDG_CONFIG_HOME/tx0` if set) |
+| macOS | `~/Library/Caches/tx0` | `~/Library/Application Support/tx0` |
+| Windows | `%USERPROFILE%\.cache\tx0` | `%APPDATA%\tx0` |
+
+`TX0_CACHE` and `TX0_CONFIG_DIR` move them elsewhere.
 
 ## Get started
 

@@ -1,197 +1,158 @@
-"""Tests a release archive of tx0 end to end, on the system it was built for.
+"""Tests the release archives of tx0 end to end, on the system they were built for, before
+anything is published.
 
 usage: python packaging/e2e/e2e.py --version VERSION --target TARGET --dist DIR
-           --npm-main DIR --out DIR [--docker]
+           --npm-main DIR --out DIR [--old-version VERSION] [--docker] [--no-real-trees]
+           [--only CHANNELS]
 
-Everything runs from the archive in DIR, never from a build tree: the archive is checked
+Everything runs from the archives in DIR, never from a build tree. Each archive is checked
 against its .sha256 and unpacked, and the binary is run on a small project with known
-findings in several languages (check in every format, SARIF checked against the structure
-SARIF 2.1.0 prescribes, fix and fix again, the MCP and LSP servers over stdio). The
-installer of the system installs the archive from a local HTTPS server, and a damaged
-archive is refused. The wheel and the npm platform package are built around the binary and
-installed the way users install them; they are left in OUT/wheel and OUT/npm for the
-release. With --docker, the container image is built for this machine and run on the
-project.
+findings in several languages (every output format, SARIF checked against the structure
+SARIF 2.1.0 prescribes). Then every way to install tx0 goes through its whole life:
+
+  script   install.sh (in sh, bash and the other shells of the system, and piped as
+           `curl | sh` runs it) or install.ps1 (PowerShell 7, Windows PowerShell, and as
+           `irm | iex` runs it), from a local HTTPS mirror laid out like tx0.io/download;
+           a damaged archive is refused and leaves the installed binary alone
+  archive  the archive unpacked by hand
+  npm      @tx0/cli and its platform package from a local npm registry, installed with
+           `npm install -g` into a prefix of its own, and run with npx
+  pip      the wheel from a local package index, installed into a fresh virtual environment
+  docker   the container image, built for this machine (with --docker)
+
+For each: install the older version (--old-version, an archive in DIR as well) and use it,
+update through the same channel, use the new version on the cache the old one left (check,
+the hook of a coding agent, fix, the language and tool servers, watch, ui, setup, doctor),
+uninstall as documented, and find nothing left behind but the documented cache and
+configuration. The wheel and the npm platform package are left in OUT/wheel and OUT/npm for
+the release. Real projects at fixed tags are checked with all rules unless --no-real-trees.
 
 Only the standard library is used. Failures are collected and listed at the end.
 """
 
 import argparse
-import hashlib
-import http.server
-import json
 import os
-import queue
 import re
 import shutil
-import ssl
-import subprocess
 import sys
 import tarfile
 import tempfile
-import threading
-import time
 import urllib.parse
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent.parent
-WINDOWS = os.name == "nt"
-EXE = "tx0.exe" if WINDOWS else "tx0"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from suite import (  # noqa: E402
+    EXE, EXPECTED, MACOS, ROOT, WINDOWS, Sandbox, Session, Tx0, certificate, check, docker_suite,
+    expect, failures, findings_of, finish, leftovers, npm_registry, python_index, run, sha256, static_server,
+    use_suite,
+)
 
-# The project: one or two findings per language, two of them with safe fixes, and a
-# directory whose name needs percent-encoding in URIs.
-SAMPLE = {
-    # The strict tier, without the Python rules on docstrings and annotations, which would
-    # report every function of the sample.
-    "tx0.toml": 'tier = "strict"\n\n[rules]\n"tx0/python:undocumented-module" = "off"\n'
-    '"tx0/python:undocumented-function" = "off"\n"tx0/python:missing-parameter-annotation" = "off"\n'
-    '"tx0/python:missing-return-annotation" = "off"\n',
-    "src/main.go": "package main\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n"
-    "\treturn x\n}\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = f(x)\n}\n",
-    "src/app.py": "def f(x):\n    x = x\n    return x\n\n\ndef g(a):\n    if a == None:\n        return 1\n"
-    "    return 2\n",
-    "src/util.js": "function f(a) {\n  if (a == null) { return 1; }\n  var b = a;\n  b = b;\n  return b;\n}\n"
-    "module.exports = f;\n",
-    "src/g.ts": "export function g(n: number): number {\n  let m = n;\n  m = m;\n  return m;\n}\n",
-    "src/Main.java": "class Main {\n    static int f(int x) {\n        x = x;\n        return x;\n    }\n}\n",
-    "src/odd dir #1 \u00fc/mod.py": "def h(y):\n    y = y\n    return y\n",
-}
-
-ODD = "src/odd dir #1 \u00fc/mod.py"
-EXPECTED = {
-    ("tx0/java:instantiable-utility-class", "src/Main.java", 1),
-    ("tx0/java:self-assignment", "src/Main.java", 3),
-    ("tx0/python:self-assignment", "src/app.py", 2),
-    ("tx0/python:none-comparison", "src/app.py", 7),
-    ("tx0/ts:self-assignment", "src/g.ts", 3),
-    ("tx0/go:redundant-break", "src/main.go", 7),
-    ("tx0/go:self-assignment", "src/main.go", 14),
-    ("tx0/ts:no-var", "src/util.js", 3),
-    ("tx0/ts:self-assignment", "src/util.js", 4),
-    ("tx0/python:self-assignment", ODD, 2),
-}
-# After `tx0 fix`: the break and the var are gone, and main.go is a line shorter.
-AFTER_FIX = (EXPECTED - {
-    ("tx0/go:redundant-break", "src/main.go", 7),
-    ("tx0/go:self-assignment", "src/main.go", 14),
-    ("tx0/ts:no-var", "src/util.js", 3),
-}) | {("tx0/go:self-assignment", "src/main.go", 13)}
-
-MCP_TOOLS = {"check", "check_text", "coverage", "explain", "fix", "gate", "metrics", "rules", "status",
-             "suppress"}
-
-failures = []
-
-
-def check(name):
-    """Runs the decorated function as a named check and records whether it failed."""
-    def run(fn):
-        started = time.monotonic()
-        try:
-            fn()
-        except Exception as error:  # noqa: BLE001: every failure is reported, then the next check runs
-            failures.append(name)
-            print(f"FAIL {name}: {type(error).__name__}: {error}", flush=True)
-        else:
-            print(f"ok   {name} ({time.monotonic() - started:.1f}s)", flush=True)
-        return fn
-    return run
-
-
-def expect(condition, message):
-    if not condition:
-        raise AssertionError(message)
-
-
-def run(args, cwd=None, env=None, input=None, timeout=120):
-    result = subprocess.run(
-        [str(a) for a in args], cwd=cwd, env=env, input=input, capture_output=True, timeout=timeout,
-    )
-    return result.returncode, result.stdout.decode("utf-8", "replace"), result.stderr.decode("utf-8", "replace")
-
-
-def sha256(path):
-    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+CHANNELS = ["formats", "script", "archive", "npm", "pip", "docker", "real"]
 
 
 class Context:
     def __init__(self, args):
         self.version = args.version
+        self.old = args.old_version
         self.target = args.target
-        self.tag = f"v{args.version}"
-        self.name = f"tx0-{self.tag}-{args.target}"
         self.windows_target = "windows" in args.target
-        self.archive = Path(args.dist).resolve() / (self.name + (".zip" if self.windows_target else ".tar.gz"))
+        self.dist = Path(args.dist).resolve()
         self.npm_main = Path(args.npm_main).resolve()
         self.out = Path(args.out).resolve()
         self.tmp = Path(tempfile.mkdtemp(prefix="tx0-e2e-")).resolve()
-        self.binary = self.tmp / "unpacked" / self.name / EXE
-        # Everything tx0 writes outside the project stays in the temporary directory.
-        home = self.tmp / "home"
-        home.mkdir()
-        self.env = dict(os.environ, TX0_CACHE=str(self.tmp / "cache"), HOME=str(home), USERPROFILE=str(home),
-                        XDG_CACHE_HOME=str(home / ".cache"), NO_COLOR="1")
+        self.binaries = {}
+        self.docker = args.docker
 
-    def project(self, name):
-        root = self.tmp / name
-        for rel, text in SAMPLE.items():
-            path = root / rel
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(text.encode("utf-8"))
-        return root
+    def name(self, version):
+        return f"tx0-v{version}-{self.target}"
 
-    def tx0(self, args, cwd, input=None, timeout=120):
-        return run([self.binary, *args], cwd=cwd, env=self.env, input=input, timeout=timeout)
+    def archive(self, version):
+        return self.dist / (self.name(version) + (".zip" if self.windows_target else ".tar.gz"))
 
+    def versions(self):
+        return [v for v in (self.old, self.version) if v]
 
-def findings_of(json_lines):
-    """The (rule, path, line) of each finding in `--format json` output."""
-    found = [json.loads(line) for line in json_lines.splitlines() if line.strip()]
-    return found, {(f["rule"], f["path"], f["range"]["start_line"]) for f in found}
+    def unpack(self, version, dest):
+        archive = self.archive(version)
+        if self.windows_target:
+            with zipfile.ZipFile(archive) as z:
+                z.extractall(dest)
+        else:
+            with tarfile.open(archive) as t:
+                t.extractall(dest, filter="data")
+        return dest / self.name(version)
+
+    @property
+    def binary(self):
+        return self.binaries[self.version]
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--version", required=True)
+    parser.add_argument("--old-version")
     parser.add_argument("--target", required=True)
     parser.add_argument("--dist", required=True)
     parser.add_argument("--npm-main", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--docker", action="store_true")
+    parser.add_argument("--no-real-trees", action="store_true")
+    parser.add_argument("--only", help="a comma-separated list of: " + ", ".join(CHANNELS))
     args = parser.parse_args()
     ctx = Context(args)
-    print(f"testing {ctx.archive} in {ctx.tmp}", flush=True)
+    only = set(args.only.split(",")) if args.only else set(CHANNELS)
+    if not args.docker:
+        only.discard("docker")
+    if args.no_real_trees:
+        only.discard("real")
+    print(f"testing {', '.join(map(str, map(ctx.archive, ctx.versions())))} in {ctx.tmp}", flush=True)
 
-    @check("archive matches its SHA-256 sum and unpacks")
-    def _():
-        line = Path(str(ctx.archive) + ".sha256").read_text().split()
-        expect(line[0] == sha256(ctx.archive), "the sum does not match")
-        expect(line[1].lstrip("*") == ctx.archive.name, f"the sum names {line[1]}")
-        dest = ctx.tmp / "unpacked"
-        if ctx.windows_target:
-            with zipfile.ZipFile(ctx.archive) as z:
-                z.extractall(dest)
-        else:
-            with tarfile.open(ctx.archive) as t:
-                t.extractall(dest, filter="data")
-        names = sorted(p.name for p in (dest / ctx.name).iterdir())
-        expect(names == sorted([EXE, "LICENSE-APACHE", "LICENSE-MIT", "README.md", "THIRD_PARTY.md"]), f"contents: {names}")
-        expect(WINDOWS or os.access(ctx.binary, os.X_OK), "the binary is not executable")
+    for version in ctx.versions():
+        @check(f"the archive of {version} matches its SHA-256 sum and unpacks")
+        def _(version=version):
+            archive = ctx.archive(version)
+            line = Path(str(archive) + ".sha256").read_text().split()
+            expect(line[0] == sha256(archive), "the sum does not match")
+            expect(line[1].lstrip("*") == archive.name, f"the sum names {line[1]}")
+            unpacked = ctx.unpack(version, ctx.tmp / "unpacked")
+            names = sorted(p.name for p in unpacked.iterdir())
+            # The older version may be an earlier release, packed before THIRD_PARTY.md was added.
+            if version == ctx.version:
+                expect(names == sorted([EXE, "LICENSE-APACHE", "LICENSE-MIT", "README.md", "THIRD_PARTY.md"]),
+                       f"contents: {names}")
+            expect(EXE in names, f"contents: {names}")
+            expect(WINDOWS or os.access(unpacked / EXE, os.X_OK), "the binary is not executable")
+            ctx.binaries[version] = unpacked / EXE
 
     if failures:
-        return finish(ctx)
+        return finish(ctx.tmp)
 
-    @check("tx0 --version")
+    if "formats" in only:
+        formats(ctx)
+    if "script" in only:
+        script(ctx)
+    if "archive" in only:
+        by_hand(ctx)
+    if "npm" in only:
+        npm(ctx)
+    if "pip" in only:
+        pip(ctx)
+    if "docker" in only:
+        docker(ctx)
+    if "real" in only:
+        real_trees(ctx)
+    return finish(ctx.tmp)
+
+
+def formats(ctx):
+    sb = Sandbox(ctx.tmp, "formats")
+    t = Tx0("archive", [ctx.binary], sb, ctx.version)
+    project = sb.project("project")
+
+    @check("tx0 check reports the known findings in its own format")
     def _():
-        code, out, err = ctx.tx0(["--version"], ctx.tmp)
-        expect(code == 0 and out == f"tx0 {ctx.version}\n", f"{code} {out!r} {err!r}")
-
-    project = ctx.project("project")
-
-    @check("tx0 check reports the known findings and exits with 1")
-    def _():
-        code, out, err = ctx.tx0(["check"], project)
+        code, out, err = t(["check"], cwd=project)
         expect(code == 1, f"exit {code}: {err}")
         for rule, path, line in EXPECTED:
             expect(f"[{rule}]" in out and f"--> {path}:{line}:" in out, f"missing {rule} at {path}:{line}\n{out}")
@@ -199,105 +160,416 @@ def main():
 
     @check("tx0 check --format json is complete and stable")
     def _():
-        code, first, err = ctx.tx0(["check", "--format", "json"], project)
+        code, first, err = t(["check", "--format", "json"], cwd=project)
         expect(code == 1, f"exit {code}: {err}")
         found, keys = findings_of(first)
         expect(keys == EXPECTED, f"found {sorted(keys)}")
         expect(len({f["id"] for f in found}) == len(found), "ids repeat")
         expect(len({f["identity"] for f in found}) == len(found), "identities repeat")
-        code, second, _ = ctx.tx0(["check", "--format", "json"], project)
+        code, second, _ = t(["check", "--format", "json"], cwd=project)
         expect(second == first, "a second run differs from the first")
 
     @check("tx0 check --format agent")
     def _():
-        code, out, err = ctx.tx0(["check", "--format", "agent"], project)
+        code, out, err = t(["check", "--format", "agent"], cwd=project)
         expect(code == 1, f"exit {code}: {err}")
         expect(out.startswith(f"tx0: {len(EXPECTED)} findings"), out[:200])
 
     @check("tx0 check --format sarif is valid SARIF 2.1.0")
     def _():
-        code, out, err = ctx.tx0(["check", "--format", "sarif"], project)
+        import json
+        code, out, err = t(["check", "--format", "sarif"], cwd=project)
         expect(code == 1, f"exit {code}: {err}")
         validate_sarif(json.loads(out), ctx.version)
 
-    @check("tx0 fix applies the safe fixes, then has nothing left to do")
-    def _():
-        before = {rel: (project / rel).read_bytes() for rel in SAMPLE}
-        code, out, err = ctx.tx0(["fix", "--dry-run", "--diff"], project)
-        expect(code == 0, f"dry run exit {code}: {err}")
-        expect("-\t\tbreak\n" in out and "+  let b = a;\n" in out, out)
-        expect(all((project / rel).read_bytes() == text for rel, text in before.items()), "a dry run wrote")
-        code, out, err = ctx.tx0(["fix"], project)
-        expect(code == 0 and "2 fixes applied in 2 files" in out, f"exit {code}: {out} {err}")
-        go = (project / "src/main.go").read_bytes()
-        js = (project / "src/util.js").read_bytes()
-        expect(b"break" not in go and b"let b = a;" in js, f"{go!r} {js!r}")
-        expect(b"\r" not in go + js, "fix changed the line endings")
-        code, out, _ = ctx.tx0(["check", "--format", "json"], project)
-        expect(code == 1 and findings_of(out)[1] == AFTER_FIX, f"after fix: {sorted(findings_of(out)[1])}")
-        code, out, err = ctx.tx0(["fix"], project)
-        expect(code == 0 and out == "0 fixes applied in 0 files\n", f"exit {code}: {out!r} {err}")
 
-    @check("tx0 mcp answers initialize, tools/list and a check over stdio")
-    def _():
-        fresh = ctx.project("mcp")
-        session = Session([ctx.binary, "mcp"], fresh, ctx.env, framed=False)
-        try:
-            session.send({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-                "protocolVersion": "2025-06-18", "capabilities": {},
-                "clientInfo": {"name": "e2e", "version": "1"}}})
-            reply = session.reply(1)
-            expect(reply["result"]["serverInfo"]["name"] == "tx0", reply)
-            expect(reply["result"]["serverInfo"].get("version") == ctx.version, reply["result"]["serverInfo"])
-            expect("tools" in reply["result"]["capabilities"], reply)
-            session.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
-            session.send({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
-            names = {tool["name"] for tool in session.reply(2)["result"]["tools"]}
-            expect(names == MCP_TOOLS, f"tools: {sorted(names)}")
-            session.send({"jsonrpc": "2.0", "id": 3, "method": "tools/call",
-                          "params": {"name": "check", "arguments": {}}})
-            result = session.reply(3, timeout=60)["result"]
-            found = result["structuredContent"]["findings"]
-            expect(len(found) == len(EXPECTED), f"{len(found)} findings: {result['content'][0]['text'][:300]}")
-        finally:
-            code = session.close()
-        expect(code == 0, f"the server exited with {code}: {session.stderr()}")
+def old_then_new(t_old, project):
+    """The older version checks a project and fills the cache. Returns a check for after the
+    update: on that cache, the new version must report what it reports with an empty one."""
+    code, out, err = t_old(["--version"])
+    expect(code == 0 and out == f"tx0 {t_old.version}\n", f"old: {code} {out!r} {err!r}")
+    (project / "tx0.toml").unlink()
+    code, out, err = t_old(["check", "--format", "json"], cwd=project)
+    expect(code in (0, 1) and out.strip(), f"old check: exit {code}: {err[-1000:]}")
 
-    @check("tx0 lsp initializes, reports an opened file and shuts down")
-    def _():
-        fresh = ctx.project("lsp")
-        session = Session([ctx.binary, "lsp"], fresh, ctx.env, framed=True)
-        try:
-            session.send({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
-                "processId": None, "rootUri": fresh.as_uri(), "capabilities": {}}})
-            reply = session.reply(1)
-            expect(reply["result"]["serverInfo"]["name"] == "tx0", reply)
-            expect("textDocumentSync" in reply["result"]["capabilities"], reply)
-            session.send({"jsonrpc": "2.0", "method": "initialized", "params": {}})
-            for rel, language in [("src/main.go", "go"), (ODD, "python")]:
-                uri = (fresh / rel).as_uri()
-                text = SAMPLE[rel]
-                session.send({"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": {"textDocument": {
-                    "uri": uri, "languageId": language, "version": 1, "text": text}}})
-                published = session.notification(
-                    "textDocument/publishDiagnostics", lambda p, uri=uri: p["uri"] == uri and p["diagnostics"])
-                codes = sorted(d.get("code") for d in published["diagnostics"])
-                want = sorted(rule for rule, path, _ in EXPECTED if path == rel)
-                expect(codes == want, f"{rel}: {codes}, expected {want}")
-            session.send({"jsonrpc": "2.0", "id": 2, "method": "shutdown"})
-            expect(session.reply(2).get("result", "missing") is None, "shutdown has no null result")
-            session.send({"jsonrpc": "2.0", "method": "exit"})
-        finally:
-            code = session.close()
-        expect(code == 0, f"the server exited with {code}: {session.stderr()}")
 
-    installer(ctx)
-    real_trees(ctx)
-    wheel(ctx)
-    npm(ctx)
-    if args.docker:
-        docker(ctx)
-    return finish(ctx)
+def cache_carried(label, t, project):
+    """After an update, the cache the old version left is read or replaced, never trusted
+    blindly: the findings are those of a run with an empty cache."""
+    @check(f"{label}: the new version reports the same on the old version's cache as on an empty one")
+    def _():
+        expect(project.exists(), "the old version did not run")
+        code, out, err = t(["check", "--format", "json"], cwd=project)
+        expect(code in (0, 1), f"exit {code}: {err[-1000:]}")
+        fresh = t.sandbox.root / "fresh-cache"
+        code2, out2, err2 = t(["check", "--format", "json"], cwd=project, TX0_CACHE=str(fresh))
+        expect(code2 == code and findings_of(out2)[1] == findings_of(out)[1],
+               f"with the old cache: {sorted(findings_of(out)[1])}, with none: {sorted(findings_of(out2)[1])}")
+
+
+def script(ctx):
+    """install.sh or install.ps1 from a local HTTPS mirror laid out like tx0.io/download:
+    <base>/latest names the latest version, the files are in <base>/<version>/."""
+    www = ctx.tmp / "www"
+    for mirror in ["good", "bad"]:
+        for version in ctx.versions():
+            (www / mirror / version).mkdir(parents=True)
+            shutil.copy(ctx.archive(version), www / mirror / version)
+            shutil.copy(str(ctx.archive(version)) + ".sha256", www / mirror / version)
+        (www / mirror / "latest").write_text(ctx.version + "\n")
+    archive = ctx.archive(ctx.version)
+    (www / "bad" / ctx.version / (archive.name + ".sha256")).write_text("0" * 64 + "  " + archive.name + "\n")
+
+    tls = None
+
+    @check("a certificate for the local HTTPS mirror")
+    def _():
+        nonlocal tls
+        tls = certificate(ctx.tmp / "tls")
+        if WINDOWS:
+            code, out, err = run(["pwsh", "-NoProfile", "-Command",
+                                  f"Import-Certificate -FilePath '{tls[0]}' -CertStoreLocation Cert:\\LocalMachine\\Root"])
+            expect(code == 0, f"import: {out} {err}")
+
+    if tls is None:
+        return
+    server, base = static_server(www, tls)
+    path = ROOT / "packaging" / "install" / ("install.ps1" if WINDOWS else "install.sh")
+    text = path.read_bytes()
+    if WINDOWS:
+        piped = f"& {{ Get-Content -Raw '{path}' | Invoke-Expression }}"
+        shells = [("irm-iex", ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", piped], None),
+                  ("pwsh", ["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path], None),
+                  ("powershell", ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", path], None)]
+    else:
+        # As `curl -LsSf https://tx0.io/install.sh | sh` runs it: the script on standard input.
+        shells = [("curl-sh", ["sh"], text), ("sh", ["sh", path], None), ("bash", ["bash", path], None)]
+        for extra in (["zsh"] if MACOS else ["dash", "busybox"]):
+            if shutil.which(extra):
+                shells.append((extra, [extra, "sh", path] if extra == "busybox" else [extra, path], None))
+    try:
+        for i, (label, command, stdin) in enumerate(shells):
+            script_lifecycle(ctx, f"script ({label})", command, stdin, base, tls[0], full=i == 0)
+        if ctx.docker and not WINDOWS:
+            # Small images have neither bash nor curl: BusyBox sh and wget only.
+            @check("script (alpine): installs with BusyBox sh and wget")
+            def _():
+                code, out, err = run(["docker", "run", "--rm", "-i", "--network", "host", "-v", f"{tls[0]}:/cert.pem:ro",
+                                      "-e", f"TX0_DOWNLOAD_BASE={base}/good", "-e", "SSL_CERT_FILE=/cert.pem",
+                                      "alpine:3", "sh", "-c", "sh && ~/.local/bin/tx0 --version"],
+                                     input=text, timeout=600)
+                expect(code == 0 and out.endswith(f"tx0 {ctx.version}\n"), f"exit {code}: {out} {err[-2000:]}")
+    finally:
+        server.shutdown()
+
+
+def script_lifecycle(ctx, label, command, stdin, base, cert, full):
+    sb = Sandbox(ctx.tmp, label.replace(" ", "-").replace("(", "").replace(")", ""))
+    sb.mark()
+    dest = sb.home / ".local" / "bin"
+    installed = dest / EXE
+    state = {}
+
+    def install(mirror="good", version=None, on_path=False):
+        env = dict(sb.env, TX0_DOWNLOAD_BASE=f"{base}/{mirror}", CURL_CA_BUNDLE=str(cert), SSL_CERT_FILE=str(cert))
+        if version:
+            env["TX0_VERSION"] = version
+        if on_path:
+            env["PATH"] = str(dest) + os.pathsep + env["PATH"]
+        return run(command, cwd=sb.root, env=env, input=stdin, timeout=300)
+
+    if ctx.old:
+        @check(f"{label}: installs {ctx.old} into ~/.local/bin and runs it")
+        def _():
+            code, out, err = install(version=ctx.old)
+            expect(code == 0, f"exit {code}: {out} {err}")
+            old_then_new(Tx0(label, [installed], sb, ctx.old), sb.project("old"))
+
+    @check(f"{label}: installs the latest version {ctx.version} over the old one, says how to put it on PATH")
+    def _():
+        code, out, err = install()
+        expect(code == 0, f"exit {code}: {out} {err}")
+        expect(sha256(installed) == sha256(ctx.binary), "the installed binary is not the one of the archive")
+        expect(f"installed tx0 {ctx.version} to " in out + err, out + err)
+        expect("is not on your PATH" in err and f'export PATH="{dest}:$PATH"' in err if not WINDOWS
+               else "is not on your PATH" in out + err, f"no PATH hint: {out} {err}")
+        state["log"] = out + err
+
+    @check(f"{label}: run again with tx0 on PATH, installs in place and gives no PATH hint")
+    def _():
+        code, out, err = install(on_path=True)
+        expect(code == 0 and "is not on your PATH" not in out + err, f"exit {code}: {out} {err}")
+        expect(sha256(installed) == sha256(ctx.binary), "the binary changed")
+        expect(sorted(p.name for p in dest.iterdir()) == [EXE], f"in {dest}: {list(dest.iterdir())}")
+
+    @check(f"{label}: refuses an archive whose sum does not match and keeps the installed binary")
+    def _():
+        before = sha256(installed)
+        code, out, err = install(mirror="bad", version=ctx.version)
+        expect(code != 0 and "does not match" in out + err, f"exit {code}: {out} {err}")
+        expect(sha256(installed) == before, "the installed binary changed")
+
+    if not full:
+        @check(f"{label}: the installed tx0 runs")
+        def _():
+            code, out, _ = run([installed, "--version"], env=sb.env)
+            expect(out == f"tx0 {ctx.version}\n", f"{code} {out!r}")
+        return
+
+    t = Tx0(label, [installed], sb, ctx.version, bin_dir=dest)
+    if ctx.old:
+        cache_carried(label, t, sb.root / "old")
+    use_suite(t)
+
+    @check(f"{label}: the uninstall the installer printed removes tx0, and the cache is where it said")
+    def _():
+        log = state.get("log", "")
+        line = next((l for l in log.splitlines() if "to uninstall:" in l), None)
+        expect(line, f"no uninstall line: {log}")
+        if WINDOWS:
+            target = line.split("Remove-Item '", 1)[1].split("'", 1)[0]
+        else:
+            target = line.split('rm "', 1)[1].split('"', 1)[0]
+        expect(Path(target) == installed, f"the line names {target}")
+        cache = line.rsplit("the cache is in ", 1)[1].strip()
+        expect(Path(cache) == sb.cache(), f"the line names the cache {cache}, tx0 uses {sb.cache()}")
+        Path(target).unlink()
+
+    leftovers(label, sb, [installed])
+
+
+def by_hand(ctx):
+    """The archive unpacked by hand into a directory on PATH, then replaced by the new one."""
+    label = "archive"
+    sb = Sandbox(ctx.tmp, label)
+    sb.mark()
+    bin_dir = sb.root / "opt" / "bin"
+    installed = bin_dir / EXE
+
+    def put(version):
+        unpacked = ctx.unpack(version, sb.root / f"unpacked-{version}")
+        bin_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy(unpacked / EXE, installed)
+
+    if ctx.old:
+        @check(f"{label}: {ctx.old} unpacked by hand runs")
+        def _():
+            put(ctx.old)
+            old_then_new(Tx0(label, [installed], sb, ctx.old), sb.project("old"))
+
+    @check(f"{label}: {ctx.version} unpacked over it")
+    def _():
+        put(ctx.version)
+        expect(sha256(installed) == sha256(ctx.binary), "not the new binary")
+
+    t = Tx0(label, [installed], sb, ctx.version, bin_dir=bin_dir)
+    if ctx.old:
+        cache_carried(label, t, sb.root / "old")
+    use_suite(t)
+
+    @check(f"{label}: uninstall by deleting the binary")
+    def _():
+        installed.unlink()
+
+    leftovers(label, sb, [installed])
+
+
+def npm(ctx):
+    label = "npm"
+    npm_command = shutil.which("npm")
+    out = ctx.out / "npm"
+    tarballs = []
+
+    @check("npm: the packages of each version pack")
+    def _():
+        expect(npm_command, "no npm command")
+        out.mkdir(parents=True, exist_ok=True)
+        for version in ctx.versions():
+            layout = ctx.tmp / f"npm-platform-{version}"
+            code, stdout, err = run([sys.executable, ROOT / "packaging" / "npm.py", "platform", version, ctx.target,
+                                     ctx.binaries[version], layout])
+            expect(code == 0, f"npm.py: {stdout} {err}")
+            dest = out if version == ctx.version else ctx.tmp / "npm-old"
+            dest.mkdir(parents=True, exist_ok=True)
+            code, stdout, err = run([npm_command, "pack", layout, "--pack-destination", dest], cwd=ctx.tmp,
+                                    timeout=300)
+            expect(code == 0, f"npm pack: {stdout} {err}")
+            tarballs.extend(dest.glob(f"*-{version}.tgz"))
+            mains = list(ctx.npm_main.glob(f"*-{version}.tgz"))
+            if not mains:
+                main_layout = ctx.tmp / f"npm-main-{version}"
+                code, stdout, err = run([sys.executable, ROOT / "packaging" / "npm.py", "main", version, main_layout])
+                expect(code == 0, f"npm.py: {stdout} {err}")
+                main_dest = ctx.tmp / f"npm-main-{version}.packed"
+                main_dest.mkdir()
+                code, stdout, err = run([npm_command, "pack", main_layout, "--pack-destination", main_dest],
+                                        cwd=ctx.tmp, timeout=300)
+                expect(code == 0, f"npm pack: {stdout} {err}")
+                mains = list(main_dest.glob("*.tgz"))
+            expect(len(mains) == 1, f"the main package of {version}: {mains}")
+            tarballs.extend(mains)
+        expect(len(tarballs) == 2 * len(ctx.versions()), f"tarballs: {tarballs}")
+
+    if len(tarballs) != 2 * len(ctx.versions()):
+        return
+    server, registry = npm_registry(tarballs, ctx.version)
+    sb = Sandbox(ctx.tmp, label)
+    sb.mark()
+    prefix = sb.root / "npm-prefix"
+    sb.env.update(npm_config_prefix=str(prefix), npm_config_registry=registry + "/")
+    bin_dir = prefix if WINDOWS else prefix / "bin"
+    command = bin_dir / ("tx0.cmd" if WINDOWS else "tx0")
+
+    def npm_(*args, cwd=None):
+        return run([npm_command, *args], cwd=cwd or sb.root, env=sb.env, timeout=600)
+
+    try:
+        if ctx.old:
+            @check(f"npm: npm install -g @tx0/cli@{ctx.old} installs and runs")
+            def _():
+                code, stdout, err = npm_("install", "-g", f"@tx0/cli@{ctx.old}")
+                expect(code == 0, f"exit {code}: {stdout} {err}")
+                old_then_new(Tx0(label, [command], sb, ctx.old), sb.project("old"))
+
+        @check(f"npm: {'npm update -g' if ctx.old else 'npm install -g'} brings @tx0/cli {ctx.version}")
+        def _():
+            args = ("update", "-g", "@tx0/cli") if ctx.old else ("install", "-g", "@tx0/cli")
+            code, stdout, err = npm_(*args)
+            expect(code == 0, f"exit {code}: {stdout} {err}")
+            code, stdout, err = run([command, "--version"], env=sb.env)
+            expect(stdout == f"tx0 {ctx.version}\n", f"after the update: {code} {stdout!r} {err!r}")
+
+        @check("npm: npx @tx0/cli check runs without an install")
+        def _():
+            project = sb.project("npx")
+            env = {k: v for k, v in sb.env.items() if k != "npm_config_prefix"}
+            code, stdout, err = run([npm_command, "exec", "--yes", f"--package=@tx0/cli@{ctx.version}", "--",
+                                     "tx0", "check"], cwd=project, env=env, timeout=600)
+            expect(code == 1 and f"{len(EXPECTED)} findings" in stdout, f"exit {code}: {stdout[-500:]} {err[-1000:]}")
+
+        t = Tx0(label, [command], sb, ctx.version, bin_dir=bin_dir)
+        if ctx.old:
+            cache_carried(label, t, sb.root / "old")
+        use_suite(t)
+
+        @check("npm: npm uninstall -g @tx0/cli removes the command and the packages")
+        def _():
+            code, stdout, err = npm_("uninstall", "-g", "@tx0/cli")
+            expect(code == 0, f"exit {code}: {stdout} {err}")
+            rest = [str(p.relative_to(prefix)) for p in prefix.rglob("*") if "tx0" in str(p) and not p.is_dir()]
+            expect(not rest, f"left in the prefix: {rest}")
+            shutil.rmtree(prefix)
+    finally:
+        server.shutdown()
+    leftovers(label, sb, [command])
+
+
+def pip(ctx):
+    label = "pip"
+    out = ctx.out / "wheel"
+    wheels = []
+
+    @check("pip: the wheel of each version builds")
+    def _():
+        for version in ctx.versions():
+            dest = out if version == ctx.version else ctx.tmp / "wheel-old"
+            code, stdout, err = run([sys.executable, ROOT / "packaging" / "wheel.py", ctx.binaries[version], version,
+                                     ctx.target, dest])
+            expect(code == 0, f"wheel.py: {stdout} {err}")
+            built = Path(stdout.strip())
+            with zipfile.ZipFile(built) as z:
+                expect(z.testzip() is None, "a damaged member")
+            wheels.append(built)
+
+    if len(wheels) != len(ctx.versions()):
+        return
+    server, index = python_index(wheels)
+    sb = Sandbox(ctx.tmp, label)
+    venv = sb.root / "venv"
+    bin_dir = venv / ("Scripts" if WINDOWS else "bin")
+    python = bin_dir / ("python.exe" if WINDOWS else "python")
+    command = bin_dir / EXE
+    pep440 = {v: run([sys.executable, ROOT / "packaging" / "wheel.py", "--pep440", v])[1].strip()
+              for v in ctx.versions()}
+
+    def pip_(*args):
+        return run([python, "-m", "pip", *args, "--index-url", f"{index}/simple/", "--trusted-host", "127.0.0.1"],
+                   env=sb.env, timeout=600)
+
+    try:
+        @check("pip: a fresh virtual environment")
+        def _():
+            code, stdout, err = run([sys.executable, "-m", "venv", venv], env=sb.env)
+            expect(code == 0, f"venv: {stdout} {err}")
+            # What Python itself writes into the home is not tx0's.
+            sb.mark()
+
+        if ctx.old:
+            @check(f"pip: pip install tx0=={pep440[ctx.old]} installs and runs")
+            def _():
+                code, stdout, err = pip_("install", f"tx0=={pep440[ctx.old]}")
+                expect(code == 0, f"exit {code}: {stdout} {err}")
+                old_then_new(Tx0(label, [command], sb, ctx.old), sb.project("old"))
+
+        @check(f"pip: pip install -U tx0 brings {pep440[ctx.version]}")
+        def _():
+            pre = ["--pre"] if "-" in ctx.version else []
+            code, stdout, err = pip_("install", "-U", *pre, "tx0")
+            expect(code == 0, f"exit {code}: {stdout} {err}")
+            code, stdout, err = run([command, "--version"], env=sb.env)
+            expect(stdout == f"tx0 {ctx.version}\n", f"after the update: {code} {stdout!r} {err!r}")
+
+        t = Tx0(label, [command], sb, ctx.version, bin_dir=bin_dir)
+        if ctx.old:
+            cache_carried(label, t, sb.root / "old")
+        use_suite(t)
+
+        @check("pip: pip uninstall tx0 removes the command")
+        def _():
+            code, stdout, err = run([python, "-m", "pip", "uninstall", "-y", "tx0"], env=sb.env, timeout=300)
+            expect(code == 0, f"exit {code}: {stdout} {err}")
+            expect(not command.exists(), "the command is still there")
+            shutil.rmtree(venv)
+    finally:
+        server.shutdown()
+    leftovers(label, sb, [command])
+
+
+def docker(ctx):
+    arch = {"x86_64": "amd64", "aarch64": "arm64"}[ctx.target.split("-")[0]]
+    sb = Sandbox(ctx.tmp, "docker")
+    tags = {}
+    for version in ctx.versions():
+        @check(f"docker: the image of {version} builds as the release builds it")
+        def _(version=version):
+            context = ctx.tmp / f"docker-{version}"
+            (context / arch).mkdir(parents=True)
+            shutil.copy(ctx.binaries[version], context / arch / "tx0")
+            for name in ["LICENSE-MIT", "LICENSE-APACHE", "THIRD_PARTY.md"]:
+                shutil.copy(ROOT / name, context)
+            tag = f"tx0-e2e:{version}"
+            # TARGETARCH is set by BuildKit; the classic builder needs it given.
+            code, out, err = run(["docker", "build", "--platform", f"linux/{arch}", "--build-arg",
+                                  f"VERSION={version}", "--build-arg", f"TARGETARCH={arch}", "-f",
+                                  ROOT / "packaging" / "docker" / "Dockerfile", "-t", tag, context], timeout=600)
+            expect(code == 0, f"docker build: {out} {err}")
+            tags[version] = tag
+
+    if ctx.old in tags:
+        @check(f"docker: the image of {ctx.old} runs")
+        def _():
+            code, out, err = run(["docker", "run", "--rm", tags[ctx.old], "--version"], timeout=300)
+            expect(out == f"tx0 {ctx.old}\n", f"{code} {out!r} {err!r}")
+    if ctx.version in tags:
+        docker_suite("docker", tags[ctx.version], sb, ctx.version)
+
+    @check("docker: docker rmi removes the images")
+    def _():
+        for tag in tags.values():
+            code, out, err = run(["docker", "rmi", "--force", tag], timeout=300)
+            expect(code == 0, f"rmi {tag}: {out} {err}")
+            code, _, _ = run(["docker", "image", "inspect", tag])
+            expect(code != 0, f"{tag} is still there")
 
 
 # Real projects at fixed tags, small to large. The shipped binary is built with whole-program
@@ -314,13 +586,14 @@ REAL_TREES = [
 
 
 def real_trees(ctx):
+    sb = Sandbox(ctx.tmp, "real")
     for name, url, tag, sources in REAL_TREES:
         @check(f"tx0 check --tier all, tx0 hook and tx0 mcp on {name} {tag}")
         def _(name=name, url=url, tag=tag, sources=sources):
-            tree = ctx.tmp / "real" / name
+            tree = sb.root / name
             code, _, err = run(["git", "clone", "--quiet", "--depth", "1", "--branch", tag, url, tree], timeout=300)
             expect(code == 0, f"git clone: {err}")
-            env = dict(ctx.env, TX0_CACHE=str(ctx.tmp / "real" / f"{name}-cache"))
+            env = dict(sb.env, TX0_CACHE=str(sb.root / f"{name}-cache"))
             for attempt in ("cold", "cached"):
                 code, out, err = run([ctx.binary, "check", "--tier", "all", "--format", "json", tree],
                                      cwd=tree, env=env, timeout=1800)
@@ -338,15 +611,6 @@ def real_trees(ctx):
             finally:
                 code = session.close()
             expect(code == 0, f"the server exited with {code}: {session.stderr()}")
-
-
-def finish(ctx):
-    shutil.rmtree(ctx.tmp, ignore_errors=True)
-    if failures:
-        print(f"\n{len(failures)} checks failed:", *failures, sep="\n  ")
-        return 1
-    print("\nall checks passed")
-    return 0
 
 
 URI_REFERENCE = re.compile(r"^(?:[A-Za-z0-9\-._~/!$&'()*+,;=:@]|%[0-9A-Fa-f]{2})+$")
@@ -392,260 +656,6 @@ def validate_sarif(doc, version):
         seen.add((rule, urllib.parse.unquote(uri), region["startLine"]))
     expect(seen == EXPECTED, f"results {sorted(seen)}")
 
-
-class Session:
-    """A server on stdio: messages go in as JSON lines or with Content-Length headers."""
-
-    def __init__(self, command, cwd, env, framed):
-        self.framed = framed
-        self.process = subprocess.Popen([str(c) for c in command], cwd=cwd, env=env, stdin=subprocess.PIPE,
-                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        self.messages = queue.Queue()
-        self.pending = []
-        self.err = []
-        threading.Thread(target=self._read, daemon=True).start()
-        threading.Thread(target=lambda: self.err.append(self.process.stderr.read()), daemon=True).start()
-
-    def _read(self):
-        out = self.process.stdout
-        try:
-            while True:
-                if self.framed:
-                    length = None
-                    while True:
-                        line = out.readline()
-                        if not line:
-                            return
-                        if line in (b"\r\n", b"\n"):
-                            break
-                        key, _, value = line.decode("ascii").partition(":")
-                        if key.lower() == "content-length":
-                            length = int(value)
-                    body = out.read(length)
-                else:
-                    body = out.readline()
-                    if not body:
-                        return
-                    if not body.strip():
-                        continue
-                self.messages.put(json.loads(body))
-        finally:
-            self.messages.put(None)
-
-    def send(self, message):
-        body = json.dumps(message).encode()
-        data = b"Content-Length: %d\r\n\r\n%s" % (len(body), body) if self.framed else body + b"\n"
-        self.process.stdin.write(data)
-        self.process.stdin.flush()
-
-    def _next(self, test, timeout):
-        for i, message in enumerate(self.pending):
-            if test(message):
-                return self.pending.pop(i)
-        deadline = time.monotonic() + timeout
-        while True:
-            left = deadline - time.monotonic()
-            expect(left > 0, "no answer in time")
-            message = self.messages.get(timeout=left)
-            expect(message is not None, f"the server ended: {self.stderr()}")
-            if test(message):
-                return message
-            self.pending.append(message)
-
-    def reply(self, id, timeout=30):
-        return self._next(lambda m: m.get("id") == id and "method" not in m, timeout)
-
-    def notification(self, method, test, timeout=30):
-        return self._next(lambda m: m.get("method") == method and test(m.get("params", {})), timeout)["params"]
-
-    def close(self):
-        try:
-            self.process.stdin.close()
-        except OSError:
-            pass
-        try:
-            return self.process.wait(timeout=30)
-        except subprocess.TimeoutExpired:
-            self.process.kill()
-            return "killed after 30s"
-
-    def stderr(self):
-        time.sleep(0.2)
-        return b"".join(self.err).decode("utf-8", "replace")[-2000:]
-
-
-def installer(ctx):
-    """The installer of this system, from a local HTTPS server that serves the archive the
-    way the GitHub release does, under <base>/<tag>/; and a mirror with a wrong sum."""
-    www = ctx.tmp / "www"
-    for mirror in ["good", "bad"]:
-        (www / mirror / ctx.tag).mkdir(parents=True)
-        shutil.copy(ctx.archive, www / mirror / ctx.tag)
-        shutil.copy(str(ctx.archive) + ".sha256", www / mirror / ctx.tag)
-    sum_file = www / "bad" / ctx.tag / (ctx.archive.name + ".sha256")
-    sum_file.write_text("0" * 64 + "  " + ctx.archive.name + "\n")
-
-    cert = None
-
-    @check("a certificate for the local HTTPS server")
-    def _():
-        nonlocal cert
-        cert = certificate(ctx.tmp / "tls")
-        if WINDOWS:
-            code, out, err = run(["pwsh", "-NoProfile", "-Command",
-                                  f"Import-Certificate -FilePath '{cert[0]}' -CertStoreLocation Cert:\\LocalMachine\\Root"])
-            expect(code == 0, f"import: {out} {err}")
-
-    if cert is None:
-        return
-    server = https_server(www, *cert)
-    base = f"https://127.0.0.1:{server.server_address[1]}"
-    try:
-        shells = [["pwsh", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"],
-                  ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File"]] if WINDOWS else [["sh"]]
-        script = ROOT / "packaging" / "install" / ("install.ps1" if WINDOWS else "install.sh")
-        for shell in shells:
-            label = shell[0]
-
-            @check(f"the installer ({label}) installs the archive from a mirror")
-            def _():
-                dest = ctx.tmp / f"installed-{label}"
-                env = dict(ctx.env, TX0_DOWNLOAD_BASE=f"{base}/good", TX0_VERSION=ctx.version,
-                           TX0_INSTALL_DIR=str(dest), CURL_CA_BUNDLE=str(cert[0]))
-                code, out, err = run([*shell, script], env=env, cwd=ctx.tmp)
-                expect(code == 0, f"exit {code}: {out} {err}")
-                code, out, err = run([dest / EXE, "--version"])
-                expect(out == f"tx0 {ctx.version}\n", f"installed: {code} {out!r} {err!r}")
-                expect(sha256(dest / EXE) == sha256(ctx.binary), "the installed binary differs")
-
-            @check(f"the installer ({label}) refuses an archive whose sum does not match")
-            def _():
-                dest = ctx.tmp / f"refused-{label}"
-                env = dict(ctx.env, TX0_DOWNLOAD_BASE=f"{base}/bad", TX0_VERSION=ctx.version,
-                           TX0_INSTALL_DIR=str(dest), CURL_CA_BUNDLE=str(cert[0]))
-                code, out, err = run([*shell, script], env=env, cwd=ctx.tmp)
-                expect(code != 0 and "does not match" in out + err, f"exit {code}: {out} {err}")
-                expect(not (dest / EXE).exists(), "installed anyway")
-    finally:
-        server.shutdown()
-
-
-def certificate(directory):
-    """A self-signed certificate for 127.0.0.1, made with the openssl command."""
-    directory.mkdir()
-    openssl = shutil.which("openssl")
-    if openssl is None and WINDOWS:
-        git_openssl = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Git" / "usr" / "bin" / "openssl.exe"
-        openssl = str(git_openssl) if git_openssl.exists() else None
-    expect(openssl, "no openssl command")
-    config = directory / "openssl.cnf"
-    config.write_text(
-        "[req]\ndistinguished_name = dn\nx509_extensions = ext\nprompt = no\n"
-        "[dn]\nCN = 127.0.0.1\n"
-        "[ext]\nsubjectAltName = IP:127.0.0.1, DNS:localhost\nbasicConstraints = critical, CA:TRUE\n"
-        "keyUsage = critical, digitalSignature, keyEncipherment, keyCertSign\nextendedKeyUsage = serverAuth\n"
-    )
-    cert, key = directory / "cert.pem", directory / "key.pem"
-    code, out, err = run([openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2",
-                          "-config", config, "-keyout", key, "-out", cert])
-    expect(code == 0, f"openssl: {out} {err}")
-    return cert, key
-
-
-def https_server(directory, cert, key):
-    handler = lambda *a, **k: Quiet(*a, directory=str(directory), **k)  # noqa: E731
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    context.load_cert_chain(cert, key)
-    server.socket = context.wrap_socket(server.socket, server_side=True)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    return server
-
-
-class Quiet(http.server.SimpleHTTPRequestHandler):
-    def log_message(self, format, *args):
-        pass
-
-
-def wheel(ctx):
-    out = ctx.out / "wheel"
-
-    @check("the wheel installs with pip and runs")
-    def _():
-        code, stdout, err = run([sys.executable, ROOT / "packaging" / "wheel.py", ctx.binary, ctx.version,
-                                 ctx.target, out])
-        expect(code == 0, f"wheel.py: {stdout} {err}")
-        built = Path(stdout.strip())
-        with zipfile.ZipFile(built) as z:
-            expect(z.testzip() is None, "a damaged member")
-        venv = ctx.tmp / "venv"
-        code, stdout, err = run([sys.executable, "-m", "venv", venv])
-        expect(code == 0, f"venv: {err}")
-        bin_dir = venv / ("Scripts" if WINDOWS else "bin")
-        python = bin_dir / ("python.exe" if WINDOWS else "python")
-        code, stdout, err = run([python, "-m", "pip", "install", "--no-index", "--disable-pip-version-check",
-                                 built], timeout=300)
-        expect(code == 0, f"pip: {stdout} {err}")
-        code, stdout, err = run([bin_dir / EXE, "--version"])
-        expect(stdout == f"tx0 {ctx.version}\n", f"{code} {stdout!r} {err!r}")
-
-
-def npm(ctx):
-    out = ctx.out / "npm"
-    npm_command = shutil.which("npm")
-
-    @check("the npm packages install and npx runs tx0")
-    def _():
-        expect(npm_command, "no npm command")
-        layout = ctx.tmp / "npm-platform"
-        code, stdout, err = run([sys.executable, ROOT / "packaging" / "npm.py", "platform", ctx.version, ctx.target,
-                                 ctx.binary, layout])
-        expect(code == 0, f"npm.py: {stdout} {err}")
-        out.mkdir(parents=True, exist_ok=True)
-        code, stdout, err = run([npm_command, "pack", layout, "--pack-destination", out], cwd=ctx.tmp, timeout=300)
-        expect(code == 0, f"npm pack: {stdout} {err}")
-        platform = [p for p in out.iterdir() if p.suffix == ".tgz"]
-        main = list(ctx.npm_main.glob("*.tgz"))
-        expect(len(platform) == 1 and len(main) == 1, f"tarballs {platform} {main}")
-        consumer = ctx.tmp / "npm-consumer"
-        consumer.mkdir()
-        (consumer / "package.json").write_text('{"name": "consumer", "version": "1.0.0", "private": true}\n')
-        # The other platform packages of this version are not on the registry yet; they are
-        # optional, so npm leaves them out.
-        code, stdout, err = run([npm_command, "install", "--no-audit", "--no-fund", platform[0], main[0]],
-                                cwd=consumer, timeout=600)
-        expect(code == 0, f"npm install: {stdout} {err}")
-        code, stdout, err = run([npm_command, "exec", "--no", "--", "tx0", "--version"], cwd=consumer)
-        expect(stdout.strip() == f"tx0 {ctx.version}", f"npx: {code} {stdout!r} {err!r}")
-        code, _, err = run(["node", consumer / "node_modules" / "@tx0" / "cli" / "bin" / "tx0.js", "check",
-                            ctx.project("npm-check")], env=ctx.env)
-        expect(code == 1, f"the launcher passes the exit code on: {code} {err}")
-
-
-def docker(ctx):
-    arch = {"x86_64": "amd64", "aarch64": "arm64"}[ctx.target.split("-")[0]]
-
-    @check("the container image builds and checks a mounted project")
-    def _():
-        context = ctx.tmp / "docker"
-        (context / arch).mkdir(parents=True)
-        shutil.copy(ctx.binary, context / arch / "tx0")
-        for name in ["LICENSE-MIT", "LICENSE-APACHE", "THIRD_PARTY.md"]:
-            shutil.copy(ROOT / name, context)
-        tag = "tx0-e2e:" + ctx.version
-        # TARGETARCH is set by BuildKit; the classic builder needs it given.
-        code, out, err = run(["docker", "build", "--platform", f"linux/{arch}", "--build-arg",
-                              f"VERSION={ctx.version}", "--build-arg", f"TARGETARCH={arch}", "-f", ROOT / "packaging" / "docker" / "Dockerfile", "-t", tag,
-                              context], timeout=600)
-        expect(code == 0, f"docker build: {out} {err}")
-        code, out, err = run(["docker", "run", "--rm", tag, "--version"])
-        expect(out == f"tx0 {ctx.version}\n", f"{code} {out!r} {err!r}")
-        mounted = ctx.project("docker-project")
-        before = sorted(str(p.relative_to(mounted)) for p in mounted.rglob("*"))
-        code, out, err = run(["docker", "run", "--rm", "-v", f"{mounted}:/src", tag, "check", "--format", "json"])
-        expect(code == 1 and findings_of(out)[1] == EXPECTED, f"exit {code}: {out[:500]} {err}")
-        after = sorted(str(p.relative_to(mounted)) for p in mounted.rglob("*"))
-        expect(before == after, f"the container wrote into the project: {set(after) - set(before)}")
 
 
 if __name__ == "__main__":

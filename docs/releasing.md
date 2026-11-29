@@ -41,20 +41,61 @@ becomes `0.2.0a1` on PyPI and is published under the npm dist-tag `alpha`.
 3. **e2e** runs `packaging/e2e/e2e.py` on a fresh runner of each system, from the archive
    alone: `tx0 --version`; `tx0 check` on a project with known findings in Go, Python,
    JavaScript, TypeScript and Java (exit code 1, every format, the SARIF checked against
-   the structure of SARIF 2.1.0); `tx0 fix` and a second `tx0 fix` with nothing left;
-   `tx0 mcp` (initialize, tools/list, a check) and `tx0 lsp` (initialize, diagnostics for
-   opened files, shutdown) over stdio; the installer of the system (`install.sh`, or
-   `install.ps1` in both PowerShell 7 and Windows PowerShell) from a local HTTPS server,
-   and its refusal of an archive whose sum does not match; the wheel installed with pip;
-   the npm packages installed from their tarballs and run with `npx`; on Linux the
-   container image. The wheel and npm tarballs it builds are the ones that are published.
+   the structure of SARIF 2.1.0). Then each way to install goes through its whole life:
+   the install script of the system (`install.sh` in sh, bash, dash or zsh, BusyBox and an
+   Alpine container, piped as `curl | sh` runs it; `install.ps1` in PowerShell 7 and
+   Windows PowerShell, and as `irm | iex` runs it) from a local HTTPS mirror laid out like
+   tx0.io/download, the archive unpacked by hand, the npm packages from a local registry
+   (`npm install -g`, `npm update -g`, `npx`), the wheel from a local package index (`pip
+   install`, `pip install -U`), and on Linux the container image. Each channel installs
+   the previous release first where one is published (from the GitHub release or
+   tx0.io/download), updates, and then uses the new version on the old cache: `check`,
+   `hook` with the JSON of a Claude Code hook (exit code 2), `fix`, `lsp` and `mcp` over
+   stdio, `watch` noticing a new file, `ui` in a pseudo-terminal, `setup --dry-run`,
+   `setup`, `doctor` and `setup --undo`. It ends with the documented uninstall and a
+   look for anything left in the home directory besides the cache and configuration
+   directories. A damaged archive must be refused by the scripts. The wheel and npm
+   tarballs it builds are the ones that are published; nothing is published unless this
+   job passes on all six systems. Real projects at fixed tags are checked with all rules.
 4. **release** checks the sums, writes `SHA256SUMS`, records build provenance for each
    archive (`actions/attest-build-provenance`) and creates the GitHub release with the
    archives, the sums and the notes.
 5. **pypi**, **npm** and **docker** publish the tested wheels, the npm packages (platform
    packages first, then `@tx0/cli`) and the image `ghcr.io/tx0io/tx0` for linux/amd64 and
-   linux/arm64 (`latest` only for releases that are not pre-releases). Each skips what is
-   published already, so a failed job can be rerun.
+   linux/arm64 (`latest` only for releases that are not pre-releases). The image is built
+   for amd64 and run on a project before it is pushed. Each skips what is published
+   already, so a failed job can be rerun.
+
+The install scripts download from tx0.io/download, not from the GitHub release: the site
+serves `packaging/install/install.sh` and `install.ps1` as `/install.sh` and
+`/install.ps1`, the archives and their `.sha256` files under `/download/<version>/`, and the
+latest version in `/download/latest`. Copy the archives of the release there, and update
+`latest`, when the release is published.
+
+## Install tests on every change
+
+The CI job **install smoke** runs the same `packaging/e2e/e2e.py` on Linux, macOS (arm64)
+and Windows for every push and pull request, from archives it builds the way the release
+does (profile dist, `packaging/archive.sh`, without the profile training). The version to
+update from is a quick build of the same sources numbered 0.0.9
+(`packaging/e2e/version.py`). The job **cargo-install** runs `cargo install --git` from
+the commit, checks the installed binary with `packaging/e2e/suite.py use` and uninstalls it
+again; it runs on main only.
+
+## After the release
+
+`.github/workflows/release-verify.yml` runs when the release workflow has finished for a
+tag, on Linux, macOS and Windows, with nothing built: `curl -LsSf https://tx0.io/install.sh
+| sh` (and `irm https://tx0.io/install.ps1 | iex`), the archives of the GitHub release
+against their sums and `SHA256SUMS`, `npm install -g @tx0/cli`, `pip install tx0`, and on
+Linux the image on ghcr.io and `cargo install --git ... --tag`. Each channel installs the
+previous release first, updates, runs the checks above and uninstalls. It waits up to 15
+minutes per channel for a registry or the site to show the new version, then fails and says
+what is missing. Run it by hand for any version:
+
+```
+gh workflow run release-verify.yml --repo tx0io/tx0 -f version=0.2.0
+```
 
 Anyone can check an archive against its provenance:
 
