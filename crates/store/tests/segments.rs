@@ -431,6 +431,14 @@ fn rebuilding_a_run_keeps_the_segments_whose_header_is_damaged() {
     random_damage(8843);
 }
 
+/// A run whose table of segments was damaged claimed the segment being written, and every
+/// object stored in it was a miss.
+#[test]
+fn a_run_claims_only_the_segments_its_name_gives() {
+    random_damage(6491);
+    random_damage(14095);
+}
+
 #[test]
 fn damaged_runs_fall_back_to_scanning_and_are_rebuilt() {
     let dir = TempDir::new();

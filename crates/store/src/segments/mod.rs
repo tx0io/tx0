@@ -899,7 +899,7 @@ impl View {
             let path = self.dir.join(name);
             let Ok(file) = File::open(&path) else { continue };
             let replaced = |run: Run| run.ids().all(|id| sealed.contains(&id) || !segments.contains(&id));
-            if Run::open(&file)?.is_none_or(replaced) {
+            if Run::open(&file)?.filter(|run| catalog::named_by(run, name)).is_none_or(replaced) {
                 disk::remove(&path)?;
             }
         }

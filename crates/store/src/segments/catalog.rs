@@ -121,6 +121,17 @@ pub(crate) fn list(dir: &Path) -> io::Result<Listing> {
     Ok(listing)
 }
 
+/// Whether `run` lists the segments its file name gives, from the first to the last. The
+/// table of segments is checked only by the checksum, which opening does not read: a damaged
+/// table could claim a segment that another run lists, or one that is still being written.
+pub(crate) fn named_by(run: &Run, name: &str) -> bool {
+    let Some((first, last)) = name.split_once('.').and_then(|(stem, _)| stem.split_once('-')) else {
+        return false;
+    };
+    let ids = (run.rows.first().map(|r| r.id), run.rows.last().map(|r| r.id));
+    ids == (parse_id(first), parse_id(last))
+}
+
 /// Opens sealed segment `id` for reading and returns it with its length, if it exists,
 /// whatever its header holds: every record in it is verified on its own, so a damaged header
 /// costs none of them.
@@ -458,7 +469,7 @@ impl Catalog {
             let run = match known.remove(name) {
                 Some(run) if Some(run.file_len()) == len => Some(run),
                 _ => match File::open(&path) {
-                    Ok(file) => Run::open(&file).at(&path)?.map(Arc::new),
+                    Ok(file) => Run::open(&file).at(&path)?.filter(|run| named_by(run, name)).map(Arc::new),
                     Err(error) if error.kind() == ErrorKind::NotFound => None,
                     Err(error) => return Err(error).at(&path),
                 },
