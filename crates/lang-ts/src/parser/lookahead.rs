@@ -23,7 +23,7 @@ impl P<'_, '_> {
         {
             self.spec_steps += 1;
         }
-        self.tokens.kinds.get(index).copied().unwrap_or(SyntaxKind::EOF)
+        self.stream.get(index).map_or(SyntaxKind::EOF, |token| token.kind)
     }
 
     /// The index of the bracket that closes the one at `index`, if the lexer matched it.

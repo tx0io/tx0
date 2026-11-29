@@ -35,7 +35,7 @@ mod types;
 
 use std::collections::HashMap;
 
-use tx0_syntax::{CompletedMarker, Parser, SyntaxKind, TokenSet};
+use tx0_syntax::{CompletedMarker, Parser, SyntaxKind, Token, TokenSet};
 
 use crate::Dialect;
 use crate::kind::*;
@@ -103,6 +103,8 @@ impl Context {
 /// The parser with JavaScript's extras, see the module documentation.
 pub(crate) struct P<'p, 't> {
     inner: &'p mut Parser<'t>,
+    /// The tokens of the inner parser, for lookups at any index.
+    stream: &'t [Token],
     tokens: &'p Tokens,
     dialect: Dialect,
     context: Context,
@@ -130,6 +132,7 @@ pub(crate) struct P<'p, 't> {
 impl<'p, 't> P<'p, 't> {
     fn new(inner: &'p mut Parser<'t>, tokens: &'p Tokens, dialect: Dialect) -> Self {
         Self {
+            stream: inner.tokens(),
             inner,
             tokens,
             dialect,
@@ -157,7 +160,7 @@ impl<'p, 't> P<'p, 't> {
             #[cfg(debug_assertions)]
             return self.inner.nth(n);
             #[cfg(not(debug_assertions))]
-            return self.tokens.kinds.get(self.inner.position() + n).copied().unwrap_or(SyntaxKind::EOF);
+            return self.stream.get(self.inner.position() + n).map_or(SyntaxKind::EOF, |token| token.kind);
         }
         // Outside speculation, which is where most lookups are, `spec_failed` is always
         // false: it is only set while speculating and restored afterwards.
@@ -175,8 +178,7 @@ impl<'p, 't> P<'p, 't> {
                     assert!(self.spec_fuel > 0, "speculation is not making progress");
                     self.spec_fuel -= 1;
                 }
-                let kinds = &self.tokens.kinds;
-                kinds.get(pos + n).copied().unwrap_or(SyntaxKind::EOF)
+                self.stream.get(pos + n).map_or(SyntaxKind::EOF, |token| token.kind)
             }
         }
     }
@@ -206,7 +208,7 @@ impl<'p, 't> P<'p, 't> {
     }
 
     fn flags(&self, n: usize) -> u8 {
-        self.tokens.flags.get(self.pos() + n).copied().unwrap_or(0)
+        self.stream.get(self.pos() + n).map_or(0, |token| token.flags)
     }
 
     /// Whether a line break comes before the token `n` places ahead.
@@ -222,7 +224,7 @@ impl<'p, 't> P<'p, 't> {
     fn bump(&mut self) {
         match &mut self.spec {
             Some(pos) => {
-                *pos = (*pos + 1).min(self.tokens.kinds.len() - 1);
+                *pos = (*pos + 1).min(self.stream.len() - 1);
                 #[cfg(debug_assertions)]
                 {
                     self.spec_fuel = SPEC_FUEL;
