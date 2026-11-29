@@ -1,6 +1,9 @@
 mod common;
+mod fixes;
 
 use common::example;
+use fixes::fixed;
+use tx0_diagnostics::Applicability;
 use tx0_go_rules::{pack_with, rules};
 use tx0_rule::testing::run;
 
@@ -81,14 +84,8 @@ func f(n int) {
 }
 ";
     let rule = rules().into_iter().find(|r| r.info().id == "tx0/go:redundant-break").expect("rule exists");
-    let report = run(&pack_with(Vec::new()), rule.as_ref(), before);
-    let mut text = before.to_owned();
-    for finding in report.findings.iter().rev() {
-        let Some(fix) = &finding.fix else { continue };
-        for edit in fix.edits.iter().rev() {
-            text.replace_range(edit.span.start as usize..edit.span.end as usize, &edit.replacement);
-        }
-    }
-    assert_eq!(report.findings.len(), 4);
+    assert_eq!(run(&pack_with(Vec::new()), rule.as_ref(), before).findings.len(), 4);
+    let (text, applicabilities) = fixed("redundant-break", before);
     assert_eq!(text, after);
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
 }

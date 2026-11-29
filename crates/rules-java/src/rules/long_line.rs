@@ -16,7 +16,7 @@ impl LongLine {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "long-line",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a line has more characters than the limit",

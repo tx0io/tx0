@@ -49,7 +49,7 @@ impl Rule for TimerPerIteration {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"time") || !cx.text().contains("After(") {
+        if !scope::imports(cx.tree(), b"time") || !cx.text_has("After(") {
             return;
         }
         let scopes = Scopes::of(cx);

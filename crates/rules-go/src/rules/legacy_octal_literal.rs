@@ -17,7 +17,7 @@ impl LegacyOctalLiteral {
     pub(crate) fn new() -> Self {
         Self(info(
             "legacy-octal-literal",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an octal number is written with a leading `0` instead of the `0o` prefix",

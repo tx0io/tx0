@@ -20,7 +20,7 @@ impl ImpossibleCondition {
     pub(crate) fn new() -> Self {
         Self(info(
             "impossible-condition",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug", "cwe-570"],
             "two comparisons of the same value with constants make a condition that is always false or always true",

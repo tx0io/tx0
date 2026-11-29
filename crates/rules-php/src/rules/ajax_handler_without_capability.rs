@@ -23,7 +23,7 @@ fn checks_capability(function: SyntaxNode<'_>) -> bool {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text().contains("wp_ajax_") {
+    if !cx.text_has("wp_ajax_") {
         return;
     }
     let mut found = Vec::new();

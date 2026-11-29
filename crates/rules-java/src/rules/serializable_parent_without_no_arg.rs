@@ -21,7 +21,7 @@ impl SerializableParentWithoutNoArg {
     pub(crate) fn new() -> Self {
         Self(info(
             "unreadable-serialized-subclass",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a serializable class extends a non-serializable class that has no constructor without parameters",

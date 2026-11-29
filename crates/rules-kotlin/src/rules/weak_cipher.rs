@@ -1,5 +1,4 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_kotlin::kind::*;
 use tx0_rule::{Context, Rule};
 
 use super::info;
@@ -34,9 +33,8 @@ impl Rule for WeakCipher {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("getInstance") || !call.receiver().is_some_and(|r| names(r, "Cipher")) {
+        for call in calls_named(cx, &["getInstance"]) {
+            if !call.receiver().is_some_and(|r| names(r, "Cipher")) {
                 continue;
             }
             let Some(arg) = call.args().first().copied() else { continue };

@@ -17,7 +17,7 @@ impl BlankRangeVariable {
     pub(crate) fn new() -> Self {
         Self(info(
             "blank-range-variable",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `range` clause names a blank variable that can be left out",

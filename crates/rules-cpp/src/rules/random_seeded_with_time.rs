@@ -36,7 +36,7 @@ impl Rule for RandomSeededWithTime {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("time") {
+        if !cx.text_has("time") {
             return;
         }
         let timed = |n: tx0_syntax::SyntaxNode<'_>| {

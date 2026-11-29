@@ -21,7 +21,7 @@ impl BooleanReturnIf {
     pub(crate) fn new() -> Self {
         Self(info(
             "boolean-return-if",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an `if` returns `true` in one branch and `false` in the other instead of returning its condition",

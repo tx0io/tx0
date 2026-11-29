@@ -16,7 +16,7 @@ impl TripleSlashReference {
     pub(crate) fn new() -> Self {
         Self(info(
             "triple-slash-reference",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `/// <reference path>` comment includes another file instead of an import",

@@ -174,6 +174,40 @@ void *table(unsigned long rows, unsigned long cols)
 }
 
 #[test]
+fn allocation_size_product_of_constant_macros_and_characters() {
+    example(
+        "allocation-size-product",
+        r#"
+#include <stdlib.h>
+
+#define COUNT (10 * 1000)
+#define SHIFTED (1 << 4)
+#define SCALED (COUNT * factor)
+
+int factor;
+
+void fill(unsigned long n)
+{
+  void *a = malloc(COUNT * sizeof(int));
+  void *b = malloc(sizeof(long) * SHIFTED);
+  void *c = malloc(sizeof(char) * (n + 1));
+  void *d = malloc(sizeof(unsigned char) * n);
+  void *e = malloc(1 * n);
+  void *f = malloc(SCALED * n); // want "the size given to `malloc` is a product that is not checked for overflow"
+  void *g = malloc(n * sizeof(short)); // want "the size given to `malloc` is a product that is not checked for overflow"
+  free(a);
+  free(b);
+  free(c);
+  free(d);
+  free(e);
+  free(f);
+  free(g);
+}
+"#,
+    );
+}
+
+#[test]
 fn copy_onto_itself() {
     example(
         "copy-onto-itself",
@@ -557,6 +591,35 @@ char *returned(int n)
 {
   char *p = malloc(n);
   return p;
+}
+
+char *copied(const char *s, size_t n)
+{
+  char *p = malloc(n + 1);
+  if (p == NULL)
+    return NULL;
+  p[n] = '\0';
+  return memcpy(p, s, n);
+}
+
+int locked(char **out, int n)
+{
+  char *p;
+  p = malloc(n);
+  if (p == NULL)
+    return -1;
+  LOCK(n);
+  *out = p;
+  return 0;
+}
+
+int listed(char **out, const char *s, size_t n)
+{
+  char *p = malloc(n);
+  if (p == NULL)
+    return -1;
+  out[0] = memcpy(p, s, n);
+  return 0;
 }
 "#,
     );

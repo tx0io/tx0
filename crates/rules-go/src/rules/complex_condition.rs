@@ -19,7 +19,7 @@ impl ComplexCondition {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "complex-condition",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a boolean expression chains more `&&` and `||` operators than the configured maximum",

@@ -39,7 +39,7 @@ impl Rule for SprintfWithoutArguments {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"fmt") || !cx.text().contains("Sprint") {
+        if !scope::imports(cx.tree(), b"fmt") || !cx.text_has("Sprint") {
             return;
         }
         let scopes = Scopes::of(cx);

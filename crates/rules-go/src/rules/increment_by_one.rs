@@ -37,7 +37,7 @@ impl Rule for IncrementByOne {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("= 1") {
+        if !cx.text_has("= 1") {
             return;
         }
         for stmt in cx.nodes_of(ASSIGN_STMT) {

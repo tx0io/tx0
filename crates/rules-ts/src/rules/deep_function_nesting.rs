@@ -18,7 +18,7 @@ impl DeepFunctionNesting {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "deep-function-nesting",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "functions are nested inside each other deeper than the configured maximum",

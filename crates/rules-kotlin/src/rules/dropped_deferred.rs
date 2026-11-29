@@ -1,5 +1,4 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_kotlin::kind::*;
 use tx0_rule::{Context, Rule};
 
 use super::info;
@@ -37,9 +36,8 @@ impl Rule for DroppedDeferred {
         if !Imports::of(cx).uses_package("kotlinx.coroutines") {
             return;
         }
-        for node in cx.nodes_of(CALL_EXPR) {
-            let Some(call) = Call::of(node) else { continue };
-            if call.name() != Some("async") || call.lambdas().is_empty() || !call.is_statement() {
+        for call in calls_named(cx, &["async"]) {
+            if call.lambdas().is_empty() || !call.is_statement() {
                 continue;
             }
             cx.report(call.callee, "the result of `async` is dropped")

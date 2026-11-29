@@ -22,7 +22,7 @@ impl SwitchShape {
     pub(crate) fn new() -> Self {
         Self(info(
             "switch-shape",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `switch` statement lacks a `default`, has it before other labels, or has fewer than three labels",

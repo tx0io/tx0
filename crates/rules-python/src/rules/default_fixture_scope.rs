@@ -15,7 +15,7 @@ impl DefaultFixtureScope {
     pub(crate) fn new() -> Self {
         Self(info(
             "default-fixture-scope",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a pytest fixture is given `scope=\"function\"`, which is already the default",

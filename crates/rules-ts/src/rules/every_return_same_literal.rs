@@ -44,9 +44,10 @@ impl Rule for EveryReturnSameLiteral {
             if returns.len() < 2 || completes(block) {
                 continue;
             }
-            let values: Vec<_> = returns.iter().map(|r| r.first_child().and_then(constant)).collect();
-            let Some(Some(first)) = values.first().cloned() else { continue };
-            if values.iter().all(|v| v.as_ref() == Some(&first)) {
+            // Read the values only as far as they agree.
+            let mut values = returns.iter().map(|r| r.first_child().and_then(constant));
+            let Some(Some(first)) = values.next() else { continue };
+            if values.all(|v| v.as_ref() == Some(&first)) {
                 let Some(head) = shape::head(function) else { continue };
                 let message =
                     format!("{} returns the same value on every path", shape::function_label(function));

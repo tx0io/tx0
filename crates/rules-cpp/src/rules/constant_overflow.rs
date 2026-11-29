@@ -72,6 +72,17 @@ impl Rule for ConstantOverflow {
 /// The value of an expression of decimal `int` literals without suffixes, joined by `+`,
 /// `-` and `*`, if every step stays within `int`.
 fn int_value(node: SyntaxNode<'_>) -> Option<i128> {
+    int_value_within(node, 0)
+}
+
+/// Operators an expression may nest to have a value. A chain of operators is a tree as deep
+/// as it is long, and the recursion must not exhaust the stack.
+const DEPTH: u32 = 64;
+
+fn int_value_within(node: SyntaxNode<'_>, depth: u32) -> Option<i128> {
+    if depth > DEPTH {
+        return None;
+    }
     let node = unparen(node);
     if let Some(token) = literal_token(node) {
         let text = token.text();
@@ -86,10 +97,10 @@ fn int_value(node: SyntaxNode<'_>) -> Option<i128> {
         return (value <= i128::from(i32::MAX)).then_some(value);
     }
     if node.kind() == tx0_cpp::kind::PREFIX_EXPR && node.child_token(MINUS).is_some() {
-        return int_value(node.first_child()?).map(|v| -v);
+        return int_value_within(node.first_child()?, depth + 1).map(|v| -v);
     }
     let op = operation(node).filter(|_| node.kind() == BINARY_EXPR)?;
-    let (a, b) = (int_value(op.left)?, int_value(op.right)?);
+    let (a, b) = (int_value_within(op.left, depth + 1)?, int_value_within(op.right, depth + 1)?);
     let k = op.op();
     let result = if k == STAR {
         a * b

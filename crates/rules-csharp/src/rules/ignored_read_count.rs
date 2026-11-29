@@ -14,7 +14,7 @@ impl IgnoredReadCount {
     pub(crate) fn new() -> Self {
         Self(info(
             "ignored-read-count",
-            Tier::Default,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "the number of bytes or characters a `Read` call returns is ignored",

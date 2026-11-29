@@ -27,6 +27,7 @@ mod jsonc;
 mod last;
 mod live;
 pub mod lsp;
+mod lz;
 pub mod mcp;
 mod newcode;
 mod progress;
@@ -38,12 +39,12 @@ mod session;
 mod setup;
 mod suppress;
 mod ui;
+mod watched;
 
 use tx0_diagnostics::suppress::Date;
 use tx0_fingerprint::Fingerprint;
-use tx0_index::{Changes, Index, Options, Scope, Tree};
+use tx0_index::{Changes, Index, Tree};
 use tx0_quality::within;
-use tx0_sys::watch::{Event, Watcher};
 
 /// Identifies this build in cache keys: the version and a fingerprint of the sources, which
 /// the build script computes.
@@ -196,6 +197,14 @@ pub enum Error {
     Hook(Box<Error>),
 }
 
+impl Error {
+    /// A failure to write the output of a command.
+    #[must_use]
+    pub fn output(error: io::Error) -> Self {
+        Self::Io(PathBuf::from("<output>"), error)
+    }
+}
+
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -292,27 +301,19 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
 
 /// The processor time and peak memory of this process so far, where the system says.
 fn usage() -> Option<String> {
-    let (user, system) = cpu_time()?;
-    let status = fs::read_to_string("/proc/self/status").ok()?;
-    let peak = status.lines().find_map(|l| l.strip_prefix("VmHWM:"))?.trim().trim_end_matches(" kB");
-    let peak: u64 = peak.parse().ok()?;
-    Some(format!("cpu: user {user} ms, system {system} ms, peak memory {} MB", peak / 1024))
-}
-
-/// User and system time of this process in milliseconds, on Linux.
-fn cpu_time() -> Option<(u64, u64)> {
-    // Fields 14 and 15 of /proc/self/stat, after the command name in parentheses, are the
-    // user and system time in clock ticks, which are hundredths of a second on Linux.
-    let stat = fs::read_to_string("/proc/self/stat").ok()?;
-    let mut fields = stat.get(stat.rfind(')')? + 2..)?.split(' ');
-    let user: u64 = fields.nth(11)?.parse().ok()?;
-    let system: u64 = fields.next()?.parse().ok()?;
-    Some((user * 10, system * 10))
+    let (user, system) = tx0_sys::usage::process_time()?;
+    let peak = tx0_sys::usage::peak_memory()?;
+    Some(format!(
+        "cpu: user {} ms, system {} ms, peak memory {} MB",
+        user.as_millis(),
+        system.as_millis(),
+        peak >> 20
+    ))
 }
 
 fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
     let context = context.clone();
-    let write = |r: io::Result<()>| r.map_err(|e| Error::Io(PathBuf::from("<output>"), e));
+    let write = |r: io::Result<()>| r.map_err(Error::output);
     match args {
         [] if setup::offer(out)? => Ok(()),
         [] | ["help" | "--help" | "-h"] => write(out.write_all(USAGE.as_bytes())),
@@ -497,9 +498,9 @@ fn cache(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Er
         .map(|text| parse_size(text).ok_or_else(|| Error::Usage(format!("not a size: {text}"))))
         .transpose()?;
     match rest.as_slice() {
-        [] | ["stats"] if budget.is_none() => out
-            .write_all(check::cache_stats(context).as_bytes())
-            .map_err(|e| Error::Io(PathBuf::from("<output>"), e)),
+        [] | ["stats"] if budget.is_none() => {
+            out.write_all(check::cache_stats(context).as_bytes()).map_err(Error::output)
+        }
         ["prune"] => check::cache_prune(context, budget, out),
         ["export", file] if budget.is_none() => check::cache_export(context, file, out),
         ["import", file] if budget.is_none() => check::cache_import(context, file, out),
@@ -697,13 +698,16 @@ pub(crate) fn release_after(started: Instant) {
 /// Times a step and reports it on standard error if asked to.
 /// With the processor time, which a busy machine does not inflate as much as the elapsed time.
 pub(crate) fn timed<T>(context: &Context, step: &str, f: impl FnOnce() -> T) -> T {
-    let cpu = if context.timings { cpu_time() } else { None };
+    let cpu = || tx0_sys::usage::process_time().map(|(user, system)| user + system);
+    let before = if context.timings { cpu() } else { None };
     let start = Instant::now();
     let value = f();
     if context.timings {
         let elapsed = start.elapsed().as_secs_f64() * 1000.0;
-        match cpu.zip(cpu_time()) {
-            Some(((u0, s0), (u1, s1))) => eprintln!("{step}: {elapsed:.1} ms (cpu {} ms)", u1 + s1 - u0 - s0),
+        match before.zip(cpu()) {
+            Some((before, after)) => {
+                eprintln!("{step}: {elapsed:.1} ms (cpu {} ms)", after.saturating_sub(before).as_millis());
+            }
             None => eprintln!("{step}: {elapsed:.1} ms"),
         }
     }
@@ -831,7 +835,7 @@ pub(crate) fn refreshed_with(
 fn status(path: &Path, context: &Context, out: &mut dyn Write) -> Result<(), Error> {
     let root = canonical(path)?;
     let (index, changes) = refreshed(&root, context)?;
-    let io = |e| Error::Io(PathBuf::from("<output>"), e);
+    let io = Error::output;
     for (mark, list) in [("A", &changes.added), ("M", &changes.modified), ("D", &changes.removed)] {
         for path in list {
             writeln!(out, "{mark} {path}").map_err(io)?;
@@ -842,8 +846,9 @@ fn status(path: &Path, context: &Context, out: &mut dyn Write) -> Result<(), Err
     }
     writeln!(
         out,
-        "{} files, {} added, {} modified, {} removed, {} read",
+        "{} {}, {} added, {} modified, {} removed, {} read",
         index.entries().len(),
+        crate::console::noun(index.entries().len(), "file", "files"),
         changes.added.len(),
         changes.modified.len(),
         changes.removed.len(),
@@ -865,7 +870,7 @@ fn tree(path: &Path, depth: usize, context: &Context, out: &mut dyn Write) -> Re
         .collect();
     dirs.sort_unstable();
     dirs.dedup();
-    let io = |e| Error::Io(PathBuf::from("<output>"), e);
+    let io = Error::output;
     writeln!(out, "{}  .", tree.root()).map_err(io)?;
     for dir in dirs {
         if let Some(fp) = tree.get(dir) {
@@ -879,7 +884,7 @@ fn diff(a: &Path, b: &Path, context: &Context, out: &mut dyn Write) -> Result<()
     let (left, _) = refreshed(&canonical(a)?, context)?;
     let (right, _) = refreshed(&canonical(b)?, context)?;
     let result = timed(context, "diff", || Tree::of_index(&left).diff(&Tree::of_index(&right)));
-    let io = |e| Error::Io(PathBuf::from("<output>"), e);
+    let io = Error::output;
     for path in &result.paths {
         writeln!(out, "{path}").map_err(io)?;
     }
@@ -906,12 +911,17 @@ pub fn watch(
     index.refresh_with(&root, &state.probe, options).map_err(io_error)?;
     // The saved index only spares the next refresh work; watching goes on without it.
     let _ = state.save(&index);
-    let mut scope = Scope::new(&root, options);
-    let mut watcher = Watcher::new(&root).map_err(io_error)?;
-    watch_below(&mut watcher, &mut scope, "").map_err(io_error)?;
-    let output = |e| Error::Io(PathBuf::from("<output>"), e);
-    writeln!(out, "watching {} files in {} directories", index.entries().len(), watcher.len())
-        .map_err(output)?;
+    let mut watched = watched::Watched::start(&root).map_err(io_error)?;
+    let output = Error::output;
+    let (files, dirs) = (index.entries().len(), watched.watcher.len());
+    let noun = crate::console::noun;
+    writeln!(
+        out,
+        "watching {files} {} in {dirs} {}",
+        noun(files, "file", "files"),
+        noun(dirs, "directory", "directories")
+    )
+    .map_err(output)?;
     out.flush().map_err(output)?;
     // The scan read and hashed every file on all cores; what it freed is not needed while
     // waiting.
@@ -926,7 +936,8 @@ pub fn watch(
         saving.map_or(Ok(()), |thread| thread.join().unwrap_or(Ok(())))
     };
     while remaining != Some(0) {
-        let events = if unsaved { watcher.wait_for(QUIET) } else { watcher.wait() }.map_err(io_error)?;
+        let events = if unsaved { watched.watcher.wait_for(QUIET) } else { watched.watcher.wait() }
+            .map_err(io_error)?;
         if events.is_empty() {
             if unsaved {
                 finish(saving.take())?;
@@ -937,9 +948,7 @@ pub fn watch(
             continue;
         }
         let start = Instant::now();
-        let changes =
-            apply_events(&mut watcher, &mut scope, &mut index, &root, &state.probe, options, events)
-                .map_err(io_error)?;
+        let changes = watched.apply(&mut index, &state.probe, events).map_err(io_error)?;
         let elapsed = start.elapsed();
         if changes.is_empty() {
             continue;
@@ -961,61 +970,8 @@ pub fn watch(
     Ok(())
 }
 
-/// Brings the index up to date with a batch of change notifications.
-pub(crate) fn apply_events(
-    watcher: &mut Watcher,
-    scope: &mut Scope,
-    index: &mut Index,
-    root: &Path,
-    probe: &Path,
-    options: Options,
-    events: Vec<Event>,
-) -> io::Result<Changes> {
-    let structural = events.iter().any(|event| match event {
-        Event::Rescan => true,
-        Event::Changed { path, is_dir } => *is_dir || path.rsplit('/').next() == Some(".gitignore"),
-    });
-    if structural {
-        // New directories, moved trees or changed rules: look at everything again.
-        *scope = Scope::new(root, options);
-        watch_below(watcher, scope, "")?;
-        let changes = index.refresh_with(root, probe, options);
-        tx0_sys::heap::release_free_memory();
-        return changes;
-    }
-    let paths: Vec<String> = events
-        .into_iter()
-        .filter_map(|event| match event {
-            Event::Changed { path, .. } => Some(path),
-            Event::Rescan => None,
-        })
-        .collect();
-    index.refresh_paths(scope, &paths)
-}
-
 /// How long `tx0 watch` waits for more changes before it writes the index.
 const QUIET: std::time::Duration = std::time::Duration::from_millis(150);
-
-/// Watches `dir` and every directory below it that belongs to the tree.
-pub(crate) fn watch_below(watcher: &mut Watcher, scope: &mut Scope, dir: &str) -> io::Result<()> {
-    watcher.watch(dir)?;
-    let full = if dir.is_empty() { scope.root().to_owned() } else { scope.root().join(dir) };
-    let Ok(entries) = fs::read_dir(full) else { return Ok(()) };
-    let mut subdirs: Vec<String> = entries
-        .filter_map(Result::ok)
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-        .filter_map(|e| {
-            e.file_name().to_str().map(|name| format!("{dir}{}{name}", if dir.is_empty() { "" } else { "/" }))
-        })
-        .collect();
-    subdirs.sort_unstable();
-    for sub in subdirs {
-        if scope.includes(&sub, true) {
-            watch_below(watcher, scope, &sub)?;
-        }
-    }
-    Ok(())
-}
 
 const CONFIG_TEMPLATE: &str = r#"# Configuration of tx0. Every setting is optional.
 
@@ -1046,7 +1002,7 @@ tier = "default"
 /// Writes `tx0.toml` if there is none, and says how to use tx0 from editors and agents.
 fn init(root: &Path, out: &mut dyn Write) -> Result<(), Error> {
     let path = root.join(check::CONFIG_FILE);
-    let output = |e| Error::Io(PathBuf::from("<output>"), e);
+    let output = Error::output;
     if path.exists() {
         writeln!(out, "{} exists; nothing written", path.display()).map_err(output)?;
     } else {

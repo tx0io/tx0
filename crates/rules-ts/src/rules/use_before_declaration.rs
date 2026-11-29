@@ -52,7 +52,7 @@ impl Rule for UseBeforeDeclaration {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.tree().errors().is_empty() || cx.text().contains("with (") || cx.path().ends_with(".d.ts") {
+        if !cx.tree().errors().is_empty() || cx.text_has("with (") || cx.path().ends_with(".d.ts") {
             return;
         }
         let mut scopes = None;

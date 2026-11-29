@@ -37,7 +37,7 @@ impl Rule for RandomKey {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("key") {
+        if !cx.text_has("key") {
             return;
         }
         for attr in cx.nodes_of(JSX_ATTRIBUTE) {

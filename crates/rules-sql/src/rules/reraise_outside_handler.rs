@@ -14,7 +14,7 @@ impl ReraiseOutsideHandler {
     pub(crate) fn new() -> Self {
         Self(info(
             "reraise-outside-handler",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a bare `RAISE` or `THROW`, which raises the current error again, is outside an error handler",

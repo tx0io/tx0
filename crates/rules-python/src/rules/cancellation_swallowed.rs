@@ -36,7 +36,7 @@ impl Rule for CancellationSwallowed {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("CancelledError") && !cx.text().contains("Cancelled") {
+        if !cx.text_has("CancelledError") && !cx.text_has("Cancelled") {
             return;
         }
         for clause in cx.nodes_of(EXCEPT_CLAUSE) {

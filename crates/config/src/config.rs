@@ -235,6 +235,12 @@ impl Config {
         if errors.is_empty() { Ok(config) } else { Err(errors) }
     }
 
+    /// Runs the rules of `tier`, whatever the file says, as `--tier` asks.
+    pub fn override_tier(&mut self, tier: Tier) {
+        self.tier = tier;
+        self.tier_at = None;
+    }
+
     /// Checks the configuration against the installed rules: unknown rules, presets and
     /// parameters, and parameters of the wrong type.
     #[must_use]

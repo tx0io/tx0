@@ -17,6 +17,8 @@
 //! range      java.lang.String.length           return   [0, 2147483647]
 //! pure       java.lang.String.*                except=getBytes,intern
 //! lock       java.util.concurrent.locks.Lock.lock    receiver acquire
+//! protocol   javax.crypto.Cipher  states: New Init Done  start: New  new: getInstance
+//!            New -init*-> Init   Init -update*|doFinal*-> Init   error: New -update*|doFinal*->
 //! spec       java.util.List.get   pre: arg0 >= 0 && arg0 < len(receiver)  post: ret=elem(receiver)
 //!            latent=OutOfBounds when: arg0 < 0 || arg0 >= len(receiver)
 //! sink       java.sql.Statement.executeQuery   arg0     sql     # taint rows, see [`taint`]
@@ -53,7 +55,10 @@ mod tests;
 
 pub use generate::{SigKind, SigMember, SigMemberKind, SigType, SignatureResolver, from_signatures};
 pub use pack::{ModelEntry, ModelPack, PackError, func_selector};
-pub use rows::{CompileError, Header, PostItem, Provenance, ResourceOp, Row, Rule, Selector, parse, render};
+pub use rows::{
+    CompileError, Header, PostItem, Protocol, Provenance, ResourceOp, Row, Rule, Selector, Transition,
+    expand_protocols, parse, render,
+};
 
 /// What a library says about a selector.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -106,10 +111,13 @@ pub fn compile_all(texts: &[&str], resolver: &dyn Resolver) -> Result<ModelPack,
     let mut header = Header::default();
     let mut rows = Vec::new();
     for (file, text) in texts.iter().enumerate() {
-        let (h, r) = rows::parse(text, file)?;
+        let (h, mut r) = rows::parse(text, file)?;
         if header.package.is_empty() && !h.package.is_empty() {
             header = h;
         }
+        // Protocols compile into one summary per method and state.
+        let transitions = rows::expand_protocols(&r);
+        r.extend(transitions);
         for row in &r {
             let Some(sel) = row.rule.selector() else { continue };
             let message = match resolver.resolve(&sel) {

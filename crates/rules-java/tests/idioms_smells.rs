@@ -368,6 +368,7 @@ import java.util.Set;
 class Links {
   boolean same(URL a, URL b) {
     Set<URL> seen = new HashSet<URL>(); // want "`URL` keys are compared by resolving host names"
+    boolean text = a.toString().equals(b.toString());
     return a.equals(b); // want "`URL` compares by resolving host names"
   }
 }
@@ -511,9 +512,9 @@ class Point {
 }
 
 #[test]
-fn if_chain_without_else() {
+fn else_if_without_else() {
     example(
-        "if-chain-without-else",
+        "else-if-without-else",
         r#"
 class Grades {
   String grade(int score) {
@@ -629,6 +630,7 @@ class Clock {
     Date a = new Date(); // want "`java.time` classes replace this one"
     Calendar b = Calendar.getInstance(); // want "replace this one"
     SimpleDateFormat c = new SimpleDateFormat("yyyy"); // want "replace this one"
+    java.time.Instant d = java.time.Instant.now();
   }
 }
 "#,
@@ -658,6 +660,7 @@ fn thread_group_use() {
         r#"
 class Groups {
   ThreadGroup group = new ThreadGroup("workers"); // want "largely deprecated"
+  Thread worker = new Thread("worker");
 }
 "#,
     );
@@ -673,6 +676,7 @@ import java.io.File;
 class Temp {
   void mark(File file) {
     file.deleteOnExit(); // want "keeps the path in memory"
+    file.delete();
   }
 }
 "#,

@@ -38,7 +38,7 @@ impl Rule for QueryArgsInPostRoute {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("request.args") {
+        if !cx.text_has("request.args") {
             return;
         }
         for route in routes(cx) {

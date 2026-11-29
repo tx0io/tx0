@@ -66,7 +66,7 @@ fn run(root: &Path, ops: &[Op]) -> Expected {
     for op in ops {
         match op {
             Op::Put(bytes) => {
-                let name = Store::name_of(bytes);
+                let name = SegmentStore::name_of(bytes);
                 names.push(name);
                 expected.known.insert(name, bytes.clone());
                 if store.put(bytes).is_err() {
@@ -205,7 +205,7 @@ fn verify_after_kill(root: &Path, expected: &Expected, rng: &mut Rng) {
             None => assert!(!expected.must.contains(name), "lost {name}"),
         }
     }
-    let extra = u64::from(store.contains(Store::name_of(b"during recovery")));
+    let extra = u64::from(store.contains(SegmentStore::name_of(b"during recovery")));
     assert_eq!(store.stats().objects, present + extra);
     let name = store.put(b"after the crash").unwrap();
     drop(store);
@@ -317,12 +317,12 @@ fn records_are_accepted_only_whole_and_under_their_name() {
         let mut rng = Rng::new(seed);
         let mut payload = vec![0; rng.index(200)];
         rng.fill(&mut payload);
-        let name = Store::name_of(&payload);
+        let name = SegmentStore::name_of(&payload);
         let mut record = Vec::new();
         format::encode_record(&mut record, name, &payload);
         let range = format::record_payload(&record, name).unwrap();
         assert_eq!(&record[range], &payload[..]);
-        assert_eq!(format::record_payload(&record, Store::name_of(b"other")), None);
+        assert_eq!(format::record_payload(&record, SegmentStore::name_of(b"other")), None);
         assert_eq!(format::record_payload(&record[..rng.index(record.len())], name), None);
         let mut flipped = record.clone();
         flipped[rng.index(record.len())] ^= 1 << rng.below(8);
@@ -461,6 +461,6 @@ fn a_large_segment_is_sealed_when_its_handle_ends() {
     assert_eq!(sidecars(), 0);
     let store = SegmentStore::open(dir.path(), Config::default()).unwrap();
     for name in few.iter().chain(&many) {
-        assert_eq!(store.get(*name).unwrap().map(|b| Store::name_of(&b)), Some(*name));
+        assert_eq!(store.get(*name).unwrap().map(|b| SegmentStore::name_of(&b)), Some(*name));
     }
 }

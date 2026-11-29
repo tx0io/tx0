@@ -49,7 +49,7 @@ impl Rule for BreakInSelectLoop {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("select") {
+        if !cx.text_has("select") {
             return;
         }
         for stmt in cx.nodes_of(BREAK_STMT) {

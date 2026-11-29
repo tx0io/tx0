@@ -21,7 +21,7 @@ impl PointerToLocalStringReturned {
             Tier::Default,
             Level::Error,
             &["bug", "cwe-562"],
-            "a function returns `c_str()` or `data()` of a local string or vector, or a view of a local string, which is destroyed when the function returns",
+            "a function returns `c_str()`, `data()` or a view of a local string or vector, which is destroyed on return",
         ))
     }
 }

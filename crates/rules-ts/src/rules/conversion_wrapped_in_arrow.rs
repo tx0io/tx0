@@ -36,7 +36,7 @@ impl Rule for ConversionWrappedInArrow {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("=>") {
+        if !cx.text_has("=>") {
             return;
         }
         for arrow in cx.nodes_of(ARROW_FUNCTION) {

@@ -20,7 +20,7 @@ impl LetAnnotationRepeatsLiteral {
     pub(crate) fn new() -> Self {
         Self(info(
             "let-annotation-repeats-literal",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a `let` initialized with a literal is annotated with the type it would get anyway",

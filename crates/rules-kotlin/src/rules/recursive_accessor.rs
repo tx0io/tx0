@@ -15,7 +15,7 @@ impl RecursiveAccessor {
     pub(crate) fn new() -> Self {
         Self(info(
             "recursive-property-accessor",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a property's getter reads the property, or its setter assigns it, instead of `field`",

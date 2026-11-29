@@ -23,7 +23,7 @@ impl UnorderedSortedCollection {
             Tier::Default,
             Level::Warning,
             &["bug"],
-            "a sorted set, sorted map or priority queue is created without a comparator for elements of a class of this file that is not Comparable, so adding one throws",
+            "a sorted collection is created without a comparator for elements of a class of this file that is not `Comparable`, so adding one throws",
         ))
     }
 }

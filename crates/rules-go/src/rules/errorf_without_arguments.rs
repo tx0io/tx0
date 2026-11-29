@@ -21,7 +21,7 @@ impl ErrorfWithoutArguments {
     pub(crate) fn new() -> Self {
         Self(info(
             "errorf-without-arguments",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`fmt.Errorf` is called with a constant message and nothing to format",

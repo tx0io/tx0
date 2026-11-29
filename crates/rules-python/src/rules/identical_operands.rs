@@ -69,8 +69,12 @@ impl Rule for IdenticalOperands {
                 let right = elements[at + 1..].iter().find_map(|e| e.into_node());
                 let (Some(left), Some(right)) = (left, right) else { continue };
                 let (left, right) = (unparen(left), unparen(right));
-                let names = left.descendants().any(|n| n.kind() == NAME);
-                if !names || !same_tokens(left, right) || may_vary(left) {
+                // Comparing the tokens stops at the first difference, so it goes first: in a long
+                // chain the left operand is the whole chain before it.
+                if !same_tokens(left, right)
+                    || !left.descendants().any(|n| n.kind() == NAME)
+                    || may_vary(left)
+                {
                     continue;
                 }
                 if expr.kind() == COMPARE_EXPR && asserted(expr) {
@@ -78,6 +82,9 @@ impl Rule for IdenticalOperands {
                 }
                 let operand = cx.one_line(left);
                 cx.report(expr, format!("both operands of `{operator}` are `{operand}`")).emit();
+                // One finding for the expression: a long chain of the same comparison would
+                // otherwise give one for every link, all at the same place.
+                break;
             }
         }
     }

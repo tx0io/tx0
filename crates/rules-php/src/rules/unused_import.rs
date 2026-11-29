@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_php::kind::{IDENT, LINE_COMMENT, QUALIFIED_NAME, USE_DECL};
 use tx0_rule::{Context, Rule};
@@ -38,18 +40,35 @@ impl Rule for UnusedImport {
             return;
         }
         let tree = cx.tree();
-        let in_use: Vec<_> = cx.nodes_of(USE_DECL).map(tx0_syntax::SyntaxNode::token_ids).collect();
-        let mut mentioned: Vec<String> = Vec::new();
+        // Whether each token is part of a `use` declaration.
+        let mut in_use = vec![false; tree.tokens().len()];
+        for range in cx.nodes_of(USE_DECL).map(tx0_syntax::SyntaxNode::token_ids) {
+            for id in range {
+                in_use[id as usize] = true;
+            }
+        }
+        // Only the names that some import declares matter; the words of the file are
+        // compared with them through one reused buffer.
+        let wanted: HashSet<String> = all.iter().map(|i| i.alias.to_ascii_lowercase()).collect();
+        let mut mentioned: HashSet<String> = HashSet::new();
+        let mut buffer = String::new();
+        let mut mention = |word: &str| {
+            buffer.clear();
+            buffer.push_str(word);
+            buffer.make_ascii_lowercase();
+            if wanted.contains(buffer.as_str()) && !mentioned.contains(buffer.as_str()) {
+                mentioned.insert(buffer.clone());
+            }
+        };
         for (i, token) in tree.tokens().iter().enumerate() {
             let id = u32::try_from(i).unwrap_or(u32::MAX);
             let t = tree.token(tx0_syntax::TokenId(id));
             for piece in t.leading_trivia() {
                 if piece.class() == TriviaClass::Comment && piece.kind() != LINE_COMMENT {
-                    mentioned
-                        .extend(words(&String::from_utf8_lossy(piece.text())).map(str::to_ascii_lowercase));
+                    words(&String::from_utf8_lossy(piece.text())).for_each(&mut mention);
                 }
             }
-            if !matches!(token.kind, IDENT | QUALIFIED_NAME) || in_use.iter().any(|r| r.contains(&id)) {
+            if !matches!(token.kind, IDENT | QUALIFIED_NAME) || in_use[i] {
                 continue;
             }
             let text = String::from_utf8_lossy(t.text());
@@ -58,13 +77,11 @@ impl Rule for UnusedImport {
             if text.starts_with('\\') {
                 continue;
             }
-            mentioned.push(first.split('\\').next().unwrap_or(first).to_ascii_lowercase());
+            mention(first.split('\\').next().unwrap_or(first));
         }
-        mentioned.sort_unstable();
-        mentioned.dedup();
         for import in &all {
             let alias = import.alias.to_ascii_lowercase();
-            if mentioned.binary_search(&alias).is_ok() {
+            if mentioned.contains(&alias) {
                 continue;
             }
             let name = import.alias.clone();

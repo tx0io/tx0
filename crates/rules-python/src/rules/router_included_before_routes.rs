@@ -36,7 +36,7 @@ impl Rule for RouterIncludedBeforeRoutes {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("include_router") || !imports_from(cx, "fastapi") {
+        if !cx.text_has("include_router") || !imports_from(cx, "fastapi") {
             return;
         }
         let Some(module) = cx.nodes_of(MODULE).next() else { return };

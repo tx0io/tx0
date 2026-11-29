@@ -35,7 +35,7 @@ impl Rule for ReceiverNamedSelf {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("(this ") && !cx.text().contains("(self ") {
+        if !cx.text_has("(this ") && !cx.text_has("(self ") {
             return;
         }
         for receiver in cx.nodes_of(RECEIVER) {

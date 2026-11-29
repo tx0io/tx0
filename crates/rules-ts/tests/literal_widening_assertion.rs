@@ -17,9 +17,11 @@ const style = { ["--gap" as string]: 4 };
 }
 
 mod fixes;
+use tx0_diagnostics::Applicability;
 
 #[test]
 fn literal_widening_assertion_fixes() {
-    let (out, _) = fixes::fixed("literal-widening-assertion", "const a = 1 as number;\n");
+    let (out, applicabilities) = fixes::fixed("literal-widening-assertion", "const a = 1 as number;\n");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
     assert_eq!(out, "const a = 1;\n");
 }

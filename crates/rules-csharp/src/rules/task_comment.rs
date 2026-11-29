@@ -33,6 +33,9 @@ impl Rule for TaskComment {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !["TODO", "FIXME", "HACK"].iter().any(|m| cx.text_has(m)) {
+            return;
+        }
         let tree = cx.tree();
         let mut found = Vec::new();
         for index in 0..tree.tokens().len() {
@@ -41,7 +44,7 @@ impl Rule for TaskComment {
                 if piece.class() != TriviaClass::Comment || piece.kind() == INACTIVE {
                     continue;
                 }
-                let text = String::from_utf8_lossy(piece.text()).into_owned();
+                let text = String::from_utf8_lossy(piece.text());
                 let body = text.trim_start_matches(['/', '*', ' ', '\t']);
                 if let Some(marker) = ["TODO", "FIXME", "HACK"].into_iter().find(|m| {
                     body.starts_with(m) && !body[m.len()..].starts_with(|c: char| c.is_ascii_alphanumeric())

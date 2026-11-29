@@ -16,7 +16,7 @@ impl LoopWithoutExit {
     pub(crate) fn new() -> Self {
         Self(info(
             "loop-without-exit",
-            Tier::Default,
+            Tier::Recommended,
             Level::Error,
             &["bug"],
             "a loop has no way out: no exit, return, jump or raised error, and its condition is always true",

@@ -36,7 +36,7 @@ impl Rule for ThenableObject {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("then") {
+        if !cx.text_has("then") {
             return;
         }
         for member in cx.nodes_of(PROPERTY).chain(cx.nodes_of(METHOD)) {

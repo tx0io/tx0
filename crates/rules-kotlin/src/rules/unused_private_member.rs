@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_kotlin::kind::*;
 use tx0_rule::{Context, Rule};
@@ -36,6 +38,7 @@ impl Rule for UnusedPrivateMember {
 
     fn check(&self, cx: &mut Context<'_>) {
         let tree = cx.tree();
+        let mut counts: Option<HashMap<&[u8], usize>> = None;
         for kind in [FUN_DECL, PROPERTY_DECL] {
             for decl in cx.nodes_of(kind) {
                 if !has_modifier(decl, PRIVATE_KW)
@@ -50,7 +53,9 @@ impl Rule for UnusedPrivateMember {
                 }
                 let Some(name) = decl.child(NAME) else { continue };
                 let name_text = text(name).trim_matches('`');
-                if SERIALIZATION.contains(&name_text) || mentions(tree, name_text) > 1 {
+                if SERIALIZATION.contains(&name_text)
+                    || mentions(counts.get_or_insert_with(|| token_counts(tree)), name_text) > 1
+                {
                     continue;
                 }
                 let what = if kind == FUN_DECL { "function" } else { "property" };
@@ -60,15 +65,20 @@ impl Rule for UnusedPrivateMember {
     }
 }
 
+/// How often each text occurs as a token of the file outside string contents, counted once
+/// for all members rather than in a pass over the tokens for each.
+fn token_counts(tree: &tx0_syntax::SyntaxTree) -> HashMap<&[u8], usize> {
+    let mut counts: HashMap<&[u8], usize> = HashMap::new();
+    for token in tree.root().tokens().filter(|t| t.kind() != STRING_CONTENT) {
+        *counts.entry(token.text()).or_default() += 1;
+    }
+    counts
+}
+
 /// How often a name occurs as a token of the file, declarations included.
-fn mentions(tree: &tx0_syntax::SyntaxTree, name: &str) -> usize {
+fn mentions(counts: &HashMap<&[u8], usize>, name: &str) -> usize {
     let quoted = format!("`{name}`");
-    tree.root()
-        .tokens()
-        .filter(|t| {
-            t.kind() != STRING_CONTENT && (t.text() == name.as_bytes() || t.text() == quoted.as_bytes())
-        })
-        .count()
+    counts.get(name.as_bytes()).copied().unwrap_or(0) + counts.get(quoted.as_bytes()).copied().unwrap_or(0)
 }
 
 /// Members that serialization calls by name.

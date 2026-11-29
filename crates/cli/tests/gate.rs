@@ -51,7 +51,7 @@ fn the_gate_reports_each_condition_on_new_code_and_overall() {
     let run = project.tx0(&["gate", "--changed"]);
     assert_eq!(run.code, Some(1), "{run:?}");
     let out = &run.stdout;
-    assert!(out.contains("new code since HEAD: 9 lines in 1 files"), "{out}");
+    assert!(out.contains("new code since HEAD: 9 lines in 1 file"), "{out}");
     assert!(
         out.contains("  ok    new errors 0 <= 0\n  FAIL  new warnings 1 > 0\n  ok    new duplication"),
         "{out}"

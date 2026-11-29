@@ -111,13 +111,13 @@ fn hooks_report_only_what_the_session_introduced() {
 #[test]
 fn less_certain_findings_are_hints_that_do_not_block() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     let go =
         "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);
     // Outside a repository and without a base, everything in the file is new.
     let hint = after(&project, "h", "p.go", &[]);
-    assert_eq!(hint.code, Some(0), "a strict rule does not block: {hint:?}");
+    assert_eq!(hint.code, Some(0), "a rule of the tier `all` does not block: {hint:?}");
     let output = json(hint.stdout.trim());
     assert_eq!(str_at(&output, "hookSpecificOutput.hookEventName"), "PostToolUse");
     let context = str_at(&output, "hookSpecificOutput.additionalContext");
@@ -406,7 +406,7 @@ fn unsafe_fixes_need_consent_and_suppressions_use_the_file_syntax() {
 #[test]
 fn fix_applies_a_safe_fix_by_default_and_returns_the_diff() {
     let project = Project::new();
-    project.write("tx0.toml", "tier = \"strict\"\n");
+    project.write("tx0.toml", common::ALL_TIER);
     let go =
         "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);

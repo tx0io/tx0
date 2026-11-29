@@ -24,9 +24,9 @@ function size(n: number) {
 }
 
 #[test]
-fn switch_in_switch() {
+fn nested_switch() {
     example(
-        "switch-in-switch",
+        "nested-switch",
         r#"
 function route(a: number, b: number) {
   switch (a) {
@@ -233,9 +233,9 @@ function name(n: number) {
 }
 
 #[test]
-fn boolean_return_wrapped() {
+fn boolean_return_if() {
     example(
-        "boolean-return-wrapped",
+        "boolean-return-if",
         r#"
 function isBig(n: number) {
   if (n > 10) { // want "return the condition"

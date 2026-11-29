@@ -188,9 +188,9 @@ def check(done, flag):
 }
 
 #[test]
-fn if_return_bool() {
+fn boolean_return_if() {
     example(
-        "if-return-bool",
+        "boolean-return-if",
         r#"
 def positive(x):
     if x > 0:  # want "this `if` returns `True` or `False`"

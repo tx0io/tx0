@@ -45,7 +45,9 @@ impl Rule for ConstantIv {
         let mut scopes = None;
         for call in cx.nodes_of(CALL_EXPR) {
             let Some(callee) = call.first_child() else { continue };
-            let last = callee.text().rsplit(|&b| b == b'.').next().unwrap_or(b"");
+            // The last token, not the text after the last dot: searching the text of a long chain
+            // of calls for a dot from every call would take time in the square of its length.
+            let last = callee.last_token().map_or(&b""[..], tx0_syntax::SyntaxToken::text);
             if !matches!(last, b"new" | b"CBC" | b"CTR" | b"GCM" | b"OFB" | b"CFB" | b"CFB8") {
                 continue;
             }
@@ -63,7 +65,7 @@ impl Rule for ConstantIv {
             let Some(arg) = only_argument(call).filter(|a| a.kind() == STRING_LIT) else { continue };
             if call.first_child().is_none_or(|c| {
                 !matches!(
-                    c.text().rsplit(|&b| b == b'.').next(),
+                    c.last_token().map(tx0_syntax::SyntaxToken::text),
                     Some(b"CBC" | b"CTR" | b"GCM" | b"OFB" | b"CFB" | b"CFB8")
                 )
             }) {

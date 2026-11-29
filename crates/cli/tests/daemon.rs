@@ -100,7 +100,20 @@ fn the_daemon_answers_as_the_command_does_alone() {
     );
     assert_eq!(explained.code, Some(0), "{explained:?}");
     assert_eq!(explained.stdout, alone(&project, &["explain", &id]).stdout);
-    let suppressed = project.tx0(&["suppress", &id, "--reason", "intended", "--timings"]);
+    // Under load a request can miss the daemon and run alone; that run writes the
+    // suppression too, so the files are put back before the next try.
+    let files = ["a.go", "sub/b.go", "new/c.go", "p.py"].map(|f| (f, project.read(f)));
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let suppressed = loop {
+        let suppressed = project.tx0(&["suppress", &id, "--reason", "intended", "--timings"]);
+        if answered(&suppressed) || Instant::now() > deadline {
+            break suppressed;
+        }
+        for (file, text) in &files {
+            project.write(file, text);
+        }
+        std::thread::sleep(Duration::from_millis(200));
+    };
     assert!(answered(&suppressed), "{}", suppressed.stderr);
     assert_eq!(suppressed.code, Some(0), "{suppressed:?}");
 

@@ -37,7 +37,7 @@ impl Rule for ErrorTypeAsserted {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text().contains("err.(") && !cx.text().contains("Err.(") {
+        if !cx.text_has("err.(") && !cx.text_has("Err.(") {
             return;
         }
         for assertion in cx.nodes_of(TYPE_ASSERT_EXPR) {

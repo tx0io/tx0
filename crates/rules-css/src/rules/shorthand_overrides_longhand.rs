@@ -5,7 +5,7 @@ use tx0_css::kind::BLOCK;
 use tx0_rule::Context;
 
 use crate::data::SHORTHANDS;
-use crate::syntax::{declarations, dialect};
+use crate::syntax::{Decl, declarations, dialect};
 
 declare!(
     ShorthandOverridesLonghand,
@@ -20,17 +20,17 @@ fn check(cx: &mut Context<'_>) {
     let blocks: Vec<_> = cx.nodes_of(BLOCK).collect();
     for block in blocks {
         let decls: Vec<_> = declarations(block).collect();
-        for (i, decl) in decls.iter().enumerate() {
-            let name = decl.name();
-            let Some((_, longhands)) = SHORTHANDS.iter().find(|(s, _)| *s == name) else { continue };
+        let names: Vec<String> = decls.iter().map(Decl::name).collect();
+        for (i, (decl, name)) in decls.iter().zip(&names).enumerate() {
+            let Some((_, longhands)) = SHORTHANDS.iter().find(|(s, _)| s == name) else { continue };
             if decl.dynamic(dialect) {
                 continue;
             }
-            if let Some(longhand) = decls[..i]
+            if let Some((longhand, long)) = decls[..i]
                 .iter()
-                .find(|d| longhands.contains(&d.name().as_str()) && (!d.important() || decl.important()))
+                .zip(&names)
+                .find(|(d, n)| longhands.contains(&n.as_str()) && (!d.important() || decl.important()))
             {
-                let long = longhand.name();
                 cx.report(decl.node, format!("`{name}` resets `{long}`, set above"))
                     .label(longhand.node, "has no effect")
                     .emit();

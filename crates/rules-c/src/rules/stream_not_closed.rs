@@ -54,7 +54,7 @@ impl Rule for StreamNotClosed {
         for event in &flow.events(cx).0 {
             let Event::Leak { span, name, allocated, resource, at_end } = event else { continue };
             let what = match resource {
-                Resource::Memory => continue,
+                Resource::Memory | Resource::Returned => continue,
                 Resource::Directory => "closing the directory",
                 Resource::Pipe => "closing the pipe",
                 Resource::File => "closing the stream",

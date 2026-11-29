@@ -161,6 +161,10 @@ impl Rule for Counted<'_> {
         self.rule.triggers()
     }
 
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        self.rule.as_any()
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         self.runs.fetch_add(1, Ordering::Relaxed);
         self.rule.check(cx);

@@ -20,10 +20,7 @@ mod text;
 mod value;
 mod verify;
 
-use std::cell::RefCell;
-use std::collections::HashMap;
 use std::rc::Rc;
-use std::sync::OnceLock;
 
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
@@ -175,7 +172,7 @@ impl Detector {
             level,
             tags,
             params: Vec::new(),
-            summary: capitalize(&summary),
+            summary,
             version: 1,
         };
         Self { index, spec, info }
@@ -206,11 +203,20 @@ impl Rule for Detector {
         &self.info
     }
 
+    fn as_any(&self) -> Option<&dyn std::any::Any> {
+        Some(self)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let (path, text) = (cx.path(), cx.text());
         let secrets: Rc<Secrets> = cx.shared(|tree| {
             let enabled = running_detectors(cx);
-            Secrets(scan_tree(tree, text.as_bytes(), takes_bare_values(path), &enabled))
+            let found = Secrets(scan_tree(tree, text.as_bytes(), takes_bare_values(path), &enabled));
+            // The scan found what every detector would: those with nothing in the file
+            // need not run.
+            let with = Enabled::of(found.0.iter().map(|f| f.spec));
+            cx.skip_later(|rule| detector(rule).is_some_and(|d| !with.has(d.index)));
+            found
         });
         for found in secrets.0.iter().filter(|f| f.spec == self.index) {
             let Some(secret) = text.get(found.start..found.end) else { continue };
@@ -232,36 +238,21 @@ impl Rule for Detector {
     }
 }
 
-/// The detectors among the rules that run on a file. Each thread remembers the last list
-/// of rules it saw, which the files of a check mostly share, so that the detectors are
-/// looked up once per list rather than once per file.
+/// The detectors among the rules that run on a file. The first detector that runs asks,
+/// so the detectors before it in the list are off; only those from it on are looked at.
 fn running_detectors(cx: &Context<'_>) -> Enabled {
-    thread_local! {
-        static LAST: RefCell<(Vec<String>, Option<Enabled>)> = const { RefCell::new((Vec::new(), None)) };
-    }
-    LAST.with_borrow_mut(|(ids, enabled)| {
-        let mut seen = 0;
-        let same = cx.running().all(|rule| {
-            seen += 1;
-            ids.get(seen - 1).is_some_and(|id| *id == rule.id)
-        }) && seen == ids.len();
-        match enabled {
-            Some(enabled) if same => enabled.clone(),
-            _ => {
-                *ids = cx.running().map(|rule| rule.id.clone()).collect();
-                let made = Enabled::of(cx.running().filter_map(|rule| spec_of(&rule.id)));
-                *enabled = Some(made.clone());
-                made
-            }
-        }
-    })
+    Enabled::of(
+        cx.rules_from_here()
+            .iter()
+            .filter(|(_, effective)| effective.level != Level::Off)
+            .filter_map(|(rule, _)| detector(*rule))
+            .map(|d| d.index),
+    )
 }
 
-/// The position in [`SPECS`] of the detector of the rule `id`, if it is one.
-fn spec_of(id: &str) -> Option<usize> {
-    static BY_ID: OnceLock<HashMap<&'static str, usize>> = OnceLock::new();
-    let by_id = BY_ID.get_or_init(|| SPECS.iter().enumerate().map(|(i, spec)| (spec.id, i)).collect());
-    by_id.get(id.strip_prefix(tx0_diagnostics::SECRET_RULES)?).copied()
+/// The rule as a detector, if it is one.
+fn detector(rule: &dyn Rule) -> Option<&Detector> {
+    rule.as_any()?.downcast_ref::<Detector>()
 }
 
 /// The masked form of a secret for a message, cut short for long ones such as keys.
