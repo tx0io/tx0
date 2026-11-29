@@ -129,10 +129,20 @@ fn tests(rule: &Audited<'_>) -> Vec<Problem> {
             examples.iter().flat_map(|c| c.files.iter().map(|(_, t)| t.as_str())).collect();
         let computed = examples.iter().any(|c| c.files.is_empty());
         let positive = texts.iter().any(|t| t.contains(rule.spec.want));
-        let comments =
-            ["comment", "todo", "task", "directive", "license", "constraint", "doc", "import", "include"]
-                .iter()
-                .any(|w| rule.name.contains(w));
+        let comments = [
+            "comment",
+            "todo",
+            "task",
+            "directive",
+            "license",
+            "constraint",
+            "doc",
+            "import",
+            "include",
+            "header",
+        ]
+        .iter()
+        .any(|w| rule.name.contains(w));
         let negative = texts.iter().any(|t| t.lines().any(|l| quiet_code(rule.spec, l, comments)));
         if !positive && !computed {
             add("no example has a line that the rule must report".into());

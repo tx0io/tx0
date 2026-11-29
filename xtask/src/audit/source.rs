@@ -198,18 +198,25 @@ pub(crate) fn definitions(root: &Path, src: &Path, names: &[String]) -> Vec<Opti
                     .collect(),
             });
         }
-        // A macro that declares a rule, `declare! { /// docs  Type, "name", ... }`: the name
-        // is the first string literal after the type, and the documentation is above it.
-        for (start, _) in code.match_indices("declare!") {
+        // A macro that declares a rule, `declare! { /// docs  Type, "name", ... }` or the
+        // same with `rule!`: the name is the first string literal after the type, and the
+        // documentation is above it or above the type.
+        let macros = code.match_indices("declare!").chain(code.match_indices("rule! {"));
+        for (start, _) in macros {
             let Some(open) = code[start..].find('{').map(|n| start + n) else { continue };
             let end = closing_paren(&code, open).unwrap_or(code.len());
             let Some(quote) = code[open..end].find('"').map(|n| open + n) else { continue };
             let Some((name, _)) = string_literal(&text, quote) else { continue };
             let Some(index) = names.iter().position(|n| *n == name) else { continue };
             let line_start = text[..quote].rfind('\n').map_or(0, |n| n + 1);
+            let mut doc = doc_above(&text, line_start);
+            if doc.is_empty() {
+                let type_line = text[..line_start.saturating_sub(1)].rfind('\n').map_or(0, |n| n + 1);
+                doc = doc_above(&text, type_line);
+            }
             out[index] = Some(Definition {
                 file: shown.clone(),
-                doc: doc_above(&text, line_start),
+                doc,
                 fixes: code.contains(".fix("),
                 applicabilities: ["Safe", "Unsafe", "Suggestion"]
                     .into_iter()
