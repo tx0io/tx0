@@ -75,6 +75,7 @@ unsafe extern "C" {
     ) -> *mut c_void;
     fn FSEventStreamSetDispatchQueue(stream: *mut c_void, queue: *mut c_void);
     fn FSEventStreamStart(stream: *mut c_void) -> u8;
+    fn FSEventStreamFlushSync(stream: *mut c_void);
     fn FSEventStreamStop(stream: *mut c_void);
     fn FSEventStreamInvalidate(stream: *mut c_void);
     fn FSEventStreamRelease(stream: *mut c_void);
@@ -162,6 +163,16 @@ impl Stream {
             return Err(io::Error::other("cannot start the event stream"));
         }
         Ok(this)
+    }
+}
+
+impl Stream {
+    /// Delivers the changes `FSEvents` holds back for its latency or has not passed on yet,
+    /// and returns once the callbacks for them have run.
+    pub(super) fn flush(&self) {
+        // SAFETY: the stream is started and valid until `drop`; flushing blocks until the
+        // callbacks ran on the queue, which never waits for this thread.
+        unsafe { FSEventStreamFlushSync(self.stream) };
     }
 }
 

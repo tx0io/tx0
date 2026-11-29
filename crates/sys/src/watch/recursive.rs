@@ -89,14 +89,16 @@ pub(super) struct Watcher {
     shared: Arc<Shared>,
     /// Watched directories relative to the root, with a trailing `/` unless it is the root.
     watched: HashSet<String>,
-    _stream: stream::Stream,
+    /// Watches while it lives; on macOS also asked for what it holds back.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code, reason = "only kept for its drop"))]
+    stream: stream::Stream,
 }
 
 impl Watcher {
     pub(super) fn new(root: &Path) -> io::Result<Self> {
         let shared = Arc::new(Shared::default());
         let stream = stream::Stream::start(root, Arc::clone(&shared))?;
-        Ok(Self { root: root.to_owned(), shared, watched: HashSet::new(), _stream: stream })
+        Ok(Self { root: root.to_owned(), shared, watched: HashSet::new(), stream })
     }
 
     pub(super) fn watch(&mut self, dir: &str) -> io::Result<()> {
@@ -125,6 +127,10 @@ impl Watcher {
     }
 
     pub(super) fn pending(&mut self) -> io::Result<Vec<Event>> {
+        // What happened before this call is reported by it, also what the system has not
+        // delivered yet.
+        #[cfg(target_os = "macos")]
+        self.stream.flush();
         let raws = self.shared.take_within(Duration::ZERO);
         self.events(raws)
     }
