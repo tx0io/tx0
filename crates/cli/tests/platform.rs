@@ -223,6 +223,7 @@ fn fixes_keep_crlf_line_endings_and_byte_order_marks() {
 /// is not possible (as root, who reads everything). On Unix the permissions are taken away;
 /// on Windows this process holds the file open without sharing, as editors, antivirus
 /// programs and sync clients do.
+#[cfg_attr(windows, expect(clippy::unnecessary_wraps, reason = "only Unix can have nothing to check"))]
 fn lock(path: &std::path::Path) -> Option<Box<dyn FnOnce()>> {
     #[cfg(unix)]
     {
@@ -304,6 +305,7 @@ fn a_file_that_cannot_be_read_is_skipped_and_said_once() {
 /// Takes away the right to list `dir` and returns what gives it back, or `None` where that
 /// is not possible (as root). On Windows an access control entry denies this user the
 /// listing, as for another user's or a protected directory.
+#[cfg_attr(windows, expect(clippy::unnecessary_wraps, reason = "only Unix can have nothing to check"))]
 fn deny(dir: &std::path::Path) -> Option<Box<dyn FnOnce()>> {
     #[cfg(unix)]
     {

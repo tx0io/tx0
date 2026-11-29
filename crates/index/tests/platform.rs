@@ -226,6 +226,7 @@ fn directories_and_ignored_files_are_not_entries_of_single_paths() {
 /// Takes away the right to list `dir` and returns what gives it back, or `None` where that
 /// is not possible (as root). On Windows an access control entry denies this user the
 /// listing, as for another user's or a protected directory.
+#[cfg_attr(windows, expect(clippy::unnecessary_wraps, reason = "only Unix can have nothing to check"))]
 fn deny(dir: &Path) -> Option<Box<dyn FnOnce()>> {
     #[cfg(unix)]
     {
@@ -341,6 +342,7 @@ fn junctions_are_not_followed() {
 /// that is not possible (as root, who reads everything). On Unix the permissions are taken
 /// away; on Windows another handle holds the file open without sharing, as editors,
 /// antivirus programs and sync clients do.
+#[cfg_attr(windows, expect(clippy::unnecessary_wraps, reason = "only Unix can have nothing to check"))]
 fn lock(path: &Path) -> Option<Box<dyn FnOnce()>> {
     #[cfg(unix)]
     {
