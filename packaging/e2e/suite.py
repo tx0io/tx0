@@ -161,6 +161,10 @@ def finish(tmp=None):
     return 0
 
 
+# What the shells that run the install scripts keep in the home directory themselves.
+SHELL_FILES = ("AppData/Local/Microsoft/Windows/PowerShell/",)
+
+
 class Sandbox:
     """A home, a cache, a temporary directory and projects of their own, for one install.
 
@@ -219,7 +223,8 @@ class Sandbox:
         return root
 
     def home_files(self):
-        return {p.relative_to(self.home).as_posix() for p in self.home.rglob("*") if not p.is_dir()}
+        files = {p.relative_to(self.home).as_posix() for p in self.home.rglob("*") if not p.is_dir()}
+        return {f for f in files if not f.startswith(SHELL_FILES)}
 
     def mark(self):
         """Remembers what the home holds before tx0 is installed."""
