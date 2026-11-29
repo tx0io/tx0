@@ -11,7 +11,7 @@ rule! {
     /// removes `final`.
     FinalPrivateMethod,
     "final-private-method",
-    Default,
+    Recommended,
     Warning,
     ["smell"],
     "a private method is declared `final`",

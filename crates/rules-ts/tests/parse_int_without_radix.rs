@@ -10,14 +10,20 @@ fn parse_int_without_radix() {
 function read(value: string) {
   return parseInt(value) + parseInt(value, 10); // want "`parseInt` without a radix"
 }
+
+function readHex(value: string) {
+  return parseInt(value, 16);
+}
 "#,
     );
 }
 
 mod fixes;
+use tx0_diagnostics::Applicability;
 
 #[test]
 fn parse_int_without_radix_fixes() {
-    let (out, _) = fixes::fixed("parse-int-without-radix", "const n = parseInt(s);\n");
+    let (out, applicabilities) = fixes::fixed("parse-int-without-radix", "const n = parseInt(s);\n");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
     assert_eq!(out, "const n = parseInt(s, 10);\n");
 }

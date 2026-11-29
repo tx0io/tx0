@@ -4,6 +4,8 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::Path;
 
+use tx0_config::Area;
+
 const PATH: &str = "docs/rules.md";
 
 pub(crate) fn run(root: &Path, check: bool) -> Vec<String> {
@@ -30,7 +32,10 @@ fn render() -> String {
          (`default`, `recommended`, `strict` or `all`, each including the ones before it), or\n\
          when it is turned on by its id. Rules in `default` have no false positives on the\n\
          code they were measured on; see each rule's documentation in the source for what it\n\
-         finds and why it is precise.\n",
+         finds and why it is precise.\n\n\
+         Within each language the rules are grouped by area, which follows from their tags:\n\
+         security, reliability, performance and maintainability. Within an area they are\n\
+         ordered by tier.\n",
     );
     let packs = [
         ("Go", tx0_go_rules::rules()),
@@ -53,23 +58,38 @@ fn render() -> String {
         ("XML", tx0_xml_rules::rules()),
     ];
     for (language, rules) in packs {
-        let _ =
-            write!(out, "\n## {language}\n\n| Rule | Tier | Level | Tags | Finds |\n|---|---|---|---|---|\n");
+        let _ = write!(out, "\n## {language}\n");
         let mut infos: Vec<_> = rules.iter().map(|r| r.info().clone()).collect();
-        infos.sort_by(|a, b| (a.tier, &a.id).cmp(&(b.tier, &b.id)));
-        for info in infos {
-            let _ = writeln!(
+        infos.sort_by(|a, b| (a.area(), a.tier, &a.id).cmp(&(b.area(), b.tier, &b.id)));
+        for area in Area::ALL {
+            let mine: Vec<_> = infos.iter().filter(|i| i.area() == area).collect();
+            if mine.is_empty() {
+                continue;
+            }
+            let _ = write!(
                 out,
-                "| `{}` | {} | {} | {} | {} |",
-                info.id,
-                info.tier.as_str(),
-                info.level.as_str(),
-                info.tags.join(", "),
-                info.summary
+                "\n### {}\n\n| Tier | Rule | Level | Tags | Finds |\n|---|---|---|---|---|\n",
+                capitalized(area.as_str())
             );
+            for info in mine {
+                let _ = writeln!(
+                    out,
+                    "| {} | `{}` | {} | {} | {} |",
+                    info.tier.as_str(),
+                    info.id,
+                    info.level.as_str(),
+                    info.tags.join(", "),
+                    info.summary.replace('|', "\\|")
+                );
+            }
         }
     }
     out
+}
+
+fn capitalized(word: &str) -> String {
+    let mut chars = word.chars();
+    chars.next().map(|c| c.to_uppercase().chain(chars).collect()).unwrap_or_default()
 }
 
 #[cfg(test)]
@@ -105,12 +125,15 @@ mod tests {
         ];
         for rule in packs.iter().flatten() {
             let info = rule.info();
-            let row = format!("| `{}` | {} | {} |", info.id, info.tier.as_str(), info.level.as_str());
+            let row = format!("| {} | `{}` | {} |", info.tier.as_str(), info.id, info.level.as_str());
             assert_eq!(text.matches(&row).count(), 1, "{row}");
         }
-        let rows = text.lines().filter(|l| l.starts_with("| `")).count();
+        let rows = text.lines().filter(|l| l.contains(" | `tx0/")).count();
         assert_eq!(rows, packs.iter().map(Vec::len).sum::<usize>());
         assert_eq!(text.matches("\n## ").count(), 18);
+        for area in ["Security", "Reliability", "Performance", "Maintainability"] {
+            assert!(text.contains(&format!("\n### {area}\n")), "{area}");
+        }
     }
 
     #[test]

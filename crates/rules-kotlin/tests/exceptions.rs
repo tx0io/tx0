@@ -541,6 +541,10 @@ class Other(val id: Int) {
         return false // want "`equals` returns `false`"
     }
 }
+
+class Real(val id: Int) {
+    override fun equals(other: Any?): Boolean = other is Real && other.id == id
+}
 "#,
     );
 }

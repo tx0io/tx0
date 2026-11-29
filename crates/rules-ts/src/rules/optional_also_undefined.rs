@@ -16,7 +16,7 @@ impl OptionalAlsoUndefined {
     pub(crate) fn new() -> Self {
         Self(info(
             "optional-also-undefined",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a parameter or property marked `?` also lists `undefined` in its type",

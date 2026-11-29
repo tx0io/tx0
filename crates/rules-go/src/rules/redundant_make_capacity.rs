@@ -20,7 +20,7 @@ impl RedundantMakeCapacity {
     pub(crate) fn new() -> Self {
         Self(info(
             "redundant-make-capacity",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`make` is given a capacity or buffer size that is the default anyway",

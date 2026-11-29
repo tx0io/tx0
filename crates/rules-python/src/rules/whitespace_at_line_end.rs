@@ -14,7 +14,7 @@ impl WhitespaceAtLineEnd {
     pub(crate) fn new() -> Self {
         Self(info(
             "whitespace-at-line-end",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "a line ends in spaces or tabs",

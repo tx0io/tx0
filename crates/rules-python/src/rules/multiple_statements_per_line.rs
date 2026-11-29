@@ -14,7 +14,7 @@ impl MultipleStatementsPerLine {
     pub(crate) fn new() -> Self {
         Self(info(
             "multiple-statements-per-line",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "several statements share one line, joined by `;` or after the colon of a compound statement",

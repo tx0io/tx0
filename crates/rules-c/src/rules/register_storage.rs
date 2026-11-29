@@ -14,7 +14,7 @@ impl RegisterStorage {
     pub(crate) fn new() -> Self {
         Self(info(
             "register-storage",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a local variable is declared `register`",

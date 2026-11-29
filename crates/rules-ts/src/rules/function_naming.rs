@@ -19,7 +19,7 @@ impl FunctionNaming {
     pub(crate) fn new() -> Self {
         let mut info = info(
             "function-naming",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a function or method name does not follow the configured case style",

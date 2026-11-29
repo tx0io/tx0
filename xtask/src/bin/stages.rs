@@ -61,6 +61,9 @@ fn main() {
             stage_lower(&sample);
         }
         stage_analyze(label, pack, &catalog, &config, path, &sample);
+        for tier in [Tier::Default, Tier::Recommended, Tier::Strict] {
+            stage_analyze_tier(label, pack, &catalog, tier, path, &sample);
+        }
     }
     stage_findings(&root);
 }
@@ -391,6 +394,33 @@ fn stage_analyze(
     report("analyze", label, megabytes(text) * times as f64 / time.as_secs_f64(), "MB/s");
     let counts = counted(|| drop(analyze(pack, &rules, path, text)));
     report("analyze-allocations", label, per_kib(counts.allocations, text), "per-KiB");
+}
+
+/// Parsing and the rules of the pack up to `tier`: the whole pack has a budget per tier,
+/// so that a tier does not get slower by rules that are added to it one at a time.
+fn stage_analyze_tier(
+    label: &str,
+    pack: &LanguagePack,
+    catalog: &Catalog,
+    tier: Tier,
+    path: &str,
+    text: &str,
+) {
+    let config = Config { tier, ..Config::default() };
+    let effective = resolve(catalog, &config, path);
+    let rules: Vec<_> = pack
+        .rules
+        .iter()
+        .filter_map(|r| effective.iter().find(|e| e.rule == r.info().id).map(|e| (r.as_ref(), e)))
+        .collect();
+    let times = ROUND_SIZE.div_ceil(text.len());
+    let time = best(|| {
+        for _ in 0..times {
+            drop(analyze(pack, &rules, path, text));
+        }
+    });
+    let stage = format!("analyze-{}", tier.as_str());
+    report(&stage, label, megabytes(text) * times as f64 / time.as_secs_f64(), "MB/s");
 }
 
 /// What every finding costs after the analysis: sorting, ids and the JSON output.

@@ -18,7 +18,7 @@ impl ParenthesizedCondition {
     pub(crate) fn new() -> Self {
         Self(info(
             "parenthesized-condition",
-            Tier::Strict,
+            Tier::All,
             Level::Note,
             &["style"],
             "the condition of `if`, `elif` or `while`, or the value of `return`, is wrapped in parentheses that do nothing",

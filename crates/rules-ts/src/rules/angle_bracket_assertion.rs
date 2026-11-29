@@ -18,7 +18,7 @@ impl AngleBracketAssertion {
     pub(crate) fn new() -> Self {
         Self(info(
             "angle-bracket-assertion",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a type assertion is written `<T>value` instead of `value as T`",

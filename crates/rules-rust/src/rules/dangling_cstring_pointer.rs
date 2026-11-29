@@ -8,7 +8,7 @@ declare! {
     /// `CString::new(s).unwrap().as_ptr()` returns a pointer into a `CString` that is dropped
     /// at the end of the statement, so the pointer dangles before anyone can use it. The
     /// `CString` has to live in a variable for as long as the pointer is used.
-    DanglingCstringPointer, "dangling-cstring-pointer", Default, Error, ["bug", "security"],
+    DanglingCstringPointer, "dangling-cstring-pointer", Default, Error, ["bug", "security", "cwe-825"],
     "`as_ptr` is called on a temporary `CString`, whose memory is freed at once"
 }
 

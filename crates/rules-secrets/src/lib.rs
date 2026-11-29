@@ -172,7 +172,7 @@ impl Detector {
             level,
             tags,
             params: Vec::new(),
-            summary: capitalize(&summary),
+            summary,
             version: 1,
         };
         Self { index, spec, info }

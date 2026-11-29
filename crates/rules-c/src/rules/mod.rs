@@ -29,9 +29,9 @@ mod bit_field_of_narrow_type;
 mod bitwise_operator_on_truth_values;
 mod bitwise_precedence;
 mod block_address_escapes;
-mod boolean_expression_complexity;
-mod boolean_literal_comparison;
+mod bool_literal_comparison;
 mod boolean_returned_through_if;
+mod boolean_ternary;
 mod build_time_macro;
 mod calloc_size_first;
 mod case_label_in_nested_block;
@@ -47,7 +47,6 @@ mod check_after_dereference;
 mod check_then_open;
 mod chroot_without_chdir;
 mod code_before_first_case;
-mod cognitive_complexity;
 mod collapsible_if;
 mod comma_in_condition;
 mod comma_operator;
@@ -58,6 +57,7 @@ mod compare_result_as_condition;
 mod compare_with_empty_string;
 mod comparison_outside_type_range;
 mod comparison_result_as_one;
+mod complex_condition;
 mod conditional_directive_depth;
 mod conditional_without_middle;
 mod confusable_name;
@@ -73,6 +73,7 @@ mod cplusplus_keyword_as_name;
 mod ctype_plain_char;
 mod cyclomatic_complexity;
 mod dead_store;
+mod deep_nesting;
 mod deep_pointer_nesting;
 mod default_not_last;
 mod defined_in_macro_body;
@@ -112,7 +113,6 @@ mod extern_in_block;
 mod fallthrough;
 mod feof_loop;
 mod fgets_result_ignored;
-mod file_length;
 mod fixed_temporary_path;
 mod floating_equality;
 mod floating_loop_counter;
@@ -125,7 +125,6 @@ mod free_pointer_offset;
 mod function_count;
 mod function_declared_in_block;
 mod function_declared_twice;
-mod function_length;
 mod function_like_macro;
 mod gets;
 mod getwd;
@@ -133,8 +132,8 @@ mod goto_backward;
 mod goto_into_block;
 mod goto_statement;
 mod group_dropped_after_user;
+mod hardcoded_credential;
 mod hardcoded_ip_address;
-mod hardcoded_password;
 mod header_defines_function;
 mod header_defines_variable;
 mod header_name_undefined_character;
@@ -164,17 +163,17 @@ mod large_stack_array;
 mod leak_on_early_return;
 mod library_function_defined;
 mod line_comment_continued;
-mod line_length;
 mod literal_copy_overflows_array;
 mod literal_cryptographic_key;
 mod literal_given_to_writing_function;
 mod local_address_in_global;
 mod local_hides_global;
-mod local_variable_count;
 mod logical_operator_with_constant;
+mod long_file;
+mod long_function;
+mod long_line;
 mod loop_condition_never_changes;
 mod loop_counter_assigned;
-mod loop_counter_wrong_direction;
 mod loop_past_array_end;
 mod loop_runs_once;
 mod loop_steps_other_variable;
@@ -216,7 +215,7 @@ mod nested_function;
 mod nested_loop_same_counter;
 mod nested_sizeof;
 mod nested_switch;
-mod nesting_depth;
+mod nesting_weighted_complexity;
 mod neutral_arithmetic;
 mod non_reentrant_function;
 mod not_precedence;
@@ -234,7 +233,6 @@ mod open_create_without_mode;
 mod outdated_tls_protocol;
 mod overflow_check_relies_on_wrap;
 mod pack_pragma_not_restored;
-mod parameter_count;
 mod parameter_names_differ;
 mod parameter_reassigned;
 mod parts;
@@ -242,7 +240,7 @@ mod plain_int_bit_field;
 mod pointer_ordered_with_zero;
 mod pointer_parameter_could_be_const;
 mod pointer_to_narrow_integer;
-mod predictable_random_secret;
+mod predictable_secret;
 mod printf_of_plain_string;
 mod printf_writes_count;
 mod putenv_local_buffer;
@@ -250,7 +248,6 @@ mod qualified_return_type;
 mod range_designator;
 mod realloc_same_pointer;
 mod realloc_to_zero;
-mod redundant_boolean_conditional;
 mod redundant_continue;
 mod redundant_return;
 mod register_storage;
@@ -258,7 +255,6 @@ mod release_mismatch;
 mod remainder_by_one;
 mod reserved_identifier;
 mod result_only_call_discarded;
-mod return_count;
 mod return_freed_pointer;
 mod return_local_address;
 mod return_value_in_void_function;
@@ -315,9 +311,7 @@ mod strncat_size;
 mod strncmp_short_length;
 mod strncpy_source_length;
 mod struct_compared_bytewise;
-mod struct_field_count;
 mod switch_body_not_block;
-mod switch_case_count;
 mod switch_missing_enumerator;
 mod switch_on_boolean;
 mod switch_without_case;
@@ -325,6 +319,11 @@ mod switch_without_default;
 mod time_in_narrow_integer;
 mod tls_verification_disabled;
 mod todo_comment;
+mod too_many_cases;
+mod too_many_fields;
+mod too_many_locals;
+mod too_many_parameters;
+mod too_many_returns;
 mod trailing_whitespace;
 mod trigraph_in_string;
 mod typedef_hides_pointer;
@@ -345,11 +344,11 @@ mod unsigned_negation;
 mod unsigned_zero_comparison;
 mod unused_label;
 mod unused_local_typedef;
-mod unused_local_variable;
 mod unused_macro;
 mod unused_parameter;
 mod unused_static_function;
 mod unused_static_variable;
+mod unused_variable;
 mod use_after_close;
 mod use_after_free;
 mod va_arg_promoted_type;
@@ -361,6 +360,7 @@ mod void_main;
 mod void_pointer_arithmetic;
 mod weak_cryptography;
 mod world_writable_mode;
+mod wrong_loop_direction;
 mod zero_as_null_pointer;
 mod zero_length_array;
 
@@ -449,8 +449,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(collapsible_if::CollapsibleIf::new()),
         Box::new(else_after_jump::ElseAfterJump::new()),
         Box::new(constant_if_condition::ConstantIfCondition::new()),
-        Box::new(boolean_literal_comparison::BooleanLiteralComparison::new()),
-        Box::new(redundant_boolean_conditional::RedundantBooleanConditional::new()),
+        Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
+        Box::new(boolean_ternary::BooleanTernary::new()),
         Box::new(loop_counter_assigned::LoopCounterAssigned::new()),
         Box::new(misleading_indentation::MisleadingIndentation::new()),
         Box::new(signed_one_bit_field::SignedOneBitField::new()),
@@ -464,10 +464,10 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(chroot_without_chdir::ChrootWithoutChdir::new()),
         Box::new(shell_command_from_variable::ShellCommandFromVariable::new()),
         Box::new(insecure_temporary_file::InsecureTemporaryFile::new()),
-        Box::new(predictable_random_secret::PredictableRandomSecret::new()),
+        Box::new(predictable_secret::PredictableSecret::new()),
         Box::new(weak_cryptography::WeakCryptography::new()),
         Box::new(tls_verification_disabled::TlsVerificationDisabled::new()),
-        Box::new(hardcoded_password::HardcodedPassword::new()),
+        Box::new(hardcoded_credential::HardcodedCredential::new()),
         Box::new(world_writable_mode::WorldWritableMode::new()),
         Box::new(check_then_open::CheckThenOpen::new()),
         Box::new(getwd::Getwd::new()),
@@ -480,17 +480,17 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(memset_value_truncated::MemsetValueTruncated::new()),
         Box::new(putenv_local_buffer::PutenvLocalBuffer::new()),
         Box::new(strlen_in_loop_condition::StrlenInLoopCondition::new()),
-        Box::new(function_length::FunctionLength::new()),
-        Box::new(parameter_count::ParameterCount::new()),
-        Box::new(nesting_depth::NestingDepth::new()),
+        Box::new(long_function::LongFunction::new()),
+        Box::new(too_many_parameters::TooManyParameters::new()),
+        Box::new(deep_nesting::DeepNesting::new()),
         Box::new(cyclomatic_complexity::CyclomaticComplexity::new()),
-        Box::new(boolean_expression_complexity::BooleanExpressionComplexity::new()),
-        Box::new(file_length::FileLength::new()),
-        Box::new(return_count::ReturnCount::new()),
+        Box::new(complex_condition::ComplexCondition::new()),
+        Box::new(long_file::LongFile::new()),
+        Box::new(too_many_returns::TooManyReturns::new()),
         Box::new(todo_comment::TodoComment::new()),
         Box::new(commented_out_code::CommentedOutCode::new()),
         Box::new(unused_static_function::UnusedStaticFunction::new()),
-        Box::new(unused_local_variable::UnusedLocalVariable::new()),
+        Box::new(unused_variable::UnusedVariable::new()),
         Box::new(shadowed_variable::ShadowedVariable::new()),
         Box::new(old_style_definition::OldStyleDefinition::new()),
         Box::new(register_storage::RegisterStorage::new()),
@@ -516,7 +516,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(char_array_index::CharArrayIndex::new()),
         Box::new(abs_argument_type::AbsArgumentType::new()),
         Box::new(loop_steps_other_variable::LoopStepsOtherVariable::new()),
-        Box::new(loop_counter_wrong_direction::LoopCounterWrongDirection::new()),
+        Box::new(wrong_loop_direction::WrongLoopDirection::new()),
         Box::new(nested_loop_same_counter::NestedLoopSameCounter::new()),
         Box::new(strlen_offset_allocation::StrlenOffsetAllocation::new()),
         Box::new(memset_character_zero::MemsetCharacterZero::new()),
@@ -568,12 +568,12 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(unsigned_negation::UnsignedNegation::new()),
         Box::new(trigraph_in_string::TrigraphInString::new()),
         Box::new(static_function_in_header::StaticFunctionInHeader::new()),
-        Box::new(cognitive_complexity::CognitiveComplexity::new()),
-        Box::new(line_length::LineLength::new()),
+        Box::new(nesting_weighted_complexity::NestingWeightedComplexity::new()),
+        Box::new(long_line::LongLine::new()),
         Box::new(conditional_directive_depth::ConditionalDirectiveDepth::new()),
-        Box::new(struct_field_count::StructFieldCount::new()),
-        Box::new(switch_case_count::SwitchCaseCount::new()),
-        Box::new(local_variable_count::LocalVariableCount::new()),
+        Box::new(too_many_fields::TooManyFields::new()),
+        Box::new(too_many_cases::TooManyCases::new()),
+        Box::new(too_many_locals::TooManyLocals::new()),
         Box::new(unused_parameter::UnusedParameter::new()),
         Box::new(parameter_reassigned::ParameterReassigned::new()),
         Box::new(include_guard_defines_other_name::IncludeGuardDefinesOtherName::new()),

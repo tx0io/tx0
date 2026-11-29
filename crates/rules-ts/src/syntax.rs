@@ -2,6 +2,8 @@
 
 use std::cell::RefCell;
 
+use tx0_rule::Context;
+
 use crate::scope::{BindingKind, Scopes, Target, index_u32};
 use tx0_syntax::{Element, NodeId, SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, shape};
 use tx0_ts::kind::{
@@ -360,6 +362,37 @@ fn bigint_value(text: &[u8]) -> Option<String> {
         return Some(if trimmed.is_empty() { "0".to_owned() } else { trimmed.to_owned() });
     }
     u128::from_str_radix(&digits, radix).ok().map(|n| n.to_string())
+}
+
+/// Whether the file imports a module that `wanted` accepts, by its specifier: with
+/// `import`, `export ... from` or `require`. Rules for a framework check this first, so
+/// that code of the same shape for another library is left alone.
+pub(crate) fn imports_module(cx: &Context<'_>, wanted: impl Fn(&str) -> bool) -> bool {
+    use tx0_ts::kind::{EXPORT_DECL, IMPORT_DECL, STRING};
+    let declared = cx
+        .nodes_of(IMPORT_DECL)
+        .chain(cx.nodes_of(EXPORT_DECL))
+        .filter_map(|d| d.child_token(STRING))
+        .any(|s| string_value(s.text()).is_some_and(|spec| wanted(&spec)));
+    declared
+        || cx.nodes_of(CALL_EXPR).any(|call| {
+            call.first_child().is_some_and(|callee| callee.text() == b"require")
+                && call
+                    .child(ARG_LIST)
+                    .and_then(tx0_syntax::SyntaxNode::first_child)
+                    .and_then(tx0_syntax::SyntaxNode::first_token)
+                    .is_some_and(|t| {
+                        t.kind() == STRING && string_value(t.text()).is_some_and(|spec| wanted(&spec))
+                    })
+        })
+}
+
+/// Whether a module specifier names React or a library built on it, such as `react`,
+/// `react-dom/client` or `preact/hooks`.
+pub(crate) fn react_module(spec: &str) -> bool {
+    let package = spec.split('/').next().unwrap_or("");
+    matches!(package, "react" | "react-dom" | "react-native" | "preact" | "next")
+        || package.starts_with("react-")
 }
 
 /// The value of a string literal or of a template without substitutions, given with its

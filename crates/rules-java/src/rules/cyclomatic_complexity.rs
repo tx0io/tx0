@@ -18,7 +18,7 @@ impl CyclomaticComplexity {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "cyclomatic-complexity",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "a method has more independent paths through it than the limit",

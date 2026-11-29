@@ -959,6 +959,7 @@ tx0/java:loop-value-never-read	true	java/hadoop	hadoop-mapreduce-project/hadoop-
 tx0/java:loop-value-never-read	true	java/hadoop	hadoop-mapreduce-project/hadoop-mapreduce-client/hadoop-mapreduce-client-common/src/main/java/org/apache/hadoop/mapreduce/v2/jobhistory/JobHistoryUtils.java	496	78dcb5305618587a08886bed810b60f93ef9754432cddb5c2cd0f2423cbd4f1e	
 tx0/java:loop-value-never-read	true	java/hadoop	hadoop-tools/hadoop-streaming/src/main/java/org/apache/hadoop/streaming/StreamXmlRecordReader.java	164	44a416c38c4ff38e067ab986581c9d04d40a9a8b7cf661bffe0111c7b6cda883	
 tx0/java:loop-value-never-read	true	java/jdk	src/java.desktop/share/classes/com/sun/imageio/plugins/bmp/BMPImageReader.java	1223	54725d9a529b95dddf349e46c23a22b54e94b617fb183a6be494a4476523cfd1	
+tx0/java:loop-value-never-read	true	java/jdk	src/java.desktop/share/classes/com/sun/imageio/plugins/bmp/BMPImageReader.java	1290	f038129639f66827ec2ddb359ee6ac87b2d2b9d4d9da211fec9b55c12fd4b74d	loop counter y advanced but never read
 tx0/java:loop-value-never-read	true	java/jdk	src/java.desktop/share/classes/com/sun/imageio/plugins/bmp/BMPImageReader.java	1357	858888c63f8c6e41d75441f7ab15b74f005e14d7fac61f16357d1de8d7776674	
 tx0/java:loop-value-never-read	true	java/jdk	src/java.desktop/share/classes/com/sun/imageio/plugins/bmp/BMPImageReader.java	1425	135586fd94a69540ab6fa92fb6b8f5856ceb920669e3467677edd402c7eb3aad	
 tx0/java:loop-value-never-read	true	java/jdk	src/java.desktop/share/classes/com/sun/imageio/plugins/bmp/BMPImageReader.java	1481	24507fddf2199918ff1437c0e951803c6d650fc01e5ce06cafcfe2c9db49bf69	
@@ -1330,10 +1331,13 @@ tx0/python:fromkeys-shared-value	true	python/netbox	netbox/netbox/context.py	11	
 tx0/python:identical-operands	true	c/wireshark	tools/json2pcap/json2pcap.py	223	7669101719b701a0f2a3cd741777203aecf14bedc95cbb365910251bc7450374	
 tx0/python:identical-operands	true	python/sqlalchemy	lib/sqlalchemy/ext/associationproxy.py	1025	766b57980e2becf26654ce0c533ce165f055cd0ab8f24d73ab81b00d42a36084	x and x or y
 tx0/python:identical-operands	true	python/sympy	sympy/physics/optics/medium.py	88	35aa1a40c876355cba01b85a68131f88e3d968ee4adbb772c5792d5cb327dc5e	
+tx0/python:invalid-escape	true	c/libuv	docs/src/sphinx-plugins/manpage.py	32	12c64b0f1826596898cca4ef0717994475f2971ff8ed137b82d54336b127e5c4	
 tx0/python:invalid-escape	true	c/libuv	tools/make_dist_html.py	85	c9b96ba4938acc502c82769831f15690172c6204ad0ac8fab4dbb1791ba84f0b	
 tx0/python:invalid-escape	true	c/linux	drivers/comedi/drivers/ni_routing/tools/convert_csv_to_c.py	47	2a7fbea9022ad77b21ffa2fd733525c2b88017703d64967dd39d0bd604b17369	
+tx0/python:invalid-escape	true	c/qemu	scripts/render_block_graph.py	60	352601810d196294e09a6d8f5eb67109ce4db4520a7417f926ba19676121ec28	
 tx0/python:invalid-escape	true	c/qemu	scripts/render_block_graph.py	90	8dee25dfe8b7ea6a851cb6f2368451109f7a0377f8fd547ef49894f0619ce043	
 tx0/python:invalid-escape	true	c/src	gnu/llvm/llvm/utils/DSAclean.py	27	f74a10062762879f1a11feceacab7ce05b322d1a455cbfb55b614664e7cfce13	
+tx0/python:invalid-escape	true	c/src	gnu/llvm/llvm/utils/update_test_prefix.py	20	5a65f3b151b1631edd013c5fbbd35e133364da70d8e86833801f4bb7bf217802	
 tx0/python:invalid-escape	true	c/src	gnu/llvm/llvm/utils/update_test_prefix.py	37	219b8d302191201ee49c0ccf5a6cdf1ddbc9e924a5fb79fbf43a7ea1838850eb	
 tx0/python:invalid-escape	true	c/systemd	tools/fetch-mkosi.py	44	6945cd14c2c1c6902c6858fe5818038cc17ebc7cc947617496be25001ae0c473	
 tx0/python:invalid-escape	true	go/kubernetes	hack/verify-flags-underscore.py	78	062ea3d1ed79a26c1cd2ac1eb54b600430730b58cf6a341c5097b4e0c3162607	
@@ -1346,8 +1350,10 @@ tx0/python:invalid-escape	true	go/kubernetes	staging/src/k8s.io/kubectl/pkg/util
 tx0/python:invalid-escape	true	go/kubernetes	staging/src/k8s.io/kubectl/pkg/util/i18n/translations/extract.py	65	b6b67e7870382cf9e3cdcb1f246a6d7b3214f6c842b342db4902d859d269ae49	
 tx0/python:invalid-escape	true	go/kubernetes	staging/src/k8s.io/kubectl/pkg/util/i18n/translations/extract.py	67	54f1e53acf6604c3755e31cecb855f67c7dd32ed21bad96bccd1d641585eb6d2	
 tx0/python:invalid-escape	true	java/ghidra	Ghidra/Debug/Debugger-agent-lldb/src/main/py/src/ghidralldb/methods.py	47	e56367913ecf90dca7843a40f3ac928239bc488f5b6727018dd5afec61f1e963	
+tx0/python:invalid-escape	true	java/ghidra	Ghidra/Debug/Debugger-agent-lldb/src/main/py/src/ghidralldb/methods.py	48	baac6a6142fd3e10f2456ca725fef8def592219b02305315e5a268cfa8b2bf6c	
 tx0/python:invalid-escape	true	java/openapi-generator	samples/openapi3/client/petstore/python-pydantic-v1/setup.py	49	7abb4de3b142e5f6f9f6e9181c70484d31eef1edc3bf9c7335a93b72b5ccb382	
 tx0/python:invalid-escape	true	java/rocketmq	dev/merge_rocketmq_pr.py	261	9984ffb9b2b1a5833bffb30811f4a5218af477f12671ae3171be863f5466b257	
+tx0/python:invalid-escape	true	java/zookeeper	zookeeper-contrib/zookeeper-contrib-huebrowser/zkui/src/zkui/stats.py	27	9bb43121b5b7b607d50dd4fd94589a8c45e001ca22d30126bfabde3ea04be0a6	
 tx0/python:invalid-escape	true	java/zookeeper	zookeeper-contrib/zookeeper-contrib-monitoring/check_zookeeper.py	284	34802b79fd57c30d37c1845e455f2c130304d7ab8a982e8bf0d281b6c74b79b6	
 tx0/python:invalid-escape	true	python/vllm	.buildkite/performance-benchmarks/scripts/compare-json-results.py	367	8b1644d2d7e7f9a78543ff7820f13e3645125653f8b8313e22d66ff571a9d8a1	
 tx0/python:invalid-regex	false	python/airflow	providers/databricks/src/airflow/providers/databricks/utils/databricks.py	26	bf78c69b12a8d9da4fc5bf1a2a9f127f9cbfc95a94a6da384adfb31c946f5cd2	re accepts this surrogate range
@@ -1671,8 +1677,10 @@ tx0/ts:identical-branches	true	js/pdf.js	web/firefoxcom.js	631	b0d3a69faaa2e71a2
 tx0/ts:identical-branches	intended	js/prettier	.yarn/releases/yarn-4.19.0.cjs	142	22f1b1e93933c42d0a46c688af6192945e02e1314f03ed2a77b034372ac7386d	vendored bundle or Yarn release
 tx0/ts:identical-branches	intended	js/sequelize	.yarn/releases/yarn-4.18.1.cjs	292	25d62863c01fde20fd042577deb9bd6af281bfdd6726f899149d0a57df46f3b1	vendored bundle or Yarn release
 tx0/ts:identical-branches	true	ts/Rocket.Chat	ee/packages/abac/src/helper.ts	455	288ce2de75272738f31ed3e356b90fdeec4bf97ba84e13173d3515947f804730	
+tx0/ts:identical-branches	true	ts/Rocket.Chat	packages/models/src/models/TeamMember.ts	45	b54b0710154a21a7f9adf6817d15cfc19fb77a918cb3c2dee820319e3855ddd4	
 tx0/ts:identical-branches	true	ts/Rocket.Chat	packages/models/src/models/TeamMember.ts	59	7491a577b58c18557959d7903782b1e521810e433fd0edf69a46dde3694ae8e3	
 tx0/ts:identical-branches	true	ts/Rocket.Chat	packages/models/src/models/TeamMember.ts	89	041be633d5b80ddac277a5b7ef7602fba4d5bd72c759a885a7315e0941122eb0	
+tx0/ts:identical-branches	true	ts/Rocket.Chat	packages/mp3-encoder/src/lame/Lame.ts	331	757290e9b7ab6d5d091f92baf39274b72d7d968aa68d1861a9492b0498d2bc64	
 tx0/ts:identical-branches	intended	ts/TypeScript	src/testRunner/unittests/sys/symlinkWatching.ts	255	2a35422461f63402ca74c79020b79ed475bb0d5b080354d025c1289ccb7d7837	test expectations in unittests directory
 tx0/ts:identical-branches	true	ts/angular	packages/compiler-cli/src/ngtsc/annotations/ng_module/src/handler.ts	1101	3577a02b348d5d7deed5817c9343c0687f5b5df41e9f14d1f42734e583cff838	
 tx0/ts:identical-branches	intended	ts/cal.diy	.yarn/releases/yarn-4.12.0.cjs	290	f5e6570c3a2d899d3f29d3c2fb7cd368f925d597d06226777080d98e568ea2cc	vendored bundle or Yarn release
@@ -1682,6 +1690,7 @@ tx0/ts:identical-branches	true	ts/excalidraw	packages/element/src/binding.ts	455
 tx0/ts:identical-branches	true	ts/excalidraw	packages/element/src/binding.ts	595	f1c34f2e4dbfa529c75de9beb6bb6839f1c84ad6e1a63802cd992f698eeb0ac2	
 tx0/ts:identical-branches	intended	ts/insomnia	packages/insomnia/bin/yarn-standalone.js	66337	1012a697701de09bcfa7e8b65ecee986806411474f676308100741cfd80c33ff	vendored bundle
 tx0/ts:identical-branches	intended	ts/jest	.yarn/releases/yarn-4.18.0.cjs	292	25d62863c01fde20fd042577deb9bd6af281bfdd6726f899149d0a57df46f3b1	vendored bundle or Yarn release
+tx0/ts:identical-branches	true	ts/lobehub	packages/model-runtime/src/providers/qwen/index.ts	61	ada3a3c59b62973fead02434fb3bc127cc6e3a21f4b4bc5deeacd8ac51560931	
 tx0/ts:identical-branches	true	ts/lobehub	src/libs/better-auth/email-templates/workspace-member-removed.ts	13	246743bb42515c2d72e1ce10198b9cda9157d046e47378a50121a96fe80ea1a7	
 tx0/ts:identical-branches	true	ts/lobehub	src/libs/better-auth/email-templates/workspace-member-removed.ts	17	cadcc9c3141c49a92f04a30c1c4e802b1cd4f100a0ccd9ea0a21a31d4cf44687	
 tx0/ts:identical-branches	true	ts/lobehub	src/utils/gitignore.ts	82	1c06708a302e3c4034d1a4e49f46e5c6e3e66e7ce4d7bf2070b63b95394c93a7	
@@ -1693,7 +1702,9 @@ tx0/ts:identical-branches	true	ts/payload	packages/ui/src/views/Document/generat
 tx0/ts:identical-branches	intended	ts/storybook	.yarn/releases/yarn-4.18.0.cjs	292	25d62863c01fde20fd042577deb9bd6af281bfdd6726f899149d0a57df46f3b1	vendored bundle or Yarn release
 tx0/ts:identical-branches	intended	ts/strapi	.yarn/releases/yarn-4.18.1.cjs	292	25d62863c01fde20fd042577deb9bd6af281bfdd6726f899149d0a57df46f3b1	vendored bundle or Yarn release
 tx0/ts:identical-branches	true	ts/vscode	src/vs/editor/contrib/dnd/browser/dragAndDropCommand.ts	86	959d5cb5bf457e790512984a97fc7717082bf1bb69f9924f70f6e3ecc98868cd	
+tx0/ts:identical-branches	true	ts/vscode	src/vs/editor/contrib/inlineCompletions/browser/view/inlineEdits/inlineEditsViews/inlineEditsWordReplacementView.ts	226	a4d22b7f4509eab2138abdae2c18b58c3487c318a804a0dffc5a3edef582d665	both arms primaryActiveStyles, the other style is never used
 tx0/ts:identical-branches	true	ts/vscode	src/vs/workbench/contrib/comments/browser/commentNode.ts	348	568fb563e535e590bd8d819f2b6cec2fe603b18c95b69e2ea05507b6a5c76f6d	
+tx0/ts:identical-branches	true	ts/vscode	src/vs/workbench/contrib/notebook/browser/viewModel/baseCellViewModel.ts	306	cb94ecbf7911120caf9652e806a63d417c5661b490430d0a1ad248f1698bd0fd	
 tx0/ts:identical-operands	true	go/traefik	webui/src/components/resources/DetailsCard.tsx	20	6f5286062662a808afcf6dd973f9d021250fd2a9111e15c1146ca1adbbc012e2	
 tx0/ts:identical-operands	true	js/Ghost	koenig/kg-default-cards/src/cards/embed/twitter.ts	82	7052f8b20cd2a12b485615480461203cd377fb1457d39861826aafc93aa03145	
 tx0/ts:identical-operands	intended	js/babel	.yarn/releases/yarn-4.17.0.cjs	292	65e003bc56aaa5f95915048c14e76717bd34c44e5198c9f8951a71a9bf2b3265	vendored bundle or Yarn release

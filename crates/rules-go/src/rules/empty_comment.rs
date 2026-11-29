@@ -14,7 +14,7 @@ pub(crate) struct EmptyComment(RuleInfo);
 
 impl EmptyComment {
     pub(crate) fn new() -> Self {
-        Self(info("empty-comment", Tier::Strict, Level::Warning, &["style"], "a block comment has no text"))
+        Self(info("empty-comment", Tier::All, Level::Warning, &["style"], "a block comment has no text"))
     }
 }
 

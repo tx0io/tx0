@@ -3,8 +3,8 @@ use tx0_python::kind::{ATTRIBUTE_EXPR, CALL_EXPR, DICT_EXPR, NAME};
 use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
+use super::format_arguments::parse;
 use super::info;
-use super::percent_format::parse;
 use crate::api::{Args, callee, callee_last, qualified, sole_value};
 use crate::scope::Scopes;
 use crate::syntax::{string_value, unparen};

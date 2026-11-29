@@ -12,7 +12,7 @@ impl TypeNaming {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "type-naming",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a class, interface, enum or record name does not match the configured pattern",

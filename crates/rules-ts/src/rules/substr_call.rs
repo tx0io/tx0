@@ -17,7 +17,7 @@ impl SubstrCall {
     pub(crate) fn new() -> Self {
         Self(info(
             "substr-call",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the legacy string method `substr` is called",

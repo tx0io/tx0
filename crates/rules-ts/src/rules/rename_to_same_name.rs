@@ -19,7 +19,7 @@ impl RenameToSameName {
     pub(crate) fn new() -> Self {
         Self(info(
             "rename-to-same-name",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["style"],
             "an import, export or pattern spells out a rename whose target equals its source",

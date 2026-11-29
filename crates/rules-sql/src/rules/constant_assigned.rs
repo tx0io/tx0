@@ -5,7 +5,8 @@ use tx0_sql::kind::{ASSIGN_STMT, NAME_REF};
 use super::info;
 use crate::scope::{DeclKind, Scopes};
 
-/// A PL/SQL `CONSTANT` cannot be assigned after its declaration; Oracle rejects the code.
+/// A PL/SQL `CONSTANT` cannot be assigned after its declaration; Oracle rejects the code
+/// when it compiles the block. Reported is an assignment to a local declared `CONSTANT`.
 pub(crate) struct ConstantAssigned(RuleInfo);
 
 impl ConstantAssigned {

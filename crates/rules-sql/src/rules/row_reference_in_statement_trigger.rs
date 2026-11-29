@@ -7,7 +7,8 @@ use super::info;
 use crate::syntax::dialect;
 
 /// `:NEW` and `:OLD` exist only in row-level Oracle triggers; in a trigger without `FOR EACH
-/// ROW` Oracle rejects them.
+/// ROW` Oracle rejects them, and the trigger does not compile. Compound and `INSTEAD OF`
+/// triggers are left alone.
 pub(crate) struct RowReferenceInStatementTrigger(RuleInfo);
 
 impl RowReferenceInStatementTrigger {

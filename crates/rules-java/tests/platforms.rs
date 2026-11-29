@@ -455,6 +455,9 @@ fn always_granting_decision() {
     example(
         "always-granting-decision",
         r#"
+import org.springframework.security.access.AccessDecisionVoter;
+import org.springframework.security.access.PermissionEvaluator;
+
 class Voter implements AccessDecisionVoter<Object> {
   public int vote(Object a, Object o, Object c) { // want "grants every request"
     return ACCESS_GRANTED;

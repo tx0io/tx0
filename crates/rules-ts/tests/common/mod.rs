@@ -2,10 +2,44 @@
 
 use std::fmt::Write as _;
 
+use tx0_config::ParamValue;
 use tx0_rule::Rule;
-use tx0_rule::testing::{Variant, check_example, check_variants};
+use tx0_rule::testing::{Setup, Variant, check_example, check_example_as, check_variants, check_variants_as};
 use tx0_ts::Dialect;
 use tx0_ts_rules::{pack_with, rules};
+
+/// Checks a rule on an annotated example and its variants in one dialect only, as `setup`
+/// says and without the variants named in `skipped`. The example need not parse without
+/// errors, for rules about forms the parser reports.
+#[allow(dead_code)]
+pub(crate) fn example_in(name: &str, dialect: Dialect, setup: &Setup<'_>, skipped: &[&str], text: &str) {
+    let rule = rule(name);
+    let pack = pack_with(dialect, Vec::new());
+    check_example_as(&pack, rule.as_ref(), text, setup);
+    let variants: Vec<Variant> = VARIANTS.iter().copied().filter(|(v, _)| !skipped.contains(v)).collect();
+    check_variants_as(&pack, rule.as_ref(), text, &variants, setup);
+}
+
+/// [`example_in`] for TypeScript in a file at `path`, for rules that look at the name of
+/// the file.
+#[allow(dead_code)]
+pub(crate) fn example_at(name: &str, path: &str, text: &str) {
+    example_in(name, Dialect::TYPESCRIPT, &Setup { path, ..Setup::default() }, &[], text);
+}
+
+/// [`example_in`] for TypeScript with the limit `max` of a metric rule set low, so that a
+/// small example goes over it.
+#[allow(dead_code)]
+pub(crate) fn example_max(name: &str, max: i64, text: &str) {
+    let params = [("max", ParamValue::Integer(max))];
+    example_in(
+        name,
+        Dialect::TYPESCRIPT,
+        &Setup { path: "a.ts", params: &params, ..Setup::default() },
+        &[],
+        text,
+    );
+}
 
 pub(crate) fn rule(name: &str) -> Box<dyn Rule> {
     rules().into_iter().find(|r| r.info().id == format!("tx0/ts:{name}")).expect("rule exists")

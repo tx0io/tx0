@@ -13,7 +13,7 @@ impl TypeParameterNaming {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "type-parameter-naming",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "the name of a type parameter does not match the configured pattern",

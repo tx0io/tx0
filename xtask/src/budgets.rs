@@ -43,6 +43,26 @@ const BUDGETS: &[(&str, &str, Limit)] = &[
     ("analyze", "tsx", Limit::AtLeast(2.0)),
     ("analyze", "java", Limit::AtLeast(3.0)),
     ("analyze", "c", Limit::AtLeast(1.5)),
+    // Each tier of a pack as a whole, so that a tier does not get slow by rules added to it
+    // one at a time, each within its own budget.
+    ("analyze-default", "go", Limit::AtLeast(TIER_FLOORS[0][0])),
+    ("analyze-default", "python", Limit::AtLeast(TIER_FLOORS[0][1])),
+    ("analyze-default", "typescript", Limit::AtLeast(TIER_FLOORS[0][2])),
+    ("analyze-default", "tsx", Limit::AtLeast(TIER_FLOORS[0][3])),
+    ("analyze-default", "java", Limit::AtLeast(TIER_FLOORS[0][4])),
+    ("analyze-default", "c", Limit::AtLeast(TIER_FLOORS[0][5])),
+    ("analyze-recommended", "go", Limit::AtLeast(TIER_FLOORS[1][0])),
+    ("analyze-recommended", "python", Limit::AtLeast(TIER_FLOORS[1][1])),
+    ("analyze-recommended", "typescript", Limit::AtLeast(TIER_FLOORS[1][2])),
+    ("analyze-recommended", "tsx", Limit::AtLeast(TIER_FLOORS[1][3])),
+    ("analyze-recommended", "java", Limit::AtLeast(TIER_FLOORS[1][4])),
+    ("analyze-recommended", "c", Limit::AtLeast(TIER_FLOORS[1][5])),
+    ("analyze-strict", "go", Limit::AtLeast(TIER_FLOORS[2][0])),
+    ("analyze-strict", "python", Limit::AtLeast(TIER_FLOORS[2][1])),
+    ("analyze-strict", "typescript", Limit::AtLeast(TIER_FLOORS[2][2])),
+    ("analyze-strict", "tsx", Limit::AtLeast(TIER_FLOORS[2][3])),
+    ("analyze-strict", "java", Limit::AtLeast(TIER_FLOORS[2][4])),
+    ("analyze-strict", "c", Limit::AtLeast(TIER_FLOORS[2][5])),
     ("parse-allocations", "go", Limit::AtMost(15.0)),
     ("parse-allocations", "python", Limit::AtMost(8.0)),
     ("parse-allocations", "typescript", Limit::AtMost(10.0)),
@@ -61,6 +81,12 @@ const BUDGETS: &[(&str, &str, Limit)] = &[
     // The target on a quiet machine is 50; the ceiling leaves room for slow and busy ones.
     ("hook", "sample", Limit::AtMost(150.0)),
 ];
+
+/// Floors in MB/s for the analysis with the rules of `default`, `recommended` and `strict`,
+/// for go, python, typescript, tsx, java and c. A tier is a part of the next one, so its
+/// floor is at least the floor of the whole pack at `all`.
+const TIER_FLOORS: [[f64; 6]; 3] =
+    [[0.8, 5.0, 2.0, 2.0, 3.0, 1.5], [0.8, 5.0, 2.0, 2.0, 3.0, 1.5], [0.8, 5.0, 2.0, 2.0, 3.0, 1.5]];
 
 /// The most that one rule may cost of the analysis of its language on the samples, in
 /// percent, without the shared facts it asks for. The costliest takes about 2.5 % now.
@@ -237,7 +263,15 @@ mod tests {
     #[test]
     fn every_sample_has_budgets() {
         for (label, _) in SAMPLES {
-            for stage in ["parse", "analyze", "parse-allocations", "analyze-allocations"] {
+            for stage in [
+                "parse",
+                "analyze",
+                "analyze-default",
+                "analyze-recommended",
+                "analyze-strict",
+                "parse-allocations",
+                "analyze-allocations",
+            ] {
                 assert!(BUDGETS.iter().any(|(s, t, _)| s == &stage && t == label), "{stage} {label}");
             }
         }

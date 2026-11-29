@@ -26,6 +26,7 @@ tx0-kotlin-rules.workspace = true
 tx0-python-rules.workspace = true
 tx0-sql-rules.workspace = true
 tx0-ts-rules.workspace = true
+tx0-ts.workspace = true
 tx0-dockerfile-rules.workspace = true
 tx0-terraform-rules.workspace = true
 tx0-yaml-rules.workspace = true

@@ -20,7 +20,7 @@ impl GraphemeInRegexClass {
             Tier::Default,
             Level::Warning,
             &["bug"],
-            "a character class of a regular expression contains a combining mark or joiner, so it matches the parts of a character separately, not the character",
+            "a character class of a regular expression contains a combining mark or joiner, so it matches the parts of a character separately",
         ))
     }
 }

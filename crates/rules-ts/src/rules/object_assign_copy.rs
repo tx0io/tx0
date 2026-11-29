@@ -21,7 +21,7 @@ impl ObjectAssignCopy {
     pub(crate) fn new() -> Self {
         Self(info(
             "object-assign-copy",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["style"],
             "`Object.assign` copies into an object literal where a spread would",

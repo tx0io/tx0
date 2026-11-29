@@ -25,7 +25,7 @@ impl RedundantBooleanCast {
     pub(crate) fn new() -> Self {
         Self(info(
             "redundant-boolean-cast",
-            Tier::Recommended,
+            Tier::All,
             Level::Warning,
             &["style"],
             "a value is converted to a boolean where it is tested as one already",

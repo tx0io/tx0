@@ -18,7 +18,7 @@ impl DeepNesting {
     pub(crate) fn new() -> Self {
         Self(info_with(
             "deep-nesting",
-            Tier::Strict,
+            Tier::All,
             Level::Warning,
             &["maintainability"],
             "control statements are nested deeper than the limit",

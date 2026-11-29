@@ -11,6 +11,13 @@ pub(crate) fn rule(name: &str) -> Box<dyn Rule> {
     rules().into_iter().find(|r| r.info().id == format!("tx0/php:{name}")).expect("rule exists")
 }
 
+/// The text after the fixes of rule `name` on `text`, and their applicabilities. The shared
+/// helper checks that the fixed text parses and that the rule offers no fix on it any more.
+pub(crate) fn fixed(name: &str, text: &str) -> (String, Vec<tx0_diagnostics::Applicability>) {
+    let rule = rule(name);
+    tx0_rule::testing::fixed(&pack_with(Vec::new()), rule.as_ref(), text)
+}
+
 /// Checks a rule on an annotated example, which must be valid PHP, and its variants.
 pub(crate) fn example(name: &str, text: &str) {
     check(name, text, VARIANTS);

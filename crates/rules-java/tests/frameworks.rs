@@ -407,6 +407,7 @@ fn finalizers_on_exit() {
 class Shutdown {
   void run() {
     System.runFinalizersOnExit(true); // want "was removed in Java 11"
+    System.exit(0);
   }
 }
 "#,
