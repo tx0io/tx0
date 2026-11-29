@@ -566,9 +566,12 @@ impl Project {
         }
         // Imports on demand: of a package or of the member types of a type.
         let mut found = None;
+        let mut candidate = String::new();
         for import in summary.imports.iter().filter(|i| i.flags & flag::ON_DEMAND != 0) {
-            let base = summary.str(import.module);
-            let candidate = format!("{base}.{name}");
+            candidate.clear();
+            candidate.push_str(summary.str(import.module));
+            candidate.push('.');
+            candidate.push_str(name);
             match self.lookup(&candidate, file) {
                 Lookup::Found(t) if found.is_none_or(|f| f == t) => found = Some(t),
                 Lookup::Found(_) | Lookup::Ambiguous => return Some(Resolved::Unknown),
@@ -578,13 +581,16 @@ impl Project {
         if let Some(t) = found {
             return Some(Resolved::Type(t));
         }
-        if let Lookup::Found(t) = self.lookup(&format!("java.lang.{name}"), file) {
+        candidate.clear();
+        candidate.push_str("java.lang.");
+        candidate.push_str(name);
+        if let Lookup::Found(t) = self.lookup(&candidate, file) {
             return Some(Resolved::Type(t));
         }
         if JAVA_LANG.contains(&name) {
             // A package imported on demand could hold a type of the same name, but then the
             // name would be ambiguous and the file would not compile.
-            return Some(Resolved::External(format!("java.lang.{name}").into()));
+            return Some(Resolved::External(candidate.into()));
         }
         if qualified && name.starts_with(|c: char| c.is_ascii_lowercase()) {
             return None;
