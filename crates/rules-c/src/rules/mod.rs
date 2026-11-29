@@ -725,15 +725,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
 
 /// Metadata of a rule in the `tx0/c` package, at version 1 and without parameters.
 fn info(name: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> RuleInfo {
-    RuleInfo {
-        id: format!("tx0/c:{name}"),
-        tier,
-        level,
-        tags: tags.iter().map(|t| (*t).to_owned()).collect(),
-        params: Vec::new(),
-        summary: summary.to_owned(),
-        version: 1,
-    }
+    RuleInfo::new("c", name, tier, level, tags, summary)
 }
 
 /// Functions of the C library that the rules know by name. A file that defines one of
@@ -880,16 +872,11 @@ fn is_null(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
 
 /// Metadata of a rule with integer parameters, given as name, default and description.
 fn info_with(name: &str, tier: Tier, tags: &[&str], summary: &str, params: &[(&str, i64, &str)]) -> RuleInfo {
-    let mut info = info(name, tier, Level::Warning, tags, summary);
-    info.params = params
-        .iter()
-        .map(|(name, default, description)| tx0_config::Param {
-            name: (*name).to_owned(),
-            default: tx0_config::ParamValue::Integer(*default),
-            description: (*description).to_owned(),
-        })
-        .collect();
-    info
+    info(name, tier, Level::Warning, tags, summary).with_params(
+        params.iter().map(|&(name, default, description)| {
+            (name, tx0_config::ParamValue::Integer(default), description)
+        }),
+    )
 }
 
 /// Whether a node certainly has at most `max` lines of code, judged by its newlines alone:

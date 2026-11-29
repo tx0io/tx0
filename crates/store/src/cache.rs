@@ -87,6 +87,19 @@ impl Cache {
         }
     }
 
+    /// Stores an object if the store takes it. A cache only saves work, so a write that fails
+    /// costs no more than the reuse of this object; this is for callers that could only
+    /// ignore the error of [`Cache::insert`].
+    pub fn offer(&self, name: Fingerprint, bytes: &[u8]) {
+        // Losing a cache entry is harmless, see above.
+        drop(self.insert(name, bytes));
+    }
+
+    /// Writes buffered objects out if it can, for the reason [`Cache::offer`] gives.
+    pub fn offer_sync(&self) {
+        drop(self.sync());
+    }
+
     /// Catches up with other processes.
     ///
     /// # Errors

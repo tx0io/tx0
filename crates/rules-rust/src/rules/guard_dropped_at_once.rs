@@ -2,7 +2,8 @@ use tx0_rule::Context;
 use tx0_rust::kind::{FIELD_EXPR, LET_STMT, METHOD_CALL_EXPR, PATH_EXPR, TRY_EXPR, WILDCARD_PAT};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{MethodCall, one_line};
+use crate::syntax::MethodCall;
+use crate::syntax::one_line_cut;
 
 declare! {
     /// `let _ = mutex.lock();` locks and unlocks at once: `_` is not a binding, so the guard
@@ -50,7 +51,7 @@ impl GuardDroppedAtOnce {
                 continue;
             }
             if let Some(call) = lock_call(value) {
-                let text = one_line(cx, call);
+                let text = one_line_cut(cx, call);
                 cx.report(statement, format!("the guard of `{text}` is released at once"))
                     .note("bind it to a name, as `let _guard = ...`, to hold the lock")
                     .emit();

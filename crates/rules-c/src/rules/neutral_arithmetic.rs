@@ -61,8 +61,7 @@ impl Rule for NeutralArithmetic {
             if !neutral || !super::as_written(&scopes, expr) {
                 continue;
             }
-            cx.report(expr, format!("`{}` leaves the value unchanged", crate::syntax::one_line(cx, expr)))
-                .emit();
+            cx.report(expr, format!("`{}` leaves the value unchanged", cx.one_line(expr))).emit();
         }
     }
 }

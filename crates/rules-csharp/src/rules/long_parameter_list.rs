@@ -23,11 +23,11 @@ impl LongParameterList {
             &["maintainability"],
             "a method or constructor has more parameters than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_parameters".to_owned(),
-            default: ParamValue::Integer(7),
-            description: "the most parameters a method may have".to_owned(),
-        }];
+        info.params = vec![Param::new(
+            "max_parameters",
+            ParamValue::Integer(7),
+            "the most parameters a method may have",
+        )];
         Self(info)
     }
 }

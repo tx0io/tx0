@@ -2,7 +2,7 @@ use tx0_diagnostics::Applicability;
 use tx0_php::kind::*;
 use tx0_rule::{Context, replace};
 
-use crate::syntax::{may_vary, operation, same_tokens};
+use crate::syntax::{may_vary, operation, same_tokens_any_case};
 
 rule! {
     /// `$total = $total + $price;` or `$name = $name ?? 'x';`: the compound forms `+=`,
@@ -25,7 +25,7 @@ fn check(cx: &mut Context<'_>) {
             continue;
         }
         let Some(inner) = operation(outer.right) else { continue };
-        if outer.right.kind() != BINARY_EXPR || !same_tokens(inner.left, outer.left) {
+        if outer.right.kind() != BINARY_EXPR || !same_tokens_any_case(inner.left, outer.left) {
             continue;
         }
         let op = String::from_utf8_lossy(inner.op.text()).into_owned();

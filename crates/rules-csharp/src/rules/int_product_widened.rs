@@ -3,7 +3,7 @@ use tx0_csharp::kind::{ASSIGN_EXPR, FIELD_DECL, LOCAL_DECL, NAME, VAR_DECLARATOR
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{int_value, one_line, operation, unparen};
+use crate::syntax::{int_value, operation, snippet, unparen};
 use crate::types::{type_child, type_of, type_text};
 
 use super::info;
@@ -73,7 +73,7 @@ impl Rule for IntProductWidened {
             {
                 continue;
             }
-            let shown = one_line(cx, expr);
+            let shown = snippet(expr);
             cx.report(expr, format!("`{shown}` is computed in `int` and may overflow before it is widened"))
                 .note("cast one operand to `long` first")
                 .emit();

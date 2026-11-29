@@ -2,10 +2,8 @@
 
 use std::cell::RefCell;
 
-use tx0_rule::Context;
-
 use crate::scope::{BindingKind, Scopes, Target, index_u32};
-use tx0_syntax::{Element, NodeId, SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree};
+use tx0_syntax::{Element, NodeId, SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree, shape};
 use tx0_ts::kind::{
     ARG_LIST, ARRAY_EXPR, ARROW_FUNCTION, ASSIGN_EXPR, ASYNC_KW, AWAIT_EXPR, BANG, BIGINT, BINARY_EXPR,
     BLOCK, BREAK_STMT, CALL_EXPR, CASE_CLAUSE, CATCH_CLAUSE, CLASS_BODY, CLASS_EXPR, COLON, COMMA,
@@ -17,6 +15,13 @@ use tx0_ts::kind::{
     SET_ACCESSOR, SOURCE_FILE, STAR, STATIC_BLOCK, STRING, SWITCH_STMT, TAGGED_TEMPLATE_EXPR, TEMPLATE_EXPR,
     THIS_EXPR, THROW_STMT, TRUE_KW, TRY_STMT, TYPE_ANNOTATION, TYPE_PARAMS, WHILE_STMT, YIELD_EXPR,
 };
+
+pub(crate) use tx0_syntax::shape::same_tokens;
+
+/// An expression without the parentheses around it.
+pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    shape::innermost(node, PAREN_EXPR)
+}
 
 /// Nodes whose body runs as a function of its own, later or never, rather than as part of
 /// the code around it. Class field initializers and static blocks count, since they run
@@ -35,14 +40,6 @@ pub(crate) const FUNCTIONS: [SyntaxKind; 9] = [
 
 /// Statements that repeat their body.
 pub(crate) const LOOPS: [SyntaxKind; 5] = [FOR_STMT, FOR_IN_STMT, FOR_OF_STMT, WHILE_STMT, DO_STMT];
-
-/// Whether two nodes consist of the same tokens, ignoring whitespace and comments.
-pub(crate) fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
-    fn significant(n: SyntaxNode<'_>) -> impl Iterator<Item = (SyntaxKind, &[u8])> {
-        n.tokens().filter(|t| !t.text().is_empty()).map(|t| (t.kind(), t.text()))
-    }
-    significant(a).eq(significant(b))
-}
 
 /// A hash of the tokens [`same_tokens`] compares: nodes with the same tokens have the same
 /// hash, so nodes can be grouped by it and compared only within a group.
@@ -87,22 +84,6 @@ pub(crate) fn may_vary(expr: SyntaxNode<'_>) -> bool {
 /// Whether the expression reads a variable, as opposed to being made of constants only.
 pub(crate) fn has_name(expr: SyntaxNode<'_>) -> bool {
     expr.descendants().any(|n| n.kind() == NAME_REF)
-}
-
-/// The node without enclosing parentheses.
-pub(crate) fn unparen(mut node: SyntaxNode<'_>) -> SyntaxNode<'_> {
-    while node.kind() == PAREN_EXPR {
-        match node.first_child() {
-            Some(inner) => node = inner,
-            None => break,
-        }
-    }
-    node
-}
-
-/// The source text of a node on one line, for messages.
-pub(crate) fn one_line(cx: &Context<'_>, node: SyntaxNode<'_>) -> String {
-    cx.text_of(node).split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// A binary expression or an assignment, taken apart. The operator can be several adjacent

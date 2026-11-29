@@ -5,7 +5,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
 use crate::scope::{DeclKind, Scopes};
-use crate::syntax::{literal_string, one_line, operation, unparen};
+use crate::syntax::{literal_string, operation, unparen};
 use crate::types::{Derived, derivations};
 
 /// `s == "yes"` and `a == b` for two arrays: `==` compares where the strings are, not what
@@ -58,7 +58,7 @@ impl Rule for StringComparison {
             }
             let what = if literal {
                 let string = if literal_string(left).is_some() { left } else { right };
-                format!("the comparison with {} compares addresses, not characters", one_line(cx, string))
+                format!("the comparison with {} compares addresses, not characters", cx.one_line(string))
             } else {
                 "the arrays are compared by their addresses, not their contents".to_owned()
             };

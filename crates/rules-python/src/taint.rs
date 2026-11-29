@@ -376,7 +376,7 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
     if !tree.errors().is_empty() {
         b.set_flags(flag::INCOMPLETE);
     }
-    if crate::naming::is_test_path(path) || crate::naming::is_stub(path) {
+    if cx.in_test_file() || crate::naming::is_stub(path) {
         b.set_flags(flag::TEST_FILE);
         return b.finish();
     }

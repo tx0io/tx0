@@ -97,8 +97,8 @@ gh release delete v0.0.0-rc.ci1 --repo tx0io/tx0 --yes --cleanup-tag
 `.github/workflows/crates-io.yml` publishes the workspace with crates.io Trusted
 Publishing when run by hand on a release tag (`gh workflow run crates-io.yml --ref
 v0.2.0`), after the release workflow has finished. It publishes the crates that `tx0`
-needs, in the order of their dependencies; `tx0-query`, `tx0-query-reference`,
-`tx0-testkit` and `xtask` have `publish = false`.
+needs, in the order of their dependencies; `tx0-sym`, `tx0-testkit` and `xtask` have
+`publish = false`.
 
 The crates require each other in exactly the workspace version (`version = "=..."` in
 `[workspace.dependencies]`), which `cargo xtask release` keeps in step. Dependencies

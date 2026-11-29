@@ -54,7 +54,7 @@ impl Rule for ConsecutiveAppends {
                     .take_while(|s| append_receiver(**s).is_some_and(|r| same_tokens(r, receiver)))
                     .count();
                 if run >= 3 {
-                    let text = crate::syntax::one_line(cx, receiver);
+                    let text = cx.one_line(receiver);
                     cx.report(
                         stmts[at],
                         format!("{run} `append` calls on `{text}` in a row; one `extend` does the same"),

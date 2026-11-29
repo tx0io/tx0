@@ -53,7 +53,7 @@ impl Rule for IdentityOnLiteral {
                 format!(
                     "`{}` compares identity with the literal `{}`",
                     if equal == "==" { "===" } else { "!==" },
-                    one_line(constant)
+                    snippet(constant)
                 ),
             )
             .note(format!("use `{equal}` to compare values"))

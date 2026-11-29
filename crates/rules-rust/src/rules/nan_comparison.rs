@@ -2,7 +2,8 @@ use tx0_rule::Context;
 use tx0_rust::kind::{BIN_EXPR, PATH_EXPR};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{ends_with, one_line, operation, path_text, unparen};
+use crate::syntax::one_line_cut;
+use crate::syntax::{ends_with, operation, path_text, unparen};
 
 declare! {
     /// `x == f64::NAN` is always false, and `x != f64::NAN` always true: NaN compares unequal
@@ -32,7 +33,7 @@ impl NanComparison {
                 continue;
             };
             let outcome = if op.operator == "!=" { "true" } else { "false" };
-            let text = one_line(cx, other);
+            let text = one_line_cut(cx, other);
             cx.report(expr, format!("this comparison with NaN is always {outcome}"))
                 .note(format!("`{text}.is_nan()` tests for NaN"))
                 .emit();

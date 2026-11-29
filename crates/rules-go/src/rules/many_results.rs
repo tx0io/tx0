@@ -21,11 +21,8 @@ impl ManyResults {
             &["maintainability"],
             "a function returns more results than the configured maximum",
         );
-        info.params = vec![Param {
-            name: "max_results".to_owned(),
-            default: ParamValue::Integer(3),
-            description: "the most results a function may return".to_owned(),
-        }];
+        info.params =
+            vec![Param::new("max_results", ParamValue::Integer(3), "the most results a function may return")];
         Self(info)
     }
 }

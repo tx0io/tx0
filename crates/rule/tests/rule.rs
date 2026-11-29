@@ -108,6 +108,7 @@ fn pack(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         },
         comment_body: |c| c.strip_prefix("//").unwrap_or(c),
         skips: |path| path.starts_with("testdata/"),
+        tests: |_| false,
         generated: |text| text.starts_with("// Code generated"),
         imports: None,
         rules,

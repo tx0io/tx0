@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{asserted, calls_named, one_line, same_tokens, unparen};
+use crate::syntax::{asserted, calls_named, same_tokens, unparen};
 
 /// `items.addAll(items)`, `items.removeAll(items)`, `items.retainAll(items)` and
 /// `items.containsAll(items)` pass a collection to its own bulk method. Adding a list to
@@ -56,7 +56,7 @@ impl Rule for SelfBulkOperation {
             if !plain(receiver) || !same_tokens(unparen(receiver), unparen(arg)) || asserted(expr) {
                 continue;
             }
-            let text = one_line(cx, receiver);
+            let text = cx.one_line(receiver);
             let name = String::from_utf8_lossy(call.name.text()).into_owned();
             cx.report(expr, format!("`{text}` is passed to its own `{name}`"))
                 .note("a different collection was probably meant as the argument")

@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{int_literal, one_line, operation, unparen};
+use crate::syntax::{int_literal, operation, unparen};
 
 /// `(flags & 0x4) == 0x8` is never true: the mask keeps only bit 2, so the result cannot
 /// have bit 3 set. Likewise `(flags | 0x4) == 0x8` is never true, since the result always
@@ -66,7 +66,7 @@ impl Rule for ImpossibleMask {
             };
             let Some(equal) = always_equal else { continue };
             let outcome = (op.operator == "==") == equal;
-            let text = one_line(cx, expr);
+            let text = cx.one_line(expr);
             cx.report(expr, format!("`{text}` is always {outcome}"))
                 .note("the mask and the constant decide the outcome; one of them is wrong")
                 .emit();

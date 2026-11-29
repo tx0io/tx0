@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
-use crate::syntax::{one_line, unparen};
+use crate::syntax::unparen;
 
 /// `if key in []:`, `x not in ()`: nothing is a member of an empty list, tuple or dict, so
 /// `in` is always false and `not in` always true. The collection was probably meant to
@@ -56,7 +56,7 @@ impl Rule for EmptyMembership {
                 if !empty_display(right) {
                     continue;
                 }
-                let shown = one_line(cx, right);
+                let shown = cx.one_line(right);
                 let always = if negated { "true" } else { "false" };
                 cx.report(compare, format!("nothing is in `{shown}`, so this test is always {always}"))
                     .emit();

@@ -5,7 +5,6 @@ use tx0_rule::{Context, Rule, Triggers};
 use super::info;
 use crate::decl::names_type;
 use crate::scope::Scopes;
-use crate::syntax::one_line;
 
 /// `throw new RuntimeException("not found")` gives callers nothing to tell this failure
 /// from any other: they can only catch every exception of that kind. A specific class,
@@ -51,7 +50,7 @@ impl Rule for BroadThrow {
                 continue;
             };
             if GENERIC.iter().any(|q| names_type(&scopes, ty, q)) {
-                let name = one_line(cx, ty);
+                let name = cx.one_line(ty);
                 cx.report(ty, format!("a generic `{name}` is thrown"))
                     .note("throw a class that callers can catch on its own")
                     .emit();

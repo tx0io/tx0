@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{one_line, operation, unparen};
+use crate::syntax::{operation, snippet, unparen};
 use crate::types::{declared_type, is_integral, type_child, type_of, type_text};
 
 /// In `double ratio = done / total;` with integer operands, the division happens in integers
@@ -66,7 +66,7 @@ fn check_division(cx: &mut Context<'_>, expr: SyntaxNode<'_>) {
     }
     let integral = |e: SyntaxNode<'_>| type_of(e).is_some_and(|t| is_integral(&t));
     if integral(op.left) && integral(op.right) {
-        let shown = one_line(cx, expr);
+        let shown = snippet(expr);
         cx.report(expr, format!("`{shown}` divides integers and drops the fraction before it is stored"))
             .note("cast one operand to a floating-point type to keep the fraction")
             .emit();

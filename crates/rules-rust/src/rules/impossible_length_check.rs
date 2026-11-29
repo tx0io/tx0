@@ -2,7 +2,8 @@ use tx0_rule::Context;
 use tx0_rust::kind::BIN_EXPR;
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{MethodCall, int_value, one_line, operation, unparen};
+use crate::syntax::one_line_cut;
+use crate::syntax::{MethodCall, int_value, operation, unparen};
 
 declare! {
     /// `v.len() < 0` is never true and `v.len() >= 0` always: a length or count is a
@@ -40,7 +41,7 @@ impl ImpossibleLengthCheck {
                 ">=" => "true",
                 _ => continue,
             };
-            let text = one_line(cx, expr);
+            let text = one_line_cut(cx, expr);
             cx.report(expr, format!("`{text}` is always {outcome}, since a length is never negative")).emit();
         }
     }

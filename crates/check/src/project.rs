@@ -135,7 +135,7 @@ pub(crate) fn remember_summary(
 ) {
     checker.project.put_summary(key, summary);
     if let Some(cache) = request.cache {
-        let _ = cache.insert(key, &summary.encode());
+        cache.offer(key, &summary.encode());
     }
 }
 
@@ -301,7 +301,7 @@ fn keep_result(
         put_bytes(&mut bytes, files[*i].path.as_bytes());
         put_bytes(&mut bytes, &outcome.encode());
     }
-    let _ = cache.insert(key, &bytes);
+    cache.offer(key, &bytes);
 }
 
 fn put(out: &mut Vec<u8>, mut n: u64) {
@@ -589,12 +589,11 @@ fn store_outcome(
     let stored = cache.get(manifest_key(key)).ok().flatten().and_then(|b| Outcome::decode(&b));
     let manifest = stored.unwrap_or_else(|| {
         let manifest = Outcome { deps: outcome.deps.clone(), findings: Vec::new() };
-        // A cache that cannot be written only makes the next check slower.
-        let _ = cache.insert(manifest_key(key), &manifest.encode());
+        cache.offer(manifest_key(key), &manifest.encode());
         manifest
     });
     let answers = answers_key(key, &manifest, project, memo);
-    let _ = cache.insert(answers, &outcome.encode());
+    cache.offer(answers, &outcome.encode());
     Some(answers)
 }
 

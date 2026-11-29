@@ -5,7 +5,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
-use crate::syntax::{calls_named, one_line, same_tokens, unparen};
+use crate::syntax::{calls_named, same_tokens, unparen};
 use crate::types::names_class;
 
 /// `Set.of("a", "b", "a")` and `Map.of("k", 1, "k", 2)` throw `IllegalArgumentException`
@@ -61,7 +61,7 @@ impl Rule for DuplicateFactoryElement {
                     continue;
                 }
                 if let Some(first) = keys[..i].iter().find(|k| simple(k) && same_tokens(**k, *key)) {
-                    let text = one_line(cx, *key);
+                    let text = cx.one_line(*key);
                     cx.report(
                         *key,
                         format!("`{text}` appears twice, so the call throws `IllegalArgumentException`"),

@@ -17,7 +17,7 @@
 
 use std::sync::Arc;
 
-use crate::intern::{Interner, sym};
+use crate::intern::Interner;
 use crate::text::{canonical_identifier, identifier_char, utf8_char};
 use crate::token::{Kind, LINE_START, Loc, SPACE, Token, punctuator, small};
 
@@ -196,7 +196,7 @@ impl Lexer {
     }
 
     /// Discards the rest of the current line.
-    pub(crate) fn skip_rest_of_line(&mut self, interner: &mut Interner) {
+    pub(crate) fn skip_rest_of_line(&mut self) {
         if let Some(t) = self.peeked {
             if t.kind == Kind::Eof || t.flags & LINE_START != 0 {
                 return;
@@ -204,7 +204,6 @@ impl Lexer {
             self.peeked = None;
         }
         self.skip_line();
-        let _ = interner;
     }
 
     /// A header name `<...>`, if one follows on this line.
@@ -744,7 +743,6 @@ pub(crate) fn single_token(
     if text.starts_with(b"//") || text.starts_with(b"/*") {
         return None;
     }
-    let _ = sym::EMPTY;
     Some((first.kind, first.sym))
 }
 

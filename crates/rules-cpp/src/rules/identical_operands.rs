@@ -8,7 +8,7 @@ use tx0_syntax::{SyntaxKind, SyntaxNode};
 
 use super::{as_written, info, names_resolve};
 use crate::scope::Scopes;
-use crate::syntax::{may_vary, one_line, operation, same_tokens, unparen};
+use crate::syntax::{may_vary, operation, same_tokens, unparen};
 use crate::types::type_of;
 
 /// `a == a`, `n - n`, `x && x`: an operator whose operands are the same expression gives
@@ -78,7 +78,7 @@ impl Rule for IdenticalOperands {
             if !names_resolve(&scopes, left) || !known_integers(&scopes, left) || !as_written(&scopes, expr) {
                 continue;
             }
-            let text = one_line(cx, left);
+            let text = cx.one_line(left);
             let operator = op.operator_text();
             cx.report(expr, format!("both operands of `{operator}` are `{text}`"))
                 .note(format!("the result {result}; one of the operands was probably meant to differ"))

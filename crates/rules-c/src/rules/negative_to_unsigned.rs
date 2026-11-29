@@ -61,7 +61,7 @@ impl Rule for NegativeToUnsigned {
         }
         found.sort_by_key(|n| n.text_range().start);
         for value in found {
-            let shown = crate::syntax::one_line(cx, value);
+            let shown = cx.one_line(value);
             cx.report(value, format!("`{shown}` is stored in an unsigned variable as its largest values"))
                 .emit();
         }
