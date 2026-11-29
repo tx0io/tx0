@@ -141,11 +141,6 @@ impl Cache {
     pub(crate) fn len(&self) -> usize {
         self.entries.len()
     }
-
-    pub(crate) fn clear(&mut self) {
-        self.entries.clear();
-        self.by_key.clear();
-    }
 }
 
 fn same(a: Option<&Arc<Macro>>, b: Option<&Arc<Macro>>) -> bool {

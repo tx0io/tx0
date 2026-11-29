@@ -44,7 +44,7 @@ use std::rc::Rc;
 
 use tx0_ir::{
     BlockId, Body, BodyFlags, BodyKind, Builder, Callee, Constant, Edge, FuncKey, Inst, OpKind, ParamKind,
-    Place, Span, Sym, Terminator, ValueId, Var,
+    Place, Span, Terminator, ValueId, Var,
 };
 use tx0_java::kind::*;
 use tx0_rule::Context;
@@ -1934,10 +1934,4 @@ fn char_value(raw: &[u8]) -> Option<i64> {
         _ => return None,
     };
     Some(i64::from(u32::from(c)))
-}
-
-/// The symbol of a value's source variable, if it has one.
-#[must_use]
-pub fn value_name(body: &Body, value: ValueId) -> Option<Sym> {
-    body.value(value).name
 }
