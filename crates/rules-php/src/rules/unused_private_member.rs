@@ -27,7 +27,9 @@ impl Mentions {
                     strings.push('\n');
                 }
                 VAR_NAME if previous.is_some_and(|p| p.kind() == COLON2) => {
-                    members.push(String::from_utf8_lossy(&token.text()[1..]).into_owned());
+                    members.push(
+                        String::from_utf8_lossy(token.text().get(1..).unwrap_or_default()).into_owned(),
+                    );
                 }
                 kind if previous.is_some_and(|p| matches!(p.kind(), ARROW | NULLSAFE_ARROW | COLON2))
                     && (kind == IDENT || tx0_php::kind::KEYWORDS.contains(kind)) =>

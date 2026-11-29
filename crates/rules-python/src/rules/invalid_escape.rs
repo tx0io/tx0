@@ -110,7 +110,8 @@ impl Rule for InvalidEscape {
             }
             let Some((first_token, first)) = bad.first() else { continue };
             let at = first_token.text_range().start + u32::try_from(first[0]).unwrap_or(0);
-            let shown = String::from_utf8_lossy(&first_token.text()[first[0]..first[0] + 2]).into_owned();
+            let Some(shown) = first_token.text().get(first[0]..first[0] + 2) else { continue };
+            let shown = String::from_utf8_lossy(shown).into_owned();
             let edits: Vec<Edit> = bad
                 .iter()
                 .flat_map(|(token, offsets)| {

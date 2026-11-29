@@ -35,8 +35,10 @@ impl UndocumentedUnsafeBlock {
                 let Some(token) = previous else { break };
                 comments.push_str(&comments_before(token));
                 if token.text().contains(&b'\n')
-                    || cx.text()[token.text_range().end as usize..keyword.text_range().start as usize]
-                        .contains('\n')
+                    || cx
+                        .text()
+                        .get(token.text_range().end as usize..keyword.text_range().start as usize)
+                        .is_none_or(|between| between.contains('\n'))
                 {
                     break;
                 }

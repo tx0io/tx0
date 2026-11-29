@@ -45,7 +45,9 @@ impl Rule for IfAfterClosingBrace {
             if previous.last_token().is_none_or(|t| t.text() != b"}") {
                 continue;
             }
-            let between = &text[previous.text_range().end as usize..stmt.text_range().start as usize];
+            let between = text
+                .get(previous.text_range().end as usize..stmt.text_range().start as usize)
+                .unwrap_or_default();
             if !between.contains('\n') {
                 let Some(keyword) = stmt.first_token() else { continue };
                 cx.report_span(

@@ -32,7 +32,10 @@ fn check(cx: &mut Context<'_>) {
         if string_value(last).is_none() || string_value(right).is_none() {
             continue;
         }
-        let between = &cx.text()[last.text_range().end as usize..right.text_range().start as usize];
+        let Some(between) = cx.text().get(last.text_range().end as usize..right.text_range().start as usize)
+        else {
+            continue;
+        };
         if !between.contains('\n') && !between.contains("//") && !between.contains("/*") {
             found.push((expr, op.text_range()));
         }

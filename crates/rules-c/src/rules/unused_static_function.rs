@@ -60,8 +60,10 @@ impl Rule for UnusedStaticFunction {
         for def in defs {
             let Some((name, at)) = defined_name(def) else { continue };
             let Ok(index) = names.binary_search(&at.text()) else { continue };
-            let head = &cx.text()[def.text_range().start as usize
-                ..def.children().last().map_or(def.text_range().end, |b| b.text_range().start) as usize];
+            let head_end = def.children().last().map_or(def.text_range().end, |b| b.text_range().start);
+            let Some(head) = cx.text().get(def.text_range().start as usize..head_end as usize) else {
+                continue;
+            };
             if counts[index] > 1
                 || head.contains("used")
                 || recovered(def)

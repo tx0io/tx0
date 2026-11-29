@@ -34,7 +34,7 @@ impl Rule for EmptyComment {
         let root = cx.tree().root();
         let comments = comments(cx);
         for &(start, end, _) in &comments.0 {
-            let comment = &text[start as usize..end as usize];
+            let comment = text.get(start as usize..end as usize).unwrap_or_default();
             let Some(body) = comment.strip_prefix(b"/*").and_then(|c| c.strip_suffix(b"*/")) else {
                 continue;
             };

@@ -18,7 +18,7 @@ fn check(cx: &mut Context<'_>) {
     let mut found = Vec::new();
     for value in values {
         for token in value.tokens().filter(|t| t.kind() == HASH) {
-            let digits = &token.text()[1..];
+            let digits = token.text().get(1..).unwrap_or_default();
             let valid = matches!(digits.len(), 3 | 4 | 6 | 8) && digits.iter().all(u8::is_ascii_hexdigit);
             if !valid {
                 found.push((

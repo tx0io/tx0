@@ -108,7 +108,8 @@ impl Rule for NodeBuiltinWithoutProtocol {
             if BUILTINS.binary_search(&module.as_str()).is_err() {
                 continue;
             }
-            let quote = String::from_utf8_lossy(&source.text()[..1]).into_owned();
+            let Some(quote) = source.text().get(..1) else { continue };
+            let quote = String::from_utf8_lossy(quote).into_owned();
             let replacement = format!("{quote}node:{module}{quote}");
             let span = shape::span_of(source);
             cx.report_span(

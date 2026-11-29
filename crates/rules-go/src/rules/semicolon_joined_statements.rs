@@ -53,7 +53,8 @@ impl Rule for SemicolonJoinedStatements {
                     Element::Node(stmt) => {
                         if let Some(end) = after_semicolon.take() {
                             let start = stmt.text_range().start;
-                            let same_line = !text[end as usize..start as usize].contains(&b'\n');
+                            let same_line =
+                                !text.get(end as usize..start as usize).unwrap_or_default().contains(&b'\n');
                             if same_line {
                                 cx.report(stmt, "this statement shares its line with the one before").emit();
                             }

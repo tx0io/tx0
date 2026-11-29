@@ -47,7 +47,11 @@ impl Rule for EmptyIfBody {
             }
             let Some(semicolon) = body.first_token() else { continue };
             let Some(paren) = semicolon.prev_token().filter(|t| t.kind() == R_PAREN) else { continue };
-            let between = &cx.text()[paren.text_range().end as usize..semicolon.text_range().start as usize];
+            let Some(between) =
+                cx.text().get(paren.text_range().end as usize..semicolon.text_range().start as usize)
+            else {
+                continue;
+            };
             if between.contains('\n') || between.contains("/*") || between.contains("//") {
                 continue;
             }

@@ -27,7 +27,8 @@ fn check(cx: &mut Context<'_>) {
         let statements: Vec<_> = block.children().collect();
         for pair in statements.windows(2) {
             let (a, b) = (pair[0], pair[1]);
-            let between = &text[a.text_range().end as usize..b.text_range().start as usize];
+            let between =
+                text.get(a.text_range().end as usize..b.text_range().start as usize).unwrap_or_default();
             if !between.contains('\n') && plain(a) && plain(b) {
                 found.push(b);
             }

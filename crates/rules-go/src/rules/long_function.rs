@@ -58,7 +58,7 @@ impl Rule for LongFunction {
             }
             // Each line of code but the last ends in a newline.
             let range = function.text_range();
-            let span = &text.as_bytes()[range.start as usize..range.end as usize];
+            let span = text.as_bytes().get(range.start as usize..range.end as usize).unwrap_or_default();
             #[allow(clippy::naive_bytecount)]
             let newlines = span.iter().filter(|&&b| b == b'\n').count();
             if newlines < max {

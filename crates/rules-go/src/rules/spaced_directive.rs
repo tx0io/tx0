@@ -57,7 +57,7 @@ impl Rule for SpacedDirective {
         let text = cx.text().as_bytes();
         let comments = comments(cx);
         for &(start, end, _) in &comments.0 {
-            let comment = &text[start as usize..end as usize];
+            let comment = text.get(start as usize..end as usize).unwrap_or_default();
             let Some(rest) = comment.strip_prefix(b"//") else { continue };
             let blanks = rest.iter().take_while(|b| **b == b' ' || **b == b'\t').count();
             let Some(directive) = rest[blanks..].strip_prefix(b"go:") else { continue };

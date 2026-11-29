@@ -140,7 +140,7 @@ pub fn declarations(block: SyntaxNode<'_>) -> impl Iterator<Item = Decl<'_>> {
 pub fn at_rule_name(at_rule: SyntaxNode<'_>) -> String {
     at_rule
         .child_token(AT_KEYWORD)
-        .map(|t| String::from_utf8_lossy(&t.text()[1..]).to_ascii_lowercase())
+        .map(|t| String::from_utf8_lossy(t.text().get(1..).unwrap_or_default()).to_ascii_lowercase())
         .unwrap_or_default()
 }
 

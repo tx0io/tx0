@@ -47,13 +47,18 @@ impl Rule for EmptyLoopBody {
                 let Some(close) = stmt.child_tokens().filter(|t| t.kind() == R_PAREN).last() else {
                     continue;
                 };
-                let between = &text[close.text_range().end as usize..body.text_range().start as usize];
+                let between = text
+                    .get(close.text_range().end as usize..body.text_range().start as usize)
+                    .unwrap_or_default();
                 if between.contains('\n') {
                     continue;
                 }
                 let Some(next) = stmt.next_sibling() else { continue };
                 let deeper = column(text, next.text_range().start) > column(text, stmt.text_range().start)
-                    && text[body.text_range().end as usize..next.text_range().start as usize].contains('\n');
+                    && text
+                        .get(body.text_range().end as usize..next.text_range().start as usize)
+                        .unwrap_or_default()
+                        .contains('\n');
                 if !(next.kind() == COMPOUND_STMT || deeper) || !as_written(&scopes, stmt) {
                     continue;
                 }

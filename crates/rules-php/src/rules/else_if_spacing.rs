@@ -25,7 +25,11 @@ fn check(cx: &mut Context<'_>) {
         if else_kw.kind() != ELSE_KW || if_kw.kind() != IF_KW {
             continue;
         }
-        let between = &cx.text()[else_kw.text_range().end as usize..if_kw.text_range().start as usize];
+        let Some(between) =
+            cx.text().get(else_kw.text_range().end as usize..if_kw.text_range().start as usize)
+        else {
+            continue;
+        };
         if between.chars().all(|c| c == ' ') {
             found.push((clause, Span::new(else_kw.text_range().start, if_kw.text_range().end)));
         }

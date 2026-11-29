@@ -56,8 +56,10 @@ impl Rule for UnbracedBody {
                     // A body on the line of its `if` or loop cannot be mistaken for the next statement.
                     let own_line =
                         body.first_token().and_then(tx0_syntax::SyntaxToken::prev_token).is_some_and(|t| {
-                            cx.text().as_bytes()
-                                [t.text_range().end as usize..body.text_range().start as usize]
+                            cx.text()
+                                .as_bytes()
+                                .get(t.text_range().end as usize..body.text_range().start as usize)
+                                .unwrap_or_default()
                                 .contains(&b'\n')
                         });
                     let multi_line = cx.text_of(body).trim_end().contains('\n');

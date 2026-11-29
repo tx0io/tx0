@@ -42,7 +42,9 @@ impl Rule for StatementsOnOneLine {
                     continue;
                 }
                 if let Some(before) = previous {
-                    let between = &text[before.text_range().end as usize..child.text_range().start as usize];
+                    let between = text
+                        .get(before.text_range().end as usize..child.text_range().start as usize)
+                        .unwrap_or_default();
                     if !between.contains(&b'\n') && !crate::syntax::recovered(child) {
                         found.push(child);
                     }

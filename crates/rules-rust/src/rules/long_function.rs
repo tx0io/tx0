@@ -45,7 +45,8 @@ impl Rule for LongFunction {
         for function in cx.nodes_of(FN) {
             let Some(body) = function.child(BLOCK) else { continue };
             let range = body.text_range();
-            let lines = cx.text()[range.start as usize..range.end as usize].lines().count();
+            let Some(text) = cx.text().get(range.start as usize..range.end as usize) else { continue };
+            let lines = text.lines().count();
             if lines > max {
                 let name = item_name(function).unwrap_or("this function").to_owned();
                 cx.report(

@@ -26,7 +26,12 @@ fn check(cx: &mut Context<'_>) {
         .filter(|r| {
             r.parent() != Some(sheet)
                 || r.text_range().start != 0
-                    && !cx.text()[..r.text_range().start as usize].trim_start_matches('\u{feff}').is_empty()
+                    && !cx
+                        .text()
+                        .get(..r.text_range().start as usize)
+                        .unwrap_or_default()
+                        .trim_start_matches('\u{feff}')
+                        .is_empty()
         })
         .collect();
     for rule in found {
