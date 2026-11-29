@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
 
 use tx0_fingerprint::{Fingerprint, StableHasher};
-use tx0_ir::{Body, FuncKey};
+use tx0_ir::FuncKey;
 use tx0_summary::Component;
 
 use crate::graph::write_key;
@@ -407,7 +407,7 @@ fn solve_comp<D: Domain>(
     plan: &Plan,
     c: u32,
     domain: &D,
-    bodies: &dyn Bodies,
+    bodies: &dyn Bodies<D::Input>,
     lookup: &dyn Lookup<D::Out>,
 ) -> Solved<D::Out> {
     let members = plan.members.get(c);
@@ -436,7 +436,7 @@ fn solve_comp<D: Domain>(
                 deps: RefCell::new(std::mem::take(&mut deps[i])),
             };
             let mut out = None;
-            let found = bodies.with_body(keys[i], &mut |body: &Body| out = Some(domain.analyze(body, &cx)));
+            let found = bodies.with_body(keys[i], &mut |body: &D::Input| out = Some(domain.analyze(body, &cx)));
             deps[i] = cx.deps.into_inner();
             let out = match out {
                 Some(out) if found => {
@@ -518,7 +518,7 @@ fn solve_comp<D: Domain>(
 pub fn solve_cold<D: Domain>(
     graph: &CallGraph,
     domain: &D,
-    bodies: &dyn Bodies,
+    bodies: &dyn Bodies<D::Input>,
     store: &mut Store<D::Out>,
     threads: usize,
 ) -> ColdStats {
@@ -664,7 +664,7 @@ impl Frontier {
 pub fn update<D: Domain>(
     graph: &CallGraph,
     domain: &D,
-    bodies: &dyn Bodies,
+    bodies: &dyn Bodies<D::Input>,
     store: &mut Store<D::Out>,
     changed: &[FuncKey],
     _threads: usize,

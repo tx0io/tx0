@@ -8,7 +8,7 @@
 //! each flow with its trace: places in the same file as labels, the rest as notes.
 
 use std::collections::HashMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use tx0_config::RuleInfo;
 use tx0_fingerprint::Fingerprint;
@@ -16,17 +16,18 @@ use tx0_ir::Span;
 use tx0_project::{Builder, ProjectContext, ProjectRule};
 use tx0_rule::{Context, Rule};
 
-use crate::eval::{Env, Fid, Options, Step, findings};
+use crate::eval::{Env, Fid, Options, Step};
 use crate::flow::Spans;
 use crate::model::Kinds;
 use crate::record::FlowFn;
+use crate::solve::findings;
 
 thread_local! {
     static DECODED: std::cell::RefCell<Decoded> = std::cell::RefCell::new(HashMap::new());
 }
 
 /// Records by the fingerprint of their file's summary and their index.
-type Decoded = HashMap<(Fingerprint, u32), Option<Rc<FlowFn>>>;
+type Decoded = HashMap<(Fingerprint, u32), Option<Arc<FlowFn>>>;
 
 /// Decoded records kept per thread before the cache starts over.
 const DECODED_LIMIT: usize = 100_000;
@@ -137,11 +138,11 @@ impl Rule for TaintRule {
 struct ProjectEnv<'c, 'a> {
     cx: &'c mut ProjectContext<'a>,
     resolve: &'static dyn Resolve,
-    decoded: HashMap<Fid, Option<Rc<FlowFn>>>,
+    decoded: HashMap<Fid, Option<Arc<FlowFn>>>,
 }
 
 impl Env for ProjectEnv<'_, '_> {
-    fn record(&mut self, f: Fid) -> Option<Rc<FlowFn>> {
+    fn record(&mut self, f: Fid) -> Option<Arc<FlowFn>> {
         if let Some(r) = self.decoded.get(&f) {
             return r.clone();
         }
@@ -156,7 +157,7 @@ impl Env for ProjectEnv<'_, '_> {
                 .cx
                 .flow(f.0, f.1)
                 .and_then(|(key, interface, local)| FlowFn::decode(key, interface, local))
-                .map(Rc::new);
+                .map(Arc::new);
             if cache.len() >= DECODED_LIMIT {
                 cache.clear();
             }
@@ -165,6 +166,13 @@ impl Env for ProjectEnv<'_, '_> {
         });
         self.decoded.insert(f, r.clone());
         r
+    }
+
+    fn version(&mut self, f: Fid) -> Option<Fingerprint> {
+        let mut h = tx0_fingerprint::StableHasher::new("tx0 taint record");
+        h.write(&self.cx.content_print(f.0));
+        h.write(&f.1);
+        Some(h.finish())
     }
 
     fn resolve(&mut self, from: Fid, target: &str) -> Vec<Fid> {
