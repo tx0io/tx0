@@ -585,6 +585,7 @@ dependencies = [
  "tx0-csharp-rules",
  "tx0-css-rules",
  "tx0-diagnostics",
+ "tx0-dockerfile-rules",
  "tx0-fingerprint",
  "tx0-go-rules",
  "tx0-html-rules",
@@ -608,11 +609,13 @@ dependencies = [
  "tx0-summary",
  "tx0-syntax",
  "tx0-sys",
+ "tx0-terraform-rules",
  "tx0-testkit",
  "tx0-toml",
  "tx0-ts-rules",
  "tx0-tui",
  "tx0-xml-rules",
+ "tx0-yaml-rules",
 ]
 
 [[package]]
@@ -765,6 +768,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-dockerfile"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-dockerfile-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-dockerfile",
+ "tx0-rule",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-fingerprint"
 version = "0.1.0-alpha.3"
 dependencies = [
@@ -806,6 +830,15 @@ dependencies = [
  "tx0-rule",
  "tx0-syntax",
  "tx0-taint",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-hcl"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-syntax",
  "tx0-testkit",
 ]
 
@@ -1076,6 +1109,7 @@ version = "0.1.0-alpha.3"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-go",
  "tx0-rule",
  "tx0-syntax",
  "tx0-testkit",
@@ -1155,6 +1189,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "tx0-terraform-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-hcl",
+ "tx0-json",
+ "tx0-rule",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
 name = "tx0-testkit"
 version = "0.1.0-alpha.3"
 
@@ -1213,6 +1260,27 @@ dependencies = [
  "tx0-rule",
  "tx0-syntax",
  "tx0-xml",
+]
+
+[[package]]
+name = "tx0-yaml"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-fingerprint",
+ "tx0-syntax",
+ "tx0-testkit",
+]
+
+[[package]]
+name = "tx0-yaml-rules"
+version = "0.1.0-alpha.3"
+dependencies = [
+ "tx0-config",
+ "tx0-diagnostics",
+ "tx0-rule",
+ "tx0-syntax",
+ "tx0-testkit",
+ "tx0-yaml",
 ]
 
 [[package]]
@@ -1400,6 +1468,7 @@ dependencies = [
  "tx0-csharp-rules",
  "tx0-css-rules",
  "tx0-diagnostics",
+ "tx0-dockerfile-rules",
  "tx0-fingerprint",
  "tx0-go-rules",
  "tx0-html-rules",
@@ -1416,9 +1485,11 @@ dependencies = [
  "tx0-sql-rules",
  "tx0-syntax",
  "tx0-sys",
+ "tx0-terraform-rules",
  "tx0-testkit",
  "tx0-ts-rules",
  "tx0-xml-rules",
+ "tx0-yaml-rules",
 ]
 
 [[package]]

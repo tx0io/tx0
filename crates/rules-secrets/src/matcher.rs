@@ -6,10 +6,14 @@
 //! byte, overlapping ones included. Patterns and text are compared without regard to ASCII
 //! case; callers check the case of what they need to.
 //!
-//! Each lookup needs the state the one before it found, so a single walk over a text waits
-//! for memory at every byte. A longer text is cut into a few parts that are walked side by
+//! The search reads every byte of every file the overlay checks, so its loop is kept short:
+//! a cell holds the offset of the next state's row rather than its number, and a bit that
+//! says whether any pattern ends there, so a byte costs two loads, an addition and a test.
+//!
+//! Each of those loads needs the state the one before it found, so a single walk waits for
+//! memory at every byte. A longer text is cut into a few parts that are walked side by
 //! side, each from a little before its start so that it reaches its first byte in the state
-//! a single walk would have; the processor overlaps their lookups.
+//! a single walk would have; the processor overlaps their loads.
 
 use std::collections::VecDeque;
 
@@ -20,10 +24,9 @@ pub(crate) struct Matcher {
     classes: [u8; 256],
     /// Number of classes, the width of a row of `next`.
     width: usize,
-    /// `next[state * width + class]` is the state after reading a byte of `class`, stored
-    /// as the start of its row, `state * width`, so that a step needs no multiplication;
-    /// [`OUTPUT`] is set when patterns end in that state, so that a step that ends none
-    /// looks at nothing else.
+    /// `next[row + class]`, for the row of a state, is the row of the state after reading a
+    /// byte of `class`, with [`ENDS`] set if a pattern ends in that state. The row of state
+    /// `s` starts at `s * width`.
     next: Vec<u32>,
     /// `outputs[out_start[s]..out_start[s + 1]]` are the patterns that end in state `s`.
     out_start: Vec<u32>,
@@ -34,8 +37,8 @@ pub(crate) struct Matcher {
     longest: usize,
 }
 
-/// The bit of a transition that says patterns end in the state it leads to.
-const OUTPUT: u32 = 1 << 31;
+/// The bit of a cell of the table that says a pattern ends in the state it leads to.
+const ENDS: u32 = 1 << 31;
 
 /// The number of parts of a text that are walked side by side.
 const PARTS: usize = 4;
@@ -119,6 +122,17 @@ impl Matcher {
             }
         }
 
+        // Rows instead of state numbers, with the bit for states where patterns end.
+        let width32 = u32::try_from(width).expect("fewer than 2^32 classes");
+        assert!(states * width < ENDS as usize, "the table fits below the bit for ends");
+        for cell in &mut next {
+            let target = *cell as usize;
+            *cell *= width32;
+            if !ends[target].is_empty() {
+                *cell |= ENDS;
+            }
+        }
+
         let mut out_start = Vec::with_capacity(states + 1);
         let mut outputs = Vec::new();
         for mut found in ends {
@@ -130,77 +144,88 @@ impl Matcher {
         out_start.push(u32::try_from(outputs.len()).expect("fewer than 2^32 outputs"));
         let lengths = patterns.iter().map(|p| u32::try_from(p.len()).expect("short patterns")).collect();
         let longest = patterns.iter().map(|p| p.len()).max().unwrap_or(0);
-        assert!(states * width < OUTPUT as usize, "the rows fit below the output bit");
-        let next = next
-            .iter()
-            .map(|&state| {
-                let state = state as usize;
-                let row = u32::try_from(state * width).expect("rows fit in 32 bits");
-                if out_start[state + 1] > out_start[state] { row | OUTPUT } else { row }
-            })
-            .collect();
         Self { classes, width, next, out_start, outputs, lengths, longest }
     }
 
-    /// Calls `found` for every occurrence of every pattern in `text`. The hits of each
-    /// part of the text come in the order of their ends and, for equal ends, of the
-    /// patterns; the parts are interleaved.
-    pub(crate) fn find(&self, text: &[u8], mut found: impl FnMut(Hit)) {
-        if text.len() < SHORT.max(self.longest * PARTS) {
-            self.walk(text, 0..text.len(), 0, 0, &mut found);
+    /// Calls `found` for every occurrence of every pattern in `text`. The hits of each part
+    /// of the text come in the order of their ends and, for equal ends, of the patterns; the
+    /// parts are interleaved.
+    #[cfg(test)]
+    pub(crate) fn find(&self, text: &[u8], found: impl FnMut(Hit)) {
+        self.find_from(text, 0, found);
+    }
+
+    /// [`Matcher::find`] from the offset `from` on, as if the text started there.
+    pub(crate) fn find_from(&self, text: &[u8], from: usize, mut found: impl FnMut(Hit)) {
+        let len = text.len().saturating_sub(from);
+        if len < SHORT.max(self.longest * PARTS) {
+            self.walk(text, from, 0, from, &mut found);
             return;
         }
         // Part `k` reports the hits that end after `bounds[k]` and up to `bounds[k + 1]`. It
         // starts reading `longest` bytes earlier: a state stands for at most that many of
-        // the last bytes read, so by `bounds[k]` it is the state of a walk from the start.
-        let size = text.len() / PARTS;
+        // the last bytes read, so by `bounds[k]` it is the state of a walk from `from`.
+        let size = len / PARTS;
         let bounds: [usize; PARTS + 1] =
-            std::array::from_fn(|k| if k == PARTS { text.len() } else { k * size });
-        let starts: [usize; PARTS] = std::array::from_fn(|k| bounds[k].saturating_sub(self.longest));
+            std::array::from_fn(|k| if k == PARTS { text.len() } else { from + k * size });
+        let starts: [usize; PARTS] =
+            std::array::from_fn(|k| bounds[k].saturating_sub(self.longest).max(from));
         let together = (0..PARTS).map(|k| bounds[k + 1] - starts[k]).min().unwrap_or(0);
+        let (next, classes) = (self.next.as_slice(), &self.classes);
         let mut rows = [0usize; PARTS];
         for step in 0..together {
             for k in 0..PARTS {
-                let i = starts[k] + step;
-                let next = self.next[rows[k] + usize::from(self.classes[usize::from(text[i])])];
-                rows[k] = (next & !OUTPUT) as usize;
-                if next & OUTPUT != 0 && i >= bounds[k] {
-                    self.report(rows[k], i, &mut found);
+                let at = starts[k] + step;
+                let cell = next[rows[k] + usize::from(classes[usize::from(text[at])])];
+                rows[k] = (cell & !ENDS) as usize;
+                if cell & ENDS != 0 && at >= bounds[k] {
+                    self.report(cell, at + 1, &mut found);
                 }
             }
         }
         for k in 0..PARTS {
-            self.walk(text, starts[k] + together..bounds[k + 1], rows[k], bounds[k], &mut found);
+            let cell = u32::try_from(rows[k]).unwrap_or(0);
+            self.walk(&text[..bounds[k + 1]], starts[k] + together, cell, bounds[k], &mut found);
         }
     }
 
-    /// Walks `range` of `text` from the state at `row`, reporting the hits that end at or
-    /// after `report_from`.
-    fn walk(
-        &self,
-        text: &[u8],
-        range: std::ops::Range<usize>,
-        mut row: usize,
-        report_from: usize,
-        found: &mut impl FnMut(Hit),
-    ) {
-        let first = range.start;
-        for (i, &byte) in text[range].iter().enumerate() {
-            let next = self.next[row + usize::from(self.classes[usize::from(byte)])];
-            row = (next & !OUTPUT) as usize;
-            if next & OUTPUT != 0 && first + i >= report_from {
-                self.report(row, first + i, found);
+    /// Walks `text` from `at` on in the state of `cell`, reporting the hits that end after
+    /// `after`.
+    fn walk(&self, text: &[u8], mut at: usize, mut cell: u32, after: usize, found: &mut impl FnMut(Hit)) {
+        while at < text.len() {
+            (at, cell) = self.run(text, at, cell);
+            if cell & ENDS != 0 && at > after {
+                self.report(cell, at, found);
             }
         }
     }
 
-    /// Reports the patterns that end in the state at `row`, at byte `i`.
-    fn report(&self, row: usize, i: usize, found: &mut impl FnMut(Hit)) {
-        let state = row / self.width;
-        let (start, end) = (self.out_start[state] as usize, self.out_start[state + 1] as usize);
-        for &pattern in &self.outputs[start..end] {
-            found(Hit { pattern, end: i + 1 });
+    /// Reports the patterns that end in the state `cell` leads to, at the offset `end`.
+    fn report(&self, cell: u32, end: usize, found: &mut impl FnMut(Hit)) {
+        let state = (cell & !ENDS) as usize / self.width;
+        let (start, last) = (self.out_start[state] as usize, self.out_start[state + 1] as usize);
+        for &pattern in &self.outputs[start..last] {
+            found(Hit { pattern, end });
         }
+    }
+
+    /// Reads `text` from `at` in the state of `cell` until a pattern ends or the text does,
+    /// and gives the offset after the last byte read and the cell of the state it is in. Kept
+    /// apart from what is done with the patterns found, so that the loop keeps everything in
+    /// registers.
+    #[inline(never)]
+    fn run(&self, text: &[u8], mut at: usize, cell: u32) -> (usize, u32) {
+        let (next, classes) = (self.next.as_slice(), &self.classes);
+        let mut row = (cell & !ENDS) as usize;
+        while let Some(&byte) = text.get(at) {
+            let cell = next[row + usize::from(classes[usize::from(byte)])];
+            at += 1;
+            if cell & ENDS != 0 {
+                return (at, cell);
+            }
+            row = cell as usize;
+        }
+        (at, u32::try_from(row).unwrap_or(0))
     }
 }
 
@@ -243,11 +268,16 @@ mod tests {
             let owned: Vec<Vec<u8>> = (0..=rng.index(8)).map(|_| word(&mut rng, 6)).collect();
             let patterns: Vec<&[u8]> = owned.iter().map(Vec::as_slice).collect();
             let text = word(&mut rng, 5000);
+            let from = rng.index(text.len() / 4 + 1);
             let matcher = Matcher::new(&patterns);
             let mut hits = Vec::new();
-            matcher.find(&text, |hit| hits.push(hit));
+            matcher.find_from(&text, from, |hit| hits.push(hit));
             hits.sort_by_key(|h| (h.end, h.pattern));
-            assert_eq!(hits, naive(&patterns, &text));
+            let mut expected = naive(&patterns, &text[from..]);
+            for hit in &mut expected {
+                hit.end += from;
+            }
+            assert_eq!(hits, expected);
         });
     }
 

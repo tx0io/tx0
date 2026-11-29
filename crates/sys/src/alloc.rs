@@ -163,8 +163,9 @@ mod imp {
             if size >= 24 && (8..24).all(|i| *block.add(i) == POISON) {
                 corrupt("a block was freed twice", block);
             }
-            if size > 8 {
-                block.add(8).write_bytes(POISON, size - 8);
+            // Volatile for the reason given at `set_next`.
+            for i in 8..size {
+                block.add(i).write_volatile(POISON);
             }
         }
     }
@@ -264,6 +265,34 @@ mod imp {
     #[repr(C)]
     struct Block {
         next: *mut Block,
+    }
+
+    /// Links a free block to the next one on its list.
+    ///
+    /// The link is written to memory that the program has just freed, and the compiler knows
+    /// `__rust_dealloc` as a function that frees: once the allocator is inlined into a caller
+    /// (fat LTO with PGO does this), a plain store there is a dead store into freed memory and
+    /// may be removed. The next block handed out then follows whatever the program last wrote
+    /// into the block. A volatile store cannot be removed.
+    ///
+    /// # Safety
+    ///
+    /// `block` is a free block that the calling thread may write.
+    #[inline]
+    unsafe fn set_next(block: *mut Block, next: *mut Block) {
+        // SAFETY: guaranteed by the caller.
+        unsafe { ptr::addr_of_mut!((*block).next).write_volatile(next) }
+    }
+
+    /// The block after `block` on its list; read as it is written, see [`set_next`].
+    ///
+    /// # Safety
+    ///
+    /// `block` is a free block on a list the calling thread may read.
+    #[inline]
+    unsafe fn next_of(block: *mut Block) -> *mut Block {
+        // SAFETY: guaranteed by the caller.
+        unsafe { ptr::addr_of!((*block).next).read_volatile() }
     }
 
     /// One unit's descriptor. Only the descriptor of a page's first unit is used as the page;
@@ -652,14 +681,14 @@ mod imp {
             if CHECK {
                 verify(page, first.cast(), true);
             }
-            while !(*last).next.is_null() {
-                last = (*last).next;
+            while !next_of(last).is_null() {
+                last = next_of(last);
                 if CHECK {
                     verify(page, last.cast(), true);
                 }
                 count += 1;
             }
-            (*last).next = (*page).free;
+            set_next(last, (*page).free);
             (*page).free = first;
             (*page).used -= count;
         }
@@ -680,7 +709,7 @@ mod imp {
                     verify(page, block.cast(), true);
                     unmark(page, block.cast());
                 }
-                (*page).free = (*block).next;
+                (*page).free = next_of(block);
                 (*page).used += 1;
                 return block.cast();
             }
@@ -1024,9 +1053,14 @@ mod imp {
         }
     }
 
+    /// Never inlined: in a caller, the compiler knows `p` as memory that is being freed, and
+    /// may drop any store through it as dead, among them the links of the free lists and
+    /// the headers of huge blocks (see [`set_next`]). Here `p` is a plain pointer.
+    ///
     /// # Safety
     ///
     /// `p` is a live block of this allocator.
+    #[inline(never)]
     unsafe fn free(p: *mut u8) {
         let segment = segment_of(p);
         let heap = current();
@@ -1046,7 +1080,7 @@ mod imp {
                 poison(page, p);
             }
             if (*segment).heap == heap {
-                (*block).next = (*page).free;
+                set_next(block, (*page).free);
                 (*page).free = block;
                 (*page).used -= 1;
                 let class = usize::from((*page).class);
@@ -1077,7 +1111,7 @@ mod imp {
                 (*segment).remote.0.fetch_add(1, SeqCst);
                 let mut first = (*page).thread_free.load(Relaxed);
                 loop {
-                    (*block).next = first;
+                    set_next(block, first);
                     match (*page).thread_free.compare_exchange_weak(first, block, SeqCst, Relaxed) {
                         Ok(_) => break,
                         Err(now) => first = now,
@@ -1138,12 +1172,14 @@ mod imp {
             alloc(layout, true)
         }
 
-        #[inline]
         unsafe fn dealloc(&self, ptr: *mut u8, _: Layout) {
             // SAFETY: the caller hands back a live block.
             unsafe { free(ptr) }
         }
 
+        // Never inlined, as `free`: in a caller, the compiler may take `ptr` for memory that
+        // is being freed and drop the stores to a huge block's header.
+        #[inline(never)]
         unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
             let segment = segment_of(ptr);
             // SAFETY: the block is live, so its descriptors are valid; a huge block belongs to
