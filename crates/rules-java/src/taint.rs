@@ -255,10 +255,8 @@ fn record_key(func: &tx0_ir::FuncKey, arity: usize) -> String {
     format!("{package}{path}")
 }
 
-/// Adds the records of a file's bodies to its summary: the deep records always, the flow
-/// records when a rule that reads them is enabled (see [`Context::wants_flows`]).
+/// Adds the flow records of a file's bodies to its summary.
 pub(crate) fn add_flows(cx: &Context<'_>, b: &mut Builder) {
-    let wanted = cx.wants_flows();
     let tree = cx.tree();
     let scopes = Scopes::of(cx);
     let vars = FileVars::new(&scopes);
@@ -278,14 +276,10 @@ pub(crate) fn add_flows(cx: &Context<'_>, b: &mut Builder) {
         if !item.body.flags.contains(tx0_ir::BodyFlags::OPAQUE) {
             drafts.push(crate::deep::draft(node, &item.body, key.clone(), &lang));
         }
-        if wanted {
-            flows.push(tx0_taint::analyze(&item.body, key, models, &lang));
-        }
+        flows.push(tx0_taint::analyze(&item.body, key, models, &lang));
     }
     let symbol = |span: Span| cx.symbol(tree.token_at_offset(span.start).parent());
-    if wanted {
-        tx0_taint::add_flows(b, flows, &symbol);
-    }
+    tx0_taint::add_flows(b, flows, &symbol);
     let place = |span: Span| Some((span, symbol(span)));
     tx0_deep::add_records(b, drafts, &place);
 }

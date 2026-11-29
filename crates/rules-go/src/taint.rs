@@ -303,8 +303,9 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
         b.set_flags(flag::TEST_FILE);
         return b.finish();
     }
-    // The deep records are always made, the flow records only when a rule reads them.
-    let wanted = cx.wants_flows();
+    if !cx.wants_flows() {
+        return b.finish();
+    }
     let lowered = Lowering::all(cx);
     let dir = directory(path);
     let models = models();
@@ -320,14 +321,10 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
         if node.kind() == FUNC_DECL && !item.body.flags.contains(BodyFlags::OPAQUE) {
             drafts.push(crate::deep::draft(node, &item.body, key.clone(), &lang));
         }
-        if wanted {
-            flows.push(tx0_taint::analyze(&item.body, key, models, &lang));
-        }
+        flows.push(tx0_taint::analyze(&item.body, key, models, &lang));
     }
     let symbol = |span: Span| cx.symbol(tree.token_at_offset(span.start).parent());
-    if wanted {
-        tx0_taint::add_flows(&mut b, flows, &symbol);
-    }
+    tx0_taint::add_flows(&mut b, flows, &symbol);
     let place = |span: Span| Some((span, symbol(span)));
     tx0_deep::add_records(&mut b, drafts, &place);
     b.finish()

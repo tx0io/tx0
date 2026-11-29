@@ -159,7 +159,7 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
     }
     walker.calls();
     crate::calls::record(tree, &mut walker.b, &walker.decls);
-    if !test {
+    if !test && cx.wants_flows() {
         crate::taint::add_flows(cx, &mut walker.b);
     }
     walker.b.finish()
