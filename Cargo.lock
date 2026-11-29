@@ -1052,6 +1052,7 @@ dependencies = [
  "tx0-metrics",
  "tx0-project",
  "tx0-syntax",
+ "tx0-testkit",
 ]
 
 [[package]]

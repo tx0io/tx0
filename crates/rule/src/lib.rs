@@ -15,9 +15,11 @@ use std::rc::Rc;
 
 mod dispatch;
 pub mod testing;
+mod text_filter;
 pub mod vendored;
 
 pub use dispatch::{Plan, Triggers};
+pub use text_filter::TextFilter;
 
 use tx0_config::{Effective, Level, ParamValue, RuleInfo};
 use tx0_diagnostics::suppress::{self, Comment, Date, Directive, Problem};
@@ -297,6 +299,15 @@ impl<'a> Context<'a> {
         let index = self.shared(KindIndex::new);
         let (start, end) = index.range(kind);
         NodesOf { tree: self.tree, index, next: start, end }
+    }
+
+    /// Whether the text of the file contains `needle`, the usual first test of a rule that
+    /// skips files which do not mention what it looks for. One [`TextFilter`] of the file
+    /// answers most such questions without a scan of the text.
+    #[must_use]
+    pub fn text_has(&self, needle: &str) -> bool {
+        let text = self.text;
+        self.shared(|_| TextFilter::new(text.as_bytes())).contains(text, needle)
     }
 
     /// A fact about the file, computed by `make` the first time any rule asks for a fact of
