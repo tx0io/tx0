@@ -281,8 +281,7 @@ impl<'a> Tree<'a> {
     ) -> Result<Self, Error> {
         let (mut config, text) = read_config(root, checker)?;
         if let Some(tier) = tier {
-            config.tier = tier;
-            config.tier_at = None;
+            config.override_tier(tier);
         }
         let digest = Fingerprint::of_bytes(
             "tx0 config digest v1",

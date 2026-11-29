@@ -328,8 +328,7 @@ impl Engine<'_> {
             Request::Tier(tier) => {
                 send(Update::Busy("checking"));
                 self.tier = Some(tier);
-                self.tree.config.tier = tier;
-                self.tree.config.tier_at = None;
+                self.tree.config.override_tier(tier);
                 send(self.check_all()?);
                 send(Update::Note(format!("Checked with tier {}.", tier.as_str())));
             }
@@ -415,8 +414,7 @@ impl Engine<'_> {
         match load_config(&self.target.root, self.tree.checker) {
             Ok(mut config) => {
                 if let Some(tier) = self.tier {
-                    config.tier = tier;
-                    config.tier_at = None;
+                    config.override_tier(tier);
                 }
                 self.tree.config = config;
                 if self.config_error.take().is_some() {
