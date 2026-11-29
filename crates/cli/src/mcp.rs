@@ -312,18 +312,8 @@ impl Server<'_> {
         if unseen > UNSEEN_FOR_STORE {
             tree = self.tree()?;
         }
-        let mut report =
-            self.checker.check(&tree.request(files)).map_err(|e| format!("{}: {e}", self.root.display()))?;
-        report.findings.extend(
-            crate::quality::duplicate_findings(&tree, index.entries(), &scope).map_err(|e| describe(&e))?,
-        );
-        tree.sync();
+        let checked = tree.check_files(files, index.entries(), &scope).map_err(|e| describe(&e))?;
         seen.files.extend(files.iter().map(|e| (e.path.clone(), e.content)));
-        // As in a check from the command line, the findings move into `all` rather than
-        // being copied: nothing reads them from the report afterwards.
-        let all =
-            crate::check::merged(std::mem::take(&mut report.findings), std::mem::take(&mut report.problems));
-        let checked = tree.checked(report, all, scope);
         Ok((tree, checked))
     }
 

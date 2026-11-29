@@ -508,7 +508,7 @@ impl<'a> Tree<'a> {
 
     /// What a check produced, with ids and the positions its findings use. `all` holds the
     /// findings and problems of `report`, sorted.
-    pub(crate) fn checked(&self, mut report: Report, all: Vec<Finding>, scope: Vec<String>) -> Checked {
+    fn checked(&self, mut report: Report, all: Vec<Finding>, scope: Vec<String>) -> Checked {
         let ids = timed(self.context, "finding ids", || finding_ids(&all));
         let known = std::mem::take(&mut report.positions);
         let (positions, changed) = timed(self.context, "find positions", || {
