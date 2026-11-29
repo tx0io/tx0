@@ -464,3 +464,42 @@ fn a_large_segment_is_sealed_when_its_handle_ends() {
         assert_eq!(store.get(*name).unwrap().map(|b| SegmentStore::name_of(&b)), Some(*name));
     }
 }
+
+/// A reader that finds a pinned object's segment collected looks again, and keeps looking
+/// for as long as each copy it finds is collected before it reads it. Here the copy is moved
+/// twice while one read is under way: each time the reader is about to read a copy, the
+/// writer collects the segment that holds it.
+#[test]
+fn a_pinned_object_moved_twice_during_one_read_is_still_found() {
+    const SIZE: u64 = 2048;
+    let dir = TempDir::new();
+    let store = SegmentStore::open(dir.path(), Config { segment_size: SIZE, budget: u64::MAX }).unwrap();
+    let pinned = store.put(b"the pinned object").unwrap();
+    assert!(store.pin(pinned));
+    let filler = std::cell::Cell::new(0u64);
+    // Fills the writer's segment until it is sealed, so that the pinned copy in it can be
+    // collected.
+    let seal = || {
+        let sealed = read(&store.view.catalog).sealed.len();
+        while read(&store.view.catalog).sealed.len() == sealed {
+            filler.set(filler.get() + 1);
+            store.put(&[filler.get().to_le_bytes().as_slice(), &[0; 100]].concat()).unwrap();
+        }
+    };
+    seal();
+    let moves = std::cell::Cell::new(0);
+    let found = store
+        .view
+        .get_with(pinned, <[u8]>::to_vec, |location, _| {
+            if moves.get() < 2 && read(&store.view.catalog).sealed.contains_key(&location.segment) {
+                moves.set(moves.get() + 1);
+                store.collect(0).unwrap();
+                assert!(!read(&store.view.catalog).sealed.contains_key(&location.segment));
+                seal();
+            }
+            None
+        })
+        .unwrap();
+    assert_eq!(moves.get(), 2);
+    assert_eq!(found.as_deref(), Some(b"the pinned object".as_slice()));
+}

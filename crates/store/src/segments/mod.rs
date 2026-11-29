@@ -664,10 +664,16 @@ impl View {
         let mut tried = Vec::new();
         let mut f = Some(f);
         // A collection may delete a segment between finding a copy and reading it, after
-        // copying what it keeps; the copies are then found by looking again, once.
-        for attempt in 0..2 {
+        // copying what it keeps; the copies are then found by looking again. The new copy
+        // may be collected too before it is read, so this goes on for as long as looking
+        // again finds copies not tried yet. Each round means a segment was deleted, so it
+        // ends when collections do.
+        loop {
             let mut gone = false;
             let todo: Vec<Location> = candidates.iter().copied().filter(|l| !tried.contains(l)).collect();
+            if todo.is_empty() {
+                break;
+            }
             for location in todo {
                 tried.push(location);
                 let payload = match buffered(location, &mut buf) {
@@ -692,7 +698,7 @@ impl View {
                     Record::Gone => gone = true,
                 }
             }
-            if found.is_some() || result.is_err() || !gone || attempt == 1 {
+            if found.is_some() || result.is_err() || !gone {
                 break;
             }
             candidates = read(&self.catalog).locate(&name);
