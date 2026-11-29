@@ -219,24 +219,34 @@ fn verify_after_kill(root: &Path, expected: &Expected, rng: &mut Rng) {
     }
 }
 
+/// Runs the history of `seed` once for each step, killed there.
+fn kill_at_every_step(seed: u64) {
+    let mut rng = Rng::new(seed);
+    let ops = history(&mut rng);
+    let steps = {
+        let dir = TempDir::new();
+        kill::after(None);
+        run(dir.path(), &ops);
+        kill::steps_taken()
+    };
+    for k in 0..=steps {
+        let dir = TempDir::new();
+        kill::after(Some(k));
+        let expected = run(dir.path(), &ops);
+        verify_after_kill(dir.path(), &expected, &mut rng);
+    }
+}
+
 #[test]
 fn a_kill_at_any_step_loses_nothing_kept_and_returns_nothing_wrong() {
-    for_each_seed(cases(25), |seed| {
-        let mut rng = Rng::new(seed);
-        let ops = history(&mut rng);
-        let steps = {
-            let dir = TempDir::new();
-            kill::after(None);
-            run(dir.path(), &ops);
-            kill::steps_taken()
-        };
-        for k in 0..=steps {
-            let dir = TempDir::new();
-            kill::after(Some(k));
-            let expected = run(dir.path(), &ops);
-            verify_after_kill(dir.path(), &expected, &mut rng);
-        }
-    });
+    for_each_seed(cases(25), kill_at_every_step);
+}
+
+/// A collection whose second round copied pinned objects into the segment that held the
+/// first round's copies, until it was sealed: the unpinned copies in it stayed, over budget.
+#[test]
+fn a_collection_leaves_no_unpinned_copy_of_its_own_over_budget() {
+    kill_at_every_step(56);
 }
 
 #[test]

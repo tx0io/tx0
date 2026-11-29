@@ -373,6 +373,17 @@ impl SegmentStore {
         // the segments this handle sealed in the first round, which hold what it kept;
         // segments it seals in the second hold nothing but pinned copies.
         for keep_read in [true, false] {
+            // The copies of the first round that did not fill a segment are still in the
+            // segment this handle writes. Sealing it lets the second round take them too;
+            // otherwise the second round's pinned copies would seal them, unpinned, into a
+            // segment it does not take.
+            if !keep_read
+                && !writer.sealed.is_empty()
+                && !writer.records.is_empty()
+                && read(&view.catalog).bytes() > budget
+            {
+                writer.seal(self)?;
+            }
             let mine: BTreeSet<u64> =
                 if keep_read { BTreeSet::new() } else { writer.sealed.iter().copied().collect() };
             loop {
