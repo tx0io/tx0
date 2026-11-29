@@ -80,8 +80,17 @@ fn the_daemon_answers_as_the_command_does_alone() {
     assert!(answered(&served));
     assert_eq!(served.stdout, alone(&project, &["check", "--format", "agent"]).stdout);
     assert!(served.stdout.contains("`y` is assigned to itself"), "{}", served.stdout);
+    // A file in a new directory: the directory is watched once its own event arrives, which
+    // under load can come after the next request.
     project.write("new/c.go", GO_BAD);
-    let served = project.tx0(&["check", "--format", "agent", "--timings"]);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let served = loop {
+        let served = project.tx0(&["check", "--format", "agent", "--timings"]);
+        if served.stdout.contains("new/c.go") || Instant::now() > deadline {
+            break served;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
     assert!(served.stdout.contains("new/c.go"), "{}", served.stdout);
 
     // Ids, fixes and suppressions by id, from the command's own directory.
