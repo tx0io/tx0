@@ -25,9 +25,9 @@ use std::cell::Cell;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
-/// Units of work one file may take: block visits and instructions of the solvers, rounds of
-/// the fixpoints, rules run. Far more than any real file needs.
-pub const FILE_STEPS: u64 = 1 << 31;
+/// Units of work one file may take: nodes and tokens walked in its tree, block visits and
+/// instructions of the solvers, rounds of the fixpoints. Far more than any real file needs.
+pub const FILE_STEPS: u64 = 1 << 34;
 
 /// Bytes one file may have allocated and not freed at any point, as the allocator of the
 /// command line counts them ([`set_meter`]).
@@ -140,30 +140,31 @@ pub fn check() {
 #[inline]
 pub fn step(units: u32) {
     let due = COUNTDOWN.with(|c| {
-        let n = c.get();
-        if n > units {
-            c.set(n - units);
-            false
+        let left = c.get();
+        if units < left {
+            c.set(left - units);
+            None
         } else {
             c.set(EVERY);
-            true
+            Some(u64::from(EVERY - left) + u64::from(units))
         }
     });
-    if due {
+    if let Some(units) = due {
         compare(units);
     }
 }
 
-/// The work counted in the current scope, units since its last comparison not included.
+/// The work counted in the current scope so far.
 #[must_use]
 pub fn spent() -> u64 {
-    ACTIVE.with(Cell::get).map_or(0, |a| a.steps)
+    let pending = u64::from(EVERY - COUNTDOWN.with(Cell::get));
+    ACTIVE.with(Cell::get).map_or(0, |a| a.steps + pending)
 }
 
 #[cold]
-fn compare(units: u32) {
+fn compare(units: u64) {
     let Some(mut active) = ACTIVE.with(Cell::get) else { return };
-    active.steps += u64::from(EVERY.max(units));
+    active.steps += units;
     ACTIVE.with(|a| a.set(Some(active)));
     let limits = active.limits;
     if active.steps > limits.steps {

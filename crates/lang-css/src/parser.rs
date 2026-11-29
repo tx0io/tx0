@@ -51,6 +51,10 @@ fn shape(p: &Parser<'_>) -> Shape {
     let mut colon: Option<usize> = None;
     let mut i = 0;
     loop {
+        // Input such as `a ) a ) ...` makes each item end early and the next look ahead
+        // to the same far end again; the look-ahead counts against the budget of work of
+        // the file, which skips it rather than take the square of its length.
+        tx0_budget::check();
         match p.nth(i) {
             SyntaxKind::EOF => break,
             L_BRACE if depth == 0 => {

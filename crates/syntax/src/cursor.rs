@@ -107,12 +107,18 @@ impl<'a> SyntaxNode<'a> {
     /// This node and all nodes below it, in preorder.
     pub fn descendants(self) -> impl Iterator<Item = Self> + 'a {
         let tree = self.tree;
-        (self.id.0..self.raw().subtree_end).map(move |id| Self::new(tree, NodeId(id)))
+        let ids = self.id.0..self.raw().subtree_end;
+        // A walk counts against the budget of work of the file (see `tx0_budget`), as a whole
+        // when it starts, which costs nothing per node.
+        tx0_budget::step(ids.end - ids.start);
+        ids.map(move |id| Self::new(tree, NodeId(id)))
     }
 
     /// Every node and token of the subtree, in text order.
     #[must_use]
     pub fn preorder(self) -> Preorder<'a> {
+        let raw = self.raw();
+        tx0_budget::step((raw.subtree_end - self.id.0) + (raw.end_token - raw.first_token));
         Preorder {
             tree: self.tree,
             root: self,
@@ -131,7 +137,9 @@ impl<'a> SyntaxNode<'a> {
 
     pub fn tokens(self) -> impl Iterator<Item = SyntaxToken<'a>> + 'a {
         let tree = self.tree;
-        self.token_ids().map(move |id| SyntaxToken::new(tree, TokenId(id)))
+        let ids = self.token_ids();
+        tx0_budget::step(ids.end - ids.start);
+        ids.map(move |id| SyntaxToken::new(tree, TokenId(id)))
     }
 
     #[must_use]

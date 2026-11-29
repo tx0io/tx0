@@ -13,6 +13,19 @@ pub fn same_tokens(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
     significant(a).eq(significant(b))
 }
 
+/// A hash of the tokens of a node, the same for nodes that [`same_tokens`] finds the same, so
+/// that many nodes are compared through a map rather than each with every other.
+#[must_use]
+pub fn tokens_hash(n: SyntaxNode<'_>) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::hash::DefaultHasher::new();
+    for t in n.tokens().filter(|t| !t.text().is_empty()) {
+        t.kind().hash(&mut hasher);
+        t.text().hash(&mut hasher);
+    }
+    hasher.finish()
+}
+
 /// The node inside any number of nodes of kind `wrapper`, such as parentheses around an
 /// expression. A wrapper without a child node, which only an error leaves, is kept.
 #[must_use]

@@ -752,6 +752,7 @@ dependencies = [
 name = "tx0-css"
 version = "0.1.0"
 dependencies = [
+ "tx0-budget",
  "tx0-syntax",
  "tx0-testkit",
 ]
@@ -1228,6 +1229,7 @@ dependencies = [
 name = "tx0-syntax"
 version = "0.1.0"
 dependencies = [
+ "tx0-budget",
  "tx0-fingerprint",
  "tx0-testkit",
 ]
