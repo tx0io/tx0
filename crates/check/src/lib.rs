@@ -618,6 +618,17 @@ pub const SLOW: std::time::Duration = std::time::Duration::from_secs(1);
 #[derive(Default)]
 struct Busy(AtomicUsize);
 
+/// Tells [`watch_slow`] to stop when dropped.
+struct StopOnDrop<'s>(&'s (Mutex<bool>, Condvar));
+
+impl Drop for StopOnDrop<'_> {
+    fn drop(&mut self) {
+        let (lock, wake) = self.0;
+        *lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = true;
+        wake.notify_all();
+    }
+}
+
 /// Watches the slots of the checking threads until `stop` is set, and names in `progress` a
 /// file that one of them has been at for longer than [`SLOW`]. It looks a few times a
 /// second, so the threads only store a number per file.
@@ -983,6 +994,9 @@ impl Checker {
             vec![part]
         } else {
             thread::scope(|scope| {
+                // The watcher of slow files is stopped however the checking threads end: a
+                // scope waits for all its threads, also while a panic unwinds it.
+                let _stop = StopOnDrop(&stop);
                 if let Some(progress) = progress {
                     let (busy, stop) = (&busy, &stop);
                     scope.spawn(move || watch_slow(progress, busy, request.files, stop));
@@ -1034,11 +1048,7 @@ impl Checker {
                     })
                     .collect();
                 drop(sink);
-                let parts =
-                    handles.into_iter().map(|h| h.join().expect("checking threads do not panic")).collect();
-                *stop.0.lock().expect("stop lock") = true;
-                stop.1.notify_all();
-                parts
+                handles.into_iter().map(|h| h.join().expect("checking threads do not panic")).collect()
             })
         };
         let mut outcomes = Vec::new();

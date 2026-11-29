@@ -139,8 +139,12 @@ fn watch_reports_changes_as_they_happen() {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
     let out = handle.join().unwrap();
-    // The first write may land before or after the initial scan.
-    assert!(out.starts_with("watching ") && out.contains(" files in 2 directories\n"), "{out}");
+    // The first write may land before or after the initial scan: one file or two.
+    assert!(
+        out.starts_with("watching 1 file in 2 directories\n")
+            || out.starts_with("watching 2 files in 2 directories\n"),
+        "{out}"
+    );
     assert!(out.contains("A src/util.go\n") || out.contains("M src/util.go\n"), "{out}");
     assert!(out.contains("index updated in"), "{out}");
 }
