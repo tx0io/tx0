@@ -818,13 +818,17 @@ fn loop_carried(body: &Body) -> Vec<ValueId> {
         }
     }
     // Values that enter a loop header from before the loop are carried as well.
-    let headers: Vec<BlockId> = body
-        .block_ids()
-        .flat_map(|id| body.block(id).term.edges().filter(move |(e, _)| e.block <= id).map(|(e, _)| e.block))
-        .collect();
+    let mut header = vec![false; body.blocks.len()];
     for id in body.block_ids() {
         for (edge, _) in body.block(id).term.edges() {
-            if headers.contains(&edge.block) {
+            if edge.block <= id {
+                header[edge.block.index()] = true;
+            }
+        }
+    }
+    for id in body.block_ids() {
+        for (edge, _) in body.block(id).term.edges() {
+            if header[edge.block.index()] {
                 out.extend(body.list(edge.args).iter().copied());
             }
         }

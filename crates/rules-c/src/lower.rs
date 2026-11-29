@@ -186,6 +186,7 @@ fn lower_tree(tree: &SyntaxTree, scopes: &Scopes<'_>, options: &Options) -> Lowe
 /// read as a macro use, inline assembly, a syntax error, a call of a macro of the file, or
 /// the name of a macro of the file that assigns or jumps. Such functions are not
 /// lowered at all, which spares the work.
+/// `effectful` is sorted, as [`effectful_macros`] gives it.
 fn opaque_as_written(scopes: &Scopes<'_>, effectful: &[Vec<u8>], def: SyntaxNode<'_>) -> bool {
     def.descendants().any(|n| {
         let kind = n.kind();
@@ -202,7 +203,7 @@ fn opaque_as_written(scopes: &Scopes<'_>, effectful: &[Vec<u8>], def: SyntaxNode
             .contains(&kind)
             || (kind == CALL_EXPR
                 && n.first_child().is_some_and(|c| c.kind() == NAME_REF && scopes.is_macro(c.text())))
-            || (kind == NAME_REF && effectful.iter().any(|m| m.as_slice() == n.text()))
+            || (kind == NAME_REF && effectful.binary_search_by(|m| m.as_slice().cmp(n.text())).is_ok())
     })
 }
 
