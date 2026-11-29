@@ -210,6 +210,33 @@ fn machine_outputs_are_valid_and_complete() {
     assert_eq!(get(region, "startColumn"), Value::Num(2));
 }
 
+/// Line separators inside strings are escaped, so that a reader that splits the output into
+/// lines (Python's `splitlines` splits at U+2028, U+2029 and U+0085 too) keeps each record
+/// whole.
+#[test]
+fn machine_outputs_escape_line_separators() {
+    let start = SOURCE.find("conn").unwrap() as u32;
+    let mut f = finding("a/x:y", start, start + 4);
+    f.message = "a\u{2028}b\u{2029}c\u{85}d".into();
+    f.notes = vec!["note\u{2028}".into()];
+    let findings = vec![f];
+    let ids = finding_ids(&findings);
+    let separators =
+        |text: &str| text.chars().filter(|c| matches!(c, '\u{2028}' | '\u{2029}' | '\u{85}')).count();
+
+    let lines = json_lines(&findings, &ids, None, &sources());
+    assert_eq!(separators(&lines), 0, "{lines}");
+    assert!(lines.contains(r"a\u2028b\u2029c\u0085d"), "{lines}");
+    assert_eq!(lines.lines().count(), 1);
+    let Value::Obj(fields) = parse(lines.trim_end()) else { panic!("object expected") };
+    assert_eq!(fields["message"], Value::Str("a\u{2028}b\u{2029}c\u{85}d".into()));
+
+    let doc = sarif(&findings, &ids, &sources(), "0.0.0", &[]);
+    assert_eq!(separators(&doc), 0, "{doc}");
+    assert!(doc.contains(r"a\u2028b\u2029c\u0085d"), "{doc}");
+    parse(&doc);
+}
+
 #[test]
 fn sarif_paths_are_uri_references() {
     let path = "src/odd dir #1/größe 100%.go";

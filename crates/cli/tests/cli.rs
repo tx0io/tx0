@@ -239,6 +239,34 @@ fn check_reports_findings_and_uses_the_cache() {
     assert!(fx.run(&["check", &fx.arg("a")]).is_ok());
 }
 
+/// A path with line separators in it stays on one line in JSON Lines and SARIF, for readers
+/// that split at U+2028 and U+2029 as well as at newlines.
+#[test]
+fn machine_formats_escape_line_separators() {
+    let fx = Fixture::new();
+    fx.write("a/src/x\u{2028}y\u{2029}.go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n");
+    let context = Context {
+        cache: fx.path("cache"),
+        no_cache: false,
+        cache_budget: None,
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
+    for format in ["json", "sarif"] {
+        let mut out = Vec::new();
+        let _ = run(&["check".into(), fx.arg("a"), "--format".into(), format.into()], &context, &mut out);
+        let out = String::from_utf8(out).unwrap();
+        assert!(out.contains("tx0/go:self-assignment"), "{format}: {out}");
+        assert!(!out.contains(['\u{2028}', '\u{2029}']), "{format}: {out}");
+        if format == "json" {
+            // SARIF percent-encodes the path in its URI; JSON Lines carries it as a string.
+            assert!(out.contains(r"x\u2028y\u2029.go"), "{out}");
+            assert_eq!(out.lines().count(), 1, "{out}");
+        }
+    }
+}
+
 #[test]
 fn check_rejects_a_broken_configuration() {
     let fx = Fixture::new();
