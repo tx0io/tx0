@@ -140,7 +140,10 @@ pub(crate) fn run(target: &Target, options: &Options, context: &Context) -> Resu
         term.as_deref(),
     );
     let io = |e| Error::Io(PathBuf::from("<terminal>"), e);
-    let background = query_background(Duration::from_millis(150));
+    // Terminals answer within milliseconds, and the answer to the device attributes ends the
+    // wait. The limit is generous because an answer that comes after it would reach the
+    // interface as typed keys: `/` opens the filter, which then takes every key, `q` too.
+    let background = query_background(Duration::from_secs(1));
     let dark = background
         .map(|(r, g, b)| theme::is_dark(r, g, b))
         .or_else(|| var("COLORFGBG").and_then(|v| theme::dark_from_colorfgbg(&v)))
