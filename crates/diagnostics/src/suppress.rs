@@ -215,12 +215,29 @@ pub fn apply_at(findings: Vec<Finding>, lines: &[u32], directives: &[Directive],
     let mut outcome = Outcome::default();
     let active: Vec<bool> = directives.iter().map(|d| d.until.is_none_or(|until| today <= until)).collect();
     let mut used = vec![false; directives.len()];
+    // The active directives that can apply to a line: those of the whole file, and those of
+    // each line, ordered by line. Candidates are tried in the order of `directives`.
+    let mut file_wide = Vec::new();
+    let mut by_line = Vec::new();
+    for (i, d) in directives.iter().enumerate() {
+        match d.reach {
+            _ if !active[i] => {}
+            Reach::File => file_wide.push(i),
+            Reach::Line(line) => by_line.push((line, i)),
+        }
+    }
+    by_line.sort_unstable();
     for (finding, &line) in findings.into_iter().zip(lines) {
-        let hit = directives.iter().enumerate().position(|(i, d)| {
-            active[i]
-                && (d.reach == Reach::File || d.reach == Reach::Line(line))
-                && d.rules.iter().any(|pattern| matches(pattern, &finding.rule))
-        });
+        let from = by_line.partition_point(|&(l, _)| l < line);
+        let to = from + by_line[from..].partition_point(|&(l, _)| l == line);
+        let (mut wide, mut here) =
+            (file_wide.iter().copied().peekable(), by_line[from..to].iter().map(|&(_, i)| i).peekable());
+        let hit = std::iter::from_fn(|| match (wide.peek(), here.peek()) {
+            (Some(&a), Some(&b)) if a < b => wide.next(),
+            (Some(_), None) => wide.next(),
+            _ => here.next(),
+        })
+        .find(|&i| directives[i].rules.iter().any(|pattern| matches(pattern, &finding.rule)));
         match hit {
             Some(i) => {
                 used[i] = true;
