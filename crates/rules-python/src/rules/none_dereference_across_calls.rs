@@ -1,4 +1,6 @@
-use std::collections::HashMap;
+use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 use std::sync::OnceLock;
 
 use tx0_config::{Level, RuleInfo, Tier};
@@ -170,9 +172,16 @@ struct FileIndex {
     /// file.
     bases: HashMap<String, Vec<String>>,
     classes: Vec<String>,
+    /// The classes that name each class among their bases: `bases` the other way round.
+    derived: HashMap<String, Vec<String>>,
+    /// [`FileIndex::descendants`] of the classes asked about so far.
+    descendants: RefCell<HashMap<String, Rc<HashSet<String>>>>,
     /// Bodies that are generator functions: a call gives a generator, never `None`.
     generators: Vec<bool>,
 }
+
+/// How many steps along the bases a class may be from a class it derives from.
+const BASE_STEPS: u32 = 8;
 
 impl FileIndex {
     fn new(tree: &SyntaxTree, bodies: &[LoweredBody], names: &crate::lower::Names) -> Self {
@@ -201,8 +210,14 @@ impl FileIndex {
             }
             bases.insert(path.to_owned(), list);
         }
+        let mut derived: HashMap<String, Vec<String>> = HashMap::new();
+        for (class, list) in &bases {
+            for base in list {
+                derived.entry(base.clone()).or_default().push(class.clone());
+            }
+        }
         let generators = bodies.iter().map(|b| is_generator(tree.node(b.node))).collect();
-        Self { by_path, bases, classes, generators }
+        Self { by_path, bases, classes, derived, descendants: RefCell::default(), generators }
     }
 
     /// Where a call to body `i` goes: the body, or for a generator function a value
@@ -231,14 +246,36 @@ impl FileIndex {
         None
     }
 
-    /// Whether `class` is `ancestor` or derives from it within the file.
-    fn derives(&self, class: &str, ancestor: &str, depth: u32) -> bool {
-        class == ancestor
-            || (depth < 8
-                && self
-                    .bases
-                    .get(class)
-                    .is_some_and(|b| b.iter().any(|c| self.derives(c, ancestor, depth + 1))))
+    /// The classes that are `class` or derive from it within the file, at most
+    /// [`BASE_STEPS`] steps along the bases away. Found once per class, breadth first, so
+    /// that each class is visited once however many paths lead to it: nested classes of the
+    /// same name, which all count as bases where that name is written, made the paths
+    /// exponential in number.
+    fn descendants(&self, class: &str) -> Rc<HashSet<String>> {
+        if let Some(found) = self.descendants.borrow().get(class) {
+            return Rc::clone(found);
+        }
+        let mut seen: HashSet<String> = HashSet::from([class.to_owned()]);
+        let mut frontier = vec![class.to_owned()];
+        for _ in 0..BASE_STEPS {
+            let mut next = Vec::new();
+            for c in &frontier {
+                let Some(subs) = self.derived.get(c) else { continue };
+                tx0_budget::step(u32::try_from(subs.len()).unwrap_or(u32::MAX));
+                for sub in subs {
+                    if seen.insert(sub.clone()) {
+                        next.push(sub.clone());
+                    }
+                }
+            }
+            if next.is_empty() {
+                break;
+            }
+            frontier = next;
+        }
+        let found = Rc::new(seen);
+        self.descendants.borrow_mut().insert(class.to_owned(), Rc::clone(&found));
+        found
     }
 
     fn targets(&self, from: &LoweredBody, call: &Call<Pooled>) -> Vec<Target> {
@@ -267,9 +304,10 @@ impl FileIndex {
                     // Overrides in subclasses, unless the subclass also overrides the
                     // calling method, whose receiver then is never of that subclass.
                     let caller = from.path.rsplit('.').next().unwrap_or("");
+                    let descendants = self.descendants(class);
                     for c in &self.classes {
                         if c != class
-                            && self.derives(c, class, 0)
+                            && descendants.contains(c)
                             && !self.by_path.contains_key(&format!("{c}.{caller}"))
                             && let Some(&i) = self.by_path.get(&format!("{c}.{sel}"))
                         {

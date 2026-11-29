@@ -284,3 +284,33 @@ fn many_calls_that_may_return_none_in_one_block() {
     assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
     assert_eq!(analysis.findings.len(), 1, "{:?}", analysis.findings);
 }
+
+/// Nested classes of the same name, as `class Input(Input)` in each of many classes, all
+/// count as bases where the name is written; the subclasses of a class are found once,
+/// breadth first, instead of along every path of bases, whose number grows as the number of
+/// such classes to the power of the depth.
+#[test]
+fn many_nested_classes_of_one_name() {
+    use std::fmt::Write as _;
+    use std::time::{Duration, Instant};
+    use tx0_config::Effective;
+    let mut text = String::from(
+        "class Base:\n    def get(self):\n        return None\n\n    def use(self):\n        return self.get().name\n\n\nclass Input:\n    pass\n",
+    );
+    for i in 0..40 {
+        let _ = write!(text, "\n\nclass Node{i}(Base):\n    class Input(Input):\n        pass\n");
+    }
+    let rule = common::rule("none-dereference-across-calls");
+    let info = rule.info();
+    let effective = Effective {
+        rule: info.id.clone(),
+        level: info.level,
+        params: std::collections::BTreeMap::default(),
+        because: Vec::new(),
+    };
+    let pack = tx0_python_rules::pack_with(Vec::new());
+    let started = Instant::now();
+    let analysis = tx0_rule::analyze(&pack, &[(rule.as_ref(), &effective)], "a.py", &text);
+    assert!(started.elapsed() < Duration::from_secs(10), "took {:?}", started.elapsed());
+    assert_eq!(analysis.findings.len(), 1, "{:?}", analysis.findings);
+}
