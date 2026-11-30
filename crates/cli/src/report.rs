@@ -105,7 +105,12 @@ impl Options {
             (false, revision) => revision.map(|r| Since::Revision(r.to_owned())),
         };
         let level = take_text(args, "--level")?.map(level).transpose()?;
-        let choice = crate::check::Choice::parse(args)?;
+        let mut choice = crate::check::Choice::parse(args)?;
+        // `--changed --format agent` is how an agent checks its own changes, as the hook
+        // does: with the same security hints.
+        if format == Format::Agent && matches!(since, Some(Since::Head)) {
+            choice = choice.for_agent();
+        }
         Ok(Self {
             format,
             since,
@@ -176,7 +181,7 @@ pub(crate) fn select(tree: &Tree<'_>, checked: &Checked, options: &Options) -> R
     let previous = if options.delta { crate::last::load(&state.last) } else { None };
     if !tree.context.no_cache {
         crate::timed(tree.context, "save last run", || {
-            crate::last::save(&state.last, checked, &tree.config_digest, None);
+            crate::last::save(&state.last, checked, &tree.source(), None);
         });
     }
     choose(tree, checked, options, previous)

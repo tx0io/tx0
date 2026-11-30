@@ -4,6 +4,8 @@ use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{BINARY_EXPR, NAME_REF, NO_SUBST_TEMPLATE, STRING, TEMPLATE_EXPR};
 
 use super::{calls, info};
+use crate::fixed::{Sink, is_fixed};
+use crate::scope::Scopes;
 use crate::syntax::{operation, unparen};
 
 /// An SQL statement assembled from strings and values, as in `` db.query(`SELECT * FROM
@@ -17,6 +19,9 @@ use crate::syntax::{operation, unparen};
 /// literal parts read as SQL: they start with
 /// `SELECT`, `INSERT`, `UPDATE`, `DELETE`, `REPLACE`, `MERGE`, `CREATE`, `ALTER` or `DROP`
 /// followed by a clause that belongs to it.
+/// Statements whose values are all fixed when the code is written are left alone:
+/// literals, numbers, `.length`, identifiers quoted by the driver (`escapeId`) and lists of
+/// placeholders such as `ids.map(() => "?").join(", ")`.
 pub(crate) struct SqlBuiltFromStrings(RuleInfo);
 
 impl SqlBuiltFromStrings {
@@ -48,13 +53,16 @@ impl Rule for SqlBuiltFromStrings {
 
     fn check(&self, cx: &mut Context<'_>) {
         let names = ["query", "execute", "exec", "raw", "$queryRawUnsafe", "$executeRawUnsafe"];
+        let mut scopes = None;
         for call in calls::named(cx, &names) {
             if calls::receiver(call).is_none() {
                 continue;
             }
             let Some(statement) = calls::args(call).first().map(|a| unparen(*a)) else { continue };
             let Some(literal) = built_text(statement) else { continue };
-            if reads_as_sql(&literal) {
+            if reads_as_sql(&literal)
+                && !is_fixed(scopes.get_or_insert_with(|| Scopes::of(cx)), statement, Sink::Sql)
+            {
                 cx.report(statement, "values are written into this SQL statement; pass them as parameters")
                     .emit();
             }

@@ -375,6 +375,13 @@ export async function find(db: { query(q: string, p?: unknown[]): Promise<unknow
   await db.query(`SELECT * FROM t LIMIT ${MAX_ROWS}`);
 }
 declare const MAX_ROWS: number;
+declare function escapeId(name: string): string;
+export async function fixed(db: { query(q: string, p?: unknown[]): Promise<unknown> }, ids: string[], table: string, page: number) {
+  await db.query(`SELECT * FROM t WHERE id IN (${ids.map(() => "?").join(", ")})`, ids);
+  await db.query(`SELECT * FROM ${escapeId(table)} WHERE id = ?`, [ids[0]]);
+  await db.query("SELECT * FROM t LIMIT 20 OFFSET " + page * 20);
+  await db.query(`SELECT * FROM t WHERE id IN (${ids.join(", ")})`); // want "values are written into this SQL statement"
+}
 "#,
     );
 }

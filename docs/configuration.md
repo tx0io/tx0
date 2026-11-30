@@ -133,6 +133,26 @@ hook. The hook then reports less than a check at the end, and `tx0 explain RULE 
 for each rule whether the hook runs it. A suppression of a rule that a check does not run,
 for its profile, tier, packs or the path, is not reported as matching no finding.
 
+### Security hints in the checks of an agent
+
+When an agent checks its own changes (`tx0 hook`, the tool `check_changed` and
+`tx0 check --changed --format agent`), tx0 also runs every security pack except
+`security/open-redirect` at the tier `recommended`. This includes the rules that follow input
+to a sink within the checked files. Their certainty is medium, so they come as hints and do
+not block. Only findings the change introduced are shown. `tx0 check` without
+`--changed --format agent`, the gate and CI checks do not run them.
+
+They are added only where they add rules: when `tx0.toml` sets no profile, `[hook]` names
+none, the tier is `default`, and the command line has no `--profile`, `--tier` or `--use`.
+Entries of `[packs]` win over them. To turn them off:
+
+```toml
+[hook]
+security-hints = false
+```
+
+`tx0 explain RULE FILE` names them as the reason a security rule runs in the hook.
+
 ## The command line
 
 `--use` takes the same choices as a list, and wins over `tx0.toml`:

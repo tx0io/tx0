@@ -29,7 +29,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use tx0_config::{Effective, Level, ParamValue};
-use tx0_diagnostics::{Finding, Severity};
+use tx0_diagnostics::{Finding, Severity, Span};
 use tx0_fingerprint::{Domain, Fingerprint, StableHasher, varint};
 use tx0_project::{DepMemo, Family, Outcome, Project, ProjectFile, Summary};
 use tx0_rule::{Analysis, LanguagePack};
@@ -218,6 +218,36 @@ pub(crate) fn remember_summary(
     if let Some(cache) = request.cache {
         cache.offer(key, &summary.encode());
     }
+}
+
+/// The summary of `text` as the content of `path`: from memory or the store, else made from
+/// the text, never from the file on disk, which may hold another version. `None` when the
+/// file has none.
+pub(crate) fn summary_of_text(
+    checker: &Checker,
+    request: &Request<'_>,
+    pack: &LanguagePack,
+    path: &str,
+    content: Fingerprint,
+    text: &str,
+) -> Option<Arc<Summary>> {
+    let flows = checker.wants_flows(request.config);
+    let key = summary_key(request, pack, path, content, flows);
+    match known_summary(checker, request, key) {
+        Known::Summary(summary) => return Some(summary),
+        Known::Absent => return None,
+        Known::Unknown => {}
+    }
+    // A pack that panics on the text has reported it in the first phase; it then has no
+    // summary.
+    let summary = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        tx0_budget::scope(|| tx0_rule::summarize(pack, path, text, flows))
+    }))
+    .ok()
+    .flatten()?;
+    let summary = Arc::new(summary);
+    remember_summary(checker, request, key, &summary);
+    Some(summary)
 }
 
 /// A file as the second phase sees it.
@@ -1027,6 +1057,11 @@ fn add_findings(checker: &Checker, file: &mut File<'_>, summary: &Summary, outco
     let analysis = &mut *file.analysis;
     let mut pairs: Vec<(Finding, u32)> =
         std::mem::take(&mut analysis.findings).into_iter().zip(std::mem::take(&mut analysis.lines)).collect();
+    let flows: Vec<(Span, Vec<u32>)> =
+        rendered.iter().filter_map(|(f, _)| taint_weaknesses(checker, f).map(|w| (f.span, w))).collect();
+    if !flows.is_empty() {
+        pairs.retain(|(f, _)| !same_sink(checker, f, &flows));
+    }
     pairs.extend(rendered);
     pairs.sort_by(|a, b| {
         (a.0.path.as_str(), a.0.span, a.0.rule.as_str(), a.0.identity).cmp(&(
@@ -1040,4 +1075,55 @@ fn add_findings(checker: &Checker, file: &mut File<'_>, summary: &Summary, outco
         analysis.findings.push(finding);
         analysis.lines.push(line);
     }
+}
+
+/// The weaknesses of a finding that follows input to a sink: one of a security rule that
+/// follows values across functions, with the place the input enters. A finding of the
+/// first phase on the same sink says less, so [`same_sink`] drops it.
+fn taint_weaknesses(checker: &Checker, finding: &Finding) -> Option<Vec<u32>> {
+    if finding.labels.is_empty() {
+        return None;
+    }
+    let info = checker.rule(&finding.rule)?;
+    if info.depth != tx0_config::Depth::Deep {
+        return None;
+    }
+    let weaknesses = security_weaknesses(&info.tags)?;
+    (!weaknesses.is_empty()).then_some(weaknesses)
+}
+
+/// The weaknesses (CWE numbers) a security rule names, with code injection (95) counted as
+/// the code injection it is a kind of (94); `None` for rules outside security.
+fn security_weaknesses(tags: &[String]) -> Option<Vec<u32>> {
+    if !tags.iter().any(|t| t == "security") {
+        return None;
+    }
+    let mut weaknesses: Vec<u32> = tags
+        .iter()
+        .filter_map(|t| t.strip_prefix("cwe-")?.parse::<u32>().ok())
+        .map(|n| if n == 95 { 94 } else { n })
+        .collect();
+    weaknesses.sort_unstable();
+    weaknesses.dedup();
+    Some(weaknesses)
+}
+
+/// Whether `finding`, of a rule that looks at one place, marks the sink that one of `flows`
+/// (spans of findings that follow input, with their weaknesses) already reports: about the
+/// same weakness, with one span inside the other. The finding with the path from the input
+/// stays; reporting both would count one problem twice.
+fn same_sink(checker: &Checker, finding: &Finding, flows: &[(Span, Vec<u32>)]) -> bool {
+    let nested =
+        |a: Span, b: Span| (a.start <= b.start && b.end <= a.end) || (b.start <= a.start && a.end <= b.end);
+    if !flows.iter().any(|(span, _)| nested(*span, finding.span)) {
+        return false;
+    }
+    let Some(info) = checker.rule(&finding.rule) else { return false };
+    if info.depth == tx0_config::Depth::Deep {
+        return false;
+    }
+    let Some(weaknesses) = security_weaknesses(&info.tags) else { return false };
+    flows
+        .iter()
+        .any(|(span, flow)| nested(*span, finding.span) && flow.iter().any(|w| weaknesses.contains(w)))
 }

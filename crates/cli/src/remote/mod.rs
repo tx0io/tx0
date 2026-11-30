@@ -237,7 +237,7 @@ fn current(tree: &Tree<'_>, out: &mut dyn Write) -> Result<(Vec<Entry>, TreeRoot
     writeln!(out, "the last check is not of the tree as it is; checking it").map_err(Error::output)?;
     let checked = tree.check_index(&index, &[])?;
     if !tree.context.no_cache {
-        last::save(&state.last, &checked, &tree.config_digest, None);
+        last::save(&state.last, &checked, &tree.source(), None);
     }
     Ok((last::entries(&checked), (root, files)))
 }

@@ -25,6 +25,7 @@ guard        *.has                         arg0 all
 guard        *.test                        arg0 all
 clean        *.indexOf
 clean        *.startsWith
+guard        *.startsWith                  receiver path
 clean        *.endsWith
 propagate    global.String                 args -> return
 propagate    JSON.stringify                args -> return

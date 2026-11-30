@@ -154,6 +154,17 @@ certainty and what it is based on.
 The hook blocks only on findings of at least `--block` (high by default). The others are
 listed under `hints` and do not send the agent back.
 
+### Security hints
+
+The hook, the tool `check_changed` and `tx0 check --changed --format agent` run the security
+packs at the tier `recommended` (all but `security/open-redirect`), with the rules that
+follow input within the edited files. They report injection, unsafe deserialization, path
+traversal, cross-site scripting, weak crypto and similar problems that the default tier
+leaves out. These rules have certainty medium, so their findings are hints. Whole-tree
+checks, the gate and CI are not affected. Where `tx0.toml` sets a profile or a tier other
+than `default`, the configuration decides alone. `[hook] security-hints = false` turns them
+off (see [configuration](configuration.md#security-hints-in-the-checks-of-an-agent)).
+
 ### Latency
 
 The hook looks only at the named files: it does not walk the tree or refresh the index, it

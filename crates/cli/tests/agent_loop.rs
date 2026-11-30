@@ -396,6 +396,59 @@ fn a_hook_that_finds_no_daemon_starts_one_unless_in_ci() {
     assert!(!answered(&hook(true)));
 }
 
+#[test]
+fn a_daemon_answers_hooks_that_read_their_input_with_options_that_take_values() {
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    let project = Project::new();
+    project.write("main.go", GO_OLD);
+    let run = |args: &[&str], input: &str| -> Run {
+        use std::io::Write;
+        let mut command = project.command();
+        command
+            .args(args)
+            .env("TX0_DAEMON_IDLE", "5s")
+            .env_remove("CI")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        let mut child = command.spawn().unwrap();
+        child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        child.wait_with_output().unwrap().into()
+    };
+    let answered = |run: &Run| run.stderr.contains("answered by the daemon");
+    // The first hook starts a daemon; the next ones are answered by it.
+    let _ = project.tx0_with_input(&["hook", "main.go"], b"");
+    let started = run(&["hook", "--timings", "main.go"], "");
+    let mut ready = answered(&started);
+    for _ in 0..100 {
+        if ready {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        ready = answered(&run(&["hook", "--timings", "main.go"], ""));
+    }
+    assert!(ready, "a daemon runs");
+    let absolute = project.root().join("main.go").display().to_string();
+    for event in ["PostToolUse", "AfterTool"] {
+        for path in ["main.go", absolute.as_str()] {
+            let input = payload(&project, "d", event, path);
+            for options in [&["--block", "low"][..], &["--budget", "1500"], &[]] {
+                let mut args = vec!["hook", "--timings"];
+                args.extend(options);
+                let hook = run(&args, &input);
+                assert!(answered(&hook), "{event} {path} {options:?}: {hook:?}");
+                assert_eq!(hook.code, Some(2), "{event} {path} {options:?}: {hook:?}");
+                assert!(
+                    hook.stderr.contains("\ntx0: 1 new problem (1 warning) in 1 file\n"),
+                    "{event} {path} {options:?}: {hook:?}"
+                );
+            }
+        }
+    }
+}
+
 /// The JSON of a hook around a shell command in session `session`.
 fn shell_payload(project: &Project, session: &str, event: &str, call: &str) -> String {
     format!(
