@@ -344,6 +344,7 @@ fn held(analysis: &Analysis) -> usize {
     };
     256 + analysis.findings.iter().map(finding).sum::<usize>()
         + analysis.lines.len() * size_of::<u32>()
+        + analysis.starts.len() * size_of::<(u32, u32)>()
         + analysis.positions.len() * size_of::<(u32, tx0_diagnostics::Position)>()
         + analysis.directives.len() * size_of::<tx0_diagnostics::suppress::Directive>()
         + analysis.problems.len() * size_of::<tx0_diagnostics::suppress::Problem>()

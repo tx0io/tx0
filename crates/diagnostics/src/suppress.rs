@@ -257,17 +257,25 @@ pub struct Outcome {
 #[must_use]
 pub fn apply(findings: Vec<Finding>, directives: &[Directive], lines: &LineIndex, today: Date) -> Outcome {
     let at: Vec<u32> = findings.iter().map(|f| lines.line_column(f.span.start).0).collect();
-    apply_at(findings, &at, directives, today)
+    apply_at(findings, &at, &[], directives, today)
 }
 
 /// Like [`apply`], with the zero-based line of each finding given instead of the line index, so
-/// stored findings can be filtered again without reading their file.
+/// stored findings can be filtered again without reading their file. `starts` gives, by
+/// finding index in ascending order, a second line whose suppressions also cover the finding:
+/// the first line of a token over several lines that holds it, such as a raw string.
 ///
 /// # Panics
 ///
 /// If `lines` does not have one entry per finding.
 #[must_use]
-pub fn apply_at(findings: Vec<Finding>, lines: &[u32], directives: &[Directive], today: Date) -> Outcome {
+pub fn apply_at(
+    findings: Vec<Finding>,
+    lines: &[u32],
+    starts: &[(u32, u32)],
+    directives: &[Directive],
+    today: Date,
+) -> Outcome {
     assert_eq!(findings.len(), lines.len(), "one line per finding");
     let mut outcome = Outcome::default();
     let active: Vec<bool> = directives.iter().map(|d| d.until.is_none_or(|until| today <= until)).collect();
@@ -284,9 +292,16 @@ pub fn apply_at(findings: Vec<Finding>, lines: &[u32], directives: &[Directive],
         }
     }
     by_line.sort_unstable();
-    for (finding, &line) in findings.into_iter().zip(lines) {
-        let from = by_line.partition_point(|&(l, _)| l < line);
-        let to = from + by_line[from..].partition_point(|&(l, _)| l == line);
+    let mut starts = starts.iter().peekable();
+    for (at, (finding, &line)) in findings.into_iter().zip(lines).enumerate() {
+        while starts.next_if(|&&(i, _)| (i as usize) < at).is_some() {}
+        let start = starts.next_if(|&&(i, _)| i as usize == at).map(|&(_, l)| l);
+        let on = |line: u32| {
+            let from = by_line.partition_point(|&(l, _)| l < line);
+            (from, from + by_line[from..].partition_point(|&(l, _)| l == line))
+        };
+        let names = |i: usize| directives[i].rules.iter().any(|pattern| matches(pattern, &finding.rule));
+        let (from, to) = on(line);
         let (mut wide, mut here) =
             (file_wide.iter().copied().peekable(), by_line[from..to].iter().map(|&(_, i)| i).peekable());
         let hit = std::iter::from_fn(|| match (wide.peek(), here.peek()) {
@@ -294,7 +309,11 @@ pub fn apply_at(findings: Vec<Finding>, lines: &[u32], directives: &[Directive],
             (Some(_), None) => wide.next(),
             _ => here.next(),
         })
-        .find(|&i| directives[i].rules.iter().any(|pattern| matches(pattern, &finding.rule)));
+        .find(|&i| names(i))
+        .or_else(|| {
+            let (from, to) = on(start.filter(|&s| s != line)?);
+            by_line[from..to].iter().map(|&(_, i)| i).find(|&i| names(i))
+        });
         match hit {
             Some(i) => {
                 used[i] = true;

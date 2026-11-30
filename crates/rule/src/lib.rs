@@ -712,6 +712,9 @@ pub struct Analysis {
     pub findings: Vec<Finding>,
     /// The zero-based line of each finding.
     pub lines: Vec<u32>,
+    /// For findings inside a token over several lines, the index of the finding and the
+    /// line the token starts on, by index: a suppression of that line covers them too.
+    pub starts: Vec<(u32, u32)>,
     pub directives: Vec<Directive>,
     /// Suppression comments that could not be read, or give no reason.
     pub problems: Vec<Problem>,
@@ -1125,13 +1128,16 @@ fn analyze_tree(
         })
         .collect();
     let (directives, problems) = suppress::directives(&comments, text, &index);
-    let lines = findings.iter().map(|f| index.line_column(f.span.start).0).collect();
+    let lines: Vec<u32> = findings.iter().map(|f| index.line_column(f.span.start).0).collect();
+    let starts =
+        if pack.language.name == "text" { Vec::new() } else { starts(tree, &index, &findings, &lines) };
     let summary = summary.and_then(|flows| summary_of(pack, path, text, tree, &facts, flows));
     let positions = positions(text, &findings, &directives, &problems);
     (
         Analysis {
             findings,
             lines,
+            starts,
             directives,
             problems,
             syntax_errors: tree.errors().len(),
@@ -1140,6 +1146,27 @@ fn analyze_tree(
         },
         summary,
     )
+}
+
+/// For the findings that start inside a token over several lines, such as a raw string,
+/// the index of the finding and the line the token starts on. No comment can stand inside
+/// such a token, so a suppression for the token's first line covers them too.
+fn starts(tree: &SyntaxTree, index: &LineIndex, findings: &[Finding], lines: &[u32]) -> Vec<(u32, u32)> {
+    let mut out = Vec::new();
+    for (i, (finding, &line)) in findings.iter().zip(lines).enumerate() {
+        if tree.tokens().is_empty() {
+            break;
+        }
+        let range = tree.token_at_offset(finding.span.start).text_range();
+        if range.start >= finding.span.start {
+            continue;
+        }
+        let first = index.line_column(range.start).0;
+        if first < line {
+            out.push((u32::try_from(i).unwrap_or(u32::MAX), first));
+        }
+    }
+    out
 }
 
 /// The positions in `text` of every offset the findings, directives and problems of a file
@@ -1183,7 +1210,8 @@ pub type UnknownRule<'a> = &'a (dyn Fn(&str) -> Option<String> + Sync);
 /// a misspelled one is pointed out.
 #[must_use]
 pub fn finish_with(analysis: Analysis, path: &str, today: Date, unknown: UnknownRule<'_>) -> FileReport {
-    let outcome = suppress::apply_at(analysis.findings, &analysis.lines, &analysis.directives, today);
+    let outcome =
+        suppress::apply_at(analysis.findings, &analysis.lines, &analysis.starts, &analysis.directives, today);
     let mut problems = analysis.problems;
     problems.extend(outcome.problems);
     let note = |problem: &Problem| match problem {

@@ -1,6 +1,8 @@
 #![allow(clippy::cast_possible_truncation)]
 
-use tx0_diagnostics::suppress::{Baseline, Comment, Date, Problem, Reach, added, apply, directives};
+use tx0_diagnostics::suppress::{
+    Baseline, Comment, Date, Problem, Reach, added, apply, apply_at, directives,
+};
 use tx0_diagnostics::{Finding, LineIndex, Severity, Span, identity};
 use tx0_testkit::{Rng, for_each_seed};
 
@@ -226,4 +228,31 @@ fn baselines_round_trip_and_split() {
     });
     assert_eq!(Baseline::decode("tx0/go:a nothex\n"), Err(1));
     assert_eq!(Baseline::decode("\nnot a line\n"), Err(2));
+}
+
+#[test]
+fn a_suppression_of_the_first_line_of_a_token_covers_findings_inside_it() {
+    // Line 0 is the comment, line 1 opens a raw string, line 2 holds the finding inside it.
+    let text = "// tx0: ignore[tx0/rust:a] reason=\"fixture\"\nconst S: &str = r#\"\nsecret\n\"#;\n";
+    let lines = LineIndex::new(text);
+    let (found, problems) = directives(&comments(text), text, &lines);
+    assert!(problems.is_empty(), "{problems:?}");
+    let start = text.find("secret").unwrap() as u32;
+    let finding = Finding {
+        rule: "tx0/rust:a".into(),
+        severity: Severity::Warning,
+        path: "a.rs".into(),
+        span: Span::new(start, start + 6),
+        message: String::new(),
+        labels: Vec::new(),
+        notes: Vec::new(),
+        fix: None,
+        identity: identity("tx0/rust:a", "", "secret", 0),
+    };
+    let today = date("2026-11-30");
+    let without = apply_at(vec![finding.clone()], &[2], &[], &found, today);
+    assert_eq!(without.kept.len(), 1, "the suppression is for line 1 only");
+    let with = apply_at(vec![finding], &[2], &[(0, 1)], &found, today);
+    assert_eq!(with.suppressed.len(), 1);
+    assert!(with.problems.is_empty(), "{:?}", with.problems);
 }
