@@ -584,6 +584,20 @@ pub enum Skip {
     Unparsable(&'static str, u8),
 }
 
+impl Skip {
+    /// Whether the file is skipped for what it holds, so that a check of the same content
+    /// skips it again: not for a file that could not be read, nor for one whose analysis
+    /// ran out of time, which depends on the machine.
+    #[must_use]
+    pub fn follows_from_content(&self) -> bool {
+        match self {
+            Self::TooLarge(_) | Self::Unparsable(..) => true,
+            Self::Budget(budget) => !budget.contains("time limit"),
+            Self::Unreadable(_) => false,
+        }
+    }
+}
+
 impl Skipped {
     /// The note on the file, the same in every format.
     #[must_use]

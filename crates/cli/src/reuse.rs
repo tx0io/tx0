@@ -18,7 +18,7 @@ use crate::State;
 use crate::check::{BASELINE_FILE, CONFIG_FILE, Tree};
 use crate::report::{Format, Options};
 
-const HEADER: &str = "tx0 report v2 ";
+const HEADER: &str = "tx0 report v3 ";
 
 /// Reports kept per root; the oldest are removed.
 const KEPT: usize = 4;
@@ -42,6 +42,9 @@ pub(crate) struct Stored {
     pub(crate) output: Vec<u8>,
     /// The failed conditions of the gate; `None` when it passed.
     pub(crate) failed: Option<Vec<String>>,
+    /// The notes the check wrote on standard error besides the report, such as files it
+    /// skipped, which every run that takes the report writes again.
+    pub(crate) notes: Vec<String>,
 }
 
 /// The key of a check, or `None` when its report is not kept.
@@ -119,13 +122,16 @@ pub(crate) fn load(state: &State, key: Fingerprint) -> Option<Stored> {
             Some(value.as_array()?.iter().map(|v| v.as_str().map(str::to_owned)).collect::<Option<_>>()?)
         }
     };
+    let (notes, output) = split_line(output)?;
+    let notes = tx0_json::parse(std::str::from_utf8(notes).ok()?).ok()?;
+    let notes = notes.as_array()?.iter().map(|v| v.as_str().map(str::to_owned)).collect::<Option<_>>()?;
     let output = match output.split_first()? {
         (b'R', raw) => raw.to_vec(),
         (b'Z', packed) => crate::lz::decompress(packed)?,
         (b'B', packed) => crate::lz::decompress_blocks(packed)?,
         _ => return None,
     };
-    Some(Stored { output, failed })
+    Some(Stored { output, failed, notes })
 }
 
 /// A report as it is kept, or `None` when that is larger than `limit` bytes. It depends on
@@ -172,7 +178,13 @@ pub(crate) fn pack_pieces(pieces: &[String], limit: usize) -> Option<Vec<u8>> {
 
 /// Keeps a report [`pack`] made under `key`, with the verdict of the gate, beside the
 /// last-run record as it is now: the record must already be the one this check wrote.
-pub(crate) fn save_packed(state: &State, key: Fingerprint, packed: &[u8], failed: Option<&[String]>) {
+pub(crate) fn save_packed(
+    state: &State,
+    key: Fingerprint,
+    packed: &[u8],
+    failed: Option<&[String]>,
+    notes: &[String],
+) {
     let Some(record) = record_header(state) else { return };
     let dir = reports(state);
     if fs::create_dir_all(&dir).is_err() {
@@ -190,7 +202,13 @@ pub(crate) fn save_packed(state: &State, key: Fingerprint, packed: &[u8], failed
             format!("failed {}", w.finish())
         }
     };
-    let head = format!("{HEADER}{} {record}\n{verdict}\n", key.to_hex());
+    let mut w = tx0_json::Writer::new();
+    w.begin_array();
+    for note in notes {
+        w.string(note);
+    }
+    w.end_array();
+    let head = format!("{HEADER}{} {record}\n{verdict}\n{}\n", key.to_hex(), w.finish());
     let _ = crate::atomic::replace_with(&file(state, key), false, |f| {
         f.write_all(head.as_bytes())?;
         f.write_all(packed)

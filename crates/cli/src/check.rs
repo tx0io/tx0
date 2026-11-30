@@ -1024,6 +1024,9 @@ pub(crate) fn run(
     });
     if let Some(stored) = key.and_then(|key| timed(context, "load report", || reuse::load(&state, key))) {
         reuse::drop_parts(&state);
+        for note in &stored.notes {
+            eprintln!("tx0: {note}");
+        }
         out.write_all(&stored.output).map_err(Error::output)?;
         return stored.failed.map_or(Ok(()), |failed| Err(Error::Gate(failed)));
     }
@@ -1043,9 +1046,15 @@ pub(crate) fn run(
         }
         (_, key) => key,
     };
-    // A report with files that could not be read is not kept: each run says so again, on
-    // standard error, which a kept report does not hold.
-    let key = key.filter(|_| checked.report.skipped.is_empty());
+    // A report with files that could not be read is not kept: whether they can be read the
+    // next time is not in its key. Files skipped for their content are, and their notes are
+    // kept with the report, the human format's on standard error beside it.
+    let key = key.filter(|_| checked.report.skipped.iter().all(|s| s.reason.follows_from_content()));
+    let notes: Vec<String> = if human {
+        checked.report.skipped.iter().map(tx0_check::Skipped::note).collect()
+    } else {
+        Vec::new()
+    };
     drop(files);
     // Without `--delta` the report does not depend on the last-run record, so the record is
     // written on another thread while the report is rendered and packed. A kept report is
@@ -1115,7 +1124,9 @@ pub(crate) fn run(
             if let Some(packed) = packed {
                 let failed =
                     (!outcome.summary.passed()).then(|| outcome.summary.gate.clone().unwrap_or_default());
-                timed(context, "save report", || reuse::save_packed(&state, key, &packed, failed.as_deref()));
+                timed(context, "save report", || {
+                    reuse::save_packed(&state, key, &packed, failed.as_deref(), &notes);
+                });
             }
         } else if let Some(key) = key {
             // Written as it is formatted, and kept for the next run unless it is too large to
@@ -1146,7 +1157,9 @@ pub(crate) fn run(
             if let Some(packed) = packed {
                 let failed =
                     (!outcome.summary.passed()).then(|| outcome.summary.gate.clone().unwrap_or_default());
-                timed(context, "save report", || reuse::save_packed(&state, key, &packed, failed.as_deref()));
+                timed(context, "save report", || {
+                    reuse::save_packed(&state, key, &packed, failed.as_deref(), &notes);
+                });
             }
         } else {
             let mut stream = report::Stream { inner: out, error: None };

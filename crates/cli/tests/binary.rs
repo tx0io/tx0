@@ -797,3 +797,40 @@ fn the_work_of_each_file_can_be_logged() {
     paths.sort_unstable();
     assert_eq!(paths, ["a.go", "b.py"]);
 }
+
+/// A file skipped for its content is skipped again by the next check of the same content,
+/// so the report is kept and taken as it was, notes included, instead of being made again.
+#[test]
+fn a_report_with_a_skipped_file_is_reused_with_its_note() {
+    use std::fmt::Write as _;
+    let project = Project::new();
+    let mut log = String::new();
+    for i in 0..40 {
+        let _ = writeln!(
+            log,
+            "Info seq  [hh:mm:ss:mss] currentDirectory:: /home/src/{i} useCaseSensitiveFileNames:: false"
+        );
+    }
+    project.write("src/log.js", &log);
+    project.write("src/main.js", "var z = 1;\nz = z;\n");
+    let note = "src/log.js could not be parsed as javascript (";
+    for format in ["human", "json", "agent"] {
+        // The human format keeps no report that says some files came from outside the
+        // cache, so the report of the second check is the one kept.
+        let first = project.tx0(&["check", "--format", format, "--timings"]);
+        let second = project.tx0(&["check", "--format", format, "--timings"]);
+        let third = project.tx0(&["check", "--format", format, "--timings"]);
+        for run in [&first, &second, &third] {
+            assert!(format!("{}{}", run.stdout, run.stderr).contains(note), "{format}: {run:?}");
+        }
+        assert!(first.stderr.lines().any(|l| l.starts_with("check: ")), "{format}: {}", first.stderr);
+        assert!(
+            !third.stderr.lines().any(|l| l.starts_with("check: ")),
+            "{format}: the third check takes the kept report: {}",
+            third.stderr
+        );
+        assert_eq!((&third.stdout, third.code), (&second.stdout, second.code), "{format}");
+        let notes = |run: &Run| run.stderr.lines().filter(|l| l.contains(note)).count();
+        assert_eq!(notes(&third), notes(&second), "{format}: the same notes on standard error");
+    }
+}
