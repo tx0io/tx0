@@ -235,8 +235,23 @@ a:focus { outline: 0; box-shadow: 0 0 0 2px blue; }
 "#,
     );
     // Focus shown to keyboard users only, the way `:focus-visible` is meant for.
-    assert_eq!(count_in(Dialect::CSS, "focus-outline-removed", ":focus { outline: none }\n:focus-visible { outline: 2px solid var(--ring) }\n"), 0);
-    assert_eq!(count_in(Dialect::CSS, "focus-outline-removed", "a:focus:not(:focus-visible) { outline: none }\n"), 0);
+    assert_eq!(
+        count_in(
+            Dialect::CSS,
+            "focus-outline-removed",
+            ":focus { outline: none }\n:focus-visible { outline: 2px solid var(--ring) }\n"
+        ),
+        0
+    );
+    assert_eq!(
+        count_in(Dialect::CSS, "focus-outline-removed", "a:focus:not(:focus-visible) { outline: none }\n"),
+        0
+    );
+    let same = ".btn:focus { outline: 0 }\n.btn:focus-visible { outline: 2px solid }\n";
+    assert_eq!(count_in(Dialect::CSS, "focus-outline-removed", same), 0);
+    // A focus style for another element does not help this one.
+    let other = ".btn:focus { outline: 0 }\n.link:focus-visible { outline: 2px solid }\n";
+    assert_eq!(count_in(Dialect::CSS, "focus-outline-removed", other), 1);
 }
 
 #[test]
