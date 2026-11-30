@@ -76,6 +76,36 @@ pub struct Checker {
     /// The budget of the rules of the second phase on each view, in place of the one in
     /// proportion to its files; see [`Checker::with_second_phase_steps`].
     second_phase_steps: Option<u64>,
+    /// The packs that may handle a path, see [`PackIndex`].
+    index: PackIndex,
+}
+
+/// Which packs may handle a path, so that the packs of a file are found without asking
+/// every pack, as every file of a check asks several times: by the part of the path after
+/// its last `.`, as [`LanguagePack::handles`] compares it with the extensions, and the packs
+/// with extensions that are file names, as `Dockerfile`, which can handle any path.
+#[derive(Debug, Default)]
+struct PackIndex {
+    by_extension: HashMap<&'static str, Vec<usize>>,
+    by_name: Vec<usize>,
+}
+
+impl PackIndex {
+    fn new(packs: &[LanguagePack]) -> Self {
+        let mut index = Self::default();
+        for (at, pack) in packs.iter().enumerate() {
+            for &extension in pack.extensions {
+                let list = index.by_extension.entry(extension).or_default();
+                if list.last() != Some(&at) {
+                    list.push(at);
+                }
+            }
+            if pack.extensions.iter().any(|e| e.starts_with(|c: char| c.is_ascii_uppercase())) {
+                index.by_name.push(at);
+            }
+        }
+        index
+    }
 }
 
 /// The rules of a pack that run on a file, by their position in the pack, with their
@@ -911,7 +941,9 @@ impl Checker {
             memory: None,
             project: project::Memory::default(),
             second_phase_steps: None,
+            index: PackIndex::default(),
         };
+        checker.index = PackIndex::new(&checker.packs);
         checker.index_rules();
         checker
     }
@@ -1097,7 +1129,7 @@ impl Checker {
     /// Whether some rule of a language pack or an overlay may run on the file `path`.
     #[must_use]
     pub fn handles(&self, path: &str) -> bool {
-        self.packs.iter().any(|p| p.handles(path)) || self.overlays.iter().any(|o| (o.handles)(path))
+        self.handling(path).next().is_some() || self.overlays.iter().any(|o| (o.handles)(path))
     }
 
     /// Whether the rule `id` belongs to the language pack of `path` or to an overlay that
@@ -1105,7 +1137,7 @@ impl Checker {
     #[must_use]
     pub fn may_run(&self, id: &str, path: &str) -> bool {
         let own = |rules: &[Box<dyn Rule>]| rules.iter().any(|r| r.info().id == id);
-        self.packs.iter().find(|p| p.handles(path)).is_some_and(|p| own(&p.rules))
+        self.handling(path).next().is_some_and(|at| own(&self.packs[at].rules))
             || self.overlays.iter().any(|o| (o.handles)(path) && own(&o.rules))
     }
 
@@ -1113,9 +1145,9 @@ impl Checker {
     /// overlay handles, that overlay's plain pack.
     #[must_use]
     pub fn reader(&self, path: &str) -> Option<&LanguagePack> {
-        self.packs
-            .iter()
-            .find(|p| p.handles(path))
+        self.handling(path)
+            .next()
+            .map(|at| &self.packs[at])
             .or_else(|| self.overlays.iter().find(|o| (o.handles)(path)).map(|o| &o.plain))
     }
 
@@ -1648,15 +1680,36 @@ impl Checker {
 }
 
 impl Checker {
+    /// The positions of the packs that handle `path`, in order: those [`PackIndex`] names
+    /// for it, asked as [`LanguagePack::handles`] asks.
+    fn handling<'a>(&'a self, path: &'a str) -> impl Iterator<Item = usize> + 'a {
+        let by_extension = path
+            .rsplit_once('.')
+            .and_then(|(_, extension)| self.index.by_extension.get(extension))
+            .map_or(&[][..], Vec::as_slice);
+        let (mut a, mut b) =
+            (by_extension.iter().copied().peekable(), self.index.by_name.iter().copied().peekable());
+        // Both lists are in order: merged, each pack once.
+        std::iter::from_fn(move || match (a.peek().copied(), b.peek().copied()) {
+            (Some(x), Some(y)) if x == y => {
+                a.next();
+                b.next()
+            }
+            (Some(x), Some(y)) if x < y => a.next(),
+            (_, Some(_)) => b.next(),
+            (Some(_), None) => a.next(),
+            (None, None) => None,
+        })
+        .filter(move |&at| self.packs[at].handles(path))
+    }
+
     /// For each pack, the number of files among `files` that it alone handles.
     fn shares(&self, files: &[Entry]) -> Vec<usize> {
         let mut shares = vec![0; self.packs.len()];
         let mut handling = Vec::new();
         for entry in files {
             handling.clear();
-            handling.extend(
-                self.packs.iter().enumerate().filter(|(_, p)| p.handles(&entry.path)).map(|(i, _)| i),
-            );
+            handling.extend(self.handling(&entry.path));
             if let [only] = handling[..] {
                 shares[only] += 1;
             }
@@ -1677,11 +1730,14 @@ impl Checker {
     fn recognized_by_text(&self, path: &str) -> bool {
         // The few packs that recognize text are asked first: for most files none handles
         // them, and the other packs need not be asked at all.
-        let Some(recognizing) = self.packs.iter().position(|p| p.recognizes.is_some() && p.handles(path))
-        else {
-            return false;
-        };
-        self.packs.iter().enumerate().any(|(at, p)| at != recognizing && p.handles(path))
+        let mut handling = self.handling(path);
+        match (handling.next(), handling.next()) {
+            (Some(first), Some(second)) => {
+                let recognizing = |at: usize| self.packs[at].recognizes.is_some();
+                recognizing(first) || recognizing(second) || handling.any(recognizing)
+            }
+            _ => false,
+        }
     }
 
     /// The position of the pack that checks `path`: of those that handle it, the first that
@@ -1692,10 +1748,8 @@ impl Checker {
         let mut best: Option<(usize, usize)> = None;
         let mut handlers = 0;
         let mut recognized = None;
-        for (index, pack) in self.packs.iter().enumerate() {
-            if !pack.handles(path) {
-                continue;
-            }
+        for index in self.handling(path) {
+            let pack = &self.packs[index];
             handlers += 1;
             if recognized.is_none()
                 && pack.recognizes.zip(text).is_some_and(|(recognizes, text)| recognizes(text))
