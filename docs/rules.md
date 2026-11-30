@@ -138,6 +138,7 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 | `tx0/php:request-value-logged` | strict | warning | deep | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | `tx0/php:shell-command-call` | strict | warning | fast | security, cwe-78 | a shell command is run |
 | `tx0/php:sql-built-by-concatenation` | strict | warning | fast | security, cwe-89 | an SQL query is built by pasting values into its text |
+| `tx0/php:wp-hardening-disabled` | strict | warning | fast | security, cwe-94 | a WordPress protection, such as the ban on editing code in the dashboard, is turned off |
 
 #### Rust
 
@@ -856,6 +857,7 @@ Authentication, sessions, cookies, CSRF, permissions and privileges.
 | `tx0/php:model-unguarded` | recommended | warning | fast | security, cwe-915 | mass assignment protection of a model is turned off |
 | `tx0/php:redirect-without-exit` | recommended | warning | fast | security, cwe-698 | a redirect is not followed by `exit` |
 | `tx0/php:session-id-from-request` | recommended | warning | fast | security, cwe-384 | the session id is set from request input |
+| `tx0/php:wp-repair-enabled` | recommended | warning | fast | security, cwe-306 | the WordPress database repair page is turned on, and it needs no login |
 | `tx0/php:cookie-without-protection` | strict | warning | fast | security, cwe-614 | a cookie is set without the secure and httponly flags |
 
 #### Rust
@@ -1006,6 +1008,7 @@ Credentials and keys written into code and files.
 |---|---|---|---|---|---|
 | `tx0/php:hardcoded-encryption-key` | default | error | fast | security, cwe-321 | data is encrypted with a key written in the code |
 | `tx0/php:hardcoded-credential` | recommended | warning | fast | security, cwe-798 | a password or secret key is written into the source as a literal |
+| `tx0/php:wp-weak-secret-key` | recommended | warning | fast | security, cwe-1392 | a WordPress key or salt is the sample text, empty or short, so login cookies can be forged |
 
 #### Rust
 
@@ -1548,6 +1551,7 @@ File permissions, temporary files and checks raced by changes.
 | `tx0/php:permissive-umask` | recommended | warning | fast | security, cwe-732 | the file creation mask lets other users write new files |
 | `tx0/php:predictable-temp-file` | recommended | warning | fast | security, cwe-377 | a file with a fixed name is created in the shared temporary directory |
 | `tx0/php:world-writable-permission` | recommended | warning | fast | security, cwe-732 | a file is made writable by every user |
+| `tx0/php:wp-unfiltered-uploads` | recommended | warning | fast | security, cwe-434 | WordPress is told to accept uploads of every file type |
 
 #### Rust
 
@@ -1718,6 +1722,7 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | `tx0/php:errors-silenced-globally` | strict | warning | fast | security, cwe-778 | error reporting or logging is turned off for the whole script |
 | `tx0/php:forwarded-ip-trusted` | strict | warning | fast | security, cwe-348 | a client address is read from a header the client controls |
 | `tx0/php:hardcoded-ip-address` | strict | note | fast | security, cwe-547 | an IP address is written in the code |
+| `tx0/php:wp-auto-update-disabled` | strict | warning | fast | security, cwe-1104 | automatic WordPress updates, security releases included, are turned off |
 
 #### Rust
 
@@ -2237,6 +2242,7 @@ Errors and exceptions that are ignored, swallowed, too broad or lost.
 | `tx0/php:empty-catch` | recommended | warning | fast | smell | a catch block is empty and says nothing about why |
 | `tx0/php:exception-cause-dropped` | recommended | warning | fast | smell | a `catch` throws a new exception without the caught one |
 | `tx0/php:fatal-user-error` | recommended | warning | fast | maintainability | `trigger_error` is called with `E_USER_ERROR` |
+| `tx0/php:phpunit-fail-caught` | recommended | warning | fast | bug | a test calls fail() inside a try whose catch swallows the failure, so the test cannot fail there |
 | `tx0/php:rethrow-only-catch` | recommended | warning | fast | smell | a catch block only rethrows what it caught |
 | `tx0/php:throw-in-destructor` | recommended | warning | fast | bug | an exception is thrown from a destructor |
 | `tx0/php:throw-in-finally` | recommended | warning | fast | bug | an exception is thrown in a `finally` block |
@@ -3339,6 +3345,8 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/php:position-as-boolean` | recommended | warning | fast | bug | a string position or array key that can be 0 is tested for truth |
 | `tx0/php:preg-quote-without-delimiter` | recommended | warning | fast | bug | `preg_quote` without a delimiter is put into a pattern delimited by `/` |
 | `tx0/php:twelve-hour-without-meridiem` | recommended | error | fast | bug | a date format has a 12-hour clock hour but no am or pm |
+| `tx0/php:wp-constant-after-settings` | recommended | warning | fast | bug | a WordPress setting is defined after wp-settings.php is loaded, when it no longer has an effect |
+| `tx0/php:wp-misspelled-constant` | recommended | warning | fast | bug | a constant in a WordPress configuration is a misspelling of a setting WordPress reads, so it has no effect |
 
 #### Rust
 
@@ -3947,6 +3955,7 @@ Equality, identity, hashing and comparison.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/php:case-equal-to-earlier-case` | recommended | warning | fast | bug | a case of a switch is loosely equal to an earlier case, so it can never be reached |
 | `tx0/php:float-equality` | strict | warning | fast | bug | a value is compared for equality with a floating-point literal |
 
 #### Rust
@@ -4278,6 +4287,18 @@ Strings, characters, escapes and regular expressions that do not match.
 |---|---|---|---|---|---|
 | `tx0/php:regex-delimiter` | default | warning | fast | bug | a literal pattern passed to a preg function has no valid delimiters |
 | `tx0/php:string-arithmetic` | default | error | fast | bug | a string that is not a number is an operand of `+` |
+| `tx0/php:grapheme-in-regex-class` | recommended | warning | fast | bug | a character class of a regular expression contains a combining mark or joiner, so it matches the parts of a character separately |
+| `tx0/php:regex-duplicate-alternative` | recommended | warning | fast | bug | an alternative of a regular expression repeats an earlier one, so it can never be the one that matches |
+| `tx0/php:regex-empty-alternative` | recommended | warning | fast | bug | an alternative of a regular expression is empty, so the choice also matches nothing at all |
+| `tx0/php:regex-empty-repeat` | recommended | warning | fast | bug | an unbounded repetition in a regular expression repeats a part that can match nothing |
+| `tx0/php:regex-impossible-lookahead` | recommended | error | fast | bug | a lookahead in a regular expression contradicts the character that follows it, so the pattern never matches |
+| `tx0/php:regex-lazy-at-end` | recommended | warning | fast | bug | a regular expression ends in a reluctant quantifier, which then matches as little as possible: nothing |
+| `tx0/php:regex-multibyte-without-utf` | recommended | warning | fast | bug | a regular expression without the u modifier puts a multibyte character in a class or under a quantifier, so it works on single bytes |
+| `tx0/php:regex-possessive-starves` | recommended | error | fast | bug | a possessive quantifier takes the characters that the next part of the regular expression needs, so it never matches |
+| `tx0/php:regex-replacement-missing-group` | recommended | warning | fast | bug | the replacement of preg_replace refers to a group that the pattern does not have, which PHP replaces with nothing |
+| `tx0/php:regex-unmatchable-anchor` | recommended | error | fast | bug | a ^ or $ in a regular expression stands where it can never match, so the pattern never matches |
+| `tx0/php:regex-unmatched-backreference` | recommended | error | fast | bug | a pattern refers back to a capture that does not exist yet at that point |
+| `tx0/php:regex-anchor-binds-one-alternative` | strict | warning | fast | bug | a ^ or $ in a regular expression applies only to the first or last alternative, not to all of them |
 
 #### Rust
 
@@ -4633,6 +4654,7 @@ Repeated work and searches that cost more than they need to.
 | `tx0/php:array-merge-in-loop` | recommended | warning | fast | performance | an array is rebuilt with `array_merge` on every iteration of a loop |
 | `tx0/php:search-in-array-keys` | recommended | warning | fast | performance | `in_array` searches the result of `array_keys` or `array_values` |
 | `tx0/php:count-in-loop-condition` | strict | note | fast | performance | a for loop computes a count or length again in every iteration |
+| `tx0/php:reluctant-any-before-delimiter` | strict | warning | fast | performance | a regular expression matches up to a delimiter with a reluctant `.*?`, where a negated class of the delimiter matches without backtracking |
 
 #### Rust
 
@@ -5002,6 +5024,7 @@ Regular expressions that backtrack or are compiled again and again.
 | `tx0/php:regex-from-request` | recommended | warning | fast | security, cwe-1333 | a regular expression is built from request input |
 | `tx0/php:regex-for-literal` | strict | note | fast | performance | a regular expression matches only a fixed string |
 | `tx0/php:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
+| `tx0/php:regex-char-alternation` | all | warning | fast | style, performance | a choice between single characters in a regular expression is written with \| instead of a class |
 | `tx0/php:regex-polynomial-backtracking` | all | note | fast | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 #### Rust
@@ -5167,6 +5190,7 @@ Size and complexity of functions, classes and files.
 | `tx0/php:class-dependency-count` | all | warning | fast | maintainability | a class depends on more classes than the configured maximum |
 | `tx0/php:class-length` | all | warning | fast | maintainability | a class has more lines of code than the configured maximum |
 | `tx0/php:cognitive-complexity` | all | warning | fast | maintainability | a function is harder to follow than the configured maximum |
+| `tx0/php:complex-regex` | all | warning | fast | maintainability | a regular expression has more parts than the limit, so it is hard to read and to change safely |
 | `tx0/php:cyclomatic-complexity` | all | warning | fast | maintainability | a function has more paths through it than the configured maximum |
 | `tx0/php:file-length` | all | warning | fast | maintainability | a file has more lines of code than the configured maximum |
 | `tx0/php:function-length` | all | warning | fast | maintainability | a function body has more lines of code than the configured maximum |
@@ -5320,6 +5344,7 @@ Code, literals and branches written twice.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/php:duplicate-import` | recommended | warning | fast | smell | a name is imported twice with `use` |
+| `tx0/php:regex-duplicate-class-member` | strict | warning | fast | smell | a bracket expression in a pattern names one character more than once |
 | `tx0/php:repeated-string-literal` | all | note | fast | maintainability | the same string literal is repeated in a file |
 
 #### Rust
@@ -5459,6 +5484,7 @@ Unused, empty and commented-out code.
 | `tx0/php:unused-private-property` | recommended | warning | fast | smell | a private property is never used in its class |
 | `tx0/php:unused-variable` | recommended | warning | fast | smell | a local variable is assigned but never read |
 | `tx0/php:commented-out-code` | strict | note | fast | maintainability | a comment holds code that was turned off |
+| `tx0/php:regex-empty-group` | strict | warning | fast | smell | a group of a regular expression is empty, so it matches nothing |
 | `tx0/php:empty-function-body` | all | note | fast | smell | a function body is empty without a comment |
 
 #### Rust
@@ -6123,6 +6149,9 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/php:assert-string-code` | default | warning | fast | bug | `assert` is given its condition as a string of code |
+| `tx0/php:assertion-after-expected-exception` | recommended | warning | fast | bug | an assertion follows the call that is expected to throw, so it never runs |
+| `tx0/php:assertion-compares-value-to-itself` | recommended | warning | fast | bug | an assertion compares a value with itself, so it always passes or always fails |
+| `tx0/php:test-method-not-public` | recommended | warning | fast | bug | a method named like a test is not public, so PHPUnit never runs it |
 
 #### Rust
 
@@ -6799,6 +6828,10 @@ Idioms of the language and shorter ways to write the same.
 | `tx0/php:multiple-classes-per-file` | all | note | fast | style | a file declares more than one class |
 | `tx0/php:nested-conditional` | all | warning | fast | style | a conditional expression is nested in another |
 | `tx0/php:position-check-for-contains` | all | note | fast | style | a string search is written with `strpos` and a comparison |
+| `tx0/php:regex-long-form-shorthand` | all | warning | fast | style | a regular expression spells out a class or quantifier that has a short form, such as `{0,1}` for `?` |
+| `tx0/php:regex-redundant-group` | all | warning | fast | style | a non-capturing group of a regular expression neither holds a choice nor is repeated, so it changes nothing |
+| `tx0/php:regex-redundant-quantifier` | all | warning | fast | style | a regular expression has a quantifier {1}, which changes nothing, or {0}, which removes its part |
+| `tx0/php:regex-single-member-class` | all | warning | fast | style | a bracket expression in a pattern contains just one letter or digit |
 | `tx0/php:short-ternary` | all | note | fast | style | the short conditional operator `?:` is used |
 | `tx0/php:switch-too-few-cases` | all | note | fast | style | a `switch` has fewer than three labels |
 | `tx0/php:unused-catch-variable` | all | note | fast | style | the variable of a `catch` is never used |
@@ -7078,6 +7111,7 @@ Layout, whitespace, braces and order.
 | `tx0/php:line-length` | all | warning | fast | style | a line is longer than the configured maximum |
 | `tx0/php:missing-final-newline` | all | note | fast | style | the file does not end with a line break |
 | `tx0/php:multiple-statements-per-line` | all | note | fast | style | two statements are written on one line |
+| `tx0/php:regex-repeated-spaces` | all | warning | fast | style | a regular expression holds several spaces in a row, which are hard to count |
 | `tx0/php:tab-indentation` | all | note | fast | style | code is indented with tabs |
 | `tx0/php:trailing-whitespace` | all | note | fast | style | a line ends with spaces or tabs |
 

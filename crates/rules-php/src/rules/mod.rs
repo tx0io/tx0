@@ -69,6 +69,8 @@ mod any_origin_allowed;
 mod array_merge_in_loop;
 mod array_push_single;
 mod assert_string_code;
+mod assertion_after_expected_exception;
+mod assertion_compares_value_to_itself;
 mod assignment_in_condition;
 mod autoload_function;
 mod backtick_shell_operator;
@@ -245,6 +247,8 @@ mod parent_without_parent_class;
 mod parse_str_without_result;
 mod path_from_request;
 mod permissive_umask;
+mod phpunit;
+mod phpunit_fail_caught;
 mod position_as_boolean;
 mod position_check_for_contains;
 mod postfix_self_assignment;
@@ -318,6 +322,7 @@ mod switch_too_few_cases;
 mod switch_without_default;
 mod tab_indentation;
 mod taint_flows;
+mod test_method_not_public;
 mod this_in_static_closure;
 mod this_in_static_method;
 mod throw_generic_exception;
@@ -397,7 +402,18 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(style());
     rules.extend(sizes());
     rules.extend(regexes());
+    rules.extend(tests());
     rules
+}
+
+/// Tests written with `PHPUnit` that cannot check what they seem to check.
+fn tests() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(phpunit_fail_caught::PhpunitFailCaught::new()),
+        Box::new(assertion_after_expected_exception::AssertionAfterExpectedException::new()),
+        Box::new(assertion_compares_value_to_itself::AssertionComparesValueToItself::new()),
+        Box::new(test_method_not_public::TestMethodNotPublic::new()),
+    ]
 }
 
 /// Functions, constants and syntax that PHP versions deprecated or removed.

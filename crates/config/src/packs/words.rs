@@ -1127,6 +1127,7 @@ pub(super) const MAINTAINABILITY: &[Stage] = &[
 ];
 
 pub(super) const EXCEPTIONS: &[(&str, &str)] = &[
+    ("wp-unfiltered-uploads", "security/files"),
     ("dangling-else", "reliability/control-flow"),
     ("assert-tuple", "reliability/logic"),
     ("uninitialized-mocks", "maintainability/tests"),
