@@ -23,6 +23,15 @@
 //!    alternative function headers before one body, or `if (a) {` and `if (b) {` before
 //!    one block, would not parse when read one after the other.
 //!
+//! A group decided by rule 4 with a branch that opens or closes brackets of the code around
+//! it makes an assumption when the branch it reads has a condition that is one macro, `X`,
+//! `defined X` or `!X`, as in `#if X`, `#ifdef X` or `#ifndef X`: that the condition holds.
+//! A later such group takes that assumption for the same macro, so that `#if !X` after
+//! `#if X` reads the other side. That keeps constructs split over two groups whole, as a
+//! `switch (op) {` in the `#else` of one group and its `}` in an `#if !X` of its own, which
+//! reading the first branch of each would leave with one bracket too many. Other groups
+//! neither make nor take assumptions.
+//!
 //! The text of a branch that is not read becomes one `INACTIVE` trivia piece, from the end
 //! of the directive before it to the `#` of the directive after it; directives nested in
 //! it are part of that text. Only significant tokens outside directives count for the
@@ -118,6 +127,11 @@ struct Branch {
     /// The value of the condition, if known. `#else` has none: it is read unless an
     /// earlier branch certainly is.
     condition: Option<bool>,
+    /// The value of the condition by the assumptions made before (see the module), if it
+    /// is one macro whose value was assumed.
+    assumed: Option<bool>,
+    /// The condition as one macro, if it is one (see [`atom`]).
+    atom: Option<Atom>,
     /// The pieces of the branch, from the one after its directive to the `#` of the next
     /// directive of the group.
     start: u32,
@@ -147,11 +161,62 @@ pub(super) struct Tracker {
     pub(super) inactive: Vec<(u32, u32)>,
     /// Errors by the piece of the `#` of their directive.
     pub(super) errors: Vec<(u32, &'static str)>,
+    /// The values assumed for macros by groups decided before (see the module): by the
+    /// macro, as an [`Atom`]'s key, whether its atom is true.
+    assumed: std::collections::HashMap<Vec<u8>, bool>,
 }
 
 impl Default for Tracker {
     fn default() -> Self {
-        Self { groups: Vec::new(), last: SyntaxKind::EOF, inactive: Vec::new(), errors: Vec::new() }
+        Self {
+            groups: Vec::new(),
+            last: SyntaxKind::EOF,
+            inactive: Vec::new(),
+            errors: Vec::new(),
+            assumed: std::collections::HashMap::new(),
+        }
+    }
+}
+
+/// A condition that is one macro: `X` or `defined X`, as the key `X` or `defined X`, and
+/// whether the condition is that (`true`) or its negation (`false`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct Atom {
+    key: Vec<u8>,
+    holds: bool,
+}
+
+/// The condition of a directive as one macro, if it is one: `#ifdef X`, `#ifndef X`, and
+/// `#if` or `#elif` with `X`, `defined X` or `defined(X)`, in parentheses or after `!`.
+pub(super) fn atom(which: Conditional, tokens: &[(SyntaxKind, &[u8])]) -> Option<Atom> {
+    let defined = |name: &[u8]| [&b"defined "[..], name].concat();
+    match (which, tokens) {
+        (Conditional::Ifdef | Conditional::Elifdef, [(IDENT, name)]) => {
+            Some(Atom { key: defined(name), holds: true })
+        }
+        (Conditional::Ifndef | Conditional::Elifndef, [(IDENT, name)]) => {
+            Some(Atom { key: defined(name), holds: false })
+        }
+        (Conditional::If | Conditional::Elif, _) => {
+            let mut tokens = tokens;
+            let mut holds = true;
+            loop {
+                match tokens {
+                    [(BANG, _), rest @ ..] => {
+                        holds = !holds;
+                        tokens = rest;
+                    }
+                    [(L_PAREN, _), rest @ .., (R_PAREN, _)] => tokens = rest,
+                    [(IDENT, b"defined"), (IDENT, name)]
+                    | [(IDENT, b"defined"), (L_PAREN, _), (IDENT, name), (R_PAREN, _)] => {
+                        return Some(Atom { key: defined(name), holds });
+                    }
+                    [(IDENT, name)] => return Some(Atom { key: name.to_vec(), holds }),
+                    _ => return None,
+                }
+            }
+        }
+        _ => None,
     }
 }
 
@@ -166,8 +231,17 @@ impl Tracker {
 
     /// A conditional directive whose `#` is piece `hash` and whose line ends before piece
     /// `after`.
-    pub(super) fn directive(&mut self, which: Conditional, condition: Option<bool>, hash: u32, after: u32) {
-        let branch = Branch { condition, start: after, end: after, stats: Stats::EMPTY };
+    pub(super) fn directive(
+        &mut self,
+        which: Conditional,
+        condition: Option<bool>,
+        atom: Option<Atom>,
+        hash: u32,
+        after: u32,
+    ) {
+        let assumed =
+            atom.as_ref().and_then(|atom| self.assumed.get(&atom.key).map(|&value| value == atom.holds));
+        let branch = Branch { condition, assumed, atom, start: after, end: after, stats: Stats::EMPTY };
         match which {
             Conditional::If | Conditional::Ifdef | Conditional::Ifndef => {
                 self.groups.push(Group { hash, before: self.last, branches: vec![branch], has_else: false });
@@ -205,19 +279,39 @@ impl Tracker {
     }
 
     fn close(&mut self, group: &Group) {
-        let mut candidates = Vec::new();
-        let mut taken = false;
-        for (index, branch) in group.branches.iter().enumerate() {
-            if taken || branch.condition == Some(false) || !branch.stats.can_follow(group.before) {
-                continue;
+        let candidates_by = |assuming: bool| {
+            let mut candidates = Vec::new();
+            let mut taken = false;
+            for (index, branch) in group.branches.iter().enumerate() {
+                let condition = if assuming { branch.condition.or(branch.assumed) } else { branch.condition };
+                if taken || condition == Some(false) || !branch.stats.can_follow(group.before) {
+                    continue;
+                }
+                candidates.push(index);
+                taken = condition == Some(true);
             }
-            candidates.push(index);
-            taken = branch.condition == Some(true);
-        }
+            candidates
+        };
+        let mut candidates = candidates_by(false);
         let boundary = matches!(group.before, SEMICOLON | L_BRACE | R_BRACE | COMMA | COLON)
             || group.before == SyntaxKind::EOF;
         let all = boundary
             && candidates.iter().all(|&index| group.branches[index].stats.self_contained(group.before));
+        // Only a group whose branches open or close brackets of the code around them splits
+        // a construct; assumptions are made and taken for those alone.
+        let splits = candidates.iter().any(|&index| {
+            let stats = group.branches[index].stats;
+            stats.delta != 0 || stats.min < 0
+        });
+        if !all && splits {
+            candidates = candidates_by(true);
+            if let Some(&first) = candidates.first() {
+                let branch = &group.branches[first];
+                if let (None, None, Some(atom)) = (branch.condition, branch.assumed, &branch.atom) {
+                    self.assumed.insert(atom.key.clone(), atom.holds);
+                }
+            }
+        }
         let mut read = Stats::EMPTY;
         for (index, branch) in group.branches.iter().enumerate() {
             // `candidates` is sorted, so a binary search keeps a group of many branches linear

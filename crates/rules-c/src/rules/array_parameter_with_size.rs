@@ -1,4 +1,4 @@
-use tx0_c::kind::{ARRAY_DECLARATOR, LITERAL, PARAM, STATIC_KW};
+use tx0_c::kind::{ARRAY_DECLARATOR, LITERAL, MACRO_SPECIFIER, PARAM, STATIC_KW};
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 
@@ -36,7 +36,13 @@ impl Rule for ArrayParameterWithSize {
         let found: Vec<_> = cx
             .nodes_of(PARAM)
             .filter_map(|p| p.children().find(|c| c.kind() == ARRAY_DECLARATOR))
-            .filter(|a| a.child_token(STATIC_KW).is_none() && a.children().any(|c| c.kind() == LITERAL))
+            // `static` makes the length a minimum the caller must pass, and a macro in the
+            // brackets, as Linux's `at_least`, stands for it.
+            .filter(|a| {
+                a.child_token(STATIC_KW).is_none()
+                    && a.child(MACRO_SPECIFIER).is_none()
+                    && a.children().any(|c| c.kind() == LITERAL)
+            })
             .collect();
         for array in found {
             let Some(name) = crate::syntax::declarator_name(array) else { continue };

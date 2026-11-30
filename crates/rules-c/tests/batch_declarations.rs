@@ -200,6 +200,8 @@ void fill(char buf[64], int n) // want "`buf` is a pointer; the length in its de
   for (int i = 0; i < n; i++)
     buf[i] = 0;
 }
+
+void seal(const unsigned char key[static 32], unsigned char nonce[at_least 12]);
 "#,
     );
 }

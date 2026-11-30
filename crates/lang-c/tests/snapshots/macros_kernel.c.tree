@@ -1,4 +1,4 @@
-TRANSLATION_UNIT 0..1073
+TRANSLATION_UNIT 0..1212
   DECLARATION 0..26
     SPECIFIERS 0..6
       STATIC_KW 0..6 "static"
@@ -437,4 +437,45 @@ TRANSLATION_UNIT 0..1073
       STRING_LITERAL 1065..1070 "\"GPL\""
       R_PAREN 1070..1071 ")"
     SEMICOLON 1071..1072 ";"
-  EOF 1073..1073 ""
+  DECLARATION 1124..1211
+    SPECIFIERS 1124..1128
+      BLOCK_COMMENT 1074..1123 "/* A macro for `static` in an array parameter. */"
+      VOID_KW 1124..1128 "void"
+    INIT_DECLARATOR 1129..1210
+      FUNCTION_DECLARATOR 1129..1210
+        NAME 1129..1139
+          IDENT 1129..1139 "curve25519"
+        PARAM_LIST 1139..1210
+          L_PAREN 1139..1140 "("
+          PARAM 1140..1176
+            SPECIFIERS 1140..1142
+              TYPEDEF_NAME 1140..1142
+                IDENT 1140..1142 "u8"
+            ARRAY_DECLARATOR 1143..1176
+              NAME 1143..1146
+                IDENT 1143..1146 "out"
+              L_BRACK 1146..1147 "["
+              MACRO_SPECIFIER 1147..1155
+                IDENT 1147..1155 "at_least"
+              NAME_REF 1156..1175
+                IDENT 1156..1175 "CURVE25519_KEY_SIZE"
+              R_BRACK 1175..1176 "]"
+          COMMA 1176..1177 ","
+          PARAM 1178..1209
+            SPECIFIERS 1178..1186
+              CONST_KW 1178..1183 "const"
+              TYPEDEF_NAME 1184..1186
+                IDENT 1184..1186 "u8"
+            ARRAY_DECLARATOR 1187..1209
+              NAME 1187..1189
+                IDENT 1187..1189 "in"
+              L_BRACK 1189..1190 "["
+              STATIC_KW 1190..1196 "static"
+              MACRO_SPECIFIER 1197..1205
+                IDENT 1197..1205 "at_least"
+              LITERAL 1206..1208
+                INT_LITERAL 1206..1208 "32"
+              R_BRACK 1208..1209 "]"
+          R_PAREN 1209..1210 ")"
+    SEMICOLON 1210..1211 ";"
+  EOF 1212..1212 ""

@@ -345,7 +345,8 @@ impl Lexer<'_> {
             })
             .collect();
         let value = conditions::evaluate(which, &tokens);
-        self.conditions.directive(which, value, directive.hash, offset(self.pieces.len()));
+        let atom = conditions::atom(which, &tokens);
+        self.conditions.directive(which, value, atom, directive.hash, offset(self.pieces.len()));
     }
 
     /// Scans one token and returns its kind.

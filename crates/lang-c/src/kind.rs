@@ -80,7 +80,7 @@
 //! NAME             = IDENT TOKEN_TREE?, with a TOKEN_TREE for a name made by a macro, as in `FN(name)(int a)`
 //! POINTER_DECLARATOR = '*' (Qualifier | ATTRIBUTE_SPEC | MACRO_SPECIFIER)* Declarator?
 //! PAREN_DECLARATOR = '(' ATTRIBUTE_SPEC* Declarator ')'
-//! ARRAY_DECLARATOR = Declarator? '[' ('static' | Qualifier)* (Expr | '*')? ']'
+//! ARRAY_DECLARATOR = Declarator? '[' ('static' | Qualifier | MACRO_SPECIFIER)* (Expr | '*')? ']'
 //! FUNCTION_DECLARATOR = Declarator? PARAM_LIST
 //! PARAM_LIST       = '(' ((PARAM | MACRO_ARG) (',' (PARAM | MACRO_ARG))* (',' '...')? | '...')? ')'
 //! PARAM            = SPECIFIERS Declarator? (ATTRIBUTE_SPEC | MACRO_SPECIFIER)* | NAME | MACRO_SPECIFIER,

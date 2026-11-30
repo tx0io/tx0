@@ -656,8 +656,15 @@ fn paren_declarator_ahead(p: &P<'_, '_>, mode: Mode) -> bool {
 
 fn array_suffix(p: &mut P<'_, '_>) {
     p.bump();
-    while p.at(STATIC_KW) || p.at_set(QUALIFIERS) {
-        p.bump();
+    // A name followed by a name or a number cannot start the size, so it is a macro for a
+    // qualifier or for `static`, as Linux's `at_least` in `u8 key[at_least KEY_SIZE]`.
+    while p.at(STATIC_KW) || p.at_set(QUALIFIERS) || (p.at(IDENT) && matches!(p.nth(1), IDENT | INT_LITERAL))
+    {
+        if p.at(IDENT) {
+            macro_specifier(p);
+        } else {
+            p.bump();
+        }
     }
     if p.at(STAR) && p.nth_at(1, R_BRACK) {
         p.bump();

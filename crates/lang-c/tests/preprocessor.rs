@@ -101,6 +101,21 @@ fn alternatives_that_split_a_construct_parse_the_first() {
 }
 
 #[test]
+fn a_construct_split_over_two_groups_reads_one_side_of_both() {
+    // The first group reads `#if X`, so the second assumes `X` and leaves `#if !X` out.
+    let text = "void f(int op)\n{\n#if X\n\tgo();\n#else\n\tswitch (op) {\n#endif\n\tcase 1:\n\t\tbreak;\n#if !X\n\t}\n#endif\n}\nint g;\n";
+    let tree = check_clean(text);
+    assert_eq!(inactive(&tree), ["\n\tswitch (op) {\n", "\n\t}\n"]);
+    // The same with `#ifdef` and `#ifndef`.
+    let text = "void f(int op)\n{\n#ifdef X\n\tgo();\n#else\n\tswitch (op) {\n#endif\n\tcase 1:\n\t\tbreak;\n#ifndef X\n\t}\n#endif\n}\n";
+    let tree = check_clean(text);
+    assert_eq!(inactive(&tree), ["\n\tswitch (op) {\n", "\n\t}\n"]);
+    // Self-contained groups make no assumption: both `#if X` and `#if !X` are read.
+    let tree = check_clean("#if X\nint a;\n#endif\n#if !X\nint b;\n#endif\n");
+    assert_eq!(declared(&tree), ["a", "b"]);
+}
+
+#[test]
 fn a_branch_that_cannot_follow_is_passed_over() {
     let text = "char t[] = {\n#ifdef ASCII\n1, 2\n#endif\n#ifdef EBCDIC\n3, 4\n#endif\n};\n";
     let tree = check_clean(text);

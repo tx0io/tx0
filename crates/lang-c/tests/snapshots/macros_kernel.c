@@ -47,3 +47,6 @@ asmlinkage long sys_other(void);
 EXPORT_SYMBOL_GPL(setup_device);
 module_init(setup_device);
 MODULE_LICENSE("GPL");
+
+/* A macro for `static` in an array parameter. */
+void curve25519(u8 out[at_least CURVE25519_KEY_SIZE], const u8 in[static at_least 32]);
