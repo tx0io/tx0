@@ -23,7 +23,7 @@ use manifest::{Manifest, Undone};
 use plan::{Cover, Item, State, shown};
 
 pub(crate) const HELP: &str = "\
-usage: tx0 setup [--yes] [--dry-run] [--client NAME]... [--skip ITEM]... [--root DIR]
+usage: tx0 setup [--yes] [--dry-run] [--user] [--client NAME]... [--skip ITEM]... [--root DIR]
        tx0 setup --undo
 
 Finds the languages, the git host and CI, coding agents, editors and pre-commit tools of
@@ -31,11 +31,15 @@ the repository, shows a plan of the files it will write, and writes them: tool s
 hook entries for each agent, a Claude Code skill, a section in AGENTS.md, a CI workflow, a
 pre-commit entry and editor configuration. Existing files are extended, never replaced,
 and running it again changes nothing. What it wrote is recorded in .tx0/setup.json.
-`tx0 init --agents` does the same for the coding agents only.
+Files outside the repository, such as ~/.codex/config.toml, are written only with --user;
+otherwise the plan lists them. `tx0 init --agents` does the same for the coding agents only.
 
 options:
   --yes, -y      apply the plan without asking
   --dry-run      print the changes as a diff and write nothing
+  --user         also write files outside the repository (in the home directory and the
+                 configuration directories of agents and editors), which apply to every
+                 project
   --client NAME  set up this coding agent instead of those found: claude, codex, cursor,
                  gemini, copilot, cline, windsurf, zed or aider; may be repeated
   --skip ITEM    leave out an item of the plan, by the name shown in brackets
@@ -52,6 +56,7 @@ pub(crate) fn run(rest: &[&str], out: &mut dyn Write) -> Result<(), Error> {
     let yes = take_flag(&mut rest, "--yes") | take_flag(&mut rest, "-y");
     let dry_run = take_flag(&mut rest, "--dry-run");
     let undo = take_flag(&mut rest, "--undo");
+    let user = take_flag(&mut rest, "--user");
     let skip = take_all(&mut rest, "--skip")?;
     let clients = take_all(&mut rest, "--client")?;
     let root = take_text(&mut rest, "--root")?;
@@ -63,7 +68,7 @@ pub(crate) fn run(rest: &[&str], out: &mut dyn Write) -> Result<(), Error> {
         return undo_setup(&root, out);
     }
     let interactive = !yes && !dry_run && tx0_sys::term::is_interactive();
-    let cover = Cover { agents_only: false, user_files: true };
+    let cover = Cover { agents_only: false, user_files: user };
     setup(&root, &Options { yes, dry_run, interactive, skip: &skip, clients: &clients, cover }, out)
 }
 
@@ -106,7 +111,7 @@ pub(crate) fn offer(out: &mut dyn Write) -> Result<bool, Error> {
         write(out, "Run `tx0 setup` any time; `tx0 help` lists every command.\n")?;
         return Ok(true);
     }
-    let cover = Cover { agents_only: false, user_files: true };
+    let cover = Cover { agents_only: false, user_files: false };
     let options = Options { yes: false, dry_run: false, interactive: true, skip: &[], clients: &[], cover };
     setup(&root, &options, out)?;
     Ok(true)
@@ -257,7 +262,8 @@ fn files_of(root: &Path, item: &Item) -> Vec<String> {
         .iter()
         .map(|c| {
             let how = if c.before.is_none() { "new" } else { "add to" };
-            format!("{} ({how}): {}", display(root, &c.path), c.what)
+            let outside = if c.path.starts_with(root) { "" } else { ", outside the repository" };
+            format!("{} ({how}{outside}): {}", display(root, &c.path), c.what)
         })
         .collect();
     lines.extend(item.notes.iter().map(|n| format!("note: {n}")));

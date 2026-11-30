@@ -299,7 +299,7 @@ fn a_file_that_cannot_be_read_is_skipped_and_said_once() {
     assert_eq!(clean.code, Some(0), "a file that cannot be read does not fail the check: {clean:?}");
 
     assert_eq!(hook.code, Some(0), "{hook:?}");
-    assert!(hook.stderr.contains("could not read locked.go: "), "{}", hook.stderr);
+    assert!(hook.stdout.contains("note: could not read locked.go: "), "told to the agent: {hook:?}");
 
     // Readable again: checked again, with its finding.
     let after = project.tx0(&["check", "--format", "json"]);

@@ -8,7 +8,7 @@
 //! and a marker, one line of why (its first note, else what its rule finds) and the fix as
 //! a diff without context when it has one.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use tx0_check::Checker;
@@ -21,6 +21,12 @@ pub(crate) const BUDGET: usize = 1500;
 
 /// Labels shown per finding at most.
 const LABELS: usize = 2;
+
+/// Findings of one rule in one file shown before the others of the report.
+const REPEATS: usize = 3;
+
+/// Groups of findings not shown that are named on the line that counts them, at most.
+const GROUPS: usize = 3;
 
 /// A finding the agent introduced.
 #[derive(Clone, Copy, Debug)]
@@ -37,6 +43,8 @@ pub(crate) struct Introduced {
     pub(crate) items: Vec<Item>,
     /// Findings of the checked files that the bases had already.
     pub(crate) existing: usize,
+    /// Hints left out because they were shown before in the session.
+    pub(crate) told: usize,
 }
 
 impl Introduced {
@@ -77,7 +85,23 @@ impl Introduced {
                 item.index,
             )
         });
-        Self { items, existing }
+        // Many findings of one rule in one file say the same thing: the first few are shown,
+        // and the rest move behind the other findings of their group, where the budget
+        // usually leaves them to the line that counts them.
+        let mut seen: BTreeMap<(bool, &str, &str), usize> = BTreeMap::new();
+        let repeated: Vec<bool> = items
+            .iter()
+            .map(|item| {
+                let finding = &findings[item.index];
+                let n = seen.entry((item.blocking, &finding.path, &finding.rule)).or_default();
+                *n += 1;
+                *n > REPEATS
+            })
+            .collect();
+        let mut keyed: Vec<(bool, Item)> = repeated.into_iter().zip(items).collect();
+        keyed.sort_by_key(|(repeated, item)| (!item.blocking, *repeated));
+        let items = keyed.into_iter().map(|(_, item)| item).collect();
+        Self { items, existing, told: 0 }
     }
 
     pub(crate) fn blocking(&self) -> usize {
@@ -133,6 +157,14 @@ pub(crate) fn render(
     if hints > 0 {
         let _ = write!(head, "; {hints} {}", if hints == 1 { "hint" } else { "hints" });
     }
+    if introduced.told > 0 {
+        let _ = write!(
+            head,
+            "; {} {} shown before, not repeated",
+            introduced.told,
+            if introduced.told == 1 { "hint" } else { "hints" }
+        );
+    }
     if introduced.existing > 0 {
         let _ = write!(head, "; {} found before your changes, not shown", introduced.existing);
     }
@@ -167,6 +199,7 @@ pub(crate) fn render(
     if !rest.is_empty() {
         let summary = Summary::of(rest.iter().map(|i| &findings[i.index]));
         let _ = writeln!(out, "+ {} not shown ({}): {all_command}", rest.len(), levels(&summary));
+        out.push_str(&groups(findings, rest, sources));
     }
     if !introduced.items.is_empty() {
         let fixable = introduced.items[..shown].iter().any(|i| findings[i.index].fix.is_some());
@@ -174,6 +207,38 @@ pub(crate) fn render(
         let _ = writeln!(out, "next: {fix}tx0 explain ID | tx0 suppress ID --reason TEXT");
     }
     Rendered { text: out, shown }
+}
+
+/// The findings not shown that share a rule and a file, largest groups first, one line
+/// each: `  80 x tx0/go:self-assignment in main.go, lines 2-81`.
+fn groups(findings: &[Finding], rest: &[Item], sources: &dyn SourceTexts) -> String {
+    let mut lines: BTreeMap<(&str, &str), Vec<u32>> = BTreeMap::new();
+    // The positions of each file are made once.
+    let mut positions: BTreeMap<&str, Option<tx0_diagnostics::Positions<'_>>> = BTreeMap::new();
+    for item in rest {
+        let finding = &findings[item.index];
+        let table = positions.entry(&finding.path).or_insert_with(|| sources.positions(&finding.path));
+        let line = table.as_ref().map_or(0, |p| p.line_column(finding.span.start).0 + 1);
+        lines.entry((&finding.path, &finding.rule)).or_default().push(line);
+    }
+    let mut groups: Vec<((&str, &str), Vec<u32>)> = lines.into_iter().filter(|(_, l)| l.len() > 1).collect();
+    groups.sort_by_key(|(key, lines)| (std::cmp::Reverse(lines.len()), *key));
+    let mut text = String::new();
+    for ((path, rule), lines) in groups.into_iter().take(GROUPS) {
+        let (first, last) = (lines.iter().min().copied(), lines.iter().max().copied());
+        let _ = write!(text, "  {} x {rule} in {path}", lines.len());
+        match (first, last) {
+            (Some(first), Some(last)) if first > 0 && first < last => {
+                let _ = write!(text, ", lines {first}-{last}");
+            }
+            (Some(first), _) if first > 0 => {
+                let _ = write!(text, ", line {first}");
+            }
+            _ => {}
+        }
+        text.push('\n');
+    }
+    text
 }
 
 /// The counts of a summary by level, such as `2 errors, 1 note`.

@@ -9,6 +9,15 @@
             "command": "tx0 hook"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "tx0 hook --shell"
+          }
+        ]
       }
     ],
     "PreToolUse": [
@@ -18,6 +27,15 @@
           {
             "type": "command",
             "command": "tx0 hook --before"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "tx0 hook --shell --before"
           }
         ]
       }

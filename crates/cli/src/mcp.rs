@@ -1375,33 +1375,41 @@ const REPORT_OUTPUT: &str = r#"{"type":"object","properties":{
 
 const FIX_OUTPUT: &str = r#"{"type":"object","properties":{"applied":{"type":"boolean","description":"whether files were written"},"reason":{"type":["string","null"],"description":"why nothing was written"},"needs_unsafe":{"type":"array","items":{"type":"string"},"description":"ids whose fix may change behaviour and needs unsafe: true"},"fixes":{"type":"integer"},"files":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"fixes":{"type":"integer"}}}},"ids":{"type":"array","items":{"type":"string"}},"skipped":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"reason":{"type":"string"}}}},"diff":{"type":"string"}},"required":["applied","reason","needs_unsafe","fixes","files","ids","skipped","diff"]}"#;
 
-/// Records the commit the tree is at and the bases of the files that are changed already,
-/// in a thread of its own.
+/// Records the start of the session: the commit the tree is at and the content of the files
+/// that are changed already, read now, before the server answers anything, so that an edit
+/// right after the start is the agent's. Their findings are taken in a thread of its own.
 fn start_snapshot(root: &Path, context: &Context, session: &Session) -> JoinHandle<()> {
+    let mut contents: Vec<(String, Option<Vec<u8>>)> = Vec::new();
+    if let Ok(head) = crate::changes::head(root) {
+        session.set_head(&head);
+        if let Ok(changed) =
+            crate::changes::Pending::start(root, &head, true).and_then(crate::changes::Pending::finish)
+        {
+            let handled = changed.all().iter().filter(|p| crate::check::relevant(p));
+            for path in handled.take(SNAPSHOT_LIMIT) {
+                contents.push((path.clone(), std::fs::read(root.join(path)).ok()));
+            }
+        }
+    }
     let (root, context, session) = (root.to_owned(), context.clone(), session.clone());
     std::thread::spawn(move || {
-        let Ok(head) = crate::changes::head(&root) else { return };
-        session.set_head(&head);
-        let Ok(changed) =
-            crate::changes::Pending::start(&root, &head, true).and_then(crate::changes::Pending::finish)
-        else {
+        if contents.is_empty() {
             return;
-        };
+        }
         let checker = crate::check::checker();
         let Ok(tree) = Tree::open(&root, &checker, &context, &crate::check::Choice::default()) else {
             return;
         };
-        let handled = changed.all().iter().filter(|p| checker.packs().iter().any(|pack| pack.handles(p)));
-        for path in handled.take(SNAPSHOT_LIMIT) {
-            let base = match std::fs::read(root.join(path)) {
-                Ok(bytes) => {
+        for (path, bytes) in contents {
+            let base = match bytes {
+                Some(bytes) => {
                     let text = String::from_utf8_lossy(&bytes);
-                    let report = tree.check_text(path, &text);
+                    let report = tree.check_text(&path, &text);
                     FileBase::of(tx0_check::content_fingerprint(&bytes), Source::Before, report.as_ref())
                 }
-                Err(_) => FileBase::absent(),
+                None => FileBase::absent(),
             };
-            session.put(path, base);
+            session.put(&path, base);
         }
         tree.sync();
     })

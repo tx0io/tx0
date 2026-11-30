@@ -109,6 +109,10 @@ what is missing. Run it by hand for any version:
 gh workflow run release-verify.yml --repo tx0io/tx0 -f version=0.2.0
 ```
 
+The workflow that `tx0 setup` writes pins this action by commit. After a release, set
+`ACTION_COMMIT` and `ACTION_TAG` in `crates/cli/src/setup/content.rs` to the commit and tag
+just released, so that the next version pins it.
+
 Anyone can check an archive against its provenance:
 
 ```
