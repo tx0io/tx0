@@ -31,3 +31,7 @@ int c_api(void);
 #endif
 
 ABSL_NAMESPACE_END
+
+ATTRIBUTE_ALIGNED(64) const juint table[] = { 1, 2 };
+struct S_I call_async(struct S_I (*cb)(void)) { return cb(); }
+struct S_I value = {};

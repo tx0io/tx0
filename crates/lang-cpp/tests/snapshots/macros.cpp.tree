@@ -1,4 +1,4 @@
-TRANSLATION_UNIT 0..678
+TRANSLATION_UNIT 0..819
   INCLUDE_DIRECTIVE 0..29
     HASH 0..1 "#"
     IDENT 1..8 "include"
@@ -252,4 +252,89 @@ TRANSLATION_UNIT 0..678
     IDENT 652..657 "endif"
   MACRO_INVOCATION 659..677
     IDENT 659..677 "ABSL_NAMESPACE_END"
-  EOF 678..678 ""
+  DECLARATION 679..732
+    SPECIFIERS 679..712
+      MACRO_SPECIFIER 679..700
+        IDENT 679..696 "ATTRIBUTE_ALIGNED"
+        TOKEN_TREE 696..700
+          L_PAREN 696..697 "("
+          INT_LITERAL 697..699 "64"
+          R_PAREN 699..700 ")"
+      CONST_KW 701..706 "const"
+      TYPEDEF_NAME 707..712
+        IDENT 707..712 "juint"
+    INIT_DECLARATOR 713..731
+      ARRAY_DECLARATOR 713..720
+        NAME 713..718
+          IDENT 713..718 "table"
+        L_BRACK 718..719 "["
+        R_BRACK 719..720 "]"
+      EQ 721..722 "="
+      INITIALIZER_LIST 723..731
+        L_BRACE 723..724 "{"
+        LITERAL 725..726
+          INT_LITERAL 725..726 "1"
+        COMMA 726..727 ","
+        LITERAL 728..729
+          INT_LITERAL 728..729 "2"
+        R_BRACE 730..731 "}"
+    SEMICOLON 731..732 ";"
+  FUNCTION_DEF 733..795
+    SPECIFIERS 733..743
+      CLASS_SPEC 733..743
+        STRUCT_KW 733..739 "struct"
+        NAME 740..743
+          IDENT 740..743 "S_I"
+    FUNCTION_DECLARATOR 744..778
+      NAME 744..754
+        IDENT 744..754 "call_async"
+      PARAM_LIST 754..778
+        L_PAREN 754..755 "("
+        PARAM 755..777
+          SPECIFIERS 755..765
+            CLASS_SPEC 755..765
+              STRUCT_KW 755..761 "struct"
+              NAME 762..765
+                IDENT 762..765 "S_I"
+          FUNCTION_DECLARATOR 766..777
+            PAREN_DECLARATOR 766..771
+              L_PAREN 766..767 "("
+              POINTER_DECLARATOR 767..770
+                STAR 767..768 "*"
+                NAME 768..770
+                  IDENT 768..770 "cb"
+              R_PAREN 770..771 ")"
+            PARAM_LIST 771..777
+              L_PAREN 771..772 "("
+              PARAM 772..776
+                SPECIFIERS 772..776
+                  VOID_KW 772..776 "void"
+              R_PAREN 776..777 ")"
+        R_PAREN 777..778 ")"
+    COMPOUND_STMT 779..795
+      L_BRACE 779..780 "{"
+      RETURN_STMT 781..793
+        RETURN_KW 781..787 "return"
+        CALL_EXPR 788..792
+          NAME_REF 788..790
+            IDENT 788..790 "cb"
+          ARG_LIST 790..792
+            L_PAREN 790..791 "("
+            R_PAREN 791..792 ")"
+        SEMICOLON 792..793 ";"
+      R_BRACE 794..795 "}"
+  DECLARATION 796..818
+    SPECIFIERS 796..806
+      CLASS_SPEC 796..806
+        STRUCT_KW 796..802 "struct"
+        NAME 803..806
+          IDENT 803..806 "S_I"
+    INIT_DECLARATOR 807..817
+      NAME 807..812
+        IDENT 807..812 "value"
+      EQ 813..814 "="
+      INITIALIZER_LIST 815..817
+        L_BRACE 815..816 "{"
+        R_BRACE 816..817 "}"
+    SEMICOLON 817..818 ";"
+  EOF 819..819 ""

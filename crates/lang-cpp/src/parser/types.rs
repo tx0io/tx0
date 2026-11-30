@@ -320,10 +320,12 @@ fn class_head(p: &mut P<'_, '_>) -> Option<usize> {
             }
             L_BRACK if p.nth_at(1, L_BRACK) => attribute_spec(p),
             // A macro before the name, as in `class LLVM_ABI Name {` or
-            // `struct ABSL_ATTRIBUTE_TRIVIAL_ABI Name : Base`.
+            // `struct ABSL_ATTRIBUTE_TRIVIAL_ABI Name : Base`, but not in `struct S f(int)` or
+            // `struct S x = {}`, where the second name is a declarator.
             IDENT
                 if lookahead::looks_like_attribute(p, p.pos())
                     && (p.nth_at(1, IDENT)
+                        && !matches!(p.nth(2), L_PAREN | EQ | COMMA | L_BRACK | R_PAREN)
                         || p.nth_at(1, L_BRACK) && p.nth_at(2, L_BRACK)
                         || p.nth_at(1, L_PAREN) && macro_before_name(p)) =>
             {

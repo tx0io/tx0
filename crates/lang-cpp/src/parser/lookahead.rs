@@ -326,6 +326,19 @@ fn simple_role(p: &P<'_, '_>, index: usize, typed: bool, abstract_only: bool) ->
                 // Attributes follow, which start declarations but never end them.
                 return Role::Macro;
             }
+            if !typed && matches!(after, CONST_KW | VOLATILE_KW) {
+                // `const` and a type after the parenthesis start the rest of the specifiers,
+                // as in `ATTRIBUTE_ALIGNED(64) const juint table[]`; a function's `const` is
+                // followed by its body, `;` or other qualifiers.
+                let next = p.kind_at(closer + 2);
+                if TYPE_KEYWORDS.contains(next)
+                    || next == IDENT
+                        && !looks_like_attribute(p, closer + 2)
+                        && !is_virt_specifier(p, closer + 2)
+                {
+                    return Role::Macro;
+                }
+            }
             let specifier_after = matches!(after, IDENT | STAR | AMP | AMP2 | COLON2)
                 || SPECIFIER_START.contains(after)
                     && !matches!(after, ATTRIBUTE_KW | DECLSPEC_KW | CONST_KW | VOLATILE_KW);
