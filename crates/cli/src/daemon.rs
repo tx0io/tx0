@@ -255,18 +255,19 @@ mod unix {
         // The tree as `tx0` would find it; the daemon finds it again from the same words.
         let mut root = None;
         let mut first = None;
+        // The words that are not options or their values: the files of a hook.
+        let mut named = false;
         let mut rest = words[1..].iter();
         while let Some(word) = rest.next() {
             if *word == "--root" {
                 root = rest.next().copied();
             } else if WITH_VALUE.contains(word) {
                 rest.next();
-            } else if !word.starts_with('-')
-                && first.is_none()
-                && command != "explain"
-                && command != "suppress"
-            {
-                first = Some(*word);
+            } else if !word.starts_with('-') {
+                named = true;
+                if first.is_none() && command != "explain" && command != "suppress" {
+                    first = Some(*word);
+                }
             }
         }
         let target = Target::find(&first.into_iter().collect::<Vec<_>>(), root).ok()?;
@@ -285,8 +286,9 @@ mod unix {
             }
             return None;
         };
-        // Standard input matters only to a hook given no files.
-        let input = if command == "hook" && !words[1..].iter().any(|w| !w.starts_with('-')) {
+        // Standard input matters only to a hook given no files. The value of an option, as
+        // `low` in `--block low`, is not a file.
+        let input = if command == "hook" && !named {
             if io::stdin().is_terminal() {
                 return None;
             }
