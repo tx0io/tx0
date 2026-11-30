@@ -231,6 +231,93 @@ fn a_renamed_file_keeps_its_ids_and_a_copy_is_new() {
 }
 
 #[test]
+fn the_short_id_of_copies_checked_one_at_a_time_changes_neither_copy() {
+    let project = Project::new();
+    project.write("tx0.toml", "");
+    project.write("a/main.go", GO_BAD);
+    project.write("b/main.go", GO_BAD);
+    // Each copy checked alone has the short id, and each check records its part.
+    let a = ids(&project.tx0(&["check", "a/main.go", "--format", "agent"]).stdout);
+    let b = ids(&project.tx0(&["check", "b/main.go", "--format", "agent"]).stdout);
+    assert_eq!(a, b, "the same code alone in a check has the same id");
+    let id = b[0].clone();
+    for command in [
+        vec!["suppress", id.as_str(), "--reason", "test"],
+        vec!["fix", "--finding", id.as_str()],
+        vec!["explain", id.as_str()],
+    ] {
+        let run = project.tx0(&command);
+        assert_eq!(run.code, Some(2), "{command:?}: {run:?}");
+        assert!(run.stderr.contains("matches several findings"), "{command:?}: {}", run.stderr);
+        for path in ["a/main.go", "b/main.go"] {
+            assert!(run.stderr.contains(&format!("in {path})")), "{command:?}: {}", run.stderr);
+            assert_eq!(project.read(path), GO_BAD, "{command:?} changed {path}");
+        }
+    }
+    // The longer ids of a check of both name one copy each.
+    let both = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    let run = project.tx0(&["suppress", &both[1], "--reason", "test"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert_eq!(project.read("a/main.go"), GO_BAD);
+    assert_ne!(project.read("b/main.go"), GO_BAD);
+}
+
+#[test]
+fn the_longer_id_of_a_copy_names_it_in_every_scope() {
+    let project = Project::new();
+    project.write("tx0.toml", "");
+    project.write("a/main.go", GO_BAD);
+    project.write("b/main.go", GO_BAD);
+    let long = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    assert_eq!(long.len(), 2);
+    assert!(long.iter().all(|id| id.len() == tx0_diagnostics::ID_LENGTH + tx0_diagnostics::PATH_SYMBOLS));
+    let names = |id: &str, path: &str| {
+        let run = project.tx0(&["explain", id]);
+        assert_eq!(run.code, Some(0), "{run:?}");
+        assert!(run.stdout.contains(&format!(" in {path}\n")), "{id}: {}", run.stdout);
+    };
+    names(&long[1], "b/main.go");
+    // After a check of the other copy alone, which shows it with the short id.
+    let short = ids(&project.tx0(&["check", "a/main.go", "--format", "agent"]).stdout);
+    assert_eq!(short[0].len(), tx0_diagnostics::ID_LENGTH);
+    names(&long[0], "a/main.go");
+    names(&long[1], "b/main.go");
+    // After the other copy is gone, when the whole check shows the short id.
+    std::fs::remove_file(project.root().join("a/main.go")).unwrap();
+    let alone = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    assert_eq!(alone, short);
+    names(&long[1], "b/main.go");
+    let missing = project.tx0(&["explain", &long[0]]);
+    assert_eq!(missing.code, Some(2), "{missing:?}");
+    let run = project.tx0(&["suppress", &long[1], "--reason", "test"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert_ne!(project.read("b/main.go"), GO_BAD);
+}
+
+#[test]
+fn ids_of_copies_from_a_check_with_another_tier_are_resolved_the_same_way() {
+    let project = Project::new();
+    project.write("tx0.toml", "");
+    project.write("a/p.go", GO_STRICT);
+    project.write("b/p.go", GO_STRICT);
+    // The findings come from rules that the configuration does not turn on.
+    assert!(ids(&project.tx0(&["check", "--format", "agent"]).stdout).is_empty());
+    let short = ids(&project.tx0(&["check", "a/p.go", "--tier", "all", "--format", "agent"]).stdout);
+    assert!(!short.is_empty());
+    let _ = project.tx0(&["check", "b/p.go", "--tier", "all", "--format", "agent"]);
+    let run = project.tx0(&["explain", &short[0]]);
+    assert_eq!(run.code, Some(2), "{run:?}");
+    assert!(run.stderr.contains("matches several findings"), "{}", run.stderr);
+    assert!(run.stderr.contains("in a/p.go)") && run.stderr.contains("in b/p.go)"), "{}", run.stderr);
+    let long = ids(&project.tx0(&["check", "--tier", "all", "--format", "agent"]).stdout);
+    let last = long.last().unwrap();
+    assert!(last.len() > tx0_diagnostics::ID_LENGTH, "{long:?}");
+    let run = project.tx0(&["explain", last]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert!(run.stdout.contains(" in b/p.go\n"), "{}", run.stdout);
+}
+
+#[test]
 fn the_gate_decides_the_exit_code() {
     let project = Project::new();
     project.write("tx0.toml", format!("{}\n[gate]\nerrors = 0\nwarnings = 2\n", common::ALL_TIER));

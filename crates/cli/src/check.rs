@@ -525,8 +525,9 @@ impl<'a> Tree<'a> {
             return self;
         }
         let state = State::for_root(&self.root, self.context);
-        for id in ids {
-            let Some(found) = crate::last::find(&state.last, id) else { continue };
+        // Every finding an ambiguous id matches, so that the check lists them all.
+        let found = ids.iter().filter_map(|id| crate::last::candidates(&state.last, id)).flatten();
+        for found in found {
             let catalog = self.checker.catalog();
             let Some(info) = catalog.rule(&found.rule) else { continue };
             let runs =
@@ -1000,7 +1001,8 @@ impl Checked {
 
     /// The finding with an id given on the command line or in a tool call.
     pub(crate) fn find(&self, id: &str) -> Result<usize, Error> {
-        tx0_diagnostics::resolve_id(id, &self.ids).map_err(|e| match e {
+        let finding = |i: usize| (self.all[i].identity, self.all[i].path.as_str());
+        tx0_diagnostics::resolve_id_in(id, &self.ids, finding).map_err(|e| match e {
             IdError::Ambiguous(input, ids) => {
                 let candidates: Vec<String> = ids
                     .iter()
