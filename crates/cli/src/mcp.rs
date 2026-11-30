@@ -653,7 +653,7 @@ impl Server<'_> {
             named_safe_only: !args.bool("unsafe")?,
             unsafe_flag: "unsafe: true",
         };
-        let tree = self.tree()?;
+        let tree = self.tree()?.with_recorded_rules(&options.ids);
         let target = Target { root: self.root.clone(), scope };
         let fixed = crate::fix::compute(&tree, &target, &options).map_err(|e| describe(&e))?;
         if apply {
@@ -743,7 +743,7 @@ impl Server<'_> {
                 Ok(Reply::text(card))
             }
             (None, Some(id), _) => {
-                let tree = self.tree()?;
+                let tree = self.tree()?.with_recorded_rules(&[id.as_str()]);
                 if args.bool("verbose")? {
                     return Ok(Reply::text(
                         crate::explain::finding_card(&tree, &id).map_err(|e| describe(&e))?,
@@ -761,7 +761,7 @@ impl Server<'_> {
         let id = args.required("id")?;
         let reason = args.required("reason")?;
         let until = args.string("until")?;
-        let tree = self.tree()?;
+        let tree = self.tree()?.with_recorded_rules(&[id.as_str()]);
         let done =
             crate::suppress::suppress(&tree, &id, &reason, until.as_deref()).map_err(|e| describe(&e))?;
         self.wrote(std::slice::from_ref(&done.path))?;

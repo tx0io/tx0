@@ -68,7 +68,10 @@ commands:
     --delta              compare with the previous check: new, open and fixed findings
     --level L            only findings of level L and above: note, warning or error
     --tier T             use tier T instead of the one in tx0.toml
-    --profile P          check with the profile agent, ci or audit (or none)
+    --profile P          check with a profile, each running at least what the one before
+                         runs: agent (no rules that follow values across files), none
+                         (tx0.toml alone, the default), ci (tier recommended at every
+                         depth) or audit (ci and every security rule)
     --use LIST           choose packs and depth over tx0.toml, such as
                          security:all,style:off,deep:off or
                          security/injection:all:deep,depth:project
@@ -113,8 +116,8 @@ commands:
   hook [FILE...]         check files after an edit, for the hooks of coding agents; without
                          FILE, reads the hook's JSON on standard input; prints what the
                          agent introduced in its session on standard error and exits with 2;
-                         checks with the profile agent unless tx0.toml names one or
-                         --profile, --use or --tier say otherwise
+                         checks as tx0 check does, with the profile of [hook] in
+                         tx0.toml if it names one
     --before             note the files before an edit instead, for a hook that runs then
     --block C            the least certainty that blocks: high (default), medium or low;
                          less certain findings are hints
@@ -609,10 +612,7 @@ fn hook_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result
         options.budget = budget;
     }
     let root = take_text(&mut rest, "--root")?;
-    let choice = check::Choice::parse(&mut rest)?;
-    if !choice.is_empty() {
-        options.choice = choice;
-    }
+    options.choice = check::Choice::parse(&mut rest)?.for_hook();
     let files = paths(&rest)?;
     agents::hook(&files, root, &options, context, io::stdin().lock(), out)
 }
@@ -1135,9 +1135,14 @@ tier = "default"
 # "owasp-top-10" (2021) and "cwe-top-25" (2024). `tx0 rules --preset NAME` lists them.
 # presets = ["owasp-top-10"]
 
-# A profile chooses packs, depth and a tier for one use: "agent" (what `tx0 hook`
-# uses), "ci" or "audit". tx0.toml wins over it.
+# A profile chooses packs, depth and a tier for one use: "agent", "ci", "audit" or
+# "none". tx0.toml wins over it. It applies to every command, `tx0 hook` included.
 # profile = "ci"
+
+# The profile `tx0 hook` uses in place of the one above, such as "agent" to leave out
+# the rules that follow values across files while an agent edits.
+# [hook]
+# profile = "agent"
 
 # Paths that are not checked, as in .gitignore.
 # exclude = ["vendor/**", "third_party/**"]

@@ -300,7 +300,7 @@ fn suppressions_need_reasons_and_expire() {
 
     for (comment, problem) in [
         ("tx0: ignore[tx0/go:self-assignment]", "this suppression gives no reason"),
-        ("tx0: ignore[tx0/go:unreachable-code] reason=\"wrong rule\"", "this suppression matches no finding"),
+        ("tx0: ignore[tx0/go:nan-comparison] reason=\"wrong rule\"", "this suppression matches no finding"),
         ("tx0: ignore[tx0/go:no-such-rule] reason=\"unknown rule\"", "this suppression matches no finding"),
         ("tx0: ignore[self-assignment] reason=\"x\"", "this suppression cannot be read"),
     ] {
@@ -317,6 +317,38 @@ fn suppressions_need_reasons_and_expire() {
         assert_eq!(problems.len(), 1, "{comment}: {}", run.stdout);
         assert!(problems[0].starts_with(problem), "{comment}: {problems:?}");
     }
+
+    // A rule that does not run in this check, here one of the tier strict, could not have
+    // found anything: its suppression is not reported as matching no finding. With the
+    // tier that runs it, it is.
+    for comment in [
+        "tx0: ignore[tx0/go:unreachable-code] reason=\"not run\"",
+        "tx0: ignore[tx0/go:unreachable-code, tx0/go:redundant-break] reason=\"not run\"",
+    ] {
+        project.write("main.go", with(comment));
+        let quiet = project.tx0(&["check", "--format", "json"]);
+        assert!(!quiet.stdout.contains("tx0/core:suppression"), "{comment}: {}", quiet.stdout);
+        let strict = project.tx0(&["check", "--format", "json", "--tier", "strict"]);
+        assert!(
+            strict.stdout.contains("this suppression matches no finding"),
+            "{comment}: {}",
+            strict.stdout
+        );
+    }
+    // One rule that runs is enough for a list to be reported.
+    project
+        .write("main.go", with("tx0: ignore[tx0/go:unreachable-code, tx0/go:nan-comparison] reason=\"x\""));
+    let mixed = project.tx0(&["check", "--format", "json"]);
+    assert!(mixed.stdout.contains("this suppression matches no finding"), "{}", mixed.stdout);
+    // A path the configuration leaves out of a rule is like a rule that does not run.
+    project.write(
+        "tx0.toml",
+        "[[overrides]]\npaths = [\"main.go\"]\nrules = { \"tx0/go:nan-comparison\" = \"off\" }\n",
+    );
+    project.write("main.go", with("tx0: ignore[tx0/go:nan-comparison] reason=\"off here\""));
+    let off = project.tx0(&["check", "--format", "json"]);
+    assert!(!off.stdout.contains("tx0/core:suppression"), "{}", off.stdout);
+    std::fs::remove_file(project.root().join("tx0.toml")).unwrap();
 }
 
 #[test]

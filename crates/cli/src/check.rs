@@ -253,6 +253,9 @@ pub(crate) struct Choice {
     pub(crate) profile: Option<String>,
     /// The values of `--use`, each a list of items separated by commas.
     pub(crate) uses: Vec<String>,
+    /// For `tx0 hook`, which takes `profile` of `[hook]` in place of `profile` when
+    /// `--profile` does not name one.
+    pub(crate) hook: bool,
 }
 
 impl Choice {
@@ -269,31 +272,37 @@ impl Choice {
             .transpose()?;
         let profile = crate::take_text(args, "--profile")?.map(str::to_owned);
         let uses: Vec<String> = crate::take_all(args, "--use")?.into_iter().map(str::to_owned).collect();
-        let choice = Self { tier, profile, uses };
+        let choice = Self { tier, profile, uses, hook: false };
         // Mistakes are found here, before any work, and not only once tx0.toml is read.
         choice.apply(&mut Config::default())?;
         Ok(choice)
     }
 
-    /// A choice for the hook of an agent: the profile `agent` unless `tx0.toml` names one.
-    pub(crate) fn for_hook() -> Self {
-        Self { profile: Some(HOOK_PROFILE.to_owned()), ..Self::default() }
+    /// The choice of the hook of an agent: what `tx0.toml` says, with `profile` of `[hook]`
+    /// in place of `profile` if it names one. By default the hook checks with the same
+    /// configuration as `tx0 check`, the tool server and the gate.
+    pub(crate) fn for_hook(self) -> Self {
+        Self { hook: true, ..self }
     }
 
     pub(crate) fn is_empty(&self) -> bool {
         *self == Self::default()
     }
 
-    /// Changes `config` as the command line says; the profile of the hook only where
-    /// `tx0.toml` names none.
+    /// The profile this choice puts in force over `profile` of `tx0.toml`, if any: that of
+    /// `--profile`, or for the hook that of `[hook]`.
+    fn profile_over<'c>(&'c self, config: &Config) -> Option<(&'c str, Option<tx0_toml::Position>)> {
+        match (&self.profile, config.hook_profile) {
+            (Some(profile), _) => Some((profile.as_str(), None)),
+            (None, Some((name, at))) if self.hook => Some((name, Some(at))),
+            _ => None,
+        }
+    }
+
+    /// Changes `config` as the command line says.
     pub(crate) fn apply(&self, config: &mut Config) -> Result<(), Error> {
-        if let Some(profile) = &self.profile {
-            let named_in_file = config.profile.is_some_and(|(_, at)| at.is_some());
-            if profile == "none" {
-                config.clear_profile();
-            } else if !(profile == HOOK_PROFILE && *self == Self::for_hook() && named_in_file) {
-                config.use_profile(profile, None).map_err(Error::Usage)?;
-            }
+        if let Some((profile, at)) = self.profile_over(config) {
+            config.use_profile(profile, at).map_err(Error::Usage)?;
         }
         if let Some(tier) = self.tier {
             config.override_tier(tier);
@@ -305,11 +314,18 @@ impl Choice {
     }
 
     /// What the choice adds to the digest of the configuration: nothing without one, so
-    /// reports keep their digest.
-    fn digest_text(&self) -> String {
+    /// reports keep their digest. `config` is `tx0.toml` as read, for the profile of
+    /// `[hook]`.
+    fn digest_text(&self, config: &Config) -> String {
         let mut out = String::new();
-        if let Some(profile) = &self.profile {
-            let _ = write!(out, " profile={profile}");
+        match (&self.profile, config.hook_profile) {
+            (Some(profile), _) => {
+                let _ = write!(out, " profile={profile}");
+            }
+            (None, Some((name, _))) if self.hook => {
+                let _ = write!(out, " hook-profile={name}");
+            }
+            _ => {}
         }
         for items in &self.uses {
             let _ = write!(out, " use={items}");
@@ -317,9 +333,6 @@ impl Choice {
         out
     }
 }
-
-/// The profile the hook of an agent checks with, unless `tx0.toml` names one.
-pub(crate) const HOOK_PROFILE: &str = "agent";
 
 /// A tree with its configuration and the cache.
 pub(crate) struct Tree<'a> {
@@ -364,10 +377,11 @@ impl<'a> Tree<'a> {
         choice: &Choice,
     ) -> Result<Self, Error> {
         let (mut config, text) = read_config(root, checker)?;
+        let choice_text = choice.digest_text(&config);
         choice.apply(&mut config)?;
         let digest = Fingerprint::of_bytes(
             "tx0 config digest v1",
-            format!("{}{}\n{text}", config.tier.as_str(), choice.digest_text()).as_bytes(),
+            format!("{}{choice_text}\n{text}", config.tier.as_str()).as_bytes(),
         );
         let cache = OnceLock::new();
         let _ = cache.set(None);
@@ -500,6 +514,30 @@ impl<'a> Tree<'a> {
         }
         let mut tree = index_scope(&self.root);
         tx0_index::Index::entries_of(&mut tree, scope).map(Some).map_err(|e| Error::Io(self.root.clone(), e))
+    }
+
+    /// Turns on, as a line of `[rules]` would, the rule of each finding of `ids` that the
+    /// last-run record holds when that rule does not run in this configuration: the ids
+    /// came from a check with another profile, tier or `--use`, and `explain`, `fix` and
+    /// `suppress` act on those findings all the same.
+    pub(crate) fn with_recorded_rules(mut self, ids: &[&str]) -> Self {
+        if ids.is_empty() {
+            return self;
+        }
+        let state = State::for_root(&self.root, self.context);
+        for id in ids {
+            let Some(found) = crate::last::find(&state.last, id) else { continue };
+            let catalog = self.checker.catalog();
+            let Some(info) = catalog.rule(&found.rule) else { continue };
+            let runs =
+                resolve_rule(catalog, &self.config, &found.path, &found.rule).is_some_and(|e| e.enabled());
+            if !runs && !self.config.excludes(&found.path) {
+                let setting = tx0_config::Setting { level: Some(info.level), params: BTreeMap::new() };
+                let at = tx0_toml::Position { line: 0, column: 0 };
+                self.config.rules.push(tx0_config::RuleSetting { pattern: found.rule, setting, at });
+            }
+        }
+        self
     }
 
     /// Checks what is needed to find the findings that `ids` name: through the last-run
@@ -1652,6 +1690,29 @@ pub(crate) fn why_with(checker: &Checker, root: &Path, rule: &str, path: &str) -
     }
     for (name, value) in &effective.params {
         let _ = writeln!(out, "  parameter {name} = {}", param_value(value));
+    }
+    // The hook resolves the rule again when [hook] names a profile of its own.
+    if let Some((profile, at)) = config.hook_profile {
+        let mut hooked = config.clone();
+        Choice::default().for_hook().apply(&mut hooked)?;
+        let hook = resolve_rule(checker.catalog(), &hooked, path, rule)
+            .ok_or_else(|| Error::Usage(format!("no rule `{rule}` is installed")))?;
+        let verdict = match (hook.enabled(), effective.enabled()) {
+            (true, true) => "runs there too",
+            (true, false) => "runs there",
+            (false, true) => "does not run there",
+            (false, false) => "does not run there either",
+        };
+        let _ = writeln!(
+            out,
+            "tx0 hook checks with the profile `{profile}` of [hook] (line {} of {CONFIG_FILE}): the rule {verdict}",
+            at.line
+        );
+        if hook.enabled() != effective.enabled() {
+            for reason in &hook.because {
+                let _ = writeln!(out, "  {}", reason_text(reason));
+            }
+        }
     }
     Ok(out)
 }
