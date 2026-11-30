@@ -126,6 +126,21 @@ pub(crate) fn annotation_simple_name(annotation: SyntaxNode<'_>) -> Option<&[u8]
         .map(|t: SyntaxToken<'_>| t.text())
 }
 
+/// Whether an annotation is one of the `qualified` types: written with that qualified name,
+/// or with its simple name where the imports of the file make it mean that type.
+pub(crate) fn annotation_means(scopes: &Scopes<'_>, annotation: SyntaxNode<'_>, qualified: &[&str]) -> bool {
+    let Some(name) = annotation.child(QUALIFIED_NAME) else { return false };
+    let text: Vec<u8> = name
+        .tokens()
+        .filter(|t| NAME_TOKENS.contains(t.kind()) || t.text() == b".")
+        .flat_map(|t| t.text().iter().copied())
+        .collect();
+    if text.contains(&b'.') {
+        return qualified.iter().any(|q| q.as_bytes() == text.as_slice());
+    }
+    qualified.iter().any(|q| scopes.type_is(&text, q))
+}
+
 /// The value given for an element of an annotation: for `value`, also the single value
 /// written without a name.
 pub(crate) fn annotation_value<'a>(annotation: SyntaxNode<'a>, element: &str) -> Option<SyntaxNode<'a>> {

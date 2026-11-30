@@ -13,6 +13,7 @@ mod accessibility_override;
 mod accessor_before_assignment;
 mod accessor_wrong_field;
 mod across_calls;
+mod actuator_open_to_all;
 mod always_granting_decision;
 mod ambiguous_inherited_call;
 mod anonymous_functional_class;
@@ -40,6 +41,8 @@ mod aws_client_without_region;
 mod bare_block;
 mod bare_thrown_by;
 mod basic_auth_header;
+mod bean_method_called_directly;
+mod bean_without_usable_constructor;
 mod biometric_without_crypto;
 mod bool_literal_comparison;
 mod boolean_return_if;
@@ -52,6 +55,7 @@ mod brace_position;
 mod brain_method;
 mod broad_throw;
 mod broadcast_without_permission;
+mod broken_method_source;
 mod c_style_array;
 mod cache_put_and_cacheable;
 mod capacity_from_key;
@@ -62,6 +66,7 @@ mod catch_throwable;
 mod caught_monitor_state;
 mod char_as_capacity;
 mod charset_by_name;
+mod checked_exception_commits;
 mod class_fan_out;
 mod class_in_interface;
 mod class_literal_is_instance;
@@ -133,11 +138,13 @@ mod disabled_test_without_reason;
 mod discarded_scoped_binding;
 mod double_brace_initialization;
 mod doubled_unary;
+mod duplicate_bean_name;
 mod duplicate_condition;
 mod duplicate_data_provider;
 mod duplicate_factory_element;
 mod duplicate_lifecycle_method;
 mod duration_unit_mismatch;
+mod eager_collection_fetch;
 mod eager_log_message;
 mod early_thread_start;
 mod else_if_without_else;
@@ -150,6 +157,7 @@ mod empty_source_file;
 mod empty_string_conversion;
 mod end_of_line_comment;
 mod entity_as_request_body;
+mod entity_without_no_arg_constructor;
 mod enum_compared_with_equals;
 mod enumeration_implementation;
 mod equals_crossed_fields;
@@ -174,6 +182,7 @@ mod external_storage;
 mod externalizable_without_no_arg;
 mod facts;
 mod field_hides_inherited_field;
+mod field_injection;
 mod field_named_like_class;
 mod field_naming;
 mod fields_without_constructor;
@@ -202,6 +211,7 @@ mod format_newline_escape;
 mod format_passed_to_formatter;
 mod format_without_arguments;
 mod fresh_get_instance;
+mod generated_id_equality;
 mod generic_assertion_for_specific;
 mod generic_throws;
 mod grapheme_in_regex_class;
@@ -243,6 +253,7 @@ mod increment_in_expression;
 mod index_of_positive;
 mod inexact_bigdecimal_literal;
 mod inferable_local_type;
+mod injected_field_in_constructor;
 mod inner_class_could_be_static;
 mod insecure_xml_signature;
 mod instance_constant_field;
@@ -278,11 +289,14 @@ mod lambda_as_method_ref;
 mod lambda_param_parens;
 mod lambda_return_block;
 mod layout;
+mod lazy_field_published_early;
 mod ldap_unsafe_options;
 mod legacy_assertions_in_jupiter;
 mod legacy_date_api;
 mod legacy_synchronized_class;
 mod library_type_with_jdk_equivalent;
+mod lifecycle_method_shape;
+mod lifecycle_of_other_junit;
 mod linear_collection_access;
 mod literal_in_assertion;
 mod literal_last_in_equals;
@@ -402,6 +416,7 @@ mod odd_remainder;
 mod optional_null_comparison;
 mod optional_of_collection;
 mod optional_parameter;
+mod optional_primitive_parameter;
 mod out_of_range_comparison;
 mod out_of_range_date_field;
 mod overridable_call_in_constructor;
@@ -435,6 +450,7 @@ mod public_temp_path;
 mod quadratic_string_building;
 mod qualified_mockito_call;
 mod qualified_type_name;
+mod query_in_loop;
 mod random_double_to_int;
 mod random_test_data;
 mod raw_empty_collection;
@@ -508,12 +524,14 @@ mod security_debug_enabled;
 mod seeded_secure_random;
 mod self_assignment;
 mod self_bulk_operation;
+mod self_call_skips_proxy;
 mod sensor_without_unregister;
 mod serial_version_without_serializable;
 mod serializable_field_not_serializable;
 mod serializable_inner_class;
 mod serializable_parent_without_no_arg;
 mod servlet_instance_field;
+mod session_attributes_never_cleared;
 mod session_fixation_off;
 mod setup_without_super;
 mod several_calls_in_throws_check;
@@ -652,10 +670,12 @@ mod utility_class_instance;
 mod vacuous_element_assertion;
 mod value_based_identity;
 mod value_of_in_concatenation;
+mod value_without_placeholder;
 mod varargs_method;
 mod variable_naming;
 mod version_header;
 mod virtual_thread_setting;
+mod volatile_array_element_write;
 mod volatile_compound;
 mod wait_holding_two_locks;
 mod wait_outside_loop;
@@ -883,6 +903,8 @@ fn concurrency() -> Vec<Box<dyn Rule>> {
         Box::new(thread_without_task::ThreadWithoutTask::new()),
         Box::new(zero_core_threads::ZeroCoreThreads::new()),
         Box::new(atomic_equals::AtomicEquals::new()),
+        Box::new(lazy_field_published_early::LazyFieldPublishedEarly::new()),
+        Box::new(volatile_array_element_write::VolatileArrayElementWrite::new()),
     ]
 }
 /// Collections, numbers, streams and loops.
@@ -1059,6 +1081,24 @@ fn frameworks_and_tests() -> Vec<Box<dyn Rule>> {
         Box::new(thread_as_runnable::ThreadAsRunnable::new()),
         Box::new(index_of_positive::IndexOfPositive::new()),
         Box::new(many_autowired_constructors::ManyAutowiredConstructors::new()),
+        Box::new(actuator_open_to_all::ActuatorOpenToAll::new()),
+        Box::new(bean_method_called_directly::BeanMethodCalledDirectly::new()),
+        Box::new(bean_without_usable_constructor::BeanWithoutUsableConstructor::new()),
+        Box::new(eager_collection_fetch::EagerCollectionFetch::new()),
+        Box::new(entity_without_no_arg_constructor::EntityWithoutNoArgConstructor::new()),
+        Box::new(field_injection::FieldInjection::new()),
+        Box::new(generated_id_equality::GeneratedIdEquality::new()),
+        Box::new(injected_field_in_constructor::InjectedFieldInConstructor::new()),
+        Box::new(lifecycle_of_other_junit::LifecycleOfOtherJunit::new()),
+        Box::new(optional_primitive_parameter::OptionalPrimitiveParameter::new()),
+        Box::new(self_call_skips_proxy::SelfCallSkipsProxy::new()),
+        Box::new(session_attributes_never_cleared::SessionAttributesNeverCleared::new()),
+        Box::new(value_without_placeholder::ValueWithoutPlaceholder::new()),
+        Box::new(query_in_loop::QueryInLoop::new()),
+        Box::new(lifecycle_method_shape::LifecycleMethodShape::new()),
+        Box::new(checked_exception_commits::CheckedExceptionCommits::new()),
+        Box::new(duplicate_bean_name::DuplicateBeanName::new()),
+        Box::new(broken_method_source::BrokenMethodSource::new()),
     ]
 }
 

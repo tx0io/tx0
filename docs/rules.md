@@ -802,6 +802,7 @@ Authentication, sessions, cookies, CSRF, permissions and privileges.
 | `tx0/java:shadowed-request-matcher` | default | warning | fast | security, cwe-284 | a security configuration matches every request before more specific rules, so those rules never apply |
 | `tx0/java:user-not-found-revealed` | default | warning | fast | security, cwe-204 | an authentication provider reports unknown user names differently from wrong passwords, which lets anyone find out which accounts exist |
 | `tx0/java:xml-comments-kept` | default | warning | fast | security, cwe-287 | an XML parser pool for SAML keeps comments, which lets a comment split a signed value and change what is read |
+| `tx0/java:actuator-open-to-all` | recommended | warning | fast | security, cwe-306 | a Spring security rule lets every request reach all actuator endpoints, or ones that expose memory, configuration or shutdown |
 | `tx0/java:basic-auth-header` | recommended | warning | fast | security, cwe-522 | credentials are sent with HTTP basic authentication, which only encodes them |
 | `tx0/java:biometric-without-crypto` | recommended | warning | fast | security, cwe-287 | a biometric prompt authenticates without a crypto object, so its success is a flag that tampered code can fake |
 | `tx0/java:broadcast-to-any-app` | recommended | warning | fast | security, cwe-927 | an Android broadcast is sent without naming a permission receivers must hold, so any app can receive it |
@@ -1945,6 +1946,7 @@ Values that are null or nil where they are used.
 | `tx0/java:null-from-to-string` | recommended | warning | fast | bug | a method callers rely on for a description or a copy hands back `null` |
 | `tx0/java:null-into-non-null` | recommended | error | fast | bug | null is assigned to, or returned from, something annotated as never null |
 | `tx0/java:null-varargs-argument` | recommended | warning | fast | bug | `null` alone is passed where a reflective method expects variable arguments, so it stands for the whole array rather than one null element |
+| `tx0/java:optional-primitive-parameter` | recommended | warning | fast | bug | a Spring handler parameter marked as not required has a primitive type, so a request without the value fails |
 | `tx0/java:unchecked-optional-get` | recommended | warning | fast | bug | the value of an `Optional` is taken with `get()` without checking that it is there |
 | `tx0/java:dereference-of-null` | strict | error | fast | bug | a variable is dereferenced right where a test has shown it to be null |
 | `tx0/java:null-where-empty-expected` | strict | warning | fast | bug | `null` is passed to `Optional.of` or returned where an `Optional` is declared |
@@ -2053,6 +2055,7 @@ Files, connections, cancel functions and other resources that are not released.
 |---|---|---|---|---|---|
 | `tx0/java:unclosed-resource` | default | warning | fast | bug, cwe-772 | a file, socket or archive is opened into a local variable and never closed nor handed on |
 | `tx0/java:resource-open-on-return` | recommended | warning | fast | bug, cwe-772 | a resource the method closes on some paths is still open on a path that returns |
+| `tx0/java:session-attributes-never-cleared` | strict | warning | fast | bug, resources | a Spring controller keeps model attributes in the session but never calls `setComplete()` to remove them |
 
 #### C
 
@@ -2184,6 +2187,7 @@ Errors and exceptions that are ignored, swallowed, too broad or lost.
 | `tx0/java:several-calls-in-throws-check` | recommended | warning | fast | smell | the code expected to throw in `assertThrows` makes several calls, so the test passes whichever of them throws |
 | `tx0/java:broad-throw` | strict | warning | fast | smell, cwe-397 | a `throw` creates an instance of a broad base class that callers cannot single out |
 | `tx0/java:catch-throwable` | strict | warning | fast | smell | a handler for every throwable, or for fatal errors, lets the program go on after them |
+| `tx0/java:checked-exception-commits` | strict | warning | fast | bug | a transactional method declares a checked exception, on which Spring commits the transaction unless `rollbackFor` names it |
 | `tx0/java:error-subclass` | strict | warning | fast | smell | a class extends Error, which is meant for failures of the virtual machine |
 | `tx0/java:finally-jump` | strict | warning | fast | bug | `return`, `break` or `continue` leaves a `finally` block |
 | `tx0/java:generic-throws` | strict | warning | fast | smell, cwe-397 | a method declares `throws Exception` or `throws Throwable` |
@@ -2387,6 +2391,7 @@ Races, locks, threads, goroutines, coroutines and async code.
 | `tx0/java:unsafe-lazy-init` | default | warning | fast | bug, concurrency | a field is initialized lazily with a check outside the lock, but is not `volatile` |
 | `tx0/java:virtual-thread-daemon-change` | default | warning | fast | bug | a virtual thread is asked to change its daemon flag or priority, or for its group, which it rejects or ignores |
 | `tx0/java:caught-monitor-state` | recommended | warning | fast | bug | an IllegalMonitorStateException is caught, which only signals a missing synchronized block |
+| `tx0/java:lazy-field-published-early` | recommended | warning | fast | bug, concurrency | a lazily created field is assigned before its setup ends, so a thread that checks it without the lock may use it unfinished |
 | `tx0/java:lock-on-get-class` | recommended | warning | fast | bug, concurrency | a `synchronized` block locks `getClass()`, which differs between subclasses |
 | `tx0/java:monitor-without-lock` | recommended | warning | fast | bug, concurrency | `wait`, `notify` or `notifyAll` is called outside `synchronized` code |
 | `tx0/java:mutable-enum-field` | recommended | warning | fast | smell, concurrency | an enum has an instance field that is not `final`, making its constants shared mutable state |
@@ -2406,6 +2411,7 @@ Races, locks, threads, goroutines, coroutines and async code.
 | `tx0/java:lock-held-on-return` | strict | warning | fast | bug, concurrency, cwe-667 | a lock the method releases on some paths is still held on a path that returns |
 | `tx0/java:lock-on-value` | strict | warning | fast | bug, concurrency | a `synchronized` block locks a string or a boxed primitive, which other code may share |
 | `tx0/java:notify-one` | strict | warning | fast | smell, concurrency | `notify()` wakes a single waiting thread chosen by the runtime |
+| `tx0/java:volatile-array-element-write` | strict | warning | fast | bug, concurrency | an element of a `volatile` array is written, but `volatile` covers only the reference, so other threads may not see the write |
 | `tx0/java:zero-core-threads` | strict | warning | fast | bug, concurrency | a scheduled executor is built with a core pool size of 0, so its delayed tasks lack a thread |
 | `tx0/java:lock-order-inversion` | all | error | fast | bug, concurrency | two methods take the same two locks in opposite orders, so two threads can deadlock |
 
@@ -3253,12 +3259,14 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/java:unreadable-serialized-subclass` | recommended | error | project | bug | a serializable class extends a non-serializable class that has no constructor without parameters |
 | `tx0/java:unstored-scoped-value` | recommended | warning | fast | bug | a `ScopedValue` is created somewhere other than the initializer of a static final field, so code that reads it may hold another instance |
 | `tx0/java:digest-in-field` | strict | warning | fast | bug | a `MessageDigest` is kept in an instance field, so concurrent calls on the same object mix their input |
+| `tx0/java:duplicate-bean-name` | strict | error | fast | bug | two `@Bean` methods of one class register beans under the same name, so one definition replaces the other or startup fails |
 | `tx0/java:invisible-annotation-lookup` | strict | error | fast | bug | reflection looks for an annotation that is not retained at run time, so it is never found |
 | `tx0/java:logger-of-other-class` | strict | warning | fast | bug | a logger is named after another class than the one it is declared in |
 | `tx0/java:mixed-box-conditional` | strict | error | fast | bug | a conditional expression mixes different numeric boxes, so both are unboxed and converted |
 | `tx0/java:narrowing-compound-assignment` | strict | warning | fast | bug | a compound assignment stores a wider value into a narrower variable, which casts it silently, dropping fractions or high bits |
 | `tx0/java:non-short-circuit-logic` | strict | warning | fast | bug | boolean conditions are joined with & or \| instead of && or \|\|, so both sides always run |
 | `tx0/java:static-written-from-instance` | strict | warning | fast | bug | an instance method or constructor assigns a static field, which all instances share |
+| `tx0/java:value-without-placeholder` | strict | warning | fast | bug | a Spring `@Value` holds a property name without `${...}`, so the name itself is injected rather than the property |
 | `tx0/java:protocol-violation` | all | error | fast | bug | a method is called on an object in a state where its type's protocol forbids it, such as a cipher before `init` or a result set after `close` |
 
 #### Kotlin
@@ -3668,11 +3676,13 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/java:unimplemented-abstract-method` | default | error | project | bug | a concrete class lacks a method that one of its supertypes leaves abstract |
 | `tx0/java:unknown-path-variable` | default | error | fast | bug | a path variable parameter names a variable that the path template does not have |
 | `tx0/java:unused-stream` | default | warning | fast | bug | a stream pipeline ends without a terminal operation, so none of its steps run |
+| `tx0/java:bean-method-called-directly` | recommended | warning | fast | bug | a Spring `@Bean` method is called directly where no proxy returns the bean, so each call creates another object |
 | `tx0/java:call-of-method-marked-for-removal` | recommended | warning | project | bug | a call resolves to a method marked `@Deprecated(forRemoval = true)` |
 | `tx0/java:duplicate-lifecycle-method` | recommended | warning | fast | bug | a test class has two setup or teardown methods of the same kind, which run in no fixed order |
 | `tx0/java:exposed-static-state` | recommended | warning | fast | smell, security, cwe-500, cwe-582 | a `public static` field can be reassigned, or holds an array whose elements anyone can change |
 | `tx0/java:format-arguments` | recommended | warning | fast | bug | a format string and its arguments do not match |
 | `tx0/java:ignored-status-result` | recommended | warning | fast | bug | a method that reports failure through its result is called and the result is dropped |
+| `tx0/java:self-call-skips-proxy` | recommended | warning | fast | bug | a method calls a transactional, async, cached or retried method of its own class, so the Spring proxy and its annotation are skipped |
 | `tx0/java:unknown-group-name` | recommended | warning | fast | bug | a matcher asks for a named group that none of the regular expressions of its method defines, which throws at run time |
 | `tx0/java:legacy-date-api` | strict | warning | fast | smell | dates are handled with Date, Calendar or SimpleDateFormat instead of java.time |
 | `tx0/java:legacy-enumeration-class` | strict | warning | fast | maintainability | a class implements the legacy `Enumeration` interface, which `Iterator` replaced |
@@ -3914,6 +3924,7 @@ Equality, identity, hashing and comparison.
 | `tx0/java:scale-sensitive-equals` | recommended | warning | fast | bug | `BigDecimal.equals` is used, which also compares the scale, so `2.0` and `2.00` differ |
 | `tx0/java:array-equals` | strict | warning | fast | bug | arrays are compared with `equals`, which compares references |
 | `tx0/java:compare-to-without-equals` | strict | warning | project | bug | a class defines `compareTo` while neither it nor a class above it defines `equals` |
+| `tx0/java:generated-id-equality` | strict | warning | fast | bug | a JPA entity compares or hashes a generated id that is null before saving, so new entities collide or get lost in sets |
 | `tx0/java:subclass-fields-ignored-by-equals` | strict | warning | project | bug | a subclass adds instance fields but inherits an `equals` that cannot compare them |
 | `tx0/java:value-based-identity` | strict | error | fast | bug | values of a value-based class such as LocalDate or Optional are compared with == or != |
 
@@ -4455,6 +4466,7 @@ Overriding, constructors, cloning, serialization, finalizers and enums.
 | `tx0/java:accessor-wrong-field` | recommended | warning | fast | bug | a getter or setter reads or writes a different field than the one its name says |
 | `tx0/java:clone-without-cloneable` | recommended | warning | project | bug | `clone` calls `super.clone()` in a class that never implements `Cloneable` |
 | `tx0/java:clone-without-super` | recommended | warning | fast | bug | `clone()` of a class that can be extended does not call `super.clone()` |
+| `tx0/java:entity-without-no-arg-constructor` | recommended | error | fast | bug | a JPA entity or embeddable class has no constructor without parameters, which the persistence provider needs |
 | `tx0/java:externalizable-without-no-arg` | recommended | warning | fast | bug | an `Externalizable` class has no public constructor without parameters, so it cannot be read back |
 | `tx0/java:field-breaks-serialization` | recommended | warning | project | bug | a serializable class has an instance field whose type can never be serialized |
 | `tx0/java:finalize-call` | recommended | warning | fast | bug | `finalize()` is called explicitly |
@@ -4464,7 +4476,9 @@ Overriding, constructors, cloning, serialization, finalizers and enums.
 | `tx0/java:overridable-call-in-constructor` | recommended | warning | fast | bug | a constructor calls a method that a subclass can override before the subclass is set up |
 | `tx0/java:setup-without-super` | recommended | warning | fast | bug | a JUnit 3 test case overrides `setUp` or `tearDown` without calling the method of its superclass |
 | `tx0/java:unsynchronized-getter` | recommended | warning | fast | bug | a setter is synchronized but the matching getter is not, so readers may see stale values |
+| `tx0/java:bean-without-usable-constructor` | strict | error | fast | bug | a Spring component has several constructors with parameters and marks none, so Spring finds no constructor to use |
 | `tx0/java:finalize-overload` | strict | warning | fast | bug | a method named finalize has parameters or a result, so the runtime never calls it |
+| `tx0/java:injected-field-in-constructor` | strict | error | fast | bug | a field that Spring or another container injects is read during construction, before the injection |
 | `tx0/java:private-read-resolve` | strict | warning | fast | bug | readResolve of a class that can be extended is private, so subclasses do not inherit it |
 | `tx0/java:serializable-inner-class` | strict | warning | fast | bug | a serializable inner class is not static, so serializing it also serializes its outer object |
 
@@ -4762,6 +4776,7 @@ Allocations, copies, boxing and string building.
 | `tx0/java:string-copy-constructor` | recommended | warning | fast | performance | a string is copied with new String, which only makes a duplicate |
 | `tx0/java:class-wide-lock-for-instance-field` | strict | warning | fast | performance | an instance field is changed under a lock shared by all instances, so unrelated objects wait for each other |
 | `tx0/java:concat-in-append` | strict | warning | fast | performance | the argument of `StringBuilder.append` is built with `+` |
+| `tx0/java:eager-collection-fetch` | strict | warning | fast | performance | a JPA collection mapping is fetched eagerly, so every load of the entity also loads the whole collection |
 | `tx0/java:inner-class-could-be-static` | strict | warning | fast | performance | an inner class never uses the instance of its enclosing class, yet every instance of it keeps a reference to one |
 | `tx0/java:instance-constant-field` | strict | warning | fast | performance | a final instance field is initialized with a literal, so every instance carries a copy of a constant |
 | `tx0/java:manual-array-copy` | strict | warning | fast | performance | an array is copied element by element in a loop |
@@ -4877,6 +4892,7 @@ I/O, queries, network clients, blocking calls and device sensors.
 | `tx0/java:gyroscope-request` | strict | warning | fast | performance | an Android app asks for the gyroscope, one of the most power-hungry motion sensors |
 | `tx0/java:high-priority-bluetooth` | strict | warning | fast | performance | a Bluetooth connection is switched to high priority, which keeps the radio busy and drains the battery |
 | `tx0/java:precise-alarm-wakeup` | strict | warning | fast | performance | an Android alarm is set to fire at an exact time, which wakes the device outside the batches the system plans |
+| `tx0/java:query-in-loop` | strict | warning | fast | performance | a loop queries a repository once per element, so the database is asked once per row instead of once |
 | `tx0/java:raw-location-updates` | strict | warning | fast | performance | location updates are requested from the `LocationManager` directly, which keeps the chosen provider running where a fused provider would pick a cheaper one |
 | `tx0/java:result-set-lookahead` | strict | warning | fast | performance | `isLast()` is called on a JDBC result set, which may have to read ahead a row to answer |
 
@@ -5629,6 +5645,7 @@ Structure, coupling, visibility, global state and other code smells.
 | `tx0/java:commons-date-truncate` | strict | warning | fast | maintainability | dates are truncated with Apache Commons `DateUtils`, where `truncatedTo` of `java.time` does it on the newer types |
 | `tx0/java:console-output` | strict | warning | fast | smell | output is written to standard output or standard error directly |
 | `tx0/java:constant-interface` | strict | warning | fast | smell | an interface declares only constants |
+| `tx0/java:field-injection` | strict | warning | fast | maintainability | a dependency is injected into a field instead of the constructor, which hides it and needs a container to build the class |
 | `tx0/java:fields-without-constructor` | strict | warning | fast | smell | a class has private fields without initializers and no constructor, so every new instance starts with them at their default values |
 | `tx0/java:file-delete-status` | strict | warning | fast | maintainability | a file is deleted with `File.delete`, which reports failure only as `false`, where `Files.delete` says why |
 | `tx0/java:final-type-bound` | strict | warning | fast | smell | a type parameter or wildcard is bounded by a final class, so the only type it can stand for is that class |
@@ -6048,6 +6065,8 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/java:assertion-caught-as-error` | recommended | warning | fast | bug | an assertion runs in a `try` whose `catch` takes `AssertionError`, `Error` or `Throwable`, so a failing assertion is caught instead of failing the test |
 | `tx0/java:assertion-in-thread` | recommended | warning | fast | bug | an assertion runs in code given to a new thread or an executor, where its failure never reaches the test |
 | `tx0/java:legacy-assertions-in-jupiter` | recommended | warning | fast | smell | a JUnit 5 test uses the assertions of JUnit 4, whose argument order and messages differ |
+| `tx0/java:lifecycle-method-shape` | recommended | error | fast | bug, test | a JUnit setup, teardown or JUnit 4 test method has a modifier or return type that JUnit rejects, so the class fails to run |
+| `tx0/java:lifecycle-of-other-junit` | recommended | error | fast | bug, test | a setup, teardown or rule annotation of one JUnit version sits in a class whose tests run on the other, so it never runs |
 | `tx0/java:test-class-without-tests` | recommended | warning | fast | smell | a class named like a test class declares no test, so the test runner finds nothing in it |
 | `tx0/java:test-library-in-main-code` | recommended | warning | fast | smell | code outside the tests imports the assertions of a test library |
 | `tx0/java:uninitialized-mocks` | recommended | warning | fast | bug | a test class marks fields with Mockito annotations but nothing initializes them, so they stay null |
@@ -6055,6 +6074,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/java:assert-on-parameter` | strict | warning | fast | smell | a public method checks its parameters with `assert`, which is off unless the JVM runs with `-ea` |
 | `tx0/java:assertj-dedicated-assertion` | strict | warning | fast | style | an AssertJ assertion checks a derived boolean or size where a dedicated assertion would report the values |
 | `tx0/java:bare-junit-assertion` | strict | warning | fast | maintainability | a JUnit assertion has no message, so its failure says what differed but not what was being checked |
+| `tx0/java:broken-method-source` | strict | error | fast | bug, test | a JUnit `@MethodSource` names a method that the class does not declare or that is not static, so the test cannot run |
 | `tx0/java:clock-in-test` | strict | warning | fast | smell | a test reads the system clock, so its outcome can depend on when it runs |
 | `tx0/java:disabled-test-without-reason` | strict | warning | fast | maintainability | a test is switched off with `@Disabled` or `@Ignore` without a reason |
 | `tx0/java:fixed-wait-in-test` | strict | warning | fast | smell | a test waits with `Thread.sleep`, which makes it slow and still fails when the machine is slower than expected |
