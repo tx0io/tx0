@@ -269,6 +269,11 @@ impl Analysis for NullFlow<'_> {
         State::start()
     }
 
+    /// Only the ends of blocks that return are read, for what the function returns.
+    fn keeps_end(&self, body: &Body, block: BlockId) -> bool {
+        matches!(body.block(block).term, Terminator::Return(_))
+    }
+
     fn transfer_block(&self, body: &Body, block: BlockId, state: &mut State) {
         self.block(body, block, state);
     }

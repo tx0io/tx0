@@ -314,6 +314,48 @@ impl Analysis for Before {
     }
 }
 
+/// [`Before`] that keeps the facts at the end of even blocks only.
+struct BeforeEven;
+
+impl Analysis for BeforeEven {
+    type State = All;
+    const DIRECTION: Direction = Direction::Forward;
+
+    fn bottom(&self, body: &Body) -> All {
+        Before.bottom(body)
+    }
+
+    fn boundary(&self, body: &Body) -> All {
+        Before.boundary(body)
+    }
+
+    fn transfer_block(&self, body: &Body, block: BlockId, state: &mut All) {
+        Before.transfer_block(body, block, state);
+    }
+
+    fn keeps_end(&self, _: &Body, block: BlockId) -> bool {
+        block.index().is_multiple_of(2)
+    }
+}
+
+/// Facts at the ends a forward analysis does not keep are never read by the solver: the
+/// starts and the ends it keeps are those of keeping all.
+#[test]
+fn ends_left_out_change_no_other_result() {
+    check("ends_left_out_change_no_other_result", 500, |g| {
+        let body = build(&g.draw(program));
+        let limits = Limits { steps: u64::MAX, widen_after: u32::MAX };
+        let all = solve(&Before, &body, limits);
+        let some = solve(&BeforeEven, &body, limits);
+        assert_eq!(all.start, some.start);
+        for b in body.block_ids() {
+            let expected =
+                if b.index().is_multiple_of(2) { all.end[b.index()].clone() } else { Before.bottom(&body) };
+            assert_eq!(some.end[b.index()], expected, "{b}");
+        }
+    });
+}
+
 fn shuffled(g: &mut Gen, n: usize) -> Vec<u32> {
     let mut order: Vec<u32> = (0..u32::try_from(n).unwrap()).collect();
     for i in (1..n).rev() {

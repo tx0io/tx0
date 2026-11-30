@@ -68,6 +68,15 @@ pub trait Analysis {
         let _ = (body, from, edge);
         Some(state.clone())
     }
+
+    /// Whether [`Results::end`] keeps the facts at the end of `block` of a forward
+    /// analysis; else it holds [`Analysis::bottom`] there. The solver never reads them, so
+    /// an analysis that needs them only for some blocks, such as those that return, saves
+    /// the memory of all others, which for a body of thousands of blocks is most of it.
+    fn keeps_end(&self, body: &Body, block: BlockId) -> bool {
+        let _ = (body, block);
+        true
+    }
 }
 
 /// Bounds on the work of one analysis of one body, counted in steps, never in time.
@@ -263,7 +272,9 @@ fn solve_with<A: Analysis>(
                         worklist.insert(priority[target]);
                     }
                 }
-                end[index] = state;
+                if analysis.keeps_end(body, block) {
+                    end[index] = state;
+                }
             }
             Direction::Backward => {
                 let mut state = end[index].clone();
