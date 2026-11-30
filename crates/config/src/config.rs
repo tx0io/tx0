@@ -117,6 +117,9 @@ impl Gate {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Origin {
     Profile(&'static str),
+    /// The security packs that the checks of an agent's own changes add, see
+    /// [`Config::add_agent_hints`].
+    Agent,
     File,
     Command,
 }
@@ -124,7 +127,7 @@ pub enum Origin {
 impl Origin {
     pub(crate) const fn rank(&self) -> u8 {
         match self {
-            Self::Profile(_) => 0,
+            Self::Profile(_) | Self::Agent => 0,
             Self::File => 1,
             Self::Command => 2,
         }
@@ -173,6 +176,9 @@ pub struct Config {
     /// `profile` in `[hook]`: the profile `tx0 hook` uses in place of `profile`, or `none`
     /// for no profile there. Only the hook applies it.
     pub hook_profile: Option<(&'static str, Position)>,
+    /// `security-hints` in `[hook]`, where it is set: whether the checks of an agent's own
+    /// changes add the security packs at tier recommended (see [`Config::add_agent_hints`]).
+    pub hook_security_hints: Option<(bool, Position)>,
     /// `[packs]`, with the entries of the profile and the command line.
     pub packs: Vec<PackSetting>,
     /// `[depth]`, with the entries of the profile and the command line.
@@ -207,6 +213,7 @@ impl Default for Config {
             presets: Vec::new(),
             profile: None,
             hook_profile: None,
+            hook_security_hints: None,
             packs: Vec::new(),
             depth: Vec::new(),
             exclude: Vec::new(),
@@ -295,7 +302,7 @@ const SQL_DIALECTS: [(&str, &[&str]); 6] = [
 ];
 const GATE_KEYS: [&str; 6] = ["errors", "warnings", "notes", "findings", "new", "overall"];
 const OVERRIDE_KEYS: [&str; 2] = ["paths", "rules"];
-const HOOK_KEYS: [&str; 1] = ["profile"];
+const HOOK_KEYS: [&str; 2] = ["profile", "security-hints"];
 
 impl Config {
     /// Reads `tx0.toml`. Every problem is reported, not only the first.
@@ -432,6 +439,7 @@ fn read(document: &Document, errors: &mut Vec<ConfigError>) -> Config {
     }
     if let Ok(Some(table)) = root.optional("hook") {
         config.hook_profile = hook_profile(&table, errors);
+        config.hook_security_hints = hook_security_hints(&table, errors);
     }
     if let Ok(Some(item)) = root.optional("gate") {
         config.gate = gate(&item, errors);
@@ -600,6 +608,12 @@ fn hook_profile(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Option<(&'st
     named.map(|name| (name, item.position())).map_err(|e| errors.push(e)).ok()
 }
 
+/// `security-hints` of `[hook]`, checked.
+fn hook_security_hints(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Option<(bool, Position)> {
+    let item = table.optional("security-hints").ok().flatten()?;
+    item.as_bool().map(|on| (on, item.position())).map_err(|e| errors.push(ConfigError::from(e))).ok()
+}
+
 /// The name that stands for no profile, in `profile`, `[hook]` and `--profile`.
 pub const NO_PROFILE: &str = "none";
 
@@ -654,6 +668,39 @@ impl Config {
         }
         self.profile = Some((profile.name, at));
         Ok(())
+    }
+
+    /// Whether the checks of an agent's own changes add the security packs: unless
+    /// `[hook] security-hints = false`, and only where the configuration leaves them at the
+    /// default tier with no profile, so that they add rules and never take any away.
+    #[must_use]
+    pub fn agent_hints_apply(&self) -> bool {
+        self.hook_security_hints.is_none_or(|(on, _)| on)
+            && self.profile.is_none()
+            && self.tier == Tier::Default
+    }
+
+    /// Adds what the checks of an agent's own changes run beyond the configuration: the
+    /// hook, the tool server's `check_changed` and `tx0 check --changed --format agent`.
+    /// Every security pack but `security/open-redirect` runs at tier recommended, with
+    /// the rules that follow values within the checked files. Their findings are hints:
+    /// their certainty is medium, so they do not block. Entries of `tx0.toml` and the
+    /// command line win over these.
+    pub fn add_agent_hints(&mut self) {
+        if !self.agent_hints_apply() {
+            return;
+        }
+        for pack in
+            packs::PACKS.iter().filter(|p| p.theme() == "security" && p.id != "security/open-redirect")
+        {
+            self.packs.push(PackSetting {
+                pattern: pack.id.to_owned(),
+                selection: Some(Selection::Tier(Tier::Recommended)),
+                depth: Some(Depth::Deep),
+                at: None,
+                origin: Origin::Agent,
+            });
+        }
     }
 
     /// Takes the profile in force away, with its packs, depth and tier.

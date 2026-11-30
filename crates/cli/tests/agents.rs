@@ -1044,3 +1044,54 @@ fn findings_that_follow_values_are_not_new_after_an_edit_elsewhere() {
     assert!(new.stderr.contains("1 new problem"), "{}", new.stderr);
     assert!(new.stderr.contains("tx0/python:request-value-in-command"), "{}", new.stderr);
 }
+
+/// The rules of the findings a report of the agent format lists, in order.
+fn listed_rules(text: &str) -> Vec<String> {
+    text.lines()
+        .filter(|line| line.starts_with("  ") && !line.starts_with("   "))
+        .filter_map(|line| line.split_whitespace().find(|w| w.starts_with("tx0/")).map(str::to_owned))
+        .collect()
+}
+
+#[test]
+fn the_checks_of_an_agent_show_the_same_security_hints_and_tx0_check_does_not() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("app.py", "from flask import Flask\n\napp = Flask(__name__)\n");
+    committed(&project);
+    project.write("app.py", FLASK_SHELL);
+
+    let hook = project.tx0(&["hook", "app.py"]);
+    assert_eq!(hook.code, Some(0), "hints do not block: {hook:?}");
+    let from_hook = listed_rules(&hook.stdout);
+    assert!(from_hook.contains(&"tx0/python:request-value-in-command".to_owned()), "{}", hook.stdout);
+    assert!(hook.stdout.contains("hints"), "{}", hook.stdout);
+
+    let call = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"check_changed","arguments":{"since":"HEAD"}}}"#;
+    let mcp = project.tx0_with_input(&["mcp"], format!("{call}\n").as_bytes());
+    let reply = json(mcp.stdout.lines().next().unwrap());
+    let text = str_at(&array_at(&reply, "result.content")[0], "text").to_owned();
+    assert_eq!(listed_rules(&text), from_hook, "check_changed: {text}\nhook: {}", hook.stdout);
+
+    let changed = project.tx0(&["check", "--changed", "--format", "agent"]);
+    for rule in &from_hook {
+        assert!(changed.stdout.contains(rule.as_str()), "{rule}: {}", changed.stdout);
+    }
+
+    let check = project.tx0(&["check", "--format", "agent"]);
+    assert!(
+        !check.stdout.contains("request-value-in-command") && !check.stdout.contains("subprocess-shell"),
+        "a check of the tree runs the configured tier only: {}",
+        check.stdout
+    );
+
+    project.write("tx0.toml", "[hook]\nsecurity-hints = false\n");
+    let off = project.tx0(&["hook", "app.py"]);
+    assert_eq!(off.code, Some(0), "{off:?}");
+    assert!(!off.stdout.contains("request-value-in-command"), "{}", off.stdout);
+    project.write("tx0.toml", "profile = \"ci\"\n");
+    let profile = project.tx0(&["hook", "app.py"]);
+    assert!(profile.stdout.contains("request-value-in-command"), "ci runs it by itself: {}", profile.stdout);
+}
