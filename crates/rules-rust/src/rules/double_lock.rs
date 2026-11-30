@@ -1,5 +1,6 @@
 use tx0_rule::Context;
 use tx0_rust::kind::*;
+use tx0_syntax::SyntaxNode;
 
 use crate::syntax::one_line_cut;
 use crate::syntax::*;
@@ -11,6 +12,28 @@ declare! {
     /// waits forever.
     DoubleLock, "same-lock-taken-twice", Default, Error, ["bug", "concurrency"],
     "a statement locks the same mutex twice, which deadlocks because the first guard is still alive"
+}
+
+/// `node` is `outer` or lies inside it.
+fn within(node: SyntaxNode<'_>, outer: SyntaxNode<'_>) -> bool {
+    node.id() == outer.id() || node.ancestors().any(|a| a.id() == outer.id())
+}
+
+/// The guard taken at `earlier` is gone when `later` runs: `assert!` and `debug_assert!` test
+/// their condition in an `if`, whose temporaries end before the message is formatted.
+/// (`assert_eq!` keeps both operands alive while it formats, so it is not one of them.)
+fn released_before(earlier: SyntaxNode<'_>, later: SyntaxNode<'_>) -> bool {
+    earlier.ancestors().filter(|a| a.kind() == MACRO_CALL).any(|call| {
+        matches!(macro_name(call), Some("assert" | "debug_assert"))
+            && macro_args(call).is_some_and(|args| match args.split_first() {
+                Some((condition, message)) => {
+                    within(earlier, *condition)
+                        && !within(later, *condition)
+                        && message.iter().any(|m| within(later, *m))
+                }
+                None => false,
+            })
+    })
 }
 
 impl DoubleLock {
@@ -29,7 +52,9 @@ impl DoubleLock {
                 continue;
             }
             for (i, later) in locks.iter().enumerate().skip(1) {
-                let Some(earlier) = locks[..i].iter().find(|e| same_tokens(e.receiver, later.receiver))
+                let Some(earlier) = locks[..i]
+                    .iter()
+                    .find(|e| same_tokens(e.receiver, later.receiver) && !released_before(e.receiver, later.receiver))
                 else {
                     continue;
                 };

@@ -11,6 +11,12 @@ fn f(m: &Mutex<Vec<usize>>) {
     m.lock().unwrap().push(m.lock().unwrap().len()); // want "`m` is locked again while the guard"
     let n = m.lock().unwrap().len();
     m.lock().unwrap().push(n);
+    // the condition's guard is dropped before the message is formatted
+    assert!(m.lock().unwrap().len() <= 6, "{:?}", m.lock().unwrap());
+    debug_assert!(m.lock().unwrap().is_empty(), "{:?}", m.lock().unwrap());
+    // both operands of assert_eq! stay alive while it compares and formats
+    assert_eq!(m.lock().unwrap().len(), m.lock().unwrap().len()); // want "`m` is locked again while the guard"
+    assert!(n > 0, "{:?} {:?}", m.lock().unwrap(), m.lock().unwrap()); // want "`m` is locked again while the guard"
 }
 "#,
     );
