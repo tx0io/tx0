@@ -17,7 +17,7 @@
 
 use std::fmt::{self, Write as _};
 
-use crate::diff::edit_hunks;
+use crate::diff::edit_hunks_indexed;
 use crate::render::{Current, Located, SourceTexts, locate};
 use crate::{Finding, Severity, Span};
 
@@ -286,7 +286,7 @@ pub(crate) fn finding_block(
     }
     if let Some(fix) = &finding.fix {
         writeln!(out, "    fix ({}): {}", fix.applicability.as_str(), one_line(&fix.description))?;
-        if let Some(diff) = located.and_then(|l| edit_hunks(&l.text, &fix.edits, 0).ok()) {
+        if let Some(diff) = located.and_then(|l| edit_hunks_indexed(&l.text, &l.index, &fix.edits, 0).ok()) {
             if diff.lines().any(|line| line.chars().count() > DIFF_LINE_LIMIT) {
                 writeln!(out, "    (lines too long to show; tx0 fix --finding {id} --dry-run --diff)")?;
             } else {

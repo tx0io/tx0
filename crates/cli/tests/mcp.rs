@@ -404,3 +404,52 @@ fn without_a_path_the_root_is_found_as_for_the_cli() {
     assert_eq!(run.status.code(), Some(2), "{run:?}");
     assert!(String::from_utf8_lossy(&run.stderr).contains("is not a project"), "{run:?}");
 }
+
+/// Content with thousands of findings gives the first ones and the count, as `check` does,
+/// and a fix on a very long line leaves its diff out with a pointer to the command.
+#[test]
+fn unsaved_content_with_many_findings_is_reported_within_a_limit() {
+    let project = Project::new();
+    project.write("tx0.toml", common::ALL_TIER);
+    let mut go = String::from("package p\n\nfunc f(x int) int {\n");
+    for _ in 0..300 {
+        go.push_str("\tx = x\n");
+    }
+    go.push_str("\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\tcase 2:\n\t\tx--\n\t\tbreak // ");
+    go.push_str(&"a".repeat(5000));
+    go.push_str("\n\t}\n");
+    go.push_str("\treturn x\n}\n");
+    let text = |arguments: &str| {
+        let replies = session(
+            &project,
+            &["mcp"],
+            &[&format!(
+                r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"check_text","arguments":{{"path":"p.go","text":{}{arguments}}}}}}}"#,
+                Value::String(go.clone()).to_json()
+            )],
+        );
+        replies.into_iter().next().unwrap()
+    };
+    let reply = text("");
+    let findings = array_at(&reply, "result.structuredContent.findings");
+    assert_eq!(findings.len(), 50, "{}", result_text(&reply).0);
+    let (report, _) = result_text(&reply);
+    assert!(report.contains("not shown (--max-findings 50)"), "{report}");
+
+    let all = text(r#","max_findings":0"#);
+    let findings = array_at(&all, "result.structuredContent.findings");
+    assert!(findings.len() > 300, "{}", findings.len());
+    let breaks: Vec<&Value> =
+        findings.iter().filter(|f| str_at(f, "rule") == "tx0/go:redundant-break").collect();
+    assert_eq!(breaks.len(), 2);
+    assert_eq!(
+        str_at(breaks[0], "fix.diff"),
+        "@@ -307 +306,0 @@\n-\t\tbreak\n",
+        "a short line keeps its diff"
+    );
+    assert!(at(breaks[0], "fix").get("diff_omitted").is_none());
+    assert_eq!(str_at(breaks[1], "fix.diff"), "");
+    let omitted = str_at(breaks[1], "fix.diff_omitted");
+    let id = str_at(breaks[1], "id");
+    assert_eq!(omitted, format!("lines too long to show; tx0 fix --finding {id} --dry-run --diff"));
+}

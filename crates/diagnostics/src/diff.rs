@@ -7,7 +7,7 @@
 
 use std::fmt::Write as _;
 
-use crate::{Edit, EditError, apply_edits};
+use crate::{Edit, EditError, LineIndex, Span, apply_edits};
 
 /// A unified diff of `old` and `new` with headers for `path`, or an empty string when the
 /// texts are equal. `context` is the number of unchanged lines shown around each change.
@@ -21,35 +21,78 @@ pub fn unified_diff(path: &str, old: &str, new: &str, context: usize) -> String 
 }
 
 /// The hunks of the change that `edits` make to `text`, without file headers, with
-/// `context` unchanged lines around them. Only the lines the edits touch are compared.
+/// `context` unchanged lines around them. Only the lines the edits touch are compared, and
+/// only they and their context are copied, so a diff costs the size of the change, not of
+/// the file.
 ///
 /// # Errors
 ///
 /// If the edits cannot be applied to the text.
 pub fn edit_hunks(text: &str, edits: &[Edit], context: usize) -> Result<String, EditError> {
-    let new = apply_edits(text, edits)?;
+    edit_hunks_in(text, None, edits, context)
+}
+
+/// [`edit_hunks`] with the [`LineIndex`] of `text`, which numbers the lines of the hunks
+/// without counting the lines before them.
+///
+/// # Errors
+///
+/// If the edits cannot be applied to the text.
+pub fn edit_hunks_indexed(
+    text: &str,
+    index: &LineIndex,
+    edits: &[Edit],
+    context: usize,
+) -> Result<String, EditError> {
+    edit_hunks_in(text, Some(index), edits, context)
+}
+
+fn edit_hunks_in(
+    text: &str,
+    index: Option<&LineIndex>,
+    edits: &[Edit],
+    context: usize,
+) -> Result<String, EditError> {
     let (Some(first), Some(last)) =
         (edits.iter().map(|e| e.span.start).min(), edits.iter().map(|e| e.span.end).max())
     else {
+        // Applied anyway, to report edits that do not fit the text.
+        apply_edits(text, edits)?;
         return Ok(String::new());
     };
+    if last as usize > text.len()
+        || !text.is_char_boundary(first as usize)
+        || !text.is_char_boundary(last as usize)
+    {
+        // Out of the text or within a character: the error of applying them.
+        apply_edits(text, edits)?;
+    }
     // The lines from the one holding the first edit to the one holding the last, whole.
     let start = text[..first as usize].rfind('\n').map_or(0, |i| i + 1);
     let end = text[last as usize..].find('\n').map_or(text.len(), |i| last as usize + i + 1);
-    let growth = new.len().cast_signed() - text.len().cast_signed();
-    let new_end = (end.cast_signed() + growth).cast_unsigned();
-    let skipped = text[..start].bytes().filter(|b| *b == b'\n').count();
+    let skipped = match index {
+        Some(index) => index.line_column(u32::try_from(start).unwrap_or(u32::MAX)).0 as usize,
+        None => text[..start].bytes().filter(|b| *b == b'\n').count(),
+    };
     // Context lines are taken from the whole text, so they may lie outside the edited lines.
-    let before = text[..start].split_inclusive('\n').count().min(context);
+    let before = context.min(skipped);
     let context_start = nth_line_start_from_end(&text[..start], before);
-    let after_old = text[end..].split_inclusive('\n').take(context).map(str::len).sum::<usize>();
-    let after_new = new[new_end..].split_inclusive('\n').take(context).map(str::len).sum::<usize>();
-    Ok(hunks(
-        &text[context_start..end + after_old],
-        &new[context_start..new_end + after_new],
-        context,
-        skipped - before,
-    ))
+    let after = text[end..].split_inclusive('\n').take(context).map(str::len).sum::<usize>();
+    // The edits lie within the window, and the text after them is the same in both.
+    let window = &text[context_start..end + after];
+    let shift = u32::try_from(context_start).unwrap_or(u32::MAX);
+    let moved: Vec<Edit> = edits
+        .iter()
+        .map(|e| Edit {
+            span: Span::new(e.span.start - shift, e.span.end - shift),
+            replacement: e.replacement.clone(),
+        })
+        .collect();
+    let Ok(new) = apply_edits(window, &moved) else {
+        // The error as the whole text gives it, with its offsets.
+        return apply_edits(text, edits).map(|_| String::new());
+    };
+    Ok(hunks(window, &new, context, skipped - before))
 }
 
 /// The offset where the `n`-th line from the end of `text` starts; `text` ends with a line
@@ -222,8 +265,8 @@ fn group_changes(ops: &[Op]) -> Vec<Op> {
 
 #[cfg(test)]
 mod tests {
-    use super::{edit_hunks, unified_diff};
-    use crate::{Edit, Span};
+    use super::{edit_hunks, edit_hunks_indexed, hunks, nth_line_start_from_end, unified_diff};
+    use crate::{Edit, EditError, LineIndex, Span, apply_edits};
 
     #[test]
     fn a_changed_line_with_context() {
@@ -272,6 +315,62 @@ mod tests {
         let removal = [Edit { span: Span::new(line, line + 5), replacement: String::new() }];
         assert_eq!(edit_hunks(text, &removal, 0).unwrap(), "@@ -4 +3,0 @@\n-four\n");
         assert_eq!(edit_hunks(text, &[], 0).unwrap(), "");
+    }
+
+    /// The hunks as they were made before only the edited lines were copied: from the edits
+    /// applied to the whole text.
+    fn whole_text_hunks(text: &str, edits: &[Edit], context: usize) -> Result<String, EditError> {
+        let new = apply_edits(text, edits)?;
+        let (Some(first), Some(last)) =
+            (edits.iter().map(|e| e.span.start).min(), edits.iter().map(|e| e.span.end).max())
+        else {
+            return Ok(String::new());
+        };
+        let start = text[..first as usize].rfind('\n').map_or(0, |i| i + 1);
+        let end = text[last as usize..].find('\n').map_or(text.len(), |i| last as usize + i + 1);
+        let growth = new.len().cast_signed() - text.len().cast_signed();
+        let new_end = (end.cast_signed() + growth).cast_unsigned();
+        let skipped = text[..start].bytes().filter(|b| *b == b'\n').count();
+        let before = text[..start].split_inclusive('\n').count().min(context);
+        let context_start = nth_line_start_from_end(&text[..start], before);
+        let after_old = text[end..].split_inclusive('\n').take(context).map(str::len).sum::<usize>();
+        let after_new = new[new_end..].split_inclusive('\n').take(context).map(str::len).sum::<usize>();
+        Ok(hunks(
+            &text[context_start..end + after_old],
+            &new[context_start..new_end + after_new],
+            context,
+            skipped - before,
+        ))
+    }
+
+    #[test]
+    fn hunks_of_the_edited_lines_are_those_of_the_whole_text() {
+        tx0_testkit::check("hunks of the edited lines", 2000, |g| {
+            let text = g.string_of(0..=60, "ab\n\n x\u{e9}");
+            let mut edits = Vec::new();
+            for _ in 0..g.int_in(0..=3usize) {
+                let mut a = g.int_in(0..=text.len());
+                let mut b = g.int_in(0..=text.len());
+                if a > b {
+                    std::mem::swap(&mut a, &mut b);
+                }
+                let span = Span::new(u32::try_from(a).unwrap(), u32::try_from(b).unwrap());
+                edits.push(Edit { span, replacement: g.string_of(0..=6, "c\n") });
+            }
+            let context = g.int_in(0..=3usize);
+            let expected = whole_text_hunks(&text, &edits, context);
+            if expected.is_err() || edits.iter().any(|e| !text.is_char_boundary(e.span.start as usize)) {
+                assert_eq!(
+                    edit_hunks(&text, &edits, context).is_err(),
+                    expected.is_err(),
+                    "{text:?} {edits:?}"
+                );
+                return;
+            }
+            assert_eq!(edit_hunks(&text, &edits, context), expected, "{text:?} {edits:?}");
+            let index = LineIndex::new(&text);
+            assert_eq!(edit_hunks_indexed(&text, &index, &edits, context), expected, "{text:?} {edits:?}");
+        });
     }
 
     /// Applies hunks as `patch` does, checking every context and removed line.

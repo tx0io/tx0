@@ -36,7 +36,8 @@ use std::thread::JoinHandle;
 use tx0_check::Checker;
 use tx0_config::Config;
 use tx0_diagnostics::{
-    AgentReport, Finding, LineIndex, Severity, SourceTexts, Sources, Status, Summary, edit_hunks, finding_ids,
+    AgentReport, Finding, LineIndex, Severity, SourceTexts, Sources, Status, Summary, edit_hunks_indexed,
+    finding_ids,
 };
 use tx0_fingerprint::Fingerprint;
 use tx0_index::{Entry, Index};
@@ -62,6 +63,8 @@ const INSTRUCTIONS: &str = "tx0 is a static analyzer. After editing files, call 
 /// Files already changed when the server starts whose findings it records, at most; the
 /// others are compared with the commit.
 const SNAPSHOT_LIMIT: usize = 500;
+/// The diff of a fix is left out of a finding when one of its lines is longer than this.
+const DIFF_LINE_BYTES: usize = 4096;
 
 /// Serves requests until the input ends.
 ///
@@ -567,11 +570,19 @@ impl Server<'_> {
         let masked = tx0_diagnostics::mask_secrets(&content, &findings);
         let shown = masked.as_deref().unwrap_or(&content);
         let sources: Sources<'_> = [(path.as_str(), shown)].into_iter().collect();
-        let summary = Summary::of(&findings);
+        let mut summary = Summary::of(&findings);
+        // As `check` does: a file with thousands of findings gives the first ones and the count.
+        let limit = args.integer("max_findings")?.unwrap_or(crate::report::AGENT_LIMIT);
+        let kept = if limit == 0 { findings.len() } else { findings.len().min(limit) };
+        if kept < findings.len() {
+            summary.omitted = findings.len() - kept;
+            summary.limit = limit;
+        }
+        let (findings, ids) = (&findings[..kept], &ids[..kept]);
         let mut out = tx0_diagnostics::agent(&AgentReport {
             summary: &summary,
-            findings: &findings,
-            ids: &ids,
+            findings,
+            ids,
             status: None,
             gone: &[],
             sources: &sources,
@@ -954,11 +965,23 @@ fn findings_json(
             (
                 "fix",
                 f.fix.as_ref().map_or(Value::Null, |fix| {
-                    obj(vec![
+                    let diff = edit_hunks_indexed(source, index, &fix.edits, 0).unwrap_or_default();
+                    let mut members = vec![
                         ("applicability", text(fix.applicability.as_str())),
                         ("description", text(&fix.description)),
-                        ("diff", text(&edit_hunks(source, &fix.edits, 0).unwrap_or_default())),
-                    ])
+                    ];
+                    // A fix on a minified line would repeat the whole line twice per finding.
+                    if diff.lines().any(|line| line.len() > DIFF_LINE_BYTES) {
+                        let id = ids.get(i).copied().unwrap_or("");
+                        members.push(("diff", text("")));
+                        members.push((
+                            "diff_omitted",
+                            text(&format!("lines too long to show; tx0 fix --finding {id} --dry-run --diff")),
+                        ));
+                    } else {
+                        members.push(("diff", text(&diff)));
+                    }
+                    obj(members)
                 }),
             ),
         ];
@@ -1070,7 +1093,7 @@ fn tools(server: bool) -> Value {
         tool(
             "check_text",
             "Check content that is not saved yet, as if it were the file at `path`. Returns the findings of that content in the same form as `check`.",
-            r#"{"type":"object","properties":{"path":{"type":"string","description":"the file the content belongs to, relative to the root"},"text":{"type":"string","description":"the whole content of the file"}},"required":["path","text"]}"#,
+            r#"{"type":"object","properties":{"path":{"type":"string","description":"the file the content belongs to, relative to the root"},"text":{"type":"string","description":"the whole content of the file"},"max_findings":{"type":"integer","minimum":0,"description":"show at most this many findings (default 50, 0 for all)"}},"required":["path","text"]}"#,
             Some(REPORT_OUTPUT),
         ),
         tool(
