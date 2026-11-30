@@ -7,6 +7,8 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::api::{Args, callee_last, is_constant_string};
+use crate::fixed::{Sink, is_fixed};
+use crate::scope::Scopes;
 use crate::syntax::unparen;
 
 /// `cursor.execute(f"SELECT * FROM users WHERE name = '{name}'")`: a query built by
@@ -17,7 +19,9 @@ use crate::syntax::unparen;
 /// Reported are calls of methods named `execute`, `executemany`, `executescript`, `raw`
 /// and `extra` whose first argument starts with an SQL keyword and is an f-string with
 /// replacement fields, a `%` format or a `.format` call with values, or a concatenation
-/// with something that is not a literal.
+/// with something that is not a literal. Queries whose values are all fixed when the code
+/// is written are left alone: literals, numbers, identifiers quoted by the database layer
+/// (`quote_name`) and lists of placeholders such as `", ".join(["%s"] * n)`.
 pub(crate) struct SqlBuiltFromStrings(RuleInfo);
 
 impl SqlBuiltFromStrings {
@@ -51,6 +55,7 @@ impl Rule for SqlBuiltFromStrings {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        let mut scopes = None;
         for call in cx.nodes_of(CALL_EXPR) {
             if call.first_child().is_none_or(|c| c.kind() != ATTRIBUTE_EXPR) {
                 continue;
@@ -62,6 +67,9 @@ impl Rule for SqlBuiltFromStrings {
             let query = unparen(query);
             let Some(how) = formatted(query) else { continue };
             if !starts_with_sql(query) {
+                continue;
+            }
+            if is_fixed(scopes.get_or_insert_with(|| Scopes::of(cx)), query, Sink::Sql) {
                 continue;
             }
             cx.report(query, format!("this query is built with {how}"))
