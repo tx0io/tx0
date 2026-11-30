@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_diagnostics::{Applicability, Edit, Span};
+use tx0_diagnostics::Applicability;
 use tx0_go::kind::{BREAK_STMT, CASE_CLAUSE, COLON, COMM_CLAUSE, IDENT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, remove_statement};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -47,31 +47,12 @@ impl Rule for RedundantBreak {
             if last.kind() != BREAK_STMT || last.child_token(IDENT).is_some() {
                 continue;
             }
-            let range = last.text_range();
-            let span = removal(cx.text(), range.start as usize, range.end as usize);
+            let edit = remove_statement(cx.text(), *last);
             let mut report = cx.report(*last, "this `break` is redundant: a case ends by itself");
-            if let Some(span) = span {
-                let edit = Edit { span, replacement: String::new() };
+            if let Some(edit) = edit {
                 report = report.fix(Applicability::Safe, "remove the `break`", vec![edit]);
             }
             report.emit();
         }
     }
-}
-
-/// What to remove for the statement at `start..end`: its whole line if nothing else is on
-/// it, else the statement and the blanks that separate it from the rest of the line. A
-/// comment after it stays. `None` if code or a block comment follows on the same line.
-fn removal(text: &str, start: usize, end: usize) -> Option<Span> {
-    let line_start = text[..start].rfind('\n').map_or(0, |i| i + 1);
-    let line_end = text[end..].find('\n').map_or(text.len(), |i| end + i);
-    let before = &text[line_start..start];
-    let after = &text[end..line_end];
-    let span = match (before.trim().is_empty(), after.trim()) {
-        (true, "") => (line_start, (line_end + 1).min(text.len())),
-        (_, rest) if !rest.is_empty() && !rest.starts_with("//") => return None,
-        (true, _) => (start, line_end - after.trim_start().len()),
-        (false, _) => (line_start + before.trim_end().len(), end),
-    };
-    Some(Span::new(u32::try_from(span.0).ok()?, u32::try_from(span.1).ok()?))
 }
