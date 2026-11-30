@@ -688,3 +688,53 @@ fn commands_work_without_a_writable_cache() {
     }
     assert!(std::fs::read_dir(&temp).unwrap().next().is_some(), "the state moved to the temporary directory");
 }
+
+/// A Flask handler whose input reaches a shell, and a helper that runs a command built from
+/// its parameter, which no input reaches.
+const FLASK_SHELL: &str = "import subprocess\n\nfrom flask import Flask, request\n\napp = Flask(__name__)\n\n\n@app.route(\"/ping\")\ndef ping():\n    host = request.args.get(\"host\")\n    return subprocess.check_output(\"ping -c 1 \" + host, shell=True)\n\n\ndef listing(directory):\n    return subprocess.check_output(\"ls \" + directory, shell=True)\n";
+
+/// The rules that follow input, as the hook runs them when asked to.
+const DEEP: &[&str] = &["--use", "security:recommended:deep"];
+
+#[test]
+fn findings_that_follow_values_are_not_new_after_an_edit_elsewhere() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("app.py", FLASK_SHELL);
+    committed(&project);
+    // Lines added above move the finding; it is the one that was committed.
+    project.write("app.py", format!("import os\nimport sys\n# edited\n{FLASK_SHELL}"));
+    let hook = project.tx0(&[&["hook", "--block", "low"], DEEP, &["app.py"]].concat());
+    assert_eq!(hook.code, Some(0), "{hook:?}");
+    assert!(hook.stdout.is_empty() && hook.stderr.is_empty(), "{hook:?}");
+    let changed = project.tx0(&[&["check", "--format", "agent", "--changed"], DEEP].concat());
+    assert_eq!(changed.code, Some(0), "{changed:?}");
+    assert!(!changed.stdout.contains("request-value-in-command"), "{}", changed.stdout);
+
+    // With a session, the note before the edit is the base.
+    let payload = format!(
+        r#"{{"session_id":"s","cwd":"{}","hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{{"file_path":"app.py","old_string":"a","new_string":"b"}}}}"#,
+        project.root().display().to_string().replace('\\', "\\\\")
+    );
+    let before = project.tx0_with_input(&[&["hook", "--before"], DEEP].concat(), payload.as_bytes());
+    assert_eq!(before.code, Some(0), "{before:?}");
+    project.write("app.py", format!("import os\nimport sys\n# edited again\n{FLASK_SHELL}"));
+    let after = project.tx0_with_input(&[&["hook", "--block", "low"], DEEP].concat(), payload.as_bytes());
+    assert_eq!(after.code, Some(0), "{after:?}");
+    assert!(after.stdout.is_empty() && after.stderr.is_empty(), "{after:?}");
+
+    // A new flow is new.
+    project.write(
+        "app.py",
+        FLASK_SHELL.replace(
+            "def listing(directory):",
+            "@app.route(\"/ls\")\ndef listing():\n    directory = request.args[\"d\"]",
+        ),
+    );
+    let new = project.tx0_with_input(&[&["hook", "--block", "low"], DEEP].concat(), payload.as_bytes());
+    assert_eq!(new.code, Some(2), "{new:?}");
+    assert!(new.stderr.contains("1 new problem"), "{}", new.stderr);
+    assert!(new.stderr.contains("tx0/python:request-value-in-command"), "{}", new.stderr);
+}

@@ -20,7 +20,7 @@ use std::process::{Child, Command, Stdio};
 
 use tx0_diagnostics::Finding;
 use tx0_fingerprint::Fingerprint;
-use tx0_rule::SUPPRESSION_RULE;
+use tx0_rule::{FileReport, SUPPRESSION_RULE};
 
 use crate::check::Tree;
 use crate::session::{FileBase, Source};
@@ -149,11 +149,14 @@ pub(crate) fn head(root: &Path) -> Result<String, String> {
 pub(crate) fn bases_at(tree: &Tree<'_>, revision: &str, files: &[String]) -> BTreeMap<String, FileBase> {
     let refs: Vec<&String> = files.iter().collect();
     let contents = contents_at(&tree.root, revision, &refs).unwrap_or_default();
+    let texts: Vec<(&str, &str)> = contents.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
+    let mut reports: BTreeMap<&str, Option<FileReport>> =
+        texts.iter().map(|(p, _)| *p).zip(tree.check_texts(&texts)).collect();
     let mut bases = BTreeMap::new();
     for path in files {
         let base = match contents.get(path) {
             Some(text) => {
-                let report = tree.check_text(path, text);
+                let report = reports.remove(path.as_str()).flatten();
                 FileBase::of(tx0_check::content_fingerprint(text.as_bytes()), Source::Head, report.as_ref())
             }
             None => FileBase::absent(),
@@ -168,8 +171,10 @@ pub(crate) fn bases_at(tree: &Tree<'_>, revision: &str, files: &[String]) -> BTr
 fn of_files(tree: &Tree<'_>, revision: &str, files: &[String]) -> Result<Base, String> {
     let checked: Vec<&String> = files.iter().filter(|path| tree.checker.handles(path)).collect();
     let mut base = Base::default();
-    for (path, text) in contents_at(&tree.root, revision, &checked)? {
-        let Some(report) = tree.check_text(&path, &text) else { continue };
+    let contents = contents_at(&tree.root, revision, &checked)?;
+    let texts: Vec<(&str, &str)> = contents.iter().map(|(p, t)| (p.as_str(), t.as_str())).collect();
+    for report in tree.check_texts(&texts) {
+        let Some(report) = report else { continue };
         for f in &report.findings {
             let rules = base.known.entry(f.identity).or_default();
             if !rules.contains(&f.rule) {

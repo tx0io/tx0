@@ -220,6 +220,36 @@ pub(crate) fn remember_summary(
     }
 }
 
+/// The summary of `text` as the content of `path`: from memory or the store, else made from
+/// the text, never from the file on disk, which may hold another version. `None` when the
+/// file has none.
+pub(crate) fn summary_of_text(
+    checker: &Checker,
+    request: &Request<'_>,
+    pack: &LanguagePack,
+    path: &str,
+    content: Fingerprint,
+    text: &str,
+) -> Option<Arc<Summary>> {
+    let flows = checker.wants_flows(request.config);
+    let key = summary_key(request, pack, path, content, flows);
+    match known_summary(checker, request, key) {
+        Known::Summary(summary) => return Some(summary),
+        Known::Absent => return None,
+        Known::Unknown => {}
+    }
+    // A pack that panics on the text has reported it in the first phase; it then has no
+    // summary.
+    let summary = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        tx0_budget::scope(|| tx0_rule::summarize(pack, path, text, flows))
+    }))
+    .ok()
+    .flatten()?;
+    let summary = Arc::new(summary);
+    remember_summary(checker, request, key, &summary);
+    Some(summary)
+}
+
 /// A file as the second phase sees it.
 pub(crate) struct File<'o> {
     pub(crate) path: &'o str,

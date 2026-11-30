@@ -929,6 +929,13 @@ struct FileOutcome {
     remember: Option<(Fingerprint, usize)>,
 }
 
+/// A text checked by [`Checker::analyze_text`]: a report already, for a text that is not
+/// analysed, or its analysis with what the second phase needs of it.
+enum TextAnalysis {
+    Done(FileReport),
+    Analysed { analysis: Analysis, input: Option<project::Input> },
+}
+
 impl Checker {
     #[must_use]
     pub fn new(packs: Vec<LanguagePack>) -> Self {
@@ -1392,26 +1399,77 @@ impl Checker {
     }
 
     /// Checks `text` as the content of the file `path` of the request's tree, with its
-    /// configuration, cache and date, as [`Checker::check`] would if the file held it. Gives
-    /// `None` when no rule runs on the path. This is how unsaved buffers and older versions
-    /// of a file are checked.
+    /// configuration, cache and date, as [`Checker::check`] would if the file held it, but
+    /// without the second phase. Gives `None` when no rule runs on the path. This is how
+    /// unsaved buffers are checked.
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
+        match self.analyze_text(request, path, text, false)? {
+            TextAnalysis::Done(report) => Some(report),
+            TextAnalysis::Analysed { analysis, .. } => Some(finish(analysis, path, request.today)),
+        }
+    }
+
+    /// Checks each of `texts` (a path and the content it is checked as) as a check of those
+    /// files together would if they held these contents: with the second phase over them,
+    /// as a check of the same files on disk runs it. This is how older versions of files
+    /// are checked, so that findings that follow values across functions compare with the
+    /// findings of a check of the files as they are. One entry per text, `None` where no rule
+    /// runs on its path.
+    #[must_use]
+    pub fn check_texts(&self, request: &Request<'_>, texts: &[(&str, &str)]) -> Vec<Option<FileReport>> {
+        let mut analysed: Vec<Option<TextAnalysis>> =
+            texts.iter().map(|(path, text)| self.analyze_text(request, path, text, true)).collect();
+        let mut second: Vec<project::File<'_>> = analysed
+            .iter_mut()
+            .zip(texts)
+            .filter_map(|(a, (path, _))| match a {
+                Some(TextAnalysis::Analysed { analysis, input: Some(input) }) => {
+                    Some(project::File { path, input, analysis })
+                }
+                _ => None,
+            })
+            .collect();
+        if !second.is_empty() {
+            let mut skipped = Vec::new();
+            project::run(self, request, &mut second, None, &mut skipped);
+        }
+        drop(second);
+        analysed
+            .into_iter()
+            .zip(texts)
+            .map(|(a, (path, _))| match a? {
+                TextAnalysis::Done(report) => Some(report),
+                TextAnalysis::Analysed { analysis, .. } => Some(finish(analysis, path, request.today)),
+            })
+            .collect()
+    }
+
+    /// The first phase of [`Checker::check_text`], and with `project` what the second phase
+    /// needs of the text.
+    fn analyze_text(
+        &self,
+        request: &Request<'_>,
+        path: &str,
+        text: &str,
+        project: bool,
+    ) -> Option<TextAnalysis> {
         let size = u64::try_from(text.len()).unwrap_or(u64::MAX);
         let language = self.pack_at(path, &self.shares(request.files), Some(text.as_bytes()), request.config);
         let plan =
             self.plan(path, size, language, |slot| Arc::new(self.select(request.config, slot, path)))?;
         let pack = plan.pack;
         let facts = project_facts(request.root, path, &plan.pack_rules());
+        let done = |analysis| Some(TextAnalysis::Done(finish(analysis, path, request.today)));
         if size > MAX_FILE_BYTES {
             let note = Skipped { path: path.to_owned(), reason: Skip::TooLarge(size) }.note();
-            return Some(finish(skipped_analysis(path, &note), path, request.today));
+            return done(skipped_analysis(path, &note));
         }
         let environment = plan.language.and_then(|at| self.environment(at, request.root));
         let view =
             match within_budget(|| environment.filter(|e| e.covers(path)).and_then(|e| e.view(path, text))) {
                 Ok(view) => view,
-                Err(budget) => return Some(finish(skipped_analysis(path, &budget), path, request.today)),
+                Err(budget) => return done(skipped_analysis(path, &budget)),
             };
         let content = content_fingerprint(text.as_bytes());
         let key = cache_key(request, pack, path, content, view.as_ref(), plan.key(self), &facts);
@@ -1442,9 +1500,19 @@ impl Checker {
             let note =
                 Skipped { path: path.to_owned(), reason: Skip::Unparsable(pack.language.name, percent) }
                     .note();
-            return Some(finish(skipped_analysis(path, &note), path, request.today));
+            return done(skipped_analysis(path, &note));
         }
-        Some(finish(analysis, path, request.today))
+        // The summary serves only the rules of the second phase, as in a check of the file.
+        let wants_summary = project
+            && plan.summarizes()
+            && plan.selection.as_ref().is_some_and(|s| !s.project_rules.is_empty());
+        let input = if wants_summary {
+            let summary = project::summary_of_text(self, request, pack, path, content, text);
+            summary.and_then(|s| plan.project_input(content, Some(s)))
+        } else {
+            None
+        };
+        Some(TextAnalysis::Analysed { analysis, input })
     }
 
     /// The rules of the pack or overlay in slot `at` that run on `path`. Only the rules of a
