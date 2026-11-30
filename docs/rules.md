@@ -2500,7 +2500,9 @@ Races, locks, threads, goroutines, coroutines and async code.
 | `tx0/cpp:unnamed-lock` | default | error | fast | bug, concurrency | a lock object is created as a temporary, which unlocks again at the end of the statement |
 | `tx0/cpp:condition-wait-without-predicate` | recommended | warning | fast | bug, concurrency | a condition variable is waited on without a predicate or loop, so spurious and missed wake-ups go unnoticed |
 | `tx0/cpp:detached-thread-captures-by-reference` | recommended | warning | fast | bug, concurrency, cwe-416 | a thread that is detached runs a lambda capturing by reference, which may outlive the variables it refers to |
+| `tx0/cpp:double-checked-lock-not-atomic` | recommended | warning | fast | bug, concurrency, cwe-362 | a variable is tested before and after taking a lock, and the first test reads it without the lock and without `std::atomic` |
 | `tx0/cpp:local-mutex` | recommended | warning | fast | bug, concurrency | a mutex is a local variable of the function that locks it, so each call locks its own mutex and nothing is protected |
+| `tx0/cpp:mutex-locked-twice` | recommended | warning | fast | bug, concurrency, cwe-667 | a mutex that is not recursive is locked again by the thread that holds it |
 | `tx0/cpp:manual-mutex-locking` | strict | note | fast | concurrency | a function calls `lock()` and `unlock()` on a mutex itself, which leaves it locked when an exception or early return comes between |
 
 ### `reliability/memory-safety`
@@ -2657,11 +2659,15 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/cpp:use-after-free` | default | warning | fast | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
 | `tx0/cpp:view-of-temporary-string` | default | error | fast | bug, cwe-416 | a `std::string_view` is initialized from a temporary string, which is destroyed at the end of the statement |
 | `tx0/cpp:array-drops-terminator` | recommended | warning | fast | bug, cwe-170 | a character array is initialized with a string exactly as long as the array, leaving out the terminating zero |
+| `tx0/cpp:copy-assignment-not-self-safe` | recommended | warning | fast | bug, cwe-416 | a copy assignment operator deletes a member before it reads the source, which is the same object on self-assignment |
+| `tx0/cpp:element-reference-after-growth` | recommended | warning | fast | bug, cwe-416 | a reference, pointer or iterator into a vector or string is used after the container may have reallocated |
+| `tx0/cpp:index-after-reserve` | recommended | warning | fast | bug, cwe-787 | an empty vector is indexed after `reserve`, which allocates memory but adds no elements |
 | `tx0/cpp:lambda-returned-with-reference-captures` | recommended | warning | fast | bug, cwe-562 | a function returns a lambda that captures its locals or parameters by reference, which dangle once it returns |
 | `tx0/cpp:malloc-strlen` | recommended | warning | fast | bug | memory for a copy of a string is allocated without room for its terminating zero |
 | `tx0/cpp:move-of-forwarding-reference` | recommended | warning | fast | bug | a forwarding reference is passed on with `std::move`, which moves from lvalues the caller still owns |
 | `tx0/cpp:putenv-local-buffer` | recommended | warning | fast | bug, cwe-562 | `putenv` is given a local array, which the environment keeps using after the function returns |
 | `tx0/cpp:reference-to-local-returned` | recommended | error | fast | bug, cwe-562 | a function that returns a reference returns a local variable or by-value parameter, which is destroyed when the function returns |
+| `tx0/cpp:reference-to-temporary-from-min-max` | recommended | warning | fast | bug, cwe-416 | a reference is bound to the result of `std::min`, `std::max` or `std::clamp` with a temporary argument |
 | `tx0/cpp:self-initialization` | recommended | warning | fast | bug, cwe-457 | a variable is initialized with its own value, which is indeterminate at that point |
 | `tx0/cpp:shared-ptr-from-this` | recommended | warning | fast | bug | a `std::shared_ptr` is created from `this`, which starts a second, independent owner count for the object |
 | `tx0/cpp:sizeof-container` | recommended | warning | fast | bug | `sizeof` is applied to a standard container or string, which gives the size of the object and not of its elements |
@@ -3955,6 +3961,12 @@ Equality, identity, hashing and comparison.
 | `tx0/csharp:recursive-equality-operator` | recommended | error | fast | bug | an `==` or `!=` operator compares its own operands with `==` or `!=`, which calls itself until the stack overflows |
 | `tx0/csharp:floating-point-equality` | strict | warning | fast | bug | a floating-point value is compared with `==` or `!=` to a fractional literal, which rounding rarely matches exactly |
 | `tx0/csharp:hash-code-of-mutable-field` | strict | warning | fast | bug | a hash code is computed from a field that can change while the object is in a hash table |
+
+#### C++
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/cpp:comparator-not-strict` | recommended | warning | fast | bug | a comparison given to a sorting algorithm uses `<=` or `>=`, which is no strict ordering |
 
 #### SQL
 

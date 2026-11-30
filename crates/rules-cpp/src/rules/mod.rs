@@ -44,6 +44,7 @@ mod class_member_count;
 mod collapsible_if;
 mod comma_in_condition;
 mod commented_out_code;
+mod comparator_not_strict;
 mod comparison_result_as_one;
 mod condition_wait_without_predicate;
 mod const_cast;
@@ -56,6 +57,7 @@ mod constant_overflow;
 mod constant_size_exceeds_array;
 mod container_changed_in_range_for;
 mod continue_in_do_while_false;
+mod copy_assignment_not_self_safe;
 mod copy_constructor_skips_base;
 mod copy_onto_itself;
 mod count_for_membership;
@@ -70,12 +72,14 @@ mod destructor_without_copy_operations;
 mod detached_thread_captures_by_reference;
 mod discarded_allocation;
 mod division_by_zero;
+mod double_checked_lock_not_atomic;
 mod double_close;
 mod double_free;
 mod duplicate_case;
 mod duplicate_condition;
 mod duplicate_include;
 mod dynamic_exception_specification;
+mod element_reference_after_growth;
 mod else_after_jump;
 mod emplace_of_temporary;
 mod empty_block;
@@ -121,6 +125,7 @@ mod implicit_conversion_operator;
 mod implicit_converting_constructor;
 mod impossible_condition;
 mod impossible_mask_comparison;
+mod index_after_reserve;
 mod inline_member_definition;
 mod insecure_temporary_file;
 mod integer_division_to_floating;
@@ -160,6 +165,7 @@ mod move_operation_without_noexcept;
 mod move_result_discarded;
 mod multiple_inheritance;
 mod mutable_global_variable;
+mod mutex_locked_twice;
 mod negative_left_shift;
 mod nested_conditional;
 mod nested_sizeof;
@@ -193,6 +199,7 @@ mod realloc_same_pointer;
 mod redundant_boolean_conditional;
 mod redundant_c_str_copy;
 mod reference_to_local_returned;
+mod reference_to_temporary_from_min_max;
 mod register_storage;
 mod reinterpret_cast;
 mod release_mismatch;
@@ -587,6 +594,13 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(sizeof_division_mismatch::SizeofDivisionMismatch::new()),
         Box::new(overflow_check_relies_on_wrap::OverflowCheckReliesOnWrap::new()),
         Box::new(smart_pointer_of_c_allocation::SmartPointerOfCAllocation::new()),
+        Box::new(comparator_not_strict::ComparatorNotStrict::new()),
+        Box::new(reference_to_temporary_from_min_max::ReferenceToTemporaryFromMinMax::new()),
+        Box::new(element_reference_after_growth::ElementReferenceAfterGrowth::new()),
+        Box::new(copy_assignment_not_self_safe::CopyAssignmentNotSelfSafe::new()),
+        Box::new(double_checked_lock_not_atomic::DoubleCheckedLockNotAtomic::new()),
+        Box::new(index_after_reserve::IndexAfterReserve::new()),
+        Box::new(mutex_locked_twice::MutexLockedTwice::new()),
     ]
 }
 

@@ -45,4 +45,5 @@ mod string_comparison;
 mod strncat_size;
 mod strncpy_source_length;
 mod style;
+mod undefined;
 mod unsigned_zero_comparison;
