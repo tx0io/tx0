@@ -1,6 +1,10 @@
 //! `outline: none` or `outline: 0` in a rule for `:focus` with nothing else that shows
 //! focus: no other outline, border, box shadow or background. Keyboard users can no
 //! longer see where they are on the page.
+//!
+//! A stylesheet with a rule for `:focus-visible` is left alone: removing the outline for
+//! `:focus` and drawing one for `:focus-visible`, often with
+//! `:focus:not(:focus-visible)`, is the way to show focus to keyboard users only.
 
 use tx0_css::kind::{BLOCK, RULE, SELECTOR_LIST};
 use tx0_rule::Context;
@@ -17,6 +21,12 @@ declare!(
 
 fn check(cx: &mut Context<'_>) {
     let rules: Vec<_> = cx.nodes_of(RULE).collect();
+    let visible = rules.iter().any(|r| {
+        r.child(SELECTOR_LIST).is_some_and(|s| s.text().to_ascii_lowercase().windows(14).any(|w| w == b":focus-visible"))
+    });
+    if visible {
+        return;
+    }
     for rule in rules {
         let Some(selectors) = rule.child(SELECTOR_LIST) else { continue };
         let text = String::from_utf8_lossy(selectors.text()).to_ascii_lowercase();

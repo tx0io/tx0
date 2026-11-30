@@ -234,6 +234,9 @@ button:focus { outline: none; } /* want "nothing else shows focus" */
 a:focus { outline: 0; box-shadow: 0 0 0 2px blue; }
 "#,
     );
+    // Focus shown to keyboard users only, the way `:focus-visible` is meant for.
+    assert_eq!(count_in(Dialect::CSS, "focus-outline-removed", ":focus { outline: none }\n:focus-visible { outline: 2px solid var(--ring) }\n"), 0);
+    assert_eq!(count_in(Dialect::CSS, "focus-outline-removed", "a:focus:not(:focus-visible) { outline: none }\n"), 0);
 }
 
 #[test]
