@@ -279,8 +279,12 @@ pub(crate) fn save(path: &Path, checked: &Checked, source: &Source, lines: Optio
         for source in &part.sources {
             add_source(&mut sources, source);
         }
-        let made =
-            Made { tool: env!("CARGO_PKG_VERSION").to_owned(), config: config.to_owned(), sources, tree: None };
+        let made = Made {
+            tool: env!("CARGO_PKG_VERSION").to_owned(),
+            config: config.to_owned(),
+            sources,
+            tree: None,
+        };
         write_record(path, &made, &[body(&merge(base, part))]);
         // A part left behind is merged again by the next check.
         let _ = fs::remove_file(part_path(path));
@@ -668,7 +672,10 @@ mod tests {
             tree: Some(("b3:00".into(), 3)),
         };
         let line = super::write_made(&made);
-        assert!(line.starts_with("{\"tool\":\"t\",\"config\":\"c\",\"tree\":\"b3:00\",\"files\":3,"), "{line}");
+        assert!(
+            line.starts_with("{\"tool\":\"t\",\"config\":\"c\",\"tree\":\"b3:00\",\"files\":3,"),
+            "{line}"
+        );
         assert_eq!(super::read_made(&line), Some(made));
         let old = super::read_made("{\"tool\":\"t\",\"config\":\"c\"}").unwrap();
         assert_eq!(old.sources, [super::Source { config: "c".into(), selection: None }]);

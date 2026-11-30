@@ -663,7 +663,10 @@ fn unsaved_content_that_does_not_parse_says_so() {
 #[test]
 fn status_names_what_the_last_check_was_made_with() {
     let project = Project::new();
-    project.write("p.go", "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n");
+    project.write(
+        "p.go",
+        "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n",
+    );
     let other = project.tx0(&["check", "--tier", "all", "--format", "agent"]);
     assert_eq!(other.code, Some(1), "{other:?}");
     let replies = session(&project, &["mcp"], &[&call(1, "status", "{}")]);
