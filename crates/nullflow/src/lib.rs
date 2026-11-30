@@ -363,7 +363,21 @@ fn latent_derefs(body: &Body, flow: &state::NullFlow<'_>) -> Vec<(u16, u8)> {
     if exits.is_empty() {
         return Vec::new();
     }
-    let on_every_path = |b: BlockId| exits.iter().all(|&e| dom.dominates(b, e));
+    // A block dominates every exit if and only if it dominates their nearest common
+    // dominator, which is found once instead of asking for every exit at every block.
+    let common = if exits.iter().all(|&e| dom.is_reachable(e)) {
+        let mut common = exits[0];
+        for &e in &exits[1..] {
+            while !dom.dominates(common, e) {
+                let Some(up) = dom.idom(common) else { break };
+                common = up;
+            }
+        }
+        Some(common)
+    } else {
+        None
+    };
+    let on_every_path = |b: BlockId| common.is_some_and(|c| dom.dominates(b, c));
     let mut out: Vec<(u16, u8)> = Vec::new();
     let note = |v: ValueId, level: u8, out: &mut Vec<(u16, u8)>| {
         if let Some(&(i, _)) = candidates.iter().find(|(_, p)| *p == v)
