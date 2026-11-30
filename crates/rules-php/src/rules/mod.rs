@@ -77,6 +77,7 @@ mod backtick_shell_operator;
 mod boolean_expression_complexity;
 mod boolean_flag_parameter;
 mod boolean_literal_comparison;
+mod builtin_argument_count;
 mod call_user_func_literal;
 mod captured_variable_modified;
 mod case_equal_to_earlier_case;
@@ -463,6 +464,7 @@ fn basics() -> Vec<Box<dyn Rule>> {
 /// Calls of PHP functions whose results or arguments are easy to get wrong.
 fn library() -> Vec<Box<dyn Rule>> {
     vec![
+        Box::new(builtin_argument_count::BuiltinArgumentCount::new()),
         Box::new(position_as_boolean::PositionAsBoolean::new()),
         Box::new(comparison_result_as_one::ComparisonResultAsOne::new()),
         Box::new(impossible_length_check::ImpossibleLengthCheck::new()),

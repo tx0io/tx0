@@ -228,3 +228,36 @@ function check($x)
 "#,
     );
 }
+
+#[test]
+fn builtin_argument_count() {
+    example(
+        "builtin-argument-count",
+        r#"<?php
+$a = str_replace('a', 'b'); // want "`str_replace` takes at least 3 arguments, but is given 2"
+$b = array_key_exists($key); // want "`array_key_exists` takes 2 arguments, but is given 1"
+$c = strlen($s, 'utf-8'); // want "`strlen` takes 1 argument, but is given 2"
+$d = in_array($needle, $haystack, true, 1); // want "`in_array` takes at most 3 arguments, but is given 4"
+$e = str_replace('a', 'b', $s);
+$f = max(...$values);
+$g = json_decode(json: $text);
+$h = sprintf('%s %s', $a, $b);
+$i = $object->strlen($a, $b);
+$j = App\strlen($a, $b);
+$k = implode($parts);
+"#,
+    );
+}
+
+#[test]
+fn builtin_argument_count_with_own_function() {
+    example(
+        "builtin-argument-count",
+        r"<?php
+namespace Legacy;
+
+function strlen($a, $b) { return 0; }
+$n = strlen($s, 'x');
+",
+    );
+}
