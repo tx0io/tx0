@@ -99,6 +99,18 @@ fn the_escape_directive_changes_continuations() {
     assert_eq!(tree.root().children().count(), 3);
 }
 
+/// Docker continues a line whose last character is the escape character, also when another
+/// one comes before it, as in templates that render `\\` to `\`.
+#[test]
+fn a_doubled_escape_at_the_end_of_a_line_continues_it() {
+    let text = "FROM a\nRUN for f in a b; do \\\\\n  echo $f ; \\\\\n  done\nCOPY a b\n";
+    let tree = check(text.as_bytes());
+    assert!(tree.errors().is_empty());
+    assert_eq!(tree.root().children().count(), 3, "{}", dump(text));
+    let tree = check(b"# escape=`\nFROM a\nRUN dir ``\n  c:\nCOPY a b\n");
+    assert_eq!(tree.root().children().count(), 3);
+}
+
 #[test]
 fn errors_are_kept_beside_the_instructions() {
     let tree = check(b"FROM a AS\nRUN x <<EOF\nno end\n");

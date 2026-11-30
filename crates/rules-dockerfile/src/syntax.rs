@@ -249,7 +249,8 @@ pub(crate) struct Build {
     pub(crate) stages: Vec<Stage>,
     /// Default values of the arguments declared before the first FROM.
     pub(crate) global_args: Vec<(String, String)>,
-    /// Whether the file has template syntax of another tool, such as `{{ }}` or `%%`.
+    /// Whether the file has template syntax of another tool, such as `{{ }}`, `%%` or the
+    /// `<% %>` of Groovy, ERB and JSP templates.
     pub(crate) templated: bool,
 }
 
@@ -257,7 +258,8 @@ impl Build {
     pub(crate) fn new(tree: &SyntaxTree) -> Self {
         let mut build = Self::default();
         let source = tree.text();
-        build.templated = [&b"{{"[..], b"{%", b"%%", b"@@"].iter().any(|marker| contains(source, marker));
+        build.templated =
+            [&b"{{"[..], b"{%", b"%%", b"@@", b"<%"].iter().any(|marker| contains(source, marker));
         for node in instructions(tree) {
             match node.kind() {
                 FROM_INSTR => {

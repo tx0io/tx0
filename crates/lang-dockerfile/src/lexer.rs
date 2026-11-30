@@ -181,6 +181,13 @@ impl Lexer<'_> {
                     if self.continuation_at(i) {
                         break;
                     }
+                    // Docker continues every line whose last character is the escape
+                    // character, also after another one: `a \\` continues, with `a \` as
+                    // the word.
+                    if self.text.get(i + 1) == Some(&self.escape) && self.continuation_at(i + 1) {
+                        i += 1;
+                        break;
+                    }
                     i += if self.text.get(i + 1).is_some_and(|&n| n != b'\n') { 2 } else { 1 };
                 }
                 b'"' | b'\'' => {

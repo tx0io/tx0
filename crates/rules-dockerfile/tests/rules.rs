@@ -158,6 +158,16 @@ fn instructions_that_do_not_take_effect() {
         "ARG VERSION=1.2\nFROM debian:12\n# want \"`VERSION` is declared before FROM only\"\nRUN echo $VERSION\nFROM debian:12\nARG VERSION\nRUN echo ${VERSION}\n",
     );
     example("unknown-instruction", "FROM debian:12\n# want \"`COPPY` is not an instruction\"\nCOPPY a /b\n");
+    // A line that ends in two escape characters still continues, as in Docker.
+    example(
+        "unknown-instruction",
+        "FROM debian:12\nRUN for f in a b; do \\\\\n      echo $f ; \\\\\n    done\n# want \"`COPPY` is not an instruction\"\nCOPPY a /b\n",
+    );
+    // A template of a Dockerfile, which a build tool renders first.
+    example(
+        "unknown-instruction",
+        "<% if (base == 'ubi') { %>\nFROM ${base_image}\n<% } %>\nRUN <%= retry.loop(\"apk\", \"apk add wget\") %>\n",
+    );
     example(
         "path-replaced",
         "FROM debian:12\n# want \"PATH is replaced\"\nENV PATH=/opt/bin\nENV PATH=/opt/bin:$PATH\n",
