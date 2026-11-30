@@ -502,6 +502,9 @@ fn init_configures_every_client_with_valid_files_and_runs_twice_without_change()
         "{cursor}"
     );
     assert!(project.read("CLAUDE.md").contains("## Static analysis with tx0"));
+    // the markers around the block are not read as suppressions
+    let check = project.tx0(&["check", "--tier", "all", "--format", "json", "AGENTS.md", "CLAUDE.md"]);
+    assert!(!check.stdout.contains("tx0/core:suppression"), "{}", check.stdout);
 
     let again = project.tx0(&args);
     assert_eq!(again.code, Some(0));

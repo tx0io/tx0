@@ -102,6 +102,17 @@ fn malformed_and_unexplained_suppressions_are_problems() {
 }
 
 #[test]
+fn notes_and_block_markers_are_not_suppressions() {
+    for body in ["tx0:begin", " tx0:end ", " tx0: run this before a commit", "tx0:"] {
+        let text = format!("<!--{body}-->\n");
+        let lines = LineIndex::new(&text);
+        let comment = Comment { span: Span::new(0, text.len() as u32 - 1), text: &text[4..text.len() - 4] };
+        let (found, problems) = directives(&[comment], &text, &lines);
+        assert!(found.is_empty() && problems.is_empty(), "{body}: {found:?} {problems:?}");
+    }
+}
+
+#[test]
 fn moved_suppressions_are_not_new() {
     let lines = LineIndex::new(TEXT);
     let (before, _) = directives(&comments(TEXT), TEXT, &lines);

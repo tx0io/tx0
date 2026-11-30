@@ -104,7 +104,15 @@ pub fn directives(comments: &[Comment<'_>], text: &str, lines: &LineIndex) -> (V
     for comment in comments {
         let body = comment.text.trim();
         let Some(rest) = body.strip_prefix("tx0:") else { continue };
-        match parse(rest.trim_start()) {
+        let rest = rest.trim_start();
+        // Text after `tx0:` with neither `ignore` nor a rule list is not a suppression: the
+        // markers `<!-- tx0:begin -->` and `<!-- tx0:end -->` that `tx0 setup` writes around
+        // its block in AGENTS.md and CLAUDE.md, or a note such as `tx0: run before a commit`.
+        // A misspelled suppression still has its `[`, and is reported.
+        if !rest.starts_with("ignore") && !rest.contains('[') {
+            continue;
+        }
+        match parse(rest) {
             Ok((file_wide, rules, reason, until)) => {
                 let reach = if file_wide {
                     Reach::File
