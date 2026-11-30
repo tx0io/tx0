@@ -102,7 +102,7 @@ fn call(scopes: &Scopes<'_>, expr: SyntaxNode<'_>, sink: Sink, depth: u8) -> boo
         return false;
     }
     if target.kind() == ATTRIBUTE_EXPR {
-        let method = target.last_token().map(|t| t.text()).unwrap_or_default();
+        let method = target.last_token().map(tx0_syntax::SyntaxToken::text).unwrap_or_default();
         let receiver = target.first_child().map(unparen);
         let literal = receiver.is_some_and(|r| r.kind() == STRING_LIT && fixed(scopes, r, sink, depth));
         let values = || {
@@ -115,6 +115,10 @@ fn call(scopes: &Scopes<'_>, expr: SyntaxNode<'_>, sink: Sink, depth: u8) -> boo
             m if sink == Sink::Sql && SQL_QUOTES.contains(&m) => return true,
             _ => {}
         }
+    }
+    // `quote_name = connection.ops.quote_name`, then `quote_name(column)`.
+    if sink == Sink::Sql && target.kind() == NAME && SQL_QUOTES.contains(&target.text()) {
+        return true;
     }
     let Some(name) = callee(scopes, expr) else { return false };
     if NUMBERS.contains(&name.as_str()) {
@@ -145,7 +149,7 @@ fn numbers_only(format: SyntaxNode<'_>) -> bool {
         match rest.first() {
             Some(b'%') if skip == 0 => {}
             Some(b'd' | b'i' | b'u' | b'f' | b'F' | b'e' | b'E' | b'g' | b'G' | b'x' | b'X' | b'o') => {
-                seen = true
+                seen = true;
             }
             _ => return false,
         }

@@ -30,6 +30,8 @@ def fixed(cursor, connection, ids, page, name):
     cursor.execute("SELECT * FROM t LIMIT %d OFFSET %d" % (LIMIT, page * LIMIT))
     cursor.execute(f"SELECT * FROM t LIMIT {LIMIT}")
     cursor.execute("SELECT * FROM t LIMIT %d" % page)
+    quote_name = connection.ops.quote_name
+    cursor.execute("SELECT %s FROM %s WHERE %s = %%s" % (quote_name("key"), table, quote_name("key")), [name])
     cursor.execute("SELECT * FROM t WHERE a = '%s' LIMIT %d" % (name, page))  # want "this query is built with `%` formatting"
 "#,
     );
