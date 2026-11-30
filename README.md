@@ -505,6 +505,10 @@ reported itself. It is written in the comment syntax of the file: `-- tx0: ...` 
 `/* tx0: ... */` in CSS, `<!-- tx0: ... -->` in HTML and XML, `{/* tx0: ... */}` between
 JSX elements. One comment can name several rules, `ignore[a, b]`, and suppresses only the
 rules it names. `tx0 suppress ID --reason "..."` writes the comment for a finding.
+Attributes and comments of other tools, such as `#[allow(...)]` in Rust or `# noqa` in
+Python, do not apply to tx0 rules; write `// tx0: ignore[...]` or `# tx0: ignore[...]`.
+A finding inside a string over several lines, such as a raw string, is suppressed by a
+comment for the line the string starts on.
 
 ## Metrics
 

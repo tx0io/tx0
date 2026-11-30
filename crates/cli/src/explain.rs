@@ -77,12 +77,16 @@ pub(crate) fn short_card(tree: &Tree<'_>, id: &str) -> Result<String, Error> {
         None => out.push_str("no automatic fix: change the code so that the why no longer holds\n"),
     }
     let directive = format!("tx0: ignore[{}] reason=\"...\"", finding.rule);
-    let _ = writeln!(
-        out,
-        "certainty: {}; if it is wrong or intended, `suppress` with a reason writes {}",
-        certainty.as_str(),
-        crate::suppress::syntax(tree, &finding.path).advice(&directive)
-    );
+    let syntax = crate::suppress::syntax(tree, &finding.path);
+    let how = if syntax.has_comments() {
+        format!("`suppress` with a reason writes {}", syntax.advice(&directive))
+    } else {
+        format!(
+            "the file has no comments: turn the rule off for it in tx0.toml with an [[overrides]] entry: paths = [\"{}\"] and rules = {{ \"{}\" = \"off\" }}",
+            finding.path, finding.rule
+        )
+    };
+    let _ = writeln!(out, "certainty: {}; if it is wrong or intended, {how}", certainty.as_str());
     Ok(out)
 }
 

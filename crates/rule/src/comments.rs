@@ -50,6 +50,9 @@ pub const TEXT: CommentSyntax = CommentSyntax {
     jsx: false,
 };
 
+/// Formats without comments, such as JSON: no suppression can be written in them.
+pub const NONE: CommentSyntax = CommentSyntax { line: &[], block: &[], jsx: false };
+
 const SLASH_STAR: (&str, &str) = ("/*", "*/");
 
 impl CommentSyntax {
@@ -63,6 +66,12 @@ impl CommentSyntax {
             }
         }
         self.line.iter().find_map(|marker| comment.strip_prefix(marker)).unwrap_or(comment)
+    }
+
+    /// Whether the language has comments at all.
+    #[must_use]
+    pub fn has_comments(&self) -> bool {
+        !self.line.is_empty() || !self.block.is_empty()
     }
 
     /// `text` as a comment of its own: a line comment where the language has one, a block

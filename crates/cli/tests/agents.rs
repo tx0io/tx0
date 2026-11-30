@@ -485,6 +485,51 @@ fn hand_written_suppressions_in_jsx_and_sql_are_read_as_their_language_reads_com
 }
 
 #[test]
+fn findings_inside_strings_over_several_lines_are_suppressed_where_the_string_starts() {
+    let project = Project::new();
+    // Not a real key: random letters in the shape of one.
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    project
+        .write("f.rs", format!("const FIXTURE: &str = r#\"\naws_key = \"{key}\"\n\"#;\n\nfn main() {{}}\n"));
+    project.write("t.ts", format!("const s = `\nkey = {key}\n`;\nexport const t = 1;\n"));
+    for path in ["f.rs", "t.ts"] {
+        let id = ids(&project.tx0(&["check", "--format", "agent", path]).stdout).remove(0);
+        let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}");
+        let text = project.read(path);
+        assert!(
+            text.starts_with("// tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"a test fixture\"\n"),
+            "{text}"
+        );
+        let inside = [format!("aws_key = \"{key}\""), format!("key = {key}")];
+        assert!(text.lines().any(|l| inside.iter().any(|i| i == l)), "the string is unchanged: {text}");
+    }
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+    assert!(after.stdout.ends_with("2 findings suppressed\n"), "{}", after.stdout);
+}
+
+#[test]
+fn a_file_without_comments_gets_advice_that_works() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    let json = format!("{{\n  \"key\": \"{key}\"\n}}\n");
+    project.write("f.json", &json);
+    let id = ids(&project.tx0(&["check", "--format", "agent"]).stdout).remove(0);
+    let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+    assert_eq!(run.code, Some(2), "{run:?}");
+    assert_eq!(project.read("f.json"), json, "nothing is written into JSON");
+    assert!(run.stderr.contains("[[overrides]] entry: paths = [\"f.json\"]"), "{}", run.stderr);
+    // The advice works.
+    project.write(
+        "tx0.toml",
+        "[[overrides]]\npaths = [\"f.json\"]\nrules = { \"tx0/secrets:aws-access-key-id\" = \"off\" }\n",
+    );
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+}
+
+#[test]
 fn suppression_mistakes_are_explained() {
     let project = Project::new();
     project.write("q.sql", "SELECT * FROM t WHERE a = NULL;\n");
