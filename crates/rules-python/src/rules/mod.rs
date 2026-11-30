@@ -357,6 +357,7 @@ mod state_loaded_without_mode;
 mod statement_without_effect;
 mod stop_iteration_in_generator;
 mod strftime_hour_marker_mismatch;
+mod strip_with_word;
 mod subprocess_run_unchecked;
 mod subprocess_shell;
 mod swap_through_temporary;
@@ -787,6 +788,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(statement_without_effect::StatementWithoutEffect::new()),
         Box::new(stop_iteration_in_generator::StopIterationInGenerator::new()),
         Box::new(strftime_hour_marker_mismatch::StrftimeHourMarkerMismatch::new()),
+        Box::new(strip_with_word::StripWithWord::new()),
         Box::new(subprocess_run_unchecked::SubprocessRunUnchecked::new()),
         Box::new(subprocess_shell::SubprocessShell::new()),
         Box::new(swap_through_temporary::SwapThroughTemporary::new()),
