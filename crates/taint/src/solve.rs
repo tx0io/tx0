@@ -774,9 +774,15 @@ fn walk_uncached<E: Env>(env: &mut E, file: u32, count: u32, key: Option<[u64; 3
         nodes.insert(key, Node { fid: f, rec, targets });
     }
 
-    // One file of the call graph per file of the project.
+    let graph = graph_of(&nodes, |_| true);
+    Walk { key, nodes: Nodes(nodes), starts, graph }
+}
+
+/// The call graph of the functions of `nodes` that `keep` keeps, one file of the graph per
+/// file of the project. Calls to the others go out of the graph.
+fn graph_of(nodes: &HashMap<FuncKey, Node>, keep: impl Fn(&FuncKey) -> bool) -> CallGraph {
     let mut by_file: HashMap<u32, Vec<FuncNode>> = HashMap::new();
-    for (key, node) in &nodes {
+    for (key, node) in nodes.iter().filter(|(k, _)| keep(k)) {
         let sites = (0u32..)
             .zip(&node.targets)
             .map(|(site, t)| CallTargets { site, targets: Targets::known(t.clone()) })
@@ -791,25 +797,107 @@ fn walk_uncached<E: Env>(env: &mut E, file: u32, count: u32, key: Option<[u64; 3
         funcs.sort_unstable_by(|a, b| a.key.cmp(&b.key));
         graph.set_file(&f.to_string(), funcs);
     }
-    Walk { key, nodes: Nodes(nodes), starts, graph }
+    graph
 }
 
 /// The flows from input to sinks of `kind` that start in the functions of `file`, which
 /// has `count` records, through any number of calls.
+///
+/// Summaries that other files of the check already solved for the same kind (see
+/// [`Env::solved`]) are taken as they are, and only the functions not among them are solved.
+/// A summary depends only on the records of the functions reachable from it, which every
+/// walk that reaches it reads in full, and a cycle is always solved as a whole, so this gives
+/// the same summaries as solving every reachable function again.
 pub fn findings<E: Env>(env: &mut E, file: u32, count: u32, kind: Kinds, options: Options) -> Vec<Flow> {
     let walk = walk(env, file, count);
     if walk.starts.is_empty() {
         return Vec::new();
     }
     let domain = TaintDomain { kind: kind.0, options };
+    let solved = env.solved(kind, options);
+    let known: HashMap<FuncKey, Arc<Sum>> =
+        solved.as_ref().map_or_else(HashMap::new, |s| s.of(&walk.nodes.0));
     let mut store = Store::new();
-    tx0_interproc::solve_cold(&walk.graph, &domain, &walk.nodes, &mut store, 1);
+    if known.is_empty() {
+        tx0_interproc::solve_cold(&walk.graph, &domain, &walk.nodes, &mut store, 1);
+    } else if known.len() < walk.nodes.0.len() {
+        let graph = graph_of(&walk.nodes.0, |k| !known.contains_key(k));
+        tx0_interproc::solve_cold(
+            &graph,
+            &Known { domain: &domain, known: &known },
+            &walk.nodes,
+            &mut store,
+            1,
+        );
+    }
 
     let mut out = Vec::new();
-    let get = |k: &FuncKey| store.get(k);
+    let get = |k: &FuncKey| store.get(k).or_else(|| known.get(k).map(|s| &**s));
     for key in &walk.starts {
         let Some(node) = walk.nodes.0.get(key) else { continue };
         domain.func(node, &get).findings(file, &mut out);
     }
+    if let Some(solved) = solved {
+        solved.add(store);
+    }
     out
+}
+
+/// The summaries of one kind of sink that the files of one check have solved, shared by
+/// them. Bounded: past [`SOLVED_LIMIT`] summaries, new ones are solved again by each file
+/// that needs them.
+#[derive(Debug, Default)]
+pub struct Solved(std::sync::Mutex<HashMap<FuncKey, Arc<Sum>>>);
+
+/// The most summaries a [`Solved`] keeps.
+const SOLVED_LIMIT: usize = 1 << 20;
+
+impl Solved {
+    /// The summaries of the functions of `nodes` that are known.
+    fn of(&self, nodes: &HashMap<FuncKey, Node>) -> HashMap<FuncKey, Arc<Sum>> {
+        let solved = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if solved.is_empty() {
+            return HashMap::new();
+        }
+        nodes.keys().filter_map(|k| Some((k.clone(), Arc::clone(solved.get(k)?)))).collect()
+    }
+
+    fn add(&self, store: Store<Sum>) {
+        let mut solved = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        for (key, out) in store.into_outputs() {
+            if solved.len() >= SOLVED_LIMIT {
+                break;
+            }
+            solved.entry(key).or_insert_with(|| Arc::new(out));
+        }
+    }
+}
+
+/// [`TaintDomain`] with the summaries of some callees known beforehand.
+struct Known<'a> {
+    domain: &'a TaintDomain,
+    known: &'a HashMap<FuncKey, Arc<Sum>>,
+}
+
+impl Domain for Known<'_> {
+    type Input = Node;
+    type Out = Sum;
+
+    fn analyze(&self, node: &Node, callees: &dyn CalleeSummaries<Sum>) -> Sum {
+        let get =
+            |k: &FuncKey| callees.summary(k, Component::Taint).or_else(|| self.known.get(k).map(|s| &**s));
+        self.domain.func(node, &get).summary()
+    }
+
+    fn initial(&self, func: &FuncKey) -> Sum {
+        self.domain.initial(func)
+    }
+
+    fn widen(&self, func: &FuncKey, previous: &Sum, next: Sum) -> Sum {
+        self.domain.widen(func, previous, next)
+    }
+
+    fn top(&self, func: &FuncKey) -> Sum {
+        self.domain.top(func)
+    }
 }

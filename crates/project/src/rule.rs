@@ -198,6 +198,13 @@ pub fn with_context<R>(
 }
 
 impl<'a> ProjectContext<'a> {
+    /// What the rules keep under `name` for all files of this check, see [`Project::shared`].
+    /// What a rule derives from it must depend only on what it reads through this context,
+    /// so that its dependencies are recorded as if it had derived it alone.
+    pub fn shared<T: std::any::Any + Send + Sync>(&self, name: &str, make: impl FnOnce() -> T) -> Arc<T> {
+        self.project.shared(name, make)
+    }
+
     pub(crate) fn record(&mut self, kind: DepKind, file: u32, index: u32, name: &str) {
         let key = DepKey { kind, path: Arc::clone(self.project.path(file)), index, name: name.into() };
         if !self.deps.contains_key(&key) {

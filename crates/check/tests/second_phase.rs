@@ -229,3 +229,48 @@ fn taint_across_files_follows_edits_of_the_callee_and_only_its_flows() {
     assert!(sql_flows(&bound).is_empty());
     assert!(bound.second_phase.rechecked >= 1);
 }
+
+/// Files that reach the same functions share their summaries within a check: whichever file
+/// solves a function first, every file gets the same flows, whatever the number of threads.
+#[test]
+fn taint_summaries_shared_by_files_give_the_same_flows_in_any_order() {
+    use std::fmt::Write as _;
+    let dir = TempDir::new();
+    let root = dir.path().join("repo");
+    // A chain of calls in the store, which every handler reaches.
+    let mut store = String::from("package store\n\nimport \"database/sql\"\n\n");
+    for i in 0..12 {
+        let _ = write!(store, "func Find{i}(db *sql.DB, name string) {{\n\tFind{}(db, name)\n}}\n\n", i + 1);
+    }
+    store.push_str("func Find12(db *sql.DB, name string) {\n\tdb.Query(\"SELECT id FROM users WHERE name = '\" + name + \"'\")\n}\n");
+    write(&root, "store/find.go", &store);
+    for h in 0..40 {
+        let handler =
+            HANDLER.replace("func user(", &format!("func user{h}(")).replace("store.Find(", "store.Find0(");
+        write(&root, &format!("api/user{h}.go"), &handler);
+    }
+    let checker = Checker::new(vec![tx0_go_rules::pack()]);
+    let mut index = Index::default();
+    index
+        .refresh_with(&root, &root.join(".git-probe"), Options { threads: 2, ..Options::default() })
+        .unwrap();
+    let config = Config { tier: tx0_config::Tier::All, ..Config::default() };
+    let check = |threads| {
+        let request = Request {
+            root: &root,
+            files: index.entries(),
+            config: &config,
+            cache: None,
+            today: TODAY,
+            threads,
+            build: "test",
+            measures: false,
+        };
+        checker.check(&request).unwrap().findings
+    };
+    let one = check(1);
+    let flows: Vec<_> = one.iter().filter(|f| f.rule == "tx0/go:sql-query-from-request").collect();
+    assert_eq!(flows.len(), 40, "{flows:?}");
+    assert!(flows.iter().all(|f| f.notes.iter().any(|n| n.contains("store/find.go"))));
+    assert_eq!(check(4), one);
+}

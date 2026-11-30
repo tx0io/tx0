@@ -33,6 +33,17 @@ pub trait Env {
         let _ = file;
         None
     }
+    /// The summaries that the files of the same check have solved for `kind` with `options`,
+    /// if the environment shares them, so that each function is solved once per check rather
+    /// than once per file that reaches it.
+    fn solved(
+        &mut self,
+        kind: crate::model::Kinds,
+        options: Options,
+    ) -> Option<std::sync::Arc<crate::solve::Solved>> {
+        let _ = (kind, options);
+        None
+    }
 }
 
 /// One step of a trace.

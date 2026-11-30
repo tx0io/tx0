@@ -109,6 +109,8 @@ pub struct Project {
     flows: HashMap<Box<str>, Vec<(u32, u32)>>,
     /// The indexes of call targets, built when first asked for.
     pub(crate) calls: std::sync::OnceLock<crate::calls::Index>,
+    /// What rules share across the files of this view, by name (see [`Project::shared`]).
+    shared: std::sync::Mutex<HashMap<String, Arc<dyn std::any::Any + Send + Sync>>>,
 }
 
 /// Public types of `java.lang`, which every Java file sees without an import.
@@ -179,6 +181,24 @@ const JAVA_LANG: &[&str] = &[
 ];
 
 impl Project {
+    /// What the rules of this view keep under `name` for every file they check, made by
+    /// `make` the first time it is asked for. It lives as long as the view, which is made
+    /// anew for each check, so it can hold results derived from the summaries of the view;
+    /// a value of another type under the same name is replaced.
+    ///
+    /// # Panics
+    ///
+    /// If a thread panicked while it held the lock of the shared values.
+    pub fn shared<T: std::any::Any + Send + Sync>(&self, name: &str, make: impl FnOnce() -> T) -> Arc<T> {
+        let mut shared = self.shared.lock().expect("shared values");
+        if let Some(found) = shared.get(name).and_then(|v| Arc::clone(v).downcast::<T>().ok()) {
+            return found;
+        }
+        let value = Arc::new(make());
+        shared.insert(name.to_owned(), Arc::clone(&value) as Arc<dyn std::any::Any + Send + Sync>);
+        value
+    }
+
     /// Merges the summaries of one family. Files are ordered by path, so the view does not
     /// depend on the order they are given in; of two summaries for one path the later
     /// counts.
@@ -225,6 +245,7 @@ impl Project {
             modules: None,
             flows: HashMap::new(),
             calls: std::sync::OnceLock::new(),
+            shared: std::sync::Mutex::default(),
         };
         for (file, f) in (0u32..).zip(&project.files) {
             for (i, flow) in (0u32..).zip(&f.summary.flows) {

@@ -188,6 +188,13 @@ impl Env for ProjectEnv<'_, '_> {
         Some([self.cx.check_id(), u64::from(file), resolve])
     }
 
+    fn solved(&mut self, kind: Kinds, options: Options) -> Option<Arc<crate::solve::Solved>> {
+        // Summaries depend on the kind, the options and the calls the resolver finds.
+        let resolve = std::ptr::from_ref(self.resolve).cast::<()>() as usize;
+        let name = format!("tx0 taint solved {} {} {resolve:x}", kind.0, options.through_unknown);
+        Some(self.cx.shared(&name, crate::solve::Solved::default))
+    }
+
     fn resolve(&mut self, from: Fid, target: &str) -> Vec<Fid> {
         let Some(rec) = self.record(from) else { return Vec::new() };
         let mut out: Vec<Fid> = Vec::new();

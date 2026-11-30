@@ -64,6 +64,11 @@ impl<S> Store<S> {
         Self::default()
     }
 
+    /// The outputs of the store, by function, in no particular order.
+    pub fn into_outputs(self) -> impl Iterator<Item = (FuncKey, S)> {
+        self.entries.into_iter().map(|(k, e)| (k, e.out))
+    }
+
     /// The output of a function.
     #[must_use]
     pub fn get(&self, func: &FuncKey) -> Option<&S> {
