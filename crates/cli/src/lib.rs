@@ -37,6 +37,7 @@ mod quality;
 mod remote;
 mod report;
 mod reuse;
+mod roots;
 mod session;
 mod setup;
 mod suppress;
@@ -157,7 +158,9 @@ commands:
   mcp [PATH]             serve tools for coding agents over stdio (Model Context Protocol)
   cache [stats|prune] [--budget SIZE]
                          show the size of the cache, or shrink it to SIZE (such as 500M or
-                         2G; by default TX0_CACHE_BUDGET or 20G), keeping what was used
+                         2G; by default TX0_CACHE_BUDGET, else 20G or half the free space of
+                         the disk), keeping what was used; the state of each tree is kept
+                         within a quarter of it
   cache export FILE      write the cached analyses to one file (- for standard output)
   cache import FILE      add the analyses of an exported file to the cache; it is checked
                          first, and a file of another tx0 version is refused
@@ -178,7 +181,8 @@ options:
   --quiet, -q            show no progress; outside a terminal, runs longer than a few
                          seconds print a plain line of progress now and then otherwise
 
-environment: TX0_CACHE is the cache directory, TX0_CACHE_BUDGET its size (default 20G).
+environment: TX0_CACHE is the cache directory, TX0_CACHE_BUDGET its size (default 20G, or
+half the free space of its disk if that is less).
 TX0_NO_UPDATE_CHECK=1 stops the commands run in a terminal from looking for a newer
 version once a day; so does update_check = false in tx0.toml.
 
@@ -316,6 +320,13 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
     let start = Instant::now();
     if let Some(label) = activity(&args, &context.console) {
         progress::begin(&context.console, label);
+    }
+    // Hooks keep to their budget of time; `tx0 cache` prunes when asked.
+    if !context.no_cache
+        && !matches!(args.first(), None | Some(&("hook" | "cache" | "help" | "--help" | "-h" | "--version")))
+    {
+        let budget = check::store_config(&context).budget;
+        timed(&context, "prune trees", || roots::prune_now_and_then(&context.cache, budget));
     }
     let result = command(&args, &context, &mut progress::Output(out));
     progress::end();
@@ -879,6 +890,8 @@ impl State {
             }
             fallback
         };
+        // Held for as long as this process runs, so the tree's state is not removed under it.
+        roots::hold(&dir);
         let git = root.join(".git");
         let probe = if same_device(root, &dir) || !git.is_dir() || writable(&git, "tx0-clock").is_err() {
             dir.join("clock")

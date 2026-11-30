@@ -571,8 +571,14 @@ which says which files changed without reading them. It is cheap to rebuild and 
 out: in a fresh clone every file time is new, so tx0 reads and fingerprints each file once,
 finds its analysis by content, and analyses nothing that is already in the store.
 
-The cache is kept within `TX0_CACHE_BUDGET` (default `20G`). `tx0 cache prune [--budget SIZE]`
-shrinks it now and keeps what recent runs read; `tx0 cache stats` shows its size. A cache
+The cache is kept within `TX0_CACHE_BUDGET`. Without it the budget is `20G`, or half of the
+space still free on the cache's disk if that is less (at least 512 MiB). The state per
+checkout in `roots/` is kept within a quarter of the budget: once a day a command removes
+the checkouts not used for 30 days, those last used by another tx0 version and not for 7
+days, and then the least recently used, other versions first. A checkout that a running tx0
+uses, or that was used within the hour, is never removed, and files of an interrupted write
+are removed once no process writes them. `tx0 cache prune [--budget SIZE]` shrinks it all
+now and keeps what recent runs read; `tx0 cache stats` shows its size. A cache
 directory that cannot be written is only read, and a missing one is ignored; tx0 never
 writes into the checkout instead. `--no-cache` analyses every file again.
 

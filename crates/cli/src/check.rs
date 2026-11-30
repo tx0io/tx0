@@ -117,22 +117,39 @@ pub(crate) fn open_cache(context: &Context) -> Option<Cache> {
     Cache::open(&context.cache.join("store"), store_config(context))
 }
 
-fn store_config(context: &Context) -> StoreConfig {
+pub(crate) fn store_config(context: &Context) -> StoreConfig {
     let default = StoreConfig::default();
-    StoreConfig { budget: context.cache_budget.unwrap_or(default.budget), ..default }
+    let budget = context.cache_budget.unwrap_or_else(|| default_budget(default.budget, &context.cache));
+    StoreConfig { budget, ..default }
+}
+
+/// The least budget the free space of the disk lowers the default to.
+const LEAST_BUDGET: u64 = 512 << 20;
+
+/// The budget when none is set: the store's default, but at most half of the space still
+/// free on the disk of the cache (and not below [`LEAST_BUDGET`]), so that the cache gives
+/// way on a disk that fills up.
+fn default_budget(default: u64, cache: &Path) -> u64 {
+    let free = cache.ancestors().find(|dir| dir.is_dir()).and_then(tx0_sys::disk::available);
+    free.map_or(default, |free| default.min((free / 2).max(LEAST_BUDGET)))
 }
 
 /// `tx0 cache stats`: where the cache is and how large.
 pub(crate) fn cache_stats(context: &Context) -> String {
     let dir = context.cache.join("store");
     let stats = tx0_store::SegmentReader::open(&dir).map(|r| r.stats()).unwrap_or_default();
+    let budget = store_config(context).budget;
+    let (trees, bytes) = crate::roots::size(&context.cache);
     format!(
-        "{}\n{} objects in {} segments, {} of {}\n",
+        "{}\n{} objects in {} segments, {} of {}\nstate of {trees} {}: {} of {}\n",
         context.cache.display(),
         stats.objects,
         stats.segments,
         human_size(stats.bytes),
-        human_size(store_config(context).budget),
+        human_size(budget),
+        if trees == 1 { "tree" } else { "trees" },
+        human_size(bytes),
+        human_size(crate::roots::budget_of(budget)),
     )
 }
 
@@ -155,6 +172,18 @@ pub(crate) fn cache_prune(context: &Context, budget: Option<u64>, out: &mut dyn 
         collected.segments,
         collected.dropped,
         collected.kept
+    )
+    .map_err(Error::output)?;
+    let removed =
+        crate::roots::prune(&context.cache, crate::roots::budget_of(budget), std::time::SystemTime::now());
+    let (trees, bytes) = crate::roots::size(&context.cache);
+    writeln!(
+        out,
+        "state of trees: removed {} not used recently and {} files of interrupted writes, {}; {trees} kept, {}",
+        removed.trees,
+        removed.temporary,
+        human_size(removed.bytes),
+        human_size(bytes)
     )
     .map_err(Error::output)
 }
