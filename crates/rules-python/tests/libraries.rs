@@ -188,8 +188,18 @@ def test_send(client):
     client.send.assert_called_once_with(1)
     client.send.not_called()  # want "the check is `assert_not_called`"
     ok = client.send.called_once_with(1)
+    client.send.assert_called_once  # want "`assert_called_once` is named but not called, so it checks nothing"
+    client.send.assert_called_with  # want "is named but not called"
+    check = client.send.assert_called_once
+    client.send.assert_not_called()
 "#,
     );
+    let (out, applicabilities) = fixes::fixed(
+        "mock-check-without-assert",
+        "def test_send(m):\n    m.assert_called_once\n    m.assert_not_awaited\n",
+    );
+    assert_eq!(out, "def test_send(m):\n    m.assert_called_once()\n    m.assert_not_awaited()\n");
+    assert_eq!(applicabilities, [tx0_diagnostics::Applicability::Unsafe; 2]);
 }
 
 #[test]

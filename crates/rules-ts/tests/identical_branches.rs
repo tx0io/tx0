@@ -39,7 +39,12 @@ function f(ok: boolean, n: number, items: number[]) {
   const a = ok ? items[n] : items[n]; // want "both outcomes of this conditional expression are `items[n]`"
   const b = ok ? this.n : this.n; // want "both outcomes"
   const c = ok ? n : n + 1;
-  const d = n !== 1 ? "" : "";
+  const d = n !== 1 ? "" : ""; // want "both outcomes of this conditional expression are"
+  const e = ok ? ' ' : ' '; // want "both outcomes of this conditional expression are `' '`"
+  const f = ok ? 1 : 1; // want "both outcomes of this conditional expression are `1`"
+  const g = ok ? 1 : 1.0;
+  const h = ok ? "a" : 'a';
+  const k = true ? null : null;
   switch (n) {
     case 1:
       n = g(n);
@@ -48,7 +53,7 @@ function f(ok: boolean, n: number, items: number[]) {
       n = g(n);
       break;
   }
-  return [a, b, c, d];
+  return [a, b, c, d, e, f, g, h];
 }
 
 function narrowed(value: string | string[], kind: { type: "a" | "b" }, flag: string | true) {
@@ -87,6 +92,8 @@ function narrowed(value: string | string[], kind: { type: "a" | "b" }, flag: str
   } else {
     use(kind);
   }
+  const label = kind.type === "a" ? "item" : "item";
+  use(label);
   return typeof value === "string" ? use(value) : use(value);
 }
 

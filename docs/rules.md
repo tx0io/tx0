@@ -60,6 +60,7 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 |---|---|---|---|---|---|
 | `tx0/ts:eval-like-call` | recommended | warning | fast | security, cwe-95 | a string is run as code with `eval`, `Function` or a timer |
 | `tx0/ts:legacy-browser-sql-store` | recommended | warning | fast | security | a Web SQL database is opened with `openDatabase`, an API that browsers have removed |
+| `tx0/ts:nosql-where-built-from-strings` | recommended | warning | fast | security, cwe-943 | the JavaScript of a MongoDB `$where` is built from strings |
 | `tx0/ts:request-value-evaluated` | recommended | warning | deep | security, cwe-94 | a value taken from an HTTP request is run as code or compiled as a template |
 | `tx0/ts:request-value-in-command` | recommended | warning | deep | security, cwe-78 | a process is started with a command taken from an HTTP request |
 | `tx0/ts:shell-command-string` | recommended | warning | fast | security, cwe-78 | a command line built from values is run through a shell by `child_process` |
@@ -3216,6 +3217,7 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/python:send-file-without-name` | recommended | warning | fast | bug | Flask's `send_file` is given an in-memory file without `mimetype` or `download_name`, so it cannot tell the content type |
 | `tx0/python:sentinel-compared-by-value` | recommended | warning | fast | bug | a value is compared with `==` to a sentinel made by `object()`, where only `is` tests for that very object |
 | `tx0/python:statement-without-effect` | recommended | warning | fast | bug | an expression statement compares, computes or names a literal and throws the result away |
+| `tx0/python:strip-with-word` | recommended | warning | fast | bug | `lstrip`, `rstrip` or `strip` is given a word, but removes any of its characters |
 | `tx0/python:task-reference-dropped` | recommended | warning | fast | bug | the task `asyncio.create_task` returns is not kept anywhere |
 | `tx0/python:warns-broad-warning` | recommended | warning | fast | bug | a test expects the base class `Warning`, which any warning satisfies |
 | `tx0/python:empty-membership` | strict | warning | fast | bug | a value is looked up with `in` in an empty display |
@@ -4176,6 +4178,12 @@ Indexes, iteration, keys and the contents of collections.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/yaml:duplicate-key` | default | error | fast | bug | A mapping has the same key twice, and one of the values is lost |
+
+#### JSON
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/json:duplicate-key` | recommended | warning | fast | bug | An object has the same key twice, and one of the values is lost |
 
 #### SQL
 

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_java::kind::{BLOCK, CONDITIONAL_EXPR, IF_STMT, INSTANCEOF_EXPR, LITERAL, NAME_REF};
+use tx0_java::kind::{BLOCK, CONDITIONAL_EXPR, IDENT, IF_STMT, INSTANCEOF_EXPR, LITERAL, NAME_REF};
 use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
@@ -18,7 +18,9 @@ use crate::syntax::{recovered, same_tokens, unparen};
 /// Some branches are the same on purpose. Conditions with `instanceof` are left alone,
 /// since a pattern variable can give the same name a different meaning in each branch, as
 /// are conditions that are a constant flag such as `DEBUG`, whose branches are kept apart
-/// for builds that change it, and conditional expressions whose outcomes are literals.
+/// for builds that change it, and conditional expressions with literal outcomes and a
+/// condition without any name, as `null != null ? 20 : 20`, which keeps a field from being
+/// a constant that the compiler copies into other classes.
 /// Others are kept apart with a comment that says why, often a note that one branch is
 /// still to be done, which is why the rule is not in the default tier.
 pub(crate) struct IdenticalBranches(RuleInfo);
@@ -57,8 +59,12 @@ impl Rule for IdenticalBranches {
             } else if node.kind() == CONDITIONAL_EXPR {
                 let parts: Vec<SyntaxNode<'_>> = node.children().collect();
                 let [condition, then, otherwise] = parts.as_slice() else { continue };
-                let literal = unparen(*then).kind() == LITERAL;
-                if !same_tokens(*then, *otherwise) || literal || deliberate(*condition) || recovered(node) {
+                if !same_tokens(*then, *otherwise) || deliberate(*condition) || recovered(node) {
+                    continue;
+                }
+                // `null != null ? 20 : 20` keeps a field from being a constant that the
+                // compiler copies into other classes, and is how compiler tests are written.
+                if unparen(*then).kind() == LITERAL && !condition.tokens().any(|t| t.kind() == IDENT) {
                     continue;
                 }
                 let value = cx.one_line(*then);

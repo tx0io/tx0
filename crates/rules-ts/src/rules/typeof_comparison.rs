@@ -1,5 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule, Triggers};
+use tx0_diagnostics::Applicability;
+use tx0_rule::{Context, Rule, Triggers, replace};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{BINARY_EXPR, PREFIX_EXPR, TYPEOF_KW};
 
@@ -15,6 +16,10 @@ use crate::syntax::{Constant, constant, operation, recovered, unparen};
 /// and `function`, and old versions of Internet Explorer also gave `unknown` for some
 /// host objects, which code that supports them still tests. Only literals are compared,
 /// and `undefined` only when it is the global one.
+///
+/// Where the misspelled name is close to one of the eight, or `undefined` is compared
+/// rather than `"undefined"`, the fix writes the name that was probably meant. It changes
+/// what the comparison gives, so it is offered as unsafe.
 pub(crate) struct TypeofComparison(RuleInfo);
 
 impl TypeofComparison {
@@ -64,22 +69,42 @@ impl Rule for TypeofComparison {
             if is_typeof(other) {
                 continue;
             }
-            let message = match constant(other) {
+            let (message, meant) = match constant(other) {
                 Some(Constant::String(s)) if TYPES.contains(&s.as_str()) || s == "unknown" => continue,
                 Some(Constant::String(s)) => match closest(&s) {
-                    Some(meant) => format!("`typeof` never gives \"{s}\"; did you mean \"{meant}\"?"),
-                    None => format!("`typeof` never gives \"{s}\""),
+                    Some(meant) => {
+                        let quote = char::from(other.text().first().copied().unwrap_or(b'"'));
+                        let quote = if quote == '`' || quote == '\'' { quote } else { '"' };
+                        (
+                            format!("`typeof` never gives \"{s}\"; did you mean \"{meant}\"?"),
+                            Some(format!("{quote}{meant}{quote}")),
+                        )
+                    }
+                    None => (format!("`typeof` never gives \"{s}\""), None),
                 },
-                Some(_) => "`typeof` gives a string, so this comparison has a fixed result".to_owned(),
+                Some(_) => {
+                    ("`typeof` gives a string, so this comparison has a fixed result".to_owned(), None)
+                }
                 None => {
                     let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
                     if scopes.global(other) != Some("undefined") {
                         continue;
                     }
-                    "`typeof` gives a string, never `undefined`; compare with \"undefined\"".to_owned()
+                    (
+                        "`typeof` gives a string, never `undefined`; compare with \"undefined\"".to_owned(),
+                        Some("\"undefined\"".to_owned()),
+                    )
                 }
             };
-            cx.report(other, message).emit();
+            let mut report = cx.report(other, message);
+            if let Some(meant) = meant {
+                report = report.fix(
+                    Applicability::Unsafe,
+                    format!("compare with {meant}"),
+                    vec![replace(other, meant)],
+                );
+            }
+            report.emit();
         }
     }
 }

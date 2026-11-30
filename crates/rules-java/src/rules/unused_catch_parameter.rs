@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_java::kind::{CATCH_CLAUSE, NAME, PARAM};
@@ -9,6 +9,9 @@ use tx0_java::kind::{CATCH_CLAUSE, NAME, PARAM};
 /// ignored on purpose.
 ///
 /// Reported is a `catch` parameter other than `_` that the clause never reads.
+///
+/// Files whose build file (`pom.xml`, `build.gradle` or `build.gradle.kts`) compiles for a
+/// Java before 22 are left alone.
 pub(crate) struct UnusedCatchParameter(RuleInfo);
 
 impl UnusedCatchParameter {
@@ -34,7 +37,15 @@ impl Rule for UnusedCatchParameter {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        // `_` came with Java 22.
+        if crate::version::before(cx, 22) {
+            return;
+        }
         let occurrences = super::support::Occurrences::of(cx);
         let text = cx.tree().text();
         let mut found = Vec::new();

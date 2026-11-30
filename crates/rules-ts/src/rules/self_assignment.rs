@@ -1,7 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule, Triggers};
+use tx0_diagnostics::{Applicability, Edit};
+use tx0_rule::{Context, Rule, Triggers, remove_statement};
 use tx0_syntax::SyntaxNode;
-use tx0_ts::kind::{ARRAY_EXPR, ASSIGN_EXPR, BLOCK, EXPR_STMT, IF_STMT, NAME_REF, SPREAD_ELEMENT, WITH_STMT};
+use tx0_ts::kind::{
+    ARRAY_EXPR, ASSIGN_EXPR, BLOCK, CASE_CLAUSE, DEFAULT_CLAUSE, EXPR_STMT, IDENT, IF_STMT, MODULE_BLOCK,
+    NAME_REF, SOURCE_FILE, SPREAD_ELEMENT, WITH_STMT,
+};
 
 use super::info;
 use crate::syntax::{holes, operation, recovered, same_tokens, statements, unparen};
@@ -15,6 +19,13 @@ use crate::syntax::{holes, operation, recovered, same_tokens, statements, unpare
 /// either. Names inside a `with` statement may be properties, and are left alone. An
 /// assignment that makes up a whole branch of an `if` statement, as in
 /// `else x = x`, says on purpose that the value stays.
+///
+/// Where every target of the statement is assigned to itself, the fix removes the
+/// statement. It is safe when each variable is named at least twice elsewhere in the file,
+/// so that it stays used; otherwise it is offered as unsafe, since a compiler set to reject
+/// unused variables may then reject it. No fix is offered where removing the statement
+/// could join the lines around it into one expression, as when the next line starts with
+/// `(` and the line before has no semicolon.
 pub(crate) struct SelfAssignment(RuleInfo);
 
 impl SelfAssignment {
@@ -67,6 +78,8 @@ impl Rule for SelfAssignment {
                 } else {
                     vec![(target, value)]
                 };
+            let count = pairs.len();
+            let mut selves = Vec::new();
             for (left, right) in pairs {
                 let (left, right) = (unparen(left), unparen(right));
                 if left.kind() != NAME_REF || !same_tokens(left, right) {
@@ -75,13 +88,57 @@ impl Rule for SelfAssignment {
                 if left.ancestors().any(|a| a.kind() == WITH_STMT) || recovered(left) || whole_branch(expr) {
                     continue;
                 }
+                selves.push(left);
+            }
+            let mut fix = if selves.len() == count { removal(cx, expr, &selves) } else { None };
+            for left in selves {
                 let text = cx.text_of(left).to_owned();
-                cx.report(left, format!("`{text}` is assigned to itself"))
-                    .note("an assignment of a variable to itself has no effect")
-                    .emit();
+                let mut report = cx
+                    .report(left, format!("`{text}` is assigned to itself"))
+                    .note("an assignment of a variable to itself has no effect");
+                if let Some((applicability, edit)) = fix.take() {
+                    report = report.fix(applicability, "remove the assignment", vec![edit]);
+                }
+                report.emit();
             }
         }
     }
+}
+
+/// The fix that removes the statement of an assignment whose every target, `selves`, is
+/// assigned to itself, if the statement stands in a list of statements.
+fn removal(
+    cx: &Context<'_>,
+    expr: SyntaxNode<'_>,
+    selves: &[SyntaxNode<'_>],
+) -> Option<(Applicability, Edit)> {
+    let stmt = expr.parent().filter(|s| s.kind() == EXPR_STMT)?;
+    let list = stmt.parent()?;
+    if ![BLOCK, SOURCE_FILE, MODULE_BLOCK, CASE_CLAUSE, DEFAULT_CLAUSE].contains(&list.kind()) {
+        return None;
+    }
+    let before = stmt.first_token()?.prev_token();
+    let after = stmt.last_token()?.next_token();
+    let ended = before.is_none_or(|t| matches!(t.text(), b";" | b"{"));
+    let continues = after.is_some_and(|t| t.text().first().is_some_and(|c| b"([`+-/<".contains(c)));
+    if !ended && continues {
+        return None;
+    }
+    let edit = remove_statement(cx.text(), stmt)?;
+    let range = stmt.text_range();
+    let used = selves.iter().all(|name| {
+        let others = cx
+            .tree()
+            .root()
+            .tokens()
+            .filter(|t| {
+                let at = t.text_range().start;
+                t.kind() == IDENT && t.text() == name.text() && !(range.start <= at && at < range.end)
+            })
+            .count();
+        others >= 2
+    });
+    Some((if used { Applicability::Safe } else { Applicability::Unsafe }, edit))
 }
 
 /// Whether an assignment is the only statement of a branch of an `if` statement.

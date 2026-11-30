@@ -87,8 +87,10 @@ pub trait Rule: Send + Sync {
 /// make the files below it be checked again.
 #[derive(Clone, Copy, Debug)]
 pub struct ProjectFile {
-    /// The name of the file, such as `go.mod`.
-    pub name: &'static str,
+    /// The names the file may have, such as `go.mod`, or `pom.xml` and `build.gradle` for
+    /// a build file. The nearest directory with any of them counts, and in it the first name
+    /// that is there.
+    pub names: &'static [&'static str],
     /// Reads the fact the rule needs from the content of the file.
     pub fact: fn(&str) -> String,
 }
@@ -1309,6 +1311,27 @@ fn problem_finding(path: &str, problem: &Problem) -> Finding {
 pub fn replace(node: SyntaxNode<'_>, replacement: impl Into<String>) -> Edit {
     let range = node.text_range();
     Edit { span: Span::new(range.start, range.end), replacement: replacement.into() }
+}
+
+/// An edit that removes the statement `node`: its whole line if nothing else is on it,
+/// else the statement and the blanks that separate it from the rest of the line. A `//`
+/// comment after it stays. `None` if code or a block comment follows on the same line.
+#[must_use]
+pub fn remove_statement(text: &str, node: SyntaxNode<'_>) -> Option<Edit> {
+    let range = node.text_range();
+    let (start, end) = (range.start as usize, range.end as usize);
+    let line_start = text.get(..start)?.rfind('\n').map_or(0, |i| i + 1);
+    let line_end = text.get(end..)?.find('\n').map_or(text.len(), |i| end + i);
+    let before = &text[line_start..start];
+    let after = &text[end..line_end];
+    let span = match (before.trim().is_empty(), after.trim()) {
+        (true, "") => (line_start, (line_end + 1).min(text.len())),
+        (_, rest) if !rest.is_empty() && !rest.starts_with("//") => return None,
+        (true, _) => (start, line_end - after.trim_start().len()),
+        (false, _) => (line_start + before.trim_end().len(), end),
+    };
+    let span = Span::new(u32::try_from(span.0).ok()?, u32::try_from(span.1).ok()?);
+    Some(Edit { span, replacement: String::new() })
 }
 
 /// The nodes of a tree grouped by kind, each group in text order: one counting sort over the

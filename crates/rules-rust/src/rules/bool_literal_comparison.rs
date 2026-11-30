@@ -1,13 +1,23 @@
 use tx0_diagnostics::Applicability;
 use tx0_rule::{Context, replace};
-use tx0_rust::kind::{BIN_EXPR, CALL_EXPR, FIELD_EXPR, METHOD_CALL_EXPR, PAREN_EXPR, PATH_EXPR};
+use tx0_rust::kind::{
+    BIN_EXPR, CALL_EXPR, FIELD_EXPR, MACRO_CALL, METHOD_CALL_EXPR, PAREN_EXPR, PATH_EXPR, PREFIX_EXPR,
+};
+use tx0_syntax::SyntaxNode;
 
 use crate::syntax::one_line_cut;
-use crate::syntax::{bool_literal, operation};
+use crate::syntax::{MethodCall, bool_literal, macro_name, operation, unparen};
 
 declare! {
     /// `done == true` is `done`, and `done == false` is `!done`. The comparison adds nothing
     /// but a chance to get the negation wrong.
+    ///
+    /// Without types the rule cannot tell a `bool` from a type that also compares with one,
+    /// such as `serde_json::Value`, where `v == true` is the right test and the shorter form
+    /// does not compile. The fix is safe when the operand is a `bool` by its form: a
+    /// comparison, `&&` or `||`, `!` before such an operand, a call of a method named
+    /// `is_...` or `has_...` or of `contains`, `starts_with` or `ends_with`, or `matches!`.
+    /// Otherwise it is offered as unsafe.
     BoolLiteralComparison, "bool-literal-comparison", Recommended, Warning, ["style"],
     "a boolean is compared with `true` or `false`"
 }
@@ -34,13 +44,35 @@ impl BoolLiteralComparison {
                 (false, false) => format!("!({text})"),
             };
             let shown = one_line_cut(cx, expr);
+            let applicability = if is_bool(other) { Applicability::Safe } else { Applicability::Unsafe };
             cx.report(expr, format!("`{shown}` compares a boolean with a literal"))
                 .fix(
-                    Applicability::Safe,
+                    applicability,
                     format!("replace with `{replacement}`"),
                     vec![replace(expr, replacement.clone())],
                 )
                 .emit();
         }
+    }
+}
+
+/// Whether an expression is a `bool` by its form, whatever the types around it.
+fn is_bool(expr: SyntaxNode<'_>) -> bool {
+    let expr = unparen(expr);
+    match expr.kind() {
+        k if k == BIN_EXPR => operation(expr)
+            .is_some_and(|op| ["==", "!=", "<", "<=", ">", ">=", "&&", "||"].contains(&op.operator)),
+        // `!` is also the bitwise not of integers.
+        k if k == PREFIX_EXPR => {
+            expr.first_token().is_some_and(|t| t.text() == b"!") && expr.first_child().is_some_and(is_bool)
+        }
+        k if k == METHOD_CALL_EXPR => MethodCall::of(expr).is_some_and(|call| {
+            let name = call.name.text();
+            name.starts_with(b"is_")
+                || name.starts_with(b"has_")
+                || [&b"contains"[..], b"starts_with", b"ends_with"].contains(&name)
+        }),
+        k if k == MACRO_CALL => macro_name(expr) == Some("matches"),
+        _ => false,
     }
 }

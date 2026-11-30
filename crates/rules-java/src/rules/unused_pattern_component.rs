@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_java::kind::{NAME, RECORD_PATTERN, TYPE_PATTERN, UNDERSCORE};
@@ -10,6 +10,9 @@ use crate::scope::Scopes;
 /// component without naming it, and shows the reader which parts matter.
 ///
 /// Reported is a type pattern inside a record pattern whose variable is never read.
+///
+/// Files whose build file (`pom.xml`, `build.gradle` or `build.gradle.kts`) compiles for a
+/// Java before 22 are left alone.
 pub(crate) struct UnusedPatternComponent(RuleInfo);
 
 impl UnusedPatternComponent {
@@ -35,7 +38,15 @@ impl Rule for UnusedPatternComponent {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        // `_` came with Java 22.
+        if crate::version::before(cx, 22) {
+            return;
+        }
         let scopes = Scopes::of(cx);
         let mut found = Vec::new();
         for record in cx.nodes_of(RECORD_PATTERN) {

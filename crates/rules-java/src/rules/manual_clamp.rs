@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use super::support::calls_named;
@@ -11,6 +11,9 @@ use crate::syntax::{Call, unparen};
 ///
 /// Reported is a call of `Math.max` with a call of `Math.min` as one of its two arguments,
 /// or the other way around.
+///
+/// Files whose build file (`pom.xml`, `build.gradle` or `build.gradle.kts`) compiles for a
+/// Java before 21 are left alone.
 pub(crate) struct ManualClamp(RuleInfo);
 
 impl ManualClamp {
@@ -36,7 +39,15 @@ impl Rule for ManualClamp {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        // `Math.clamp` came with Java 21.
+        if crate::version::before(cx, 21) {
+            return;
+        }
         let math = |c: &Call<'_>| {
             c.receiver.is_some_and(|r| r.kind() == tx0_java::kind::NAME_REF && r.text() == b"Math")
         };

@@ -184,7 +184,7 @@ impl Plan<'_> {
             let directory = path.rsplit_once('/').map_or("", |(directory, _)| directory);
             for (at, file) in &selection.project_files {
                 facts[*at] =
-                    projects.content(root, directory, file.name).map(|content| (file.fact)(&content));
+                    projects.content(root, directory, file.names).map(|content| (file.fact)(&content));
             }
         }
         facts
@@ -1059,6 +1059,10 @@ impl Checker {
         select: impl Fn(usize) -> Arc<Selection>,
     ) -> Option<Plan<'_>> {
         let selection = language.map(&select).filter(|s| !s.rules.is_empty());
+        // A language pack with no rule to run on the file does not read it: the overlays
+        // read it as they read a file of no language, within their size limit. Data
+        // languages such as JSON have no rule in the default tier.
+        let language = language.filter(|_| selection.is_some());
         let overlays: Vec<(usize, Arc<Selection>)> = (0..self.overlays.len())
             .filter(|&at| (self.overlays[at].handles)(path))
             .filter(|&at| language.is_some() || size <= self.overlays[at].largest)
@@ -2218,8 +2222,8 @@ struct ProjectFiles {
     found: Mutex<HashMap<ProjectKey, Option<Arc<str>>>>,
 }
 
-/// A directory relative to the root, and the name of a project file.
-type ProjectKey = (String, &'static str);
+/// A directory relative to the root, and the names of a project file.
+type ProjectKey = (String, &'static [&'static str]);
 
 impl ProjectFiles {
     fn facts(&self, root: &Path, path: &str, rules: &[(&dyn Rule, &Effective)]) -> Vec<Option<String>> {
@@ -2228,25 +2232,31 @@ impl ProjectFiles {
             .iter()
             .map(|(rule, _)| {
                 let file = rule.project_file()?;
-                self.content(root, directory, file.name).map(|content| (file.fact)(&content))
+                self.content(root, directory, file.names).map(|content| (file.fact)(&content))
             })
             .collect()
     }
 
-    /// The content of the file `name` in `directory` or the nearest directory above it.
-    fn content(&self, root: &Path, directory: &str, name: &'static str) -> Option<Arc<str>> {
-        let key = (directory.to_owned(), name);
+    /// The content of the first of the files `names` in `directory`, or in the nearest
+    /// directory above it that has one.
+    fn content(&self, root: &Path, directory: &str, names: &'static [&'static str]) -> Option<Arc<str>> {
+        let key = (directory.to_owned(), names);
         if let Some(known) = self.found.lock().expect("project files lock").get(&key) {
             return known.clone();
         }
         // A project file past MAX_FILE_BYTES is taken as having nothing to say.
-        let read = read_capped(&root.join(directory).join(name)).map(|bytes| {
-            (bytes.len() as u64 <= MAX_FILE_BYTES).then(|| String::from_utf8(bytes).ok()).flatten()
-        });
+        let read = names
+            .iter()
+            .map(|name| read_capped(&root.join(directory).join(name)))
+            .find(Result::is_ok)
+            .unwrap_or_else(|| Err(io::Error::from(io::ErrorKind::NotFound)))
+            .map(|bytes| {
+                (bytes.len() as u64 <= MAX_FILE_BYTES).then(|| String::from_utf8(bytes).ok()).flatten()
+            });
         let found = match read {
             Ok(text) => text.map(Arc::from),
             Err(_) if directory.is_empty() => None,
-            Err(_) => self.content(root, directory.rsplit_once('/').map_or("", |(parent, _)| parent), name),
+            Err(_) => self.content(root, directory.rsplit_once('/').map_or("", |(parent, _)| parent), names),
         };
         self.found.lock().expect("project files lock").insert(key, found.clone());
         found

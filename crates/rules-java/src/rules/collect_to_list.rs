@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_diagnostics::{Applicability, Edit, Span};
@@ -13,6 +13,9 @@ use crate::syntax::{Call, unparen};
 ///
 /// The fix writes `toList()`; it is offered as a suggestion, since the list it returns
 /// cannot be changed.
+///
+/// Files whose build file (`pom.xml`, `build.gradle` or `build.gradle.kts`) compiles for a
+/// Java before 16 are left alone.
 pub(crate) struct CollectToList(RuleInfo);
 
 impl CollectToList {
@@ -38,7 +41,15 @@ impl Rule for CollectToList {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        // `Stream.toList()` came with Java 16.
+        if crate::version::before(cx, 16) {
+            return;
+        }
         let mut found = Vec::new();
         for (node, call) in calls_named(cx, &["collect"]) {
             if call.receiver.is_none() || call.arg_count() != 1 {
@@ -55,9 +66,13 @@ impl Rule for CollectToList {
         }
         for (node, start, end) in found {
             let edit = Edit { span: Span::new(start, end), replacement: "toList()".to_owned() };
-            cx.report(node, "`Stream.toList()` collects into a list without a collector")
-                .fix(Applicability::Unsafe, "call toList()", vec![edit])
-                .emit();
+            // Without a known version, no fix writes what Java 8 would not compile.
+            let fix = crate::version::at_least(cx, 16);
+            let mut report = cx.report(node, "`Stream.toList()` collects into a list without a collector");
+            if fix {
+                report = report.fix(Applicability::Unsafe, "call toList()", vec![edit]);
+            }
+            report.emit();
         }
     }
 }

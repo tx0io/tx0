@@ -20,7 +20,33 @@ fn multi_code_point_in_class() {
         r#"
 export const smile = /[😀]/; // want "without the `u` flag, this class splits a character"
 export const fine = /[😀]/u;
+export const thumbs = /[👍🏻]/u; // want "this class splits a character made of several code points"
+export const marks = /[̀-ͯ]/g; // want "this class lists combining marks as raw characters, which are invisible in the source"
+export const notMarks = /[^̀-ͯ]/; // want "combining marks as raw characters"
+export const tone = /[🏻-🏿]/; // want "without the `u` flag, this class splits a character"
+export const escaped = /[\u0300-\u036f]/g;
 "#,
+    );
+}
+
+#[test]
+fn multi_code_point_in_class_with_a_mark_after_a_letter() {
+    example(
+        "multi-code-point-in-class",
+        "export const accent = /[e\u{301}]/; // want \"this class splits a character made of several code points\"\nexport const outside = /e\u{301}/;\n",
+    );
+}
+
+mod fixes;
+
+#[test]
+fn multi_code_point_in_class_fixes() {
+    let text = "export const strip = (s: string) => s.normalize(\"NFD\").replace(/[\u{300}-\u{36f}]/g, \"\");\nexport const tones = /[\u{1f3fb}-\u{1f3ff}]/u;\n";
+    let (out, applicabilities) = fixes::fixed("multi-code-point-in-class", text);
+    assert_eq!(applicabilities, [tx0_diagnostics::Applicability::Safe; 2]);
+    assert_eq!(
+        out,
+        "export const strip = (s: string) => s.normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g, \"\");\nexport const tones = /[\\ud83c\\udffb-\\ud83c\\udfff]/u;\n"
     );
 }
 

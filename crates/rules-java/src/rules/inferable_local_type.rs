@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_diagnostics::Applicability;
@@ -14,6 +14,9 @@ use crate::syntax::{same_tokens, unparen};
 /// Reported is a local variable declared alone with a class type written exactly as in the
 /// instance creation that initializes it, without an anonymous class body. The fix writes
 /// `var`; it is a suggestion, since it needs Java 10.
+///
+/// Files whose build file (`pom.xml`, `build.gradle` or `build.gradle.kts`) compiles for a
+/// Java before 10 are left alone.
 pub(crate) struct InferableLocalType(RuleInfo);
 
 impl InferableLocalType {
@@ -39,7 +42,15 @@ impl Rule for InferableLocalType {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        // `var` came with Java 10.
+        if crate::version::before(cx, 10) {
+            return;
+        }
         let mut found = Vec::new();
         for local in cx.nodes_of(LOCAL_VAR_DECL) {
             if local.parent().is_some_and(|p| p.kind() == FOR_INIT) {
@@ -61,10 +72,19 @@ impl Rule for InferableLocalType {
                 found.push(ty);
             }
         }
+        // Without a known version, no fix writes what Java 8 would not compile.
+        let fix = crate::version::at_least(cx, 10);
         for ty in found {
-            cx.report(ty, "this type repeats the class of the instance created; `var` would infer it")
-                .fix(Applicability::Unsafe, "declare the variable with var", vec![replace(ty, "var")])
-                .emit();
+            let mut report =
+                cx.report(ty, "this type repeats the class of the instance created; `var` would infer it");
+            if fix {
+                report = report.fix(
+                    Applicability::Unsafe,
+                    "declare the variable with var",
+                    vec![replace(ty, "var")],
+                );
+            }
+            report.emit();
         }
     }
 }

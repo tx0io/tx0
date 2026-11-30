@@ -8,6 +8,7 @@ use crate::syntax::{Documents, Kind, Node, inner};
 
 mod actions;
 mod compose;
+mod json;
 mod kubernetes;
 mod yaml;
 
@@ -20,6 +21,12 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(actions::all());
     rules.extend(compose::all());
     rules
+}
+
+/// Every rule of the JSON pack.
+#[must_use]
+pub fn json() -> Vec<Box<dyn Rule>> {
+    json::all()
 }
 
 fn info(id: &str, tier: Tier, level: Level, tags: &[&str], summary: &str) -> RuleInfo {

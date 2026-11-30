@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use super::support::news_of;
@@ -12,6 +12,9 @@ use crate::syntax::{Call, unparen};
 ///
 /// Reported is `new HashMap`, `HashSet`, `LinkedHashMap` or `LinkedHashSet` whose one
 /// argument is a call of `size()` or `length()`.
+///
+/// Files whose build file (`pom.xml`, `build.gradle` or `build.gradle.kts`) compiles for a
+/// Java before 19 are left alone.
 pub(crate) struct HashCapacityFromSize(RuleInfo);
 
 impl HashCapacityFromSize {
@@ -37,7 +40,15 @@ impl Rule for HashCapacityFromSize {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        // `HashMap.newHashMap` came with Java 19.
+        if crate::version::before(cx, 19) {
+            return;
+        }
         let mut found = Vec::new();
         for expr in news_of(cx, &["HashMap", "HashSet", "LinkedHashMap", "LinkedHashSet"]) {
             let Some(args) = expr.child(tx0_java::kind::ARG_LIST) else { continue };

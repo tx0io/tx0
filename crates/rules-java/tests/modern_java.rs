@@ -114,9 +114,21 @@ class Lists {
 }
 "#;
     example("collectors-to-list-call", text);
-    let (out, applicabilities) = fixes::fixed("collectors-to-list-call", text);
+    let (out, applicabilities) = fixes::fixed_on("collectors-to-list-call", "17", text);
     assert!(out.contains("List<String> a = items.toList();"), "{out}");
     assert_eq!(applicabilities, vec![Unsafe]);
+    // Without a known version, the finding stays without a fix; before Java 16 there is none.
+    assert!(on("collectors-to-list-call", None, text).iter().all(|f| f.fix.is_none()));
+    assert_eq!(on("collectors-to-list-call", None, text).len(), 1);
+    assert!(on("collectors-to-list-call", Some("8"), text).is_empty());
+}
+
+/// The findings of the rule `name` on `text`, for a build file that compiles for `release`.
+fn on(name: &str, release: Option<&str>, text: &str) -> Vec<tx0_diagnostics::Finding> {
+    let rule = common::rule(name);
+    let setup =
+        tx0_rule::testing::Setup { path: "A.java", project: release, ..tx0_rule::testing::Setup::default() };
+    tx0_rule::testing::run_as(&tx0_java_rules::pack_with(Vec::new()), rule.as_ref(), text, &setup).findings
 }
 
 #[test]
@@ -192,9 +204,11 @@ class Locals {
 }
 "#;
     example("inferable-local-type", text);
-    let (out, applicabilities) = fixes::fixed("inferable-local-type", text);
+    let (out, applicabilities) = fixes::fixed_on("inferable-local-type", "11", text);
     assert!(out.contains("var text = new StringBuilder();"), "{out}");
     assert_eq!(applicabilities, vec![Unsafe]);
+    assert!(on("inferable-local-type", None, text).iter().all(|f| f.fix.is_none()));
+    assert!(on("inferable-local-type", Some("8"), text).is_empty());
 }
 
 #[test]

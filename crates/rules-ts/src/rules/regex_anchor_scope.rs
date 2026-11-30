@@ -12,6 +12,11 @@ use crate::syntax::recovered;
 /// A pattern is reported when it has several alternatives at the top level, the first
 /// starts with `^` or the last ends with `$`, and some alternative is not anchored on that
 /// side.
+///
+/// Two forms say that the anchors are meant for single alternatives and are left alone: a
+/// pattern with the `g` flag whose every alternative is anchored at one end, as in
+/// `s.replace(/^"|"$/g, "")`, which trims both ends, and a pattern with an alternative
+/// anchored at both ends, as in `/^b$|base64/`.
 pub(crate) struct RegexAnchorScope(RuleInfo);
 
 impl RegexAnchorScope {
@@ -50,6 +55,11 @@ impl Rule for RegexAnchorScope {
             let ends = |alt: &Vec<Node>| alt.last().is_some_and(|n| n.kind == Kind::Anchor('$'));
             let partial_start = parsed.first().is_some_and(starts) && !parsed.iter().all(starts);
             let partial_end = parsed.last().is_some_and(ends) && !parsed.iter().all(ends);
+            let trims = flags.contains('g') && parsed.iter().all(|a| starts(a) || ends(a));
+            let whole = parsed.iter().any(|a| starts(a) && ends(a));
+            if trims || whole {
+                continue;
+            }
             let node = cx.tree().node(found.node);
             if (partial_start || partial_end) && !recovered(node) {
                 cx.report(node, "the anchors in this pattern apply only to the first or last alternative")

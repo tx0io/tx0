@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_java::kind::{FIELD_ACCESS, NEW_EXPR};
@@ -12,6 +12,9 @@ use crate::syntax::unparen;
 /// console's charset.
 ///
 /// Reported is a `BufferedReader` created around an `InputStreamReader` of `System.in`.
+///
+/// Files whose build file (`pom.xml`, `build.gradle` or `build.gradle.kts`) compiles for a
+/// Java before 25 are left alone.
 pub(crate) struct ConsoleReaderBoilerplate(RuleInfo);
 
 impl ConsoleReaderBoilerplate {
@@ -37,7 +40,15 @@ impl Rule for ConsoleReaderBoilerplate {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        // `IO.readln()` came with Java 25.
+        if crate::version::before(cx, 25) {
+            return;
+        }
         let mut found = Vec::new();
         for outer in news_of(cx, &["BufferedReader"]) {
             let Some(args) = outer.child(tx0_java::kind::ARG_LIST) else { continue };

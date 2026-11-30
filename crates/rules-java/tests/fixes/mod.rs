@@ -14,3 +14,15 @@ pub(crate) fn fixed(name: &str, text: &str) -> (String, Vec<Applicability>) {
     let rule = rules().into_iter().find(|r| r.info().id == format!("tx0/java:{name}")).expect("rule exists");
     tx0_rule::testing::fixed(&pack_with(Vec::new()), rule.as_ref(), text)
 }
+
+/// [`fixed`] for a file whose build file compiles for the Java `release`.
+#[allow(dead_code)]
+pub(crate) fn fixed_on(name: &str, release: &str, text: &str) -> (String, Vec<Applicability>) {
+    let rule = rules().into_iter().find(|r| r.info().id == format!("tx0/java:{name}")).expect("rule exists");
+    let setup = tx0_rule::testing::Setup {
+        path: "A.java",
+        project: Some(release),
+        ..tx0_rule::testing::Setup::default()
+    };
+    tx0_rule::testing::fixed_as(&pack_with(Vec::new()), rule.as_ref(), text, &setup)
+}

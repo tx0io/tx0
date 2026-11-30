@@ -237,7 +237,22 @@ pub fn fixed(
     rule: &dyn Rule,
     text: &str,
 ) -> (String, Vec<tx0_diagnostics::Applicability>) {
-    let report = run(pack, rule, text);
+    fixed_as(pack, rule, text, &Setup::default())
+}
+
+/// [`fixed`] as `setup` says, for rules that depend on the path or the project file.
+///
+/// # Panics
+///
+/// As [`fixed`].
+#[must_use]
+pub fn fixed_as(
+    pack: &LanguagePack,
+    rule: &dyn Rule,
+    text: &str,
+    setup: &Setup<'_>,
+) -> (String, Vec<tx0_diagnostics::Applicability>) {
+    let report = run_as(pack, rule, text, setup);
     let mut edits = Vec::new();
     let mut applicabilities = Vec::new();
     for finding in &report.findings {
@@ -262,7 +277,7 @@ pub fn fixed(
         "rule {}: the fixed text has more syntax errors than the original:\n{out}",
         rule.info().id
     );
-    let again = run(pack, rule, &out);
+    let again = run_as(pack, rule, &out, setup);
     assert!(
         again.findings.iter().all(|f| f.fix.is_none()),
         "rule {}: the rule still offers a fix after its fixes were applied:\n{out}",

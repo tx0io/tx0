@@ -48,6 +48,7 @@ fn languages() -> Vec<(&'static str, Vec<RuleInfo>)> {
         ("C++", tx0_cpp_rules::rules()),
         ("Dockerfile", tx0_dockerfile_rules::rules()),
         ("Kubernetes, GitHub Actions and Compose (YAML)", tx0_yaml_rules::rules()),
+        ("JSON", tx0_yaml_rules::json_rules()),
         ("Terraform", tx0_terraform_rules::rules()),
         ("Secrets (every text file)", tx0_secrets_rules::rules()),
         ("SQL", tx0_sql_rules::rules()),

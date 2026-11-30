@@ -83,7 +83,11 @@ fn hooks_report_only_what_the_session_introduced() {
         "{text}"
     );
     assert!(text.contains("    why: "), "every finding has one line of why: {text}");
-    assert!(text.ends_with("next: tx0 explain ID | tx0 suppress ID --reason TEXT\n"), "{text}");
+    assert!(text.contains("    fix (safe): remove the assignment\n"), "{text}");
+    assert!(
+        text.ends_with("next: tx0 fix --finding ID | tx0 explain ID | tx0 suppress ID --reason TEXT\n"),
+        "{text}"
+    );
     // Once per session: the finding of the change from before the session is named.
     assert!(
         text.contains(
@@ -735,7 +739,9 @@ fn the_tools_report_fix_explain_and_suppress_what_the_agent_introduced() {
     // Changed before the server starts: its finding is not the agent's.
     let dirty = GO_OLD.replace("\t_ = x\n", "\t_ = x\n\tu := 1\n\tu = u\n\t_ = u\n");
     project.write("main.go", &dirty);
-    let edited = "package main\n\nfunc g(n int) int {\n\tn = n\n\treturn n\n}\n";
+    // A field assigned to itself has no fix, which the `fix` calls below rely on.
+    let edited =
+        "package main\n\nfunc g(t *T) int {\n\tt.n = t.n\n\treturn t.n\n}\n\ntype T struct{ n int }\n";
     // The server records the start of its session; the agent edits while it runs.
     let mut server = Server::start(&project);
     server
@@ -759,7 +765,7 @@ fn the_tools_report_fix_explain_and_suppress_what_the_agent_introduced() {
     assert_eq!(at(&findings[0], "blocking").as_bool(), Some(true));
     assert!(!str_at(&findings[0], "why").is_empty());
     assert_eq!((u64_at(&findings[0], "line"), u64_at(&findings[0], "column")), (4, 2));
-    assert_eq!(str_at(&findings[0], "source"), "\tn = n");
+    assert_eq!(str_at(&findings[0], "source"), "\tt.n = t.n");
     assert!(at(&findings[0], "fix").is_null());
     assert!(text.contains(&format!("  {id} 4:2 ")), "the text has the same place: {text}");
     assert_eq!(u64_at(&reply, "result.structuredContent.summary.blocking"), 1);

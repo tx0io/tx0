@@ -11,6 +11,12 @@ const a = /^yes|no$/; // want "the anchors in this pattern apply only to the fir
 const b = /^(?:yes|no)$/;
 const c = /^a$|^b$/;
 const d = /cat|dog/;
+const e = /^yes|no$/i; // want "the anchors in this pattern apply only"
+const f = /^(a|b)|c/; // want "the anchors in this pattern apply only"
+export function trim(s: string) {
+  return s.replace(/^"|"$/g, "").replace(/^-+|-+$/g, "").replace(/^\n+|\s+$/g, "");
+}
+const g = /^b$|base64/i;
 "#,
     );
 }

@@ -435,7 +435,7 @@ impl Rule for Versioned {
     fn check(&self, _: &mut Context<'_>) {}
 
     fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
-        Some(tx0_rule::ProjectFile { name: "version.txt", fact: |content| content.trim().to_owned() })
+        Some(tx0_rule::ProjectFile { names: &["version.txt"], fact: |content| content.trim().to_owned() })
     }
 }
 

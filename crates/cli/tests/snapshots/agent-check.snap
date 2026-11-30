@@ -20,6 +20,9 @@ src/main.go
     5 | 	x = x
       | 	^
     note: an assignment of a value to itself has no effect
+    fix (safe): remove the assignment
+    @@ -5 +4,0 @@
+    -	x = x
 src/p.go
   CHSTR2TCF 7:3 warning tx0/go:redundant-break this `break` is redundant: a case ends by itself
     7 | 		break
