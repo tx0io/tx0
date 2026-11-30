@@ -149,9 +149,17 @@ impl Disjunct {
     /// The allocations still owned, with a value that owns each, in a fixed order.
     pub(crate) fn owned(&self) -> Vec<(ValueId, u32, Resource)> {
         let mut out: Vec<(ValueId, u32, Resource)> = Vec::new();
-        let mut seen = std::collections::HashSet::new();
+        // A set only pays for itself on paths with many facts.
+        let mut seen = (self.0.len() > SMALL).then(std::collections::HashSet::new);
         for &(v, t, p) in &self.0 {
-            if t == Tag::Owned && seen.insert(p) {
+            if t != Tag::Owned {
+                continue;
+            }
+            let new = match &mut seen {
+                Some(seen) => seen.insert(p),
+                None => !out.iter().any(|o| pack(o.1, o.2) == p),
+            };
+            if new {
                 let (site, resource) = unpack(p);
                 out.push((v, site, resource));
             }
@@ -967,6 +975,15 @@ pub(crate) fn leaked(facts: &Facts<'_>, d: &Disjunct, values: &[ValueId]) -> Vec
     }
     // A site held by several values, as across block parameters, is held by none on a
     // path where any of them is null: the allocation failed there.
+    let owned = d.owned();
+    if owned.len() <= SMALL {
+        return owned
+            .into_iter()
+            .filter(|(_, site, resource)| {
+                d.owners(pack(*site, *resource)).iter().all(|v| facts.null(&d, *v) != Some(true))
+            })
+            .collect();
+    }
     // The owners of every site, gathered in one pass rather than one per site.
     let mut owners: std::collections::HashMap<u32, Vec<ValueId>> = std::collections::HashMap::new();
     for &(v, t, p) in &d.0 {
@@ -974,7 +991,7 @@ pub(crate) fn leaked(facts: &Facts<'_>, d: &Disjunct, values: &[ValueId]) -> Vec
             owners.entry(p).or_default().push(v);
         }
     }
-    d.owned()
+    owned
         .into_iter()
         .filter(|(_, site, resource)| {
             owners
@@ -983,6 +1000,9 @@ pub(crate) fn leaked(facts: &Facts<'_>, d: &Disjunct, values: &[ValueId]) -> Vec
         })
         .collect()
 }
+
+/// Facts or allocations up to which a linear search is cheaper than a set or a map.
+const SMALL: usize = 32;
 
 /// What the path-sensitive rules report, found in one pass over a body.
 #[derive(Clone, Debug, PartialEq, Eq)]

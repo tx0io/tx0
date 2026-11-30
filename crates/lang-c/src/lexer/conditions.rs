@@ -163,7 +163,7 @@ pub(super) struct Tracker {
     pub(super) errors: Vec<(u32, &'static str)>,
     /// The values assumed for macros by groups decided before (see the module): by the
     /// macro, as an [`Atom`]'s key, whether its atom is true.
-    assumed: std::collections::HashMap<Vec<u8>, bool>,
+    assumed: std::collections::HashMap<Key, bool>,
 }
 
 impl Default for Tracker {
@@ -182,14 +182,39 @@ impl Default for Tracker {
 /// whether the condition is that (`true`) or its negation (`false`).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Atom {
-    key: Vec<u8>,
+    key: Key,
     holds: bool,
+}
+
+/// A macro as an [`Atom`] names it, with `defined` or without. Most macro names are short
+/// and kept in place: an atom is made for every conditional directive, and a kernel tree
+/// has millions of them.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub(super) enum Key {
+    Short { defined: bool, len: u8, name: [u8; SHORT_KEY] },
+    Long { defined: bool, name: Vec<u8> },
+}
+
+/// The longest name a [`Key`] keeps in place.
+const SHORT_KEY: usize = 30;
+
+impl Key {
+    fn new(defined: bool, name: &[u8]) -> Self {
+        match u8::try_from(name.len()) {
+            Ok(len) if name.len() <= SHORT_KEY => {
+                let mut bytes = [0; SHORT_KEY];
+                bytes[..name.len()].copy_from_slice(name);
+                Self::Short { defined, len, name: bytes }
+            }
+            _ => Self::Long { defined, name: name.to_vec() },
+        }
+    }
 }
 
 /// The condition of a directive as one macro, if it is one: `#ifdef X`, `#ifndef X`, and
 /// `#if` or `#elif` with `X`, `defined X` or `defined(X)`, in parentheses or after `!`.
 pub(super) fn atom(which: Conditional, tokens: &[(SyntaxKind, &[u8])]) -> Option<Atom> {
-    let defined = |name: &[u8]| [&b"defined "[..], name].concat();
+    let defined = |name: &[u8]| Key::new(true, name);
     match (which, tokens) {
         (Conditional::Ifdef | Conditional::Elifdef, [(IDENT, name)]) => {
             Some(Atom { key: defined(name), holds: true })
@@ -211,7 +236,7 @@ pub(super) fn atom(which: Conditional, tokens: &[(SyntaxKind, &[u8])]) -> Option
                     | [(IDENT, b"defined"), (L_PAREN, _), (IDENT, name), (R_PAREN, _)] => {
                         return Some(Atom { key: defined(name), holds });
                     }
-                    [(IDENT, name)] => return Some(Atom { key: name.to_vec(), holds }),
+                    [(IDENT, name)] => return Some(Atom { key: Key::new(false, name), holds }),
                     _ => return None,
                 }
             }
@@ -239,8 +264,10 @@ impl Tracker {
         hash: u32,
         after: u32,
     ) {
-        let assumed =
-            atom.as_ref().and_then(|atom| self.assumed.get(&atom.key).map(|&value| value == atom.holds));
+        let assumed = atom
+            .as_ref()
+            .filter(|_| !self.assumed.is_empty())
+            .and_then(|atom| self.assumed.get(&atom.key).map(|&value| value == atom.holds));
         let branch = Branch { condition, assumed, atom, start: after, end: after, stats: Stats::EMPTY };
         match which {
             Conditional::If | Conditional::Ifdef | Conditional::Ifndef => {
