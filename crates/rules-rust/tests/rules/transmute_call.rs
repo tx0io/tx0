@@ -10,6 +10,10 @@ fn bits(x: f32) -> u32 {
     let b = x.to_bits();
     a ^ b
 }
+
+fn turbofish(x: f32) -> u32 {
+    unsafe { std::mem::transmute::<f32, u32>(x) } // want "`transmute` reinterprets bits"
+}
 "#,
     );
 }

@@ -203,15 +203,20 @@ fn write_path(node: SyntaxNode<'_>, out: &mut String) {
     out.clear();
     let path = if node.kind() == PATH { Some(node) } else { node.child(PATH) };
     let Some(path) = path else { return };
+    // A separator is written before the segment that follows it, so that the generic
+    // arguments of a turbofish, which are not tokens of the path, leave none behind:
+    // `transmute::<A, B>` is `transmute`, `Vec::<u8>::new` is `Vec::new`.
+    let mut separated = false;
     for token in path.child_tokens() {
-        match token.kind() {
-            COLON2 => {
-                if !out.is_empty() {
-                    out.push_str("::");
-                }
-            }
-            _ => out.push_str(text(token)),
+        if token.kind() == COLON2 {
+            separated = true;
+            continue;
         }
+        if separated && !out.is_empty() {
+            out.push_str("::");
+        }
+        separated = false;
+        out.push_str(text(token));
     }
 }
 
