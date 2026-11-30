@@ -604,3 +604,21 @@ export async function login(req: { body: any; query: any; params: any }) {
 "#,
     );
 }
+
+#[test]
+fn nosql_where_built_from_strings() {
+    example(
+        "nosql-where-built-from-strings",
+        r#"
+export function find(db: any, name: string, age: number) {
+  db.collection("users").find({ $where: `this.name == '${name}'` }); // want "the JavaScript of this `$where` is built from strings"
+  db.collection("users").find({ "$where": "this.age > " + age }); // want "built from strings"
+  db.collection("users").find({ $where: "this.age > 18" });
+  db.collection("users").find({ $where: `this.age > 18` });
+  db.collection("users").find({ $where: function (this: any) { return this.age > 18; } });
+  db.collection("users").find({ name, age: { $gt: age } });
+  return db.collection("users").find({ $where: "this.a" + " > 1" });
+}
+"#,
+    );
+}

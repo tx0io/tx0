@@ -458,6 +458,7 @@ mod negated_assertion_with_detail;
 mod no_newline_at_end;
 mod non_standalone_component;
 mod nosql_operator_from_request;
+mod nosql_where_built_from_strings;
 mod nullish_ternary;
 mod number_before_jsx_and;
 mod number_literal_trailing_zeros;
@@ -806,6 +807,7 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(hardcoded_credential::HardcodedCredential::new()),
         Box::new(hardcoded_session_secret::HardcodedSessionSecret::new()),
         Box::new(nosql_operator_from_request::NosqlOperatorFromRequest::new()),
+        Box::new(nosql_where_built_from_strings::NosqlWhereBuiltFromStrings::new()),
         Box::new(hardcoded_jwt_secret::HardcodedJwtSecret::new()),
         Box::new(post_message_any_origin::PostMessageAnyOrigin::new()),
         Box::new(sql_built_from_strings::SqlBuiltFromStrings::new()),
