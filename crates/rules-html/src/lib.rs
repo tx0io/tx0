@@ -34,7 +34,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         parse: tx0_html::parse,
         symbol,
         symbol_path: None,
-        comment_body,
+        comments: tx0_rule::comments::MARKUP,
         skips,
         tests,
         generated,
@@ -66,11 +66,6 @@ fn element_id(element: SyntaxNode<'_>) -> Option<String> {
     let value = attribute.child_token(ATTR_VALUE)?;
     let text = doc::unquote(std::str::from_utf8(value.text()).ok()?);
     (!text.is_empty()).then(|| text.to_owned())
-}
-
-fn comment_body(comment: &str) -> &str {
-    let body = comment.strip_prefix("<!--").unwrap_or(comment);
-    body.strip_suffix("-->").unwrap_or(body)
 }
 
 /// Whether a path holds tests: the pack relies on no convention for it, so no file counts

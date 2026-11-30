@@ -15,6 +15,7 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 
 pub mod backtracking;
+pub mod comments;
 mod dispatch;
 mod names;
 mod symbols;
@@ -22,6 +23,7 @@ pub mod testing;
 mod text_filter;
 pub mod vendored;
 
+pub use comments::CommentSyntax;
 pub use dispatch::{Plan, Triggers};
 pub use names::NameIndex;
 pub use symbols::SymbolPath;
@@ -113,8 +115,8 @@ pub struct LanguagePack {
     /// The same symbol as a path of names, when `symbol` is [`SymbolPath::of`] of it: the
     /// findings of a file then share the walks up the tree to their symbols.
     pub symbol_path: Option<SymbolPath>,
-    /// The text of a comment without its markers.
-    pub comment_body: fn(&str) -> &str,
+    /// How the language writes comments, for reading and writing suppressions.
+    pub comments: CommentSyntax,
     /// Paths the language's own tools leave alone, such as Go's `testdata` directories.
     pub skips: fn(&str) -> bool,
     /// Whether a path holds tests by the conventions of the language, such as Go's
@@ -1119,7 +1121,7 @@ fn analyze_tree(
         .filter_map(|piece| {
             let range = piece.text_range();
             let raw = text.get(range.start as usize..range.end as usize)?;
-            Some(Comment { span: Span::new(range.start, range.end), text: (pack.comment_body)(raw) })
+            Some(Comment { span: Span::new(range.start, range.end), text: pack.comments.body(raw) })
         })
         .collect();
     let (directives, problems) = suppress::directives(&comments, text, &index);

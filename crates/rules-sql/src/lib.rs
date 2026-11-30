@@ -61,7 +61,7 @@ pub fn pack(dialect: Option<Dialect>) -> LanguagePack {
         parse,
         symbol,
         symbol_path: Some(SYMBOL),
-        comment_body,
+        comments: tx0_rule::comments::SQL,
         skips,
         tests,
         generated,
@@ -134,14 +134,6 @@ fn declared_name(node: SyntaxNode<'_>) -> Option<String> {
     None
 }
 
-fn comment_body(comment: &str) -> &str {
-    comment
-        .strip_prefix("--")
-        .or_else(|| comment.strip_prefix('#'))
-        .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
-        .unwrap_or(comment)
-}
-
 /// Whether a path holds tests: the pack relies on no convention for it, so no file counts
 /// as one.
 fn tests(_path: &str) -> bool {
@@ -163,7 +155,7 @@ fn generated(text: &str) -> bool {
         .take_while(|line| {
             line.is_empty() || line.starts_with("--") || line.starts_with('#') || line.starts_with("/*")
         })
-        .map(|line| comment_body(line).trim_start())
+        .map(|line| tx0_rule::comments::SQL.body(line).trim_start())
         .any(|body| {
             let lower = body.to_ascii_lowercase();
             [

@@ -41,7 +41,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         parse: tx0_php::parse,
         symbol,
         symbol_path: Some(SYMBOL),
-        comment_body,
+        comments: tx0_rule::comments::PHP,
         skips,
         tests,
         generated,
@@ -72,14 +72,6 @@ pub(crate) fn declared_name(node: SyntaxNode<'_>) -> Option<String> {
         return None;
     }
     node.child(NAME).map(|n| String::from_utf8_lossy(n.text()).into_owned())
-}
-
-fn comment_body(comment: &str) -> &str {
-    comment
-        .strip_prefix("//")
-        .or_else(|| comment.strip_prefix('#'))
-        .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
-        .unwrap_or(comment)
 }
 
 /// Whether a path holds tests: it is in a directory named `test` or `tests`, or its name
