@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_java::kind::{DECLARATOR, FOR_INIT, FOR_STMT, LOCAL_VAR_DECL, NAME, NAME_REF};
@@ -13,6 +13,9 @@ use crate::syntax::{Call, operation, unparen};
 ///
 /// Reported is a `for` loop that starts its index at `size() - 1` of a list, counts down
 /// to 0 and uses the index only in `get` of that list.
+///
+/// Files whose build file (`pom.xml`, `build.gradle` or `build.gradle.kts`) compiles for a
+/// Java before 21 are left alone.
 pub(crate) struct ReverseIndexLoop(RuleInfo);
 
 impl ReverseIndexLoop {
@@ -38,7 +41,15 @@ impl Rule for ReverseIndexLoop {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        // `reversed()` came with Java 21.
+        if crate::version::before(cx, 21) {
+            return;
+        }
         let scopes = Scopes::of(cx);
         let mut found = Vec::new();
         for stmt in cx.nodes_of(FOR_STMT) {

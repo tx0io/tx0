@@ -158,7 +158,7 @@ pub(crate) fn specs() -> Vec<Spec> {
                 "example_as",
                 "project_example",
             ],
-            fix_helpers: &["fixed"],
+            fix_helpers: &["fixed", "fixed_on"],
             want: "// want \"",
             prepare: str::to_owned,
             import: |line| line.trim_start().starts_with("import "),

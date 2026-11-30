@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_java::kind::{
@@ -15,6 +15,9 @@ use tx0_syntax::SyntaxNode;
 /// Reported is a `switch` statement with a `default` and at least two groups of
 /// statements, each of which is an assignment with `=` to the same variable followed by
 /// `break`, or each of which is a single `return` with a value.
+///
+/// Files whose build file (`pom.xml`, `build.gradle` or `build.gradle.kts`) compiles for a
+/// Java before 14 are left alone.
 pub(crate) struct SwitchAsExpression(RuleInfo);
 
 impl SwitchAsExpression {
@@ -40,7 +43,15 @@ impl Rule for SwitchAsExpression {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        // `switch` expressions came with Java 14.
+        if crate::version::before(cx, 14) {
+            return;
+        }
         let mut found = Vec::new();
         for stmt in cx.nodes_of(SWITCH_STMT) {
             let Some(block) = stmt.child(SWITCH_BLOCK) else { continue };

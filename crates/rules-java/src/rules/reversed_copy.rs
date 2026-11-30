@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_java::kind::{DECLARATOR, EXPR_STMT, LOCAL_VAR_DECL, NEW_EXPR};
@@ -12,6 +12,9 @@ use crate::syntax::{Call, unparen};
 ///
 /// Reported is a local variable initialized with `new ArrayList<>(...)` or `new
 /// LinkedList<>(...)` of one argument whose next statement is `Collections.reverse` of it.
+///
+/// Files whose build file (`pom.xml`, `build.gradle` or `build.gradle.kts`) compiles for a
+/// Java before 21 are left alone.
 pub(crate) struct ReversedCopy(RuleInfo);
 
 impl ReversedCopy {
@@ -37,7 +40,15 @@ impl Rule for ReversedCopy {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        // `reversed()` came with Java 21.
+        if crate::version::before(cx, 21) {
+            return;
+        }
         let mut found = Vec::new();
         for local in cx.nodes_of(LOCAL_VAR_DECL) {
             let Some(declarator) = local.child(DECLARATOR) else { continue };

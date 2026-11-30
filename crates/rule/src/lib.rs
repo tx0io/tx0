@@ -85,8 +85,10 @@ pub trait Rule: Send + Sync {
 /// make the files below it be checked again.
 #[derive(Clone, Copy, Debug)]
 pub struct ProjectFile {
-    /// The name of the file, such as `go.mod`.
-    pub name: &'static str,
+    /// The names the file may have, such as `go.mod`, or `pom.xml` and `build.gradle` for
+    /// a build file. The nearest directory with any of them counts, and in it the first name
+    /// that is there.
+    pub names: &'static [&'static str],
     /// Reads the fact the rule needs from the content of the file.
     pub fact: fn(&str) -> String,
 }
