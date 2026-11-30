@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use tx0_diagnostics::{
     ALPHABET, BODY_LENGTH, Finding, ID_LENGTH, IdError, MIN_PREFIX, Severity, Span, finding_ids, id_hash,
-    identity, ids_of_hashes, is_well_formed, resolve_id, sort_findings,
+    id_key, identity, ids_of_hashes, is_well_formed, resolve_id, sort_findings,
 };
 use tx0_fingerprint::Fingerprint;
 use tx0_testkit::{Gen, Rng, check, for_each_seed};
@@ -300,4 +300,41 @@ fn bad_ids_say_what_is_wrong() {
 fn the_id_hash_is_its_own_domain() {
     let id = identity(RULES[0], "main", "x = x", 0);
     assert_ne!(id_hash(id), id);
+}
+
+#[test]
+fn an_id_given_to_several_findings_names_none_of_them() {
+    // Ids gathered from checks of different scopes: each copy alone had the short id.
+    let x = |path: &str| made(path, RULES[1], "f", "x is 1", 0, 4);
+    let a = finding_ids(&[x("a.py")]).remove(0);
+    let b = finding_ids(&[x("b.py")]).remove(0);
+    assert_eq!(a, b);
+    let gathered = [a.clone(), b];
+    assert_eq!(resolve_id(&a, &gathered), Err(IdError::Ambiguous(a.clone(), gathered.to_vec())));
+    assert_eq!(
+        resolve_id(&a.to_lowercase(), &gathered),
+        Err(IdError::Ambiguous(a.to_lowercase(), gathered.to_vec()))
+    );
+}
+
+#[test]
+fn the_key_of_an_id_is_where_every_id_it_can_name_starts() {
+    check("the_key_of_an_id_is_where_every_id_it_can_name_starts", 200, |g| {
+        let findings = findings(g);
+        let ids = finding_ids(&findings);
+        for id in &ids {
+            for input in
+                [id.clone(), id.to_lowercase(), id[..MIN_PREFIX].to_owned(), id[..BODY_LENGTH].to_owned()]
+            {
+                let key = id_key(&input).expect("an id has a key");
+                assert!(key.len() <= BODY_LENGTH);
+                if let Ok(i) = resolve_id(&input, &ids) {
+                    assert!(ids[i].starts_with(&key), "{input} -> {} outside {key}", ids[i]);
+                }
+            }
+        }
+    });
+    assert_eq!(id_key("7kq"), None);
+    assert_eq!(id_key("7K*Q3"), None);
+    assert_eq!(id_key("7kq3-m9xp-r"), Some("7KQ3M9XP".into()));
 }

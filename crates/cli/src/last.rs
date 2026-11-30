@@ -399,14 +399,20 @@ pub(crate) struct Found {
 /// [`tx0_diagnostics::resolve_id`]; `None` when there is no record or the id names no single
 /// recorded finding.
 ///
-/// Ids are taken from the lines without decoding them; only the line found is decoded, so
-/// this costs one pass over the bytes of the record.
+/// The record and its parts come from checks of different scopes, so the ids they hold need
+/// not be those of one report: the same code in two files has the short id in a check of
+/// either file alone and longer ones in a check of both. The ids of the entries that can
+/// match are therefore worked out again from their identities and paths, as one check of
+/// all recorded findings would give them, and an id that names several copies names none.
+///
+/// Ids are taken from the lines without decoding them; only the lines that start like the
+/// input are decoded, so this costs one pass over the bytes of the record.
 pub(crate) fn find(path: &Path, input: &str) -> Option<Found> {
+    let key = tx0_diagnostics::id_key(input)?;
     let part = load_part(path);
     let text = fs::read_to_string(path).ok();
     // Candidates: the lines of the record outside the checked parts, then the parts' entries.
-    let mut lines: Vec<&str> = Vec::new();
-    let mut ids: Vec<String> = Vec::new();
+    let mut entries: Vec<Entry> = Vec::new();
     if let Some(text) = &text {
         let mut all = text.lines();
         all.next()?.strip_prefix(HEADER)?;
@@ -414,21 +420,25 @@ pub(crate) fn find(path: &Path, input: &str) -> Option<Found> {
         for line in all {
             let id = id_of(line)?;
             let file = path_of(line)?;
-            if part.as_ref().is_some_and(|p| p.covers(file)) {
+            if !id.starts_with(&key) || part.as_ref().is_some_and(|p| p.covers(file)) {
                 continue;
             }
-            lines.push(line);
-            ids.push(id.to_owned());
+            entries.push(read_entry(line)?);
         }
     }
-    let recorded = lines.len();
-    if let Some(part) = &part {
-        ids.extend(part.entries.iter().map(|e| e.gone.id.clone()));
+    if let Some(part) = part {
+        entries.extend(part.entries.into_iter().filter(|e| e.gone.id.starts_with(&key)));
     }
+    sort_entries(&mut entries);
+    let hashes = entries
+        .iter()
+        .map(|e| Fingerprint::from_hex(&e.identity).map(tx0_diagnostics::id_hash))
+        .collect::<Option<Vec<_>>>()?;
+    let paths: Vec<&str> = entries.iter().map(|e| e.gone.path.as_str()).collect();
+    let ids = tx0_diagnostics::ids_of_hashes(&hashes, &paths);
     let at = tx0_diagnostics::resolve_id(input, &ids).ok()?;
-    let entry =
-        if at < recorded { read_entry(lines[at])? } else { part?.entries.into_iter().nth(at - recorded)? };
-    Some(Found { identity: entry.identity, id: entry.gone.id, path: entry.gone.path })
+    let entry = entries.swap_remove(at);
+    Some(Found { identity: entry.identity, id: ids[at].clone(), path: entry.gone.path })
 }
 
 /// The value of a string field of a record line as `tx0 check --format json` writes it,

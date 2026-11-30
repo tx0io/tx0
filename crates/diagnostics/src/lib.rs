@@ -27,7 +27,7 @@ pub use finding::{
     sort_findings,
 };
 pub use id::{
-    ALPHABET, BODY_LENGTH, ID_LENGTH, IdError, MIN_PREFIX, finding_ids, id_hash, ids_of_hashes,
+    ALPHABET, BODY_LENGTH, ID_LENGTH, IdError, MIN_PREFIX, finding_ids, id_hash, id_key, ids_of_hashes,
     is_well_formed, resolve_id,
 };
 pub use internal::{INTERNAL_RULE, failure_message, panic_text};

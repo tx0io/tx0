@@ -231,6 +231,38 @@ fn a_renamed_file_keeps_its_ids_and_a_copy_is_new() {
 }
 
 #[test]
+fn the_short_id_of_copies_checked_one_at_a_time_changes_neither_copy() {
+    let project = Project::new();
+    project.write("tx0.toml", "");
+    project.write("a/main.go", GO_BAD);
+    project.write("b/main.go", GO_BAD);
+    // Each copy checked alone has the short id, and each check records its part.
+    let a = ids(&project.tx0(&["check", "a/main.go", "--format", "agent"]).stdout);
+    let b = ids(&project.tx0(&["check", "b/main.go", "--format", "agent"]).stdout);
+    assert_eq!(a, b, "the same code alone in a check has the same id");
+    let id = b[0].clone();
+    for command in [
+        vec!["suppress", id.as_str(), "--reason", "test"],
+        vec!["fix", "--finding", id.as_str()],
+        vec!["explain", id.as_str()],
+    ] {
+        let run = project.tx0(&command);
+        assert_eq!(run.code, Some(2), "{command:?}: {run:?}");
+        assert!(run.stderr.contains("matches several findings"), "{command:?}: {}", run.stderr);
+        for path in ["a/main.go", "b/main.go"] {
+            assert!(run.stderr.contains(&format!("in {path})")), "{command:?}: {}", run.stderr);
+            assert_eq!(project.read(path), GO_BAD, "{command:?} changed {path}");
+        }
+    }
+    // The longer ids of a check of both name one copy each.
+    let both = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    let run = project.tx0(&["suppress", &both[1], "--reason", "test"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert_eq!(project.read("a/main.go"), GO_BAD);
+    assert_ne!(project.read("b/main.go"), GO_BAD);
+}
+
+#[test]
 fn the_gate_decides_the_exit_code() {
     let project = Project::new();
     project.write("tx0.toml", format!("{}\n[gate]\nerrors = 0\nwarnings = 2\n", common::ALL_TIER));

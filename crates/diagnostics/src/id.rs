@@ -281,8 +281,18 @@ pub fn resolve_id(input: &str, ids: &[String]) -> Result<usize, IdError> {
         if check(body) != *last {
             return Err(IdError::Mistyped(input.to_owned()));
         }
-        if let Some(exact) = ids.iter().position(|id| *id == canonical) {
-            return Ok(exact);
+        // Ids gathered from checks of different parts of a tree can repeat; an id that names
+        // several findings is refused rather than taken for the first of them.
+        let exact: Vec<usize> = (0..ids.len()).filter(|&i| ids[i] == canonical).collect();
+        match exact.as_slice() {
+            [] => {}
+            [one] => return Ok(*one),
+            many => {
+                return Err(IdError::Ambiguous(
+                    input.to_owned(),
+                    many.iter().map(|&i| ids[i].clone()).collect(),
+                ));
+            }
         }
         prefix = &canonical[..body.len()];
     }
@@ -292,6 +302,19 @@ pub fn resolve_id(input: &str, ids: &[String]) -> Result<usize, IdError> {
         [one] => Ok(*one),
         many => Err(IdError::Ambiguous(input.to_owned(), many.iter().map(|&i| ids[i].clone()).collect())),
     }
+}
+
+/// The symbols every id that `input` can name starts with, as ids are written: the input's
+/// first [`BODY_LENGTH`] symbols, or all of a shorter prefix. `None` if the input is not an
+/// id or a prefix of one. Ids that do not start with them are never among the findings
+/// [`resolve_id`] can return, and neither are they in the same collision as any of those.
+#[must_use]
+pub fn id_key(input: &str) -> Option<String> {
+    let symbols = parse(input.trim())?;
+    if symbols.len() < MIN_PREFIX {
+        return None;
+    }
+    Some(symbols.iter().take(BODY_LENGTH).map(|&s| char::from(ALPHABET[usize::from(s)])).collect())
 }
 
 /// An id without its check symbol.
