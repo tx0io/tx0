@@ -53,9 +53,12 @@ impl Rule for NosqlWhereBuiltFromStrings {
             }
             let Some(value) = property.children().last().map(unparen) else { continue };
             if built(value) {
-                cx.report(value, "the JavaScript of this `$where` is built from strings, so a value in it can run as code")
-                    .note("compare with query operators such as `{ field: value }` or `$expr`, which take values")
-                    .emit();
+                cx.report(
+                    value,
+                    "the JavaScript of this `$where` is built from strings, so a value in it can run as code",
+                )
+                .note("compare with query operators such as `{ field: value }` or `$expr`, which take values")
+                .emit();
             }
         }
     }

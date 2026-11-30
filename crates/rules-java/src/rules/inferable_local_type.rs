@@ -78,7 +78,11 @@ impl Rule for InferableLocalType {
             let mut report =
                 cx.report(ty, "this type repeats the class of the instance created; `var` would infer it");
             if fix {
-                report = report.fix(Applicability::Unsafe, "declare the variable with var", vec![replace(ty, "var")]);
+                report = report.fix(
+                    Applicability::Unsafe,
+                    "declare the variable with var",
+                    vec![replace(ty, "var")],
+                );
             }
             report.emit();
         }

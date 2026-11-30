@@ -50,9 +50,10 @@ fn gradle(content: &str) -> Option<u32> {
     let after = |key: &str| -> Option<u32> {
         content.match_indices(key).find_map(|(at, _)| {
             let rest = &content[at + key.len()..];
-            let rest = rest.trim_start_matches(|c: char| c == ' ' || c == '=' || c == '(' || c == '\'' || c == '"');
+            let rest = rest.trim_start_matches([' ', '=', '(', '\'', '"']);
             let rest = rest.strip_prefix("JavaVersion.").unwrap_or(rest);
-            let rest = rest.strip_prefix("VERSION_").map_or_else(|| rest.to_owned(), |r| r.replacen('_', ".", 1));
+            let rest =
+                rest.strip_prefix("VERSION_").map_or_else(|| rest.to_owned(), |r| r.replacen('_', ".", 1));
             let end = rest.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(rest.len());
             number(&rest[..end])
         })
@@ -99,7 +100,10 @@ mod tests {
         assert_eq!(java_version("<project><modelVersion>4.0.0</modelVersion></project>"), "");
         assert_eq!(java_version("java {\n    sourceCompatibility = JavaVersion.VERSION_1_8\n}\n"), "8");
         assert_eq!(java_version("java { sourceCompatibility = '11' }"), "11");
-        assert_eq!(java_version("java {\n  toolchain {\n    languageVersion = JavaLanguageVersion.of(21)\n  }\n}\n"), "21");
+        assert_eq!(
+            java_version("java {\n  toolchain {\n    languageVersion = JavaLanguageVersion.of(21)\n  }\n}\n"),
+            "21"
+        );
         assert_eq!(java_version("tasks.withType<JavaCompile> { options.release.set(17) }"), "17");
         assert_eq!(java_version("java.sourceCompatibility = JavaVersion.VERSION_17"), "17");
         assert_eq!(java_version("plugins { id 'java' }"), "");

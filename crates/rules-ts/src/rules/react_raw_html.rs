@@ -81,7 +81,8 @@ impl Rule for ReactRawHtml {
                     }
                 }
             }
-            cx.report(html, "this markup is inserted as HTML, and nothing here shows that it is escaped").emit();
+            cx.report(html, "this markup is inserted as HTML, and nothing here shows that it is escaped")
+                .emit();
         }
     }
 }

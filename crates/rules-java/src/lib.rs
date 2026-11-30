@@ -25,8 +25,8 @@ mod summary;
 mod syntax;
 mod taint;
 mod typed;
-pub(crate) mod version;
 pub mod types;
+pub(crate) mod version;
 
 pub use rules::all as rules;
 

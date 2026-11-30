@@ -2130,7 +2130,9 @@ impl ProjectFiles {
             .map(|name| read_capped(&root.join(directory).join(name)))
             .find(Result::is_ok)
             .unwrap_or_else(|| Err(io::Error::from(io::ErrorKind::NotFound)))
-            .map(|bytes| (bytes.len() as u64 <= MAX_FILE_BYTES).then(|| String::from_utf8(bytes).ok()).flatten());
+            .map(|bytes| {
+                (bytes.len() as u64 <= MAX_FILE_BYTES).then(|| String::from_utf8(bytes).ok()).flatten()
+            });
         let found = match read {
             Ok(text) => text.map(Arc::from),
             Err(_) if directory.is_empty() => None,

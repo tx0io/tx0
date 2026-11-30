@@ -49,7 +49,8 @@ fn formatted_sql(arg: SyntaxNode<'_>) -> bool {
     if !KEYWORDS.iter().any(|k| lower.starts_with(k)) {
         return false;
     }
-    let positional: Vec<String> = args.iter().skip(1).map(|a| String::from_utf8_lossy(a.text()).into_owned()).collect();
+    let positional: Vec<String> =
+        args.iter().skip(1).map(|a| String::from_utf8_lossy(a.text()).into_owned()).collect();
     let mut next = 0;
     let mut any = false;
     let mut values = false;
@@ -72,7 +73,7 @@ fn formatted_sql(arg: SyntaxNode<'_>) -> bool {
                 };
                 any = true;
                 let list = template[..i].trim_end().ends_with('(');
-                if !identifier_position(&template[..i]) && !(list && parameter_marks(&name)) {
+                if !(identifier_position(&template[..i]) || (list && parameter_marks(&name))) {
                     values = true;
                 }
                 i = close + 1;

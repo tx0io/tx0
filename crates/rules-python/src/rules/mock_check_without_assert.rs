@@ -67,14 +67,16 @@ impl Rule for MockCheckWithoutAssert {
             if attribute.parent().is_none_or(|p| p.kind() != EXPR_STMT) {
                 continue;
             }
-            let Some(name) = attribute.child_token(IDENT).filter(|t| attribute.last_token() == Some(*t)) else {
+            let Some(name) = attribute.child_token(IDENT).filter(|t| attribute.last_token() == Some(*t))
+            else {
                 continue;
             };
             let text = String::from_utf8_lossy(name.text()).into_owned();
             if !REAL.contains(&text.as_str()) {
                 continue;
             }
-            let mut report = cx.report(attribute, format!("`{text}` is named but not called, so it checks nothing"));
+            let mut report =
+                cx.report(attribute, format!("`{text}` is named but not called, so it checks nothing"));
             if WITHOUT_ARGUMENTS.contains(&text.as_str()) {
                 let range = attribute.text_range();
                 let edit = tx0_diagnostics::Edit {
@@ -89,8 +91,14 @@ impl Rule for MockCheckWithoutAssert {
 }
 
 /// The assertions of `unittest.mock` that take no arguments.
-const WITHOUT_ARGUMENTS: [&str; 6] =
-    ["assert_called", "assert_called_once", "assert_not_called", "assert_awaited", "assert_awaited_once", "assert_not_awaited"];
+const WITHOUT_ARGUMENTS: [&str; 6] = [
+    "assert_called",
+    "assert_called_once",
+    "assert_not_called",
+    "assert_awaited",
+    "assert_awaited_once",
+    "assert_not_awaited",
+];
 
 /// The assertion methods of `unittest.mock`.
 const REAL: [&str; 12] = [
