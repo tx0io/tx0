@@ -113,29 +113,45 @@ pub(crate) fn is_null(body: &Body, value: ValueId) -> bool {
     }
 }
 
+/// The values a body stores in cells, by cell, made once per body: the conditions of every
+/// branch on every path from every acquisition look them up.
+pub(crate) struct CellStores(std::collections::HashSet<(ValueId, ValueId)>);
+
+impl CellStores {
+    pub(crate) fn of(body: &Body) -> Self {
+        let mut stores = std::collections::HashSet::new();
+        for inst in &body.insts {
+            if let Inst::Store { place, value } = inst
+                && let Place::Cell(cell) = *body.place(*place)
+            {
+                stores.insert((cell, *value));
+            }
+        }
+        Self(stores)
+    }
+}
+
 /// For a branch condition, whether it tests `err != nil` (`Some(true)`) or `err == nil`
 /// (`Some(false)`) for the given error value.
-pub(crate) fn tests_error(body: &Body, cond: ValueId, err: ValueId) -> Option<bool> {
+pub(crate) fn tests_error(body: &Body, stores: &CellStores, cond: ValueId, err: ValueId) -> Option<bool> {
     let Some(Inst::Op { op, args, .. }) = body.def_inst(cond) else { return None };
     let [a, b] = body.list(*args) else { return None };
-    let is_err = |v: ValueId| v == err || stored_error(body, v, err);
+    let is_err = |v: ValueId| v == err || stored_error(body, stores, v, err);
     let compares = (is_err(*a) && is_null(body, *b)) || (is_err(*b) && is_null(body, *a));
     match op {
         OpKind::Ne if compares => Some(true),
         OpKind::Eq if compares => Some(false),
-        OpKind::Not => tests_error(body, *a, err).map(|holds| !holds),
+        OpKind::Not => tests_error(body, stores, *a, err).map(|holds| !holds),
         _ => None,
     }
 }
 
 /// Whether a value is read from the cell that the error was stored in. An error variable
 /// that a deferred function literal assigns, such as a named result, lives in a cell.
-fn stored_error(body: &Body, value: ValueId, err: ValueId) -> bool {
+fn stored_error(body: &Body, stores: &CellStores, value: ValueId, err: ValueId) -> bool {
     let Some(Inst::Load { place, .. }) = body.def_inst(value) else { return false };
     let Place::Cell(cell) = *body.place(*place) else { return false };
-    body.insts.iter().any(|inst| {
-        matches!(inst, Inst::Store { place, value } if *body.place(*place) == Place::Cell(cell) && *value == err)
-    })
+    stores.0.contains(&(cell, err))
 }
 
 /// Where the results of the calls of a body are defined: the block and the index of the

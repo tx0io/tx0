@@ -66,7 +66,8 @@ impl Rule for DeadStore {
             if body.flags.contains(BodyFlags::OPAQUE) {
                 continue;
             }
-            let mut keys: Option<Vec<&[u8]>> = None;
+            // Names the function uses on purpose or as keys, gathered once for all its values.
+            let mut kept: Option<std::collections::HashSet<&[u8]>> = None;
             for (index, value) in body.values.iter().enumerate() {
                 let Some(name) = value.name.map(|s| body.symbol(s)) else { continue };
                 if matches!(value.def, Def::Param { .. }) || error_like(name.as_bytes()) || name == "_" {
@@ -99,9 +100,13 @@ impl Rule for DeadStore {
                 // A name before `:` in a composite literal is a field to the lowering, which
                 // cannot tell it from a map key that reads the variable.
                 let function = cx.tree().node(lowered.node);
-                if keys.get_or_insert_with(|| literal_keys(function)).contains(&name.as_bytes())
-                    || discards(function, name.as_bytes())
-                {
+                let kept = kept.get_or_insert_with(|| {
+                    let mut kept: std::collections::HashSet<&[u8]> =
+                        literal_keys(function).into_iter().collect();
+                    kept.extend(discarded(function));
+                    kept
+                });
+                if kept.contains(&name.as_bytes()) {
                     continue;
                 }
                 found.push((target, name.to_owned()));
@@ -134,17 +139,19 @@ fn zero_value(body: &tx0_ir::Body, value: ValueId, node: SyntaxNode<'_>) -> bool
     node.kind() == COMPOSITE_LIT && node.child(LITERAL_VALUE).is_some_and(|v| v.children().next().is_none())
 }
 
-/// Whether a function says `_ = name`, or `_, _ = name, other`, using the variable on
-/// purpose.
-fn discards(function: SyntaxNode<'_>, name: &[u8]) -> bool {
-    function.descendants().filter(|n| n.kind() == ASSIGN_STMT).any(|assign| {
+/// The names a function uses on purpose by saying `_ = name`, or `_, _ = name, other`.
+fn discarded(function: SyntaxNode<'_>) -> Vec<&[u8]> {
+    let mut names = Vec::new();
+    for assign in function.descendants().filter(|n| n.kind() == ASSIGN_STMT) {
         let lists: Vec<_> = assign.children().filter(|n| n.kind() == EXPR_LIST).collect();
-        let [targets, values] = lists.as_slice() else { return false };
-        targets
-            .children()
-            .zip(values.children())
-            .any(|(t, v)| t.text() == b"_" && v.kind() == NAME && v.text() == name)
-    })
+        let [targets, values] = lists.as_slice() else { continue };
+        for (t, v) in targets.children().zip(values.children()) {
+            if t.text() == b"_" && v.kind() == NAME {
+                names.push(v.text());
+            }
+        }
+    }
+    names
 }
 
 /// The names written as keys of composite literals in a function, as `name` in

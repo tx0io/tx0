@@ -3,10 +3,12 @@
 //! its fields, and whether the value may leave the function, where someone else could
 //! release it.
 
+use std::collections::HashMap;
 use tx0_go::kind::{
     AMP, ARG_LIST, ASSIGN_STMT, BINARY_EXPR, CALL_EXPR, EXPR_LIST, NAME, SELECTOR_EXPR, SHORT_VAR_DECL,
     UNARY_EXPR,
 };
+
 use tx0_rule::Context;
 use tx0_syntax::SyntaxNode;
 
@@ -101,10 +103,54 @@ fn non_closing(scopes: &Scopes<'_>, args: SyntaxNode<'_>) -> bool {
         .is_some_and(|(p, f)| NON_CLOSING.iter().any(|(np, nf)| np.as_bytes() == p && nf.as_bytes() == f))
 }
 
+/// The names of a function by the declaration they resolve to, made once for all the
+/// acquisitions in it: walking the function for each of them made a function with
+/// thousands of `os.Open` calls quadratic.
+#[derive(Default)]
+pub(crate) struct Names<'a> {
+    by_function: HashMap<tx0_syntax::NodeId, HashMap<tx0_syntax::TokenId, Vec<SyntaxNode<'a>>>>,
+}
+
+impl<'a> Names<'a> {
+    /// The names in `function` that refer to `target`, in the order of the tree.
+    fn of(
+        &mut self,
+        scopes: &Scopes<'a>,
+        function: SyntaxNode<'a>,
+        target: Target<'a>,
+    ) -> Vec<SyntaxNode<'a>> {
+        let Target::Decl(decl) = target else {
+            return function
+                .descendants()
+                .filter(|n| n.kind() == NAME && scopes.resolve(*n) == target)
+                .collect();
+        };
+        let by_decl = self.by_function.entry(function.id()).or_insert_with(|| {
+            let mut by_decl: HashMap<tx0_syntax::TokenId, Vec<SyntaxNode<'a>>> = HashMap::new();
+            for name in function.descendants().filter(|n| n.kind() == NAME) {
+                if let Target::Decl(d) = scopes.resolve(name) {
+                    by_decl.entry(d.name.id()).or_default().push(name);
+                }
+            }
+            by_decl
+        });
+        // Names of the same declared token refer to the same declaration.
+        by_decl
+            .get(&decl.name.id())
+            .map(|names| names.iter().copied().filter(|n| scopes.resolve(*n) == target).collect())
+            .unwrap_or_default()
+    }
+}
+
 /// What `function` does with the variable `target`.
-pub(crate) fn uses<'a>(scopes: &Scopes<'a>, function: SyntaxNode<'a>, target: Target<'a>) -> Uses<'a> {
+pub(crate) fn uses<'a>(
+    scopes: &Scopes<'a>,
+    names: &mut Names<'a>,
+    function: SyntaxNode<'a>,
+    target: Target<'a>,
+) -> Uses<'a> {
     let mut uses = Uses::default();
-    for name in function.descendants().filter(|n| n.kind() == NAME && scopes.resolve(*n) == target) {
+    for name in names.of(scopes, function, target) {
         let Some(parent) = name.parent() else { continue };
         let kind = parent.kind();
         if kind == EXPR_LIST

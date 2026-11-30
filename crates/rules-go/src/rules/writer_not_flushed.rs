@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::resource::{acquisitions, uses};
+use crate::resource::{Names, acquisitions, uses};
 use crate::scope::Scopes;
 use crate::syntax::called;
 
@@ -57,6 +57,7 @@ impl Rule for WriterNotFlushed {
             return;
         }
         let scopes = Scopes::of(cx);
+        let mut names = Names::default();
         for acquired in acquisitions(cx, &scopes) {
             let Some((package, function)) = called(&scopes, acquired.call) else { continue };
             let needed: &[u8] = match (package, function) {
@@ -69,7 +70,7 @@ impl Rule for WriterNotFlushed {
                 | (b"archive/zip", b"NewWriter") => b"Close",
                 _ => continue,
             };
-            let uses = uses(&scopes, acquired.function, acquired.target);
+            let uses = uses(&scopes, &mut names, acquired.function, acquired.target);
             if uses.escapes || uses.methods.contains(&needed) {
                 continue;
             }

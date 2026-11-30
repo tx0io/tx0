@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::resource::{acquisitions, uses};
+use crate::resource::{Names, acquisitions, uses};
 use crate::scope::{self, Scopes};
 use crate::syntax::{called, method_call};
 
@@ -47,6 +47,7 @@ impl Rule for RowsErrorUnchecked {
             return;
         }
         let scopes = Scopes::of(cx);
+        let mut names = Names::default();
         for acquired in acquisitions(cx, &scopes) {
             let rows = sql
                 && acquired.targets == 2
@@ -56,7 +57,7 @@ impl Rule for RowsErrorUnchecked {
                 continue;
             }
             let step: &[u8] = if rows { b"Next" } else { b"Scan" };
-            let uses = uses(&scopes, acquired.function, acquired.target);
+            let uses = uses(&scopes, &mut names, acquired.function, acquired.target);
             if uses.escapes || !uses.methods.contains(&step) || uses.methods.contains(&&b"Err"[..]) {
                 continue;
             }

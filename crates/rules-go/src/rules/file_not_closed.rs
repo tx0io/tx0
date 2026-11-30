@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
-use crate::resource::{acquisitions, uses};
+use crate::resource::{Names, acquisitions, uses};
 use crate::scope::{self, Scopes};
 use crate::syntax::called;
 
@@ -49,13 +49,14 @@ impl Rule for FileNotClosed {
             return;
         }
         let scopes = Scopes::of(cx);
+        let mut names = Names::default();
         for acquired in acquisitions(cx, &scopes) {
             let Some((b"os", function @ (b"Open" | b"Create" | b"OpenFile" | b"CreateTemp"))) =
                 called(&scopes, acquired.call)
             else {
                 continue;
             };
-            let uses = uses(&scopes, acquired.function, acquired.target);
+            let uses = uses(&scopes, &mut names, acquired.function, acquired.target);
             if uses.escapes || uses.methods.contains(&&b"Close"[..]) {
                 continue;
             }

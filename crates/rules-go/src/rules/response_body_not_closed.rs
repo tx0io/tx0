@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::resource::{acquisitions, uses};
+use crate::resource::{Names, acquisitions, uses};
 use crate::scope::{self, Decl, Scopes, Target};
 use crate::syntax::{called, method_call, unparen};
 
@@ -54,11 +54,12 @@ impl Rule for ResponseBodyNotClosed {
             return;
         }
         let scopes = Scopes::of(cx);
+        let mut names = Names::default();
         for acquired in acquisitions(cx, &scopes) {
             if !requests(&scopes, acquired.call) {
                 continue;
             }
-            let uses = uses(&scopes, acquired.function, acquired.target);
+            let uses = uses(&scopes, &mut names, acquired.function, acquired.target);
             if uses.escapes
                 || uses.escaped_fields.contains(&&b"Body"[..])
                 || uses.field_methods.contains(&(&b"Body"[..], &b"Close"[..]))

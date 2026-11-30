@@ -2,7 +2,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule, Triggers};
 
 use super::info;
-use crate::resource::{acquisitions, uses};
+use crate::resource::{Names, acquisitions, uses};
 use crate::scope::{self, Scopes};
 use crate::syntax::method_call;
 
@@ -49,12 +49,13 @@ impl Rule for TransactionNotRolledBack {
             return;
         }
         let scopes = Scopes::of(cx);
+        let mut names = Names::default();
         for acquired in acquisitions(cx, &scopes) {
             let Some((_, b"Begin" | b"BeginTx")) = method_call(acquired.call) else { continue };
             if acquired.targets != 2 {
                 continue;
             }
-            let uses = uses(&scopes, acquired.function, acquired.target);
+            let uses = uses(&scopes, &mut names, acquired.function, acquired.target);
             if uses.escapes || uses.methods.contains(&&b"Rollback"[..]) {
                 continue;
             }

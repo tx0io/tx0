@@ -5,7 +5,7 @@ use tx0_rule::{Context, Rule};
 
 use super::info;
 use crate::lower::Lowering;
-use crate::paths::{Effect, calls, calls_static, open_returns, tests_error};
+use crate::paths::{CellStores, Effect, calls, calls_static, open_returns, tests_error};
 
 /// ```go
 /// f, err := os.Open(path)
@@ -82,6 +82,7 @@ impl Rule for ResourceOpenOnReturn {
             if body.flags.contains(BodyFlags::OPAQUE) {
                 continue;
             }
+            let stores = CellStores::of(body);
             for (block, start, call) in calls(body) {
                 let ([value, err] | [value, err, ..]) = body.list(call.dsts) else { continue };
                 if !calls_static(body, call, &ACQUIRE) {
@@ -100,8 +101,8 @@ impl Rule for ResourceOpenOnReturn {
                     if closes(inst) || escapes(body, inst, value) { Effect::Ends } else { Effect::Keeps }
                 };
                 let failed = |cond: ValueId| {
-                    tests_error(body, cond, err)
-                        .or_else(|| tests_error(body, cond, value).map(|non_nil| !non_nil))
+                    tests_error(body, &stores, cond, err)
+                        .or_else(|| tests_error(body, &stores, cond, value).map(|non_nil| !non_nil))
                 };
                 let name = body.value(value).name.map_or_else(String::new, |s| body.symbol(s).to_owned());
                 for at in open_returns(body, block, start, &[value], &effect, &failed) {
