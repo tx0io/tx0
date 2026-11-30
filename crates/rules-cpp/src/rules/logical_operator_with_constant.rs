@@ -14,7 +14,7 @@ impl LogicalOperatorWithConstant {
     pub(crate) fn new() -> Self {
         Self(info(
             "logical-operator-with-constant",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`&&` or `||` has an integer literal other than 0 or 1 as an operand, where a bitwise operator was likely meant",

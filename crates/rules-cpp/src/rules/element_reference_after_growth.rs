@@ -38,7 +38,7 @@ impl ElementReferenceAfterGrowth {
     pub(crate) fn new() -> Self {
         Self(info(
             "element-reference-after-growth",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-416"],
             "a reference, pointer or iterator into a vector or string is used after the container may have reallocated",

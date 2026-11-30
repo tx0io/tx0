@@ -34,7 +34,7 @@ impl MutexLockedTwice {
     pub(crate) fn new() -> Self {
         Self(info(
             "mutex-locked-twice",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug", "concurrency", "cwe-667"],
             "a mutex that is not recursive is locked again by the thread that holds it",

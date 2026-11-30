@@ -19,7 +19,7 @@ impl OverflowCheckReliesOnWrap {
     pub(crate) fn new() -> Self {
         Self(info(
             "overflow-check-relies-on-wrap",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-190"],
             "an overflow is tested by comparing `a + b` with `a`, which relies on wrapping that signed integers and pointers do not do",

@@ -20,7 +20,7 @@ impl IndexAfterReserve {
     pub(crate) fn new() -> Self {
         Self(info(
             "index-after-reserve",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-787"],
             "an empty vector is indexed after `reserve`, which allocates memory but adds no elements",

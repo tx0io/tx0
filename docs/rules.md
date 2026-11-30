@@ -2089,8 +2089,8 @@ Files, connections, cancel functions and other resources that are not released.
 | `tx0/cpp:use-after-close` | default | warning | fast | bug, cwe-672 | a stream or directory is used after it was closed |
 | `tx0/cpp:leak-on-early-return` | recommended | warning | fast | bug, cwe-401 | a function returns without freeing memory it allocated and still holds only in a local variable |
 | `tx0/cpp:realloc-same-pointer` | recommended | warning | fast | bug, cwe-401 | the result of `realloc` is assigned to the pointer it was given, which is lost if it fails |
-| `tx0/cpp:stream-not-closed` | recommended | warning | fast | bug, cwe-775 | a function returns while a stream or directory it opened is still open |
 | `tx0/cpp:unique-ptr-release-discarded` | recommended | error | fast | bug, cwe-401 | the pointer that `release()` of a `std::unique_ptr` returns is dropped, and the object is never deleted |
+| `tx0/cpp:stream-not-closed` | strict | warning | fast | bug, cwe-775 | a function returns while a stream or directory it opened is still open |
 
 #### SQL
 
@@ -2500,10 +2500,10 @@ Races, locks, threads, goroutines, coroutines and async code.
 | `tx0/cpp:unnamed-lock` | default | error | fast | bug, concurrency | a lock object is created as a temporary, which unlocks again at the end of the statement |
 | `tx0/cpp:condition-wait-without-predicate` | recommended | warning | fast | bug, concurrency | a condition variable is waited on without a predicate or loop, so spurious and missed wake-ups go unnoticed |
 | `tx0/cpp:detached-thread-captures-by-reference` | recommended | warning | fast | bug, concurrency, cwe-416 | a thread that is detached runs a lambda capturing by reference, which may outlive the variables it refers to |
-| `tx0/cpp:double-checked-lock-not-atomic` | recommended | warning | fast | bug, concurrency, cwe-362 | a variable is tested before and after taking a lock, and the first test reads it without the lock and without `std::atomic` |
 | `tx0/cpp:local-mutex` | recommended | warning | fast | bug, concurrency | a mutex is a local variable of the function that locks it, so each call locks its own mutex and nothing is protected |
-| `tx0/cpp:mutex-locked-twice` | recommended | warning | fast | bug, concurrency, cwe-667 | a mutex that is not recursive is locked again by the thread that holds it |
+| `tx0/cpp:double-checked-lock-not-atomic` | strict | warning | fast | bug, concurrency, cwe-362 | a variable is tested before and after taking a lock, and the first test reads it without the lock and without `std::atomic` |
 | `tx0/cpp:manual-mutex-locking` | strict | note | fast | concurrency | a function calls `lock()` and `unlock()` on a mutex itself, which leaves it locked when an exception or early return comes between |
+| `tx0/cpp:mutex-locked-twice` | strict | warning | fast | bug, concurrency, cwe-667 | a mutex that is not recursive is locked again by the thread that holds it |
 
 ### `reliability/memory-safety`
 
@@ -2659,26 +2659,26 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/cpp:use-after-free` | default | warning | fast | bug, cwe-416 | memory is used through a pointer after the pointer was freed |
 | `tx0/cpp:view-of-temporary-string` | default | error | fast | bug, cwe-416 | a `std::string_view` is initialized from a temporary string, which is destroyed at the end of the statement |
 | `tx0/cpp:array-drops-terminator` | recommended | warning | fast | bug, cwe-170 | a character array is initialized with a string exactly as long as the array, leaving out the terminating zero |
-| `tx0/cpp:copy-assignment-not-self-safe` | recommended | warning | fast | bug, cwe-416 | a copy assignment operator deletes a member before it reads the source, which is the same object on self-assignment |
-| `tx0/cpp:element-reference-after-growth` | recommended | warning | fast | bug, cwe-416 | a reference, pointer or iterator into a vector or string is used after the container may have reallocated |
-| `tx0/cpp:index-after-reserve` | recommended | warning | fast | bug, cwe-787 | an empty vector is indexed after `reserve`, which allocates memory but adds no elements |
 | `tx0/cpp:lambda-returned-with-reference-captures` | recommended | warning | fast | bug, cwe-562 | a function returns a lambda that captures its locals or parameters by reference, which dangle once it returns |
 | `tx0/cpp:malloc-strlen` | recommended | warning | fast | bug | memory for a copy of a string is allocated without room for its terminating zero |
 | `tx0/cpp:move-of-forwarding-reference` | recommended | warning | fast | bug | a forwarding reference is passed on with `std::move`, which moves from lvalues the caller still owns |
 | `tx0/cpp:putenv-local-buffer` | recommended | warning | fast | bug, cwe-562 | `putenv` is given a local array, which the environment keeps using after the function returns |
 | `tx0/cpp:reference-to-local-returned` | recommended | error | fast | bug, cwe-562 | a function that returns a reference returns a local variable or by-value parameter, which is destroyed when the function returns |
-| `tx0/cpp:reference-to-temporary-from-min-max` | recommended | warning | fast | bug, cwe-416 | a reference is bound to the result of `std::min`, `std::max` or `std::clamp` with a temporary argument |
-| `tx0/cpp:self-initialization` | recommended | warning | fast | bug, cwe-457 | a variable is initialized with its own value, which is indeterminate at that point |
 | `tx0/cpp:shared-ptr-from-this` | recommended | warning | fast | bug | a `std::shared_ptr` is created from `this`, which starts a second, independent owner count for the object |
 | `tx0/cpp:sizeof-container` | recommended | warning | fast | bug | `sizeof` is applied to a standard container or string, which gives the size of the object and not of its elements |
-| `tx0/cpp:sizeof-division-mismatch` | recommended | warning | fast | bug | the size of one array is divided by the size of an element of another array |
 | `tx0/cpp:smart-pointer-of-c-allocation` | recommended | warning | fast | bug, cwe-762 | a smart pointer without a deleter owns memory or a stream from the C library, which it releases with `delete` |
 | `tx0/cpp:sscanf-unbounded-string` | recommended | warning | fast | security, cwe-120 | `sscanf` copies a word of its input into a buffer with no limit on its length |
 | `tx0/cpp:strncpy-source-length` | recommended | warning | fast | bug, security | the limit of `strncpy` is the length of its source |
 | `tx0/cpp:unchecked-allocation-use` | recommended | warning | fast | bug, cwe-690 | memory from `malloc` is used right away without a test that the allocation succeeded |
 | `tx0/cpp:use-after-move` | recommended | warning | fast | bug | a local variable is read after it was passed to `std::move`, when its value is unspecified |
+| `tx0/cpp:copy-assignment-not-self-safe` | strict | warning | fast | bug, cwe-416 | a copy assignment operator deletes a member before it reads the source, which is the same object on self-assignment |
+| `tx0/cpp:element-reference-after-growth` | strict | warning | fast | bug, cwe-416 | a reference, pointer or iterator into a vector or string is used after the container may have reallocated |
+| `tx0/cpp:index-after-reserve` | strict | warning | fast | bug, cwe-787 | an empty vector is indexed after `reserve`, which allocates memory but adds no elements |
 | `tx0/cpp:local-address-in-global` | strict | warning | fast | bug, cwe-562 | the address of a local variable is stored in a global variable, where it outlives the variable |
 | `tx0/cpp:maybe-uninitialized-read` | strict | warning | fast | bug, cwe-457 | a local variable is read where some path to the read never assigned it |
+| `tx0/cpp:reference-to-temporary-from-min-max` | strict | warning | fast | bug, cwe-416 | a reference is bound to the result of `std::min`, `std::max` or `std::clamp` with a temporary argument |
+| `tx0/cpp:self-initialization` | strict | warning | fast | bug, cwe-457 | a variable is initialized with its own value, which is indeterminate at that point |
+| `tx0/cpp:sizeof-division-mismatch` | strict | warning | fast | bug | the size of one array is divided by the size of an element of another array |
 | `tx0/cpp:unbounded-sprintf` | strict | warning | fast | security, cwe-120 | `sprintf` writes formatted text into a buffer whose size it does not know |
 | `tx0/cpp:unbounded-string-copy` | strict | warning | fast | security, cwe-120 | a string is copied or appended with a function that does not know the size of the destination |
 
@@ -2854,10 +2854,10 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | `tx0/cpp:unsigned-zero-comparison` | default | warning | fast | bug | an unsigned value is tested for being negative |
 | `tx0/cpp:floating-loop-counter` | recommended | warning | fast | bug | a loop counts with a floating variable, so rounding changes how often it runs |
 | `tx0/cpp:integer-division-to-floating` | recommended | warning | fast | bug, cwe-682 | an integer division is stored in a floating variable, after its fraction is already lost |
-| `tx0/cpp:overflow-check-relies-on-wrap` | recommended | warning | fast | bug, cwe-190 | an overflow is tested by comparing `a + b` with `a`, which relies on wrapping that signed integers and pointers do not do |
 | `tx0/cpp:signed-one-bit-field` | recommended | warning | fast | bug | a bit-field of one bit has a signed type, so it holds 0 and -1 rather than 0 and 1 |
 | `tx0/cpp:allocation-size-product` | strict | warning | fast | security, cwe-190 | the size given to `malloc` or `realloc` is a product that may overflow unchecked |
 | `tx0/cpp:negative-left-shift` | strict | warning | fast | bug | a negative value is shifted left |
+| `tx0/cpp:overflow-check-relies-on-wrap` | strict | warning | fast | bug, cwe-190 | an overflow is tested by comparing `a + b` with `a`, which relies on wrapping that signed integers and pointers do not do |
 | `tx0/cpp:shift-into-sign-bit` | strict | warning | fast | bug | a constant `int` is shifted left into or past its sign bit |
 
 #### SQL
@@ -3077,11 +3077,11 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/cpp:feof-loop` | recommended | warning | fast | bug | a loop tests `feof` before reading, so it runs once more after the last read fails |
 | `tx0/cpp:identical-branches` | recommended | warning | fast | bug | both branches of an if-else or a conditional expression are the same |
 | `tx0/cpp:impossible-condition` | recommended | warning | fast | bug, cwe-570 | two comparisons of the same value with constants make a condition that is always false or always true |
-| `tx0/cpp:impossible-mask-comparison` | recommended | warning | fast | bug, cwe-570 | the result of `&` or `\|` with a constant is compared with a value it can never equal |
 | `tx0/cpp:loop-variable-too-small` | recommended | warning | fast | bug | a loop counter of type `char` or `short` is compared with a wider bound, so it may wrap around before reaching it |
 | `tx0/cpp:missing-return-value` | recommended | warning | fast | bug | a function that returns a value can reach its end without a return statement |
 | `tx0/cpp:comma-in-condition` | strict | warning | fast | bug | the condition of an `if` or loop is a comma expression, so only its last part decides |
 | `tx0/cpp:goto-into-block` | strict | warning | fast | bug | a `goto` jumps into a block past declarations that initialize variables |
+| `tx0/cpp:impossible-mask-comparison` | strict | warning | fast | bug, cwe-570 | the result of `&` or `\|` with a constant is compared with a value it can never equal |
 
 #### Kubernetes, GitHub Actions and Compose (YAML)
 
@@ -3395,11 +3395,11 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/cpp:allocation-function-without-pair` | recommended | warning | fast | bug | a class or file defines `operator new` without the matching `operator delete`, or the other way round |
 | `tx0/cpp:declaration-in-namespace-std` | recommended | error | fast | bug | a file declares something new in namespace `std`, which the standard makes undefined behaviour |
 | `tx0/cpp:function-name-in-lambda` | recommended | warning | fast | bug | `__func__` or `__FUNCTION__` is used inside a lambda, where it names the lambda's call operator and not the enclosing function |
-| `tx0/cpp:logical-operator-with-constant` | recommended | warning | fast | bug | `&&` or `\|\|` has an integer literal other than 0 or 1 as an operand, where a bitwise operator was likely meant |
 | `tx0/cpp:member-initializer-order` | recommended | warning | fast | bug | the member initializers of a constructor are written in another order than the members are declared, which is the order that runs |
 | `tx0/cpp:not-precedence` | recommended | warning | fast | bug | a negation with `!` is compared with a value that is not a truth value |
 | `tx0/cpp:polymorphic-parameter-by-value` | recommended | warning | fast | bug | a parameter of a class type with virtual functions is taken by value, which slices objects of derived classes |
 | `tx0/cpp:void-main` | recommended | warning | fast | bug | `main` is defined to return `void` instead of `int` |
+| `tx0/cpp:logical-operator-with-constant` | strict | warning | fast | bug | `&&` or `\|\|` has an integer literal other than 0 or 1 as an operand, where a bitwise operator was likely meant |
 | `tx0/cpp:macro-body-unparenthesized` | strict | warning | fast | bug | a macro that stands for an expression with an operator has no parentheses around it |
 | `tx0/cpp:macro-parameter-unparenthesized` | strict | warning | fast | bug | a parameter of a macro is used next to an operator without parentheses around it |
 

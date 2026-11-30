@@ -29,7 +29,7 @@ impl StreamNotClosed {
     pub(crate) fn new() -> Self {
         Self(info(
             "stream-not-closed",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-775"],
             "a function returns while a stream or directory it opened is still open",

@@ -20,7 +20,7 @@ impl SizeofDivisionMismatch {
     pub(crate) fn new() -> Self {
         Self(info(
             "sizeof-division-mismatch",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "the size of one array is divided by the size of an element of another array",

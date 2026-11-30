@@ -23,7 +23,7 @@ impl SelfInitialization {
     pub(crate) fn new() -> Self {
         Self(info(
             "self-initialization",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-457"],
             "a variable is initialized with its own value, which is indeterminate at that point",

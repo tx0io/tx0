@@ -28,7 +28,7 @@ impl CopyAssignmentNotSelfSafe {
     pub(crate) fn new() -> Self {
         Self(info(
             "copy-assignment-not-self-safe",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-416"],
             "a copy assignment operator deletes a member before it reads the source, which is the same object on self-assignment",

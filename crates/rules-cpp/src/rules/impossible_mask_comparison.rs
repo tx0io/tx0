@@ -19,7 +19,7 @@ impl ImpossibleMaskComparison {
     pub(crate) fn new() -> Self {
         Self(info(
             "impossible-mask-comparison",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-570"],
             "the result of `&` or `|` with a constant is compared with a value it can never equal",

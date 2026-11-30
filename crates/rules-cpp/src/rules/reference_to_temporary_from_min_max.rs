@@ -30,7 +30,7 @@ impl ReferenceToTemporaryFromMinMax {
     pub(crate) fn new() -> Self {
         Self(info(
             "reference-to-temporary-from-min-max",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-416"],
             "a reference is bound to the result of `std::min`, `std::max` or `std::clamp` with a temporary argument",

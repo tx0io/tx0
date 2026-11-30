@@ -27,7 +27,7 @@ impl DoubleCheckedLockNotAtomic {
     pub(crate) fn new() -> Self {
         Self(info(
             "double-checked-lock-not-atomic",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug", "concurrency", "cwe-362"],
             "a variable is tested before and after taking a lock, and the first test reads it without the lock and without `std::atomic`",
