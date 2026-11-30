@@ -72,7 +72,7 @@ impl Rule for SqlBuiltFromStrings {
 }
 
 /// How a query is built from values, if it is.
-fn formatted(query: SyntaxNode<'_>) -> Option<&'static str> {
+pub(super) fn formatted(query: SyntaxNode<'_>) -> Option<&'static str> {
     match query.kind() {
         k if k == STRING_LIT => query
             .children()
@@ -105,7 +105,7 @@ fn formatted(query: SyntaxNode<'_>) -> Option<&'static str> {
 }
 
 /// Whether the first string part of a query starts with an SQL keyword.
-fn starts_with_sql(query: SyntaxNode<'_>) -> bool {
+pub(super) fn starts_with_sql(query: SyntaxNode<'_>) -> bool {
     let first = query.descendants().find(|n| n.kind() == STRING_LIT);
     let Some(first) = first.or_else(|| (query.kind() == STRING_LIT).then_some(query)) else { return false };
     let mut text = String::new();

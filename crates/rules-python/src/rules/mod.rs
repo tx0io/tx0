@@ -88,6 +88,7 @@ mod default_fixture_scope;
 mod defaultdict_factory_keyword;
 mod dependency_without_annotated;
 mod deprecated_logger_warn;
+mod digest_compared_with_equals;
 mod discarded_result;
 mod django_debug_setting;
 mod django_form_all_fields;
@@ -126,6 +127,7 @@ mod except_shadowed;
 mod exception_name_suffix;
 mod exit_reraises_exception;
 mod explicit_super_arguments;
+mod fastapi_debug;
 mod file_io_in_async;
 mod file_not_closed;
 mod finally_jump;
@@ -221,6 +223,7 @@ mod module_naming;
 mod multiple_imports_per_line;
 mod multiple_statements_per_line;
 mod mutable_default_argument;
+mod naive_aware_datetime_mixed;
 mod naive_datetime_now;
 mod naive_utc_datetime;
 mod nan_equality;
@@ -251,6 +254,7 @@ mod parameter_naming;
 mod parameter_overwritten;
 mod parametrize_without_cases;
 mod parenthesized_condition;
+mod password_hashed_with_digest;
 mod patch_with_constant_lambda;
 mod patch_without_spec;
 mod pipeline_without_memory;
@@ -345,6 +349,7 @@ mod slots_conflict;
 mod special_method_arity;
 mod special_method_wrong_literal;
 mod sql_built_from_strings;
+mod sql_formatted_before_execution;
 mod ssh_unknown_host_accepted;
 mod standalone_assignment_expression;
 mod star_handler_group_type;
@@ -371,7 +376,9 @@ mod testclient_data_for_body;
 mod tf_gather_validate_indices;
 mod tls_verify_disabled;
 mod todo_comment;
+mod token_expiry_ignored;
 mod token_signature_ignored;
+mod token_without_expiry;
 mod too_many_fields;
 mod too_many_locals;
 mod too_many_parameters;
@@ -853,6 +860,13 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(yield_without_finally::YieldWithoutFinally::new()),
         Box::new(zip_without_strict::ZipWithoutStrict::new()),
         Box::new(none_dereference_across_calls::NoneDereferenceAcrossCalls::new()),
+        Box::new(sql_formatted_before_execution::SqlFormattedBeforeExecution::new()),
+        Box::new(password_hashed_with_digest::PasswordHashedWithDigest::new()),
+        Box::new(naive_aware_datetime_mixed::NaiveAwareDatetimeMixed::new()),
+        Box::new(fastapi_debug::FastapiDebug::new()),
+        Box::new(digest_compared_with_equals::DigestComparedWithEquals::new()),
+        Box::new(token_without_expiry::TokenWithoutExpiry::new()),
+        Box::new(token_expiry_ignored::TokenExpiryIgnored::new()),
     ];
     rules.extend(taint_flows::rules());
     rules
