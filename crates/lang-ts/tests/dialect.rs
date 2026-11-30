@@ -109,3 +109,61 @@ fn flow_syntax_needs_the_pragma() {
     assert!(!tx0_ts::parse(text.as_bytes(), Dialect::JAVASCRIPT).errors().is_empty());
     assert!(tx0_ts::parse(text.as_bytes(), Dialect::FLOW).errors().is_empty());
 }
+
+#[test]
+fn flow_multiline_signatures() {
+    support::check_clean(
+        "// @flow\nfunction isArrayLike<ItemT>(\n  data: ?Readonly<$ArrayLike<ItemT>>,\n): implies data is Readonly<$ArrayLike<ItemT>> {\n  return data != null;\n}\n",
+        Dialect::FLOW,
+    );
+    support::check_clean(
+        "// @flow\nclass A {\n  _getItem = (\n    data: $ArrayLike<ItemT>,\n    index: number,\n  ): ?(ItemT | ReadonlyArray<ItemT>) => {\n    return data[index];\n  };\n}\n",
+        Dialect::FLOW,
+    );
+}
+
+#[test]
+fn flow_class_property_arrows_keep_their_return_types() {
+    // The `=>` after a return type in a class property is the arrow's, also after a maybe
+    // type, so the arrow and the rest of the class parse as members.
+    let text = "\
+// @flow
+function isArrayLike<T>(data: ?$ArrayLike<T>): implies data is $ArrayLike<T> {
+  return data != null;
+}
+class List<ItemT> extends React.PureComponent<Props> {
+  _getItemCount = (data: ?$ArrayLike<ItemT>): number => {
+    return this.props.numColumns;
+  };
+  _getItem = (data: $ArrayLike<ItemT>, index: number): ?(ItemT | ReadonlyArray<ItemT>) => {
+    return data[index];
+  };
+  _render = (): ?(string => void) => null;
+  _keys = (): Array<?string> => [];
+  _cb = (cb: ?(info: {viewable: Array<T>, ...}) => void): void => {};
+  _create(onChanged: ?(info: {changed: Array<T>, ...}) => void) {
+    return (info: {changed: Array<T>}) => onChanged?.(info);
+  }
+  _generic = <T,>(x: T): T => x;
+  static defaultProps: {|x: number|} = {x: 1};
+}
+const o = {f: (x: ?number): ?number => x, g: async (): Promise<?T> => null};
+const [location: string, manifest: Manifest] = pkg;
+export default class Safe<Props, State extends interface {}> extends React.PureComponent<Props, State> {}
+function create<Props extends {...}, C extends component(...Props)>(c: C): component(ref: Ref, ...Props) renders C {}
+export hook useFragment<T: {...}>(fragment: T, key: ?string): ?T {
+  return key == null ? null : fragment;
+}
+const testWithArg = <TestArgType>(arg: TestArgType, name: string): Task => run(arg, name);
+it('works', async (args, flags): Promise<void> => {
+  await run(args, flags);
+});
+const element = <b>(beta)</b>;
+const Typed = List as component<ItemT, S extends Base<ItemT> = Base<ItemT>>(ref?: Ref, ...Props);
+";
+    let tree = support::check_clean(text, Dialect::FLOW);
+    let class = tree.root().descendants().find(|n| n.kind() == tx0_ts::kind::CLASS_DECL).unwrap();
+    let body = class.descendants().find(|n| n.kind() == tx0_ts::kind::CLASS_BODY).unwrap();
+    let members = body.children().count();
+    assert_eq!(members, 8, "{}", tree.dump());
+}

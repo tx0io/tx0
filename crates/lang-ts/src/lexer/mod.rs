@@ -680,7 +680,13 @@ impl Lexer<'_> {
         let byte = |offset: usize| self.text.get(offset).copied().unwrap_or(0);
         match byte(next) {
             b',' => true,
-            b'>' => self.generic_signatures && byte(chars::skip_trivia(self.text, next + 1)) == b'(',
+            b'>' => {
+                let open = chars::skip_trivia(self.text, next + 1);
+                byte(open) == b'('
+                    && (self.generic_signatures || self.dialect.flow && self.arrow_after_parens(open))
+            }
+            // In Flow, a bound: `<T: Bound>`. A JSX name with a namespace has no space there.
+            b':' if self.dialect.flow => byte(next + 1).is_ascii_whitespace(),
             b'=' => !matches!(byte(next + 1), b'=' | b'>'),
             _ => match chars::word(self.text, next) {
                 Some(end) if &self.text[next..end] == b"extends" => {
@@ -695,6 +701,38 @@ impl Lexer<'_> {
                 _ => false,
             },
         }
+    }
+
+    /// For Flow's generic arrow functions written `<T>(x: T): T => x` in files with JSX:
+    /// whether the parenthesis at `open` is closed, and an arrow or a return type follows,
+    /// which a parenthesis in the text of an element, as in `<b>(beta)</b>`, is not. The
+    /// scan skips strings and stops at the end of the file or after a few thousand bytes.
+    fn arrow_after_parens(&self, open: usize) -> bool {
+        let mut depth = 0usize;
+        let mut at = open;
+        let end = self.text.len().min(open + 4096);
+        while at < end {
+            match self.text[at] {
+                b'(' => depth += 1,
+                b')' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        let next = chars::skip_trivia(self.text, at + 1);
+                        let rest = self.text.get(next..).unwrap_or_default();
+                        return rest.starts_with(b"=>") || rest.starts_with(b":");
+                    }
+                }
+                quote @ (b'"' | b'\'' | b'`') => {
+                    at += 1;
+                    while at < end && self.text[at] != quote && self.text[at] != b'\n' {
+                        at += if self.text[at] == b'\\' { 2 } else { 1 };
+                    }
+                }
+                _ => {}
+            }
+            at += 1;
+        }
+        false
     }
 
     fn close_brace(&mut self, start: usize, flags: &mut u8) -> SyntaxKind {

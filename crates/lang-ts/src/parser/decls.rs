@@ -208,6 +208,16 @@ pub(super) fn at_declaration_start(p: &mut P<'_, '_>) -> bool {
             USING_KW => return using_ahead(p, n),
             AWAIT_KW => return p.nth_at(n + 1, USING_KW) && using_ahead(p, n + 1),
             INTERFACE_KW | TYPE_KW => return p.nth_is_identifier(n + 1) && !p.newline_before(n + 1),
+            // A Flow hook, `hook useThing(x: T): U { ... }`, declared as a function.
+            IDENT
+                if p.dialect.flow
+                    && p.nth_is_identifier(n + 1)
+                    && !p.newline_before(n + 1)
+                    && matches!(p.nth(n + 2), L_PAREN | LT)
+                    && p.nth_text(n) == b"hook" =>
+            {
+                return true;
+            }
             IDENT if p.dialect.flow && p.nth_at(n + 1, TYPE_KW) && p.nth_text(n) == b"opaque" => {
                 return p.nth_is_identifier(n + 2) && !p.newline_before(n + 1);
             }
@@ -286,6 +296,14 @@ fn declaration_rest(p: &mut P<'_, '_>, m: Marker, seen: Seen) {
         }
         INTERFACE_KW => interface_decl(p, m),
         TYPE_KW => type_alias(p, m),
+        IDENT
+            if p.dialect.flow
+                && p.nth_is_identifier(1)
+                && matches!(p.nth(2), L_PAREN | LT)
+                && p.nth_text(0) == b"hook" =>
+        {
+            function_decl(p, m, seen);
+        }
         // A Flow opaque type, `opaque type T: Super = U`.
         IDENT if p.dialect.flow && p.nth_at(1, TYPE_KW) && p.nth_text(0) == b"opaque" => {
             p.bump();
@@ -425,6 +443,10 @@ fn array_pattern(p: &mut P<'_, '_>) {
         let element = p.start();
         p.eat(DOT3);
         binding(p);
+        // Flow lets an element of an array pattern have a type, `[a: string, b: T]`.
+        if p.dialect.flow {
+            types::type_annotation_opt(p);
+        }
         if p.eat(EQ) {
             pattern_initializer(p);
         }
@@ -532,7 +554,7 @@ pub(super) fn body(p: &mut P<'_, '_>, generator: bool, is_async: bool, body_requ
 
 pub(super) fn param_list(p: &mut P<'_, '_>) {
     let m = p.start();
-    let context = p.context.with(Context::NO_IN, false);
+    let context = p.context.with(Context::NO_IN, false).with(Context::NO_BARE_ARROW, false);
     p.with_context(context, |p| {
         p.comma_list(L_PAREN, R_PAREN, |p| {
             if at_param_start(p, 0) {

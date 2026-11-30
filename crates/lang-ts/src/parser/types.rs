@@ -23,17 +23,13 @@ pub(super) fn type_(p: &mut P<'_, '_>) -> Option<Done> {
     result
 }
 
+/// In the return type of an arrow function in a Flow file, a `=>` outside brackets is the
+/// arrow's, also after a prefix such as the `?` of a maybe type, as in
+/// `(x): ?(A | B) => body`; inside brackets it may start a function type again, so the
+/// brackets of types clear [`Context::NO_BARE_ARROW`].
 fn type_inner(p: &mut P<'_, '_>) -> Option<Done> {
-    // Only the outermost type of an arrow's return type leaves `=>` to the arrow.
     let bare_arrow = p.dialect.flow && !p.has(Context::NO_BARE_ARROW);
-    let context = p.context.with(Context::NO_BARE_ARROW, false);
-    p.with_context(context, |p| type_inner_rest(p, bare_arrow))
-}
-
-fn type_inner_rest(p: &mut P<'_, '_>, bare_arrow: bool) -> Option<Done> {
-    if p.dialect.flow
-        && p.at(L_PAREN)
-        && p.closer_of(p.pos()).is_some_and(|close| p.kind_at(close + 1) == ARROW)
+    if bare_arrow && p.at(L_PAREN) && p.closer_of(p.pos()).is_some_and(|close| p.kind_at(close + 1) == ARROW)
     {
         return Some(flow_function_type(p));
     }
@@ -75,8 +71,13 @@ fn type_allowing_conditional(p: &mut P<'_, '_>) -> Option<Done> {
 
 /// A return type: a type, or a type predicate `x is T`.
 pub(super) fn type_or_predicate(p: &mut P<'_, '_>) -> Option<Done> {
-    if p.at_identifier() && p.nth_at(1, IS_KW) && !p.newline_before(1) {
+    // Flow's one-sided type guard, `implies x is T`: a name before the predicate.
+    let implies = p.dialect.flow && p.at_identifier() && p.nth_is_identifier(1) && p.nth_at(2, IS_KW);
+    if implies || p.at_identifier() && p.nth_at(1, IS_KW) && !p.newline_before(1) {
         let m = p.start();
+        if implies {
+            p.bump();
+        }
         p.bump();
         p.bump();
         type_allowing_conditional(p);
@@ -161,29 +162,56 @@ fn function_type(p: &mut P<'_, '_>) -> Done {
 /// `(x: T) => U`, is a parameter as in TypeScript.
 fn flow_function_type(p: &mut P<'_, '_>) -> Done {
     let m = p.start();
+    flow_params(p);
+    if p.expect(ARROW) {
+        type_or_predicate(p);
+    }
+    m.complete(p, FUNCTION_TYPE)
+}
+
+/// The parameters of a Flow function or component type: types with or without names, and
+/// `...` before one.
+fn flow_params(p: &mut P<'_, '_>) {
     let list = p.start();
     p.comma_list(L_PAREN, R_PAREN, |p| {
         let named = |p: &mut P<'_, '_>, n: usize| {
-            p.nth_is_identifier(n)
+            (p.nth_is_identifier(n) || p.nth_at(n, STRING))
                 && (p.nth_at(n + 1, COLON) || p.nth_at(n + 1, QUESTION) && p.nth_at(n + 2, COLON))
         };
         let rest = usize::from(p.at(DOT3));
-        if named(p, rest) {
+        if named(p, rest) && !p.nth_at(rest, STRING) {
             decls::param(p);
             return true;
         }
-        if !p.at(DOT3) && !at_type_start(p, 0, false) {
+        if !p.at(DOT3) && !at_type_start(p, 0, false) && !named(p, 0) {
             return false;
         }
         let param = p.start();
         p.eat(DOT3);
-        type_allowing_conditional(p);
+        if named(p, 0) {
+            // A quoted name of a component's property, as in `'aria-label': string`.
+            p.bump();
+            p.eat(QUESTION);
+            type_annotation_opt(p);
+        } else {
+            type_allowing_conditional(p);
+        }
         param.complete(p, PARAM);
         true
     });
     list.complete(p, PARAM_LIST);
-    if p.expect(ARROW) {
-        type_or_predicate(p);
+}
+
+/// A Flow component type, `component(x: T, ...Rest) renders R`, with optional type
+/// parameters after `component`.
+fn flow_component_type(p: &mut P<'_, '_>) -> Done {
+    let m = p.start();
+    p.bump();
+    type_params_opt(p);
+    flow_params(p);
+    if p.at_identifier() && p.nth_text(0) == b"renders" {
+        p.bump();
+        type_(p);
     }
     m.complete(p, FUNCTION_TYPE)
 }
@@ -285,7 +313,8 @@ fn postfix_type(p: &mut P<'_, '_>) -> Option<Done> {
                 let m = ty.precede(p);
                 p.bump();
                 if at_type_start(p, 0, false) {
-                    type_allowing_conditional(p);
+                    let context = p.context.with(Context::NO_BARE_ARROW, false);
+                    p.with_context(context, type_allowing_conditional);
                     p.expect(R_BRACK);
                     m.complete(p, INDEXED_ACCESS_TYPE)
                 } else {
@@ -300,6 +329,15 @@ fn postfix_type(p: &mut P<'_, '_>) -> Option<Done> {
 }
 
 fn non_array_type(p: &mut P<'_, '_>) -> Option<Done> {
+    // Inside brackets, `=>` may start a function type again (see `type_inner`).
+    if matches!(p.current(), L_PAREN | L_BRACK | L_BRACE) && p.has(Context::NO_BARE_ARROW) {
+        let context = p.context.with(Context::NO_BARE_ARROW, false);
+        return p.with_context(context, non_array_type_inner);
+    }
+    non_array_type_inner(p)
+}
+
+fn non_array_type_inner(p: &mut P<'_, '_>) -> Option<Done> {
     Some(match p.current() {
         STRING | NUMBER | BIGINT | TRUE_KW | FALSE_KW | NULL_KW => p.bump_node(LITERAL_TYPE),
         NO_SUBST_TEMPLATE => {
@@ -353,6 +391,16 @@ fn non_array_type(p: &mut P<'_, '_>) -> Option<Done> {
             m.complete(p, TYPE_PREDICATE)
         }
         STAR | QUESTION | QUESTION2 | BANG => jsdoc_type(p)?,
+        // Flow's inline interface type, `interface { m(): void }`.
+        INTERFACE_KW if p.dialect.flow && p.nth_at(1, L_BRACE) => {
+            let m = p.start();
+            p.bump();
+            object_type(p);
+            m.complete(p, TYPE_OPERATOR)
+        }
+        IDENT if p.dialect.flow && matches!(p.nth(1), L_PAREN | LT) && p.nth_text(0) == b"component" => {
+            flow_component_type(p)
+        }
         FUNCTION_KW if p.nth_at(1, L_PAREN) => jsdoc_type(p)?,
         SyntaxKind::UNKNOWN => {
             p.bump_node(SyntaxKind::ERROR);
@@ -844,7 +892,7 @@ fn type_args_inner(p: &mut P<'_, '_>) -> bool {
     }
     let m = p.start();
     p.bump();
-    let context = p.context.with(Context::NO_CONDITIONAL, false);
+    let context = p.context.with(Context::NO_CONDITIONAL, false).with(Context::NO_BARE_ARROW, false);
     p.with_context(context, |p| {
         while at_type_start(p, 0, false) || p.at(COMMA) {
             type_(p);

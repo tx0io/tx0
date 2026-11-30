@@ -165,7 +165,11 @@ fn arrow_after_params(p: &mut P<'_, '_>, open: usize, return_type: bool) -> bool
     match p.kind_at(after) {
         ARROW | L_BRACE => true,
         COLON => {
-            let (_, end) = p.speculate_at(after + 1, types::type_or_predicate);
+            // The `=>` after the return type is the arrow's (see `types::type_inner`).
+            let (_, end) = p.speculate_at(after + 1, |p| {
+                let context = p.context.with(super::Context::NO_BARE_ARROW, true);
+                p.with_context(context, types::type_or_predicate)
+            });
             let Some(end) = end else { return false };
             match p.kind_at(end) {
                 // In the first branch of a conditional, `a ? (b): c => d : e` is an arrow
@@ -244,6 +248,13 @@ fn type_params_in_jsx(p: &mut P<'_, '_>, n: usize) -> bool {
     match p.nth(name + 1) {
         EXTENDS_KW => !matches!(p.nth(name + 2), EQ | GT | SLASH),
         COMMA | EQ => true,
+        // Flow: a bound, `<T: Bound>`, and `<T>(x) =>` where an arrow or a return type
+        // follows the parameters, as the lexer decides too.
+        COLON => p.dialect.flow,
+        GT if p.dialect.flow && p.nth_at(name + 2, L_PAREN) => {
+            let open = p.pos() + name + 2;
+            p.closer_of(open).is_some_and(|close| matches!(p.kind_at(close + 1), ARROW | COLON))
+        }
         _ => false,
     }
 }
