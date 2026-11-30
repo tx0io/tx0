@@ -389,6 +389,141 @@ fn a_second_suppression_on_a_line_joins_or_goes_to_the_end() {
     assert_eq!(project.tx0(&["check"]).code, Some(0), "{text}");
 }
 
+/// Suppresses every finding of `path`, one at a time and with the reason of each turn, and
+/// gives what `suppress` printed.
+fn suppress_all(project: &Project, path: &str, reasons: &[&str]) -> Vec<String> {
+    let mut printed = Vec::new();
+    for reason in reasons {
+        let Some(id) = ids(&project.tx0(&["check", "--format", "agent", path]).stdout).first().cloned()
+        else {
+            break;
+        };
+        let run = project.tx0(&["suppress", &id, "--reason", reason]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}\n{}", project.read(path));
+        printed.push(run.stdout);
+    }
+    printed
+}
+
+#[test]
+fn suppressions_take_the_comment_syntax_of_each_file_type() {
+    let project = Project::new();
+    project.write("q.sql", "SELECT * FROM t WHERE a = NULL;\n");
+    project.write("s.css", ".a { color: rgb(1, 2); z-index: 1.5; width: 10; }\n");
+    project.write("p.html", "<!doctype html><html><body><img src=\"a.png\"><div id=\"a\"></div><div id=\"a\"></div></body></html>\n");
+    project.write(
+        "c.tsx",
+        "export function C({ v }: { v: number }) {\n  return (\n    <div>\n      <button type=\"sumbit\">x</button>\n      {v === NaN ? 1 : 2}\n    </div>\n  )\n}\n",
+    );
+    let same = ["kept"; 6];
+    suppress_all(&project, "q.sql", &same);
+    assert!(project.read("q.sql").starts_with("-- tx0: ignore[tx0/sql:null-comparison] reason=\"kept\"\n"));
+    // Several findings on one line share one comment.
+    suppress_all(&project, "s.css", &same);
+    let css = project.read("s.css");
+    assert!(css.starts_with("/* tx0: ignore[tx0/css:") && css.contains(", tx0/css:"), "{css}");
+    assert_eq!(css.lines().count(), 2, "{css}");
+    suppress_all(&project, "p.html", &same);
+    let html = project.read("p.html");
+    assert!(html.contains("<!-- tx0: ignore[tx0/html:") && !html.contains("//"), "{html}");
+    // In JSX children the comment is in braces, never `//`, which would be text.
+    suppress_all(&project, "c.tsx", &same);
+    let tsx = project.read("c.tsx");
+    assert!(
+        tsx.contains("      {/* tx0: ignore[tx0/ts:invalid-button-type] reason=\"kept\" */}\n      <button"),
+        "{tsx}"
+    );
+    assert!(
+        tsx.contains("      {/* tx0: ignore[tx0/ts:nan-equality-test] reason=\"kept\" */}\n      {v ==="),
+        "{tsx}"
+    );
+    assert!(!tsx.contains("// tx0"), "{tsx}");
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+    assert!(after.stdout.ends_with("findings suppressed\n"), "{}", after.stdout);
+}
+
+#[test]
+fn findings_on_one_line_with_different_reasons_get_a_comment_each() {
+    let project = Project::new();
+    project.write("s.css", ".a { color: rgb(1, 2); z-index: 1.5; width: 10; }\n");
+    project.write(
+        "p.html",
+        "<html><body><img src=\"a.png\"><div id=\"a\"></div><div id=\"a\"></div></body></html>\n",
+    );
+    for path in ["s.css", "p.html"] {
+        let printed = suppress_all(&project, path, &["one", "two", "three"]);
+        assert!(printed.len() >= 2, "{printed:?}");
+        let text = project.read(path);
+        for reason in ["one", "two"] {
+            assert!(text.contains(&format!("reason=\"{reason}\"")), "{text}");
+        }
+        assert_eq!(text.lines().count(), 2, "{text}");
+    }
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+}
+
+#[test]
+fn hand_written_suppressions_in_jsx_and_sql_are_read_as_their_language_reads_comments() {
+    let project = Project::new();
+    project.write(
+        "c.tsx",
+        "export function C({ v }: { v: number }) {\n  return (\n    <div>\n      {/* tx0: ignore[tx0/ts:nan-equality-test] reason=\"by hand\" */}\n      {v === NaN ? 1 : 2}\n    </div>\n  )\n}\n",
+    );
+    project.write("q.sql", "SELECT 1;\n-- tx0: ignore[tx0/sql:null-comparison] reason=\"by hand\"\nSELECT * FROM t WHERE a = NULL;\n");
+    let run = project.tx0(&["check"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert!(run.stdout.ends_with("2 findings suppressed\n"), "{}", run.stdout);
+    // `//` starts no comment in SQL, so it suppresses nothing there.
+    project.write(
+        "q.sql",
+        "SELECT 1;\nSELECT * FROM t WHERE a = NULL; // tx0: ignore[tx0/sql:null-comparison] reason=\"x\"\n",
+    );
+    let run = project.tx0(&["check"]);
+    assert!(run.stdout.ends_with("1 finding suppressed\n"), "{}", run.stdout);
+}
+
+#[test]
+fn suppression_mistakes_are_explained() {
+    let project = Project::new();
+    project.write("q.sql", "SELECT * FROM t WHERE a = NULL;\n");
+    let id = ids(&project.tx0(&["check", "--format", "agent"]).stdout).remove(0);
+    let past = project.tx0(&["suppress", &id, "--reason", "x", "--until", "2020-01-01"]);
+    assert_eq!(past.code, Some(2), "{past:?}");
+    assert!(past.stderr.contains("`2020-01-01` is in the past"), "{}", past.stderr);
+    assert_eq!(project.read("q.sql"), "SELECT * FROM t WHERE a = NULL;\n");
+
+    project.write(
+        "q.sql",
+        "-- tx0: ignore[tx0/sql:null-comparisn] reason=\"typo\"\nSELECT * FROM t WHERE a = NULL;\n",
+    );
+    let typo = project.tx0(&["check"]);
+    assert!(
+        typo.stdout.contains(
+            "matches no finding: no rule `tx0/sql:null-comparisn` is installed; did you mean `tx0/sql:null-comparison`?"
+        ),
+        "{}",
+        typo.stdout
+    );
+    project.write("q.sql", "-- tx0: ignore[*] reason=\"all\"\nSELECT * FROM t WHERE a = NULL;\n");
+    let star = project.tx0(&["check"]);
+    assert!(star.stdout.contains("`ignore-file[...]`"), "{}", star.stdout);
+
+    for (rule, written) in [
+        ("tx0/sql:null-comparison", "`-- tx0: ignore[tx0/sql:null-comparison] reason=\"...\"`"),
+        ("tx0/css:unitless-length", "`/* tx0: ignore[tx0/css:unitless-length] reason=\"...\" */`"),
+        ("tx0/html:duplicate-id", "`<!-- tx0: ignore[tx0/html:duplicate-id] reason=\"...\" -->`"),
+        (
+            "tx0/ts:nan-equality-test",
+            "`{/* tx0: ignore[tx0/ts:nan-equality-test] reason=\"...\" */}` between JSX",
+        ),
+    ] {
+        let card = project.tx0(&["explain", rule]);
+        assert!(card.stdout.contains(written), "{rule}: {}", card.stdout);
+    }
+}
+
 #[test]
 fn explain_prints_cards_for_rules_and_findings() {
     let project = Project::new();

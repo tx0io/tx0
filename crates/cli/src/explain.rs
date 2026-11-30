@@ -76,15 +76,12 @@ pub(crate) fn short_card(tree: &Tree<'_>, id: &str) -> Result<String, Error> {
         ),
         None => out.push_str("no automatic fix: change the code so that the why no longer holds\n"),
     }
-    let python = std::path::Path::new(&finding.path)
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("py") || e.eq_ignore_ascii_case("pyi"));
-    let marker = if python { "#" } else { "//" };
+    let directive = format!("tx0: ignore[{}] reason=\"...\"", finding.rule);
     let _ = writeln!(
         out,
-        "certainty: {}; if it is wrong or intended, `suppress` with a reason writes `{marker} tx0: ignore[{}] reason=\"...\"`",
+        "certainty: {}; if it is wrong or intended, `suppress` with a reason writes {}",
         certainty.as_str(),
-        finding.rule
+        crate::suppress::syntax(tree, &finding.path).advice(&directive)
     );
     Ok(out)
 }
@@ -123,8 +120,25 @@ fn describe(checker: &Checker, rule: &RuleInfo) -> String {
     if checker.overlays().iter().any(|o| o.rules.iter().any(|r| r.info().id == rule.id)) {
         languages.push("every text file".to_owned());
     }
-    let hash = !packs.is_empty() && packs.iter().all(|p| crate::suppress::marker(p.language.name) == "#");
-    let marker = if hash { "#" } else { "//" };
+    // The comment as the files of the rule write it, when they all write it alike.
+    let directive = format!("tx0: ignore[{}] reason=\"...\"", rule.id);
+    let mut forms: Vec<String> = packs.iter().map(|p| p.comments.comment(&directive)).collect();
+    if checker.overlays().iter().any(|o| o.rules.iter().any(|r| r.info().id == rule.id)) {
+        forms.push(tx0_rule::comments::TEXT.comment(&directive));
+    }
+    forms.sort();
+    forms.dedup();
+    // Languages that differ in their line comments may share block comments, as CSS and SCSS.
+    let blocks: Vec<Option<String>> = packs.iter().map(|p| p.comments.block_comment(&directive)).collect();
+    if forms.len() > 1 && !packs.is_empty() && blocks.iter().all(|b| b.is_some() && *b == blocks[0]) {
+        forms = blocks.into_iter().take(1).flatten().collect();
+    }
+    let jsx = packs.iter().find_map(|p| p.comments.jsx_comment(&directive));
+    let written = match (forms.as_slice(), jsx) {
+        ([one], None) => format!("writes `{one}` above the line"),
+        ([one], Some(jsx)) => format!("writes `{one}` above the line, or `{jsx}` between JSX elements"),
+        _ => format!("writes `{directive}` in a comment of the file's language above the line"),
+    };
     let mut out = String::new();
     let _ = writeln!(out, "{}", rule.id);
     let _ = writeln!(out, "finds: {}", rule.summary);
@@ -152,10 +166,6 @@ fn describe(checker: &Checker, rule: &RuleInfo) -> String {
         "configure in tx0.toml: [rules] \"{}\" = \"off\", \"note\", \"warning\" or \"error\"",
         rule.id
     );
-    let _ = writeln!(
-        out,
-        "suppress: tx0 suppress ID --reason \"...\" writes `{marker} tx0: ignore[{}] reason=\"...\"` above the line",
-        rule.id
-    );
+    let _ = writeln!(out, "suppress: tx0 suppress ID --reason \"...\" {written}");
     out
 }

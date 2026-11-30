@@ -501,7 +501,10 @@ if x <= x {
 ```
 
 A suppression needs a reason. One that has expired or no longer matches anything is
-reported itself.
+reported itself. It is written in the comment syntax of the file: `-- tx0: ...` in SQL,
+`/* tx0: ... */` in CSS, `<!-- tx0: ... -->` in HTML and XML, `{/* tx0: ... */}` between
+JSX elements. One comment can name several rules, `ignore[a, b]`, and suppresses only the
+rules it names. `tx0 suppress ID --reason "..."` writes the comment for a finding.
 
 ## Metrics
 
