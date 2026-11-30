@@ -436,3 +436,130 @@ export const panel = <Panel />;
 "#,
     );
 }
+
+#[test]
+fn effect_subscription_without_cleanup() {
+    example_tsx(
+        "effect-subscription-without-cleanup",
+        r#"
+import { useEffect, useState } from "react";
+export function Clock() {
+  const [now, setNow] = useState(Date.now());
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    setInterval(() => setNow(Date.now()), 1000); // want "this effect starts an interval and returns no cleanup to stop it"
+  }, []);
+  useEffect(() => {
+    const onResize = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", onResize); // want "this effect adds a listener to `window` and returns no cleanup to remove it"
+  }, []);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    const onKey = () => setNow(0);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+  useEffect(() => {
+    window.addEventListener("load", () => setNow(1), { once: true });
+    setTimeout(() => setNow(2), 100);
+  }, []);
+  useEffect(() => {
+    if (width > 100) {
+      window.addEventListener("scroll", () => setNow(3));
+    }
+  }, [width]);
+  return <p>{now}{width}</p>;
+}
+"#,
+    );
+}
+
+#[test]
+fn effect_updates_own_dependency() {
+    example_tsx(
+        "effect-updates-own-dependency",
+        r#"
+import { useEffect, useState } from "react";
+export function List({ item }: { item: string }) {
+  const [count, setCount] = useState(0);
+  const [items, setItems] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    setCount(count + 1); // want "this effect depends on `count` and changes it on every run, so it never stops"
+  }, [count]);
+  useEffect(() => {
+    setItems([...items, item]); // want "this effect depends on `items` and changes it on every run, so it never stops"
+  }, [items, item]);
+  useEffect(() => setOpen((o) => !o), [open]); // want "this effect depends on `open` and changes it on every run, so it never stops"
+  useEffect(() => {
+    setItems(items.filter((i) => i !== item)); // want "this effect depends on `items` and changes it on every run, so it never stops"
+  }, [item, items]);
+  useEffect(() => {
+    if (count < 10) {
+      setCount(count + 1);
+    }
+  }, [count]);
+  useEffect(() => {
+    setCount(count + 1);
+  }, [item]);
+  useEffect(() => {
+    setItems([...items]);
+    setOpen(false);
+    setCount(count * 1);
+  }, [items, open, count]);
+  return <p>{count}{items.length}{String(open)}</p>;
+}
+"#,
+    );
+}
+
+#[test]
+fn state_mutated_in_place() {
+    example_tsx(
+        "state-mutated-in-place",
+        r#"
+import { useState } from "react";
+export function Todos() {
+  const [todos, setTodos] = useState<{ done: boolean; title: string }[]>([]);
+  const [form, setForm] = useState(() => ({ title: "", address: { city: "" } }));
+  const [cache] = useState(() => new Map<string, string>());
+  const [root, setRoot] = useState<HTMLElement | null>(null);
+  const [stack, setStack] = useState(() => createStack());
+  const add = (title: string) => {
+    todos.push({ done: false, title }); // want "this changes the state `todos` in place, which React does not notice"
+    setTodos(todos);
+  };
+  const finish = (i: number) => {
+    todos[i].done = true; // want "this changes the state `todos` in place, which React does not notice"
+    setTodos([...todos]);
+  };
+  const rename = (city: string) => {
+    form.address.city = city; // want "this changes the state `form` in place, which React does not notice"
+    setForm({ ...form });
+  };
+  const sortAll = () => setTodos((prev) => prev.sort((a, b) => a.title.localeCompare(b.title))); // want "this changes the state `prev` in place, which React does not notice"
+  const fine = (title: string) => {
+    setTodos([...todos, { done: false, title }]);
+    setTodos((prev) => prev.map((t) => ({ ...t, done: true })));
+    const copy = [...todos];
+    copy.sort();
+    cache.set(title, title);
+    setForm({ ...form, title });
+    if (root) {
+      root.style.height = "10px";
+      setRoot(root);
+    }
+    stack.push(title);
+    setStack(stack);
+  };
+  return <ul onClick={() => { add("a"); finish(0); rename("b"); sortAll(); fine("c"); }}>{todos.map((t) => <li key={t.title}>{t.title}</li>)}</ul>;
+}
+function createStack() {
+  return { push: (s: string) => s };
+}
+"#,
+    );
+}
