@@ -99,7 +99,8 @@ fn json_lines_have_a_stable_shape() {
     assert_eq!((u64_at(&finding, "range.start_line"), u64_at(&finding, "range.start_column")), (5, 2));
     assert!(array_at(&finding, "labels").is_empty());
     assert_eq!(array_at(&finding, "notes").len(), 1);
-    assert!(common::at(&finding, "fix").is_null());
+    assert_eq!(str_at(&finding, "fix.applicability"), "safe");
+    assert_eq!(str_at(&finding, "fix.description"), "remove the assignment");
 }
 
 #[test]

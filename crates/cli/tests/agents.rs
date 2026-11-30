@@ -418,11 +418,7 @@ fn explain_prints_cards_for_rules_and_findings() {
         finding.stdout
     );
     assert!(finding.stdout.contains("\ntx0/go:self-assignment\nfinds: "), "{}", finding.stdout);
-    assert!(
-        finding.stdout.contains("\nno automatic fix: change the code by hand"),
-        "a card says plainly that there is no fix: {}",
-        finding.stdout
-    );
+    assert!(finding.stdout.contains("fix (safe): remove the assignment"), "{}", finding.stdout);
     assert!(finding.stdout.ends_with(&format!("suppress this one: tx0 suppress {id} --reason \"...\"\n")));
 
     let typo = project.tx0(&["explain", "tx0/go:self-asignment"]);
