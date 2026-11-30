@@ -1041,6 +1041,10 @@ impl Checker {
         select: impl Fn(usize) -> Arc<Selection>,
     ) -> Option<Plan<'_>> {
         let selection = language.map(&select).filter(|s| !s.rules.is_empty());
+        // A language pack with no rule to run on the file does not read it: the overlays
+        // read it as they read a file of no language, within their size limit. Data
+        // languages such as JSON have no rule in the default tier.
+        let language = language.filter(|_| selection.is_some());
         let overlays: Vec<(usize, Arc<Selection>)> = (0..self.overlays.len())
             .filter(|&at| (self.overlays[at].handles)(path))
             .filter(|&at| language.is_some() || size <= self.overlays[at].largest)
