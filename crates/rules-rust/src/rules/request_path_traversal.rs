@@ -16,7 +16,7 @@ declare! {
     /// or `Form`), where a value bound from it reaches `join`, `Path::new`, `PathBuf::from`,
     /// `File::open` or a `fs` function, and the function does not check the path in any of
     /// the usual ways (`canonicalize`, `components`, `starts_with`, `..` and the like).
-    RequestPathTraversal, "request-path-in-file-access", Recommended, Warning, ["security", "cwe-22"],
+    RequestPathTraversal, "request-path-in-file-access", Strict, Warning, ["security", "cwe-22"],
     "a file path is built from a request parameter without checking that it stays in its directory"
 }
 

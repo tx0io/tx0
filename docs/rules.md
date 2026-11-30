@@ -252,8 +252,8 @@ File paths from input that leave the directory meant for them.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/rust:request-path-in-file-access` | recommended | warning | fast | security, cwe-22 | a file path is built from a request parameter without checking that it stays in its directory |
-| `tx0/rust:zip-entry-path-traversal` | recommended | warning | fast | security, cwe-22 | the name of an archive entry is used as a path without checking that it stays in the target directory |
+| `tx0/rust:request-path-in-file-access` | strict | warning | fast | security, cwe-22 | a file path is built from a request parameter without checking that it stays in its directory |
+| `tx0/rust:zip-entry-path-traversal` | strict | warning | fast | security, cwe-22 | the name of an archive entry is used as a path without checking that it stays in the target directory |
 
 #### C#
 
@@ -635,12 +635,12 @@ Weak algorithms, keys and randomness, and TLS without verification.
 | `tx0/rust:rng-seeded-with-constant` | default | warning | fast | security, cwe-336 | a random generator is seeded with a constant, so it produces the same numbers every run |
 | `tx0/rust:tls-verification-disabled` | default | error | fast | security, cwe-295 | TLS certificate or host name verification is turned off |
 | `tx0/rust:token-signature-not-checked` | default | error | fast | security, cwe-347 | a JSON web token is decoded without checking its signature |
-| `tx0/rust:constant-iv` | recommended | warning | fast | security, cwe-329 | a nonce or initialization vector is a constant, so it repeats for every message |
-| `tx0/rust:predictable-secret` | recommended | warning | fast | security, cwe-338 | a secret such as a token or password is made with a generator that is not cryptographically secure |
 | `tx0/rust:weak-cipher` | recommended | warning | fast | security, cwe-327 | a broken cipher or the ECB mode is used |
 | `tx0/rust:weak-hash` | recommended | warning | fast | security, cwe-328 | MD5 or SHA-1 is used |
-| `tx0/rust:weak-key-size` | recommended | warning | fast | security, cwe-326 | an RSA, DSA or Diffie-Hellman key is generated with fewer than 2048 bits |
 | `tx0/rust:cleartext-url` | strict | note | fast | security, cwe-319 | an `http://` URL to a remote host is written in the code |
+| `tx0/rust:constant-iv` | strict | warning | fast | security, cwe-329 | a nonce or initialization vector is a constant, so it repeats for every message |
+| `tx0/rust:predictable-secret` | strict | warning | fast | security, cwe-338 | a secret such as a token or password is made with a generator that is not cryptographically secure |
+| `tx0/rust:weak-key-size` | strict | warning | fast | security, cwe-326 | an RSA, DSA or Diffie-Hellman key is generated with fewer than 2048 bits |
 
 #### C#
 
@@ -2560,12 +2560,12 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/rust:uninitialized-memory` | default | error | fast | bug, security, cwe-908 | a value is made from uninitialized memory |
 | `tx0/rust:const-to-mut-cast` | recommended | warning | fast | bug, security | a shared reference or `*const` pointer is cast to `*mut` |
 | `tx0/rust:missing-safety-doc` | recommended | warning | fast | security | a public `unsafe fn` has no `# Safety` section in its documentation |
-| `tx0/rust:read-line-buffer-not-cleared` | recommended | warning | fast | bug | a loop reads lines into one buffer without clearing it, so each line is appended to the last |
 | `tx0/rust:set-len-on-uninitialized` | recommended | warning | fast | bug, unsafe | a vector made with `with_capacity` gets its length set with `set_len` before its elements are written |
 | `tx0/rust:unchecked-utf8-conversion` | recommended | warning | fast | unsafe | bytes are turned into a string with `from_utf8_unchecked`, which is undefined behaviour if they are not valid UTF-8 |
 | `tx0/rust:undocumented-unsafe-block` | recommended | warning | fast | security | an `unsafe` block has no `// SAFETY:` comment |
 | `tx0/rust:undocumented-unsafe-impl` | recommended | warning | fast | security | an `unsafe impl` has no `// SAFETY:` comment |
 | `tx0/rust:vec-repeat-shares-pointer` | recommended | warning | fast | bug | `vec![Rc::new(x); n]` clones the pointer, so every element shares one value |
+| `tx0/rust:read-line-buffer-not-cleared` | strict | warning | fast | bug | a loop reads lines into one buffer without clearing it, so each line is appended to the last |
 | `tx0/rust:transmute-call` | strict | note | fast | security | `mem::transmute` is called |
 | `tx0/rust:transmute-to-static-lifetime` | strict | warning | fast | bug, unsafe | `transmute` extends a reference's lifetime to `'static` |
 
@@ -3663,9 +3663,9 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/rust:serde-flatten-with-deny-unknown-fields` | default | warning | fast | bug, serde | a struct uses `#[serde(flatten)]` together with `deny_unknown_fields`, which `serde` does not support |
-| `tx0/rust:alloc-result-unchecked` | recommended | warning | fast | bug, unsafe | the pointer returned by a raw allocation is used without checking it for null |
 | `tx0/rust:exit-status-ignored` | recommended | warning | fast | bug | a command is run and its exit status thrown away, so a failing command goes unnoticed |
 | `tx0/rust:partial-read-write-ignored` | recommended | warning | fast | bug | the count returned by `read` or `write` is dropped, so a partial read or write goes unnoticed |
+| `tx0/rust:alloc-result-unchecked` | strict | warning | fast | bug, unsafe | the pointer returned by a raw allocation is used without checking it for null |
 
 #### C#
 
@@ -4000,8 +4000,8 @@ Indexes, iteration, keys and the contents of collections.
 | `tx0/rust:lazy-iterator-dropped` | default | warning | fast | bug | an iterator adapter such as `map` or `filter` is called as a statement, so its closure never runs |
 | `tx0/rust:literal-cast-out-of-range` | default | warning | fast | bug | an integer literal is cast with `as` to a type too small for it, so the value silently changes |
 | `tx0/rust:reversed-range` | default | warning | fast | bug | a range of literals starts after it ends, so it is empty |
-| `tx0/rust:index-into-empty-vec` | recommended | warning | fast | bug | a vector that was just created empty is indexed, which panics |
-| `tx0/rust:index-one-past-end` | recommended | warning | fast | bug | a slice is indexed at its length, one past its last element |
+| `tx0/rust:index-into-empty-vec` | strict | warning | fast | bug | a vector that was just created empty is indexed, which panics |
+| `tx0/rust:index-one-past-end` | strict | warning | fast | bug | a slice is indexed at its length, one past its last element |
 
 #### C#
 

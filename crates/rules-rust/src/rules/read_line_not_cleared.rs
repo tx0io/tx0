@@ -16,7 +16,7 @@ declare! {
     /// looks at its contents, and nothing in the loop clears, truncates, takes or
     /// reassigns it. A loop that takes the buffer's length keeps track of where each line
     /// starts, and is left out.
-    ReadLineNotCleared, "read-line-buffer-not-cleared", Recommended, Warning, ["bug"],
+    ReadLineNotCleared, "read-line-buffer-not-cleared", Strict, Warning, ["bug"],
     "a loop reads lines into one buffer without clearing it, so each line is appended to the last"
 }
 

@@ -11,7 +11,7 @@ declare! {
     ///
     /// Reported for key generation in the `rsa` and `openssl` crates with a literal size
     /// below 2048 bits.
-    WeakKeySize, "weak-key-size", Recommended, Warning, ["security", "cwe-326"],
+    WeakKeySize, "weak-key-size", Strict, Warning, ["security", "cwe-326"],
     "an RSA, DSA or Diffie-Hellman key is generated with fewer than 2048 bits"
 }
 

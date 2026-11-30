@@ -14,7 +14,7 @@ declare! {
     /// Reported where such a generator is called inside a `let`, assignment, struct field or
     /// function whose name says it holds a token, secret, password, nonce, salt, key or
     /// one-time code. Tests are left out.
-    WeakRngForSecret, "predictable-secret", Recommended, Warning, ["security", "cwe-338"],
+    WeakRngForSecret, "predictable-secret", Strict, Warning, ["security", "cwe-338"],
     "a secret such as a token or password is made with a generator that is not cryptographically secure"
 }
 

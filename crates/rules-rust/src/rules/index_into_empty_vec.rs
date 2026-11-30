@@ -15,7 +15,7 @@ declare! {
     /// something other than a range, the use is not in a closure, which may run later, and
     /// no loop around the use touches the vector elsewhere, where an earlier pass may have
     /// added to it.
-    IndexIntoEmptyVec, "index-into-empty-vec", Recommended, Warning, ["bug"],
+    IndexIntoEmptyVec, "index-into-empty-vec", Strict, Warning, ["bug"],
     "a vector that was just created empty is indexed, which panics"
 }
 

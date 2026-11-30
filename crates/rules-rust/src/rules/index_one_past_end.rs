@@ -10,7 +10,7 @@ declare! {
     /// `get_unchecked`, the same index reads past the end of the buffer, which is undefined
     /// behavior. The exclusive range `0..v.len()`, or iterating the slice, stays
     /// in bounds.
-    IndexOnePastEnd, "index-one-past-end", Recommended, Warning, ["bug"],
+    IndexOnePastEnd, "index-one-past-end", Strict, Warning, ["bug"],
     "a slice is indexed at its length, one past its last element"
 }
 

@@ -14,7 +14,7 @@ declare! {
     /// Reported where a nonce or IV is made from a byte string or array literal, and where
     /// such a literal is passed directly to `encrypt`. Tests are left out, as they use fixed
     /// test vectors.
-    ConstantIv, "constant-iv", Recommended, Warning, ["security", "cwe-329"],
+    ConstantIv, "constant-iv", Strict, Warning, ["security", "cwe-329"],
     "a nonce or initialization vector is a constant, so it repeats for every message"
 }
 

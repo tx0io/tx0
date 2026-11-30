@@ -16,7 +16,7 @@ declare! {
     /// (`path()`) is joined to a directory or opened as a file, in files that use the
     /// archive's type, when the entry is a local bound from `by_index` or `by_name` (zip)
     /// or from the archive's `entries` (tar).
-    ZipEntryPathTraversal, "zip-entry-path-traversal", Recommended, Warning, ["security", "cwe-22"],
+    ZipEntryPathTraversal, "zip-entry-path-traversal", Strict, Warning, ["security", "cwe-22"],
     "the name of an archive entry is used as a path without checking that it stays in the target directory"
 }
 

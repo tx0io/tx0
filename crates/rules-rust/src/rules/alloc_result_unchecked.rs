@@ -13,7 +13,7 @@ declare! {
     ///
     /// Reported for a pointer bound with `let` from one of these calls when the function
     /// neither checks it for null nor returns it, and does not call `handle_alloc_error`.
-    AllocResultUnchecked, "alloc-result-unchecked", Recommended, Warning, ["bug", "unsafe"],
+    AllocResultUnchecked, "alloc-result-unchecked", Strict, Warning, ["bug", "unsafe"],
     "the pointer returned by a raw allocation is used without checking it for null"
 }
 
