@@ -523,6 +523,7 @@ fn metrics_with_paths_lists_only_the_top_functions() {
     assert_eq!(files.len(), 2);
     assert_eq!(u64_at(&files[0], "functions"), 40, "a count, not a list");
     assert!(str_at(structured, "units.comment_density").contains("percent"));
+    assert!(str_at(structured, "units.nesting").starts_with("a score, not a depth"));
     assert!(structured.to_json().len() < 4_000, "{}", structured.to_json().len());
 }
 

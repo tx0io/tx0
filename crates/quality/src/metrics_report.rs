@@ -300,8 +300,12 @@ pub fn value(measured: &Measured, duplication: Option<&Duplication>, options: Op
 }
 
 /// What the units of the shares in [`compact_value`] are.
-pub const UNITS: [(&str, &str); 3] = [
+pub const UNITS: [(&str, &str); 4] = [
     ("comment_density", "comment lines per 100 lines of code (a percent of lines of code)"),
+    (
+        "nesting",
+        "a score, not a depth: each decision point counts one plus the decisions and nested functions around it, summed over the function",
+    ),
     ("duplication.density", "duplicated lines of code per 100 lines of code (a percent)"),
     ("length", "lines of code of a function"),
 ];
