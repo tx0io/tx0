@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{Project, Run, array_at, have_git, json, str_at};
+use common::{Project, Run, array_at, have_git, json, str_at, u64_at};
 use tx0_testkit::{Rng, for_each_seed, snapshot};
 
 const GO_BAD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
@@ -695,6 +695,32 @@ const FLASK_SHELL: &str = "import subprocess\n\nfrom flask import Flask, request
 
 /// The rules that follow input, as the hook runs them when asked to.
 const DEEP: &[&str] = &["--use", "security:recommended:deep"];
+
+#[test]
+fn a_flow_and_a_pattern_on_the_same_sink_are_one_finding() {
+    let project = Project::new();
+    project.write("app.py", FLASK_SHELL);
+    let run = project.tx0(&[&["check", "--format", "json", "--max-findings", "0"], DEEP].concat());
+    let rules: Vec<(String, u64)> = run
+        .stdout
+        .lines()
+        .map(|line| {
+            let finding = json(line);
+            (str_at(&finding, "rule").to_owned(), u64_at(&finding, "range.start_line"))
+        })
+        .collect();
+    assert!(rules.contains(&("tx0/python:request-value-in-command".to_owned(), 11)), "{rules:?}");
+    assert!(
+        !rules.contains(&("tx0/python:subprocess-shell".to_owned(), 11)),
+        "the flow from the request says more than the pattern on the same call: {rules:?}"
+    );
+    assert!(
+        rules.contains(&("tx0/python:subprocess-shell".to_owned(), 15)),
+        "a pattern with no flow on its sink stays: {rules:?}"
+    );
+    let again = project.tx0(&[&["check", "--format", "json", "--max-findings", "0"], DEEP].concat());
+    assert_eq!(again.stdout, run.stdout, "the same from the cache");
+}
 
 #[test]
 fn findings_that_follow_values_are_not_new_after_an_edit_elsewhere() {
