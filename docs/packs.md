@@ -26,12 +26,12 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `reliability/null-safety` | values that are null or nil where they are used | 10 | 3 | 5 | 10 | 4 | 7 | 2 | | 7 | 6 | | | | | 11 | | | | 65 | 26/25/10/4 | 64/1/0 |
 | `reliability/resources` | files, connections, cancel functions and other resources that are not released | 15 | 1 | | 2 | | 7 | | 1 | 4 | 5 | | | | | 5 | 2 | | | 42 | 11/29/1/1 | 41/0/1 |
 | `reliability/error-handling` | errors and exceptions that are ignored, swallowed, too broad or lost | 16 | 17 | 9 | 19 | 16 | 2 | 15 | 9 | 19 | 13 | | 1 | | | 6 | 3 | | | 145 | 37/62/46/0 | 145/0/0 |
-| `reliability/concurrency` | races, locks, threads, goroutines, coroutines and async code | 16 | 5 | 12 | 29 | 26 | 3 | | 13 | 14 | 8 | | | | | | | | | 126 | 42/64/17/3 | 124/2/0 |
-| `reliability/memory-safety` | use after free, double free, bounds, uninitialized memory and unsafe code | 1 | | 2 | 1 | | 55 | | 15 | | 50 | | 1 | | | | | | | 125 | 62/38/20/5 | 120/0/5 |
+| `reliability/concurrency` | races, locks, threads, goroutines, coroutines and async code | 16 | 5 | 12 | 29 | 26 | 8 | | 13 | 14 | 8 | | | | | | | | | 131 | 42/67/19/3 | 129/2/0 |
+| `reliability/memory-safety` | use after free, double free, bounds, uninitialized memory and unsafe code | 1 | | 2 | 1 | | 66 | | 15 | | 50 | | 1 | | | | | | | 136 | 62/43/26/5 | 131/0/5 |
 | `reliability/arithmetic` | overflow, division, precision, signs, shifts and numeric literals | 12 | 6 | 10 | 19 | 9 | 26 | 1 | 9 | 10 | 15 | | | | | 2 | | | 1 | 120 | 64/32/21/3 | 116/1/3 |
 | `reliability/control-flow` | unreachable code, endless loops, decided conditions and fall-through | 13 | 14 | 20 | 16 | 9 | 31 | 14 | 5 | 14 | 18 | | 1 | | | 14 | | | | 169 | 79/64/26/0 | 169/0/0 |
 | `reliability/logic` | expressions and statements that do not do what they appear to do | 20 | 38 | 37 | 34 | 6 | 22 | 28 | 10 | 27 | 18 | 12 | 6 | 2 | | 49 | 19 | 16 | 12 | 356 | 177/133/45/1 | 353/3/0 |
-| `reliability/api-misuse` | calls with wrong arguments, ignored results and deprecated or removed APIs | 23 | 27 | 28 | 27 | 6 | 13 | 21 | 4 | 11 | 6 | 3 | 8 | | | 11 | 6 | 21 | 7 | 222 | 122/71/29/0 | 217/5/0 |
+| `reliability/api-misuse` | calls with wrong arguments, ignored results and deprecated or removed APIs | 23 | 27 | 28 | 27 | 6 | 14 | 21 | 4 | 11 | 6 | 3 | 8 | | | 11 | 6 | 21 | 7 | 223 | 122/72/29/0 | 218/5/0 |
 | `reliability/equality` | equality, identity, hashing and comparison | 2 | 4 | 2 | 24 | 10 | | 1 | 1 | 13 | | | | | | 1 | 1 | | | 59 | 15/34/10/0 | 55/4/0 |
 | `reliability/collections` | indexes, iteration, keys and the contents of collections | 7 | 13 | 18 | 17 | 4 | 1 | 4 | 7 | 5 | 4 | | 1 | | | 5 | 3 | 1 | 1 | 91 | 45/30/16/0 | 90/1/0 |
 | `reliability/strings-and-regex` | strings, characters, escapes and regular expressions that do not match | 5 | 19 | 13 | 19 | 10 | 11 | 2 | 1 | 3 | 7 | | | | | 5 | 1 | | 1 | 97 | 48/32/17/0 | 96/1/0 |
@@ -61,7 +61,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `frameworks/data-science` | NumPy, pandas, PyTorch and TensorFlow | | 12 | | | | | | | | | | | | | | | | | 12 | 3/4/5/0 | 12/0/0 |
 | `frameworks/spring` | Spring applications and callbacks | | | | 2 | | | | | | | | | | | | | | | 2 | 2/0/0/0 | 2/0/0 |
 | `frameworks/unity` | Unity scripts and their per-frame work | | | | | | | | | 7 | | | | | | | | | | 7 | 2/3/2/0 | 7/0/0 |
-| All | | 310 | 439 | 562 | 669 | 275 | 356 | 287 | 233 | 344 | 273 | 43 | 78 | 90 | 313 | 201 | 131 | 83 | 61 | 4748 | | |
+| All | | 310 | 439 | 562 | 669 | 275 | 373 | 287 | 233 | 344 | 273 | 43 | 78 | 90 | 313 | 201 | 131 | 83 | 61 | 4765 | | |
 
 By tier counts default/recommended/strict/all; by depth fast/project/deep. Themes:
 

@@ -10,7 +10,7 @@ use tx0_syntax::{Element, SyntaxKind, SyntaxNode, SyntaxToken};
 
 use crate::scope::{Decl, DeclKind, Scopes};
 use crate::syntax::{Call, declarator_name, is_directive, unparen};
-use crate::types::{IntWidth, derivations, int_width, specifiers_width};
+use crate::types::{Derived, IntWidth, derivations, int_width, specifiers_width};
 
 /// The parts of a `for` statement, each absent where the head leaves it out.
 #[derive(Clone, Copy, Debug, Default)]
@@ -172,4 +172,39 @@ pub(crate) fn in_block(declaration: SyntaxNode<'_>) -> bool {
 /// The text of a token, as a string for messages.
 pub(crate) fn text(token: SyntaxToken<'_>) -> String {
     String::from_utf8_lossy(token.text()).into_owned()
+}
+
+/// Whether a variable is an array, or with `pointers` also a pointer, whose elements are
+/// certainly wider than a byte by its declaration: integers of a known width above eight
+/// bits, floating values, structs, unions, pointers or arrays.
+pub(crate) fn wide_elements(decl: &Decl<'_>, pointers: bool) -> bool {
+    if !decl.certain() {
+        return false;
+    }
+    let Some(derived) = decl.declarator.and_then(derivations) else { return false };
+    let outer = match derived.first() {
+        Some(Derived::Array) => true,
+        Some(Derived::Pointer { .. }) => pointers,
+        _ => false,
+    };
+    if !outer {
+        return false;
+    }
+    match derived.get(1) {
+        None => {}
+        Some(Derived::Pointer { .. } | Derived::Array) => return true,
+        Some(Derived::Function) => return false,
+    }
+    let Some(specifiers) = decl.specifiers else { return false };
+    if let Some(width) = specifiers_width(specifiers) {
+        return width.bits > 8;
+    }
+    let floating = specifiers
+        .child_tokens()
+        .any(|t| t.kind() == tx0_c::kind::FLOAT_KW || t.kind() == tx0_c::kind::DOUBLE_KW)
+        && !specifiers.child_tokens().any(|t| t.kind() == tx0_c::kind::CHAR_KW);
+    floating
+        || specifiers
+            .children()
+            .any(|c| c.kind() == tx0_c::kind::STRUCT_SPEC || c.kind() == tx0_c::kind::UNION_SPEC)
 }

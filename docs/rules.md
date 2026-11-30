@@ -2444,8 +2444,13 @@ Races, locks, threads, goroutines, coroutines and async code.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/c:mutex-locked-twice` | default | warning | fast | bug, cwe-764 | a mutex is locked a second time in the same block without being unlocked in between |
+| `tx0/c:condition-wait-without-loop` | recommended | warning | fast | bug, concurrency, cwe-362 | a thread waits on a condition variable outside a loop, so a wakeup without the condition goes unnoticed |
 | `tx0/c:mutex-never-unlocked` | recommended | warning | fast | bug, cwe-667 | a function locks a mutex that nothing in the function unlocks |
+| `tx0/c:return-with-mutex-locked` | recommended | warning | fast | bug, concurrency, cwe-667 | a function returns early while it holds a mutex that it unlocks on its other paths |
 | `tx0/c:signal-handler-writes-plain-global` | recommended | warning | fast | bug, cwe-662 | a signal handler assigns a variable at file scope that is not `volatile sig_atomic_t` |
+| `tx0/c:thread-gets-loop-variable-address` | recommended | warning | fast | bug, concurrency, cwe-362 | a new thread is given the address of a variable that the loop around it keeps changing |
+| `tx0/c:lock-order-inversion` | strict | warning | fast | bug, concurrency, cwe-833 | two mutexes are locked in one order in one place and in the other order in another, which can deadlock |
+| `tx0/c:mutex-unlocked-twice` | strict | warning | fast | bug, concurrency, cwe-765 | a mutex is unlocked a second time in the same block without being locked in between |
 
 #### Rust
 
@@ -2545,12 +2550,15 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/c:uninitialized-const-local` | default | warning | fast | bug | a `const` local variable is declared without an initializer and can never get a value |
 | `tx0/c:unsequenced-modification` | default | warning | fast | bug | a variable is changed twice, or changed and read, in one expression without a sequence point between |
 | `tx0/c:va-start-not-last-parameter` | default | warning | fast | bug | `va_start` is given a parameter other than the last named one, which is undefined |
+| `tx0/c:append-to-uninitialized-buffer` | recommended | warning | fast | bug, security, cwe-457 | a string is appended to a buffer that holds no string yet, so the search for its end reads indeterminate bytes |
 | `tx0/c:array-drops-terminator` | recommended | warning | fast | bug, cwe-170 | a character array is initialized with a string exactly as long as the array, leaving out the terminating zero |
 | `tx0/c:block-address-escapes` | recommended | warning | fast | bug, cwe-562 | the address of a variable of an inner block is stored in a pointer that is used after the block ends |
 | `tx0/c:char-literal-as-pointer` | recommended | warning | fast | bug | a pointer is assigned or compared with a character literal, where the character it points to was meant |
+| `tx0/c:last-character-of-empty-string` | recommended | warning | fast | bug, security, cwe-787 | a string is indexed at its length minus one, which is before its start when it is empty |
 | `tx0/c:malloc-strlen` | recommended | warning | fast | bug | memory for a copy of a string is allocated without room for its terminating zero |
 | `tx0/c:memset-character-zero` | recommended | warning | fast | bug | `memset` fills memory with the character `'0'` where the byte zero was probably meant |
 | `tx0/c:pack-pragma-not-restored` | recommended | warning | fast | bug | a header changes the packing of structs with `#pragma pack` and does not restore it |
+| `tx0/c:pointer-offset-scaled-twice` | recommended | warning | fast | bug, security, cwe-468 | a byte size made with `sizeof` is added to a pointer to wider elements, which scales it again |
 | `tx0/c:pointer-ordered-with-zero` | recommended | warning | fast | bug | a pointer is compared with zero by `<`, `<=`, `>` or `>=` instead of being tested for NULL |
 | `tx0/c:putenv-local-buffer` | recommended | warning | fast | bug, cwe-562 | `putenv` is given a local array, which the environment keeps using after the function returns |
 | `tx0/c:realloc-to-zero` | recommended | warning | fast | bug | `realloc` is called with a size of zero, whose result the implementation chooses |
@@ -2559,19 +2567,27 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/c:snprintf-result-accumulated` | recommended | warning | fast | bug, cwe-787 | the result of `snprintf` is added to an offset or pointer without a check, though it is the length the output would have had |
 | `tx0/c:sscanf-unbounded-string` | recommended | warning | fast | security, cwe-120 | `sscanf` copies a word of its input into a buffer with no limit on its length |
 | `tx0/c:strncpy-source-length` | recommended | warning | fast | bug, security, cwe-805 | the limit of `strncpy` is the length of its source |
+| `tx0/c:terminator-past-full-read` | recommended | warning | fast | bug, security, cwe-193 | a byte is stored at the count a read returned, which is one past the buffer when the read filled it |
+| `tx0/c:truncation-test-off-by-one` | recommended | warning | fast | bug, cwe-193 | the result of `snprintf` or `strlcpy` is compared with the buffer size by `>` or `<=`, which misses a truncation by one character |
 | `tx0/c:unchecked-allocation-use` | recommended | warning | fast | bug, cwe-690 | memory from `malloc` is used right away without a test that the allocation succeeded |
 | `tx0/c:va-start-without-end` | recommended | warning | fast | bug | a function starts reading its variable arguments with `va_start` or `va_copy` but never calls `va_end` |
 | `tx0/c:vfork-call` | recommended | warning | fast | security, cwe-662 | a process is created with `vfork`, whose child shares the parent's memory |
+| `tx0/c:byte-size-as-loop-count` | strict | warning | fast | bug, security, cwe-119 | a loop over an array counts to its size in bytes, which is more than its number of elements |
 | `tx0/c:double-free` | strict | warning | fast | bug, cwe-415 | memory is freed twice |
 | `tx0/c:free-non-heap` | strict | warning | fast | bug | `free` is given memory that was not allocated on the heap |
 | `tx0/c:free-pointer-offset` | strict | warning | fast | bug, cwe-761 | `free` is given a pointer computed by adding to or subtracting from another pointer |
 | `tx0/c:gets` | strict | warning | fast | bug, security, cwe-242 | `gets` is called, which cannot limit what it writes |
 | `tx0/c:getwd` | strict | warning | fast | security, cwe-242 | `getwd` is called |
+| `tx0/c:index-at-allocation-size` | strict | warning | fast | bug, security, cwe-193 | memory is written at the index of the size it was allocated with, one past its end |
+| `tx0/c:index-at-declared-length` | strict | warning | fast | bug, security, cwe-193 | an array is indexed with the length it was declared with, one past its last element |
 | `tx0/c:local-address-in-global` | strict | warning | fast | bug, cwe-562 | the address of a local variable is stored in a global variable, where it outlives the variable |
+| `tx0/c:loop-index-plus-one-past-end` | strict | warning | fast | bug, security, cwe-193 | a loop over the whole of an array indexes it with the counter plus one, which is past the end on the last step |
 | `tx0/c:loop-past-array-end` | strict | warning | fast | bug, cwe-193 | a loop over an array runs one step past its end because its condition uses `<=` |
 | `tx0/c:maybe-uninitialized-read` | strict | warning | fast | bug, cwe-457 | a local variable is read where some path to the read never assigned it |
 | `tx0/c:memset-value-truncated` | strict | warning | fast | bug | `memset` is given a fill value that does not fit in a byte |
+| `tx0/c:read-length-unchecked` | strict | warning | fast | bug, security, cwe-787 | the count a read returns is used as a length before it is tested, though it is -1 when the read fails |
 | `tx0/c:sizeof-pointer-length` | strict | warning | fast | bug | the length passed with a buffer is the size of the pointer to it |
+| `tx0/c:strncpy-fills-whole-array` | strict | warning | fast | bug, security, cwe-170 | `strncpy` may fill a whole array and leave it without a terminating zero, and nothing terminates it after |
 | `tx0/c:unbounded-sprintf` | strict | warning | fast | security, cwe-120 | `sprintf` writes formatted text into a buffer whose size it does not know |
 | `tx0/c:unbounded-string-copy` | strict | warning | fast | security, cwe-120 | a string is copied or appended with a function that does not know the size of the destination |
 | `tx0/c:uninitialized-read` | strict | warning | fast | bug, cwe-457 | a local variable is read before any value is assigned to it |
@@ -3672,6 +3688,7 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/c:double-close` | default | warning | fast | bug, cwe-1341 | a stream or directory is closed twice |
 | `tx0/c:result-only-call-discarded` | default | warning | fast | bug | a library function whose only effect is its result is called as a statement, so the call does nothing |
 | `tx0/c:va-arg-promoted-type` | default | warning | fast | bug | `va_arg` reads a type that default argument promotion never passes, which is undefined |
+| `tx0/c:comparison-assigned-to-result` | recommended | warning | fast | bug, cwe-783 | a variable meant to hold a call's result gets the truth value of comparing the result, for want of parentheses |
 | `tx0/c:obsolete-header` | recommended | warning | fast | maintainability | a header is included that is obsolete or specific to one system, with a standard replacement |
 | `tx0/c:obsolete-posix-function` | recommended | warning | fast | maintainability, cwe-477 | a function is called that POSIX removed or marks as obsolete |
 | `tx0/c:signal-handler-unsafe-call` | recommended | warning | fast | bug, cwe-479 | a signal handler calls a function that is not safe to call while a signal interrupts the program |

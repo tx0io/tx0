@@ -18,6 +18,7 @@ mod alloca_call;
 mod allocation_of_zero_bytes;
 mod allocation_result_cast;
 mod allocation_size_product;
+mod append_to_uninitialized_buffer;
 mod array_compared_with_null;
 mod array_drops_terminator;
 mod array_parameter_with_size;
@@ -34,6 +35,7 @@ mod bool_literal_comparison;
 mod boolean_returned_through_if;
 mod boolean_ternary;
 mod build_time_macro;
+mod byte_size_as_loop_count;
 mod calloc_size_first;
 mod case_label_in_nested_block;
 mod case_range;
@@ -56,9 +58,11 @@ mod commented_out_code;
 mod comparator_subtracts;
 mod compare_result_as_condition;
 mod compare_with_empty_string;
+mod comparison_assigned_to_result;
 mod comparison_outside_type_range;
 mod comparison_result_as_one;
 mod complex_condition;
+mod condition_wait_without_loop;
 mod conditional_directive_depth;
 mod conditional_without_middle;
 mod confusable_name;
@@ -151,7 +155,9 @@ mod include_absolute_path;
 mod include_after_code;
 mod include_count;
 mod include_guard_defines_other_name;
+mod index_at_allocation_size;
 mod index_at_array_size;
+mod index_at_declared_length;
 mod infinite_recursion;
 mod inline_assembly;
 mod inline_without_storage_class;
@@ -161,6 +167,7 @@ mod integer_division_to_floating;
 mod invalid_open_mode;
 mod label_address;
 mod large_stack_array;
+mod last_character_of_empty_string;
 mod leak_on_early_return;
 mod library_function_defined;
 mod line_comment_continued;
@@ -169,12 +176,14 @@ mod literal_cryptographic_key;
 mod literal_given_to_writing_function;
 mod local_address_in_global;
 mod local_hides_global;
+mod lock_order_inversion;
 mod logical_operator_with_constant;
 mod long_file;
 mod long_function;
 mod long_line;
 mod loop_condition_never_changes;
 mod loop_counter_assigned;
+mod loop_index_plus_one_past_end;
 mod loop_past_array_end;
 mod loop_runs_once;
 mod loop_steps_other_variable;
@@ -207,6 +216,7 @@ mod multi_character_constant;
 mod mutable_global_variable;
 mod mutex_locked_twice;
 mod mutex_never_unlocked;
+mod mutex_unlocked_twice;
 mod narrow_loop_counter;
 mod narrow_product_widened;
 mod negative_left_shift;
@@ -238,6 +248,7 @@ mod parameter_names_differ;
 mod parameter_reassigned;
 mod parts;
 mod plain_int_bit_field;
+mod pointer_offset_scaled_twice;
 mod pointer_ordered_with_zero;
 mod pointer_parameter_could_be_const;
 mod pointer_to_narrow_integer;
@@ -247,6 +258,7 @@ mod printf_writes_count;
 mod putenv_local_buffer;
 mod qualified_return_type;
 mod range_designator;
+mod read_length_unchecked;
 mod realloc_same_pointer;
 mod realloc_to_zero;
 mod redundant_continue;
@@ -259,6 +271,7 @@ mod result_only_call_discarded;
 mod return_freed_pointer;
 mod return_local_address;
 mod return_value_in_void_function;
+mod return_with_mutex_locked;
 mod reversed_compound_assignment;
 mod scanf_result_ignored;
 mod scanf_unbounded_string;
@@ -310,6 +323,7 @@ mod strlen_in_loop_condition;
 mod strlen_offset_allocation;
 mod strncat_size;
 mod strncmp_short_length;
+mod strncpy_fills_whole_array;
 mod strncpy_source_length;
 mod struct_compared_bytewise;
 mod switch_body_not_block;
@@ -317,6 +331,8 @@ mod switch_missing_enumerator;
 mod switch_on_boolean;
 mod switch_without_case;
 mod switch_without_default;
+mod terminator_past_full_read;
+mod thread_gets_loop_variable_address;
 mod time_in_narrow_integer;
 mod tls_verification_disabled;
 mod todo_comment;
@@ -327,6 +343,7 @@ mod too_many_parameters;
 mod too_many_returns;
 mod trailing_whitespace;
 mod trigraph_in_string;
+mod truncation_test_off_by_one;
 mod typedef_hides_pointer;
 mod umask_zero;
 mod unbounded_sprintf;
@@ -721,6 +738,23 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(literal_given_to_writing_function::LiteralGivenToWritingFunction::new()),
         Box::new(endless_loop_without_exit::EndlessLoopWithoutExit::new()),
         Box::new(literal_copy_overflows_array::LiteralCopyOverflowsArray::new()),
+        Box::new(terminator_past_full_read::TerminatorPastFullRead::new()),
+        Box::new(byte_size_as_loop_count::ByteSizeAsLoopCount::new()),
+        Box::new(condition_wait_without_loop::ConditionWaitWithoutLoop::new()),
+        Box::new(index_at_allocation_size::IndexAtAllocationSize::new()),
+        Box::new(last_character_of_empty_string::LastCharacterOfEmptyString::new()),
+        Box::new(pointer_offset_scaled_twice::PointerOffsetScaledTwice::new()),
+        Box::new(return_with_mutex_locked::ReturnWithMutexLocked::new()),
+        Box::new(strncpy_fills_whole_array::StrncpyFillsWholeArray::new()),
+        Box::new(thread_gets_loop_variable_address::ThreadGetsLoopVariableAddress::new()),
+        Box::new(append_to_uninitialized_buffer::AppendToUninitializedBuffer::new()),
+        Box::new(truncation_test_off_by_one::TruncationTestOffByOne::new()),
+        Box::new(comparison_assigned_to_result::ComparisonAssignedToResult::new()),
+        Box::new(lock_order_inversion::LockOrderInversion::new()),
+        Box::new(loop_index_plus_one_past_end::LoopIndexPlusOnePastEnd::new()),
+        Box::new(mutex_unlocked_twice::MutexUnlockedTwice::new()),
+        Box::new(read_length_unchecked::ReadLengthUnchecked::new()),
+        Box::new(index_at_declared_length::IndexAtDeclaredLength::new()),
     ];
     rules.extend(across_calls::rules());
     rules
