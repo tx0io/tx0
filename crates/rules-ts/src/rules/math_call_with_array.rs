@@ -1,6 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
-use tx0_ts::kind::{ARRAY_EXPR, CALL_EXPR, NAME, NAME_REF};
+use tx0_syntax::SyntaxNode;
+use tx0_ts::kind::{
+    ARRAY_EXPR, ARRAY_TYPE, CALL_EXPR, NAME, NAME_REF, READONLY_KW, TYPE_ANNOTATION, TYPE_OPERATOR, TYPE_REF,
+};
 
 use super::info;
 use crate::scope::{Scopes, Target};
@@ -11,7 +14,8 @@ use crate::syntax::{arguments, callee, unparen};
 /// Spreading it, `Math.max(...values)`, passes the elements.
 ///
 /// Reported are calls of `Math.max` and `Math.min` with a single argument that is an array
-/// literal or a local variable initialized with one.
+/// literal, or a local variable or parameter initialized with one or declared with an array
+/// type such as `number[]`, `readonly number[]` or `Array<number>`.
 pub(crate) struct MathCallWithArray(RuleInfo);
 
 impl MathCallWithArray {
@@ -55,11 +59,16 @@ impl Rule for MathCallWithArray {
                     match scopes.resolve(arg) {
                         Target::Variable(var) => scopes.bindings(var).any(|b| {
                             b.node.first_child().is_some_and(|n| n.kind() == NAME)
-                                && b.node
+                                && (b
+                                    .node
                                     .children()
                                     .last()
                                     .map(unparen)
                                     .is_some_and(|v| v.kind() == ARRAY_EXPR)
+                                    || b.node
+                                        .child(TYPE_ANNOTATION)
+                                        .and_then(SyntaxNode::first_child)
+                                        .is_some_and(array_type))
                         }),
                         _ => false,
                     }
@@ -72,5 +81,21 @@ impl Rule for MathCallWithArray {
                 .emit();
             }
         }
+    }
+}
+
+/// Whether a type is an array type: `T[]`, `readonly T[]`, `Array<T>` or `ReadonlyArray<T>`.
+fn array_type(ty: SyntaxNode<'_>) -> bool {
+    match ty.kind() {
+        k if k == ARRAY_TYPE => true,
+        k if k == TYPE_OPERATOR => {
+            ty.child_token(READONLY_KW).is_some() && ty.first_child().is_some_and(|t| t.kind() == ARRAY_TYPE)
+        }
+        k if k == TYPE_REF => {
+            let mut tokens = ty.child_tokens();
+            matches!(tokens.next().map(tx0_syntax::SyntaxToken::text), Some(b"Array" | b"ReadonlyArray"))
+                && tokens.next().is_none()
+        }
+        _ => false,
     }
 }

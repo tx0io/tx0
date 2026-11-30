@@ -318,6 +318,19 @@ export function top() {
   return Math.max(scores); // want "this passes an array where separate numbers are expected"
 }
 export const best = Math.max(...[3, 9, 4]);
+export function typed(xs: number[], ys: readonly number[], zs: Array<number>, n: number, keys: keyof number[]) {
+  const low: ReadonlyArray<number> = ys;
+  return [
+    Math.max(xs), // want "this passes an array where separate numbers are expected"
+    Math.min(ys), // want "this passes an array"
+    Math.max(zs), // want "this passes an array"
+    Math.min(low), // want "this passes an array"
+    Math.max(...xs),
+    Math.max(n),
+    Math.max(xs, n),
+    Math.max(keys),
+  ];
+}
 "#,
     );
 }
