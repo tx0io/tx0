@@ -295,6 +295,29 @@ fn the_longer_id_of_a_copy_names_it_in_every_scope() {
 }
 
 #[test]
+fn ids_of_copies_from_a_check_with_another_tier_are_resolved_the_same_way() {
+    let project = Project::new();
+    project.write("tx0.toml", "");
+    project.write("a/p.go", GO_STRICT);
+    project.write("b/p.go", GO_STRICT);
+    // The findings come from rules that the configuration does not turn on.
+    assert!(ids(&project.tx0(&["check", "--format", "agent"]).stdout).is_empty());
+    let short = ids(&project.tx0(&["check", "a/p.go", "--tier", "all", "--format", "agent"]).stdout);
+    assert!(!short.is_empty());
+    let _ = project.tx0(&["check", "b/p.go", "--tier", "all", "--format", "agent"]);
+    let run = project.tx0(&["explain", &short[0]]);
+    assert_eq!(run.code, Some(2), "{run:?}");
+    assert!(run.stderr.contains("matches several findings"), "{}", run.stderr);
+    assert!(run.stderr.contains("in a/p.go)") && run.stderr.contains("in b/p.go)"), "{}", run.stderr);
+    let long = ids(&project.tx0(&["check", "--tier", "all", "--format", "agent"]).stdout);
+    let last = long.last().unwrap();
+    assert!(last.len() > tx0_diagnostics::ID_LENGTH, "{long:?}");
+    let run = project.tx0(&["explain", last]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert!(run.stdout.contains(" in b/p.go\n"), "{}", run.stdout);
+}
+
+#[test]
 fn the_gate_decides_the_exit_code() {
     let project = Project::new();
     project.write("tx0.toml", format!("{}\n[gate]\nerrors = 0\nwarnings = 2\n", common::ALL_TIER));
