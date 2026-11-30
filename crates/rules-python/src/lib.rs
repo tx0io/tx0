@@ -49,7 +49,7 @@ pub fn pack() -> LanguagePack {
         parse: tx0_python::parse,
         symbol,
         symbol_path: Some(SYMBOL),
-        comment_body,
+        comments: tx0_rule::comments::HASH,
         skips,
         tests,
         generated,
@@ -81,10 +81,6 @@ fn defined_name(node: SyntaxNode<'_>) -> Option<String> {
         return None;
     }
     node.child_token(IDENT).map(|t| String::from_utf8_lossy(t.text()).into_owned())
-}
-
-fn comment_body(comment: &str) -> &str {
-    comment.strip_prefix('#').unwrap_or(comment)
 }
 
 /// Directories of caches, virtual environments, installed packages and build output,

@@ -231,6 +231,93 @@ fn a_renamed_file_keeps_its_ids_and_a_copy_is_new() {
 }
 
 #[test]
+fn the_short_id_of_copies_checked_one_at_a_time_changes_neither_copy() {
+    let project = Project::new();
+    project.write("tx0.toml", "");
+    project.write("a/main.go", GO_BAD);
+    project.write("b/main.go", GO_BAD);
+    // Each copy checked alone has the short id, and each check records its part.
+    let a = ids(&project.tx0(&["check", "a/main.go", "--format", "agent"]).stdout);
+    let b = ids(&project.tx0(&["check", "b/main.go", "--format", "agent"]).stdout);
+    assert_eq!(a, b, "the same code alone in a check has the same id");
+    let id = b[0].clone();
+    for command in [
+        vec!["suppress", id.as_str(), "--reason", "test"],
+        vec!["fix", "--finding", id.as_str()],
+        vec!["explain", id.as_str()],
+    ] {
+        let run = project.tx0(&command);
+        assert_eq!(run.code, Some(2), "{command:?}: {run:?}");
+        assert!(run.stderr.contains("matches several findings"), "{command:?}: {}", run.stderr);
+        for path in ["a/main.go", "b/main.go"] {
+            assert!(run.stderr.contains(&format!("in {path})")), "{command:?}: {}", run.stderr);
+            assert_eq!(project.read(path), GO_BAD, "{command:?} changed {path}");
+        }
+    }
+    // The longer ids of a check of both name one copy each.
+    let both = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    let run = project.tx0(&["suppress", &both[1], "--reason", "test"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert_eq!(project.read("a/main.go"), GO_BAD);
+    assert_ne!(project.read("b/main.go"), GO_BAD);
+}
+
+#[test]
+fn the_longer_id_of_a_copy_names_it_in_every_scope() {
+    let project = Project::new();
+    project.write("tx0.toml", "");
+    project.write("a/main.go", GO_BAD);
+    project.write("b/main.go", GO_BAD);
+    let long = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    assert_eq!(long.len(), 2);
+    assert!(long.iter().all(|id| id.len() == tx0_diagnostics::ID_LENGTH + tx0_diagnostics::PATH_SYMBOLS));
+    let names = |id: &str, path: &str| {
+        let run = project.tx0(&["explain", id]);
+        assert_eq!(run.code, Some(0), "{run:?}");
+        assert!(run.stdout.contains(&format!(" in {path}\n")), "{id}: {}", run.stdout);
+    };
+    names(&long[1], "b/main.go");
+    // After a check of the other copy alone, which shows it with the short id.
+    let short = ids(&project.tx0(&["check", "a/main.go", "--format", "agent"]).stdout);
+    assert_eq!(short[0].len(), tx0_diagnostics::ID_LENGTH);
+    names(&long[0], "a/main.go");
+    names(&long[1], "b/main.go");
+    // After the other copy is gone, when the whole check shows the short id.
+    std::fs::remove_file(project.root().join("a/main.go")).unwrap();
+    let alone = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    assert_eq!(alone, short);
+    names(&long[1], "b/main.go");
+    let missing = project.tx0(&["explain", &long[0]]);
+    assert_eq!(missing.code, Some(2), "{missing:?}");
+    let run = project.tx0(&["suppress", &long[1], "--reason", "test"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert_ne!(project.read("b/main.go"), GO_BAD);
+}
+
+#[test]
+fn ids_of_copies_from_a_check_with_another_tier_are_resolved_the_same_way() {
+    let project = Project::new();
+    project.write("tx0.toml", "");
+    project.write("a/p.go", GO_STRICT);
+    project.write("b/p.go", GO_STRICT);
+    // The findings come from rules that the configuration does not turn on.
+    assert!(ids(&project.tx0(&["check", "--format", "agent"]).stdout).is_empty());
+    let short = ids(&project.tx0(&["check", "a/p.go", "--tier", "all", "--format", "agent"]).stdout);
+    assert!(!short.is_empty());
+    let _ = project.tx0(&["check", "b/p.go", "--tier", "all", "--format", "agent"]);
+    let run = project.tx0(&["explain", &short[0]]);
+    assert_eq!(run.code, Some(2), "{run:?}");
+    assert!(run.stderr.contains("matches several findings"), "{}", run.stderr);
+    assert!(run.stderr.contains("in a/p.go)") && run.stderr.contains("in b/p.go)"), "{}", run.stderr);
+    let long = ids(&project.tx0(&["check", "--tier", "all", "--format", "agent"]).stdout);
+    let last = long.last().unwrap();
+    assert!(last.len() > tx0_diagnostics::ID_LENGTH, "{long:?}");
+    let run = project.tx0(&["explain", last]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert!(run.stdout.contains(" in b/p.go\n"), "{}", run.stdout);
+}
+
+#[test]
 fn the_gate_decides_the_exit_code() {
     let project = Project::new();
     project.write("tx0.toml", format!("{}\n[gate]\nerrors = 0\nwarnings = 2\n", common::ALL_TIER));
@@ -396,6 +483,186 @@ fn a_second_suppression_on_a_line_joins_or_goes_to_the_end() {
     assert_eq!(project.tx0(&["check"]).code, Some(0), "{text}");
 }
 
+/// Suppresses every finding of `path`, one at a time and with the reason of each turn, and
+/// gives what `suppress` printed.
+fn suppress_all(project: &Project, path: &str, reasons: &[&str]) -> Vec<String> {
+    let mut printed = Vec::new();
+    for reason in reasons {
+        let Some(id) = ids(&project.tx0(&["check", "--format", "agent", path]).stdout).first().cloned()
+        else {
+            break;
+        };
+        let run = project.tx0(&["suppress", &id, "--reason", reason]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}\n{}", project.read(path));
+        printed.push(run.stdout);
+    }
+    printed
+}
+
+#[test]
+fn suppressions_take_the_comment_syntax_of_each_file_type() {
+    let project = Project::new();
+    project.write("q.sql", "SELECT * FROM t WHERE a = NULL;\n");
+    project.write("s.css", ".a { color: rgb(1, 2); z-index: 1.5; width: 10; }\n");
+    project.write("p.html", "<!doctype html><html><body><img src=\"a.png\"><div id=\"a\"></div><div id=\"a\"></div></body></html>\n");
+    project.write(
+        "c.tsx",
+        "export function C({ v }: { v: number }) {\n  return (\n    <div>\n      <button type=\"sumbit\">x</button>\n      {v === NaN ? 1 : 2}\n    </div>\n  )\n}\n",
+    );
+    let same = ["kept"; 6];
+    suppress_all(&project, "q.sql", &same);
+    assert!(project.read("q.sql").starts_with("-- tx0: ignore[tx0/sql:null-comparison] reason=\"kept\"\n"));
+    // Several findings on one line share one comment.
+    suppress_all(&project, "s.css", &same);
+    let css = project.read("s.css");
+    assert!(css.starts_with("/* tx0: ignore[tx0/css:") && css.contains(", tx0/css:"), "{css}");
+    assert_eq!(css.lines().count(), 2, "{css}");
+    suppress_all(&project, "p.html", &same);
+    let html = project.read("p.html");
+    assert!(html.contains("<!-- tx0: ignore[tx0/html:") && !html.contains("//"), "{html}");
+    // In JSX children the comment is in braces, never `//`, which would be text.
+    suppress_all(&project, "c.tsx", &same);
+    let tsx = project.read("c.tsx");
+    assert!(
+        tsx.contains("      {/* tx0: ignore[tx0/ts:invalid-button-type] reason=\"kept\" */}\n      <button"),
+        "{tsx}"
+    );
+    assert!(
+        tsx.contains("      {/* tx0: ignore[tx0/ts:nan-equality-test] reason=\"kept\" */}\n      {v ==="),
+        "{tsx}"
+    );
+    assert!(!tsx.contains("// tx0"), "{tsx}");
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+    assert!(after.stdout.ends_with("findings suppressed\n"), "{}", after.stdout);
+}
+
+#[test]
+fn findings_on_one_line_with_different_reasons_get_a_comment_each() {
+    let project = Project::new();
+    project.write("s.css", ".a { color: rgb(1, 2); z-index: 1.5; width: 10; }\n");
+    project.write(
+        "p.html",
+        "<html><body><img src=\"a.png\"><div id=\"a\"></div><div id=\"a\"></div></body></html>\n",
+    );
+    for path in ["s.css", "p.html"] {
+        let printed = suppress_all(&project, path, &["one", "two", "three"]);
+        assert!(printed.len() >= 2, "{printed:?}");
+        let text = project.read(path);
+        for reason in ["one", "two"] {
+            assert!(text.contains(&format!("reason=\"{reason}\"")), "{text}");
+        }
+        assert_eq!(text.lines().count(), 2, "{text}");
+    }
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+}
+
+#[test]
+fn hand_written_suppressions_in_jsx_and_sql_are_read_as_their_language_reads_comments() {
+    let project = Project::new();
+    project.write(
+        "c.tsx",
+        "export function C({ v }: { v: number }) {\n  return (\n    <div>\n      {/* tx0: ignore[tx0/ts:nan-equality-test] reason=\"by hand\" */}\n      {v === NaN ? 1 : 2}\n    </div>\n  )\n}\n",
+    );
+    project.write("q.sql", "SELECT 1;\n-- tx0: ignore[tx0/sql:null-comparison] reason=\"by hand\"\nSELECT * FROM t WHERE a = NULL;\n");
+    let run = project.tx0(&["check"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert!(run.stdout.ends_with("2 findings suppressed\n"), "{}", run.stdout);
+    // `//` starts no comment in SQL, so it suppresses nothing there.
+    project.write(
+        "q.sql",
+        "SELECT 1;\nSELECT * FROM t WHERE a = NULL; // tx0: ignore[tx0/sql:null-comparison] reason=\"x\"\n",
+    );
+    let run = project.tx0(&["check"]);
+    assert!(run.stdout.ends_with("1 finding suppressed\n"), "{}", run.stdout);
+}
+
+#[test]
+fn findings_inside_strings_over_several_lines_are_suppressed_where_the_string_starts() {
+    let project = Project::new();
+    // Not a real key: random letters in the shape of one.
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    project
+        .write("f.rs", format!("const FIXTURE: &str = r#\"\naws_key = \"{key}\"\n\"#;\n\nfn main() {{}}\n"));
+    project.write("t.ts", format!("const s = `\nkey = {key}\n`;\nexport const t = 1;\n"));
+    for path in ["f.rs", "t.ts"] {
+        let id = ids(&project.tx0(&["check", "--format", "agent", path]).stdout).remove(0);
+        let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}");
+        let text = project.read(path);
+        assert!(
+            text.starts_with("// tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"a test fixture\"\n"),
+            "{text}"
+        );
+        let inside = [format!("aws_key = \"{key}\""), format!("key = {key}")];
+        assert!(text.lines().any(|l| inside.iter().any(|i| i == l)), "the string is unchanged: {text}");
+    }
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+    assert!(after.stdout.ends_with("2 findings suppressed\n"), "{}", after.stdout);
+}
+
+#[test]
+fn a_file_without_comments_gets_advice_that_works() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    let json = format!("{{\n  \"key\": \"{key}\"\n}}\n");
+    project.write("f.json", &json);
+    let id = ids(&project.tx0(&["check", "--format", "agent"]).stdout).remove(0);
+    let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+    assert_eq!(run.code, Some(2), "{run:?}");
+    assert_eq!(project.read("f.json"), json, "nothing is written into JSON");
+    assert!(run.stderr.contains("[[overrides]] entry: paths = [\"f.json\"]"), "{}", run.stderr);
+    // The advice works.
+    project.write(
+        "tx0.toml",
+        "[[overrides]]\npaths = [\"f.json\"]\nrules = { \"tx0/secrets:aws-access-key-id\" = \"off\" }\n",
+    );
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+}
+
+#[test]
+fn suppression_mistakes_are_explained() {
+    let project = Project::new();
+    project.write("q.sql", "SELECT * FROM t WHERE a = NULL;\n");
+    let id = ids(&project.tx0(&["check", "--format", "agent"]).stdout).remove(0);
+    let past = project.tx0(&["suppress", &id, "--reason", "x", "--until", "2020-01-01"]);
+    assert_eq!(past.code, Some(2), "{past:?}");
+    assert!(past.stderr.contains("`2020-01-01` is in the past"), "{}", past.stderr);
+    assert_eq!(project.read("q.sql"), "SELECT * FROM t WHERE a = NULL;\n");
+
+    project.write(
+        "q.sql",
+        "-- tx0: ignore[tx0/sql:null-comparisn] reason=\"typo\"\nSELECT * FROM t WHERE a = NULL;\n",
+    );
+    let typo = project.tx0(&["check"]);
+    assert!(
+        typo.stdout.contains(
+            "matches no finding: no rule `tx0/sql:null-comparisn` is installed; did you mean `tx0/sql:null-comparison`?"
+        ),
+        "{}",
+        typo.stdout
+    );
+    project.write("q.sql", "-- tx0: ignore[*] reason=\"all\"\nSELECT * FROM t WHERE a = NULL;\n");
+    let star = project.tx0(&["check"]);
+    assert!(star.stdout.contains("`ignore-file[...]`"), "{}", star.stdout);
+
+    for (rule, written) in [
+        ("tx0/sql:null-comparison", "`-- tx0: ignore[tx0/sql:null-comparison] reason=\"...\"`"),
+        ("tx0/css:unitless-length", "`/* tx0: ignore[tx0/css:unitless-length] reason=\"...\" */`"),
+        ("tx0/html:duplicate-id", "`<!-- tx0: ignore[tx0/html:duplicate-id] reason=\"...\" -->`"),
+        (
+            "tx0/ts:nan-equality-test",
+            "`{/* tx0: ignore[tx0/ts:nan-equality-test] reason=\"...\" */}` between JSX",
+        ),
+    ] {
+        let card = project.tx0(&["explain", rule]);
+        assert!(card.stdout.contains(written), "{rule}: {}", card.stdout);
+    }
+}
+
 #[test]
 fn explain_prints_cards_for_rules_and_findings() {
     let project = Project::new();
@@ -490,7 +757,8 @@ fn hooks_report_new_findings_of_edited_files() {
     assert_eq!(broken.code, Some(1), "a failure does not block the agent: {broken:?}");
     project.write("tx0.toml", "tier = 3\n");
     let config = project.tx0_with_input(&["hook"], payload("old.go").as_bytes());
-    assert_eq!(config.code, Some(1), "{config:?}");
+    assert_eq!(config.code, Some(0), "the agent is told, not blocked: {config:?}");
+    assert!(config.stdout.contains("tx0 is not checking: tx0.toml: "), "{config:?}");
 }
 
 #[test]

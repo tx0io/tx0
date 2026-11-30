@@ -10,6 +10,7 @@
 pub mod alloc;
 pub mod counting;
 pub mod cpu;
+pub mod disk;
 pub mod fs;
 pub mod heap;
 pub mod lock;

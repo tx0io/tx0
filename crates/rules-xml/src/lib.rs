@@ -33,7 +33,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         parse: tx0_xml::parse,
         symbol,
         symbol_path: Some(SYMBOL),
-        comment_body,
+        comments: tx0_rule::comments::MARKUP,
         skips,
         tests,
         generated,
@@ -55,11 +55,6 @@ const SYMBOL: tx0_rule::SymbolPath = tx0_rule::SymbolPath { name: element_label,
 
 fn element_label(node: SyntaxNode<'_>) -> Option<String> {
     (node.kind() == ELEMENT).then(|| doc::label(node))
-}
-
-fn comment_body(comment: &str) -> &str {
-    let body = comment.strip_prefix("<!--").unwrap_or(comment);
-    body.strip_suffix("-->").unwrap_or(body)
 }
 
 /// Whether a path holds tests: the pack relies on no convention for it, so no file counts

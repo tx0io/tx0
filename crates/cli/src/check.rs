@@ -117,22 +117,39 @@ pub(crate) fn open_cache(context: &Context) -> Option<Cache> {
     Cache::open(&context.cache.join("store"), store_config(context))
 }
 
-fn store_config(context: &Context) -> StoreConfig {
+pub(crate) fn store_config(context: &Context) -> StoreConfig {
     let default = StoreConfig::default();
-    StoreConfig { budget: context.cache_budget.unwrap_or(default.budget), ..default }
+    let budget = context.cache_budget.unwrap_or_else(|| default_budget(default.budget, &context.cache));
+    StoreConfig { budget, ..default }
+}
+
+/// The least budget the free space of the disk lowers the default to.
+const LEAST_BUDGET: u64 = 512 << 20;
+
+/// The budget when none is set: the store's default, but at most half of the space still
+/// free on the disk of the cache (and not below [`LEAST_BUDGET`]), so that the cache gives
+/// way on a disk that fills up.
+fn default_budget(default: u64, cache: &Path) -> u64 {
+    let free = cache.ancestors().find(|dir| dir.is_dir()).and_then(tx0_sys::disk::available);
+    free.map_or(default, |free| default.min((free / 2).max(LEAST_BUDGET)))
 }
 
 /// `tx0 cache stats`: where the cache is and how large.
 pub(crate) fn cache_stats(context: &Context) -> String {
     let dir = context.cache.join("store");
     let stats = tx0_store::SegmentReader::open(&dir).map(|r| r.stats()).unwrap_or_default();
+    let budget = store_config(context).budget;
+    let (trees, bytes) = crate::roots::size(&context.cache);
     format!(
-        "{}\n{} objects in {} segments, {} of {}\n",
+        "{}\n{} objects in {} segments, {} of {}\nstate of {trees} {}: {} of {}\n",
         context.cache.display(),
         stats.objects,
         stats.segments,
         human_size(stats.bytes),
-        human_size(store_config(context).budget),
+        human_size(budget),
+        if trees == 1 { "tree" } else { "trees" },
+        human_size(bytes),
+        human_size(crate::roots::budget_of(budget)),
     )
 }
 
@@ -155,6 +172,18 @@ pub(crate) fn cache_prune(context: &Context, budget: Option<u64>, out: &mut dyn 
         collected.segments,
         collected.dropped,
         collected.kept
+    )
+    .map_err(Error::output)?;
+    let removed =
+        crate::roots::prune(&context.cache, crate::roots::budget_of(budget), std::time::SystemTime::now());
+    let (trees, bytes) = crate::roots::size(&context.cache);
+    writeln!(
+        out,
+        "state of trees: removed {} not used recently and {} files of interrupted writes, {}; {trees} kept, {}",
+        removed.trees,
+        removed.temporary,
+        human_size(removed.bytes),
+        human_size(bytes)
     )
     .map_err(Error::output)
 }
@@ -313,6 +342,22 @@ impl Choice {
         Ok(())
     }
 
+    /// The choice in words, as a record names what made it: such as `--profile ci --tier
+    /// strict`, or `profile agent of [hook]`; empty when it changes nothing.
+    fn words(&self, config: &Config) -> String {
+        let mut words = Vec::new();
+        match self.profile_over(config) {
+            Some((profile, None)) => words.push(format!("--profile {profile}")),
+            Some((profile, Some(_))) => words.push(format!("profile {profile} of [hook]")),
+            None => {}
+        }
+        if let Some(tier) = self.tier {
+            words.push(format!("--tier {}", tier.as_str()));
+        }
+        words.extend(self.uses.iter().map(|items| format!("--use {items}")));
+        words.join(" ")
+    }
+
     /// What the choice adds to the digest of the configuration: nothing without one, so
     /// reports keep their digest. `config` is `tx0.toml` as read, for the profile of
     /// `[hook]`.
@@ -343,6 +388,9 @@ pub(crate) struct Tree<'a> {
     /// `b3:` and a fingerprint of `tx0.toml` and the tier in force: reports made with
     /// different digests may come from different rules and settings.
     pub(crate) config_digest: String,
+    /// What chose the configuration over `tx0.toml`, in words, such as `--profile ci`;
+    /// empty for the project configuration.
+    pub(crate) selection: String,
     /// Opened when first needed: a check whose answer is known needs no cache.
     cache: OnceLock<Option<Cache>>,
     /// Where checks count the files they are done with, for a line of progress.
@@ -353,6 +401,11 @@ pub(crate) struct Tree<'a> {
 }
 
 impl<'a> Tree<'a> {
+    /// The configuration its checks run with, as the record of the last check names it.
+    pub(crate) fn source(&self) -> crate::last::Source {
+        crate::last::Source::new(&self.config_digest, &self.selection)
+    }
+
     /// Reads `tx0.toml` of `root`, changed as `choice` says.
     pub(crate) fn open(
         root: &Path,
@@ -378,6 +431,7 @@ impl<'a> Tree<'a> {
     ) -> Result<Self, Error> {
         let (mut config, text) = read_config(root, checker)?;
         let choice_text = choice.digest_text(&config);
+        let selection = choice.words(&config);
         choice.apply(&mut config)?;
         let digest = Fingerprint::of_bytes(
             "tx0 config digest v1",
@@ -391,6 +445,7 @@ impl<'a> Tree<'a> {
             checker,
             context,
             config_digest: format!("b3:{}", digest.to_hex()),
+            selection,
             cache,
             progress: None,
             unlisted: Mutex::new(Vec::new()),
@@ -525,8 +580,9 @@ impl<'a> Tree<'a> {
             return self;
         }
         let state = State::for_root(&self.root, self.context);
-        for id in ids {
-            let Some(found) = crate::last::find(&state.last, id) else { continue };
+        // Every finding an ambiguous id matches, so that the check lists them all.
+        let found = ids.iter().filter_map(|id| crate::last::candidates(&state.last, id)).flatten();
+        for found in found {
             let catalog = self.checker.catalog();
             let Some(info) = catalog.rule(&found.rule) else { continue };
             let runs =
@@ -1006,7 +1062,8 @@ impl Checked {
 
     /// The finding with an id given on the command line or in a tool call.
     pub(crate) fn find(&self, id: &str) -> Result<usize, Error> {
-        tx0_diagnostics::resolve_id(id, &self.ids).map_err(|e| match e {
+        let finding = |i: usize| (self.all[i].identity, self.all[i].path.as_str());
+        tx0_diagnostics::resolve_id_in(id, &self.ids, finding).map_err(|e| match e {
             IdError::Ambiguous(input, ids) => {
                 let candidates: Vec<String> = ids
                     .iter()
@@ -1112,7 +1169,8 @@ pub(crate) fn run(
     // Without `--delta` the report does not depend on the last-run record, so the record is
     // written on another thread while the report is rendered and packed. A kept report is
     // written after the record, whose header it names.
-    let digest = &tree.config_digest;
+    let source = tree.source();
+    let digest = &source;
     let last = &state.last;
     let checked = &checked;
     let outcome = timed(context, "select", || {

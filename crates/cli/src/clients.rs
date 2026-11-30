@@ -560,6 +560,12 @@ const CLAUDE_EDITS: &str = "Edit|MultiEdit|Write|NotebookEdit";
 /// The tools of Gemini CLI that edit files.
 const GEMINI_EDITS: &str = "write_file|replace";
 
+/// The shell tool of Claude Code.
+const CLAUDE_SHELL: &str = "Bash";
+
+/// The shell tool of Gemini CLI.
+const GEMINI_SHELL: &str = "run_shell_command";
+
 const CLINE_DIR: &str = "globalStorage/saoudrizwan.claude-dev";
 const CLINE_SETTINGS: &str = "globalStorage/saoudrizwan.claude-dev/settings/cline_mcp_settings.json";
 
@@ -700,9 +706,23 @@ fn command_hook(matcher: &str, command: &str) -> Json {
     ])
 }
 
-/// Hooks before and after edits, for clients with Claude Code's hook format.
-fn hooks(before: &'static str, after: &'static str, matcher: &str) -> Vec<JsonEdit> {
+/// Hooks before and after edits, and around shell commands (`shell` names the client's
+/// shell tool), for clients with Claude Code's hook format. The shell hooks have commands of
+/// their own, so that a second setup adds them to a configuration made without them.
+fn hooks(before: &'static str, after: &'static str, matcher: &str, shell: &str) -> Vec<JsonEdit> {
+    // Entries are inserted at the start of their array: the shell hooks go in first, so that
+    // the hooks for edits come before them.
     vec![
+        JsonEdit::Append {
+            keys: vec!["hooks", before],
+            value: command_hook(shell, "tx0 hook --shell --before"),
+            marker: "tx0 hook --shell --before",
+        },
+        JsonEdit::Append {
+            keys: vec!["hooks", after],
+            value: command_hook(shell, "tx0 hook --shell"),
+            marker: "tx0 hook --shell",
+        },
         JsonEdit::Append {
             keys: vec!["hooks", before],
             value: command_hook(matcher, "tx0 hook --before"),
@@ -726,8 +746,8 @@ pub(crate) fn claude() -> Vec<Change> {
             client: "claude",
             scope: Scope::Project,
             path: ".claude/settings.json",
-            what: "hooks: note files before an edit, report what the edit introduced",
-            edit: Edit::Json(hooks("PreToolUse", "PostToolUse", CLAUDE_EDITS)),
+            what: "hooks: note files before an edit or a shell command, report what it introduced",
+            edit: Edit::Json(hooks("PreToolUse", "PostToolUse", CLAUDE_EDITS, CLAUDE_SHELL)),
         },
         Change {
             client: "claude",
@@ -772,7 +792,7 @@ fn cursor() -> Vec<Change> {
 
 fn gemini() -> Vec<Change> {
     let mut edits = vec![JsonEdit::Set { keys: vec!["mcpServers", "tx0"], value: server() }];
-    edits.extend(hooks("BeforeTool", "AfterTool", GEMINI_EDITS));
+    edits.extend(hooks("BeforeTool", "AfterTool", GEMINI_EDITS, GEMINI_SHELL));
     edits.push(JsonEdit::Set {
         keys: vec!["context", "fileName"],
         value: Json::Array(vec![Json::str("AGENTS.md"), Json::str("GEMINI.md")]),
@@ -781,7 +801,7 @@ fn gemini() -> Vec<Change> {
         client: "gemini",
         scope: Scope::Project,
         path: ".gemini/settings.json",
-        what: "tool server `tx0 mcp`, hooks around edits, AGENTS.md as context",
+        what: "tool server `tx0 mcp`, hooks around edits and shell commands, AGENTS.md as context",
         edit: Edit::Json(edits),
     }]
 }
@@ -922,6 +942,9 @@ next: tx0 fix --finding ID | tx0 explain ID | tx0 suppress ID --reason TEXT
 - The id is the same on every machine and stays when unrelated code changes or the code
   is moved or reformatted. Commands take the full id or a unique prefix of 4 to 8 symbols;
   case does not matter.
+- The same finding in several files has a longer id that includes the file, and that id
+  changes when the file is renamed. An id that names several findings is refused with a
+  list of them and their files; take the longer id of the one you mean.
 
 ## Fixing
 
@@ -1007,9 +1030,24 @@ mod tests {
         let value = tx0_json::parse(&next.replace("// mine", "")).unwrap();
         assert_eq!(value.get("model").and_then(|v| v.as_str()), Some("opus"));
         let post = value.get("hooks").and_then(|h| h.get("PostToolUse")).and_then(|v| v.as_array()).unwrap();
-        assert_eq!(post.len(), 2, "{next}");
+        assert_eq!(post.len(), 3, "{next}");
         let pre = value.get("hooks").and_then(|h| h.get("PreToolUse")).and_then(|v| v.as_array()).unwrap();
-        assert_eq!(pre.len(), 1, "{next}");
+        assert_eq!(pre.len(), 2, "{next}");
+        let shell = |entries: &[tx0_json::Value]| {
+            entries
+                .iter()
+                .filter_map(|e| {
+                    e.get("hooks")?.as_array()?.first()?.get("command")?.as_str().map(str::to_owned)
+                })
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(shell(pre), ["tx0 hook --before", "tx0 hook --shell --before"]);
+        assert_eq!(shell(post), ["tx0 hook", "tx0 hook --shell"]);
+        // A configuration from before the shell hooks gets them on a second setup.
+        let old = "{\"hooks\": {\"PreToolUse\": [{\"matcher\": \"Edit\", \"hooks\": [{\"type\": \"command\", \"command\": \"tx0 hook --before\"}]}], \"PostToolUse\": [{\"matcher\": \"Edit\", \"hooks\": [{\"type\": \"command\", \"command\": \"tx0 hook\"}]}]}}\n";
+        let upgraded = change.applied(Some(old)).unwrap().unwrap().text;
+        assert_eq!(upgraded.matches("tx0 hook --shell").count(), 2, "{upgraded}");
+        assert_eq!(upgraded.matches("\"tx0 hook\"").count(), 1, "{upgraded}");
         let mut undone = next.clone();
         for piece in applied.inserted.iter().rev() {
             undone = undone.replacen(piece.as_str(), "", 1);
