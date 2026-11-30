@@ -105,7 +105,12 @@ impl Options {
             (false, revision) => revision.map(|r| Since::Revision(r.to_owned())),
         };
         let level = take_text(args, "--level")?.map(level).transpose()?;
-        let choice = crate::check::Choice::parse(args)?;
+        let mut choice = crate::check::Choice::parse(args)?;
+        // `--changed --format agent` is how an agent checks its own changes, as the hook
+        // does: with the same security hints.
+        if format == Format::Agent && matches!(since, Some(Since::Head)) {
+            choice = choice.for_agent();
+        }
         Ok(Self {
             format,
             since,

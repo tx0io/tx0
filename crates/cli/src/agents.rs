@@ -714,17 +714,22 @@ fn note_before(
         return Ok(());
     }
     let tree = Tree::open(root, rules, context, choice)?;
+    // The files as they are before the edit, checked together as the check after it will
+    // check them, so that findings of the second phase compare too.
+    let mut read: Vec<(&str, tx0_fingerprint::Fingerprint, String)> = Vec::new();
     for (path, exists) in fresh {
-        let base = if *exists {
-            let Ok(bytes) = std::fs::read(root.join(path)) else { continue };
-            let fingerprint = tx0_check::content_fingerprint(&bytes);
-            let text = String::from_utf8_lossy(&bytes);
-            let report = timed(context, "check before", || tree.check_text(path, &text));
-            FileBase::of(fingerprint, Source::Before, report.as_ref())
-        } else {
-            created_base(&tree, path)
-        };
-        session.put(path, base);
+        if !*exists {
+            session.put(path, created_base(&tree, path));
+            continue;
+        }
+        let Ok(bytes) = std::fs::read(root.join(path)) else { continue };
+        let fingerprint = tx0_check::content_fingerprint(&bytes);
+        read.push((path.as_str(), fingerprint, String::from_utf8_lossy(&bytes).into_owned()));
+    }
+    let texts: Vec<(&str, &str)> = read.iter().map(|(p, _, t)| (*p, t.as_str())).collect();
+    let reports = timed(context, "check before", || tree.check_texts(&texts));
+    for ((path, fingerprint, _), report) in read.iter().zip(reports) {
+        session.put(path, FileBase::of(*fingerprint, Source::Before, report.as_ref()));
     }
     tree.sync();
     Ok(())

@@ -7,6 +7,7 @@ use tx0_ts::kind::{
 };
 
 use super::info;
+use crate::fixed::{Sink, is_fixed};
 use crate::scope::{Binding, BindingKind, Scopes, Target};
 use crate::syntax::{
     arguments, callee, member, member_name_token, recovered, string_value, token_str, unparen,
@@ -59,7 +60,7 @@ impl Rule for ShellCommandString {
             let Some(function) = child_process_function(&scopes, call) else { continue };
             let args = arguments(call);
             let Some(command) = args.first().map(|a| unparen(*a)) else { continue };
-            if !built(command) {
+            if !built(command) || is_fixed(&scopes, command, Sink::Shell) {
                 continue;
             }
             let shell = match function.as_str() {

@@ -106,6 +106,16 @@ exports.download = function (req, res) {
   res.sendFile(path.join(__dirname, "files", path.basename(req.query.name)));
   res.download(req.params.file); // want "input reaches a file path through `express.Response.download`"
 };
+
+const root = path.join(__dirname, "public");
+exports.serve = function (req, res) {
+  // A path checked to stay inside the directory.
+  const file = path.resolve(root, req.query.name);
+  if (!file.startsWith(root + path.sep)) {
+    return res.status(403).end();
+  }
+  fs.readFile(file, (err, data) => res.end(data));
+};
 "#,
         )],
     );

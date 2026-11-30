@@ -260,8 +260,8 @@ clean        subprocess.call
 clean        subprocess.check_call
 
 # SQL text.
-sink         *.execute                     arg0 sql
-sink         *.executemany                 arg0 sql
+sink         *.execute                     arg0 sql  if:arg0:sql
+sink         *.executemany                 arg0 sql  if:arg0:sql
 sink         *.executescript               arg0 sql
 sink         *.exec_driver_sql             arg0 sql
 sink         *.raw                         arg0 sql

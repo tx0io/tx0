@@ -3,7 +3,7 @@
 
 mod common;
 
-use common::{Project, Run, array_at, have_git, json, str_at};
+use common::{Project, Run, array_at, have_git, json, str_at, u64_at};
 use tx0_testkit::{Rng, for_each_seed, snapshot};
 
 const GO_BAD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
@@ -967,4 +967,131 @@ fn commands_work_without_a_writable_cache() {
         assert_eq!(hook.code, Some(2), "{hook:?}");
     }
     assert!(std::fs::read_dir(&temp).unwrap().next().is_some(), "the state moved to the temporary directory");
+}
+
+/// A Flask handler whose input reaches a shell, and a helper that runs a command built from
+/// its parameter, which no input reaches.
+const FLASK_SHELL: &str = "import subprocess\n\nfrom flask import Flask, request\n\napp = Flask(__name__)\n\n\n@app.route(\"/ping\")\ndef ping():\n    host = request.args.get(\"host\")\n    return subprocess.check_output(\"ping -c 1 \" + host, shell=True)\n\n\ndef listing(directory):\n    return subprocess.check_output(\"ls \" + directory, shell=True)\n";
+
+/// The rules that follow input, as the hook runs them when asked to.
+const DEEP: &[&str] = &["--use", "security:recommended:deep"];
+
+#[test]
+fn a_flow_and_a_pattern_on_the_same_sink_are_one_finding() {
+    let project = Project::new();
+    project.write("app.py", FLASK_SHELL);
+    let run = project.tx0(&[&["check", "--format", "json", "--max-findings", "0"], DEEP].concat());
+    let rules: Vec<(String, u64)> = run
+        .stdout
+        .lines()
+        .map(|line| {
+            let finding = json(line);
+            (str_at(&finding, "rule").to_owned(), u64_at(&finding, "range.start_line"))
+        })
+        .collect();
+    assert!(rules.contains(&("tx0/python:request-value-in-command".to_owned(), 11)), "{rules:?}");
+    assert!(
+        !rules.contains(&("tx0/python:subprocess-shell".to_owned(), 11)),
+        "the flow from the request says more than the pattern on the same call: {rules:?}"
+    );
+    assert!(
+        rules.contains(&("tx0/python:subprocess-shell".to_owned(), 15)),
+        "a pattern with no flow on its sink stays: {rules:?}"
+    );
+    let again = project.tx0(&[&["check", "--format", "json", "--max-findings", "0"], DEEP].concat());
+    assert_eq!(again.stdout, run.stdout, "the same from the cache");
+}
+
+#[test]
+fn findings_that_follow_values_are_not_new_after_an_edit_elsewhere() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("app.py", FLASK_SHELL);
+    committed(&project);
+    // Lines added above move the finding; it is the one that was committed.
+    project.write("app.py", format!("import os\nimport sys\n# edited\n{FLASK_SHELL}"));
+    let hook = project.tx0(&[&["hook", "--block", "low"], DEEP, &["app.py"]].concat());
+    assert_eq!(hook.code, Some(0), "{hook:?}");
+    assert!(hook.stdout.is_empty() && hook.stderr.is_empty(), "{hook:?}");
+    let changed = project.tx0(&[&["check", "--format", "agent", "--changed"], DEEP].concat());
+    assert_eq!(changed.code, Some(0), "{changed:?}");
+    assert!(!changed.stdout.contains("request-value-in-command"), "{}", changed.stdout);
+
+    // With a session, the note before the edit is the base.
+    let payload = format!(
+        r#"{{"session_id":"s","cwd":"{}","hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{{"file_path":"app.py","old_string":"a","new_string":"b"}}}}"#,
+        project.root().display().to_string().replace('\\', "\\\\")
+    );
+    let before = project.tx0_with_input(&[&["hook", "--before"], DEEP].concat(), payload.as_bytes());
+    assert_eq!(before.code, Some(0), "{before:?}");
+    project.write("app.py", format!("import os\nimport sys\n# edited again\n{FLASK_SHELL}"));
+    let after = project.tx0_with_input(&[&["hook", "--block", "low"], DEEP].concat(), payload.as_bytes());
+    assert_eq!(after.code, Some(0), "{after:?}");
+    assert!(after.stdout.is_empty() && after.stderr.is_empty(), "{after:?}");
+
+    // A new flow is new.
+    project.write(
+        "app.py",
+        FLASK_SHELL.replace(
+            "def listing(directory):",
+            "@app.route(\"/ls\")\ndef listing():\n    directory = request.args[\"d\"]",
+        ),
+    );
+    let new = project.tx0_with_input(&[&["hook", "--block", "low"], DEEP].concat(), payload.as_bytes());
+    assert_eq!(new.code, Some(2), "{new:?}");
+    assert!(new.stderr.contains("1 new problem"), "{}", new.stderr);
+    assert!(new.stderr.contains("tx0/python:request-value-in-command"), "{}", new.stderr);
+}
+
+/// The rules of the findings a report of the agent format lists, in order.
+fn listed_rules(text: &str) -> Vec<String> {
+    text.lines()
+        .filter(|line| line.starts_with("  ") && !line.starts_with("   "))
+        .filter_map(|line| line.split_whitespace().find(|w| w.starts_with("tx0/")).map(str::to_owned))
+        .collect()
+}
+
+#[test]
+fn the_checks_of_an_agent_show_the_same_security_hints_and_tx0_check_does_not() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("app.py", "from flask import Flask\n\napp = Flask(__name__)\n");
+    committed(&project);
+    project.write("app.py", FLASK_SHELL);
+
+    let hook = project.tx0(&["hook", "app.py"]);
+    assert_eq!(hook.code, Some(0), "hints do not block: {hook:?}");
+    let from_hook = listed_rules(&hook.stdout);
+    assert!(from_hook.contains(&"tx0/python:request-value-in-command".to_owned()), "{}", hook.stdout);
+    assert!(hook.stdout.contains("hints"), "{}", hook.stdout);
+
+    let call = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"check_changed","arguments":{"since":"HEAD"}}}"#;
+    let mcp = project.tx0_with_input(&["mcp"], format!("{call}\n").as_bytes());
+    let reply = json(mcp.stdout.lines().next().unwrap());
+    let text = str_at(&array_at(&reply, "result.content")[0], "text").to_owned();
+    assert_eq!(listed_rules(&text), from_hook, "check_changed: {text}\nhook: {}", hook.stdout);
+
+    let changed = project.tx0(&["check", "--changed", "--format", "agent"]);
+    for rule in &from_hook {
+        assert!(changed.stdout.contains(rule.as_str()), "{rule}: {}", changed.stdout);
+    }
+
+    let check = project.tx0(&["check", "--format", "agent"]);
+    assert!(
+        !check.stdout.contains("request-value-in-command") && !check.stdout.contains("subprocess-shell"),
+        "a check of the tree runs the configured tier only: {}",
+        check.stdout
+    );
+
+    project.write("tx0.toml", "[hook]\nsecurity-hints = false\n");
+    let off = project.tx0(&["hook", "app.py"]);
+    assert_eq!(off.code, Some(0), "{off:?}");
+    assert!(!off.stdout.contains("request-value-in-command"), "{}", off.stdout);
+    project.write("tx0.toml", "profile = \"ci\"\n");
+    let profile = project.tx0(&["hook", "app.py"]);
+    assert!(profile.stdout.contains("request-value-in-command"), "ci runs it by itself: {}", profile.stdout);
 }

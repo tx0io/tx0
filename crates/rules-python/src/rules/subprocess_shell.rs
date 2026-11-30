@@ -2,7 +2,8 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::api::{Args, Keyword, calls_named, is_constant_string, keyword_constant};
+use crate::api::{Args, Keyword, calls_named, keyword_constant};
+use crate::fixed::{Sink, is_fixed};
 
 /// `subprocess.run(command, shell=True)`: the command goes to the system shell, which
 /// reads quotes, `;`, `|`, `$(...)` and more in it. When part of the command comes from
@@ -10,8 +11,8 @@ use crate::api::{Args, Keyword, calls_named, is_constant_string, keyword_constan
 /// passes each value as it is.
 ///
 /// Reported are the functions of `subprocess` with `shell=True`, and `getoutput` and
-/// `getstatusoutput`, which always use the shell, when the command is not a string
-/// literal.
+/// `getstatusoutput`, which always use the shell, when the command is not fixed: made of
+/// literals, numbers and values quoted with `shlex.quote` alone.
 pub(crate) struct SubprocessShell(RuleInfo);
 
 impl SubprocessShell {
@@ -49,7 +50,9 @@ impl Rule for SubprocessShell {
 
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
-        for (call, name) in calls_named(cx, &mut scopes, FUNCTIONS) {
+        let calls = calls_named(cx, &mut scopes, FUNCTIONS);
+        let Some(scopes) = scopes.as_ref() else { return };
+        for (call, name) in calls {
             let Some(args) = Args::of(call) else { continue };
             let always = name.ends_with("output") && name.contains(".get");
             let shell = args.keyword("shell").and_then(keyword_constant) == Some(Keyword::True);
@@ -57,7 +60,7 @@ impl Rule for SubprocessShell {
                 continue;
             }
             let Some(command) = args.get(0, if always { "cmd" } else { "args" }) else { continue };
-            if is_constant_string(command) {
+            if is_fixed(scopes, command, Sink::Shell) {
                 continue;
             }
             cx.report(call, format!("`{name}` runs a command built at run time through the shell"))

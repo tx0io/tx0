@@ -1166,6 +1166,10 @@ tier = "default"
 # the rules that follow values across files while an agent edits.
 # [hook]
 # profile = "agent"
+# The checks of an agent's own changes (the hook, check_changed and
+# tx0 check --changed --format agent) also run the security packs at the tier
+# "recommended", as hints, where no profile or tier is set. This turns that off:
+# security-hints = false
 
 # Paths that are not checked, as in .gitignore.
 # exclude = ["vendor/**", "third_party/**"]

@@ -232,6 +232,13 @@ impl Server<'_> {
         }
     }
 
+    /// The tree as `check_changed` checks it: with the security hints of the checks of an
+    /// agent's own changes, as the hook.
+    fn agent_tree(&self) -> Result<Tree<'_>, String> {
+        Tree::open(&self.root, &self.checker, self.context, &crate::check::Choice::default().for_agent())
+            .map_err(|e| describe(&e))
+    }
+
     fn tree(&self) -> Result<Tree<'_>, String> {
         Tree::open(&self.root, &self.checker, self.context, &crate::check::Choice::default())
             .map_err(|e| describe(&e))
@@ -390,7 +397,7 @@ impl Server<'_> {
             }
             scope.push(path.clone());
         }
-        let tree = self.tree()?;
+        let tree = self.agent_tree()?;
         if scope.is_empty() {
             let text = if session_mode {
                 "tx0: no files changed since the session started\n".to_owned()
@@ -1425,19 +1432,27 @@ fn start_snapshot(root: &Path, context: &Context, session: &Session) -> JoinHand
             return;
         }
         let checker = crate::check::checker();
-        let Ok(tree) = Tree::open(&root, &checker, &context, &crate::check::Choice::default()) else {
+        // The findings before the session, as check_changed will compare them.
+        let choice = crate::check::Choice::default().for_agent();
+        let Ok(tree) = Tree::open(&root, &checker, &context, &choice) else {
             return;
         };
+        // Checked together, with the second phase, as the check after the edits will be.
+        let mut read: Vec<(String, tx0_fingerprint::Fingerprint, String)> = Vec::new();
         for (path, bytes) in contents {
-            let base = match bytes {
+            match bytes {
                 Some(bytes) => {
-                    let text = String::from_utf8_lossy(&bytes);
-                    let report = tree.check_text(&path, &text);
-                    FileBase::of(tx0_check::content_fingerprint(&bytes), Source::Before, report.as_ref())
+                    let text = String::from_utf8_lossy(&bytes).into_owned();
+                    read.push((path, tx0_check::content_fingerprint(&bytes), text));
                 }
-                None => FileBase::absent(),
-            };
-            session.put(&path, base);
+                None => {
+                    session.put(&path, FileBase::absent());
+                }
+            }
+        }
+        let texts: Vec<(&str, &str)> = read.iter().map(|(p, _, t)| (p.as_str(), t.as_str())).collect();
+        for ((path, fingerprint, _), report) in read.iter().zip(tree.check_texts(&texts)) {
+            session.put(path, FileBase::of(*fingerprint, Source::Before, report.as_ref()));
         }
         tree.sync();
     })

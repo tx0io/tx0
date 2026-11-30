@@ -16,6 +16,23 @@ def query(cursor, name, table, ids):
     cursor.execute("SELECT 1 " "FROM t")
     cursor.execute(f"VACUUM {table}")
     cursor.execute("SELECT * FROM t " + "WHERE a = 1")
+
+
+LIMIT = 50
+
+
+def fixed(cursor, connection, ids, page, name):
+    # Identifiers quoted by the database layer, placeholders, numbers and constants.
+    table = connection.ops.quote_name(name)
+    cursor.execute(f"SELECT * FROM {table} WHERE id = %s", (ids,))
+    cursor.execute("SELECT * FROM t WHERE id IN (%s)" % ", ".join(["%s"] * len(ids)), ids)
+    cursor.execute("SELECT * FROM t WHERE id IN ({})".format(",".join("?" for _ in ids)), ids)
+    cursor.execute("SELECT * FROM t LIMIT %d OFFSET %d" % (LIMIT, page * LIMIT))
+    cursor.execute(f"SELECT * FROM t LIMIT {LIMIT}")
+    cursor.execute("SELECT * FROM t LIMIT %d" % page)
+    quote_name = connection.ops.quote_name
+    cursor.execute("SELECT %s FROM %s WHERE %s = %%s" % (quote_name("key"), table, quote_name("key")), [name])
+    cursor.execute("SELECT * FROM t WHERE a = '%s' LIMIT %d" % (name, page))  # want "this query is built with `%` formatting"
 "#,
     );
 }

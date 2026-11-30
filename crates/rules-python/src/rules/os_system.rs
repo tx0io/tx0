@@ -2,14 +2,16 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::api::{Args, calls_named, is_constant_string};
+use crate::api::{Args, calls_named};
+use crate::fixed::{Sink, is_fixed};
 
 /// `os.system(command)`, `os.popen(command)`: both pass the command to the system shell.
 /// When part of it comes from outside, quotes, `;` or `$(...)` in it can run other
 /// commands (CWE-78). `subprocess.run` with a list of arguments runs a program without a
 /// shell.
 ///
-/// Calls whose command is a string literal are left alone.
+/// Calls whose command is fixed, made of literals, numbers and values quoted with
+/// `shlex.quote` alone, are left alone.
 pub(crate) struct OsSystem(RuleInfo);
 
 impl OsSystem {
@@ -37,10 +39,12 @@ impl Rule for OsSystem {
 
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
-        for (call, name) in calls_named(cx, &mut scopes, &["os.system", "os.popen"]) {
+        let calls = calls_named(cx, &mut scopes, &["os.system", "os.popen"]);
+        let Some(scopes) = scopes.as_ref() else { return };
+        for (call, name) in calls {
             let Some(args) = Args::of(call) else { continue };
             let Some(command) = args.get(0, "cmd").or_else(|| args.keyword("command")) else { continue };
-            if is_constant_string(command) {
+            if is_fixed(scopes, command, Sink::Shell) {
                 continue;
             }
             cx.report(call, format!("`{name}` runs a command built at run time through the shell"))

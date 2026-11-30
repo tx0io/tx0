@@ -157,18 +157,31 @@ fn configurations_without_packs_resolve_as_before() {
 #[test]
 fn the_hook_uses_the_configuration_of_every_other_command_unless_hook_names_a_profile() {
     let hook = || Choice::default().for_hook();
-    // Without [hook], the hook resolves what `tx0 check` resolves.
+    // Without [hook], the hook resolves what `tx0 check` resolves, and at the default tier
+    // with no profile adds the security hints of the checks of an agent.
     for text in ["tier = \"strict\"\n", "profile = \"ci\"\n", "profile = \"none\"\n", ""] {
         let mut checked = Config::parse(text).unwrap();
         Choice::default().apply(&mut checked).unwrap();
         let mut hooked = Config::parse(text).unwrap();
         hook().apply(&mut hooked).unwrap();
+        let hints = checked.agent_hints_apply();
+        assert_eq!(hints, !text.starts_with("tier") && !text.contains("ci"), "{text}");
+        if hints {
+            checked.add_agent_hints();
+        }
         assert_eq!(checked, hooked, "{text}");
-        assert_eq!(
+        let (plain, hook_digest) = (
             Choice::default().digest_text(&Config::parse(text).unwrap()),
-            hook().digest_text(&Config::parse(text).unwrap())
+            hook().digest_text(&Config::parse(text).unwrap()),
         );
+        assert_eq!(plain == hook_digest, !hints, "{text}");
     }
+    // [hook] security-hints = false: the same as tx0 check again.
+    let text = "[hook]\nsecurity-hints = false\n";
+    let (mut checked, mut hooked) = (Config::parse(text).unwrap(), Config::parse(text).unwrap());
+    Choice::default().apply(&mut checked).unwrap();
+    hook().apply(&mut hooked).unwrap();
+    assert_eq!(checked, hooked);
     // [hook] names the hook's profile; other commands do not take it.
     let text = "profile = \"ci\"\n[hook]\nprofile = \"agent\"\n";
     let mut hooked = Config::parse(text).unwrap();

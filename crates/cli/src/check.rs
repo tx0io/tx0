@@ -285,6 +285,10 @@ pub(crate) struct Choice {
     /// For `tx0 hook`, which takes `profile` of `[hook]` in place of `profile` when
     /// `--profile` does not name one.
     pub(crate) hook: bool,
+    /// For the checks of an agent's own changes (the hook, `check_changed` of the tool
+    /// server, `tx0 check --changed --format agent`), which add the security hints of
+    /// [`Config::add_agent_hints`] where the command line chooses nothing.
+    pub(crate) agent: bool,
 }
 
 impl Choice {
@@ -301,7 +305,7 @@ impl Choice {
             .transpose()?;
         let profile = crate::take_text(args, "--profile")?.map(str::to_owned);
         let uses: Vec<String> = crate::take_all(args, "--use")?.into_iter().map(str::to_owned).collect();
-        let choice = Self { tier, profile, uses, hook: false };
+        let choice = Self { tier, profile, uses, hook: false, agent: false };
         // Mistakes are found here, before any work, and not only once tx0.toml is read.
         choice.apply(&mut Config::default())?;
         Ok(choice)
@@ -311,7 +315,18 @@ impl Choice {
     /// in place of `profile` if it names one. By default the hook checks with the same
     /// configuration as `tx0 check`, the tool server and the gate.
     pub(crate) fn for_hook(self) -> Self {
-        Self { hook: true, ..self }
+        Self { hook: true, agent: true, ..self }
+    }
+
+    /// The choice of a check of an agent's own changes, as the hook checks them: with the
+    /// security hints that the configuration allows.
+    pub(crate) fn for_agent(self) -> Self {
+        Self { agent: true, ..self }
+    }
+
+    /// Whether the command line chooses nothing that the security hints would change.
+    fn chooses_nothing(&self) -> bool {
+        self.profile.is_none() && self.tier.is_none() && self.uses.is_empty()
     }
 
     pub(crate) fn is_empty(&self) -> bool {
@@ -339,6 +354,9 @@ impl Choice {
         for items in &self.uses {
             config.apply_uses(items).map_err(Error::Usage)?;
         }
+        if self.agent && self.chooses_nothing() && self.profile_over(config).is_none() {
+            config.add_agent_hints();
+        }
         Ok(())
     }
 
@@ -355,6 +373,9 @@ impl Choice {
             words.push(format!("--tier {}", tier.as_str()));
         }
         words.extend(self.uses.iter().map(|items| format!("--use {items}")));
+        if self.adds_hints(config) {
+            words.push("security hints of agent checks".to_owned());
+        }
         words.join(" ")
     }
 
@@ -375,7 +396,18 @@ impl Choice {
         for items in &self.uses {
             let _ = write!(out, " use={items}");
         }
+        if self.adds_hints(config) {
+            out.push_str(" agent-hints");
+        }
         out
+    }
+
+    /// Whether this choice adds the security hints to `config`, `tx0.toml` as read.
+    fn adds_hints(&self, config: &Config) -> bool {
+        self.agent
+            && self.chooses_nothing()
+            && self.profile_over(config).is_none()
+            && config.agent_hints_apply()
     }
 }
 
@@ -773,6 +805,12 @@ impl<'a> Tree<'a> {
     /// Checks `text` as the content of `path`, through the cache.
     pub(crate) fn check_text(&self, path: &str, text: &str) -> Option<FileReport> {
         self.checker.check_text(&self.request(&[]), path, text)
+    }
+
+    /// Checks each text as the content of its path, through the cache, with the second
+    /// phase over them together: the findings to compare with a check of those files.
+    pub(crate) fn check_texts(&self, texts: &[(&str, &str)]) -> Vec<Option<FileReport>> {
+        self.checker.check_texts(&self.request(&[]), texts)
     }
 
     /// Writes what was added to the cache.
@@ -1539,6 +1577,7 @@ pub(crate) fn origin_text(origin: &Origin, at: Option<tx0_toml::Position>) -> St
     match origin {
         Origin::File => at.map_or_else(|| CONFIG_FILE.to_owned(), |at| format!("{CONFIG_FILE}:{}", at.line)),
         Origin::Profile(name) => format!("profile {name}"),
+        Origin::Agent => "the security hints of agent checks ([hook] security-hints)".to_owned(),
         Origin::Command => "--use".to_owned(),
     }
 }
@@ -1589,7 +1628,7 @@ pub(crate) fn pack_state(config: &Config, pack: &tx0_config::Pack) -> PackState 
 
 fn origin_rank(origin: &Origin) -> u8 {
     match origin {
-        Origin::Profile(_) => 0,
+        Origin::Profile(_) | Origin::Agent => 0,
         Origin::File => 1,
         Origin::Command => 2,
     }

@@ -264,3 +264,32 @@ fn builtin_presets_select_by_weakness() {
     assert!(!running(&top).contains(&"weak-hash".to_owned()));
     assert!(running(&top).contains(&"sql-query-from-request".to_owned()));
 }
+
+#[test]
+fn the_checks_of_an_agent_add_security_hints_only_where_they_add_rules() {
+    let with_hints = |text: &str| {
+        let mut config = parse(text);
+        config.add_agent_hints();
+        config
+    };
+    let plain = parse("");
+    let hinted = with_hints("");
+    assert!(hinted.agent_hints_apply());
+    let added: Vec<String> = running(&hinted).into_iter().filter(|r| !running(&plain).contains(r)).collect();
+    // A recommended security rule that follows values; not a rule of tier all, not style.
+    assert_eq!(added, ["sql-query-from-request"]);
+    let packs: Vec<&str> =
+        hinted.packs.iter().filter(|s| s.origin == Origin::Agent).map(|s| s.pattern.as_str()).collect();
+    assert!(packs.contains(&"security/injection") && !packs.contains(&"security/open-redirect"), "{packs:?}");
+    // Off by [hook], and not added over a profile or a tier of the project.
+    for text in ["[hook]\nsecurity-hints = false\n", "profile = \"agent\"\n", "tier = \"recommended\"\n"] {
+        let config = with_hints(text);
+        assert!(!config.agent_hints_apply(), "{text}");
+        assert_eq!(running(&config), running(&parse(text)), "{text}");
+    }
+    // An entry of tx0.toml wins over them.
+    let kept = with_hints("[packs]\n\"security/injection\" = \"default\"\n");
+    assert!(!running(&kept).contains(&"sql-query-from-request".to_owned()));
+    let errors = Config::parse("[hook]\nsecurity-hints = \"no\"\n").unwrap_err();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+}

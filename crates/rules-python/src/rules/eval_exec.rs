@@ -2,15 +2,16 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 
 use super::info;
-use crate::api::{Args, calls_named, is_constant_string};
+use crate::api::{Args, calls_named};
+use crate::fixed::{Sink, is_fixed};
 
 /// `eval(text)`, `exec(code)`: the builtins run a string as Python code with all the
 /// rights of the program. When any part of the string comes from outside, whoever
 /// controls it can run what they like (CWE-95). `ast.literal_eval` reads literals
 /// safely, and a dict of functions covers most uses of names chosen at run time.
 ///
-/// Calls whose code is a string literal are left alone, since their code is fixed when
-/// the program is written. Only the builtins are reported, not methods or functions of
+/// Calls whose code is fixed when the program is written, made of literals and numbers
+/// alone, are left alone. Only the builtins are reported, not methods or functions of
 /// the same name.
 pub(crate) struct EvalExec(RuleInfo);
 
@@ -39,10 +40,12 @@ impl Rule for EvalExec {
 
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
-        for (call, name) in calls_named(cx, &mut scopes, &["eval", "exec"]) {
+        let calls = calls_named(cx, &mut scopes, &["eval", "exec"]);
+        let Some(scopes) = scopes.as_ref() else { return };
+        for (call, name) in calls {
             let Some(args) = Args::of(call) else { continue };
             let Some(code) = args.get(0, "source") else { continue };
-            if is_constant_string(code) {
+            if is_fixed(scopes, code, Sink::Code) {
                 continue;
             }
             cx.report(call, format!("`{name}` runs code built at run time"))
