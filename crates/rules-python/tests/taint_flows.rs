@@ -13,8 +13,9 @@ fn sql_query_from_request() {
 import sqlite3
 
 from flask import Flask, request
+from sqlalchemy import delete, select, text
 
-from .db import find_user, find_page
+from .db import User, find_user, find_page
 
 app = Flask(__name__)
 
@@ -29,6 +30,15 @@ def users():
     conn.execute("SELECT * FROM users LIMIT 20 OFFSET %d" % page)
     find_page(page)
     return find_user(name)  # want "input reaches the text of an SQL query through `execute`"
+
+
+@app.route("/orm")
+def orm(session):
+    # Statements built by the query builder bind the values apart from the text.
+    name = request.args.get("name", "")
+    session.execute(select(User).where(User.name == name))
+    session.execute(delete(User).where(User.name == name))
+    return session.execute(text("SELECT * FROM users WHERE name = '" + name + "'"))  # want "input reaches the text of an SQL query through `sqlalchemy.text`"
 "#,
             ),
             (
