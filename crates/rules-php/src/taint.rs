@@ -103,12 +103,10 @@ fn scope_of(node: SyntaxNode<'_>) -> Option<NodeId> {
 pub fn input<'a>(cx: &Context<'a>, expr: SyntaxNode<'a>) -> Option<SyntaxNode<'a>> {
     let (assignments, loops) = (cx.nodes_of(ASSIGN_EXPR), cx.nodes_of(FOREACH_STMT));
     let assignments = cx.shared(|_| Assignments::of(assignments, loops));
-    let conditions: Vec<NodeId> = [IF_STMT, ELSEIF_CLAUSE, CONDITIONAL_EXPR]
-        .into_iter()
-        .flat_map(|k| cx.nodes_of(k))
-        .map(tx0_syntax::SyntaxNode::id)
-        .collect();
-    let guards = cx.shared(move |tree| Guards::of(conditions.into_iter().map(|id| tree.node(id))));
+    // The conditions are gathered once per file, with the guards, not for every input.
+    let guards = cx.shared(|_| {
+        Guards::of([IF_STMT, ELSEIF_CLAUSE, CONDITIONAL_EXPR].into_iter().flat_map(|k| cx.nodes_of(k)))
+    });
     let search = Search { assignments: &assignments, guards: &guards, steps: Cell::new(STEPS) };
     find(&search, expr, expr.text_range().start, DEPTH)
 }
