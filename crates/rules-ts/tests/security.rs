@@ -575,3 +575,26 @@ app.use(session({ secret: [String(process.env.A)], resave: false }));
 "#,
     );
 }
+
+#[test]
+fn nosql_operator_from_request() {
+    example(
+        "nosql-operator-from-request",
+        r#"
+import mongoose from "mongoose";
+const User = mongoose.model("User", new mongoose.Schema({ email: String }));
+export async function login(req: { body: any; query: any; params: any }) {
+  const a = await User.findOne({
+    email: req.body.email, // want "this request value goes into the filter as it is"
+    password: req.body.password, // want "this request value goes into the filter as it is"
+  });
+  const b = await User.find(req.query); // want "this request value goes into the filter as it is"
+  const c = await User.findOne({ email: String(req.body.email) });
+  const d = await User.findOne({ email: { $eq: req.body.email } });
+  const e = await User.findOne({ _id: req.params.id });
+  const f = [1, 2].find((x) => x === req.body.n);
+  return [a, b, c, d, e, f];
+}
+"#,
+    );
+}

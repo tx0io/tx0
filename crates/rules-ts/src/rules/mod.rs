@@ -368,6 +368,7 @@ mod doubled_parentheses;
 mod duplicate_test_table_row;
 mod duplicate_test_title;
 mod early_return_in_test;
+mod effect_fetch_race;
 mod effect_subscription_without_cleanup;
 mod effect_updates_own_dependency;
 mod effect_without_dependencies_sets_state;
@@ -456,6 +457,7 @@ mod needless_spread;
 mod negated_assertion_with_detail;
 mod no_newline_at_end;
 mod non_standalone_component;
+mod nosql_operator_from_request;
 mod nullish_ternary;
 mod number_before_jsx_and;
 mod number_literal_trailing_zeros;
@@ -803,6 +805,7 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(tls_verification_disabled::TlsVerificationDisabled::new()),
         Box::new(hardcoded_credential::HardcodedCredential::new()),
         Box::new(hardcoded_session_secret::HardcodedSessionSecret::new()),
+        Box::new(nosql_operator_from_request::NosqlOperatorFromRequest::new()),
         Box::new(hardcoded_jwt_secret::HardcodedJwtSecret::new()),
         Box::new(post_message_any_origin::PostMessageAnyOrigin::new()),
         Box::new(sql_built_from_strings::SqlBuiltFromStrings::new()),
@@ -1011,6 +1014,7 @@ fn tests() -> Vec<Box<dyn Rule>> {
         Box::new(early_return_in_test::EarlyReturnInTest::new()),
         Box::new(effect_subscription_without_cleanup::EffectSubscriptionWithoutCleanup::new()),
         Box::new(effect_updates_own_dependency::EffectUpdatesOwnDependency::new()),
+        Box::new(effect_fetch_race::EffectFetchRace::new()),
         Box::new(test_checks_nothing::TestChecksNothing::new()),
         Box::new(test_sleeps_fixed_time::TestSleepsFixedTime::new()),
         Box::new(expect_without_matcher::ExpectWithoutMatcher::new()),

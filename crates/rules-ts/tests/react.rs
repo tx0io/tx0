@@ -563,3 +563,46 @@ function createStack() {
 "#,
     );
 }
+
+#[test]
+fn effect_fetch_race() {
+    example_tsx(
+        "effect-fetch-race",
+        r#"
+import { useEffect, useState } from "react";
+import axios from "axios";
+export function Profile({ id }: { id: string }) {
+  const [user, setUser] = useState<unknown>(null);
+  const [posts, setPosts] = useState<unknown[]>([]);
+  const [all, setAll] = useState<unknown[]>([]);
+  useEffect(() => { // want "this effect stores the answer of a request without dropping answers for old dependencies"
+    fetch(`/users/${id}`).then((r) => r.json()).then(setUser);
+  }, [id]);
+  useEffect(() => { // want "this effect stores the answer of a request without dropping answers for old dependencies"
+    async function load() {
+      const res = await axios.get(`/posts?user=${id}`);
+      setPosts(res.data);
+    }
+    load();
+  }, [id]);
+  useEffect(() => {
+    let ignore = false;
+    fetch(`/users/${id}`).then((r) => r.json()).then((u) => {
+      if (!ignore) setUser(u);
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [id]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch(`/posts/${id}`, { signal: controller.signal }).then((r) => r.json()).then(setPosts);
+  }, [id]);
+  useEffect(() => {
+    fetch("/all").then((r) => r.json()).then(setAll);
+  }, []);
+  return <p>{String(user)}{posts.length}{all.length}</p>;
+}
+"#,
+    );
+}
