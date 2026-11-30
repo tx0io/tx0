@@ -43,7 +43,8 @@ class Branches {
     }
     int a = ok ? items.get(n) : items.get(n); // want "both outcomes of this conditional expression are `items.get(n)`"
     int b = ok ? n : n + 1;
-    int c = ok ? 0 : 0;
+    int c = ok ? 0 : 0; // want "both outcomes of this conditional expression are `0`"
+    int k = null != null ? 20 : 20;
     if (value instanceof String s) {
       n = value.hashCode();
     } else {

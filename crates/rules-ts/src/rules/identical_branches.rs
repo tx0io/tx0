@@ -22,8 +22,9 @@ use crate::syntax::{Constant, constant, operation, recovered, same_tokens, unpar
 /// `"key" in x`, a comparison with a string or boolean literal, or a call of a type guard
 /// named like `isArray`, so conditions with any of these are left alone. So are conditions
 /// that are a build flag such as `__DEV__` or `DEBUG`, whose branches are kept apart for
-/// builds that change them, and conditional expressions whose outcomes are literals, which
-/// are often placeholders kept for symmetry, as in translations.
+/// builds that change them. A conditional expression with literal outcomes and a condition
+/// without any name, as `true ? 1 : 1`, is left alone too: it keeps a value from being a
+/// constant, and is how tests of compilers and minifiers are written.
 pub(crate) struct IdenticalBranches(RuleInfo);
 
 impl IdenticalBranches {
@@ -57,11 +58,12 @@ impl Rule for IdenticalBranches {
             } else if node.kind() == CONDITIONAL_EXPR && node.child_token(QUESTION).is_some() {
                 let parts: Vec<SyntaxNode<'_>> = node.children().collect();
                 let [condition, then, otherwise] = parts.as_slice() else { continue };
-                if !same_tokens(*then, *otherwise)
-                    || constant(*then).is_some()
-                    || deliberate(*condition)
-                    || recovered(node)
-                {
+                if !same_tokens(*then, *otherwise) || deliberate(*condition) || recovered(node) {
+                    continue;
+                }
+                // `true ? 1 : 1` keeps a value from being a constant, and is how tests of
+                // compilers and minifiers are written.
+                if constant(*then).is_some() && !condition.tokens().any(|t| t.kind() == IDENT) {
                     continue;
                 }
                 let value = cx.one_line(*then);
