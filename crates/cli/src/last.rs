@@ -393,6 +393,7 @@ pub(crate) struct Found {
     pub(crate) identity: String,
     pub(crate) id: String,
     pub(crate) path: String,
+    pub(crate) rule: String,
 }
 
 /// The one recorded finding that an id given as input names, by the rules of
@@ -428,7 +429,7 @@ pub(crate) fn find(path: &Path, input: &str) -> Option<Found> {
     let at = tx0_diagnostics::resolve_id(input, &ids).ok()?;
     let entry =
         if at < recorded { read_entry(lines[at])? } else { part?.entries.into_iter().nth(at - recorded)? };
-    Some(Found { identity: entry.identity, id: entry.gone.id, path: entry.gone.path })
+    Some(Found { identity: entry.identity, id: entry.gone.id, path: entry.gone.path, rule: entry.gone.rule })
 }
 
 /// The value of a string field of a record line as `tx0 check --format json` writes it,

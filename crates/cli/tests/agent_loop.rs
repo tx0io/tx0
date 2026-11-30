@@ -249,6 +249,41 @@ fn the_hook_and_the_tools_report_the_same_findings() {
 }
 
 #[test]
+fn ids_of_a_check_with_another_tier_work_with_explain_fix_and_suppress() {
+    let project = Project::new();
+    let go =
+        "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
+    project.write("p.go", go);
+    project.write("q.go", go.replace("func f", "func g"));
+    let id_in = |args: &[&str], path: &str| -> String {
+        let run = project.tx0(args);
+        run.stdout
+            .lines()
+            .map(json)
+            .find(|f| str_at(f, "rule") == "tx0/go:redundant-break" && str_at(f, "path") == path)
+            .map_or_else(|| panic!("{run:?}"), |f| str_at(&f, "id").to_owned())
+    };
+    // The rule is in the tier all: the configuration, the tier default, does not run it.
+    let id = id_in(&["check", "--tier", "all", "--format", "json"], "p.go");
+    let explained = project.tx0(&["explain", &id]);
+    assert_eq!(explained.code, Some(0), "{explained:?}");
+    assert!(explained.stdout.contains("tx0/go:redundant-break"), "{}", explained.stdout);
+    let fixed = project.tx0(&["fix", "--finding", &id]);
+    assert_eq!(fixed.code, Some(0), "{fixed:?}");
+    assert!(!project.read("p.go").contains("break"), "{}", project.read("p.go"));
+    let id = id_in(&["check", "--profile", "audit", "--tier", "all", "--format", "json"], "q.go");
+    let suppressed = project.tx0(&["suppress", &id, "--reason", "kept"]);
+    assert_eq!(suppressed.code, Some(0), "{suppressed:?}");
+    assert!(project.read("q.go").contains("tx0: ignore[tx0/go:redundant-break]"), "{}", project.read("q.go"));
+    // The tool server takes them too.
+    project.write("p.go", go);
+    let id = id_in(&["check", "--tier", "all", "--format", "json"], "p.go");
+    let replies = mcp(&project, &[call(1, "explain", &format!(r#"{{"id":"{id}"}}"#))]);
+    let (card, error) = text_of(&replies[0]);
+    assert!(!error && card.contains("tx0/go:redundant-break"), "{card}");
+}
+
+#[test]
 fn a_suppression_of_a_rule_the_hook_does_not_run_is_not_reported() {
     let project = Project::new();
     // The hook leaves out the rules that follow values across files; a suppression of one

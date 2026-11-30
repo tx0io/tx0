@@ -110,6 +110,10 @@ In this order each profile runs at least the rules of the one before it, for the
 `tx0.toml`. Entries of `tx0.toml` win over those of the profile, so a profile can be
 adjusted line by line.
 
+The ids of findings from a check with a profile, `--tier` or `--use` work with
+`tx0 explain`, `tx0 fix` and `tx0 suppress` as well: these commands take the rule of the
+last check's finding even when the configuration does not run it.
+
 `profile` applies to every command: `tx0 check`, `tx0 hook`, the tool server (`tx0 mcp`),
 the gate and `tx0 explain`. What the hook reports while an agent edits is then what
 `tx0 check --changed` and the tool `check_changed` report at the end. The tier `default`

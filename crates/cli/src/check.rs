@@ -516,6 +516,30 @@ impl<'a> Tree<'a> {
         tx0_index::Index::entries_of(&mut tree, scope).map(Some).map_err(|e| Error::Io(self.root.clone(), e))
     }
 
+    /// Turns on, as a line of `[rules]` would, the rule of each finding of `ids` that the
+    /// last-run record holds when that rule does not run in this configuration: the ids
+    /// came from a check with another profile, tier or `--use`, and `explain`, `fix` and
+    /// `suppress` act on those findings all the same.
+    pub(crate) fn with_recorded_rules(mut self, ids: &[&str]) -> Self {
+        if ids.is_empty() {
+            return self;
+        }
+        let state = State::for_root(&self.root, self.context);
+        for id in ids {
+            let Some(found) = crate::last::find(&state.last, id) else { continue };
+            let catalog = self.checker.catalog();
+            let Some(info) = catalog.rule(&found.rule) else { continue };
+            let runs =
+                resolve_rule(catalog, &self.config, &found.path, &found.rule).is_some_and(|e| e.enabled());
+            if !runs && !self.config.excludes(&found.path) {
+                let setting = tx0_config::Setting { level: Some(info.level), params: BTreeMap::new() };
+                let at = tx0_toml::Position { line: 0, column: 0 };
+                self.config.rules.push(tx0_config::RuleSetting { pattern: found.rule, setting, at });
+            }
+        }
+        self
+    }
+
     /// Checks what is needed to find the findings that `ids` name: through the last-run
     /// record only the files they are in, else the files within `scope` (all for an empty
     /// scope). The ids of the named findings are those the record gives.
