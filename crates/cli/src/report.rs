@@ -176,7 +176,7 @@ pub(crate) fn select(tree: &Tree<'_>, checked: &Checked, options: &Options) -> R
     let previous = if options.delta { crate::last::load(&state.last) } else { None };
     if !tree.context.no_cache {
         crate::timed(tree.context, "save last run", || {
-            crate::last::save(&state.last, checked, &tree.config_digest, None);
+            crate::last::save(&state.last, checked, &tree.source(), None);
         });
     }
     choose(tree, checked, options, previous)

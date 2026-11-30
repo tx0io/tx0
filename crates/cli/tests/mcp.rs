@@ -656,3 +656,34 @@ fn unsaved_content_that_does_not_parse_says_so() {
     assert!(text.contains("note: p.go does not parse: the first syntax error is on line 7;"), "{text}");
     assert_eq!(u64_at(&replies[0], "result.structuredContent.syntax_errors.first_line"), 7);
 }
+
+/// `status` reports the last check with what it was made with: the counts of a check with
+/// another tier or profile are not shown as those of the project configuration, nor judged
+/// by its gate.
+#[test]
+fn status_names_what_the_last_check_was_made_with() {
+    let project = Project::new();
+    project.write("p.go", "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n");
+    let other = project.tx0(&["check", "--tier", "all", "--format", "agent"]);
+    assert_eq!(other.code, Some(1), "{other:?}");
+    let replies = session(&project, &["mcp"], &[&call(1, "status", "{}")]);
+    let (text, _) = result_text(&replies[0]);
+    assert!(
+        text.contains("last check (made with --tier all, not the project configuration): ")
+            && text.contains("gate not evaluated on it"),
+        "{text}"
+    );
+    let structured = at(&replies[0], "result.structuredContent");
+    assert_eq!(str_at(structured, "tier"), "default");
+    assert_eq!(at(structured, "project_configuration").as_bool(), Some(false));
+    assert!(at(structured, "gate").is_null());
+    assert_eq!(array_at(structured, "made_with")[0].as_str(), Some("--tier all"));
+
+    project.tx0(&["check"]);
+    let replies = session(&project, &["mcp"], &[&call(1, "status", "{}")]);
+    let (text, _) = result_text(&replies[0]);
+    assert!(text.contains("last check: 0 errors, 0 warnings, 0 notes; gate passed"), "{text}");
+    let structured = at(&replies[0], "result.structuredContent");
+    assert_eq!(at(structured, "project_configuration").as_bool(), Some(true));
+    assert_eq!(array_at(structured, "made_with")[0].as_str(), Some("the project configuration"));
+}

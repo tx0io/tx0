@@ -313,6 +313,22 @@ impl Choice {
         Ok(())
     }
 
+    /// The choice in words, as a record names what made it: such as `--profile ci --tier
+    /// strict`, or `profile agent of [hook]`; empty when it changes nothing.
+    fn words(&self, config: &Config) -> String {
+        let mut words = Vec::new();
+        match self.profile_over(config) {
+            Some((profile, None)) => words.push(format!("--profile {profile}")),
+            Some((profile, Some(_))) => words.push(format!("profile {profile} of [hook]")),
+            None => {}
+        }
+        if let Some(tier) = self.tier {
+            words.push(format!("--tier {}", tier.as_str()));
+        }
+        words.extend(self.uses.iter().map(|items| format!("--use {items}")));
+        words.join(" ")
+    }
+
     /// What the choice adds to the digest of the configuration: nothing without one, so
     /// reports keep their digest. `config` is `tx0.toml` as read, for the profile of
     /// `[hook]`.
@@ -343,6 +359,9 @@ pub(crate) struct Tree<'a> {
     /// `b3:` and a fingerprint of `tx0.toml` and the tier in force: reports made with
     /// different digests may come from different rules and settings.
     pub(crate) config_digest: String,
+    /// What chose the configuration over `tx0.toml`, in words, such as `--profile ci`;
+    /// empty for the project configuration.
+    pub(crate) selection: String,
     /// Opened when first needed: a check whose answer is known needs no cache.
     cache: OnceLock<Option<Cache>>,
     /// Where checks count the files they are done with, for a line of progress.
@@ -353,6 +372,11 @@ pub(crate) struct Tree<'a> {
 }
 
 impl<'a> Tree<'a> {
+    /// The configuration its checks run with, as the record of the last check names it.
+    pub(crate) fn source(&self) -> crate::last::Source {
+        crate::last::Source::new(&self.config_digest, &self.selection)
+    }
+
     /// Reads `tx0.toml` of `root`, changed as `choice` says.
     pub(crate) fn open(
         root: &Path,
@@ -378,6 +402,7 @@ impl<'a> Tree<'a> {
     ) -> Result<Self, Error> {
         let (mut config, text) = read_config(root, checker)?;
         let choice_text = choice.digest_text(&config);
+        let selection = choice.words(&config);
         choice.apply(&mut config)?;
         let digest = Fingerprint::of_bytes(
             "tx0 config digest v1",
@@ -391,6 +416,7 @@ impl<'a> Tree<'a> {
             checker,
             context,
             config_digest: format!("b3:{}", digest.to_hex()),
+            selection,
             cache,
             progress: None,
             unlisted: Mutex::new(Vec::new()),
@@ -1108,7 +1134,8 @@ pub(crate) fn run(
     // Without `--delta` the report does not depend on the last-run record, so the record is
     // written on another thread while the report is rendered and packed. A kept report is
     // written after the record, whose header it names.
-    let digest = &tree.config_digest;
+    let source = tree.source();
+    let digest = &source;
     let last = &state.last;
     let checked = &checked;
     let outcome = timed(context, "select", || {
