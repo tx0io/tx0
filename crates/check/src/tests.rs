@@ -536,6 +536,27 @@ fn a_shared_extension_goes_to_the_pack_with_more_files_of_its_own() {
 }
 
 #[test]
+fn a_shared_extension_goes_to_the_pack_that_recognizes_the_text() {
+    let go = tx0_go_rules::pack;
+    let first = LanguagePack { extensions: &["a", "h"], rules: Vec::new().into(), ..go() };
+    let second = LanguagePack {
+        extensions: &["b", "h"],
+        rules: Vec::new().into(),
+        recognizes: Some(|text: &[u8]| text.starts_with(b"b:")),
+        ..go()
+    };
+    let checker = crate::Checker::new(vec![first, second]);
+    let chosen =
+        |text: Option<&[u8]>| checker.packs[checker.shared_pack("x.h", &[5, 0], text).unwrap()].extensions[0];
+    assert_eq!(chosen(None), "a", "without the text, by shares");
+    assert_eq!(chosen(Some(b"a: x")), "a", "a text no pack recognizes goes by shares");
+    assert_eq!(chosen(Some(b"b: x")), "b");
+    assert!(checker.recognized_by_text("x.h"));
+    assert!(!checker.recognized_by_text("x.b"), "a pack alone takes its own extension");
+    assert_eq!(checker.shared_pack("x.b", &[5, 0], Some(b"a")), Some(1));
+}
+
+#[test]
 fn a_configured_dialect_chooses_the_pack_of_its_family() {
     let named = |name: &'static str, extensions: &'static [&'static str]| {
         let go = tx0_go_rules::pack();

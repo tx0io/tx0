@@ -44,6 +44,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         generated,
         rules: rules.into(),
         summarize: Some(flows::summarize),
+        recognizes: None,
         imports: None,
     }
 }

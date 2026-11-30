@@ -130,6 +130,11 @@ pub struct LanguagePack {
     /// Extracts what the file declares for the rules of the second phase, if the pack has
     /// any.
     pub summarize: Option<Summarize>,
+    /// Whether the text of a file is evidently in the pack's language, for files whose
+    /// extension the pack shares with others, as C and C++ share `.h`. Such a file goes to
+    /// the pack that recognizes its text; only when none does, to the pack with the most
+    /// files of its own in the tree.
+    pub recognizes: Option<fn(&[u8]) -> bool>,
 }
 
 /// The rules of a pack or overlay. Most runs check files of a few languages, so the rules

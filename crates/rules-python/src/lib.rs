@@ -55,6 +55,7 @@ pub fn pack() -> LanguagePack {
         imports: None,
         rules: tx0_rule::Rules::lazy(rules::all),
         summarize: Some(taint::summarize),
+        recognizes: None,
     }
 }
 

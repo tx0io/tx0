@@ -34,6 +34,9 @@
 pub mod kind;
 mod lexer;
 mod parser;
+mod sniff;
+
+pub use sniff::written_in_cpp;
 
 use tx0_syntax::{Language, SyntaxKind, SyntaxTree};
 

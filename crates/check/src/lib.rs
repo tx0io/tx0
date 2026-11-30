@@ -1125,13 +1125,14 @@ impl Checker {
     /// "tsql"` makes the pack of `sql-tsql` check every file of the `sql` family.
     #[must_use]
     pub fn pack_for(&self, path: &str, config: &Config) -> Option<&LanguagePack> {
-        self.pack_at(path, &[], config).map(|at| &self.packs[at])
+        self.pack_at(path, &[], None, config).map(|at| &self.packs[at])
     }
 
     /// [`Checker::pack_for`] by position, where several packs that handle a path, as the C
-    /// and the C++ packs both handle `.h` headers, are decided by `shares`.
-    fn pack_at(&self, path: &str, shares: &[usize], config: &Config) -> Option<usize> {
-        let at = self.shared_pack(path, shares)?;
+    /// and the C++ packs both handle `.h` headers, are decided by the file's `text`, if
+    /// given, and else by `shares` (see [`Checker::shared_pack`]).
+    fn pack_at(&self, path: &str, shares: &[usize], text: Option<&[u8]>, config: &Config) -> Option<usize> {
+        let at = self.shared_pack(path, shares, text)?;
         let family = self.packs[at].language.name.split('-').next().unwrap_or_default();
         let chosen = config.dialects.get(family).and_then(|dialect| {
             let name = format!("{family}-{dialect}");
@@ -1365,7 +1366,7 @@ impl Checker {
     #[must_use]
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
         let size = u64::try_from(text.len()).unwrap_or(u64::MAX);
-        let language = self.pack_at(path, &self.shares(request.files), request.config);
+        let language = self.pack_at(path, &self.shares(request.files), Some(text.as_bytes()), request.config);
         let plan =
             self.plan(path, size, language, |slot| Arc::new(self.select(request.config, slot, path)))?;
         let pack = plan.pack;
@@ -1499,7 +1500,18 @@ impl Checker {
         sink: Option<&Sink>,
     ) -> Option<FileOutcome> {
         let Run { selections, environments, projects, shares, flows } = *run;
-        let language = self.pack_at(&entry.path, shares, request.config);
+        // A file that several packs handle, and that one of them may recognize by its text,
+        // is read first, to choose its pack.
+        let mut text = None;
+        if self.recognized_by_text(&entry.path) {
+            match read_text(request, entry) {
+                Read::Text(t) => text = Some(t),
+                Read::Gone => return None,
+                // Reported below by the pack its name chooses.
+                Read::Unreadable | Read::Failed(_) => {}
+            }
+        }
+        let language = self.pack_at(&entry.path, shares, text.as_deref().map(str::as_bytes), request.config);
         let plan = self.plan(&entry.path, entry.stat.size, language, |slot| {
             self.selection(selections, request.config, slot, &entry.path)
         })?;
@@ -1514,13 +1526,12 @@ impl Checker {
             .language
             .and_then(|at| self.environment_in(environments, at, request.root))
             .filter(|e| e.covers(&entry.path));
-        let mut text = None;
         let mut view = None;
         // An entry the index left for the check to hash (see `tx0_index::Options::hash_later`)
         // is hashed here, from the text that is read for the analysis anyway, so that each
         // file is read once.
         let unhashed = entry.content == tx0_index::metadata_fingerprint(&entry.path, &entry.stat);
-        if environment.is_some() || unhashed {
+        if (environment.is_some() || unhashed) && text.is_none() {
             match read_text(request, entry) {
                 Read::Text(t) => text = Some(t),
                 Read::Gone => return None,
@@ -1658,21 +1669,47 @@ impl Checker {
     /// `shares` counts them, takes it; on a tie, the first.
     #[cfg(test)]
     fn pack_shared(&self, path: &str, shares: &[usize]) -> Option<&LanguagePack> {
-        self.shared_pack(path, shares).map(|at| &self.packs[at])
+        self.shared_pack(path, shares, None).map(|at| &self.packs[at])
     }
 
-    /// The position of the pack that checks `path`: of those that handle it, the one with
-    /// the most files of its own in the tree, as `shares` counts them; on a tie, the first.
-    fn shared_pack(&self, path: &str, shares: &[usize]) -> Option<usize> {
+    /// Whether several packs handle `path` and one of them may recognize a file by its text
+    /// (see [`LanguagePack::recognizes`]).
+    fn recognized_by_text(&self, path: &str) -> bool {
+        let mut handling = self.packs.iter().filter(|p| p.handles(path));
+        let recognizing = |p: &LanguagePack| p.recognizes.is_some();
+        match (handling.next(), handling.next()) {
+            (Some(first), Some(second)) => {
+                recognizing(first) || recognizing(second) || handling.any(recognizing)
+            }
+            _ => false,
+        }
+    }
+
+    /// The position of the pack that checks `path`: of those that handle it, the first that
+    /// recognizes the file's `text`, if given, as the C++ pack recognizes C++ headers named
+    /// `.h`; else the one with the most files of its own in the tree, as `shares` counts
+    /// them; on a tie, the first.
+    fn shared_pack(&self, path: &str, shares: &[usize], text: Option<&[u8]>) -> Option<usize> {
         let mut best: Option<(usize, usize)> = None;
+        let mut handlers = 0;
+        let mut recognized = None;
         for (index, pack) in self.packs.iter().enumerate() {
             if !pack.handles(path) {
                 continue;
+            }
+            handlers += 1;
+            if recognized.is_none()
+                && pack.recognizes.zip(text).is_some_and(|(recognizes, text)| recognizes(text))
+            {
+                recognized = Some(index);
             }
             let share = shares.get(index).copied().unwrap_or(0);
             if best.is_none_or(|(most, _)| share > most) {
                 best = Some((share, index));
             }
+        }
+        if handlers > 1 && recognized.is_some() {
+            return recognized;
         }
         best.map(|(_, index)| index)
     }

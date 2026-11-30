@@ -50,6 +50,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         generated,
         rules: rules.into(),
         summarize: None,
+        recognizes: Some(tx0_cpp::written_in_cpp),
         imports: None,
     }
 }

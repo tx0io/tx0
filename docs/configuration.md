@@ -163,6 +163,18 @@ To turn it off, set `update_check = false` in the project's `tx0.toml`, or in
 for every project; of the settings, only `update_check` is read from there. The variables
 `TX0_NO_UPDATE_CHECK=1` and `DO_NOT_TRACK=1` turn it off as well.
 
+## Which language a file is in
+
+The extension of a file's name says which language it is in. Headers named `.h` are
+shared by C and C++: a header that holds what only C++ has, outside comments, strings and
+groups such as `#ifdef __cplusplus` (a namespace, a template, a class definition, a base
+class, an access specifier, a using declaration or alias, an operator function, `extern
+"C"` or qualified names such as `a::b`), is checked as C++. Other headers go to the
+language with more files of its own in the tree. A header with Objective-C in it
+(`@interface`, `@implementation`, `@protocol`, `@end` or `#import`) is never taken for
+C++; tx0 does not check Objective-C, so such a header is usually skipped as mostly syntax
+errors (see below).
+
 ## Files tx0 skips
 
 Some files are left out of a check without a note, because their findings could not be
