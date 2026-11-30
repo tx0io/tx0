@@ -619,3 +619,102 @@ class Report {
 "##,
     );
 }
+
+#[test]
+fn run_blocking_on_main_thread() {
+    example(
+        "run-blocking-on-main-thread",
+        r#"
+import android.os.Bundle
+import androidx.annotation.MainThread
+import kotlinx.coroutines.runBlocking
+
+class MainActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val user = runBlocking { repository.load() } // want "`runBlocking` in `onCreate` of a `AppCompatActivity` blocks the main thread"
+        settings.let { runBlocking { it.save(user) } } // want "blocks the main thread"
+        thread { runBlocking { repository.load() } }
+        executor.execute { runBlocking { repository.load() } }
+    }
+
+    fun helper() = runBlocking { repository.load() }
+}
+
+class Sync : IntentService("sync") {
+    override fun onHandleIntent(intent: Intent?) {
+        runBlocking { repository.sync() }
+    }
+}
+
+class Monitor : BroadcastReceiver(), VpnCallbacks {
+    override fun onVpnStarted() {
+        runBlocking { repository.sync() }
+    }
+}
+
+@Preview
+@Composable
+fun SamplePreview() {
+    val items = runBlocking { repository.load() }
+}
+
+class Push : FirebaseMessagingService() {
+    override fun onMessageReceived(message: RemoteMessage) {
+        runBlocking { repository.sync() }
+    }
+}
+
+@MainThread
+fun refresh() {
+    runBlocking { repository.load() } // want "`runBlocking` in a `@MainThread` function"
+}
+
+fun background() {
+    runBlocking { repository.load() }
+}
+"#,
+    );
+}
+
+#[test]
+fn flow_collected_without_lifecycle() {
+    example(
+        "flow-collected-without-lifecycle",
+        r#"
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+
+class ProfileFragment : Fragment() {
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.state.collect { render(it) } // want "the flow is collected in `lifecycleScope` and keeps running while the screen is stopped"
+        }
+        lifecycleScope.launch {
+            launch { viewModel.events.collectLatest { show(it) } } // want "keeps running while the screen is stopped"
+        }
+        viewModel.state.onEach { render(it) }.launchIn(viewLifecycleOwner.lifecycleScope) // want "`launchIn(lifecycleScope)` keeps collecting"
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.state.collect { render(it) }
+            }
+        }
+        viewModel.state.flowWithLifecycle(lifecycle).onEach { render(it) }.launchIn(lifecycleScope)
+        lifecycleScope.launch {
+            val first = viewModel.state.first()
+            render(first)
+        }
+        lifecycleScope.launch {
+            button.setOnClickListener { scope.launch { other.collect { } } }
+        }
+    }
+}
+
+class Repository(private val scope: CoroutineScope) {
+    fun start() {
+        scope.launch { source.collect { save(it) } }
+    }
+}
+"#,
+    );
+}

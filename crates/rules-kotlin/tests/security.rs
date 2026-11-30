@@ -610,3 +610,114 @@ val version = "1.2.3"
 "#,
     );
 }
+
+#[test]
+fn biometric_without_crypto_object() {
+    example(
+        "biometric-without-crypto-object",
+        r#"
+import androidx.biometric.BiometricPrompt
+
+class Unlock(private val biometricPrompt: BiometricPrompt, private val cipher: Cipher) {
+    fun unlock(info: BiometricPrompt.PromptInfo) {
+        biometricPrompt.authenticate(info) // want "biometric authentication without a `CryptoObject` unlocks no key"
+        biometricPrompt.authenticate(info, BiometricPrompt.CryptoObject(cipher))
+        session.authenticate(info)
+        authenticationPrompt.authenticate(cipher)
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn broadcast_without_permission() {
+    example(
+        "broadcast-without-permission",
+        r#"
+import android.content.Context
+import android.content.Intent
+
+class Notifier(private val context: Context) {
+    fun announce(token: String) {
+        val intent = Intent("com.example.LOGGED_IN")
+        intent.putExtra("token", token)
+        context.sendBroadcast(intent) // want "the broadcast can be received by any app that asks for its action"
+        context.sendBroadcast(Intent("com.example.PING"), null) // want "any app"
+        context.sendBroadcast(Intent("com.example.PING"), "com.example.permission.RECEIVE")
+        val targeted = Intent("com.example.LOGGED_IN")
+        targeted.setPackage("com.example.partner")
+        context.sendBroadcast(targeted)
+        context.sendBroadcast(Intent(context, Receiver::class.java))
+        context.sendBroadcast(Intent("x").apply { setPackage(context.packageName) })
+        localBroadcastManager.sendBroadcast(Intent("com.example.LOCAL"))
+        context.sendBroadcast(Intent(context, providerClass).apply { action = "x" })
+        val made = Factory.createIntent(context)
+        context.sendBroadcast(made)
+        context.sendBroadcast(Intent(Intent.ACTION_VIEW).putExtra("token", token)) // want "any app"
+    }
+
+    fun forward(intent: Intent) {
+        context.sendBroadcast(intent)
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn csrf_protection_disabled() {
+    example(
+        "csrf-protection-disabled",
+        r#"
+import org.springframework.security.config.annotation.web.builders.HttpSecurity
+
+class Security {
+    fun chain(http: HttpSecurity) {
+        http {
+            csrf { disable() } // want "CSRF protection is turned off"
+        }
+        http.csrf { it.disable() } // want "CSRF protection is turned off"
+        http.csrf().disable() // want "CSRF protection is turned off"
+        http.csrf(AbstractHttpConfigurer::disable) // want "CSRF protection is turned off"
+        http.csrf { it.ignoringRequestMatchers("/webhook") }
+        http.cors { it.disable() }
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn insecure_build_repository() {
+    example(
+        "insecure-build-repository",
+        r#"
+repositories {
+    mavenCentral()
+    maven("http://repo.example.com/maven2") // want "the repository is reached over plain HTTP"
+    maven {
+        url = uri("http://nexus.example.com/repository/public") // want "plain HTTP"
+        isAllowInsecureProtocol = true // want "plain HTTP is allowed for this repository or build cache"
+    }
+    maven("https://repo.example.com/maven2")
+    maven("http://localhost:8081/repository")
+}
+
+val docs = "http://example.com/docs"
+"#,
+    );
+}
+
+#[test]
+fn regex_exponential_backtracking() {
+    example(
+        "regex-exponential-backtracking",
+        r#"
+val nested = "((a|a)*)?b".toRegex() // want "exponential time on"
+val linear = Regex("^[a-z]+(,[a-z]+)*$")
+val possessive = Regex("((a|a)*+)?b")
+val empty = Regex("(a|a)*")
+"#,
+    );
+}

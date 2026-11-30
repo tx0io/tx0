@@ -810,6 +810,9 @@ Authentication, sessions, cookies, CSRF, permissions and privileges.
 | `tx0/kotlin:cookie-sent-over-http` | default | warning | fast | security, cwe-614 | a cookie is marked as not secure, so it is also sent over unencrypted connections |
 | `tx0/kotlin:pending-intent-without-mutability` | recommended | warning | fast | security, android, cwe-927 | a `PendingIntent` is created without saying whether it is immutable |
 | `tx0/kotlin:receiver-without-export-flag` | recommended | warning | fast | security, android, cwe-925 | a broadcast receiver is registered without saying whether other apps may send to it |
+| `tx0/kotlin:biometric-without-crypto-object` | strict | warning | fast | security, android, cwe-287 | biometric authentication is requested without a `CryptoObject`, so its success protects no key |
+| `tx0/kotlin:broadcast-without-permission` | strict | warning | fast | security, android, cwe-927 | an implicit intent is broadcast without a receiver permission, so any app can receive it |
+| `tx0/kotlin:csrf-protection-disabled` | strict | warning | fast | security, cwe-352, owasp-a01 | protection against cross-site request forgery is turned off |
 | `tx0/kotlin:webview-javascript-interface` | strict | warning | fast | security, android, cwe-749 | an object is exposed to the scripts of a `WebView` |
 
 #### C
@@ -1672,6 +1675,7 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/kotlin:cors-allows-any-origin` | recommended | warning | fast | security, cwe-942 | cross-origin requests are allowed from every origin |
+| `tx0/kotlin:insecure-build-repository` | recommended | warning | fast | security, cwe-494, cwe-319 | a build repository or cache is reached over plain HTTP, so what it hands out can be replaced on the way |
 | `tx0/kotlin:webview-debugging-enabled` | recommended | warning | fast | security, android, cwe-489 | remote debugging of web views is turned on unconditionally |
 | `tx0/kotlin:hardcoded-ip-address` | strict | warning | fast | security, cwe-1051 | a string literal holds a public network address |
 
@@ -1929,6 +1933,7 @@ Values that are null or nil where they are used.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/kotlin:equals-null-call` | default | warning | fast | bug | `equals(null)` is false for every receiver that is not null |
+| `tx0/kotlin:lateinit-compared-with-null` | recommended | warning | fast | bug | a `lateinit` property is compared with `null`, which it never is, as reading it unassigned throws |
 | `tx0/kotlin:safe-call-then-not-null` | recommended | warning | fast | bug | a safe call is followed by `!!`, which throws when the safe call gave `null` |
 | `tx0/kotlin:null-dereference-across-calls` | all | warning | fast | bug, deep | the result of a call that can return `null`, often a Java method, is used without a check |
 
@@ -2711,6 +2716,8 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | `tx0/kotlin:abs-can-be-negative` | recommended | warning | fast | bug | the absolute value of a hash code or random integer is taken, which is negative for the minimum value |
 | `tx0/kotlin:division-by-literal-zero` | recommended | warning | fast | bug, cwe-369 | a value is divided by the integer literal `0` |
 | `tx0/kotlin:integer-literal-division-truncates` | recommended | warning | fast | bug | two integer literals are divided and the fraction is lost |
+| `tx0/kotlin:jdbc-index-zero` | recommended | error | fast | bug | a JDBC parameter or column is addressed with index 0 or less, but they are numbered from 1 |
+| `tx0/kotlin:negative-size-check` | recommended | warning | fast | bug | a size or length is compared with 0 in a way that is always true or always false |
 | `tx0/kotlin:odd-check-with-remainder` | recommended | warning | fast | bug | `x % 2 == 1` is false for negative odd numbers, whose remainder is -1 |
 
 #### C
@@ -2908,6 +2915,7 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/kotlin:misleading-if-indentation` | default | warning | fast | bug | a statement after an `if` without braces is indented like the `if` branch, but runs unconditionally |
 | `tx0/kotlin:unreachable-code` | default | warning | fast | bug | a statement follows a `return`, `throw`, `break` or `continue` and never runs |
 | `tx0/kotlin:identical-if-branches` | recommended | warning | fast | bug | both branches of an `if` do the same thing |
+| `tx0/kotlin:lateinit-never-assigned` | recommended | error | fast | bug | a private `lateinit` property is read but never assigned in its file |
 | `tx0/kotlin:literal-boolean-condition` | recommended | warning | fast | bug | an `if` or `while` tests the literal `true` or `false` |
 | `tx0/kotlin:loop-ends-in-first-pass` | recommended | warning | fast | bug | the body of a loop always ends with `return`, `break` or `throw`, so it runs at most once |
 | `tx0/kotlin:return-from-for-each` | recommended | warning | fast | bug | a `return` without a label in a `forEach` lambda returns from the enclosing function, not from the lambda |
@@ -3198,6 +3206,8 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/kotlin:has-next-calls-next` | default | error | fast | bug | an iterator's `hasNext` calls `next`, which moves the iterator instead of only looking |
 | `tx0/kotlin:identical-operands` | default | warning | fast | bug | both operands of an operator or comparison are the same |
 | `tx0/kotlin:self-assignment` | default | warning | fast | bug | an assignment writes back the value the variable already holds |
+| `tx0/kotlin:reversed-compound-assignment` | recommended | warning | fast | bug | `=+` or `=-` assigns a signed value where `+=` or `-=` was meant |
+| `tx0/kotlin:self-bulk-operation` | recommended | warning | fast | bug | a collection is passed to its own `addAll`, `removeAll`, `retainAll` or `containsAll` |
 | `tx0/kotlin:unary-operator-on-own-line` | recommended | warning | fast | bug | a `-` or `+` expression on the line after an assignment is a statement of its own, and its value is dropped |
 
 #### C
@@ -3612,6 +3622,7 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/kotlin:literal-cast-to-other-type` | default | warning | fast | bug | a string literal is cast to a number type, or a number literal to `String`, which always fails |
 | `tx0/kotlin:unconditional-self-call` | default | error | fast | bug | a function calls itself with its own arguments before doing anything else, and never returns |
 | `tx0/kotlin:comparison-result-unused` | recommended | warning | fast | bug | a comparison or type check is a statement of its own, and its result is dropped |
+| `tx0/kotlin:dynamic-dependency-version` | recommended | warning | fast | bug, cwe-1357 | a dependency version ends in `+` or is `latest`, so each build may resolve a different one |
 | `tx0/kotlin:legacy-date-api` | strict | warning | fast | maintainability | `java.util.Date` or `Calendar` is used where `java.time` offers immutable types |
 
 #### C
@@ -3844,6 +3855,7 @@ Equality, identity, hashing and comparison.
 | `tx0/kotlin:equals-without-hashcode` | default | error | fast | bug | a class overrides `equals` without `hashCode` |
 | `tx0/kotlin:array-equality` | recommended | warning | fast | bug | arrays are compared with `==`, which compares their identity, not their elements |
 | `tx0/kotlin:decimal-equality-with-scale` | recommended | warning | fast | bug | `==` on a `BigDecimal` treats 2.0 and 2.00 as different values |
+| `tx0/kotlin:equals-unchecked-cast` | recommended | warning | fast | bug | `equals` casts its argument without checking its type, throwing instead of returning `false` |
 | `tx0/kotlin:equals-with-narrow-parameter` | recommended | warning | fast | bug | `equals` is declared with a parameter other than `Any?`, which overloads instead of overriding |
 | `tx0/kotlin:float-literal-equality` | recommended | warning | fast | bug | a value is compared with `==` to a decimal fraction that no float or double holds exactly |
 | `tx0/kotlin:identity-comparison-with-literal` | recommended | warning | fast | bug | `===` compares identity with a literal, whose instances may or may not be shared |
@@ -4144,6 +4156,14 @@ Strings, characters, escapes and regular expressions that do not match.
 |---|---|---|---|---|---|
 | `tx0/kotlin:array-to-string` | recommended | warning | fast | bug | an array is turned into a string, which shows its type and address, not its elements |
 | `tx0/kotlin:char-literal-to-number` | recommended | warning | fast | bug | a character literal is converted with `toInt()` or a similar deprecated function, which gives its code, not its digit |
+| `tx0/kotlin:invalid-regex` | recommended | error | fast | bug | a regular expression literal is malformed, so compiling it throws |
+| `tx0/kotlin:regex-anchor-binds-one-alternative` | recommended | warning | fast | bug | a ^ or $ in a regular expression applies only to the first or last alternative, not to all of them |
+| `tx0/kotlin:regex-duplicate-alternative` | recommended | warning | fast | bug | an alternative of a regular expression repeats an earlier one, so it can never be the one that matches |
+| `tx0/kotlin:regex-empty-repeat` | recommended | warning | fast | bug | an unbounded repetition in a regular expression repeats a part that can match nothing |
+| `tx0/kotlin:regex-impossible-lookahead` | recommended | error | fast | bug | a lookahead in a regular expression contradicts the character that follows it, so the pattern never matches |
+| `tx0/kotlin:regex-possessive-starves` | recommended | error | fast | bug | a possessive quantifier takes the characters that the next part of the regular expression needs, so it never matches |
+| `tx0/kotlin:regex-unmatchable-anchor` | recommended | error | fast | bug | a ^ or $ in a regular expression stands where it can never match, so the pattern never matches |
+| `tx0/kotlin:regex-unmatched-backreference` | recommended | error | fast | bug | a pattern refers back to a capture that does not exist yet at that point |
 
 #### C
 
@@ -4869,6 +4889,7 @@ Regular expressions that backtrack or are compiled again and again.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/kotlin:regex-compiled-in-loop` | recommended | warning | fast | performance | a regular expression with a constant pattern is compiled inside a loop |
+| `tx0/kotlin:regex-exponential-backtracking` | recommended | warning | fast | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 
 #### PHP
 
@@ -7213,8 +7234,10 @@ Android lifecycles, views and system services.
 | `tx0/kotlin:fragment-view-observed-with-fragment` | recommended | warning | fast | bug, android | a fragment observes data for its view with itself as the lifecycle owner, which outlives the view |
 | `tx0/kotlin:handler-without-looper` | recommended | warning | fast | bug, android | a `Handler` is created without a `Looper`, taking the current thread's implicitly |
 | `tx0/kotlin:lifecycle-launch-when` | recommended | warning | fast | bug, android | `launchWhenStarted` and its kind pause a coroutine instead of cancelling it |
+| `tx0/kotlin:run-blocking-on-main-thread` | recommended | warning | fast | bug, android, async | `runBlocking` is called on the Android main thread, which freezes the interface while it waits |
 | `tx0/kotlin:typed-array-not-recycled` | recommended | warning | fast | bug, android, resource | styled attributes are obtained and the `TypedArray` is never recycled |
 | `tx0/kotlin:wake-lock-without-timeout` | recommended | warning | fast | bug, android | a wake lock is acquired without a timeout, so a missed release drains the battery |
+| `tx0/kotlin:flow-collected-without-lifecycle` | strict | warning | fast | bug, android, async | a flow is collected in `lifecycleScope` without `repeatOnLifecycle`, so it keeps running while the screen is stopped |
 | `tx0/kotlin:inflate-without-parent` | strict | warning | fast | android | a layout is inflated with `null` as parent, so the layout parameters of its root are dropped |
 | `tx0/kotlin:notify-data-set-changed` | strict | warning | fast | performance, android | a list adapter reports that all of its data changed |
 | `tx0/kotlin:preferences-commit-unused-result` | strict | warning | fast | performance, android | preference changes are saved with `commit()` whose result is ignored, which writes to disk on the calling thread |

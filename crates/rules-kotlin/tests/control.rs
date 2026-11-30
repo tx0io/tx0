@@ -425,3 +425,107 @@ class Box(private val items: List<Int>) {
 "#,
     );
 }
+
+#[test]
+fn invalid_regex() {
+    example(
+        "invalid-regex",
+        r#"
+import java.util.regex.Pattern
+
+val a = Regex("[a-z") // want "this regular expression does not compile"
+val b = "(".toRegex() // want "does not compile"
+val c = Pattern.compile("x{2,1}") // want "does not compile"
+val d = Regex("[a-z]+")
+val e = Regex("$prefix(")
+val f = "a+".toRegex(RegexOption.IGNORE_CASE)
+val g = Regex("(", RegexOption.LITERAL)
+"#,
+    );
+}
+
+#[test]
+fn regex_duplicate_alternative() {
+    example(
+        "regex-duplicate-alternative",
+        r#"
+val images = Regex("\\.(png|jpg|png)$") // want "an alternative of this regular expression repeats an earlier one"
+val fine = Regex("\\.(png|jpg|gif)$")
+"#,
+    );
+}
+
+#[test]
+fn regex_empty_repeat() {
+    example(
+        "regex-empty-repeat",
+        r#"
+val words = Regex("(a*)*b") // want "a repetition repeats a part that can match nothing"
+val fine = Regex("(a+)*b")
+val optional = Regex("(a*)?b")
+"#,
+    );
+}
+
+#[test]
+fn regex_unmatched_backreference() {
+    example(
+        "regex-unmatched-backreference",
+        r#"
+val twice = Regex("(a)\\2") // want "refers to a group that is not defined before it"
+val early = "\\1(a)".toRegex() // want "never matches"
+val fine = Regex("(a)\\1")
+"#,
+    );
+}
+
+#[test]
+fn regex_impossible_lookahead() {
+    example(
+        "regex-impossible-lookahead",
+        r#"
+val never = Regex("(?=a)b") // want "a lookahead contradicts the character after it"
+val also = Regex("(?!a)a") // want "never matches"
+val fine = Regex("(?=a)a")
+val folded = Regex("(?=A)a", RegexOption.IGNORE_CASE)
+"#,
+    );
+}
+
+#[test]
+fn regex_unmatchable_anchor() {
+    example(
+        "regex-unmatchable-anchor",
+        r#"
+val never = Regex("a^b") // want "an anchor of this regular expression stands where it can never match"
+val end = Regex("a\$b") // want "can never match"
+val lines = Regex("a$\\n^b", RegexOption.MULTILINE)
+val fine = Regex("^ab$")
+"#,
+    );
+}
+
+#[test]
+fn regex_anchor_binds_one_alternative() {
+    example(
+        "regex-anchor-binds-one-alternative",
+        r#"
+val answer = Regex("^yes|no") // want "`^` applies to one alternative only"
+val ending = Regex("yes|no$") // want "`$` applies to one alternative only"
+val fine = Regex("^(yes|no)$")
+val both = Regex("^yes$|^no$")
+"#,
+    );
+}
+
+#[test]
+fn regex_possessive_starves() {
+    example(
+        "regex-possessive-starves",
+        r#"
+val never = Regex(".*+x") // want "a possessive quantifier takes the character that follows it"
+val digits = Regex("\\d++5") // want "never matches"
+val fine = Regex("[a-z]*+1")
+"#,
+    );
+}

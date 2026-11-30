@@ -1093,3 +1093,27 @@ fun show(price: Double, name: String) {
 "#,
     );
 }
+
+#[test]
+fn dynamic_dependency_version() {
+    example(
+        "dynamic-dependency-version",
+        r#"
+plugins {
+    id("com.example.plugin") version "1.+" // want "the version `1.+` changes with what the repository offers"
+}
+
+dependencies {
+    implementation("com.squareup.okhttp3:okhttp:4.+") // want "the version `4.+`"
+    implementation("org.example:lib:latest.release") // want "the version `latest.release`"
+    implementation(group = "org.example", name = "other", version = "2.+") // want "the version `2.+`"
+    implementation("org.example:pinned:1.2.3")
+    testImplementation("org.example:lib") {
+        version { strictly("3.+") } // want "the version `3.+`"
+    }
+}
+
+val pattern = "a:b:1.+"
+"#,
+    );
+}

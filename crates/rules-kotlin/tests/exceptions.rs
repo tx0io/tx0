@@ -561,3 +561,53 @@ fun check(x: Int) {
 "#,
     );
 }
+
+#[test]
+fn equals_unchecked_cast() {
+    example(
+        "equals-unchecked-cast",
+        r#"
+class Point(val x: Int, val y: Int) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        other as Point // want "`other as Point` throws when `other` is of another type"
+        return x == other.x && y == other.y
+    }
+
+    override fun hashCode() = 31 * x + y
+}
+
+class Checked(val x: Int) {
+    override fun equals(other: Any?): Boolean {
+        if (other !is Checked) return false
+        return x == (other as Checked).x
+    }
+
+    override fun hashCode() = x
+}
+
+class SameClass(val x: Int) {
+    override fun equals(other: Any?): Boolean {
+        if (javaClass != other?.javaClass) return false
+        other as SameClass
+        return x == other.x
+    }
+
+    override fun hashCode() = x
+}
+
+class ByWhen(val x: Int) {
+    override fun equals(other: Any?): Boolean = when (other) {
+        is ByWhen -> x == other.x
+        else -> false
+    }
+
+    override fun hashCode() = x
+}
+
+class Other(val x: Int) {
+    fun equals(other: Any?, strict: Boolean): Boolean = (other as Other).x == x
+}
+"#,
+    );
+}

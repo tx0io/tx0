@@ -19,10 +19,12 @@ mod assert_true_equality;
 mod async_await_at_once;
 mod async_task;
 mod atomic_read_then_write;
+mod biometric_without_crypto;
 mod blocking_in_coroutine;
 mod boolean_complexity;
 mod boolean_literal_branches;
 mod boxed_array;
+mod broadcast_without_permission;
 mod case_insensitive_compare;
 mod catch_after_supertype;
 mod catch_generic_exception;
@@ -49,6 +51,7 @@ mod cookie_not_secure;
 mod cookie_script_readable;
 mod cors_any_origin;
 mod could_be_const;
+mod csrf_disabled;
 mod cyclomatic_complexity;
 mod data_class_array;
 mod date_format_locale;
@@ -68,6 +71,7 @@ mod duplicate_if_condition;
 mod duplicate_when_body;
 mod duplicate_when_condition;
 mod duplicated_string;
+mod dynamic_dependency_version;
 mod else_after_jump;
 mod elvis_empty;
 mod elvis_null;
@@ -83,6 +87,7 @@ mod enum_values_call;
 mod equals_hashcode;
 mod equals_null_call;
 mod equals_overload;
+mod equals_unchecked_cast;
 mod exception_class_naming;
 mod exception_not_thrown;
 mod exception_without_message;
@@ -99,6 +104,7 @@ mod file_name_mismatch;
 mod filter_then_size;
 mod filter_then_terminal;
 mod float_equality;
+mod flow_without_lifecycle;
 mod for_each_on_range;
 mod format_arguments;
 mod format_without_locale;
@@ -124,14 +130,18 @@ mod increment_assigned_back;
 mod inexact_bigdecimal;
 mod inflate_without_parent;
 mod inline_without_lambda;
+mod insecure_repository;
 mod insecure_temp_file;
 mod interrupt_status_lost;
 mod javascript_interface;
+mod jdbc_index_zero;
 mod job_in_builder;
 mod jump_in_finally;
 mod kdoc_unknown_param;
 mod keys_contains;
 mod large_class;
+mod lateinit_never_assigned;
+mod lateinit_null_check;
 mod legacy_date_api;
 mod local_variable_naming;
 mod lock_without_finally;
@@ -152,6 +162,7 @@ mod name_shadowing;
 mod nan_comparison;
 mod negated_is_empty;
 mod negated_type_check;
+mod negative_size_check;
 mod nesting_depth;
 mod not_null_assertion;
 mod notify_data_set_changed;
@@ -185,17 +196,22 @@ mod redundant_semicolon;
 mod redundant_template_braces;
 mod redundant_tostring_template;
 mod redundant_unit_return;
+mod regex;
 mod regex_in_loop;
+mod regex_patterns;
 mod repeated_conversion;
 mod rethrow_only_catch;
 mod return_count;
 mod return_in_for_each;
+mod reversed_compound_assignment;
 mod rsa_without_oaep;
+mod run_blocking_on_main;
 mod run_catching_in_coroutine;
 mod safe_call_then_assert;
 mod safe_cast_asserted;
 mod secret_in_log;
 mod self_assignment;
+mod self_bulk_operation;
 mod self_recursive_member;
 mod sequence_then_list;
 mod sha1prng_random;
@@ -309,6 +325,8 @@ fn coroutines() -> Vec<Box<dyn Rule>> {
         Box::new(concurrent_map_check_then_act::ConcurrentMapCheckThenAct::new()),
         Box::new(shared_date_format::SharedDateFormat::new()),
         Box::new(null_dereference_across_calls::NullDereferenceAcrossCalls::new()),
+        Box::new(run_blocking_on_main::RunBlockingOnMain::new()),
+        Box::new(flow_without_lifecycle::FlowWithoutLifecycle::new()),
     ]
 }
 
@@ -355,6 +373,12 @@ fn nulls_and_values() -> Vec<Box<dyn Rule>> {
         Box::new(safe_cast_asserted::SafeCastAsserted::new()),
         Box::new(map_get_asserted::MapGetAsserted::new()),
         Box::new(duplicate_collection_key::DuplicateCollectionKey::new()),
+        Box::new(negative_size_check::NegativeSizeCheck::new()),
+        Box::new(self_bulk_operation::SelfBulkOperation::new()),
+        Box::new(jdbc_index_zero::JdbcIndexZero::new()),
+        Box::new(lateinit_never_assigned::LateinitNeverAssigned::new()),
+        Box::new(lateinit_null_check::LateinitNullCheck::new()),
+        Box::new(reversed_compound_assignment::ReversedCompoundAssignment::new()),
     ]
 }
 
@@ -380,6 +404,14 @@ fn control_flow() -> Vec<Box<dyn Rule>> {
         Box::new(else_after_jump::ElseAfterJump::new()),
         Box::new(misleading_indentation::MisleadingIndentation::new()),
         Box::new(unconditional_self_call::UnconditionalSelfCall::new()),
+        Box::new(regex_patterns::InvalidRegex::new()),
+        Box::new(regex_patterns::RegexDuplicateAlternative::new()),
+        Box::new(regex_patterns::RegexEmptyRepeat::new()),
+        Box::new(regex_patterns::RegexUnmatchedBackreference::new()),
+        Box::new(regex_patterns::RegexImpossibleLookahead::new()),
+        Box::new(regex_patterns::RegexUnmatchableAnchor::new()),
+        Box::new(regex_patterns::RegexAnchorBindsOneAlternative::new()),
+        Box::new(regex_patterns::RegexPossessiveStarves::new()),
     ]
 }
 
@@ -416,6 +448,7 @@ fn exceptions_and_contracts() -> Vec<Box<dyn Rule>> {
         Box::new(catch_after_supertype::CatchAfterSupertype::new()),
         Box::new(constant_hash_code::ConstantHashCode::new()),
         Box::new(constant_equals::ConstantEquals::new()),
+        Box::new(equals_unchecked_cast::EqualsUncheckedCast::new()),
     ]
 }
 
@@ -459,6 +492,11 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(rsa_without_oaep::RsaWithoutOaep::new()),
         Box::new(random_for_secret::RandomForSecret::new()),
         Box::new(hardcoded_ip::HardcodedIp::new()),
+        Box::new(biometric_without_crypto::BiometricWithoutCrypto::new()),
+        Box::new(broadcast_without_permission::BroadcastWithoutPermission::new()),
+        Box::new(csrf_disabled::CsrfDisabled::new()),
+        Box::new(insecure_repository::InsecureRepository::new()),
+        Box::new(regex_patterns::RegexExponentialBacktracking::new()),
     ]
 }
 
@@ -549,6 +587,7 @@ fn design() -> Vec<Box<dyn Rule>> {
         Box::new(legacy_date_api::LegacyDateApi::new()),
         Box::new(enum_values_call::EnumValuesCall::new()),
         Box::new(format_without_locale::FormatWithoutLocale::new()),
+        Box::new(dynamic_dependency_version::DynamicDependencyVersion::new()),
     ]
 }
 

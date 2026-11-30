@@ -600,3 +600,137 @@ val fine = mapOf("a" to 1, "b" to 1)
 "#,
     );
 }
+
+#[test]
+fn negative_size_check() {
+    example(
+        "negative-size-check",
+        r#"
+fun check(items: List<String>, name: String, size: Int, box: Box) {
+    if (items.size < 0) return // want "`items.size < 0` is always false"
+    if (name.length >= 0) println(name) // want "is always true"
+    if (0 > items.count()) return // want "is always false"
+    if (listOf(1).size >= 0) println() // want "is always true"
+    if (items.size <= 0) return
+    if (size < 0) return
+    if (box.size < 0) return
+    if (items.size > 0) println(items)
+}
+"#,
+    );
+}
+
+#[test]
+fn self_bulk_operation() {
+    example(
+        "self-bulk-operation",
+        r#"
+fun merge(items: MutableList<Int>, other: MutableList<Int>, holder: Holder) {
+    items.removeAll(items) // want "`items.removeAll(items)` passes the collection to its own `removeAll`, which empties it"
+    holder.list.addAll(holder.list) // want "adds every element a second time"
+    items.containsAll(items) // want "is always `true`"
+    items.addAll(other)
+    holder.next().addAll(holder.next())
+    items.removeAll { it > 3 }
+}
+"#,
+    );
+}
+
+#[test]
+fn jdbc_index_zero() {
+    example(
+        "jdbc-index-zero",
+        r#"
+import java.sql.Connection
+import java.sql.ResultSet
+
+fun load(connection: Connection, rows: ResultSet, form: Form) {
+    val statement = connection.prepareStatement("select name from users where id = ?")
+    statement.setInt(0, 7) // want "`setInt` is given index 0, but JDBC counts from 1"
+    statement.setInt(1, 7)
+    val name = rows.getString(0) // want "`getString` is given index 0"
+    connection.prepareStatement("select 1").use { it.setString(0, "x") } // want "index 0"
+    statement.executeQuery().use { result -> result.getLong(0) } // want "index 0"
+    form.setField(0, "x")
+    rows.getString(1)
+}
+"#,
+    );
+}
+
+#[test]
+fn lateinit_never_assigned() {
+    example(
+        "lateinit-never-assigned",
+        r#"
+class Screen {
+    private lateinit var adapter: Adapter // want "`adapter` is read but never assigned, so reading it throws"
+    private lateinit var title: String
+    private lateinit var unused: String
+    private lateinit var checked: String
+    @Inject private lateinit var injected: Service
+    lateinit var open: String
+
+    fun setUp(other: Screen) {
+        title = "x"
+        this.checked = "y"
+    }
+
+    fun show() {
+        adapter.notify()
+        println(title + injected + open + checked)
+        if (::checked.isInitialized) println(checked)
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn lateinit_compared_with_null() {
+    example(
+        "lateinit-compared-with-null",
+        r#"
+class Screen {
+    lateinit var adapter: Adapter
+    var label: String? = null
+
+    fun show(other: Screen) {
+        if (adapter == null) return // want "`adapter` is `lateinit` and never `null`"
+        if (null != this.adapter) println() // want "`adapter` is `lateinit`"
+        if (label == null) return
+        if (other.adapter == null) return
+        if (::adapter.isInitialized) println(adapter)
+    }
+
+    fun local() {
+        val adapter: Adapter? = find()
+        if (adapter == null) return
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn reversed_compound_assignment() {
+    example(
+        "reversed-compound-assignment",
+        r#"
+fun total(prices: List<Int>): Int {
+    var sum = 0
+    var count = 10
+    for (price in prices) {
+        sum =+ price // want "`=+` assigns `+price`; `+=` was probably meant"
+        count =- 1 // want "`=-` assigns `-1`"
+    }
+    sum = -count
+    count = +sum
+    sum=-1
+    sum += 2
+    return sum + count
+}
+"#,
+    );
+}

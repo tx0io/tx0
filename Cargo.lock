@@ -984,6 +984,7 @@ dependencies = [
  "tx0-ir",
  "tx0-kotlin",
  "tx0-nullflow",
+ "tx0-regex",
  "tx0-rule",
  "tx0-syntax",
 ]
