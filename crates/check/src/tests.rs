@@ -69,6 +69,7 @@ fn analysis(g: &mut Gen) -> Analysis {
     Analysis {
         findings: g.vec(0..=4, finding),
         lines: g.vec(0..=4, Gen::int),
+        starts: g.vec(0..=2, |g| (g.int(), g.int())),
         directives: g.vec(0..=3, directive),
         problems: g.vec(0..=3, problem),
         syntax_errors: g.int_in(0..=usize::MAX),
@@ -125,6 +126,7 @@ fn entries_of_another_format_are_rejected() {
             identity: Fingerprint::from_bytes([7; 32]),
         }],
         lines: vec![0],
+        starts: Vec::new(),
         directives: vec![Directive {
             rules: vec!["a/b:c".into()],
             reason: Some("why".into()),

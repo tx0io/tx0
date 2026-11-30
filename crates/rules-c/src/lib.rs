@@ -57,7 +57,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         parse: tx0_c::parse,
         symbol,
         symbol_path: Some(SYMBOL),
-        comment_body,
+        comments: tx0_rule::comments::C_LIKE,
         skips,
         tests,
         generated: left_alone,
@@ -93,13 +93,6 @@ fn declared_name(node: SyntaxNode<'_>) -> Option<String> {
         return None;
     };
     Some(String::from_utf8_lossy(name.text()).into_owned())
-}
-
-fn comment_body(comment: &str) -> &str {
-    comment
-        .strip_prefix("//")
-        .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
-        .unwrap_or(comment)
 }
 
 /// Directories that hold copies of other projects' code, as other packs skip them, and files

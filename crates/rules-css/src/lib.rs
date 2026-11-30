@@ -45,10 +45,10 @@ fn parse_less(text: &[u8]) -> SyntaxTree {
 /// The pack of a dialect with only the given rules, for tests.
 #[must_use]
 pub fn pack_with(dialect: Dialect, rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
-    let (extensions, parse): (&'static [&'static str], Parse) = match dialect {
-        Dialect::SCSS => (&["scss"], parse_scss),
-        Dialect::LESS => (&["less"], parse_less),
-        _ => (&["css"], parse_css),
+    let (extensions, parse, comments): (&'static [&'static str], Parse, _) = match dialect {
+        Dialect::SCSS => (&["scss"], parse_scss, tx0_rule::comments::C_LIKE),
+        Dialect::LESS => (&["less"], parse_less, tx0_rule::comments::C_LIKE),
+        _ => (&["css"], parse_css, tx0_rule::comments::CSS),
     };
     LanguagePack {
         language: dialect.language(),
@@ -56,7 +56,7 @@ pub fn pack_with(dialect: Dialect, rules: impl Into<tx0_rule::Rules>) -> Languag
         parse,
         symbol,
         symbol_path: Some(SYMBOL),
-        comment_body,
+        comments,
         skips,
         tests,
         generated,
@@ -92,13 +92,6 @@ fn rule_name(n: SyntaxNode<'_>) -> Option<String> {
 
 fn collapse(text: &[u8]) -> String {
     String::from_utf8_lossy(text).split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-fn comment_body(comment: &str) -> &str {
-    comment
-        .strip_prefix("//")
-        .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
-        .unwrap_or(comment)
 }
 
 /// Whether a path holds tests: the pack relies on no convention for it, so no file counts

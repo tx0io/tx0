@@ -44,13 +44,16 @@ pub fn pack(dialect: Dialect) -> LanguagePack {
             (true, false) => (&tx0_ts::TYPESCRIPT, &["ts", "mts", "cts"], parse_typescript),
             (true, true) => (&tx0_ts::TSX, &["tsx"], parse_tsx),
         };
+    // JavaScript is always parsed with JSX.
+    let comments =
+        if dialect.typescript && !dialect.jsx { tx0_rule::comments::C_LIKE } else { tx0_rule::comments::JSX };
     LanguagePack {
         language,
         extensions,
         parse,
         symbol,
         symbol_path: Some(SYMBOL),
-        comment_body,
+        comments,
         skips,
         tests,
         generated: not_source,
@@ -161,13 +164,6 @@ fn member_name(member: SyntaxNode<'_>) -> Option<String> {
 
 fn lossy(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
-}
-
-fn comment_body(comment: &str) -> &str {
-    comment
-        .strip_prefix("//")
-        .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
-        .unwrap_or(comment)
 }
 
 /// Installed packages, build output, coverage reports and vendored code (with the releases

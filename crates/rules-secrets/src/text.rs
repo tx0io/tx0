@@ -93,16 +93,6 @@ pub(crate) fn parse(text: &[u8]) -> SyntaxTree {
     })
 }
 
-/// The text of a comment without its marker.
-pub(crate) fn comment_body(comment: &str) -> &str {
-    for marker in ["<!--", "//", "/*", "--", "#", ";", "*", "%"] {
-        if let Some(body) = comment.strip_prefix(marker) {
-            return body.strip_suffix("-->").or_else(|| body.strip_suffix("*/")).unwrap_or(body);
-        }
-    }
-    comment
-}
-
 #[cfg(test)]
 mod tests {
     use super::{COMMENT, LINE, parse};

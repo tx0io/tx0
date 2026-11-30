@@ -41,7 +41,7 @@ pub fn pack() -> LanguagePack {
         parse: tx0_go::parse,
         symbol,
         symbol_path: None,
-        comment_body,
+        comments: tx0_rule::comments::C_LIKE,
         skips,
         tests,
         generated,
@@ -84,13 +84,6 @@ fn ident(node: SyntaxNode<'_>) -> Option<String> {
 /// The type name of a receiver such as `(s *Server)` or `(Server)`.
 fn receiver_type(receiver: SyntaxNode<'_>) -> Option<String> {
     ident(receiver.descendants().find(|n| n.kind() == TYPE_NAME)?)
-}
-
-fn comment_body(comment: &str) -> &str {
-    comment
-        .strip_prefix("//")
-        .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
-        .unwrap_or(comment)
 }
 
 /// The go tool ignores directories named `testdata` and files and directories whose names

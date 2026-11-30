@@ -19,7 +19,7 @@ use tx0_rule::Analysis;
 pub(crate) const DOMAIN: &str = "tx0 check analysis v3";
 
 const MAGIC: &[u8; 4] = b"tx0a";
-const VERSION: u8 = 4;
+const VERSION: u8 = 5;
 
 /// Writes the body first, collecting strings, then puts the table in front.
 #[derive(Default)]
@@ -159,6 +159,11 @@ pub(crate) fn analysis(a: &Analysis) -> Vec<u8> {
     }
     e.count(a.lines.len());
     for &line in &a.lines {
+        e.number(line.into());
+    }
+    e.count(a.starts.len());
+    for &(finding, line) in &a.starts {
+        e.number(finding.into());
         e.number(line.into());
     }
     e.count(a.directives.len());
@@ -348,6 +353,7 @@ pub(crate) fn decode(bytes: &[u8]) -> Option<Analysis> {
     let analysis = Analysis {
         findings: d.list(Decoder::finding)?,
         lines: d.list(Decoder::u32)?,
+        starts: d.list(|d| Some((d.u32()?, d.u32()?)))?,
         directives: d.list(Decoder::directive)?,
         problems: d.list(Decoder::problem)?,
         syntax_errors: usize::try_from(d.number()?).ok()?,

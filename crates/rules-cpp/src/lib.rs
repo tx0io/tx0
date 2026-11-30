@@ -44,7 +44,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         parse: tx0_cpp::parse,
         symbol,
         symbol_path: Some(SYMBOL),
-        comment_body,
+        comments: tx0_rule::comments::C_LIKE,
         skips,
         tests,
         generated,
@@ -96,13 +96,6 @@ fn function_name(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
         }
     }
     None
-}
-
-fn comment_body(comment: &str) -> &str {
-    comment
-        .strip_prefix("//")
-        .or_else(|| comment.strip_prefix("/*").map(|c| c.strip_suffix("*/").unwrap_or(c)))
-        .unwrap_or(comment)
 }
 
 /// Whether a path holds tests: the pack relies on no convention for it, so no file counts

@@ -31,7 +31,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         parse: tx0_dockerfile::parse,
         symbol,
         symbol_path: None,
-        comment_body: |c| c.strip_prefix('#').unwrap_or(c),
+        comments: tx0_rule::comments::HASH,
         skips,
         tests: tx0_rule::in_test_directory,
         generated: |_| false,
