@@ -52,10 +52,9 @@ impl DoubleLock {
                 continue;
             }
             for (i, later) in locks.iter().enumerate().skip(1) {
-                let Some(earlier) = locks[..i]
-                    .iter()
-                    .find(|e| same_tokens(e.receiver, later.receiver) && !released_before(e.receiver, later.receiver))
-                else {
+                let Some(earlier) = locks[..i].iter().find(|e| {
+                    same_tokens(e.receiver, later.receiver) && !released_before(e.receiver, later.receiver)
+                }) else {
                     continue;
                 };
                 // A lock inside a closure runs later, after the statement's guards may be gone.

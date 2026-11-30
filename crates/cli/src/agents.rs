@@ -31,7 +31,7 @@ pub(crate) struct HookOptions {
     pub(crate) block: Certainty,
     /// Tokens the report may take.
     pub(crate) budget: usize,
-    /// `--tier`, `--profile` and `--use`; the profile `agent` unless one is given.
+    /// `--tier`, `--profile` and `--use`, with `profile` of `[hook]` in force.
     pub(crate) choice: crate::check::Choice,
 }
 
@@ -41,7 +41,7 @@ impl Default for HookOptions {
             before: false,
             block: Certainty::High,
             budget: introduced::BUDGET,
-            choice: crate::check::Choice::for_hook(),
+            choice: crate::check::Choice::default().for_hook(),
         }
     }
 }

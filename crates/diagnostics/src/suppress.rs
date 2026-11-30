@@ -188,7 +188,9 @@ fn valid_pattern(rule: &str) -> bool {
     package_ok && (name == "*" || part(name))
 }
 
-fn matches(pattern: &str, rule: &str) -> bool {
+/// Whether the rule pattern of a suppression, an id or a prefix ending in `*`, matches `rule`.
+#[must_use]
+pub fn matches(pattern: &str, rule: &str) -> bool {
     match pattern.strip_suffix('*') {
         Some(prefix) => rule.starts_with(prefix),
         None => pattern == rule,
@@ -219,6 +221,25 @@ pub fn apply(findings: Vec<Finding>, directives: &[Directive], lines: &LineIndex
 /// If `lines` does not have one entry per finding.
 #[must_use]
 pub fn apply_at(findings: Vec<Finding>, lines: &[u32], directives: &[Directive], today: Date) -> Outcome {
+    apply_where_run(findings, lines, directives, today, &|_| true)
+}
+
+/// Like [`apply_at`], for a check in which not every rule ran: `ran` says whether a pattern
+/// of a suppression names a rule that ran on the file, or no known rule at all. A
+/// suppression none of whose rules ran is not reported as matching no finding, since that
+/// check could not have found one; another check, with another tier or profile, may.
+///
+/// # Panics
+///
+/// If `lines` does not have one entry per finding.
+#[must_use]
+pub fn apply_where_run(
+    findings: Vec<Finding>,
+    lines: &[u32],
+    directives: &[Directive],
+    today: Date,
+    ran: &dyn Fn(&str) -> bool,
+) -> Outcome {
     assert_eq!(findings.len(), lines.len(), "one line per finding");
     let mut outcome = Outcome::default();
     let active: Vec<bool> = directives.iter().map(|d| d.until.is_none_or(|until| today <= until)).collect();
@@ -257,7 +278,7 @@ pub fn apply_at(findings: Vec<Finding>, lines: &[u32], directives: &[Directive],
     for (i, directive) in directives.iter().enumerate() {
         if let (false, Some(until)) = (active[i], directive.until) {
             outcome.problems.push(Problem::Expired { span: directive.span, until });
-        } else if !used[i] {
+        } else if !used[i] && directive.rules.iter().any(|pattern| ran(pattern)) {
             outcome.problems.push(Problem::Unused { span: directive.span });
         }
     }

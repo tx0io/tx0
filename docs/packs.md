@@ -20,7 +20,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `security/secrets` | credentials and keys written into code and files | 3 | 4 | 6 | 3 | 3 | 2 | 3 | 1 | 2 | 1 | 1 | 2 | 2 | 313 | 2 | 2 | | 2 | 352 | 144/199/9/0 | 352/0/0 |
 | `security/sensitive-data` | secrets and personal data in logs, responses and shared storage | 1 | 2 | 2 | 4 | 4 | 1 | 2 | 2 | 1 | 1 | | 1 | 2 | | | 2 | | 3 | 28 | 2/20/6/0 | 28/0/0 |
 | `security/files` | file permissions, temporary files and checks raced by changes | 4 | 3 | 2 | 3 | 2 | 6 | 4 | 3 | 2 | 4 | 1 | | | | 2 | | | | 36 | 4/27/5/0 | 36/0/0 |
-| `security/denial-of-service` | requests, archives and allocations without limits | 3 | 1 | 2 | 2 | | 3 | 1 | | 1 | 2 | | | | | | | | | 15 | 1/13/1/0 | 15/0/0 |
+| `security/denial-of-service` | requests, archives and allocations without limits | 3 | 2 | 3 | 3 | | 3 | 3 | | 3 | 2 | | | | | | | | | 22 | 2/14/2/4 | 22/0/0 |
 | `security/configuration` | debug modes, CORS, security headers, listening addresses, hidden characters, and the supply chain: dependency versions, repositories and the integrity of included code | 5 | 7 | 6 | 3 | 4 | 1 | 10 | 3 | 5 | | 2 | 9 | 1 | | | 3 | | 7 | 66 | 6/37/23/0 | 66/0/0 |
 | `security/iac` | infrastructure written as code: public buckets, open policies, privileged containers, unencrypted storage | | 11 | 10 | | | | | | | | 3 | 27 | 31 | | | | | | 82 | 4/49/29/0 | 82/0/0 |
 | `reliability/null-safety` | values that are null or nil where they are used | 10 | 3 | 5 | 11 | 4 | 7 | 2 | | 7 | 6 | | | | | 11 | | | | 66 | 26/26/10/4 | 65/1/0 |
@@ -28,25 +28,25 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `reliability/error-handling` | errors and exceptions that are ignored, swallowed, too broad or lost | 16 | 17 | 9 | 20 | 16 | 2 | 16 | 9 | 19 | 13 | | 1 | | | 6 | 3 | | | 147 | 37/63/47/0 | 147/0/0 |
 | `reliability/concurrency` | races, locks, threads, goroutines, coroutines and async code | 16 | 5 | 12 | 31 | 26 | 8 | | 13 | 14 | 10 | | | | | | | | | 135 | 42/68/22/3 | 133/2/0 |
 | `reliability/memory-safety` | use after free, double free, bounds, uninitialized memory and unsafe code | 1 | | 2 | 1 | | 66 | | 15 | | 58 | | 1 | | | | | | | 144 | 62/44/33/5 | 139/0/5 |
-| `reliability/arithmetic` | overflow, division, precision, signs, shifts and numeric literals | 12 | 6 | 10 | 19 | 9 | 26 | 1 | 9 | 10 | 16 | | | | | 2 | | | 1 | 121 | 64/32/22/3 | 117/1/3 |
-| `reliability/control-flow` | unreachable code, endless loops, decided conditions and fall-through | 13 | 14 | 20 | 16 | 9 | 31 | 14 | 5 | 14 | 20 | | 1 | | | 14 | | | | 171 | 79/65/27/0 | 171/0/0 |
-| `reliability/logic` | expressions and statements that do not do what they appear to do | 20 | 38 | 37 | 36 | 6 | 22 | 30 | 10 | 27 | 19 | 12 | 6 | 2 | | 49 | 19 | 16 | 12 | 361 | 177/133/50/1 | 358/3/0 |
+| `reliability/arithmetic` | overflow, division, precision, signs, shifts and numeric literals | 12 | 6 | 10 | 19 | 9 | 27 | 1 | 9 | 12 | 16 | | | | | 2 | | | 1 | 124 | 65/34/22/3 | 120/1/3 |
+| `reliability/control-flow` | unreachable code, endless loops, decided conditions and fall-through | 13 | 14 | 21 | 16 | 9 | 31 | 14 | 5 | 14 | 20 | | 1 | | | 14 | | | | 172 | 79/66/27/0 | 172/0/0 |
+| `reliability/logic` | expressions and statements that do not do what they appear to do | 21 | 38 | 38 | 36 | 6 | 22 | 30 | 10 | 28 | 19 | 12 | 6 | 2 | | 49 | 19 | 16 | 12 | 364 | 180/133/50/1 | 361/3/0 |
 | `reliability/api-misuse` | calls with wrong arguments, ignored results and deprecated or removed APIs | 23 | 27 | 28 | 29 | 6 | 14 | 22 | 4 | 11 | 6 | 3 | 8 | | | 11 | 6 | 21 | 7 | 226 | 122/74/30/0 | 221/5/0 |
-| `reliability/equality` | equality, identity, hashing and comparison | 2 | 4 | 2 | 25 | 10 | | 2 | 1 | 13 | 1 | | | | | 1 | 1 | | | 62 | 15/35/12/0 | 58/4/0 |
-| `reliability/collections` | indexes, iteration, keys and the contents of collections | 7 | 13 | 18 | 17 | 4 | 1 | 4 | 7 | 5 | 4 | | 1 | | | 5 | 3 | 1 | 1 | 91 | 45/30/16/0 | 90/1/0 |
-| `reliability/strings-and-regex` | strings, characters, escapes and regular expressions that do not match | 5 | 19 | 13 | 19 | 10 | 11 | 14 | 1 | 3 | 9 | | | | | 5 | 1 | | 1 | 111 | 48/39/24/0 | 110/1/0 |
+| `reliability/equality` | equality, identity, hashing and comparison | 2 | 4 | 3 | 25 | 10 | | 2 | 1 | 13 | 1 | | | | | 1 | 1 | | | 63 | 16/35/12/0 | 59/4/0 |
+| `reliability/collections` | indexes, iteration, keys and the contents of collections | 7 | 14 | 18 | 17 | 4 | 1 | 4 | 7 | 5 | 4 | | 1 | | | 5 | 3 | 1 | 1 | 92 | 46/30/16/0 | 91/1/0 |
+| `reliability/strings-and-regex` | strings, characters, escapes and regular expressions that do not match | 5 | 19 | 14 | 19 | 10 | 11 | 14 | 1 | 3 | 9 | | | | | 5 | 1 | | 1 | 112 | 48/40/24/0 | 111/1/0 |
 | `reliability/time-and-locale` | dates, durations, time zones, locales and character sets | 4 | 6 | | 7 | 3 | | | | 5 | | | | | | 2 | 2 | 3 | 3 | 35 | 13/12/10/0 | 35/0/0 |
 | `reliability/object-contracts` | overriding, constructors, cloning, serialization, finalizers and enums | 1 | 8 | 10 | 26 | 2 | 3 | 8 | | 8 | 7 | | | | | | | 5 | | 78 | 24/37/17/0 | 72/6/0 |
 | `performance/algorithmic` | repeated work and searches that cost more than they need to | 5 | 8 | 2 | 13 | 11 | 4 | 4 | 10 | 13 | 5 | 5 | 3 | | | 18 | 4 | 4 | | 109 | 0/25/83/1 | 108/1/0 |
 | `performance/allocation` | allocations, copies, boxing and string building | 4 | 3 | 2 | 13 | 6 | | 1 | 13 | 11 | 10 | | | | | 1 | | | | 64 | 0/20/42/2 | 64/0/0 |
 | `performance/io` | I/O, queries, network clients, blocking calls and device sensors | | 7 | 2 | 14 | 1 | | 3 | 2 | 9 | | | | | | 1 | 1 | | | 40 | 1/18/20/1 | 40/0/0 |
-| `performance/regex` | regular expressions that backtrack or are compiled again and again | 2 | 7 | 4 | 7 | 2 | | 6 | 2 | 5 | | | | | | | | | | 35 | 6/10/8/11 | 35/0/0 |
+| `performance/regex` | regular expressions that backtrack or are compiled again and again | 2 | 6 | 3 | 6 | 2 | | 4 | 2 | 3 | | | | | | | | | | 28 | 5/9/7/7 | 28/0/0 |
 | `maintainability/complexity` | size and complexity of functions, classes and files | 16 | 12 | 15 | 24 | 13 | 20 | 13 | 10 | 13 | 10 | | | | | 10 | 2 | 4 | 1 | 163 | 0/18/58/87 | 162/1/0 |
 | `maintainability/duplication` | code, literals and branches written twice | 3 | 6 | 5 | 2 | 2 | 2 | 3 | 1 | 1 | 1 | | | | | | | 4 | | 30 | 0/14/9/7 | 30/0/0 |
 | `maintainability/dead-code` | unused, empty and commented-out code | 3 | 11 | 13 | 14 | 8 | 13 | 12 | 3 | 9 | 8 | | | | | 7 | | 1 | | 102 | 0/59/41/2 | 101/1/0 |
 | `maintainability/design` | structure, coupling, visibility, global state and other code smells | 9 | 18 | 50 | 70 | 12 | 45 | 24 | 11 | 20 | 33 | 11 | 5 | 6 | | 21 | 4 | 8 | 1 | 348 | 0/91/235/22 | 345/3/0 |
 | `maintainability/seo` | titles, descriptions and viewports that search engines and browsers read | | | | | | | | | | | | | | | | 3 | | | 3 | 0/0/3/0 | 3/0/0 |
-| `maintainability/tests` | tests that check nothing, assertions that cannot fail and test setup | 6 | 31 | 29 | 42 | 11 | 2 | 5 | 10 | 18 | 2 | | | | | | | | 3 | 159 | 49/49/50/11 | 159/0/0 |
+| `maintainability/tests` | tests that check nothing, assertions that cannot fail and test setup | 5 | 30 | 25 | 42 | 11 | 1 | 5 | 10 | 15 | 2 | | | | | | | | 3 | 149 | 43/45/50/11 | 149/0/0 |
 | `style/naming` | names that do not follow the conventions of the language or hide others | 9 | 15 | 14 | 25 | 11 | 10 | 6 | 3 | 12 | 3 | | | | | 1 | 2 | 4 | | 115 | 0/13/44/58 | 111/4/0 |
 | `style/conventions` | idioms of the language and shorter ways to write the same | 41 | 53 | 104 | 105 | 27 | 43 | 33 | 65 | 27 | 24 | 1 | | | | 14 | 5 | 6 | | 548 | 0/3/165/380 | 548/0/0 |
 | `style/formatting` | layout, whitespace, braces and order | 5 | 7 | 11 | 21 | 3 | 5 | 8 | 2 | | 1 | | | | | 2 | | | | 65 | 0/0/23/42 | 65/0/0 |

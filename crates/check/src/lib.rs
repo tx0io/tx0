@@ -35,7 +35,7 @@ use tx0_fingerprint::{Domain, Fingerprint};
 use tx0_index::Entry;
 use tx0_rule::{
     Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Overlay, Plan as Dispatch, Rule, View,
-    analyze_planned, finish,
+    analyze_planned, finish, finish_where_run,
 };
 use tx0_store::Cache;
 
@@ -170,6 +170,11 @@ struct Plan<'c> {
 }
 
 impl Plan<'_> {
+    /// The selections whose rules run on the file: those of its pack and of its overlays.
+    fn ran(&self) -> Vec<Arc<Selection>> {
+        self.selection.iter().cloned().chain(self.overlays.iter().map(|(_, s)| Arc::clone(s))).collect()
+    }
+
     /// The fact of the project file of each rule of the language pack, in the order of the
     /// rules, as [`project_facts`] gives them.
     fn facts(&self, projects: &ProjectFiles, root: &Path, path: &str) -> Vec<Option<String>> {
@@ -420,7 +425,11 @@ const FINISH_ALONE: usize = 512;
 
 /// Takes the analysis of every readable outcome and finishes it: on all cores when there are
 /// many, in the order of `outcomes` either way.
-fn finish_all(outcomes: &mut [(usize, FileOutcome)], request: &Request<'_>) -> Vec<Option<Finished>> {
+fn finish_all(
+    checker: &Checker,
+    outcomes: &mut [(usize, FileOutcome)],
+    request: &Request<'_>,
+) -> Vec<Option<Finished>> {
     let one = |outcome: &mut FileOutcome| -> Option<Finished> {
         if outcome.unreadable {
             return None;
@@ -428,7 +437,10 @@ fn finish_all(outcomes: &mut [(usize, FileOutcome)], request: &Request<'_>) -> V
         let mut analysis = outcome.analysis.take()?;
         let positions = mem::take(&mut analysis.positions);
         let syntax_errors = analysis.syntax_errors > 0;
-        Some((finish(analysis, &outcome.path, request.today), positions, syntax_errors))
+        let ran = mem::take(&mut outcome.ran);
+        let report =
+            finish_where_run(analysis, &outcome.path, request.today, &|p| checker.ran_or_unknown(&ran, p));
+        Some((report, positions, syntax_errors))
     };
     let threads = request.threads.max(1);
     if outcomes.len() < FINISH_ALONE || threads == 1 {
@@ -927,13 +939,16 @@ struct FileOutcome {
     project: Option<project::Input>,
     /// The key and weight under which to keep the analysis in memory, if it is kept.
     remember: Option<(Fingerprint, usize)>,
+    /// The selections whose rules ran on the file, which say what its suppressions could
+    /// have matched.
+    ran: Vec<Arc<Selection>>,
 }
 
 /// A text checked by [`Checker::analyze_text`]: a report already, for a text that is not
 /// analysed, or its analysis with what the second phase needs of it.
 enum TextAnalysis {
     Done(FileReport),
-    Analysed { analysis: Analysis, input: Option<project::Input> },
+    Analysed { analysis: Analysis, input: Option<project::Input>, ran: Vec<Arc<Selection>> },
 }
 
 impl Checker {
@@ -1370,7 +1385,7 @@ impl Checker {
         }
         // Suppressions are applied on all cores for a large check; the results are merged in
         // the order of the files.
-        let finished = finish_all(&mut outcomes, request);
+        let finished = finish_all(self, &mut outcomes, request);
         for ((_, outcome), finished) in outcomes.into_iter().zip(finished) {
             if outcome.unreadable {
                 match outcome.failed {
@@ -1406,7 +1421,9 @@ impl Checker {
     pub fn check_text(&self, request: &Request<'_>, path: &str, text: &str) -> Option<FileReport> {
         match self.analyze_text(request, path, text, false)? {
             TextAnalysis::Done(report) => Some(report),
-            TextAnalysis::Analysed { analysis, .. } => Some(finish(analysis, path, request.today)),
+            TextAnalysis::Analysed { analysis, ran, .. } => {
+                Some(self.finish_text(analysis, path, request, &ran))
+            }
         }
     }
 
@@ -1424,7 +1441,7 @@ impl Checker {
             .iter_mut()
             .zip(texts)
             .filter_map(|(a, (path, _))| match a {
-                Some(TextAnalysis::Analysed { analysis, input: Some(input) }) => {
+                Some(TextAnalysis::Analysed { analysis, input: Some(input), .. }) => {
                     Some(project::File { path, input, analysis })
                 }
                 _ => None,
@@ -1440,9 +1457,22 @@ impl Checker {
             .zip(texts)
             .map(|(a, (path, _))| match a? {
                 TextAnalysis::Done(report) => Some(report),
-                TextAnalysis::Analysed { analysis, .. } => Some(finish(analysis, path, request.today)),
+                TextAnalysis::Analysed { analysis, ran, .. } => {
+                    Some(self.finish_text(analysis, path, request, &ran))
+                }
             })
             .collect()
+    }
+
+    /// Applies the suppressions of a checked text, knowing which rules ran on it.
+    fn finish_text(
+        &self,
+        analysis: Analysis,
+        path: &str,
+        request: &Request<'_>,
+        ran: &[Arc<Selection>],
+    ) -> FileReport {
+        finish_where_run(analysis, path, request.today, &|p| self.ran_or_unknown(ran, p))
     }
 
     /// The first phase of [`Checker::check_text`], and with `project` what the second phase
@@ -1512,7 +1542,23 @@ impl Checker {
         } else {
             None
         };
-        Some(TextAnalysis::Analysed { analysis, input })
+        Some(TextAnalysis::Analysed { analysis, input, ran: plan.ran() })
+    }
+
+    /// Whether a rule pattern of a suppression names a rule of `ran`, the selections that
+    /// ran on its file, or no installed rule at all. Only then can the check say that the
+    /// suppression matches no finding: a rule that the tier, a profile, a pack or the path
+    /// kept from running finds nothing in this check, but may in another.
+    fn ran_or_unknown(&self, ran: &[Arc<Selection>], pattern: &str) -> bool {
+        use tx0_diagnostics::suppress::matches;
+        if ran.iter().any(|s| s.rules.iter().any(|(_, e)| matches(pattern, &e.rule))) {
+            return true;
+        }
+        if pattern.ends_with('*') {
+            !self.catalog().rules().any(|r| matches(pattern, &r.id))
+        } else {
+            self.rule(pattern).is_none()
+        }
     }
 
     /// The rules of the pack or overlay in slot `at` that run on `path`. Only the rules of a
@@ -1666,6 +1712,7 @@ impl Checker {
                 content: indexed,
                 project: input(indexed, None),
                 remember: weight.map(|w| (key, w)),
+                ran: plan.ran(),
             });
         }
         let text = match text {
@@ -1743,6 +1790,7 @@ impl Checker {
             content,
             project: input(content, summary),
             remember: weight.map(|w| (key, w)),
+            ran: plan.ran(),
         })
     }
 }
@@ -1925,6 +1973,7 @@ impl FileOutcome {
             content: entry.content,
             project: None,
             remember: None,
+            ran: Vec::new(),
         }
     }
 }

@@ -123,6 +123,7 @@ pub(crate) fn metrics_tool(
     scope: &[String],
     top: Option<usize>,
     sort: Option<&str>,
+    max_files: Option<usize>,
 ) -> Result<(String, Value), String> {
     let mut options = MetricsOptions::default();
     if let Some(top) = top {
@@ -137,10 +138,21 @@ pub(crate) fn metrics_tool(
     let measured = measuring.measure(scope).map_err(|e| e.to_string())?;
     let duplication = measuring.duplication(&measured).map_err(|e| e.to_string())?;
     let text = metrics_report::human(&measured, Some(&duplication), options);
-    Ok((text, metrics_report::value(&measured, Some(&duplication), options, !scope.is_empty())))
+    let value = metrics_report::compact_value(
+        &measured,
+        Some(&duplication),
+        options,
+        !scope.is_empty(),
+        max_files.unwrap_or(METRICS_FILES),
+    );
+    Ok((text, value))
 }
 
+/// Files the `metrics` tool lists with paths, by default.
+const METRICS_FILES: usize = 50;
+
 pub(crate) const METRICS_INPUT: &str = r#"{"type":"object","properties":{
-"paths":{"type":"array","items":{"type":"string"},"description":"files or directories to measure, relative to the root; all when missing. With paths, every file and function is listed"},
-"top":{"type":"integer","minimum":0,"description":"how many functions to rank (default 10)"},
+"paths":{"type":"array","items":{"type":"string"},"description":"files or directories to measure, relative to the root; all when missing. With paths, the files are listed with their totals"},
+"top":{"type":"integer","minimum":0,"description":"how many functions to list, ranked, and how many duplicated runs (default 10); this is the only list of functions, so give one file as path to see its functions"},
+"max_files":{"type":"integer","minimum":0,"description":"with paths, how many files to list (default 50)"},
 "sort":{"type":"string","enum":["complexity","nesting","length","params"],"description":"what functions are ranked by (default complexity)"}}}"#;
