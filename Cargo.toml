@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "xtask"]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.98"
 license = "MIT OR Apache-2.0"
@@ -19,76 +19,76 @@ ratatui = { version = "0.29", default-features = false, features = ["crossterm"]
 ring = { version = "0.17.14", default-features = false }
 rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
 webpki-roots = "1.0.12"
-tx0-budget = { path = "crates/budget", version = "=0.1.0" }
-tx0-c = { path = "crates/lang-c", version = "=0.1.0" }
-tx0-c-preprocess = { path = "crates/c-preprocess", version = "=0.1.0" }
-tx0-c-rules = { path = "crates/rules-c", version = "=0.1.0" }
-tx0-check = { path = "crates/check", version = "=0.1.0" }
-tx0-config = { path = "crates/config", version = "=0.1.0" }
-tx0-coverage = { path = "crates/coverage", version = "=0.1.0" }
-tx0-csharp = { path = "crates/lang-csharp", version = "=0.1.0" }
-tx0-csharp-rules = { path = "crates/rules-csharp", version = "=0.1.0" }
-tx0-cpp = { path = "crates/lang-cpp", version = "=0.1.0" }
-tx0-cpp-rules = { path = "crates/rules-cpp", version = "=0.1.0" }
-tx0-dataflow = { path = "crates/dataflow", version = "=0.1.0" }
-tx0-deep = { path = "crates/deep", version = "=0.1.0" }
-tx0-diagnostics = { path = "crates/diagnostics", version = "=0.1.0" }
-tx0-dockerfile = { path = "crates/lang-dockerfile", version = "=0.1.0" }
-tx0-dockerfile-rules = { path = "crates/rules-dockerfile", version = "=0.1.0" }
-tx0-fingerprint = { path = "crates/fingerprint", version = "=0.1.0" }
-tx0-glob = { path = "crates/glob", version = "=0.1.0" }
-tx0-parallel = { path = "crates/parallel", version = "=0.1.0" }
-tx0-format = { path = "crates/format", version = "=0.1.0" }
-tx0-go = { path = "crates/lang-go", version = "=0.1.0" }
-tx0-html = { path = "crates/lang-html", version = "=0.1.0" }
-tx0-html-rules = { path = "crates/rules-html", version = "=0.1.0" }
-tx0-css = { path = "crates/lang-css", version = "=0.1.0" }
-tx0-css-rules = { path = "crates/rules-css", version = "=0.1.0" }
-tx0-xml = { path = "crates/lang-xml", version = "=0.1.0" }
-tx0-xml-rules = { path = "crates/rules-xml", version = "=0.1.0" }
-tx0-go-rules = { path = "crates/rules-go", version = "=0.1.0" }
-tx0-hcl = { path = "crates/lang-hcl", version = "=0.1.0" }
-tx0-index = { path = "crates/index", version = "=0.1.0" }
-tx0-metrics = { path = "crates/metrics", version = "=0.1.0" }
-tx0-net = { path = "crates/net", version = "=0.1.0" }
-tx0-quality = { path = "crates/quality", version = "=0.1.0" }
-tx0-ir = { path = "crates/ir", version = "=0.1.0" }
-tx0-java = { path = "crates/lang-java", version = "=0.1.0" }
-tx0-java-rules = { path = "crates/rules-java", version = "=0.1.0" }
-tx0-json = { path = "crates/json", version = "=0.1.0" }
-tx0-project = { path = "crates/project", version = "=0.1.0" }
-tx0-php = { path = "crates/lang-php", version = "=0.1.0" }
-tx0-php-rules = { path = "crates/rules-php", version = "=0.1.0" }
-tx0-kotlin = { path = "crates/lang-kotlin", version = "=0.1.0" }
-tx0-kotlin-rules = { path = "crates/rules-kotlin", version = "=0.1.0" }
-tx0-python = { path = "crates/lang-python", version = "=0.1.0" }
-tx0-python-rules = { path = "crates/rules-python", version = "=0.1.0" }
-tx0-regex = { path = "crates/regex", version = "=0.1.0" }
-tx0-rpc = { path = "crates/rpc", version = "=0.1.0" }
-tx0-rule = { path = "crates/rule", version = "=0.1.0" }
-tx0-rust = { path = "crates/lang-rust", version = "=0.1.0" }
-tx0-rust-rules = { path = "crates/rules-rust", version = "=0.1.0" }
-tx0-secrets-rules = { path = "crates/rules-secrets", version = "=0.1.0" }
-tx0-sql = { path = "crates/lang-sql", version = "=0.1.0" }
-tx0-sql-rules = { path = "crates/rules-sql", version = "=0.1.0" }
-tx0-store = { path = "crates/store", version = "=0.1.0" }
-tx0-taint = { path = "crates/taint", version = "=0.1.0" }
-tx0-sys = { path = "crates/sys", version = "=0.1.0" }
-tx0-terraform-rules = { path = "crates/rules-terraform", version = "=0.1.0" }
-tx0-syntax = { path = "crates/syntax", version = "=0.1.0" }
+tx0-budget = { path = "crates/budget", version = "=0.1.1" }
+tx0-c = { path = "crates/lang-c", version = "=0.1.1" }
+tx0-c-preprocess = { path = "crates/c-preprocess", version = "=0.1.1" }
+tx0-c-rules = { path = "crates/rules-c", version = "=0.1.1" }
+tx0-check = { path = "crates/check", version = "=0.1.1" }
+tx0-config = { path = "crates/config", version = "=0.1.1" }
+tx0-coverage = { path = "crates/coverage", version = "=0.1.1" }
+tx0-csharp = { path = "crates/lang-csharp", version = "=0.1.1" }
+tx0-csharp-rules = { path = "crates/rules-csharp", version = "=0.1.1" }
+tx0-cpp = { path = "crates/lang-cpp", version = "=0.1.1" }
+tx0-cpp-rules = { path = "crates/rules-cpp", version = "=0.1.1" }
+tx0-dataflow = { path = "crates/dataflow", version = "=0.1.1" }
+tx0-deep = { path = "crates/deep", version = "=0.1.1" }
+tx0-diagnostics = { path = "crates/diagnostics", version = "=0.1.1" }
+tx0-dockerfile = { path = "crates/lang-dockerfile", version = "=0.1.1" }
+tx0-dockerfile-rules = { path = "crates/rules-dockerfile", version = "=0.1.1" }
+tx0-fingerprint = { path = "crates/fingerprint", version = "=0.1.1" }
+tx0-glob = { path = "crates/glob", version = "=0.1.1" }
+tx0-parallel = { path = "crates/parallel", version = "=0.1.1" }
+tx0-format = { path = "crates/format", version = "=0.1.1" }
+tx0-go = { path = "crates/lang-go", version = "=0.1.1" }
+tx0-html = { path = "crates/lang-html", version = "=0.1.1" }
+tx0-html-rules = { path = "crates/rules-html", version = "=0.1.1" }
+tx0-css = { path = "crates/lang-css", version = "=0.1.1" }
+tx0-css-rules = { path = "crates/rules-css", version = "=0.1.1" }
+tx0-xml = { path = "crates/lang-xml", version = "=0.1.1" }
+tx0-xml-rules = { path = "crates/rules-xml", version = "=0.1.1" }
+tx0-go-rules = { path = "crates/rules-go", version = "=0.1.1" }
+tx0-hcl = { path = "crates/lang-hcl", version = "=0.1.1" }
+tx0-index = { path = "crates/index", version = "=0.1.1" }
+tx0-metrics = { path = "crates/metrics", version = "=0.1.1" }
+tx0-net = { path = "crates/net", version = "=0.1.1" }
+tx0-quality = { path = "crates/quality", version = "=0.1.1" }
+tx0-ir = { path = "crates/ir", version = "=0.1.1" }
+tx0-java = { path = "crates/lang-java", version = "=0.1.1" }
+tx0-java-rules = { path = "crates/rules-java", version = "=0.1.1" }
+tx0-json = { path = "crates/json", version = "=0.1.1" }
+tx0-project = { path = "crates/project", version = "=0.1.1" }
+tx0-php = { path = "crates/lang-php", version = "=0.1.1" }
+tx0-php-rules = { path = "crates/rules-php", version = "=0.1.1" }
+tx0-kotlin = { path = "crates/lang-kotlin", version = "=0.1.1" }
+tx0-kotlin-rules = { path = "crates/rules-kotlin", version = "=0.1.1" }
+tx0-python = { path = "crates/lang-python", version = "=0.1.1" }
+tx0-python-rules = { path = "crates/rules-python", version = "=0.1.1" }
+tx0-regex = { path = "crates/regex", version = "=0.1.1" }
+tx0-rpc = { path = "crates/rpc", version = "=0.1.1" }
+tx0-rule = { path = "crates/rule", version = "=0.1.1" }
+tx0-rust = { path = "crates/lang-rust", version = "=0.1.1" }
+tx0-rust-rules = { path = "crates/rules-rust", version = "=0.1.1" }
+tx0-secrets-rules = { path = "crates/rules-secrets", version = "=0.1.1" }
+tx0-sql = { path = "crates/lang-sql", version = "=0.1.1" }
+tx0-sql-rules = { path = "crates/rules-sql", version = "=0.1.1" }
+tx0-store = { path = "crates/store", version = "=0.1.1" }
+tx0-taint = { path = "crates/taint", version = "=0.1.1" }
+tx0-sys = { path = "crates/sys", version = "=0.1.1" }
+tx0-terraform-rules = { path = "crates/rules-terraform", version = "=0.1.1" }
+tx0-syntax = { path = "crates/syntax", version = "=0.1.1" }
 tx0-testkit = { path = "crates/testkit" }
-tx0-toml = { path = "crates/toml", version = "=0.1.0" }
-tx0-ts = { path = "crates/lang-ts", version = "=0.1.0" }
-tx0-ts-rules = { path = "crates/rules-ts", version = "=0.1.0" }
-tx0-tui = { path = "crates/tui", version = "=0.1.0" }
-tx0-interproc = { path = "crates/interproc", version = "=0.1.0" }
-tx0-models = { path = "crates/models", version = "=0.1.0" }
-tx0-summary = { path = "crates/summary", version = "=0.1.0" }
-tx0-nullflow = { path = "crates/nullflow", version = "=0.1.0" }
-tx0-sym = { path = "crates/sym", version = "=0.1.0" }
-tx0-typestate = { path = "crates/typestate", version = "=0.1.0" }
-tx0-yaml = { path = "crates/lang-yaml", version = "=0.1.0" }
-tx0-yaml-rules = { path = "crates/rules-yaml", version = "=0.1.0" }
+tx0-toml = { path = "crates/toml", version = "=0.1.1" }
+tx0-ts = { path = "crates/lang-ts", version = "=0.1.1" }
+tx0-ts-rules = { path = "crates/rules-ts", version = "=0.1.1" }
+tx0-tui = { path = "crates/tui", version = "=0.1.1" }
+tx0-interproc = { path = "crates/interproc", version = "=0.1.1" }
+tx0-models = { path = "crates/models", version = "=0.1.1" }
+tx0-summary = { path = "crates/summary", version = "=0.1.1" }
+tx0-nullflow = { path = "crates/nullflow", version = "=0.1.1" }
+tx0-sym = { path = "crates/sym", version = "=0.1.1" }
+tx0-typestate = { path = "crates/typestate", version = "=0.1.1" }
+tx0-yaml = { path = "crates/lang-yaml", version = "=0.1.1" }
+tx0-yaml-rules = { path = "crates/rules-yaml", version = "=0.1.1" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

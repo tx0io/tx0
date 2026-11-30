@@ -6,6 +6,60 @@ Notable changes to tx0 are listed here. The format follows
 
 ## Unreleased
 
+## 0.1.1 - 2026-11-30
+
+4844 rules: 1077 in `default` (the same as in 0.1.0), 1771 more in `recommended`, 1338 more
+in `strict` and 658 more in `all`. No new rule is in `default`.
+
+### Added
+
+- 185 rules: 36 for PHP, 28 for C#, 28 for Kotlin, 20 for Java, 18 for C++, 18 for Rust,
+  17 for C, 13 for JavaScript and TypeScript and 7 for Python. 58 are in `recommended`,
+  119 in `strict` and 8 in `all`. They cover buffer ends, string reads, locks and threads in
+  C and C++; undefined behaviour of the C++ library; Spring, JPA, JUnit and fields shared
+  between threads in Java; unsafe code, FFI, async and processes in Rust; .NET contracts and
+  security settings in C#; PHPUnit, WordPress configuration and regular expressions in PHP;
+  lateinit, main-thread blocking, lifecycle collection and Android security in Kotlin;
+  React effects, password hashes, HMAC comparisons and tokens in JavaScript, TypeScript and
+  Python.
+- Every file has a budget of work and memory, counted in steps and bytes instead of time,
+  so a tree gives the same findings on any machine. A file over its budget is skipped with a
+  note in every output format. The second phase, across files, has a budget per view as
+  well. `TX0_FILE_BUDGET_LOG` writes what each file used.
+- Flow annotations in files with a `@flow` pragma, the lazy imports of Python 3.15, C++
+  headers named `.h`, C conditional groups that split one construct, quoted attribute names
+  in HCL, and Dockerfile lines that end in two escape characters are read.
+- `--help` and `-h` for every command.
+
+### Changed
+
+- Files larger than 32 MiB and files that are mostly syntax errors are skipped, with a note.
+- A rule reports at most 10 000 findings per file; a note says how many more there were.
+- `--no-cache` stores nothing, also no record of the run.
+- Kept reports and daemon sockets are keyed by the build, so an updated binary does not
+  serve the findings of the one before.
+- The baselines of the TypeScript compiler's test harness are left out.
+- macOS uses tx0's allocator, as Linux does.
+
+### Fixed
+
+- Work that grew quadratically or exponentially on some files and trees. In the validation
+  corpus, a large C# tree went from 110 s to 15 s at tier `all`, a Rust tree with vendored
+  parsers from 130 s to 8 s, and one Python module from 14 s to 0.5 s; the TypeScript
+  compiler's tree needs 1.6 GB instead of 5.5 GB.
+- A warm run after a check that skipped files reuses the kept report again.
+- Lexers, regular expressions, globs, preprocessing, recursion, the input of a hook,
+  headers and ignore files are bounded, and input made to exhaust tx0 is tested under a
+  memory cap on Linux, macOS and Windows.
+- The daemon answers at most 32 requests at once and gives a request 30 s to arrive.
+- JSON escapes U+2028, U+2029 and U+0085.
+- `check_text` in `tx0 mcp` bounds what it returns, and a fix diffs only the edited lines.
+- Rust paths with a turbofish, such as `transmute::<A, B>`, are matched by the rules that
+  look for them.
+- Uninitialized reads are not reported past a statement that contains a preprocessor
+  directive, and a loop body indented with tabs where the loop uses spaces is not taken for
+  a deeper one.
+
 ## 0.1.0 - 2026-11-29
 
 4659 rules in four tiers: 1077 in `default`, 1713 more in `recommended`, 1219 more in
