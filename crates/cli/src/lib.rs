@@ -114,13 +114,19 @@ commands:
                          agent introduced in its session on standard error and exits with 2;
                          checks with the profile agent unless tx0.toml names one or
                          --profile, --use or --tier say otherwise
-    --before             note the files before an edit instead, for a hook that runs then
+    --before             note the files before an edit instead, for a hook that runs then;
+                         never fails
+    --shell              for hooks around shell commands: before one, note when it starts;
+                         after it, check the files it changed (git lists them as changed and
+                         they are newer than its start)
     --block C            the least certainty that blocks: high (default), medium or low;
                          less certain findings are hints
     --budget N           the tokens the report may take (default 1500)
   setup                  set tx0 up for the agents, CI, pre-commit tools and editors found
                          in the repository: shows a plan, then writes it
     --yes, --dry-run     apply without asking; print the changes and write nothing
+    --user               also write files outside the repository, which apply to every
+                         project; otherwise the plan lists them
     --client NAME        set up this coding agent instead of those found; may be repeated
     --undo               take back what setup wrote
   doctor                 check the setup: binary, configuration, tool server, hook, cache,
@@ -187,7 +193,8 @@ TX0_NO_UPDATE_CHECK=1 stops the commands run in a terminal from looking for a ne
 version once a day; so does update_check = false in tx0.toml.
 
 exit codes: 0 success; 1 findings fail the gate; 2 usage or configuration error;
-3 tx0 could not run. `tx0 hook` exits with 2 when it reports findings and 1 when it fails.
+3 tx0 could not run. `tx0 hook` exits with 2 when it reports findings and 1 when it fails;
+with a tx0.toml it cannot use it tells the agent so and exits with 0.
 ";
 
 /// Where state is kept between runs.
@@ -598,10 +605,14 @@ fn packs_command(rest: &[&str], out: &mut dyn Write) -> Result<(), Error> {
     out.write_all(listing.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
 }
 
-/// `tx0 hook [--before] [--block C] [--budget N] [--root DIR] [FILE...]`.
+/// `tx0 hook [--before] [--shell] [--block C] [--budget N] [--root DIR] [FILE...]`.
 fn hook_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
     let mut rest = rest.to_vec();
-    let mut options = agents::HookOptions { before: take_flag(&mut rest, "--before"), ..Default::default() };
+    let mut options = agents::HookOptions {
+        before: take_flag(&mut rest, "--before"),
+        shell: take_flag(&mut rest, "--shell"),
+        ..Default::default()
+    };
     if let Some(block) = take_text(&mut rest, "--block")? {
         options.block = certainty::Certainty::parse(block).ok_or_else(|| {
             Error::Usage(format!("unknown certainty `{block}`, expected high, medium or low"))

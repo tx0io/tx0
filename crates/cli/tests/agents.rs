@@ -478,7 +478,8 @@ fn hooks_report_new_findings_of_edited_files() {
     assert_eq!(broken.code, Some(1), "a failure does not block the agent: {broken:?}");
     project.write("tx0.toml", "tier = 3\n");
     let config = project.tx0_with_input(&["hook"], payload("old.go").as_bytes());
-    assert_eq!(config.code, Some(1), "{config:?}");
+    assert_eq!(config.code, Some(0), "the agent is told, not blocked: {config:?}");
+    assert!(config.stdout.contains("tx0 is not checking: tx0.toml: "), "{config:?}");
 }
 
 #[test]

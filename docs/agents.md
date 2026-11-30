@@ -22,10 +22,10 @@ earlier version. A file that cannot be read is not changed; tx0 prints what to a
 
 | Client | `--client` | Files |
 |---|---|---|
-| Claude Code | `claude` | `.claude/settings.json` (hooks before and after edits), `.mcp.json`, `.claude/skills/tx0/SKILL.md`, `CLAUDE.md` (unless it points to AGENTS.md) |
+| Claude Code | `claude` | `.claude/settings.json` (hooks before and after edits and shell commands), `.mcp.json`, `.claude/skills/tx0/SKILL.md`, `CLAUDE.md` (unless it points to AGENTS.md) |
 | Codex CLI | `codex` | `~/.codex/config.toml` (with `--user`) |
 | Cursor | `cursor` | `.cursor/mcp.json`, `.cursor/rules/tx0.mdc` |
-| Gemini CLI | `gemini` | `.gemini/settings.json` (tool server, hooks before and after edits, AGENTS.md as context) |
+| Gemini CLI | `gemini` | `.gemini/settings.json` (tool server, hooks before and after edits and shell commands, AGENTS.md as context) |
 | GitHub Copilot agent mode in VS Code | `copilot` | `.vscode/mcp.json`, `.github/copilot-instructions.md` |
 | Cline | `cline` | `.clinerules/tx0.md`, Cline's `cline_mcp_settings.json` (with `--user`) |
 | Windsurf | `windsurf` | `.windsurf/rules/tx0.md`, `~/.codeium/windsurf/mcp_config.json` (with `--user`) |
@@ -55,15 +55,39 @@ next: tx0 fix --finding ID | tx0 explain ID | tx0 suppress ID --reason TEXT
 
 - Exit 2 with the report on standard error: findings that block. Claude Code and Gemini CLI
   feed this back to the model.
-- Exit 0 with nothing printed: nothing new. With hints only, exit 0 and the hints as
-  `hookSpecificOutput.additionalContext` on standard output when the input named its
-  `hook_event_name`, else as text.
-- Exit 1 with a message: tx0 could not run (input that is not JSON, a broken `tx0.toml`).
-  The agent is not blocked.
+- Exit 0 with nothing printed: nothing new.
+- Exit 0 with context: hints, findings the edit fixed (`fixed 1: N0DN4HNAR`), and notes: a
+  file that does not parse any more (`a.ts does not parse: syntax error at line 5; findings
+  after it may be missing`), a file that could not be read or is not UTF-8, and a
+  `tx0.toml` that keeps tx0 from checking (`tx0 is not checking: tx0.toml: ...`). The
+  context is `hookSpecificOutput.additionalContext` on standard output when the input named
+  its `hook_event_name` (Claude Code, Gemini CLI), else text. With findings that block, the
+  same lines are part of the report.
+- Exit 1 with a message: tx0 could not run (input that is not JSON). The agent is not
+  blocked.
+
+`tx0 hook --before` never fails: what goes wrong shows in the hook after the edit. It also
+works for a file in directories the edit creates. Files outside the project the agent works
+in (its `cwd`) and outside every other repository or tree with a `tx0.toml` are left alone,
+and so are symbolic links, which `tx0 check` does not follow either.
 
 Options: `--block high|medium|low` is the least certainty that blocks (high by default),
 `--budget N` the tokens the report may take (1500 by default), `--before` notes the files
-before an edit instead of reporting.
+before an edit instead of reporting, `--shell` marks the hooks around shell commands.
+
+### Shell commands
+
+Agents also change files with shell commands (`sed`, scripts, formatters). For Claude Code
+and Gemini CLI setup adds a hook before and after the shell tool (`Bash`,
+`run_shell_command`) that runs `tx0 hook --shell --before` and `tx0 hook --shell`. The hook
+before notes when the command starts, in the session, by `tool_use_id`; it reads nothing
+else. The hook after asks git for the files changed since the last commit or not tracked
+(two git processes that run side by side) and checks those that a pack checks and that were
+written after the command started, at most 20, newest first; it names how many more there
+were. Files of the session with reported findings count too, so a command that fixes one by
+setting the file back is told. A command whose start was not noted, a hook without a
+session, and a tree outside git are left alone. Input that names a command and no file is
+taken as a shell command even without `--shell`.
 
 ### Only what the agent introduced
 
@@ -85,12 +109,32 @@ again what its base was is not checked at all. Without a session, every hook com
 the last commit. Bases are written once, each in a file of its own, so hooks that run side
 by side never replace each other's. Sessions not used for three days are removed.
 
+A new session, after `/clear` or in a second agent, starts from the files as they are. Its
+bases count findings in changes that were not committed before it as there before, and the
+hook does not report them. Once per session the hook says how many such findings the files
+it checked have (`N findings in changes not committed before this session count as there
+before and not reported`); `tx0 check --changed --format agent` compares with the last
+commit and shows them.
+
+A file the agent creates has an empty base, with one exception: the findings that tracked
+files of the same name had at the last commit count as there before, so that moving a file
+by writing it anew and removing the old one reports nothing that moved with it.
+
+The session also keeps what the hook reported in each file. When an edit makes a reported
+finding go away, the hook says so (`fixed 1: N0DN4HNAR`). A hint is shown once per session;
+later reports count it (`1 hint shown before, not repeated`). Findings that block are shown
+until they are fixed.
+
 The report is ranked: findings that block before hints, errors before warnings and notes,
 more certain before less, then by file and line. Identical findings are shown once. Each
 finding has its id, line and column, level, rule and message, the source line with a marker,
 one line of why (the finding's first note, else what its rule finds) and its fix as a diff
 without context when it has one. Findings are added until the budget of tokens is used (the
-first is always shown); the rest are counted on one line with the command that lists them.
+first is always shown); the rest are counted on one line with the command that lists them
+all (`tx0 check --changed --format agent --max-findings 0`). After three findings of one
+rule in one file the others of that rule come after the remaining findings, and the line
+for the rest names the largest groups (`77 x tx0/go:self-assignment in main.go, lines
+14-92`).
 Tokens are estimated as characters divided by three, which is on the safe side for ids and
 code.
 
@@ -114,7 +158,8 @@ listed under `hints` and do not send the agent back.
 
 The hook looks only at the named files: it does not walk the tree or refresh the index, it
 checks one file on the calling thread without starting others, it asks git only the first
-time a session meets a file without a base, and a file whose content is its base again is
+time a session meets a file without a base (or, for a file it creates, for tracked files of
+the same name) and once per file for the note on changes from before the session, and a file whose content is its base again is
 not checked at all. It asks a daemon for the tree when one runs (`tx0 daemon`), which has
 the rules built already, and starts one in the background when none answers, unless `CI` is
 set. `TX0_DAEMON=ask` uses a daemon but never starts one, `TX0_DAEMON=0` never asks one,

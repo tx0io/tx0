@@ -22,8 +22,14 @@
 //! Each base is a file of its own in the session's directory, written once, by whoever
 //! comes first: hooks that run side by side never undo each other's bases, and a later edit
 //! never moves the base. Sessions not used for a few days are removed.
+//!
+//! Beside the bases a session keeps what the hook last reported in each file, so that a
+//! later edit that makes a reported finding go away can say so, marks for hints given once
+//! per session, and the start of each shell command a hook saw begin, so that the hook after
+//! it can find the files the command changed.
 
 use std::collections::BTreeSet;
+use std::fmt::Write as _;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -78,22 +84,37 @@ pub(crate) struct FileBase {
     /// Problems with suppressions are compared by what they say: their identity depends on
     /// where they are.
     problems: BTreeSet<String>,
+    /// The syntax errors of the content, so that a file that did not parse before the
+    /// session is not reported as broken by the agent.
+    pub(crate) syntax_errors: usize,
 }
 
 impl FileBase {
     /// The base of a content and its report.
     pub(crate) fn of(fingerprint: Fingerprint, source: Source, report: Option<&FileReport>) -> Self {
-        let mut base =
-            Self { fingerprint: Some(fingerprint), source, keys: BTreeSet::new(), problems: BTreeSet::new() };
+        let mut base = Self {
+            fingerprint: Some(fingerprint),
+            source,
+            keys: BTreeSet::new(),
+            problems: BTreeSet::new(),
+            syntax_errors: 0,
+        };
         if let Some(report) = report {
             base.add(report.findings.iter().chain(&report.problems));
+            base.syntax_errors = report.syntax_errors;
         }
         base
     }
 
     /// The base of a file that did not exist.
     pub(crate) fn absent() -> Self {
-        Self { fingerprint: None, source: Source::Absent, keys: BTreeSet::new(), problems: BTreeSet::new() }
+        Self {
+            fingerprint: None,
+            source: Source::Absent,
+            keys: BTreeSet::new(),
+            problems: BTreeSet::new(),
+            syntax_errors: 0,
+        }
     }
 
     fn add<'a>(&mut self, findings: impl IntoIterator<Item = &'a Finding>) {
@@ -104,6 +125,12 @@ impl FileBase {
                 self.keys.insert((finding.rule.clone(), finding.identity));
             }
         }
+    }
+
+    /// Adds the findings of `other`, as those of a file this one was moved from.
+    pub(crate) fn take_findings(&mut self, other: &Self) {
+        self.keys.extend(other.keys.iter().cloned());
+        self.problems.extend(other.problems.iter().cloned());
     }
 
     /// Whether the base had `finding` already.
@@ -133,6 +160,7 @@ impl FileBase {
             w.string(problem);
         }
         w.end_array();
+        w.key("syntax_errors").number(u64::try_from(self.syntax_errors).unwrap_or(u64::MAX));
         w.end_object();
         format!("{HEADER}\n{}\n", w.finish())
     }
@@ -156,8 +184,21 @@ impl FileBase {
             .iter()
             .map(|p| p.as_str().map(str::to_owned))
             .collect::<Option<_>>()?;
-        Some(Self { fingerprint, source, keys, problems })
+        // Bases written before the count was kept have none.
+        let syntax_errors = value
+            .get("syntax_errors")
+            .and_then(Value::as_u64)
+            .map_or(0, |n| usize::try_from(n).unwrap_or(usize::MAX));
+        Some(Self { fingerprint, source, keys, problems, syntax_errors })
     }
+}
+
+/// A finding the hook reported to the agent.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Reported {
+    pub(crate) rule: String,
+    pub(crate) identity: Fingerprint,
+    pub(crate) id: String,
 }
 
 /// The bases of one session of one tree.
@@ -207,6 +248,85 @@ impl Session {
             return self.get(path).unwrap_or(base);
         }
         base
+    }
+
+    /// The file of the session for `kind` and `name`: what was reported in a file, a mark,
+    /// or the time a shell command started. The names of bases are 24 hex digits and never
+    /// start with a letter and a dash.
+    fn named(&self, kind: char, name: &str) -> PathBuf {
+        let key = Fingerprint::of("tx0 session name v1", &name.to_owned());
+        self.dir.join(format!("{kind}-{}", &key.to_hex()[..24]))
+    }
+
+    /// The findings last reported in `path` that the session told the agent about: rule,
+    /// identity and id of each.
+    pub(crate) fn reported(&self, path: &str) -> Vec<Reported> {
+        let Ok(text) = fs::read_to_string(self.named('r', path)) else { return Vec::new() };
+        // The first line is the path.
+        text.lines()
+            .skip(1)
+            .filter_map(|line| {
+                let mut parts = line.splitn(3, ' ');
+                let (id, identity, rule) = (parts.next()?, parts.next()?, parts.next()?);
+                Some(Reported {
+                    rule: rule.to_owned(),
+                    identity: Fingerprint::from_hex(identity)?,
+                    id: id.to_owned(),
+                })
+            })
+            .collect()
+    }
+
+    /// Records what was reported in `path` now, replacing what was before. Failing to write
+    /// only means a fix later goes unmentioned.
+    pub(crate) fn set_reported(&self, path: &str, reported: &[Reported]) {
+        let file = self.named('r', path);
+        if reported.is_empty() {
+            let _ = fs::remove_file(file);
+            return;
+        }
+        let mut text = format!("{path}\n");
+        for r in reported {
+            let _ = writeln!(text, "{} {} {}", r.id, r.identity.to_hex(), r.rule);
+        }
+        if fs::create_dir_all(&self.dir).is_ok() {
+            let _ = crate::atomic::replace(&file, text.as_bytes(), false);
+        }
+    }
+
+    /// The files in which something reported is not known to be gone.
+    pub(crate) fn reported_paths(&self) -> Vec<String> {
+        let Ok(entries) = fs::read_dir(&self.dir) else { return Vec::new() };
+        entries
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().starts_with("r-"))
+            .filter_map(|e| fs::read_to_string(e.path()).ok()?.lines().next().map(str::to_owned))
+            .collect()
+    }
+
+    /// Whether this is the first time the session asks for `mark`; it is set by asking.
+    pub(crate) fn first_time(&self, mark: &str) -> bool {
+        fs::create_dir_all(&self.dir).is_ok() && fs::File::create_new(self.named('m', mark)).is_ok()
+    }
+
+    /// Notes that a shell command `call` is about to run, by the time of a file of its own.
+    pub(crate) fn start_command(&self, call: &str) {
+        if !self.dir.is_dir() {
+            if fs::create_dir_all(&self.dir).is_err() {
+                return;
+            }
+            prune(self.dir.parent());
+        }
+        let _ = fs::File::create(self.named('s', call));
+    }
+
+    /// When the shell command `call` started, as the file system saw it, if a hook noted it;
+    /// the note is used up.
+    pub(crate) fn command_started(&self, call: &str) -> Option<SystemTime> {
+        let file = self.named('s', call);
+        let started = fs::metadata(&file).and_then(|m| m.modified()).ok()?;
+        let _ = fs::remove_file(file);
+        Some(started)
     }
 
     /// The commit the session started from, when it was recorded.

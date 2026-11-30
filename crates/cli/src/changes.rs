@@ -164,6 +164,24 @@ pub(crate) fn bases_at(tree: &Tree<'_>, revision: &str, files: &[String]) -> BTr
     bases
 }
 
+/// Files at most that [`same_name`] gives.
+const SAME_NAME: usize = 3;
+
+/// The files git tracks that have the name of `path` (relative to `root`) in other
+/// directories: where a file the agent creates may have been moved from, by writing it anew
+/// and removing the old one. A few at most; none outside a repository.
+pub(crate) fn same_name(root: &Path, path: &str) -> Vec<String> {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    // Glob characters in the name would widen the search; such a file is not looked for.
+    if name.is_empty() || name.contains(['*', '?', '[', '\\']) {
+        return Vec::new();
+    }
+    let spec = format!(":(glob)**/{name}");
+    let Ok(listed) = run_git(root, &["ls-files", "-z", "--", &spec], None) else { return Vec::new() };
+    let Ok(listed) = text(listed) else { return Vec::new() };
+    listed.split('\0').filter(|p| !p.is_empty() && *p != path).take(SAME_NAME).map(str::to_owned).collect()
+}
+
 /// The findings of `files` as they were at `revision`.
 fn of_files(tree: &Tree<'_>, revision: &str, files: &[String]) -> Result<Base, String> {
     let checked: Vec<&String> = files.iter().filter(|path| tree.checker.handles(path)).collect();
