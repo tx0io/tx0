@@ -8,8 +8,10 @@
 //! ```
 //!
 //! `ignore` applies to the line of the comment when code precedes it on that line, and to
-//! the next line otherwise. `ignore-file` applies to the whole file. A rule is named exactly
-//! or with `*` after the package. Every suppression needs a reason; `until` makes it expire,
+//! the next line otherwise; other comments, alone or in braces as `{/* ... */}` in JSX, are
+//! not code. `ignore-file` applies to the whole file. A suppression names one rule or
+//! several, separated by commas, each exactly or with `*` after the package, and suppresses
+//! only the rules it names. Every suppression needs a reason; `until` makes it expire,
 //! measured against a date the caller passes in, so results never depend on the clock.
 //! Suppressions that are missing a reason, have expired or no longer match anything are
 //! reported, so they cannot pile up unnoticed.
@@ -118,9 +120,11 @@ pub fn directives(comments: &[Comment<'_>], text: &str, lines: &LineIndex) -> (V
                     Reach::File
                 } else {
                     let (line, _) = lines.line_column(comment.span.start);
-                    let (line_start, _) = lines.line_range(line).unwrap_or((0, 0));
-                    let before = text.get(line_start as usize..comment.span.start as usize).unwrap_or("");
-                    if before.trim().is_empty() { Reach::Line(line + 1) } else { Reach::Line(line) }
+                    if alone(comment.span, comments, text, lines) {
+                        Reach::Line(line + 1)
+                    } else {
+                        Reach::Line(line)
+                    }
                 };
                 if reason.is_none() {
                     problems.push(Problem::MissingReason { span: comment.span });
@@ -131,6 +135,42 @@ pub fn directives(comments: &[Comment<'_>], text: &str, lines: &LineIndex) -> (V
         }
     }
     (found, problems)
+}
+
+/// Whether a comment has no code before it on its line: only whitespace and other comments,
+/// each alone or in braces, as `{/* ... */}` among the children of a JSX element. Such a
+/// comment is about the next line. A comment after `{` is so only when the brace closes
+/// right after it, so the first line of a block, `{ // ...`, keeps its comment.
+fn alone(span: Span, comments: &[Comment<'_>], text: &str, lines: &LineIndex) -> bool {
+    let line = lines.line_column(span.start).0;
+    let start = lines.line_range(line).map_or(0, |(start, _)| start);
+    let end = lines.line_range(lines.line_column(span.end).0).map_or(0, |(_, end)| end).max(span.end);
+    // The comments from the start of the line on, in text order as `comments` is.
+    let from = comments.partition_point(|c| c.span.end <= start);
+    let mut others = comments[from..].iter().map(|c| c.span).take_while(|c| c.start < end).peekable();
+    let (mut at, mut braced, mut inside) = (start, false, false);
+    while at < end {
+        if let Some(c) = others.peek().copied()
+            && c.start <= at
+        {
+            others.next();
+            at = at.max(c.end);
+            inside |= braced;
+            continue;
+        }
+        if at >= span.start && !braced {
+            return true;
+        }
+        let Some(ch) = text.get(at as usize..).and_then(|rest| rest.chars().next()) else { break };
+        match ch {
+            '{' if !braced && at < span.start => (braced, inside) = (true, false),
+            '}' if braced && inside => braced = false,
+            c if c.is_whitespace() && c != '\n' => {}
+            _ => return false,
+        }
+        at += u32::try_from(ch.len_utf8()).unwrap_or(1);
+    }
+    at >= span.start && !braced
 }
 
 type Parsed = (bool, Vec<String>, Option<String>, Option<Date>);
@@ -148,6 +188,15 @@ fn parse(text: &str) -> Result<Parsed, String> {
         list.split(',').map(str::trim).filter(|r| !r.is_empty()).map(str::to_owned).collect();
     if rules.is_empty() {
         return Err("name at least one rule".into());
+    }
+    if rules.iter().any(|r| r == "*") {
+        return Err(if file_wide {
+            "`*` is not a rule id: name the rules, or a package as `namespace/package:*`".into()
+        } else {
+            "`*` is not a rule id: name the rules, or a package as `namespace/package:*`; \
+             `ignore-file[...]` suppresses them in the whole file"
+                .into()
+        });
     }
     if let Some(bad) = rules.iter().find(|r| !valid_pattern(r)) {
         return Err(format!(
