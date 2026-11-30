@@ -1198,7 +1198,7 @@ fn positions(
 /// Applies the suppressions of an analysis. `today` decides which have expired.
 #[must_use]
 pub fn finish(analysis: Analysis, path: &str, today: Date) -> FileReport {
-    finish_with(analysis, path, today, &|_| None)
+    finish_where_run(analysis, path, today, &|_| true, &|_| None)
 }
 
 /// Says why a suppression that matches no finding names a rule: `None` for a rule that is
@@ -1206,12 +1206,26 @@ pub fn finish(analysis: Analysis, path: &str, today: Date) -> FileReport {
 /// mean `y`?``.
 pub type UnknownRule<'a> = &'a (dyn Fn(&str) -> Option<String> + Sync);
 
-/// [`finish`], with the rules a suppression names that matched nothing looked up, so that
-/// a misspelled one is pointed out.
+/// Like [`finish`], for a check in which not every rule ran on the file: `ran` says whether
+/// a rule pattern of a suppression names a rule that ran, or no known rule (see
+/// [`suppress::apply_where_run`]). `unknown` looks up the rules a suppression names that
+/// matched nothing, so that a misspelled one is pointed out.
 #[must_use]
-pub fn finish_with(analysis: Analysis, path: &str, today: Date, unknown: UnknownRule<'_>) -> FileReport {
-    let outcome =
-        suppress::apply_at(analysis.findings, &analysis.lines, &analysis.starts, &analysis.directives, today);
+pub fn finish_where_run(
+    analysis: Analysis,
+    path: &str,
+    today: Date,
+    ran: &dyn Fn(&str) -> bool,
+    unknown: UnknownRule<'_>,
+) -> FileReport {
+    let outcome = suppress::apply_where_run(
+        analysis.findings,
+        &analysis.lines,
+        &analysis.starts,
+        &analysis.directives,
+        today,
+        ran,
+    );
     let mut problems = analysis.problems;
     problems.extend(outcome.problems);
     let note = |problem: &Problem| match problem {

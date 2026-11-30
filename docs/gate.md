@@ -33,6 +33,9 @@ gate failed: 3 of 8 conditions
 
 The tool server offers the gate as the tool `gate`, with the arguments `changed`, `since`
 and `reports`; it answers in the agent format and with the JSON as structured content.
+A failing condition on findings lists up to 10 of them with place, rule, message and id, and
+says what it counted. The tool also says how its counts relate to those of `check_changed`,
+which counts from the start of its session.
 
 ## Conditions
 
