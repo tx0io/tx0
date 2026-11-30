@@ -18,6 +18,7 @@ mod rules;
 mod syntax;
 
 pub use rules::all as rules;
+pub use rules::json as json_rules;
 
 /// The YAML pack with all its rules.
 #[must_use]
@@ -43,6 +44,43 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         summarize: None,
         recognizes: None,
     }
+}
+
+/// The JSON pack with all its rules.
+#[must_use]
+pub fn json_pack() -> LanguagePack {
+    json_pack_with(tx0_rule::Rules::lazy(rules::json))
+}
+
+/// The JSON pack with only the given rules, for tests. JSON is read with the YAML parser,
+/// and has no comments, so findings in it are suppressed in `tx0.toml` only.
+#[must_use]
+pub fn json_pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
+    LanguagePack {
+        language: &tx0_yaml::JSON,
+        extensions: &["json"],
+        parse: tx0_yaml::parse_json,
+        symbol,
+        symbol_path: Some(SYMBOL),
+        comment_body: |_| "",
+        skips: json_skips,
+        tests: tx0_rule::in_test_directory,
+        generated: |_| false,
+        imports: None,
+        rules: rules.into(),
+        summarize: None,
+        recognizes: None,
+    }
+}
+
+/// Directories of installed packages, and lock files, which are JSON written by tools.
+fn json_skips(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    path.split('/').any(|part| matches!(part, "node_modules" | ".venv" | "vendor"))
+        || matches!(
+            name,
+            "package-lock.json" | "npm-shrinkwrap.json" | "packages.lock.json" | "composer.lock"
+        )
 }
 
 /// The keys of the mapping entries around a node, outermost first, joined with dots:

@@ -29,6 +29,30 @@ pub static YAML: Language = Language {
     is_item: |kind, parent| parent == YAML_FILE && (kind == DOCUMENT || kind == SyntaxKind::ERROR),
 };
 
+/// JSON, read with the YAML parser: JSON text is YAML 1.2 in flow style, so its trees have
+/// the kinds of YAML. A file with comments or trailing commas, as some tools accept, parses
+/// with errors.
+pub static JSON: Language = Language {
+    name: "json",
+    version: 1,
+    kind_names: KIND_NAMES,
+    kind_descriptions: KIND_DESCRIPTIONS,
+    text_kinds: kind::TEXT_KINDS,
+    is_item: |kind, parent| parent == YAML_FILE && (kind == DOCUMENT || kind == SyntaxKind::ERROR),
+};
+
+/// Parses a JSON file as YAML, giving a tree of the language [`JSON`].
+///
+/// # Panics
+///
+/// If the text is longer than [`tx0_syntax::MAX_TEXT_LEN`], 2 GiB.
+#[must_use]
+pub fn parse_json(text: &[u8]) -> SyntaxTree {
+    let Lexing { lexed, columns, lines } = lex(text);
+    let grammar = parser::Grammar { columns: &columns, lines: &lines };
+    SyntaxTree::parse_counting(&JSON, text, lexed, YAML_FILE, |p| grammar.file(p)).0
+}
+
 /// Parses a YAML file.
 ///
 /// # Panics

@@ -51,6 +51,7 @@ pub(crate) fn language_name(name: &str) -> String {
         "javascript" => "JavaScript".into(),
         "typescript" | "tsx" => "TypeScript".into(),
         "yaml" => "YAML".into(),
+        "json" => "JSON".into(),
         "hcl" => "Terraform".into(),
         "html" => "HTML".into(),
         "css" => "CSS".into(),

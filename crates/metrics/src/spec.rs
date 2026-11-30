@@ -376,7 +376,7 @@ fn spec(language: &Language) -> &'static Spec {
         "csharp" => &CSHARP,
         "kotlin" => &KOTLIN,
         // Configuration languages have no functions and no branches: only lines count.
-        "dockerfile" | "yaml" | "hcl" | "text" => &DATA,
+        "dockerfile" | "yaml" | "json" | "hcl" | "text" => &DATA,
         // JavaScript, TypeScript and TSX share their kinds.
         _ => &TS,
     }
