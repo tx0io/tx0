@@ -77,7 +77,8 @@ commands:
                          the first PATH with tx0.toml or .git
   fix [PATH...]         apply the fixes that keep behaviour
     --unsafe             also apply fixes that may change behaviour
-    --finding ID         apply the fix of this finding only, safe or not; may be repeated
+    --finding ID         apply the fix of this finding only; may be repeated; an unsafe
+                         fix needs --unsafe as well
     --dry-run            write nothing
     --diff               print the changes as a unified diff
   suppress ID --reason TEXT [--until YYYY-MM-DD]
@@ -398,12 +399,14 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
         ["gate", rest @ ..] => gate::run(rest, &context, out),
         ["fix", rest @ ..] => {
             let mut rest = rest.to_vec();
+            let unsafe_too = take_flag(&mut rest, "--unsafe");
             let options = fix::Options {
-                unsafe_too: take_flag(&mut rest, "--unsafe"),
+                unsafe_too,
                 dry_run: take_flag(&mut rest, "--dry-run"),
                 diff: take_flag(&mut rest, "--diff"),
                 ids: take_all(&mut rest, "--finding")?,
-                named_safe_only: false,
+                named_safe_only: !unsafe_too,
+                unsafe_flag: "--unsafe",
             };
             let root = take_text(&mut rest, "--root")?;
             fix::run(&Target::find(&paths(&rest)?, root)?, &options, &context, out)

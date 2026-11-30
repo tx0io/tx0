@@ -311,12 +311,19 @@ fn fixes_are_previewed_as_diffs_and_applied_by_id() {
     let agent = project.tx0(&["check", "--format", "agent"]);
     let found = ids(&agent.stdout);
     let comparison = &found[1];
-    let one = project.tx0(&["fix", "--finding", comparison]);
-    assert_eq!(one.code, Some(0), "{one:?}");
-    assert_eq!(
-        one.stdout, "fixed 1 in p.go\n1 fix applied in 1 file\n",
-        "naming a finding applies its unsafe fix"
+    let refused = project.tx0(&["fix", "--finding", comparison]);
+    assert_eq!(refused.code, Some(2), "{refused:?}");
+    assert!(
+        refused.stdout.contains(&format!(
+            "not fixed: {comparison}: its fix may change behaviour; apply it with --unsafe if it is right:\n"
+        )),
+        "an unsafe fix needs --unsafe, as in the fix tool: {}",
+        refused.stdout
     );
+    assert_eq!(project.read("p.go"), GO_STRICT);
+    let one = project.tx0(&["fix", "--finding", comparison, "--unsafe"]);
+    assert_eq!(one.code, Some(0), "{one:?}");
+    assert_eq!(one.stdout, "fixed 1 in p.go\n1 fix applied in 1 file\n");
     assert!(project.read("p.go").contains("\tif ok {\n") && project.read("p.go").contains("break"));
     let gone = project.tx0(&["fix", "--finding", comparison]);
     assert_eq!(gone.code, Some(2));

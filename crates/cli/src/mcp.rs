@@ -615,6 +615,7 @@ impl Server<'_> {
             diff: true,
             ids: ids.iter().map(String::as_str).collect(),
             named_safe_only: !args.bool("unsafe")?,
+            unsafe_flag: "unsafe: true",
         };
         let tree = self.tree()?;
         let target = Target { root: self.root.clone(), scope };
@@ -625,20 +626,45 @@ impl Server<'_> {
             self.wrote(&written)?;
         }
         let diff = fixed.diff();
-        let verb =
-            if apply { "applied" } else { "would be applied; call again without apply: false to write them" };
         let (n, files) = (fixed.total(), fixed.counts.len());
-        let mut out = format!(
-            "{n} {} {verb} in {files} {}\n",
-            crate::console::noun(n, "fix", "fixes"),
-            crate::console::noun(files, "file", "files")
-        );
+        // `applied` says that files were written: a call that wrote nothing is no success.
+        let applied = apply && n > 0;
+        let mut out = if n == 0 {
+            let why = if !fixed.needs_unsafe.is_empty() && fixed.needs_unsafe.len() == fixed.skipped.len() {
+                "the only fixes may change behaviour; call again with unsafe: true if the diff below is right"
+            } else {
+                "see why below"
+            };
+            format!("no fix applied: {why}\n")
+        } else {
+            let verb = if apply {
+                "applied"
+            } else {
+                "would be applied; call again without apply: false to write them"
+            };
+            format!(
+                "{n} {} {verb} in {files} {}\n",
+                crate::console::noun(n, "fix", "fixes"),
+                crate::console::noun(files, "file", "files")
+            )
+        };
         for (id, reason) in &fixed.skipped {
             let _ = writeln!(out, "not fixed: {id}: {reason}");
         }
         out.push_str(&diff);
+        let reason = if applied {
+            Value::Null
+        } else if n > 0 {
+            text("apply: false only previews")
+        } else if !fixed.needs_unsafe.is_empty() && fixed.needs_unsafe.len() == fixed.skipped.len() {
+            text("needs unsafe: the fixes may change behaviour; call again with unsafe: true")
+        } else {
+            text("no fix could be applied; see skipped")
+        };
         let structured = obj(vec![
-            ("applied", Value::Bool(apply)),
+            ("applied", Value::Bool(applied)),
+            ("reason", reason),
+            ("needs_unsafe", Value::Array(fixed.needs_unsafe.iter().map(|id| text(id)).collect())),
             ("fixes", count(fixed.total())),
             (
                 "files",
@@ -1098,7 +1124,7 @@ fn tools(server: bool) -> Value {
         ),
         tool(
             "fix",
-            "Apply the safe fix of a finding named by id and return the diff. A fix that may change behaviour is applied only with `unsafe: true`; `apply: false` only previews.",
+            "Apply the safe fix of a finding named by id and return the diff. A fix that may change behaviour is applied only with `unsafe: true`; without it, the answer is `applied: false` with the ids in `needs_unsafe` and the diff of each in `skipped`. With `ids`, an id that names no finding is listed in `skipped` and the others are applied. `apply: false` only previews.",
             r#"{"type":"object","properties":{"id":{"type":"string","description":"the id of a finding, as check_changed or check reports it"},"ids":{"type":"array","items":{"type":"string"},"description":"several ids instead of one"},"apply":{"type":"boolean","description":"false only previews the diff; true by default"},"unsafe":{"type":"boolean","description":"also apply a fix that may change behaviour"}},"additionalProperties":false}"#,
             Some(FIX_OUTPUT),
         ),
@@ -1181,7 +1207,7 @@ const REPORT_OUTPUT: &str = r#"{"type":"object","properties":{
 "findings":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"rule":{"type":"string"},"severity":{"type":"string","enum":["error","warning","note"]},"path":{"type":"string"},"line":{"type":"integer"},"column":{"type":"integer"},"end_line":{"type":"integer"},"end_column":{"type":"integer"},"message":{"type":"string"},"notes":{"type":"array","items":{"type":"string"}},"labels":{"type":"array"},"fix":{"type":["object","null"]},"status":{"type":"string","enum":["new","open"]}},"required":["id","rule","severity","path","line","column","message"]}},
 "fixed":{"type":"array","items":{"type":"object"}}},"required":["summary","findings"]}"#;
 
-const FIX_OUTPUT: &str = r#"{"type":"object","properties":{"applied":{"type":"boolean"},"fixes":{"type":"integer"},"files":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"fixes":{"type":"integer"}}}},"ids":{"type":"array","items":{"type":"string"}},"skipped":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"reason":{"type":"string"}}}},"diff":{"type":"string"}},"required":["applied","fixes","files","ids","skipped","diff"]}"#;
+const FIX_OUTPUT: &str = r#"{"type":"object","properties":{"applied":{"type":"boolean","description":"whether files were written"},"reason":{"type":["string","null"],"description":"why nothing was written"},"needs_unsafe":{"type":"array","items":{"type":"string"},"description":"ids whose fix may change behaviour and needs unsafe: true"},"fixes":{"type":"integer"},"files":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"fixes":{"type":"integer"}}}},"ids":{"type":"array","items":{"type":"string"}},"skipped":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"reason":{"type":"string"}}}},"diff":{"type":"string"}},"required":["applied","reason","needs_unsafe","fixes","files","ids","skipped","diff"]}"#;
 
 /// Records the commit the tree is at and the bases of the files that are changed already,
 /// in a thread of its own.
