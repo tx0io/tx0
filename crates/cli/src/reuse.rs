@@ -155,15 +155,20 @@ pub(crate) fn pack(output: &[u8], limit: usize) -> Option<Vec<u8>> {
     (packed.len() <= limit).then_some(packed)
 }
 
-/// [`pack`] for a report written in pieces that follow each other: each piece of a large
-/// report is compressed as a block of its own, and nothing is copied to put them together.
-pub(crate) fn pack_pieces(pieces: &[String], limit: usize) -> Option<Vec<u8>> {
-    let len: usize = pieces.iter().map(String::len).sum();
+/// [`pack`] for a report written in pieces that follow each other, and then `tail`: each
+/// piece of a large report is compressed as a block of its own, and nothing is copied to
+/// put them together.
+pub(crate) fn pack_pieces(pieces: &[String], tail: &str, limit: usize) -> Option<Vec<u8>> {
+    let len: usize = pieces.iter().map(String::len).sum::<usize>() + tail.len();
     if len > limit {
         return None;
     }
     let packed = if len > RAW_SIZE {
-        let blocks: Vec<&[u8]> = pieces.iter().map(String::as_bytes).collect();
+        let blocks: Vec<&[u8]> = pieces
+            .iter()
+            .map(String::as_bytes)
+            .chain((!tail.is_empty()).then_some(tail.as_bytes()))
+            .collect();
         let mut packed = vec![b'B'];
         packed.extend_from_slice(&crate::lz::compress_pieces(&blocks));
         packed
@@ -173,6 +178,7 @@ pub(crate) fn pack_pieces(pieces: &[String], limit: usize) -> Option<Vec<u8>> {
         for piece in pieces {
             raw.extend_from_slice(piece.as_bytes());
         }
+        raw.extend_from_slice(tail.as_bytes());
         raw
     };
     (packed.len() <= limit).then_some(packed)

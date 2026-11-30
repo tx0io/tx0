@@ -320,18 +320,7 @@ pub(crate) fn render_to(
                 out.write_str(&gone_json(gone))?;
                 out.write_char('\n')?;
             }
-            for skipped in &checked.report.skipped {
-                let mut w = Writer::new();
-                w.begin_object().field("note", &skipped.note());
-                // A note about a whole project is about no one file.
-                if !skipped.path.is_empty() {
-                    w.field("path", &skipped.path);
-                }
-                w.end_object();
-                out.write_str(&w.finish())?;
-                out.write_char('\n')?;
-            }
-            Ok(())
+            out.write_str(&skipped_lines(&checked.report.skipped))
         }
         Format::Sarif => {
             let rules: Vec<RuleMeta<'_>> = tree
@@ -621,4 +610,21 @@ fn gone_json(gone: &Gone) -> String {
     w.field_number("line", gone.line.into()).field_number("column", gone.column.into());
     w.end_object();
     w.finish()
+}
+
+/// The JSON lines of the notes on skipped files, one each, which end a JSON report.
+pub(crate) fn skipped_lines(skipped: &[tx0_check::Skipped]) -> String {
+    let mut out = String::new();
+    for skipped in skipped {
+        let mut w = Writer::new();
+        w.begin_object().field("note", &skipped.note());
+        // A note about a whole project is about no one file.
+        if !skipped.path.is_empty() {
+            w.field("path", &skipped.path);
+        }
+        w.end_object();
+        out.push_str(&w.finish());
+        out.push('\n');
+    }
+    out
 }

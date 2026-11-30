@@ -1053,7 +1053,12 @@ pub(crate) fn run(
     // A report with files that could not be read is not kept: whether they can be read the
     // next time is not in its key. Files skipped for their content are, and their notes are
     // kept with the report, the human format's on standard error beside it.
-    let key = key.filter(|_| checked.report.skipped.iter().all(|s| s.reason.follows_from_content()));
+    // A report of more findings than the last-run record holds is not kept either: keeping
+    // it would hold all of it in memory while it is written, as much again as the findings.
+    let key = key.filter(|_| {
+        checked.report.skipped.iter().all(|s| s.reason.follows_from_content())
+            && checked.all.len() <= crate::last::RECORD_FINDINGS
+    });
     let notes: Vec<String> = if human {
         checked.report.skipped.iter().map(tx0_check::Skipped::note).collect()
     } else {
@@ -1089,9 +1094,10 @@ pub(crate) fn run(
         && !checked.is_partial()
         && outcome.status.is_none()
         && outcome.gone.is_empty()
-        && outcome.shown.len() == checked.all.len()
-        // Notes about files that could not be read are no lines of the record.
-        && checked.report.skipped.is_empty();
+        && outcome.shown.len() == checked.all.len();
+    // Notes about skipped files end the report but are no lines of the record.
+    let note_lines = if all_lines { report::skipped_lines(&checked.report.skipped) } else { String::new() };
+    let note_lines = note_lines.as_str();
     // Without a record to write, the lines are written batch by batch as they are formatted
     // instead, so that millions of findings are not held twice.
     let json_body = (all_lines && !context.no_cache && checked.all.len() <= crate::last::RECORD_FINDINGS)
@@ -1115,15 +1121,17 @@ pub(crate) fn run(
         if let (Some(key), Some(body)) = (key, json_body) {
             // The lines are written out and packed where they are.
             let mut stream = report::Stream { inner: out, error: None };
-            let written =
-                timed(context, "write", || body.iter().try_for_each(|piece| stream.write_str(piece)));
+            let written = timed(context, "write", || {
+                body.iter().try_for_each(|piece| stream.write_str(piece))?;
+                stream.write_str(note_lines)
+            });
             if written.is_err() {
                 recorded();
                 let error = stream.error.unwrap_or_else(|| std::io::Error::other("formatting failed"));
                 return Err(Error::output(error));
             }
             let limit = reuse::limit(store_config(context).budget);
-            let packed = timed(context, "pack report", || reuse::pack_pieces(body, limit));
+            let packed = timed(context, "pack report", || reuse::pack_pieces(body, note_lines, limit));
             recorded();
             if let Some(packed) = packed {
                 let failed =
@@ -1173,9 +1181,11 @@ pub(crate) fn run(
                     let look = console.look(links.as_deref());
                     report::terminal(&mut stream, &tree, checked, &outcome, &look, start.elapsed())
                 } else if let Some(body) = json_body {
-                    body.iter().try_for_each(|piece| stream.write_str(piece))
+                    body.iter().try_for_each(|piece| stream.write_str(piece))?;
+                    stream.write_str(note_lines)
                 } else if all_lines {
-                    crate::last::write_json_batches(&mut stream, checked)
+                    crate::last::write_json_batches(&mut stream, checked)?;
+                    stream.write_str(note_lines)
                 } else {
                     report::render_to(&mut stream, &tree, checked, &outcome, options.format)
                 }
