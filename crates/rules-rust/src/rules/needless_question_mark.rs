@@ -21,6 +21,11 @@ impl NeedlessQuestionMark {
             if path != "Ok" && path != "Some" {
                 continue;
             }
+            // `Ok::<_, E>(x?)` names the error type the `?` converts to: `x` alone would not
+            // convert, and often would not infer.
+            if c.callee.descendants().any(|n| n.kind() == tx0_rust::kind::GENERIC_ARGS) {
+                continue;
+            }
             let args: Vec<_> = c.arguments().collect();
             let [arg] = args.as_slice() else { continue };
             if arg.kind() != TRY_EXPR {

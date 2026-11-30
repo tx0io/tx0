@@ -16,6 +16,11 @@ fn first(v: &[u8]) -> Option<u8> {
     let x = Some(v.last().copied()?);
     x
 }
+
+fn parse(text: &str) -> Result<u32, Box<dyn std::error::Error>> {
+    // The turbofish names the error type that `?` converts to.
+    Ok::<_, Box<dyn std::error::Error>>(text.parse::<u32>()?)
+}
 "#,
     );
 }
