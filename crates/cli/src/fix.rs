@@ -33,8 +33,11 @@ pub(crate) struct Options<'a> {
     /// Ids of the findings whose fixes to apply; all allowed fixes when empty.
     pub(crate) ids: Vec<&'a str>,
     /// Apply the fixes of named findings only when they are safe; the others are skipped
-    /// with their diff. Naming a finding is otherwise consent to its unsafe fix.
+    /// with their diff.
     pub(crate) named_safe_only: bool,
+    /// How the caller allows unsafe fixes, for the reason a skipped one gives: `--unsafe`
+    /// on the command line, `unsafe: true` in the tool.
+    pub(crate) unsafe_flag: &'a str,
 }
 
 /// What a fix run changed or would change.
@@ -48,6 +51,8 @@ pub(crate) struct Fixed {
     pub(crate) skipped: Vec<(String, String)>,
     /// The ids of the named findings whose fix was applied.
     pub(crate) applied: Vec<String>,
+    /// The ids of the named findings whose fix is unsafe and was not allowed.
+    pub(crate) needs_unsafe: Vec<String>,
 }
 
 impl Fixed {
@@ -68,7 +73,8 @@ pub(crate) fn run(
 ) -> Result<(), Error> {
     let console = &context.console;
     let checker = checker();
-    let tree = Tree::open(&target.root, &checker, context, &crate::check::Choice::default())?;
+    let tree = Tree::open(&target.root, &checker, context, &crate::check::Choice::default())?
+        .with_recorded_rules(&options.ids);
     let fixed = compute(&tree, target, options)?;
     if !options.dry_run {
         write(&tree, &fixed)?;
@@ -196,30 +202,44 @@ fn changed_reason() -> String {
 
 /// The named findings whose fixes may be applied, by path and identity, which survive the
 /// edits of other fixes. The others are recorded as skipped, with the reason.
+///
+/// An id that names no finding is skipped as well, so that one stale id does not stop the
+/// others; when no id names a finding, the first of them is the error.
 fn named_fixes(
     checked: &Checked,
-    ids: &[&str],
-    safe_only: bool,
+    options: &Options<'_>,
     fixed: &mut Fixed,
 ) -> Result<BTreeMap<(String, Fingerprint), String>, Error> {
+    let found: Vec<Result<usize, Error>> = options.ids.iter().map(|id| checked.find(id)).collect();
+    if !found.is_empty() && found.iter().all(Result::is_err) {
+        return Err(found.into_iter().find_map(Result::err).expect("all are errors"));
+    }
     let mut named = BTreeMap::new();
-    for id in ids {
-        let at = checked.find(id)?;
+    for (id, at) in options.ids.iter().zip(found) {
+        let at = match at {
+            Ok(at) => at,
+            Err(e) => {
+                fixed.skipped.push(((*id).to_owned(), e.to_string().trim_end().to_owned()));
+                continue;
+            }
+        };
         let finding = &checked.all[at];
         let id = checked.ids[at].clone();
         match &finding.fix {
             _ if checked.changed.contains(&finding.path) => fixed.skipped.push((id, changed_reason())),
-            None => fixed.skipped.push((id, "it has no fix; `tx0 explain` it to see what to do".into())),
+            None => fixed.skipped.push((id, "it has no fix; change the code by hand so that its message no longer holds, or suppress it with a reason if it is wrong".into())),
             Some(fix) if fix.applicability == Applicability::Suggestion => {
                 let diff = edit_hunks(&checked.text(&finding.path), &fix.edits, 0).unwrap_or_default();
                 fixed.skipped.push((id, format!("its fix is a suggestion to complete by hand:\n{diff}")));
             }
-            Some(fix) if safe_only && fix.applicability == Applicability::Unsafe => {
+            Some(fix) if options.named_safe_only && fix.applicability == Applicability::Unsafe => {
                 let diff = edit_hunks(&checked.text(&finding.path), &fix.edits, 0).unwrap_or_default();
+                fixed.needs_unsafe.push(id.clone());
                 fixed.skipped.push((
                     id,
                     format!(
-                        "its fix may change behaviour; apply it with unsafe: true if it is right:\n{diff}"
+                        "its fix may change behaviour; apply it with {} if it is right:\n{diff}",
+                        options.unsafe_flag
                     ),
                 ));
             }
@@ -236,7 +256,7 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
     // Without ids, the files within the scope.
     let checked = tree.check_ids(&options.ids, &target.scope)?;
     let mut fixed = Fixed::default();
-    let named = named_fixes(&checked, &options.ids, options.named_safe_only, &mut fixed)?;
+    let named = named_fixes(&checked, options, &mut fixed)?;
     if !options.ids.is_empty() && named.is_empty() {
         return Ok(fixed);
     }

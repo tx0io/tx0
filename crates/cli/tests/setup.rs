@@ -463,6 +463,12 @@ fn doctor_checks_the_setup_and_names_fixes() {
         "{}",
         before.stdout
     );
+    assert!(
+        before.stdout.ends_with("\ntx0 works; see the 2 warnings above\n")
+            && !before.stdout.contains("everything works"),
+        "warnings and a verdict that agree: {}",
+        before.stdout
+    );
     assert_eq!(tx0(&project, &["setup", "--yes"]).code, Some(0));
     let run = tx0(&project, &["doctor"]);
     assert_eq!(run.code, Some(0), "{run:?}");
@@ -478,6 +484,23 @@ fn doctor_checks_the_setup_and_names_fixes() {
     ] {
         assert!(run.stdout.contains(line), "{line}\n{}", run.stdout);
     }
+
+    // A configuration that runs tx0 in an older way is not called "not set up".
+    let settings = project.read(".claude/settings.json");
+    project.write(
+        ".claude/settings.json",
+        "{\"hooks\":{\"PostToolUse\":[{\"matcher\":\"Edit\",\"hooks\":[{\"type\":\"command\",\"command\":\"tx0 hook\"}]}]}}\n",
+    );
+    let older = tx0(&project, &["doctor"]);
+    assert!(
+        older.stdout.contains(
+            "warn  Claude Code runs tx0, but its configuration differs from what `tx0 setup` writes now"
+        ),
+        "{}",
+        older.stdout
+    );
+    assert!(!older.stdout.contains("not set up"), "{}", older.stdout);
+    project.write(".claude/settings.json", &settings);
 
     // A broken configuration file and a missing binary are failures with fixes.
     project.write(".claude/settings.json", "{ \"hooks\": ");

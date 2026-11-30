@@ -2,6 +2,8 @@
 
 mod common;
 
+use std::fmt::Write as _;
+
 use common::{Project, array_at, at, json, str_at, u64_at};
 use tx0_json::Value;
 
@@ -89,8 +91,8 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
     for tool in tools {
         assert_eq!(str_at(tool, "inputSchema.type"), "object");
         assert!(!str_at(tool, "description").is_empty());
-        let structured =
-            ["check_changed", "rules_for", "check", "check_text", "fix"].contains(&str_at(tool, "name"));
+        let structured = ["check_changed", "rules_for", "check", "check_text", "fix", "rules"]
+            .contains(&str_at(tool, "name"));
         assert_eq!(tool.get("outputSchema").is_some(), structured, "{}", str_at(tool, "name"));
     }
     assert_eq!(str_at(&tools[2], "inputSchema.properties.paths.type"), "array");
@@ -124,17 +126,15 @@ fn an_agent_initializes_lists_and_calls_the_tools() {
     assert!(scoped.contains("\nsrc/main.go\n"));
 
     let (rules, _) = result_text(&replies[5]);
-    let rule = rules
-        .lines()
-        .map(json)
-        .find(|r| str_at(r, "id") == "tx0/python:identical-operands")
-        .expect("the rule is listed");
-    assert_eq!(at(&rule, "runs").as_bool(), Some(true));
-    assert_eq!(str_at(&rule, "tier"), "default");
-    let go_rule = rules.lines().map(json).find(|r| str_at(r, "id") == "tx0/go:self-assignment").unwrap();
-    assert_eq!(at(&go_rule, "runs").as_bool(), Some(false), "a Go rule does not run on a Python file");
+    assert!(rules.contains("\ntx0/python:identical-operands default error "), "{rules}");
+    assert!(!rules.contains("tx0/go:"), "a Go rule does not run on a Python file: {rules}");
+    let listed = array_at(&replies[5], "result.structuredContent.rules");
+    assert!(listed.iter().all(|r| at(r, "runs").as_bool() == Some(true)));
     let (unscoped, _) = result_text(&replies[6]);
-    assert!(unscoped.lines().map(json).all(|r| r.get("runs").is_none()));
+    assert!(unscoped.lines().count() <= 51, "one page: {unscoped}");
+    assert_eq!(array_at(&replies[6], "result.structuredContent.rules").len(), 50);
+    assert_eq!(u64_at(&replies[6], "result.structuredContent.next_offset"), 50);
+    assert!(u64_at(&replies[6], "result.structuredContent.total") > 1000);
 
     let (explain, _) = result_text(&replies[7]);
     assert!(explain.starts_with("tx0/python:identical-operands\nfinds: "), "{explain}");
@@ -452,4 +452,148 @@ fn unsaved_content_with_many_findings_is_reported_within_a_limit() {
     let omitted = str_at(breaks[1], "fix.diff_omitted");
     let id = str_at(breaks[1], "id");
     assert_eq!(omitted, format!("lines too long to show; tx0 fix --finding {id} --dry-run --diff"));
+}
+
+/// `rules` stays far below the output limit of clients: with a path only the rules that run
+/// there, filters, and a page at a time.
+#[test]
+fn rules_are_filtered_and_paged() {
+    let project = Project::new();
+    project.write("a.ts", "export const x = 1;\n");
+    project.write("tx0.toml", common::ALL_TIER);
+    let replies = session(
+        &project,
+        &["mcp"],
+        &[
+            &call(1, "rules", r#"{"path":"a.ts"}"#),
+            &call(2, "rules", r#"{"path":"a.ts","limit":10,"offset":10}"#),
+            &call(3, "rules", r#"{"path":"a.ts","query":"NaN","level":"error"}"#),
+            &call(4, "rules", r#"{"path":"a.ts","tier":"default","limit":200}"#),
+            &call(5, "rules", r#"{"path":"a.ts","all":true,"query":"go:self-assignment"}"#),
+            &call(6, "rules", r#"{"tier":"nope"}"#),
+        ],
+    );
+    let (first, error) = result_text(&replies[0]);
+    assert!(!error, "{first}");
+    assert!(first.len() < 20_000, "{} bytes", first.len());
+    let total = u64_at(&replies[0], "result.structuredContent.total");
+    assert!(total > 50, "{total}");
+    assert!(
+        first.starts_with(&format!("{total} rules that run on a.ts; 1-50 shown; the next with offset 50;")),
+        "{first}"
+    );
+    let page = array_at(&replies[0], "result.structuredContent.rules");
+    let second = array_at(&replies[1], "result.structuredContent.rules");
+    assert_eq!(second.len(), 10);
+    assert_eq!(str_at(&second[0], "id"), str_at(&page[10], "id"), "offset skips");
+    for rule in array_at(&replies[2], "result.structuredContent.rules") {
+        let text = format!("{} {}", str_at(rule, "id"), str_at(rule, "summary")).to_lowercase();
+        assert!(text.contains("nan"), "{text}");
+        assert_eq!(str_at(rule, "level"), "error");
+    }
+    assert!(
+        array_at(&replies[3], "result.structuredContent.rules")
+            .iter()
+            .all(|r| str_at(r, "tier") == "default")
+    );
+    let all = array_at(&replies[4], "result.structuredContent.rules");
+    assert_eq!(all.len(), 1);
+    assert_eq!(at(&all[0], "runs").as_bool(), Some(false));
+    let (bad, error) = result_text(&replies[5]);
+    assert!(error && bad.contains("unknown tier `nope`"), "{bad}");
+}
+
+/// `metrics` with paths lists files with their totals and only `top` functions, and says what
+/// its shares are measured in.
+#[test]
+fn metrics_with_paths_lists_only_the_top_functions() {
+    let project = Project::new();
+    let mut go = String::from("package p\n\n// one comment\n");
+    for i in 0..40 {
+        let _ =
+            write!(go, "func f{i}(x int) int {{\n\tif x > {i} {{\n\t\treturn 1\n\t}}\n\treturn 0\n}}\n\n");
+    }
+    project.write("src/a.go", &go);
+    project.write("src/b.go", go.replace("func f", "func g"));
+    let replies = session(&project, &["mcp"], &[&call(1, "metrics", r#"{"paths":["src"],"top":3}"#)]);
+    let structured = at(&replies[0], "result.structuredContent");
+    assert_eq!(array_at(structured, "top").len(), 3);
+    assert_eq!(u64_at(structured, "functions_not_listed"), 77);
+    let files = array_at(structured, "files");
+    assert_eq!(files.len(), 2);
+    assert_eq!(u64_at(&files[0], "functions"), 40, "a count, not a list");
+    assert!(str_at(structured, "units.comment_density").contains("percent"));
+    assert!(str_at(structured, "units.nesting").starts_with("a score, not a depth"));
+    assert!(structured.to_json().len() < 4_000, "{}", structured.to_json().len());
+}
+
+/// `fix` says when nothing was written, a bad id does not stop the others, and the coverage
+/// tool names its own parameter.
+#[test]
+fn fix_reports_what_it_did_not_apply_and_coverage_names_its_parameter() {
+    let project = Project::new();
+    project.write("tx0.toml", common::ALL_TIER);
+    let go = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
+    project.write("p.go", go);
+    let check = session(&project, &["mcp"], &[&call(1, "check", "{}")]);
+    let findings = array_at(&check[0], "result.structuredContent.findings");
+    let with = |kind: &str| {
+        findings
+            .iter()
+            .find(|f| at(f, "fix").get("applicability").and_then(Value::as_str) == Some(kind))
+            .map_or_else(
+                || panic!("a finding with a {kind} fix: {findings:?}"),
+                |f| str_at(f, "id").to_owned(),
+            )
+    };
+    let (safe, unsafe_id) = (with("safe"), with("unsafe"));
+    let mut replies = session(&project, &["mcp"], &[&call(1, "fix", &format!(r#"{{"id":"{unsafe_id}"}}"#))]);
+    assert_eq!(project.read("p.go"), go, "nothing is written without unsafe: true");
+    replies.extend(session(
+        &project,
+        &["mcp"],
+        &[&call(2, "fix", &format!(r#"{{"ids":["ffff0000","{safe}"]}}"#)), &call(3, "coverage", "{}")],
+    ));
+    let (text, error) = result_text(&replies[0]);
+    assert!(!error, "{text}");
+    assert!(text.starts_with("no fix applied: the only fixes may change behaviour"), "{text}");
+    assert_eq!(at(&replies[0], "result.structuredContent.applied").as_bool(), Some(false));
+    assert!(str_at(&replies[0], "result.structuredContent.reason").starts_with("needs unsafe"));
+    assert_eq!(
+        array_at(&replies[0], "result.structuredContent.needs_unsafe")[0].as_str(),
+        Some(unsafe_id.as_str())
+    );
+
+    let (text, error) = result_text(&replies[1]);
+    assert!(!error, "one bad id does not fail the batch: {text}");
+    assert_eq!(at(&replies[1], "result.structuredContent.applied").as_bool(), Some(true));
+    assert_eq!(array_at(&replies[1], "result.structuredContent.ids")[0].as_str(), Some(safe.as_str()));
+    let skipped = array_at(&replies[1], "result.structuredContent.skipped");
+    assert_eq!(str_at(&skipped[0], "id"), "ffff0000");
+    assert!(str_at(&skipped[0], "reason").contains("no current finding has the id"), "{skipped:?}");
+    assert_ne!(project.read("p.go"), go, "the safe fix is written");
+
+    let (text, error) = result_text(&replies[2]);
+    assert!(error, "{text}");
+    assert!(text.contains("the parameter `reports`") && !text.contains("--coverage"), "{text}");
+}
+
+/// Content that does not parse says so and from which line, so that no findings is not
+/// read as clean.
+#[test]
+fn unsaved_content_that_does_not_parse_says_so() {
+    let project = Project::new();
+    let broken = "package p\n\nfunc f() int {\n\treturn 1\n}\n\nfunc g( {\n";
+    let replies = session(
+        &project,
+        &["mcp"],
+        &[&format!(
+            r#"{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"check_text","arguments":{{"path":"p.go","text":{}}}}}}}"#,
+            Value::String(broken.to_owned()).to_json()
+        )],
+    );
+    let (text, error) = result_text(&replies[0]);
+    assert!(!error, "{text}");
+    assert!(text.contains("note: p.go does not parse: the first syntax error is on line 7;"), "{text}");
+    assert_eq!(u64_at(&replies[0], "result.structuredContent.syntax_errors.first_line"), 7);
 }

@@ -53,10 +53,9 @@ fn the_gate_reports_each_condition_on_new_code_and_overall() {
     let out = &run.stdout;
     assert!(out.contains("new code since HEAD: 9 lines in 1 file"), "{out}");
     assert!(
-        out.contains("  ok    new errors 0 <= 0\n  FAIL  new warnings 1 > 0\n  ok    new duplication"),
-        "{out}"
+        out.contains("  ok    new errors 0 <= 0\n  FAIL  new warnings 1 > 0  (findings that are new against the last commit, at every level and certainty)\n          main.go:15 warning tx0/go:self-assignment: "),
+        "a failing condition on findings lists them: {out}"
     );
-    assert!(out.contains("  FAIL  new warnings 1 > 0"), "{out}");
     assert!(out.contains("  FAIL  new coverage 33.33% < 80%  (1 of 3 coverable lines)"), "{out}");
     assert!(out.contains("lines 12, 14 not covered"), "{out}");
     assert!(out.contains("  FAIL  new complexity 4 > 3"), "{out}");
@@ -75,6 +74,7 @@ fn the_gate_reports_each_condition_on_new_code_and_overall() {
         "{agent}"
     );
     assert!(agent.contains("  complexity: main.go:10 G has complexity 4\n"), "{agent}");
+    assert!(agent.contains("  warnings: main.go:15 warning tx0/go:self-assignment: "), "{agent}");
     assert!(agent.ends_with("next: tx0 check --since HEAD --format agent\n"), "{agent}");
 
     let report = json(&project.tx0(&["gate", "--changed", "--format", "json"]).stdout);
@@ -88,6 +88,12 @@ fn the_gate_reports_each_condition_on_new_code_and_overall() {
     assert_eq!(str_at(coverage, "kind"), "minimum");
     assert_eq!(at(coverage, "actual").to_json(), "33.33");
     assert_eq!(at(coverage, "limit").to_json(), "80.00");
+    let warnings =
+        conditions.iter().find(|c| str_at(c, "scope") == "new" && str_at(c, "name") == "warnings").unwrap();
+    let offenders = array_at(warnings, "offenders");
+    assert_eq!(offenders.len(), 1, "{offenders:?}");
+    assert!(offenders[0].as_str().unwrap().starts_with("main.go:15 warning tx0/go:self-assignment: "));
+    assert!(!str_at(warnings, "detail").is_empty());
 }
 
 #[test]
@@ -148,4 +154,25 @@ fn agents_get_the_gate_as_a_tool() {
     assert_eq!(at(&reply, "result.structuredContent.passed").as_bool(), Some(false));
     let text = str_at(&array_at(&reply, "result.content")[0], "text");
     assert!(text.starts_with("tx0 gate: failed: 3 of 8 conditions"), "{text}");
+    assert!(text.contains("  warnings: main.go:15 warning tx0/go:self-assignment: "), "{text}");
+    assert!(text.contains("note: check_changed counts from the start of its session"), "{text}");
+
+    // The same scope as check_changed with since: HEAD gives the same count.
+    let input = [
+        r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"gate","arguments":{"changed":true}}}"#,
+        r#"{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"check_changed","arguments":{"since":"HEAD"}}}"#,
+    ]
+    .join("\n");
+    let run = project.tx0_with_input(&["mcp"], format!("{input}\n").as_bytes());
+    let replies: Vec<_> = run.stdout.lines().map(json).collect();
+    let conditions = array_at(&replies[0], "result.structuredContent.conditions");
+    let new_warnings = conditions
+        .iter()
+        .find(|c| str_at(c, "scope") == "new" && str_at(c, "name") == "warnings")
+        .and_then(|c| c.get("actual"))
+        .and_then(tx0_json::Value::as_u64)
+        .unwrap();
+    let changed = u64_at(&replies[1], "result.structuredContent.summary.blocking")
+        + u64_at(&replies[1], "result.structuredContent.summary.hints");
+    assert_eq!(new_warnings, changed, "{}", replies[1].to_json());
 }

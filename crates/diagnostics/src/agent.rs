@@ -19,7 +19,7 @@ use std::fmt::{self, Write as _};
 
 use crate::diff::edit_hunks_indexed;
 use crate::render::{Current, Located, SourceTexts, locate};
-use crate::{Finding, Severity, Span};
+use crate::{Finding, LineIndex, Severity, Span};
 
 /// Source lines longer than this many characters are cut around the finding.
 const LINE_WINDOW: usize = 160;
@@ -318,9 +318,20 @@ fn one_line(text: &str) -> std::borrow::Cow<'_, str> {
 /// The one-based line number, the line as it is (or a window of it), and a marker line
 /// whose whitespace before the caret repeats the line's own tabs and spaces.
 fn excerpt(located: &Located<'_>, span: Span) -> Option<(u32, String, String)> {
-    let (line_number, _) = located.index.line_column(span.start);
-    let (line_start, line_end) = located.index.line_range(line_number)?;
-    let whole = located.text.get(line_start as usize..line_end as usize)?;
+    excerpt_in(&located.text, &located.index, span)
+}
+
+/// The line `span` starts on, as the agent format shows it under a finding: the line as it
+/// is, or a window of it around the span when it is long, with `...` where it is cut.
+#[must_use]
+pub fn source_line(text: &str, index: &LineIndex, span: Span) -> Option<String> {
+    excerpt_in(text, index, span).map(|(_, line, _)| line)
+}
+
+fn excerpt_in(text: &str, index: &LineIndex, span: Span) -> Option<(u32, String, String)> {
+    let (line_number, _) = index.line_column(span.start);
+    let (line_start, line_end) = index.line_range(line_number)?;
+    let whole = text.get(line_start as usize..line_end as usize)?;
     let whole = whole.strip_suffix('\r').unwrap_or(whole);
     let from = (span.start.max(line_start) - line_start) as usize;
     let to =

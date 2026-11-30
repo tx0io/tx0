@@ -972,7 +972,7 @@ suppress a finding only to make the check pass; tell the user instead.
 | `tx0 explain ID` or `tx0 explain RULE` | what a finding or rule means, and the fix |
 | `tx0 fix --finding ID` | apply the fix of one finding |
 | `tx0 suppress ID --reason TEXT` | suppress one finding, with a reason |
-| `tx0 rules --path FILE` | the rules, and whether each runs on a file |
+| `tx0 rules --path FILE` | the rules that run on a file |
 
 Exit codes: 0 passed, 1 findings fail the gate, 2 usage or configuration error, 3 tx0
 could not run. The optional `tx0.toml` at the root sets the tier, excluded paths, rule

@@ -60,7 +60,8 @@ usage: tx0 <command> [options]
 commands:
   check [PATH...]        check the tree and report what the rules find; PATHs limit the
                          check to some files and directories
-    --format F           human (default), agent (compact, for coding agents), json or sarif
+    --format F           human (default), agent (compact, for coding agents), json (one
+                         JSON object per finding and line, also called NDJSON) or sarif
     --changed            only findings that are new in the changes not yet committed
     --since REV          only findings that are new since the git revision REV
     --new                only findings that are not in the baseline
@@ -68,7 +69,10 @@ commands:
     --delta              compare with the previous check: new, open and fixed findings
     --level L            only findings of level L and above: note, warning or error
     --tier T             use tier T instead of the one in tx0.toml
-    --profile P          check with the profile agent, ci or audit (or none)
+    --profile P          check with a profile, each running at least what the one before
+                         runs: agent (no rules that follow values across files), none
+                         (tx0.toml alone, the default), ci (tier recommended at every
+                         depth) or audit (ci and every security rule)
     --use LIST           choose packs and depth over tx0.toml, such as
                          security:all,style:off,deep:off or
                          security/injection:all:deep,depth:project
@@ -78,7 +82,8 @@ commands:
                          the first PATH with tx0.toml or .git
   fix [PATH...]         apply the fixes that keep behaviour
     --unsafe             also apply fixes that may change behaviour
-    --finding ID         apply the fix of this finding only, safe or not; may be repeated
+    --finding ID         apply the fix of this finding only; may be repeated; an unsafe
+                         fix needs --unsafe as well
     --dry-run            write nothing
     --diff               print the changes as a unified diff
   suppress ID --reason TEXT [--until YYYY-MM-DD]
@@ -112,8 +117,8 @@ commands:
   hook [FILE...]         check files after an edit, for the hooks of coding agents; without
                          FILE, reads the hook's JSON on standard input; prints what the
                          agent introduced in its session on standard error and exits with 2;
-                         checks with the profile agent unless tx0.toml names one or
-                         --profile, --use or --tier say otherwise
+                         checks as tx0 check does, with the profile of [hook] in
+                         tx0.toml if it names one
     --before             note the files before an edit instead, for a hook that runs then;
                          never fails
     --shell              for hooks around shell commands: before one, note when it starts;
@@ -139,8 +144,9 @@ commands:
     --dry-run            show the changes as a diff and write nothing
     --user               also change files outside the repository
   rules [PATH] [--path FILE]
-                         list the rules with their pack, depth, tier and level, and whether
-                         each runs on FILE
+                         list the rules with their pack, depth, tier and level; with
+                         --path, only those that run on FILE
+    --all                with --path, also the rules that do not run on FILE, marked off
     --pack P             only the rules of P: a pack such as security/injection, a theme
                          such as security, or security/*
     --depth D            only the rules of depth D: fast, project or deep
@@ -241,7 +247,7 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Usage(message) => write!(f, "{message}\n\n{USAGE}"),
+            Self::Usage(message) => f.write_str(message),
             Self::Invalid(message) | Self::Feedback(message) => f.write_str(message),
             Self::Io(path, error) => write!(f, "{}: {error}", path.display()),
             Self::Config(path, problems) => {
@@ -265,7 +271,10 @@ pub fn error_text(error: &Error) -> String {
         // The report on standard output already says why.
         Error::Gate(_) => String::new(),
         Error::Config(..) | Error::Feedback(_) => error.to_string(),
-        Error::Usage(_) => format!("{error}\n"),
+        // One line and where the help is: the whole help would bury the line that matters.
+        Error::Usage(_) => {
+            format!("tx0: {error}\nsee `tx0 --help`, or `tx0 COMMAND --help` for one command\n")
+        }
         Error::Invalid(_) | Error::Io(..) | Error::Hook(_) => format!("tx0: {error}\n"),
     }
 }
@@ -416,12 +425,14 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
         ["gate", rest @ ..] => gate::run(rest, &context, out),
         ["fix", rest @ ..] => {
             let mut rest = rest.to_vec();
+            let unsafe_too = take_flag(&mut rest, "--unsafe");
             let options = fix::Options {
-                unsafe_too: take_flag(&mut rest, "--unsafe"),
+                unsafe_too,
                 dry_run: take_flag(&mut rest, "--dry-run"),
                 diff: take_flag(&mut rest, "--diff"),
                 ids: take_all(&mut rest, "--finding")?,
-                named_safe_only: false,
+                named_safe_only: !unsafe_too,
+                unsafe_flag: "--unsafe",
             };
             let root = take_text(&mut rest, "--root")?;
             fix::run(&Target::find(&paths(&rest)?, root)?, &options, &context, out)
@@ -585,10 +596,11 @@ fn watch_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Resul
 fn rules_command(rest: &[&str], out: &mut dyn Write) -> Result<(), Error> {
     let mut rest = rest.to_vec();
     let path = take_text(&mut rest, "--path")?;
+    let all = take_flag(&mut rest, "--all");
     let filter = check::RuleFilter::parse(&mut rest)?;
     let choice = check::Choice::parse(&mut rest)?;
     let root = canonical(&one_path(&rest)?)?;
-    let listing = check::rules_listing(&root, path, &filter, &choice, false)?;
+    let listing = check::rules_listing(&root, path, all, &filter, &choice, false)?;
     out.write_all(listing.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
 }
 
@@ -622,10 +634,7 @@ fn hook_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result
         options.budget = budget;
     }
     let root = take_text(&mut rest, "--root")?;
-    let choice = check::Choice::parse(&mut rest)?;
-    if !choice.is_empty() {
-        options.choice = choice;
-    }
+    options.choice = check::Choice::parse(&mut rest)?.for_hook();
     let files = paths(&rest)?;
     agents::hook(&files, root, &options, context, io::stdin().lock(), out)
 }
@@ -738,7 +747,14 @@ fn duration(text: &str) -> Result<Duration, Error> {
 /// path that starts with `-` can be written as `./-name`.
 fn paths<'a>(args: &[&'a str]) -> Result<Vec<&'a str>, Error> {
     if let Some(option) = args.iter().find(|a| a.starts_with('-')) {
-        return Err(Error::Usage(format!("unknown option `{option}`")));
+        let name = option.split('=').next().unwrap_or(option);
+        let known = [USAGE, REMOTE_USAGE].into_iter().flat_map(str::split_whitespace).filter_map(|word| {
+            let word = word.trim_end_matches([',', ';', ')', '.']);
+            (word.starts_with("--") && word.len() > 2).then_some(word)
+        });
+        let hint =
+            tx0_config::closest(name, known).map_or(String::new(), |c| format!("; did you mean `{c}`?"));
+        return Err(Error::Usage(format!("unknown option `{option}`{hint}")));
     }
     Ok(args.to_vec())
 }
@@ -1143,9 +1159,14 @@ tier = "default"
 # "owasp-top-10" (2021) and "cwe-top-25" (2024). `tx0 rules --preset NAME` lists them.
 # presets = ["owasp-top-10"]
 
-# A profile chooses packs, depth and a tier for one use: "agent" (what `tx0 hook`
-# uses), "ci" or "audit". tx0.toml wins over it.
+# A profile chooses packs, depth and a tier for one use: "agent", "ci", "audit" or
+# "none". tx0.toml wins over it. It applies to every command, `tx0 hook` included.
 # profile = "ci"
+
+# The profile `tx0 hook` uses in place of the one above, such as "agent" to leave out
+# the rules that follow values across files while an agent edits.
+# [hook]
+# profile = "agent"
 
 # Paths that are not checked, as in .gitignore.
 # exclude = ["vendor/**", "third_party/**"]

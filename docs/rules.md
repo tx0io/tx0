@@ -1621,11 +1621,13 @@ Requests, archives and allocations without limits.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/python:request-without-timeout` | recommended | warning | fast | bug, cwe-400 | an HTTP request with `requests` has no timeout |
+| `tx0/python:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 
 #### JavaScript and TypeScript
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/ts:regex-backtracking-on-input` | default | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 | `tx0/ts:large-request-body-limit` | recommended | warning | fast | security | a body parser accepts request bodies larger than 10 MB, which lets clients exhaust memory |
 | `tx0/ts:upload-without-size-limit` | recommended | warning | fast | security | a file upload handler is created without a limit on the size of files |
 
@@ -1635,6 +1637,7 @@ Requests, archives and allocations without limits.
 |---|---|---|---|---|---|
 | `tx0/java:unlimited-upload-size` | recommended | warning | fast | security, cwe-770 | the size of uploaded files or request bodies is left unlimited, so one request can fill memory or disk |
 | `tx0/java:unbounded-archive-entries` | strict | warning | fast | security, cwe-409 | archive entries are read without any check of their size or count, so a small archive can expand to fill memory or disk |
+| `tx0/java:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 
 #### C
 
@@ -1649,12 +1652,16 @@ Requests, archives and allocations without limits.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/php:upload-client-name` | default | error | fast | security, cwe-434 | an uploaded file is stored under the name the client sent |
+| `tx0/php:regex-from-request` | recommended | warning | fast | security, cwe-1333 | a regular expression is built from request input |
+| `tx0/php:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 
 #### C#
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/csharp:request-size-unlimited` | recommended | warning | fast | security, cwe-770 | the limit on the size of request bodies is removed |
+| `tx0/csharp:regex-without-timeout` | strict | warning | fast | security, cwe-1333 | a regular expression built from a variable pattern runs without a timeout |
+| `tx0/csharp:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 
 #### C++
 
@@ -2821,6 +2828,7 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | `tx0/c:floating-loop-counter` | recommended | warning | fast | bug | a loop counts with a floating variable, so rounding changes how often it runs |
 | `tx0/c:integer-division-to-floating` | recommended | warning | fast | bug, cwe-682 | an integer division is stored in a floating variable, after its fraction is already lost |
 | `tx0/c:narrow-product-widened` | recommended | warning | fast | bug, cwe-190 | a product of `int` values is stored in a wider type after it may already have overflowed |
+| `tx0/c:odd-test-on-signed` | recommended | warning | fast | bug | `x % 2 == 1` tests a signed value for being odd, which is false for negative odd numbers |
 | `tx0/c:shift-mixed-with-arithmetic` | recommended | warning | fast | bug | a shift has an unparenthesized `+` or `-` as an operand, which binds tighter than the shift |
 | `tx0/c:signed-one-bit-field` | recommended | warning | fast | bug | a bit-field of one bit has a signed type, so it holds 0 and -1 rather than 0 and 1 |
 | `tx0/c:time-in-narrow-integer` | recommended | warning | fast | bug, cwe-197 | the result of `time` is stored in an integer of 32 bits or fewer, which overflows in 2038 |
@@ -2866,9 +2874,11 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | `tx0/csharp:returned-postfix-increment` | default | warning | fast | bug | a local variable is returned with a postfix `++` or `--`, so the change is lost |
 | `tx0/csharp:rounded-integer-division` | default | warning | fast | bug | an integer division is rounded with `Math.Ceiling`, `Floor`, `Round` or `Truncate`, after its fraction is already gone |
 | `tx0/csharp:shift-range` | default | warning | fast | bug | a shift count is at least the number of bits of the shifted value |
+| `tx0/csharp:unsigned-sign-test` | default | warning | fast | bug | an unsigned value is tested for being negative or non-negative, which has a fixed answer |
 | `tx0/csharp:index-of-above-zero` | recommended | warning | fast | bug | the result of `IndexOf` is tested with `> 0`, which misses a match at the first position |
 | `tx0/csharp:int-product-widened` | recommended | warning | fast | bug | two `int` values are multiplied and the product is stored as `long`, after it may have overflowed |
 | `tx0/csharp:integer-division` | recommended | warning | fast | bug | an integer division is stored in a floating-point variable and loses its fraction |
+| `tx0/csharp:odd-test-with-one` | recommended | warning | fast | bug | a remainder by 2 is compared with 1, which is false for negative odd numbers |
 | `tx0/csharp:midpoint-rounding-default` | strict | warning | fast | bug | `Math.Round` rounds halves to the nearest even number, as no `MidpointRounding` is given |
 
 #### C++
@@ -2962,6 +2972,7 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/ts:closure-over-loop-variable` | recommended | warning | fast | bug | a function created in a loop uses a `var` counter that the loop keeps changing |
 | `tx0/ts:endless-loop` | recommended | warning | fast | bug | a loop with an always-true condition has no `break`, `return` or `throw` |
 | `tx0/ts:fallthrough` | recommended | warning | fast | bug | a case of a switch runs on into the next without a comment saying so |
+| `tx0/ts:for-loop-equality-test` | recommended | warning | fast | bug | a `for` loop that steps by more than one tests its end with `!==`, so it can step past the end and never stop |
 | `tx0/ts:if-after-closing-brace` | recommended | warning | fast | bug | an `if` starts on the line where the previous block closes, which reads like a forgotten `else` |
 | `tx0/ts:loop-runs-once` | recommended | warning | fast | bug | a loop's body always leaves the loop on its first pass |
 | `tx0/ts:unindented-conditional-body` | recommended | warning | fast | bug | the braceless body of an `if` or loop is on the next line but not indented, so it reads as the next statement |
@@ -3156,6 +3167,7 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/go:removes-system-directory` | default | warning | fast | bug | a shared system directory, such as the one for temporary files, is removed with everything in it |
 | `tx0/go:select-run-with-exec` | default | warning | fast | bug | a `SELECT` is run with `Exec`, which discards the rows it returns |
 | `tx0/go:self-assignment` | default | warning | fast | bug | a value is assigned to itself |
+| `tx0/go:shadowed-assertion-else` | default | warning | fast | bug | the `else` branch of a type assertion uses the new variable, which holds a zero value there |
 | `tx0/go:struct-tag` | default | warning | fast | bug | a struct tag is malformed or its fields' names conflict |
 | `tx0/go:trim-cutset-repeats` | default | warning | fast | bug | the set of characters given to `Trim`, `TrimLeft` or `TrimRight` repeats a character, as a prefix or suffix would |
 | `tx0/go:uncatchable-signal` | default | warning | fast | bug | a program asks to handle `SIGKILL` or `SIGSTOP`, which never reach it |
@@ -3224,6 +3236,7 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/ts:duplicate-class-member` | default | warning | fast | bug | a class defines a member twice |
 | `tx0/ts:duplicate-parameter` | default | warning | fast | bug | a function has two parameters of the same name |
 | `tx0/ts:fire-event-on-promise` | default | warning | fast | bug | `fireEvent` is given the promise of a `findBy` query instead of the element |
+| `tx0/ts:membership-test-misuse` | default | warning | fast | bug | the right side of `in` or `instanceof` is a value the operator cannot test against |
 | `tx0/ts:multi-code-point-in-class` | default | warning | fast | bug | a character class contains a character made of several code units or code points, which it splits into separate members |
 | `tx0/ts:ref-used-without-value` | default | warning | fast | bug | a Vue ref is used in arithmetic or a comparison without `.value`, so the ref object is used instead of its value |
 | `tx0/ts:relational-chain` | default | warning | fast | bug | `a < b < c` compares the boolean result of `a < b` with `c` |
@@ -3389,6 +3402,7 @@ Expressions and statements that do not do what they appear to do.
 |---|---|---|---|---|---|
 | `tx0/csharp:component-parameter-not-public` | default | warning | fast | bug | a Blazor `[Parameter]` property is not public, so the component cannot receive it |
 | `tx0/csharp:identical-operands` | default | warning | fast | bug | both operands of a binary operator are the same expression |
+| `tx0/csharp:impossible-mask-test` | default | warning | fast | bug | a value masked with `&` or `\|` is compared with a constant that the mask can never produce |
 | `tx0/csharp:lambda-unsubscribe` | default | warning | fast | bug | a lambda or anonymous method is removed from an event, which removes nothing |
 | `tx0/csharp:overwritten-before-read` | default | warning | fast | bug | a local variable is assigned and then assigned again on the next statement, so the first value is never read |
 | `tx0/csharp:repeated-order-by` | default | warning | fast | bug | `OrderBy` follows `OrderBy`, which discards the first ordering |
@@ -3924,6 +3938,7 @@ Equality, identity, hashing and comparison.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/ts:nan-equality-test` | default | warning | fast | bug | a value is compared with NaN, which equals nothing |
 | `tx0/ts:float-equality` | recommended | warning | fast | bug | a number is compared for equality with a literal that has a fraction, which floating point arithmetic rarely hits exactly |
 | `tx0/ts:negated-equality-operand` | recommended | warning | fast | bug | `!a === b` negates the left operand instead of the comparison |
 
@@ -4046,6 +4061,7 @@ Indexes, iteration, keys and the contents of collections.
 | `tx0/python:iter-method-returns-collection` | default | warning | fast | bug | `__iter__` returns a collection or literal, which is not an iterator |
 | `tx0/python:iterating-non-iterable` | default | warning | fast | bug | a number, `None` or a boolean is iterated or unpacked, which raises `TypeError` |
 | `tx0/python:json-response-non-dict` | default | warning | fast | bug | Django's `JsonResponse` is given a list or tuple without `safe=False`, which raises `TypeError` |
+| `tx0/python:length-sign-test` | default | warning | fast | bug | the result of `len` is tested for being negative, which it never is |
 | `tx0/python:estimator-init-sets-fitted-attribute` | recommended | warning | fast | bug | a scikit-learn estimator's `__init__` sets an attribute ending in `_`, which marks fitted state |
 | `tx0/python:modified-while-iterating` | recommended | warning | fast | bug | a loop adds to or removes from the collection it is walking |
 | `tx0/python:comprehension-key-never-varies` | strict | warning | fast | bug | a dict comprehension uses the same literal key for every element |
@@ -4244,6 +4260,7 @@ Strings, characters, escapes and regular expressions that do not match.
 | `tx0/ts:object-stringified-without-to-string` | recommended | warning | project | bug | an object whose declared type has no `toString` is turned into a string |
 | `tx0/ts:regex-anchor-scope` | recommended | warning | fast | bug | `^` or `$` applies to one alternative of a regular expression while it looks meant for all |
 | `tx0/ts:regex-empty-branch` | recommended | warning | fast | bug | a regular expression has an empty alternative or an empty capturing group |
+| `tx0/ts:stateful-global-regex-test` | recommended | warning | fast | bug | a shared regular expression with the `g` or `y` flag is used with `test` or `exec`, which resume where the last match ended |
 | `tx0/ts:code-unit-string-method` | strict | warning | fast | bug | `charCodeAt` or `String.fromCharCode` works on UTF-16 code units, which splits characters outside the basic plane |
 | `tx0/ts:template-in-string` | strict | warning | fast | bug | a string with quotes contains a `${...}` placeholder, which is not replaced |
 
@@ -5006,14 +5023,12 @@ Regular expressions that backtrack or are compiled again and again.
 | `tx0/python:regex-char-alternation` | strict | warning | fast | performance | a group of a regular expression chooses between single characters with `\|` |
 | `tx0/python:regex-lazy-dot-before-char` | strict | note | fast | performance | a pattern uses a lazy `.*?` or `.+?` followed by one character, where a negated class finds the same text without backtracking |
 | `tx0/python:regex-plain-substitution` | strict | note | fast | performance | `re.sub` replaces a pattern without special characters, which `str.replace` does without a regular expression |
-| `tx0/python:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 | `tx0/python:regex-polynomial-backtracking` | all | note | fast | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 #### JavaScript and TypeScript
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/ts:regex-backtracking-on-input` | default | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 | `tx0/ts:regex-exponential-backtracking` | default | warning | fast | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/ts:regex-nested-repetition` | recommended | warning | fast | security, cwe-1333 | an unbounded repetition in a regular expression contains another one, which can backtrack exponentially |
 | `tx0/ts:regex-polynomial-backtracking` | all | note | fast | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
@@ -5026,7 +5041,6 @@ Regular expressions that backtrack or are compiled again and again.
 | `tx0/java:regex-compiled-in-loop` | recommended | warning | fast | performance | a constant regular expression is compiled inside a loop, so the same pattern is parsed on every pass |
 | `tx0/java:regex-nested-quantifier` | recommended | warning | fast | bug, security, cwe-1333 | a repeated part of a regular expression contains another unbounded repetition, which can take exponential time |
 | `tx0/java:regex-replace-literal` | recommended | warning | fast | performance | `replaceAll` is given a pattern with no regular expression syntax |
-| `tx0/java:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 | `tx0/java:regex-char-alternation` | all | warning | fast | style, performance | a choice between single characters in a regular expression is written with \| instead of a class |
 | `tx0/java:regex-polynomial-backtracking` | all | note | fast | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
@@ -5042,9 +5056,7 @@ Regular expressions that backtrack or are compiled again and again.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/php:regex-exponential-backtracking` | default | warning | fast | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
-| `tx0/php:regex-from-request` | recommended | warning | fast | security, cwe-1333 | a regular expression is built from request input |
 | `tx0/php:regex-for-literal` | strict | note | fast | performance | a regular expression matches only a fixed string |
-| `tx0/php:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 | `tx0/php:regex-char-alternation` | all | warning | fast | style, performance | a choice between single characters in a regular expression is written with \| instead of a class |
 | `tx0/php:regex-polynomial-backtracking` | all | note | fast | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
@@ -5061,8 +5073,6 @@ Regular expressions that backtrack or are compiled again and again.
 |---|---|---|---|---|---|
 | `tx0/csharp:regex-exponential-backtracking` | default | warning | fast | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 | `tx0/csharp:regex-built-in-loop` | recommended | warning | fast | performance | a `Regex` is created inside a loop, so its pattern is parsed again on every round |
-| `tx0/csharp:regex-without-timeout` | strict | warning | fast | security, cwe-1333 | a regular expression built from a variable pattern runs without a timeout |
-| `tx0/csharp:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 | `tx0/csharp:regex-polynomial-backtracking` | all | note | fast | performance, security, cwe-1333 | a regular expression takes quadratic or higher polynomial time on some inputs, confirmed with an input that shows it |
 
 ## Maintainability
@@ -6022,7 +6032,6 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/go:benchmark-n-assigned` | default | warning | fast | bug | a benchmark changes `b.N`, which the testing package sets and divides by |
 | `tx0/go:malformed-test-name` | default | warning | fast | bug | a test function is named so that `go test` never runs it |
 | `tx0/go:parallel-test-sets-env` | default | warning | fast | bug, test | a test calls both `t.Parallel` and `t.Setenv`, which panics |
-| `tx0/go:shadowed-assertion-else` | default | warning | fast | bug | the `else` branch of a type assertion uses the new variable, which holds a zero value there |
 | `tx0/go:testmain-skips-run` | default | warning | fast | bug, test | a `TestMain` that never calls `m.Run`, so none of the package's tests run |
 
 #### Python
@@ -6035,7 +6044,6 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/python:assertion-literal-type-mismatch` | default | warning | fast | bug | a test compares a string literal with a number literal, or text with bytes, which are never equal |
 | `tx0/python:fixture-positional-options` | default | warning | fast | bug | `pytest.fixture` is given its scope as a positional string, which pytest 8 no longer accepts |
 | `tx0/python:fixture-yields-twice` | default | warning | fast | bug | a pytest fixture can reach a second `yield` after the first, which pytest rejects |
-| `tx0/python:length-sign-test` | default | warning | fast | bug | the result of `len` is tested for being negative, which it never is |
 | `tx0/python:mark-on-fixture` | default | warning | fast | bug | a pytest mark is applied to a fixture, where marks have no effect |
 | `tx0/python:mock-check-without-assert` | default | warning | fast | bug | a mock check such as `called_once_with` is written without `assert_`, so it checks nothing |
 | `tx0/python:removed-unittest-alias` | default | warning | fast | bug | a test calls an old alias of a `unittest` assertion, such as `assertEquals`, which Python 3.12 removed |
@@ -6072,20 +6080,16 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/ts:focused-test` | default | warning | fast | bug | a test or suite is marked with `.only`, so the other tests of the file do not run |
 | `tx0/ts:interpolated-inline-snapshot` | default | warning | fast | bug | an inline snapshot is written as a template with substitutions, which the snapshot updater cannot keep |
 | `tx0/ts:literal-only-assertion` | default | warning | fast | bug | an assertion checks a literal against a literal, so its outcome never depends on the code under test |
-| `tx0/ts:membership-test-misuse` | default | warning | fast | bug | the right side of `in` or `instanceof` is a value the operator cannot test against |
-| `tx0/ts:nan-equality-test` | default | warning | fast | bug | a value is compared with NaN, which equals nothing |
 | `tx0/ts:snapshot-in-wait-for` | default | warning | fast | bug | a snapshot is taken inside a callback of `waitFor`, which may write it several times |
 | `tx0/ts:test-table-without-rows` | default | warning | fast | bug | a table of test cases is empty, so the tests it defines never run |
 | `tx0/ts:unawaited-async-assertion` | default | warning | fast | bug | an assertion on a promise with `resolves` or `rejects` is neither awaited nor returned |
 | `tx0/ts:duplicate-test-table-row` | recommended | warning | fast | smell | a table of test cases lists the same row twice |
 | `tx0/ts:early-return-in-test` | recommended | warning | fast | smell | a test returns early without a value, so it passes without checking anything |
 | `tx0/ts:empty-test-title` | recommended | warning | fast | smell | a test or suite has an empty title |
-| `tx0/ts:for-loop-equality-test` | recommended | warning | fast | bug | a `for` loop that steps by more than one tests its end with `!==`, so it can step past the end and never stop |
 | `tx0/ts:literal-widening-assertion` | recommended | warning | fast | smell | a literal is asserted with `as` to the primitive type it already has |
 | `tx0/ts:mock-call-not-at-top-level` | recommended | warning | fast | bug | `jest.mock` or `vi.mock` is called inside a function, where its hoisting does not reach the imports |
 | `tx0/ts:negated-assertion-with-detail` | recommended | warning | fast | bug | a negated Chai assertion also names a detail, so it passes for more reasons than intended |
 | `tx0/ts:oversized-test-timeout` | recommended | warning | fast | bug | a test timeout is set above the largest value timers accept, which Mocha takes to mean no timeout |
-| `tx0/ts:stateful-global-regex-test` | recommended | warning | fast | bug | a shared regular expression with the `g` or `y` flag is used with `test` or `exec`, which resume where the last match ended |
 | `tx0/ts:test-checks-nothing` | recommended | warning | fast | smell | a test runs no code at all, so it passes without checking anything |
 | `tx0/ts:test-sleeps-fixed-time` | recommended | warning | fast | smell | a test waits for a fixed time instead of for the condition it needs |
 | `tx0/ts:ui-test-debug-call` | recommended | warning | fast | smell | a UI test pauses or dumps state with a debugging call left in it |
@@ -6163,7 +6167,6 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/c:assert-side-effect` | recommended | warning | fast | bug | the condition of `assert` changes a variable, which does not happen when assertions are off |
-| `tx0/c:odd-test-on-signed` | recommended | warning | fast | bug | `x % 2 == 1` tests a signed value for being odd, which is false for negative odd numbers |
 
 #### PHP
 
@@ -6195,17 +6198,14 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/csharp:fact-with-parameters` | default | warning | fast | bug | an xUnit `[Fact]` or MSTest `[TestMethod]` has parameters, which nothing supplies |
-| `tx0/csharp:impossible-mask-test` | default | warning | fast | bug | a value masked with `&` or `\|` is compared with a constant that the mask can never produce |
 | `tx0/csharp:test-class-not-public` | default | warning | fast | bug | an MSTest `[TestClass]` is not public, so none of its tests run |
 | `tx0/csharp:test-data-arity` | default | warning | fast | bug | a data row of a test has a different number of values than the test has parameters |
 | `tx0/csharp:test-method-not-public` | default | warning | fast | bug | a method marked as a test is not public, so the test framework does not run it |
 | `tx0/csharp:test-setup-wrong-signature` | default | warning | fast | bug | an MSTest setup or cleanup method has a signature the framework does not accept, so it never runs |
 | `tx0/csharp:unawaited-throws-assertion` | default | error | fast | bug | `Assert.ThrowsAsync` is called without `await`, so the test ends before the assertion is checked |
-| `tx0/csharp:unsigned-sign-test` | default | warning | fast | bug | an unsigned value is tested for being negative or non-negative, which has a fixed answer |
 | `tx0/csharp:constant-assertion` | recommended | warning | fast | bug | an assertion checks a literal, `Assert.True(true)` or the like, so it can never fail or always fails |
 | `tx0/csharp:debug-assert-effect` | recommended | warning | fast | bug | the condition of `Debug.Assert` has an effect, which release builds drop |
 | `tx0/csharp:duplicate-test-data` | recommended | warning | fast | bug | a test has the same data row twice, so one case runs twice and was probably meant to be another |
-| `tx0/csharp:odd-test-with-one` | recommended | warning | fast | bug | a remainder by 2 is compared with 1, which is false for negative odd numbers |
 | `tx0/csharp:test-without-assertion` | recommended | warning | fast | smell | a test method calls no assertion, so it passes as long as nothing throws |
 | `tx0/csharp:theory-without-data` | recommended | warning | fast | bug | an xUnit `[Theory]` has no data attribute, so it has no cases to run |
 | `tx0/csharp:skipped-test-without-reason` | strict | warning | fast | maintainability | a test is skipped or ignored without a reason |
