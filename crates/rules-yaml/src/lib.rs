@@ -62,7 +62,7 @@ pub fn json_pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         parse: tx0_yaml::parse_json,
         symbol,
         symbol_path: Some(SYMBOL),
-        comment_body: |_| "",
+        comments: tx0_rule::comments::NONE,
         skips: json_skips,
         tests: tx0_rule::in_test_directory,
         generated: |_| false,
