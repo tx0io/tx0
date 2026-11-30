@@ -22,6 +22,7 @@ mod await_in_loop;
 mod await_plain_value;
 mod backtick_string_without_placeholder;
 mod bang_after_optional_chain;
+mod bang_on_checked_null;
 mod bare_block;
 mod bitwise_logic;
 mod blanket_lint_disable;
@@ -67,6 +68,7 @@ mod default_before_case;
 mod default_parameter_before_required;
 mod delete_variable;
 mod derived_constructor_super;
+mod digest_compared_with_equals;
 mod discarded_new_value;
 mod dotfiles_served;
 mod duplicate_case;
@@ -90,6 +92,7 @@ mod eqeqeq;
 mod eval_like_call;
 mod explicit_any;
 mod export_never_imported;
+mod exported_api_any;
 mod exported_let;
 mod extra_call_arguments;
 mod fallthrough;
@@ -106,6 +109,8 @@ mod global_number_function;
 mod glued_quoted_strings;
 mod hardcoded_credential;
 mod hardcoded_ip_address;
+mod hardcoded_jwt_secret;
+mod hardcoded_session_secret;
 mod has_own_property_call;
 mod hostname_check_disabled;
 mod html_string_sink;
@@ -170,6 +175,7 @@ mod optional_chain_candidate;
 mod parameter_reassigned;
 mod parse_int_radix;
 mod parse_int_without_radix;
+mod password_hashed_with_digest;
 mod pattern_binds_nothing;
 mod pattern_control_code;
 mod pattern_space_run;
@@ -232,6 +238,8 @@ mod this_alias;
 mod tiny_switch;
 mod tls_verification_disabled;
 mod todo_comment;
+mod token_expiry_ignored;
+mod token_without_expiry;
 mod trim_left_right;
 mod triple_slash_reference;
 mod trivial_type_constraint;
@@ -274,6 +282,7 @@ mod nested_switch;
 mod react;
 mod repeated_string_literal;
 mod sql_built_from_strings;
+mod state_mutated_in_place;
 mod taint_flows;
 mod testing;
 mod too_many_cases;
@@ -359,6 +368,8 @@ mod doubled_parentheses;
 mod duplicate_test_table_row;
 mod duplicate_test_title;
 mod early_return_in_test;
+mod effect_subscription_without_cleanup;
+mod effect_updates_own_dependency;
 mod effect_without_dependencies_sets_state;
 mod emit_without_declaration;
 mod empty_class;
@@ -621,6 +632,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(await_plain_value::AwaitPlainValue::new()),
         Box::new(reject_with_non_error::RejectWithNonError::new()),
         Box::new(derived_constructor_super::DerivedConstructorSuper::new()),
+        Box::new(digest_compared_with_equals::DigestComparedWithEquals::new()),
         Box::new(constructor_adds_nothing::ConstructorAddsNothing::new()),
         Box::new(arrow_bind::ArrowBind::new()),
         Box::new(callback_this::CallbackThis::new()),
@@ -647,6 +659,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(index_of_misuse::IndexOfMisuse::new()),
         Box::new(parse_int_radix::ParseIntRadix::new()),
         Box::new(parse_int_without_radix::ParseIntWithoutRadix::new()),
+        Box::new(password_hashed_with_digest::PasswordHashedWithDigest::new()),
         Box::new(callback_over_holes::CallbackOverHoles::new()),
         Box::new(foreach_result_used::ForeachResultUsed::new()),
         Box::new(discarded_new_value::DiscardedNewValue::new()),
@@ -658,7 +671,9 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
         Box::new(glued_quoted_strings::GluedQuotedStrings::new()),
         Box::new(bang_after_optional_chain::BangAfterOptionalChain::new()),
+        Box::new(bang_on_checked_null::BangOnCheckedNull::new()),
         Box::new(explicit_any::ExplicitAny::new()),
+        Box::new(exported_api_any::ExportedApiAny::new()),
         Box::new(unchecked_bang::UncheckedBang::new()),
         Box::new(cast_through_unknown::CastThroughUnknown::new()),
         Box::new(literal_widening_assertion::LiteralWideningAssertion::new()),
@@ -787,8 +802,11 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(cipher_without_iv::CipherWithoutIv::new()),
         Box::new(tls_verification_disabled::TlsVerificationDisabled::new()),
         Box::new(hardcoded_credential::HardcodedCredential::new()),
+        Box::new(hardcoded_session_secret::HardcodedSessionSecret::new()),
+        Box::new(hardcoded_jwt_secret::HardcodedJwtSecret::new()),
         Box::new(post_message_any_origin::PostMessageAnyOrigin::new()),
         Box::new(sql_built_from_strings::SqlBuiltFromStrings::new()),
+        Box::new(state_mutated_in_place::StateMutatedInPlace::new()),
         Box::new(react_raw_html::ReactRawHtml::new()),
         Box::new(world_writable_mode::WorldWritableMode::new()),
         Box::new(link_target_blank::LinkTargetBlank::new()),
@@ -823,6 +841,8 @@ fn conventions() -> Vec<Box<dyn Rule>> {
         Box::new(function_naming::FunctionNaming::new()),
         Box::new(variable_naming::VariableNaming::new()),
         Box::new(todo_comment::TodoComment::new()),
+        Box::new(token_expiry_ignored::TokenExpiryIgnored::new()),
+        Box::new(token_without_expiry::TokenWithoutExpiry::new()),
         Box::new(blanket_lint_disable::BlanketLintDisable::new()),
         Box::new(commented_out_code::CommentedOutCode::new()),
         Box::new(triple_slash_reference::TripleSlashReference::new()),
@@ -989,6 +1009,8 @@ fn tests() -> Vec<Box<dyn Rule>> {
         Box::new(focused_test::FocusedTest::new()),
         Box::new(skipped_test::SkippedTest::new()),
         Box::new(early_return_in_test::EarlyReturnInTest::new()),
+        Box::new(effect_subscription_without_cleanup::EffectSubscriptionWithoutCleanup::new()),
+        Box::new(effect_updates_own_dependency::EffectUpdatesOwnDependency::new()),
         Box::new(test_checks_nothing::TestChecksNothing::new()),
         Box::new(test_sleeps_fixed_time::TestSleepsFixedTime::new()),
         Box::new(expect_without_matcher::ExpectWithoutMatcher::new()),
