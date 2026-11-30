@@ -314,8 +314,8 @@ pub(crate) fn render_to(
                     writeln!(out, "note: {}", incomplete(path))?;
                 }
             }
-            for skipped in &checked.report.skipped {
-                writeln!(out, "note: {}", skipped.note())?;
+            for note in skip_notes(checked) {
+                writeln!(out, "note: {note}")?;
             }
             Ok(())
         }
@@ -354,8 +354,8 @@ pub(crate) fn render_to(
         }
         Format::Human => {
             // On standard error, apart from the report: the file is not part of it.
-            for skipped in &checked.report.skipped {
-                eprintln!("tx0: {}", skipped.note());
+            for note in skip_notes(checked) {
+                eprintln!("tx0: {note}");
             }
             human(out, tree, checked, outcome, &findings, &ids, &sources)
         }
@@ -503,8 +503,8 @@ pub(crate) fn terminal(
     for path in &report.unreadable {
         note(out, look, &unreadable(path))?;
     }
-    for skipped in &report.skipped {
-        note(out, look, &skipped.note())?;
+    for text in skip_notes(checked) {
+        note(out, look, &text)?;
     }
     if tree.config.gate.at.is_some() {
         match &summary.gate {
@@ -615,6 +615,33 @@ fn gone_json(gone: &Gone) -> String {
     w.field_number("line", gone.line.into()).field_number("column", gone.column.into());
     w.end_object();
     w.finish()
+}
+
+/// Minified files named one by one at most in the notes of the human and agent formats.
+const MINIFIED_NAMED: usize = 3;
+
+/// The notes on skipped files for people and agents: one per file, except that many
+/// minified files the check was not asked for by name are counted on one line. JSON and
+/// SARIF keep one note per file.
+pub(crate) fn skip_notes(checked: &Checked) -> Vec<String> {
+    let skipped = &checked.report.skipped;
+    let named = |s: &&tx0_check::Skipped| checked.scope.contains(&s.path);
+    let minified: Vec<&tx0_check::Skipped> =
+        skipped.iter().filter(|s| s.reason == tx0_check::Skip::Minified).filter(|s| !named(s)).collect();
+    let counted = minified.len() > MINIFIED_NAMED;
+    let mut notes: Vec<String> = skipped
+        .iter()
+        .filter(|s| !counted || s.reason != tx0_check::Skip::Minified || named(s))
+        .map(tx0_check::Skipped::note)
+        .collect();
+    if counted {
+        notes.push(format!(
+            "{} minified files (long lines with little whitespace) skipped, such as {}",
+            minified.len(),
+            minified[0].path
+        ));
+    }
+    notes
 }
 
 /// The JSON lines of the notes on skipped files, one each, which end a JSON report.

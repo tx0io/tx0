@@ -1013,7 +1013,7 @@ fn init_detects_clients_and_leaves_the_home_directory_alone_by_default() {
     assert!(run.stdout.contains(" · Codex CLI, Cursor\n"), "{}", run.stdout);
     assert!(
         run.stdout.contains(
-            "~/.codex/config.toml (tool server `tx0 mcp`) is outside the repository; run with --user"
+            "~/.codex/config.toml is outside the repository and applies to every project; run `tx0 init --agents --user` to add the tool server `tx0 mcp` there"
         ),
         "{}",
         run.stdout

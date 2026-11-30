@@ -633,6 +633,8 @@ pub enum Skip {
     /// Most of it could not be parsed as the language its name says: the language and the
     /// percent of its lines with syntax errors (see [`tx0_rule::unparsable`]).
     Unparsable(&'static str, u8),
+    /// A minified script or style sheet (see [`tx0_rule::vendored::minified`]).
+    Minified,
     /// Not a file: the rules across files of a language took more than their budget for the
     /// whole project, and all their findings are left out (see [`SecondPhase::work`]). The
     /// languages, the files of the project, and the budget in steps.
@@ -646,7 +648,7 @@ impl Skip {
     #[must_use]
     pub fn follows_from_content(&self) -> bool {
         match self {
-            Self::TooLarge(_) | Self::Unparsable(..) | Self::CrossFile(..) => true,
+            Self::TooLarge(_) | Self::Unparsable(..) | Self::Minified | Self::CrossFile(..) => true,
             Self::Budget(budget) => !budget.contains("time limit"),
             Self::Unreadable(_) => false,
         }
@@ -666,6 +668,9 @@ impl Skipped {
                 size.div_ceil(1 << 20)
             ),
             Skip::Budget(budget) => format!("{path}: {budget}, skipped"),
+            Skip::Minified => {
+                format!("{path} is minified (long lines with little whitespace), skipped")
+            }
             Skip::Unparsable(language, percent) => format!(
                 "{path} could not be parsed as {language} ({percent} % of its lines have syntax errors), skipped"
             ),
@@ -1549,10 +1554,8 @@ impl Checker {
             }
             analysis
         });
-        if let Some(percent) = analysis.unparsable {
-            let note =
-                Skipped { path: path.to_owned(), reason: Skip::Unparsable(pack.language.name, percent) }
-                    .note();
+        if let Some(reason) = skip_of(&analysis, pack) {
+            let note = Skipped { path: path.to_owned(), reason }.note();
             return done(skipped_analysis(path, &note));
         }
         // The summary serves only the rules of the second phase, as in a check of the file.
@@ -1723,8 +1726,8 @@ impl Checker {
         let summarize = plan.summarizes();
         let input = |content: Fingerprint, summary| plan.project_input(content, summary);
         if let Some((analysis, weight)) = self.cached(request, &entry.path, key) {
-            if let Some(percent) = analysis.unparsable {
-                return failed(Skip::Unparsable(pack.language.name, percent));
+            if let Some(reason) = skip_of(&analysis, pack) {
+                return failed(reason);
             }
             return Some(FileOutcome {
                 path: entry.path.clone(),
@@ -1786,8 +1789,8 @@ impl Checker {
             Err(budget) => return failed(Skip::Budget(budget)),
         };
         let weight = self.store(request, key, &analysis, sink);
-        if let Some(percent) = analysis.unparsable {
-            return failed(Skip::Unparsable(pack.language.name, percent));
+        if let Some(reason) = skip_of(&analysis, pack) {
+            return failed(reason);
         }
         if let (Some(_), Some(measures)) = (request.cache, measures) {
             for (key, bytes) in tx0_metrics::cache::entries(request.build, pack.language, &content, &measures)
@@ -1963,6 +1966,14 @@ fn within_budget<R>(f: impl FnOnce() -> R) -> Result<R, String> {
             None => panic::resume_unwind(payload),
         }
     })
+}
+
+/// Why a file is skipped for what it holds, as its analysis says.
+fn skip_of(analysis: &Analysis, pack: &LanguagePack) -> Option<Skip> {
+    if analysis.minified {
+        return Some(Skip::Minified);
+    }
+    analysis.unparsable.map(|percent| Skip::Unparsable(pack.language.name, percent))
 }
 
 /// The analysis of a text that was not analysed, with `note` as its only finding, where

@@ -1192,11 +1192,7 @@ pub(crate) fn run(
         checked.report.skipped.iter().all(|s| s.reason.follows_from_content())
             && checked.all.len() <= crate::last::RECORD_FINDINGS
     });
-    let notes: Vec<String> = if human {
-        checked.report.skipped.iter().map(tx0_check::Skipped::note).collect()
-    } else {
-        Vec::new()
-    };
+    let notes: Vec<String> = if human { report::skip_notes(&checked) } else { Vec::new() };
     drop(files);
     // Without `--delta` the report does not depend on the last-run record, so the record is
     // written on another thread while the report is rendered and packed. A kept report is

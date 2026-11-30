@@ -726,6 +726,18 @@ pub struct Analysis {
     /// The file was not checked because most of it could not be parsed: the percent of its
     /// lines that hold syntax errors (see [`unparsable`]).
     pub unparsable: Option<u8>,
+    /// The file was not checked because it is a minified script or style sheet (see
+    /// [`vendored::minified`]).
+    pub minified: bool,
+}
+
+/// The analysis of a file that is left out whole for what it holds, before it is parsed:
+/// minified output, which is said, or a generated file, which is not.
+fn left_out(pack: &LanguagePack, path: &str, text: &str) -> Option<Analysis> {
+    if vendored::minified(path, text) {
+        return Some(Analysis { minified: true, ..Analysis::default() });
+    }
+    (pack.generated)(text).then(Analysis::default)
 }
 
 /// Lines of a file with syntax errors, in percent of its lines that hold anything, above
@@ -907,8 +919,8 @@ pub fn analyze_planned(
     projects: &[Option<String>],
     view: Option<&View>,
 ) -> Analysis {
-    if (pack.generated)(text) {
-        return Analysis::default();
+    if let Some(analysis) = left_out(pack, path, text) {
+        return analysis;
     }
     let tree = (pack.parse)(text.as_bytes());
     analyze_tree(pack, rules, plan, path, text, &tree, projects, view, None).0
@@ -969,8 +981,8 @@ pub fn analyze_planned_measured(
     with_summary: bool,
     flows: bool,
 ) -> Analyzed {
-    if (pack.generated)(text) {
-        return Analyzed::default();
+    if let Some(analysis) = left_out(pack, path, text) {
+        return Analyzed { analysis, ..Analyzed::default() };
     }
     let tree = (pack.parse)(text.as_bytes());
     // A file that is mostly syntax errors is not measured either: it is not in the language.
@@ -991,8 +1003,8 @@ pub fn analyze_and_summarize(
     path: &str,
     text: &str,
 ) -> (Analysis, Option<Summary>) {
-    if (pack.generated)(text) {
-        return (Analysis::default(), None);
+    if let Some(analysis) = left_out(pack, path, text) {
+        return (analysis, None);
     }
     let tree = (pack.parse)(text.as_bytes());
     analyze_tree(pack, rules, &Plan::new(rules), path, text, &tree, &[], None, Some(true))
@@ -1003,7 +1015,7 @@ pub fn analyze_and_summarize(
 #[must_use]
 pub fn summarize(pack: &LanguagePack, path: &str, text: &str, flows: bool) -> Option<Summary> {
     pack.summarize?;
-    if (pack.generated)(text) {
+    if left_out(pack, path, text).is_some() {
         return None;
     }
     let tree = (pack.parse)(text.as_bytes());
@@ -1143,6 +1155,7 @@ fn analyze_tree(
             syntax_errors: tree.errors().len(),
             positions,
             unparsable: None,
+            minified: false,
         },
         summary,
     )

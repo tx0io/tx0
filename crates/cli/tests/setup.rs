@@ -341,8 +341,8 @@ fn files_outside_the_repository_are_written_only_with_user() {
     let run = tx0(&project, &["setup", "--yes"]);
     assert_eq!(run.code, Some(0), "{run:?}");
     for line in [
-        "left out: Codex CLI [codex]\n  ~/.codex/config.toml (tool server `tx0 mcp`) is outside the repository; run with --user",
-        "~/.config/nvim/plugin/tx0.lua (the language server `tx0 lsp`) is outside the repository; run with --user",
+        "left out: Codex CLI [codex]\n  ~/.codex/config.toml is outside the repository and applies to every project; run `tx0 setup --user` to add the tool server `tx0 mcp` there\n",
+        "~/.config/nvim/plugin/tx0.lua is outside the repository and applies to every project; run `tx0 setup --user` to add the language server `tx0 lsp` there\n",
     ] {
         assert!(run.stdout.contains(line), "{line}\n{}", run.stdout);
     }

@@ -969,6 +969,51 @@ fn commands_work_without_a_writable_cache() {
     assert!(std::fs::read_dir(&temp).unwrap().next().is_some(), "the state moved to the temporary directory");
 }
 
+#[test]
+fn minified_scripts_are_skipped_with_a_note() {
+    let project = Project::new();
+    // A minified script with what would be findings, and one written by hand.
+    let packed = format!(
+        "!function(e){{{}}}(window);\n",
+        "var a=e.b||{};eval(a.c);a.d=function(x){return x==x};".repeat(80)
+    );
+    project.write("static/loader.js", &packed);
+    project.write("src/app.js", "function f(x) {\n  return x === x;\n}\nf(1);\n");
+    let all = project.tx0(&["check", "--tier", "all", "--format", "agent"]);
+    assert!(
+        !all.stdout.contains("static/loader.js:") && !all.stdout.contains("\nstatic/loader.js\n"),
+        "{}",
+        all.stdout
+    );
+    assert!(
+        all.stdout
+            .contains("note: static/loader.js is minified (long lines with little whitespace), skipped"),
+        "{}",
+        all.stdout
+    );
+    let json = project.tx0(&["check", "--tier", "all", "--format", "json"]);
+    assert!(json.stdout.contains("\"path\":\"static/loader.js\""), "{}", json.stdout);
+    let named = project.tx0(&["check", "static/loader.js"]);
+    assert!(
+        named.stderr.contains("loader.js is minified (long lines with little whitespace), skipped"),
+        "{named:?}"
+    );
+
+    // Many of them are counted on one line, unless named.
+    for i in 0..5 {
+        project.write(&format!("static/b{i}.js"), &packed);
+    }
+    let many = project.tx0(&["check", "--format", "agent"]);
+    assert!(
+        many.stdout.contains(
+            "note: 6 minified files (long lines with little whitespace) skipped, such as static/b0.js"
+        ),
+        "{}",
+        many.stdout
+    );
+    assert!(!many.stdout.contains("static/b1.js is minified"), "{}", many.stdout);
+}
+
 /// A Flask handler whose input reaches a shell, and a helper that runs a command built from
 /// its parameter, which no input reaches.
 const FLASK_SHELL: &str = "import subprocess\n\nfrom flask import Flask, request\n\napp = Flask(__name__)\n\n\n@app.route(\"/ping\")\ndef ping():\n    host = request.args.get(\"host\")\n    return subprocess.check_output(\"ping -c 1 \" + host, shell=True)\n\n\ndef listing(directory):\n    return subprocess.check_output(\"ls \" + directory, shell=True)\n";

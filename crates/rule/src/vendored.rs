@@ -34,6 +34,39 @@ pub fn path(path: &str) -> bool {
     stem.split(['.', '-']).skip(1).any(|part| part.eq_ignore_ascii_case("min"))
 }
 
+/// The extensions of the files [`minified`] looks at: scripts and style sheets, which tools
+/// minify. Other code with long lines, such as icons as path data, tables or data files, is
+/// written or kept by hand often enough that it is not taken for minified.
+const MINIFIABLE: [&str; 4] = ["js", "mjs", "cjs", "css"];
+
+/// Lines longer than this are not written by hand.
+const LONG_LINE: usize = 500;
+
+/// Files shorter than this are not taken for minified, whatever their lines.
+const LEAST_MINIFIED: usize = 2 << 10;
+
+/// The start of a file that [`minified`] looks at.
+const MINIFIED_SAMPLE: usize = 256 << 10;
+
+/// Whether a script or style sheet (`.js`, `.mjs`, `.cjs`, `.css`) is minified or bundled
+/// output: in its first 256 KiB, lines longer than 500 bytes hold at least half the bytes,
+/// and fewer than one byte in ten is whitespace. Code written by hand has neither.
+#[must_use]
+pub fn minified(path: &str, text: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let Some((_, extension)) = name.rsplit_once('.') else { return false };
+    if !MINIFIABLE.iter().any(|e| extension.eq_ignore_ascii_case(e)) {
+        return false;
+    }
+    let bytes = &text.as_bytes()[..text.len().min(MINIFIED_SAMPLE)];
+    if bytes.len() < LEAST_MINIFIED {
+        return false;
+    }
+    let long: usize = bytes.split(|b| *b == b'\n').map(<[u8]>::len).filter(|n| *n > LONG_LINE).sum();
+    let blank = bytes.iter().filter(|b| b.is_ascii_whitespace()).count();
+    long * 2 >= bytes.len() && blank * 10 < bytes.len()
+}
+
 /// The usual output directories of API documentation generators.
 const DOC_DIRECTORIES: [&str; 4] = ["apidocs", "javadoc", "javadocs", "dokka"];
 
@@ -127,6 +160,21 @@ fn library_banner(lower: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::{path, text};
+
+    #[test]
+    fn minified_scripts_and_style_sheets() {
+        use super::minified;
+        let packed =
+            format!("!function(e){{{}}}(window);\n", "var a=e.b||{};a.c=function(d){return d+1};".repeat(80));
+        assert!(minified("static/loader.js", &packed));
+        assert!(minified("a/b.CSS", &".a{color:red;margin:0}".repeat(200)));
+        assert!(!minified("src/icons.tsx", &packed), "only scripts and style sheets");
+        assert!(!minified("src/short.js", "var a=1;"), "too short to tell");
+        let written = "function add(a, b) {\n  return a + b;\n}\n".repeat(200);
+        assert!(!minified("src/add.js", &written));
+        let data = format!("const icon = \"{}\";\n", "M10 10 L20 20 ".repeat(200));
+        assert!(!minified("src/icon.js", &data), "a long line with spaces is not minified");
+    }
 
     #[test]
     fn documentation_output_paths() {
