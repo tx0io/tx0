@@ -58,7 +58,9 @@ pub(crate) fn key(
         return None;
     }
     let mut hasher = StableHasher::new("tx0 report key v1");
-    hasher.write(env!("CARGO_PKG_VERSION"));
+    // The build, not only the version: a build with other rules under the same version
+    // must not take the report of another.
+    hasher.write(crate::BUILD);
     hasher.write(&tree.root.to_string_lossy().into_owned());
     hasher.write(&fs::read(tree.root.join(CONFIG_FILE)).ok());
     let format = match options.format {

@@ -94,8 +94,11 @@ pub(crate) fn running(_: &Path, _: &crate::Context) -> bool {
 /// where that path is too long for a socket, under a short name in the runtime directory.
 #[cfg_attr(not(unix), allow(dead_code))]
 fn socket(dir: &Path) -> PathBuf {
-    // A daemon of another version would answer as that version: each has its own socket.
-    let path = dir.join(format!("daemon-{}", env!("CARGO_PKG_VERSION")));
+    // A daemon of another build would answer as that build, with its rules, even under the
+    // same version: each build has its own socket.
+    let sources = crate::BUILD.rsplit('+').next().unwrap_or_default();
+    let path =
+        dir.join(format!("daemon-{}-{}", env!("CARGO_PKG_VERSION"), &sources[..sources.len().min(16)]));
     if path.as_os_str().len() <= SOCKET_PATH_LIMIT {
         return path;
     }
