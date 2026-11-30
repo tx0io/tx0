@@ -53,6 +53,35 @@ impl<'a> Flow<'a> {
         self.lowered().bodies.iter().map(|b| &b.body).filter(|b| !b.flags.contains(BodyFlags::OPAQUE))
     }
 
+    /// The bodies of [`Flow::bodies`] with the `FUNCTION_DEF` node of each in
+    /// [`Flow::tree`].
+    pub(crate) fn lowered_bodies(&self) -> impl Iterator<Item = (tx0_syntax::NodeId, &Body)> {
+        self.lowered()
+            .bodies
+            .iter()
+            .filter(|b| !b.body.flags.contains(BodyFlags::OPAQUE))
+            .map(|b| (b.node, &b.body))
+    }
+
+    /// The tree the bodies were lowered from.
+    pub(crate) fn tree<'s>(&'s self, cx: &Context<'a>) -> &'s SyntaxTree
+    where
+        'a: 's,
+    {
+        match &self.expanded {
+            Some(view) => view.tree(),
+            None => cx.tree(),
+        }
+    }
+
+    /// Whether a span of a body is in the function `main`, whose streams and allocations
+    /// the end of the program releases.
+    pub(crate) fn in_main(&self, span: Span) -> bool {
+        self.lowered().bodies.iter().any(|b| {
+            &*b.body.func.path == "main" && b.body.span.start <= span.start && span.end <= b.body.span.end
+        })
+    }
+
     /// Whether the bodies come from the expanded tree.
     pub(crate) fn is_expanded(&self) -> bool {
         self.expanded.is_some()

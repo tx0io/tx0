@@ -3,6 +3,7 @@
 mod arithmetic;
 mod assignment_in_condition;
 mod bitwise_precedence;
+mod c_heritage;
 mod casts;
 mod classes;
 mod common;

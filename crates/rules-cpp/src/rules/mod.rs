@@ -113,12 +113,14 @@ mod goto_into_block;
 mod goto_statement;
 mod hardcoded_password;
 mod heavy_parameter_copied;
+mod hex_escape_swallows_digits;
 mod identical_branches;
 mod identical_operands;
 mod ignored_privilege_change;
 mod implicit_conversion_operator;
 mod implicit_converting_constructor;
 mod impossible_condition;
+mod impossible_mask_comparison;
 mod inline_member_definition;
 mod insecure_temporary_file;
 mod integer_division_to_floating;
@@ -131,6 +133,7 @@ mod leak_on_early_return;
 mod linear_search_in_associative_container;
 mod local_address_in_global;
 mod local_mutex;
+mod logical_operator_with_constant;
 mod loop_condition_never_changes;
 mod loop_counter_assigned;
 mod loop_past_array_end;
@@ -141,6 +144,7 @@ mod macro_for_constant;
 mod macro_parameter_unparenthesized;
 mod malloc_strlen;
 mod manual_mutex_locking;
+mod maybe_uninitialized_read;
 mod member_delete_form_mismatch;
 mod member_initializer_order;
 mod memset_on_class_object;
@@ -148,6 +152,7 @@ mod memset_swapped;
 mod memset_value_truncated;
 mod misleading_indentation;
 mod missing_include_guard;
+mod missing_return_value;
 mod mixed_declarators;
 mod move_of_const;
 mod move_of_forwarding_reference;
@@ -167,6 +172,7 @@ mod null_dereference;
 mod null_macro;
 mod null_on_some_path;
 mod open_create_without_mode;
+mod overflow_check_relies_on_wrap;
 mod overloaded_logical_operator;
 mod override_not_marked;
 mod owning_raw_pointer;
@@ -202,6 +208,7 @@ mod return_std_move;
 mod reversed_compound_assignment;
 mod scanf_unbounded_string;
 mod self_assignment;
+mod self_initialization;
 mod self_move;
 mod setjmp_longjmp;
 mod shadowed_variable;
@@ -213,12 +220,14 @@ mod signed_one_bit_field;
 mod size_compared_with_zero;
 mod sizeof_array_parameter;
 mod sizeof_container;
+mod sizeof_division_mismatch;
 mod sizeof_pointer_allocation;
 mod sizeof_pointer_length;
 mod smart_pointer_array_mismatch;
 mod smart_pointer_from_get;
 mod smart_pointer_from_new;
 mod smart_pointer_get_tested;
+mod smart_pointer_of_c_allocation;
 mod smart_pointer_to_local;
 mod source_file_included;
 mod sprintf_reads_destination;
@@ -227,12 +236,14 @@ mod static_in_anonymous_namespace;
 mod std_bind;
 mod stray_semicolon;
 mod stream_endl;
+mod stream_not_closed;
 mod string_append_by_concatenation;
 mod string_compared_with_null;
 mod string_comparison;
 mod string_constructor_arguments_swapped;
 mod string_find_as_condition;
 mod string_from_null;
+mod string_list_missing_comma;
 mod string_literal_plus_integer;
 mod string_literal_pointer;
 mod string_literal_write;
@@ -565,6 +576,17 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(loop_condition_never_changes::LoopConditionNeverChanges::new()),
         Box::new(linear_search_in_associative_container::LinearSearchInAssociativeContainer::new()),
         Box::new(copy_constructor_skips_base::CopyConstructorSkipsBase::new()),
+        Box::new(self_initialization::SelfInitialization::new()),
+        Box::new(missing_return_value::MissingReturnValue::new()),
+        Box::new(stream_not_closed::StreamNotClosed::new()),
+        Box::new(maybe_uninitialized_read::MaybeUninitializedRead::new()),
+        Box::new(hex_escape_swallows_digits::HexEscapeSwallowsDigits::new()),
+        Box::new(impossible_mask_comparison::ImpossibleMaskComparison::new()),
+        Box::new(logical_operator_with_constant::LogicalOperatorWithConstant::new()),
+        Box::new(string_list_missing_comma::StringListMissingComma::new()),
+        Box::new(sizeof_division_mismatch::SizeofDivisionMismatch::new()),
+        Box::new(overflow_check_relies_on_wrap::OverflowCheckReliesOnWrap::new()),
+        Box::new(smart_pointer_of_c_allocation::SmartPointerOfCAllocation::new()),
     ]
 }
 
