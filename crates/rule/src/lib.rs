@@ -1171,7 +1171,21 @@ fn positions(
 /// Applies the suppressions of an analysis. `today` decides which have expired.
 #[must_use]
 pub fn finish(analysis: Analysis, path: &str, today: Date) -> FileReport {
-    let outcome = suppress::apply_at(analysis.findings, &analysis.lines, &analysis.directives, today);
+    finish_where_run(analysis, path, today, &|_| true)
+}
+
+/// Like [`finish`], for a check in which not every rule ran on the file: `ran` says whether
+/// a rule pattern of a suppression names a rule that ran, or no known rule (see
+/// [`suppress::apply_where_run`]).
+#[must_use]
+pub fn finish_where_run(
+    analysis: Analysis,
+    path: &str,
+    today: Date,
+    ran: &dyn Fn(&str) -> bool,
+) -> FileReport {
+    let outcome =
+        suppress::apply_where_run(analysis.findings, &analysis.lines, &analysis.directives, today, ran);
     let mut problems = analysis.problems;
     problems.extend(outcome.problems);
     let mut problems: Vec<Finding> = problems.iter().map(|p| problem_finding(path, p)).collect();

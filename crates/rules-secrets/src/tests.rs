@@ -345,3 +345,18 @@ fn code_is_read_only_in_its_long_tokens_and_comments() {
     let all = Enabled::all();
     assert_eq!(scan_tree(&tree, text.as_bytes(), false, &all), scan(text.as_bytes(), false, &all));
 }
+
+/// The note does not claim the secret is in the history: the rule cannot know whether the
+/// file was ever committed.
+#[test]
+fn the_note_does_not_claim_a_commit() {
+    let pack = pack_with(Vec::new());
+    let text = "db_password = \"Tr0ub4dor&3x\"\n";
+    let found = run(&pack, &detector(custom("hardcoded-password")), text).findings;
+    assert_eq!(found.len(), 1);
+    assert!(
+        found[0].notes[0]
+            .starts_with("move it to a secret store or the environment; if it was ever committed")
+    );
+    assert!(!found[0].notes[0].contains(": it is in the history"));
+}

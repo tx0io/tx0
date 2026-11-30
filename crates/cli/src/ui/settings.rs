@@ -311,8 +311,8 @@ impl Settings {
                 "profile",
                 profile.to_owned(),
                 Self::at(config.profile.and_then(|(_, at)| at)),
-                "A named choice of packs, depth and tier: agent (what tx0 hook uses), ci or audit. \
-                 tx0.toml wins over it.",
+                "A named choice of packs, depth and tier for every command: agent, ci or audit, \
+                 each running at least what the one before runs. tx0.toml wins over it.",
                 Edit::Choice { place: Place::top(), key: "profile".into(), options, default: "none".into() },
             ),
             Row::new(

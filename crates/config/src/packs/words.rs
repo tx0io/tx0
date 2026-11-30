@@ -1145,4 +1145,20 @@ pub(super) const EXCEPTIONS: &[(&str, &str)] = &[
     ("unitless-length", "reliability/api-misuse"),
     ("content-on-element", "reliability/api-misuse"),
     ("empty-selector-in-list", "reliability/logic"),
+    // Patterns that backtrack on input are a denial of service, not a matter of speed.
+    ("regex-backtracking-on-input", "security/denial-of-service"),
+    ("regex-from-request", "security/denial-of-service"),
+    ("regex-without-timeout", "security/denial-of-service"),
+    // A test here is a condition, not a unit test.
+    ("nan-equality-test", "reliability/equality"),
+    ("membership-test-misuse", "reliability/logic"),
+    ("length-sign-test", "reliability/collections"),
+    ("unsigned-sign-test", "reliability/arithmetic"),
+    ("odd-test-on-signed", "reliability/arithmetic"),
+    ("odd-test-with-one", "reliability/arithmetic"),
+    ("impossible-mask-test", "reliability/logic"),
+    ("for-loop-equality-test", "reliability/control-flow"),
+    ("stateful-global-regex-test", "reliability/strings-and-regex"),
+    // A type assertion of Go, not an assertion of a test.
+    ("shadowed-assertion-else", "reliability/logic"),
 ];

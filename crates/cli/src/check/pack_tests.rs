@@ -155,17 +155,85 @@ fn configurations_without_packs_resolve_as_before() {
 }
 
 #[test]
-fn the_hook_uses_the_agent_profile_unless_told_otherwise() {
-    let mut config = Config::parse("tier = \"strict\"\n").unwrap();
-    Choice::for_hook().apply(&mut config).unwrap();
-    assert_eq!(config.profile.map(|(n, _)| n), Some("agent"));
-    let mut named = Config::parse("profile = \"ci\"\n").unwrap();
-    Choice::for_hook().apply(&mut named).unwrap();
-    assert_eq!(named.profile.map(|(n, _)| n), Some("ci"));
+fn the_hook_uses_the_configuration_of_every_other_command_unless_hook_names_a_profile() {
+    let hook = || Choice::default().for_hook();
+    // Without [hook], the hook resolves what `tx0 check` resolves.
+    for text in ["tier = \"strict\"\n", "profile = \"ci\"\n", "profile = \"none\"\n", ""] {
+        let mut checked = Config::parse(text).unwrap();
+        Choice::default().apply(&mut checked).unwrap();
+        let mut hooked = Config::parse(text).unwrap();
+        hook().apply(&mut hooked).unwrap();
+        assert_eq!(checked, hooked, "{text}");
+        assert_eq!(
+            Choice::default().digest_text(&Config::parse(text).unwrap()),
+            hook().digest_text(&Config::parse(text).unwrap())
+        );
+    }
+    // [hook] names the hook's profile; other commands do not take it.
+    let text = "profile = \"ci\"\n[hook]\nprofile = \"agent\"\n";
+    let mut hooked = Config::parse(text).unwrap();
+    hook().apply(&mut hooked).unwrap();
+    assert_eq!(hooked.profile.map(|(n, _)| n), Some("agent"));
+    let mut checked = Config::parse(text).unwrap();
+    Choice::default().apply(&mut checked).unwrap();
+    assert_eq!(checked.profile.map(|(n, _)| n), Some("ci"));
+    assert_ne!(hook().digest_text(&checked), Choice::default().digest_text(&checked));
+    // `none` in [hook] takes the profile away for the hook alone; --profile wins over [hook].
+    let mut none = Config::parse("profile = \"ci\"\n[hook]\nprofile = \"none\"\n").unwrap();
+    hook().apply(&mut none).unwrap();
+    assert_eq!((none.profile, none.tier), (None, tx0_config::Tier::Default));
+    assert!(none.packs.is_empty() && none.depth.is_empty());
+    let mut told = Config::parse(text).unwrap();
+    Choice { profile: Some("audit".into()), ..Choice::default() }.for_hook().apply(&mut told).unwrap();
+    assert_eq!(told.profile.map(|(n, _)| n), Some("audit"));
     let mut none = Config::parse("tier = \"strict\"\n").unwrap();
     Choice { profile: Some("none".into()), ..Choice::default() }.apply(&mut none).unwrap();
     assert_eq!(none.profile, None);
     assert!(none.packs.is_empty());
+}
+
+#[test]
+fn the_agent_profile_leaves_no_pack_out_only_the_deepest_rules() {
+    let checker = checker();
+    let catalog = checker.catalog();
+    let plain = Config::default();
+    let mut agent = Config::default();
+    agent.use_profile("agent", None).unwrap();
+    for rule in catalog.rules() {
+        let before = resolve_rule(catalog, &plain, "src/a", &rule.id).unwrap().enabled();
+        let after = resolve_rule(catalog, &agent, "src/a", &rule.id).unwrap().enabled();
+        assert_eq!(after, before && rule.depth != Depth::Deep, "{}", rule.id);
+    }
+}
+
+#[test]
+fn each_profile_runs_at_least_the_rules_of_the_one_before() {
+    let checker = checker();
+    let catalog = checker.catalog();
+    let files = [
+        "",
+        "tier = \"strict\"\n",
+        "tier = \"all\"\n",
+        "[packs]\nstyle = \"off\"\nsecurity = \"strict\"\n",
+        "[depth]\ndefault = \"fast\"\n",
+    ];
+    for text in files {
+        let configs: Vec<Config> = ["agent", "none", "ci", "audit"]
+            .iter()
+            .map(|name| {
+                let mut config = Config::parse(text).unwrap();
+                Choice { profile: Some((*name).to_owned()), ..Choice::default() }.apply(&mut config).unwrap();
+                config
+            })
+            .collect();
+        for rule in catalog.rules() {
+            let on: Vec<bool> = configs
+                .iter()
+                .map(|c| resolve_rule(catalog, c, "src/a", &rule.id).unwrap().enabled())
+                .collect();
+            assert!(on.windows(2).all(|w| !w[0] || w[1]), "{} under {text:?}: {on:?}", rule.id);
+        }
+    }
 }
 
 #[test]
@@ -212,7 +280,7 @@ fn presets_turn_on_their_rules_and_are_listed() {
         }
         // A pack entry decides again, and depth still applies.
         let mut agent = Config::parse(&format!("presets = [\"{name}\"]\n")).unwrap();
-        Choice::for_hook().apply(&mut agent).unwrap();
+        Choice { profile: Some("agent".into()), ..Choice::default() }.apply(&mut agent).unwrap();
         for rule in selected.iter().filter(|r| r.depth == Depth::Deep) {
             assert!(!resolve_rule(catalog, &agent, "src/a", &rule.id).unwrap().enabled(), "{}", rule.id);
         }
@@ -220,12 +288,13 @@ fn presets_turn_on_their_rules_and_are_listed() {
 
     let dir = project("presets", "presets = [\"cwe-top-25\"]\n");
     let filter = super::RuleFilter { preset: Some("cwe-top-25".into()), ..Default::default() };
-    let listing = super::rules_listing_with(&checker, &dir, None, &filter, &Choice::default(), true).unwrap();
+    let listing =
+        super::rules_listing_with(&checker, &dir, None, false, &filter, &Choice::default(), true).unwrap();
     let preset = catalog.preset("cwe-top-25").unwrap();
     assert_eq!(listing.lines().count(), catalog.rules().filter(|r| preset.selects(r)).count());
     let unknown = super::RuleFilter { preset: Some("cwe-top-52".into()), ..Default::default() };
-    let error =
-        super::rules_listing_with(&checker, &dir, None, &unknown, &Choice::default(), false).unwrap_err();
+    let error = super::rules_listing_with(&checker, &dir, None, false, &unknown, &Choice::default(), false)
+        .unwrap_err();
     assert!(error.to_string().contains("cwe-top-25"), "{error}");
 
     let packs = super::packs_listing(&dir, &Choice::default(), false).unwrap();

@@ -150,9 +150,26 @@ fn usage_errors_exit_with_two() {
     ] {
         let run = project.tx0(args);
         assert_eq!(run.code, Some(2), "{args:?}: {run:?}");
-        assert!(run.stderr.contains("usage: tx0 <command>"), "{args:?}: {}", run.stderr);
+        assert!(
+            run.stderr.starts_with("tx0: ")
+                && run.stderr.ends_with("see `tx0 --help`, or `tx0 COMMAND --help` for one command\n"),
+            "{args:?}: {}",
+            run.stderr
+        );
+        assert_eq!(
+            run.stderr.lines().count(),
+            2,
+            "one line and a pointer to the help, not the help: {}",
+            run.stderr
+        );
         assert!(run.stdout.is_empty(), "{args:?}: {}", run.stdout);
     }
+    let typo = project.tx0(&["check", "--max-finding", "3"]);
+    assert!(
+        typo.stderr.starts_with("tx0: unknown option `--max-finding`; did you mean `--max-findings`?\n"),
+        "{}",
+        typo.stderr
+    );
 }
 
 #[test]
@@ -283,7 +300,7 @@ fn suppressions_need_reasons_and_expire() {
 
     for (comment, problem) in [
         ("tx0: ignore[tx0/go:self-assignment]", "this suppression gives no reason"),
-        ("tx0: ignore[tx0/go:unreachable-code] reason=\"wrong rule\"", "this suppression matches no finding"),
+        ("tx0: ignore[tx0/go:nan-comparison] reason=\"wrong rule\"", "this suppression matches no finding"),
         ("tx0: ignore[tx0/go:no-such-rule] reason=\"unknown rule\"", "this suppression matches no finding"),
         ("tx0: ignore[self-assignment] reason=\"x\"", "this suppression cannot be read"),
     ] {
@@ -300,6 +317,38 @@ fn suppressions_need_reasons_and_expire() {
         assert_eq!(problems.len(), 1, "{comment}: {}", run.stdout);
         assert!(problems[0].starts_with(problem), "{comment}: {problems:?}");
     }
+
+    // A rule that does not run in this check, here one of the tier strict, could not have
+    // found anything: its suppression is not reported as matching no finding. With the
+    // tier that runs it, it is.
+    for comment in [
+        "tx0: ignore[tx0/go:unreachable-code] reason=\"not run\"",
+        "tx0: ignore[tx0/go:unreachable-code, tx0/go:redundant-break] reason=\"not run\"",
+    ] {
+        project.write("main.go", with(comment));
+        let quiet = project.tx0(&["check", "--format", "json"]);
+        assert!(!quiet.stdout.contains("tx0/core:suppression"), "{comment}: {}", quiet.stdout);
+        let strict = project.tx0(&["check", "--format", "json", "--tier", "strict"]);
+        assert!(
+            strict.stdout.contains("this suppression matches no finding"),
+            "{comment}: {}",
+            strict.stdout
+        );
+    }
+    // One rule that runs is enough for a list to be reported.
+    project
+        .write("main.go", with("tx0: ignore[tx0/go:unreachable-code, tx0/go:nan-comparison] reason=\"x\""));
+    let mixed = project.tx0(&["check", "--format", "json"]);
+    assert!(mixed.stdout.contains("this suppression matches no finding"), "{}", mixed.stdout);
+    // A path the configuration leaves out of a rule is like a rule that does not run.
+    project.write(
+        "tx0.toml",
+        "[[overrides]]\npaths = [\"main.go\"]\nrules = { \"tx0/go:nan-comparison\" = \"off\" }\n",
+    );
+    project.write("main.go", with("tx0: ignore[tx0/go:nan-comparison] reason=\"off here\""));
+    let off = project.tx0(&["check", "--format", "json"]);
+    assert!(!off.stdout.contains("tx0/core:suppression"), "{}", off.stdout);
+    std::fs::remove_file(project.root().join("tx0.toml")).unwrap();
 }
 
 #[test]
@@ -349,7 +398,7 @@ fn since_reports_only_changed_lines_and_untracked_files() {
 
     let bad = project.tx0(&["check", "--since", "no-such-revision"]);
     assert_eq!(bad.code, Some(2), "{bad:?}");
-    assert!(bad.stderr.starts_with("--since no-such-revision: git diff"), "{}", bad.stderr);
+    assert!(bad.stderr.starts_with("tx0: --since no-such-revision: git diff"), "{}", bad.stderr);
 }
 
 #[test]
@@ -422,7 +471,15 @@ fn rules_lists_every_pack_and_what_runs_on_a_path() {
     assert_eq!(sorted.len(), ids.len(), "every rule once");
 
     project.write("tx0.toml", "[rules]\n\"tx0/go:self-assignment\" = \"off\"\n");
-    let on_path = project.tx0(&["rules", "--path", "main.go"]);
+    let only = project.tx0(&["rules", "--path", "main.go"]);
+    assert!(
+        only.stdout.lines().all(|l| l.contains("  runs ")),
+        "with a path, only what runs: {}",
+        only.stdout
+    );
+    assert!(only.stdout.contains("tx0/go:identical-operands "), "{}", only.stdout);
+    assert!(only.stdout.len() < 100_000, "{} bytes", only.stdout.len());
+    let on_path = project.tx0(&["rules", "--path", "main.go", "--all"]);
     assert_eq!(on_path.code, Some(0));
     let line =
         |id: &str| on_path.stdout.lines().find(|l| l.starts_with(&format!("{id} "))).unwrap().to_owned();
@@ -453,7 +510,7 @@ fn rules_lists_every_pack_and_what_runs_on_a_path() {
         .collect();
     assert!(!runs.is_empty() && runs.iter().all(|id| id.starts_with("tx0/secrets:")), "{runs:?}");
     let image = project.tx0(&["rules", "--path", "logo.png"]);
-    assert!(!image.stdout.contains("  runs "), "no rule runs on an image");
+    assert!(image.stdout.is_empty(), "no rule runs on an image: {}", image.stdout);
 }
 
 #[test]
@@ -474,7 +531,7 @@ fn explain_names_the_deciding_lines() {
 
     let unknown = project.tx0(&["explain", "tx0/go:nope", "a.go"]);
     assert_eq!(unknown.code, Some(2));
-    assert!(unknown.stderr.starts_with("no rule `tx0/go:nope` is installed\n"), "{}", unknown.stderr);
+    assert!(unknown.stderr.starts_with("tx0: no rule `tx0/go:nope` is installed\n"), "{}", unknown.stderr);
 }
 
 #[test]
