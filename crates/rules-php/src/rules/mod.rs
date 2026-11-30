@@ -77,6 +77,7 @@ mod boolean_flag_parameter;
 mod boolean_literal_comparison;
 mod call_user_func_literal;
 mod captured_variable_modified;
+mod case_equal_to_earlier_case;
 mod case_terminated_by_semicolon;
 mod catch_generic_exception;
 mod check_result_ignored;
@@ -97,6 +98,7 @@ mod column_name_from_request;
 mod command_from_request;
 mod commented_out_code;
 mod comparison_result_as_one;
+mod complex_regex;
 mod compound_assignment;
 mod concatenation_with_arithmetic;
 mod constant_assignment_condition;
@@ -165,6 +167,7 @@ mod function_length;
 mod global_statement;
 mod globals_array_access;
 mod goto_statement;
+mod grapheme_in_regex_class;
 mod hardcoded_credential;
 mod hardcoded_encryption_key;
 mod hardcoded_ip_address;
@@ -255,11 +258,32 @@ mod raw_query_fragment_concatenation;
 mod redirect_from_request;
 mod redirect_without_exit;
 mod redundant_boolean_conditional;
+mod regex;
+mod regex_anchor_binds_one_alternative;
 mod regex_backtracking;
+mod regex_char_alternation;
+mod regex_contradictory_lookahead;
 mod regex_delimiter;
+mod regex_duplicate_alternative;
+mod regex_duplicate_class_member;
+mod regex_empty_alternative;
+mod regex_empty_group;
+mod regex_empty_repeat;
 mod regex_eval_modifier;
 mod regex_for_literal;
 mod regex_from_request;
+mod regex_lazy_at_end;
+mod regex_multibyte_without_utf;
+mod regex_possessive_starves;
+mod regex_redundant_group;
+mod regex_redundant_quantifier;
+mod regex_repeated_spaces;
+mod regex_replacement_missing_group;
+mod regex_single_member_class;
+mod regex_unmatchable_anchor;
+mod regex_unmatched_backreference;
+mod regex_verbose_construct;
+mod reluctant_any_before_delimiter;
 mod remote_include_enabled;
 mod removed_cast;
 mod removed_function;
@@ -338,7 +362,15 @@ mod weak_password_cost;
 mod weak_password_hash;
 mod weak_rsa_key;
 mod weak_tls_version;
+mod wordpress_config;
 mod world_writable_permission;
+mod wp_auto_update_disabled;
+mod wp_constant_after_settings;
+mod wp_hardening_disabled;
+mod wp_misspelled_constant;
+mod wp_repair_enabled;
+mod wp_unfiltered_uploads;
+mod wp_weak_secret_key;
 mod wrong_loop_direction;
 mod xml_external_entities;
 mod yoda_condition;
@@ -364,6 +396,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(errors());
     rules.extend(style());
     rules.extend(sizes());
+    rules.extend(regexes());
     rules
 }
 
@@ -400,6 +433,7 @@ fn basics() -> Vec<Box<dyn Rule>> {
         Box::new(identical_branches::IdenticalBranches::new()),
         Box::new(duplicate_array_key::DuplicateArrayKey::new()),
         Box::new(duplicate_case::DuplicateCase::new()),
+        Box::new(case_equal_to_earlier_case::CaseEqualToEarlierCase::new()),
         Box::new(constant_assignment_condition::ConstantAssignmentCondition::new()),
         Box::new(unreachable_code::UnreachableCode::new()),
         Box::new(stray_semicolon_body::StraySemicolonBody::new()),
@@ -669,6 +703,13 @@ fn frameworks() -> Vec<Box<dyn Rule>> {
         Box::new(raw_query_fragment_concatenation::RawQueryFragmentConcatenation::new()),
         Box::new(ajax_handler_without_nonce::AjaxHandlerWithoutNonce::new()),
         Box::new(ajax_handler_without_capability::AjaxHandlerWithoutCapability::new()),
+        Box::new(wp_repair_enabled::WpRepairEnabled::new()),
+        Box::new(wp_unfiltered_uploads::WpUnfilteredUploads::new()),
+        Box::new(wp_hardening_disabled::WpHardeningDisabled::new()),
+        Box::new(wp_auto_update_disabled::WpAutoUpdateDisabled::new()),
+        Box::new(wp_weak_secret_key::WpWeakSecretKey::new()),
+        Box::new(wp_constant_after_settings::WpConstantAfterSettings::new()),
+        Box::new(wp_misspelled_constant::WpMisspelledConstant::new()),
     ]
 }
 
@@ -737,6 +778,34 @@ fn sizes() -> Vec<Box<dyn Rule>> {
         Box::new(property_count::PropertyCount::new()),
         Box::new(cognitive_complexity::CognitiveComplexity::new()),
         Box::new(class_dependency_count::ClassDependencyCount::new()),
+    ]
+}
+
+/// What the patterns given to the `preg_*` functions say, read as PCRE reads them.
+fn regexes() -> Vec<Box<dyn Rule>> {
+    vec![
+        Box::new(regex_empty_repeat::RegexEmptyRepeat::new()),
+        Box::new(regex_duplicate_alternative::RegexDuplicateAlternative::new()),
+        Box::new(regex_unmatchable_anchor::RegexUnmatchableAnchor::new()),
+        Box::new(regex_anchor_binds_one_alternative::RegexAnchorBindsOneAlternative::new()),
+        Box::new(regex_unmatched_backreference::RegexUnmatchedBackreference::new()),
+        Box::new(regex_contradictory_lookahead::RegexContradictoryLookahead::new()),
+        Box::new(regex_possessive_starves::RegexPossessiveStarves::new()),
+        Box::new(grapheme_in_regex_class::GraphemeInRegexClass::new()),
+        Box::new(regex_empty_alternative::RegexEmptyAlternative::new()),
+        Box::new(regex_multibyte_without_utf::RegexMultibyteWithoutUtf::new()),
+        Box::new(regex_replacement_missing_group::RegexReplacementMissingGroup::new()),
+        Box::new(regex_lazy_at_end::RegexLazyAtEnd::new()),
+        Box::new(regex_duplicate_class_member::RegexDuplicateClassMember::new()),
+        Box::new(regex_empty_group::RegexEmptyGroup::new()),
+        Box::new(regex_single_member_class::RegexSingleMemberClass::new()),
+        Box::new(regex_char_alternation::RegexCharAlternation::new()),
+        Box::new(regex_redundant_group::RegexRedundantGroup::new()),
+        Box::new(regex_redundant_quantifier::RegexRedundantQuantifier::new()),
+        Box::new(regex_repeated_spaces::RegexRepeatedSpaces::new()),
+        Box::new(regex_verbose_construct::RegexVerboseConstruct::new()),
+        Box::new(reluctant_any_before_delimiter::ReluctantAnyBeforeDelimiter::new()),
+        Box::new(complex_regex::ComplexRegex::new()),
     ]
 }
 

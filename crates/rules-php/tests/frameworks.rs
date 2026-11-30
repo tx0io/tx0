@@ -213,3 +213,119 @@ function edit_item()
 "#,
     );
 }
+
+#[test]
+fn wp_repair_enabled() {
+    example(
+        "wp-repair-enabled",
+        r#"<?php
+define('WP_ALLOW_REPAIR', true); // want "repair page is open to everyone"
+define('WP_ALLOW_REPAIR', false);
+define('WP_ALLOW_REPAIR', getenv('WP_ALLOW_REPAIR'));
+$config->define('WP_ALLOW_REPAIR', true);
+"#,
+    );
+}
+
+#[test]
+fn wp_unfiltered_uploads() {
+    example(
+        "wp-unfiltered-uploads",
+        r#"<?php
+define('ALLOW_UNFILTERED_UPLOADS', true); // want "uploads of any file type"
+define('ALLOW_UNFILTERED_UPLOADS', false);
+define('ALLOW_UNFILTERED_HTML', true);
+"#,
+    );
+}
+
+#[test]
+fn wp_hardening_disabled() {
+    example(
+        "wp-hardening-disabled",
+        r#"<?php
+define('DISALLOW_FILE_EDIT', false); // want "`DISALLOW_FILE_EDIT` is false, so the theme and plugin editors stay on"
+define('FORCE_SSL_ADMIN', false); // want "plain HTTP"
+define('DISALLOW_FILE_EDIT', true);
+define('DISALLOW_FILE_MODS', true);
+define('DISALLOW_UNFILTERED_HTML', $is_single_admin);
+define('WP_DEBUG', false);
+if (!defined('FORCE_SSL_ADMIN')) {
+    define('FORCE_SSL_ADMIN', false);
+}
+"#,
+    );
+}
+
+#[test]
+fn wp_auto_update_disabled() {
+    example(
+        "wp-auto-update-disabled",
+        r#"<?php
+define('AUTOMATIC_UPDATER_DISABLED', true); // want "`AUTOMATIC_UPDATER_DISABLED` turns off automatic updates"
+define('WP_AUTO_UPDATE_CORE', false); // want "`WP_AUTO_UPDATE_CORE` turns off automatic updates"
+define('WP_AUTO_UPDATE_CORE', 'minor');
+define('WP_AUTO_UPDATE_CORE', true);
+define('AUTOMATIC_UPDATER_DISABLED', false);
+"#,
+    );
+}
+
+#[test]
+fn wp_weak_secret_key() {
+    example(
+        "wp-weak-secret-key",
+        r#"<?php
+define('AUTH_KEY', 'put your unique phrase here'); // want "`AUTH_KEY` still has the text of the sample configuration"
+define('NONCE_SALT', ''); // want "`NONCE_SALT` is empty"
+define('LOGGED_IN_KEY', 'changeme'); // want "`LOGGED_IN_KEY` is too short"
+define('SECURE_AUTH_KEY', 'n#5W]x~4@?Kz0+L$wq|Yp7^aM2!dC9&bR6*eT3%gU8(hJ1)iO_vF<sE>yN/kG.lH');
+define('AUTH_SALT', getenv('AUTH_SALT'));
+define('MY_PLUGIN_KEY', 'x');
+"#,
+    );
+    let pack = pack_with(Vec::new());
+    let rule = common::rule("wp-weak-secret-key");
+    let text = "<?php\ndefine('AUTH_KEY', 'put your unique phrase here');\n";
+    let setup = tx0_rule::testing::Setup { path: "wp-config-sample.php", ..Default::default() };
+    assert!(tx0_rule::testing::run_as(&pack, rule.as_ref(), text, &setup).findings.is_empty());
+}
+
+#[test]
+fn wp_constant_after_settings() {
+    example(
+        "wp-constant-after-settings",
+        r#"<?php
+define('WP_DEBUG', false);
+if (!defined('ABSPATH')) {
+    define('ABSPATH', __DIR__ . '/');
+}
+require_once ABSPATH . 'wp-settings.php';
+define('WP_MEMORY_LIMIT', '256M'); // want "`WP_MEMORY_LIMIT` is defined after `wp-settings.php`"
+define('MY_PLUGIN_FLAG', true);
+function later() {
+    define('WP_CACHE', true);
+}
+switch ($step) {
+    case 2:
+        define('DB_NAME', $name);
+        break;
+}
+"#,
+    );
+}
+
+#[test]
+fn wp_misspelled_constant() {
+    example(
+        "wp-misspelled-constant",
+        r#"<?php
+define('DB_NAME', 'site');
+define('WP_DEBUG_LOGS', true); // want "WordPress does not read `WP_DEBUG_LOGS`; the setting is `WP_DEBUG_LOG`"
+define('wp_debug', true); // want "the setting is `WP_DEBUG`"
+define('WP_DEBUG_LOG', true);
+define('WP_REDIS_HOST', '127.0.0.1');
+define('WP_HOMES', 'x');
+"#,
+    );
+}

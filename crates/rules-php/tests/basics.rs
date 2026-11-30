@@ -321,3 +321,45 @@ function handle($kind)
 "#,
     );
 }
+
+#[test]
+fn case_equal_to_earlier_case() {
+    example(
+        "case-equal-to-earlier-case",
+        r#"<?php
+switch ($code) {
+    case 1:
+        $a = 'one';
+        break;
+    case '1': // want "`'1'` equals the earlier case `1` under `==`"
+        $a = 'text one';
+        break;
+    case '01': // want "`'01'` equals the earlier case `1`"
+        $a = 'padded';
+        break;
+    case 'abc':
+    case 'ABC':
+    case '1a':
+    case 2.5:
+    case '2.50': // want "equals the earlier case `2.5`"
+        break;
+}
+switch ($flag) {
+    case false:
+        break;
+    case null: // want "`null` equals the earlier case `false`"
+        break;
+    case 0: // want "`0` equals the earlier case `false`"
+        break;
+}
+switch ($name) {
+    case 0:
+    case 'a':
+    case '':
+    case 'b':
+    case 'b':
+        break;
+}
+"#,
+    );
+}
