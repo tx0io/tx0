@@ -396,7 +396,7 @@ pub(crate) struct Found {
 }
 
 /// The one recorded finding that an id given as input names, by the rules of
-/// [`tx0_diagnostics::resolve_id`]; `None` when there is no record or the id names no single
+/// [`tx0_diagnostics::resolve_id_in`]; `None` when there is no record or the id names no single
 /// recorded finding.
 ///
 /// The record and its parts come from checks of different scopes, so the ids they hold need
@@ -430,13 +430,12 @@ pub(crate) fn find(path: &Path, input: &str) -> Option<Found> {
         entries.extend(part.entries.into_iter().filter(|e| e.gone.id.starts_with(&key)));
     }
     sort_entries(&mut entries);
-    let hashes = entries
-        .iter()
-        .map(|e| Fingerprint::from_hex(&e.identity).map(tx0_diagnostics::id_hash))
-        .collect::<Option<Vec<_>>>()?;
+    let identities =
+        entries.iter().map(|e| Fingerprint::from_hex(&e.identity)).collect::<Option<Vec<_>>>()?;
+    let hashes: Vec<Fingerprint> = identities.iter().map(|&i| tx0_diagnostics::id_hash(i)).collect();
     let paths: Vec<&str> = entries.iter().map(|e| e.gone.path.as_str()).collect();
     let ids = tx0_diagnostics::ids_of_hashes(&hashes, &paths);
-    let at = tx0_diagnostics::resolve_id(input, &ids).ok()?;
+    let at = tx0_diagnostics::resolve_id_in(input, &ids, |i| (identities[i], paths[i])).ok()?;
     let entry = entries.swap_remove(at);
     Some(Found { identity: entry.identity, id: ids[at].clone(), path: entry.gone.path })
 }

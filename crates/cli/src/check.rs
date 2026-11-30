@@ -962,7 +962,8 @@ impl Checked {
 
     /// The finding with an id given on the command line or in a tool call.
     pub(crate) fn find(&self, id: &str) -> Result<usize, Error> {
-        tx0_diagnostics::resolve_id(id, &self.ids).map_err(|e| match e {
+        let finding = |i: usize| (self.all[i].identity, self.all[i].path.as_str());
+        tx0_diagnostics::resolve_id_in(id, &self.ids, finding).map_err(|e| match e {
             IdError::Ambiguous(input, ids) => {
                 let candidates: Vec<String> = ids
                     .iter()

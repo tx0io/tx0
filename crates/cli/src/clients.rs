@@ -922,6 +922,9 @@ next: tx0 fix --finding ID | tx0 explain ID | tx0 suppress ID --reason TEXT
 - The id is the same on every machine and stays when unrelated code changes or the code
   is moved or reformatted. Commands take the full id or a unique prefix of 4 to 8 symbols;
   case does not matter.
+- The same finding in several files has a longer id that includes the file, and that id
+  changes when the file is renamed. An id that names several findings is refused with a
+  list of them and their files; take the longer id of the one you mean.
 
 ## Fixing
 

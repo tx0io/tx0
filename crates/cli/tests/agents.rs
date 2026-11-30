@@ -263,6 +263,38 @@ fn the_short_id_of_copies_checked_one_at_a_time_changes_neither_copy() {
 }
 
 #[test]
+fn the_longer_id_of_a_copy_names_it_in_every_scope() {
+    let project = Project::new();
+    project.write("tx0.toml", "");
+    project.write("a/main.go", GO_BAD);
+    project.write("b/main.go", GO_BAD);
+    let long = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    assert_eq!(long.len(), 2);
+    assert!(long.iter().all(|id| id.len() == tx0_diagnostics::ID_LENGTH + tx0_diagnostics::PATH_SYMBOLS));
+    let names = |id: &str, path: &str| {
+        let run = project.tx0(&["explain", id]);
+        assert_eq!(run.code, Some(0), "{run:?}");
+        assert!(run.stdout.contains(&format!(" in {path}\n")), "{id}: {}", run.stdout);
+    };
+    names(&long[1], "b/main.go");
+    // After a check of the other copy alone, which shows it with the short id.
+    let short = ids(&project.tx0(&["check", "a/main.go", "--format", "agent"]).stdout);
+    assert_eq!(short[0].len(), tx0_diagnostics::ID_LENGTH);
+    names(&long[0], "a/main.go");
+    names(&long[1], "b/main.go");
+    // After the other copy is gone, when the whole check shows the short id.
+    std::fs::remove_file(project.root().join("a/main.go")).unwrap();
+    let alone = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    assert_eq!(alone, short);
+    names(&long[1], "b/main.go");
+    let missing = project.tx0(&["explain", &long[0]]);
+    assert_eq!(missing.code, Some(2), "{missing:?}");
+    let run = project.tx0(&["suppress", &long[1], "--reason", "test"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert_ne!(project.read("b/main.go"), GO_BAD);
+}
+
+#[test]
 fn the_gate_decides_the_exit_code() {
     let project = Project::new();
     project.write("tx0.toml", format!("{}\n[gate]\nerrors = 0\nwarnings = 2\n", common::ALL_TIER));

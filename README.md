@@ -235,8 +235,11 @@ Ids use Crockford's base32 digits and letters, without `I`, `L`, `O` and `U`. Ca
 hyphens are ignored, and `I`, `L` and `O` are read as `1`, `1` and `0`. The last symbol is a
 check symbol: an id with one wrong or two swapped symbols is rejected rather than taken for
 another finding. A prefix of 4 to 8 symbols works too, as long as it names one finding. The
-same code with the same problem in several files gets one longer id per file, which starts
-like the shared one.
+same finding in several files gets a longer id that includes the file, such as
+`MB6FV575A4C5` (in rare cases a few symbols more), and that longer id changes when the file
+is renamed. It starts like the shared id and names the finding in every report, also where
+the report shows the shared id. The shared id names all copies, so commands refuse it and
+list them.
 
 The JSON output and the reports `tx0 push` sends give each finding's full identity with
 `identity_version`, now 1. Flagged code longer than 4 KiB counts by its first and last 2 KiB

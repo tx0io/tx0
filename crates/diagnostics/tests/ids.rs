@@ -3,8 +3,9 @@
 use std::collections::BTreeSet;
 
 use tx0_diagnostics::{
-    ALPHABET, BODY_LENGTH, Finding, ID_LENGTH, IdError, MIN_PREFIX, Severity, Span, finding_ids, id_hash,
-    id_key, identity, ids_of_hashes, is_well_formed, resolve_id, sort_findings,
+    ALPHABET, BODY_LENGTH, Finding, ID_LENGTH, IdError, MIN_PREFIX, PATH_SYMBOLS, Severity, Span,
+    finding_ids, id_hash, id_key, identity, ids_of_hashes, is_well_formed, resolve_id, resolve_id_in,
+    sort_findings,
 };
 use tx0_fingerprint::Fingerprint;
 use tx0_testkit::{Gen, Rng, check, for_each_seed};
@@ -73,7 +74,11 @@ fn the_same_findings_get_the_same_ids_on_every_run_and_thread() {
     ];
     // Pinned: the format is part of the interface, and a change must be deliberate.
     let expected = finding_ids(&findings);
-    assert_eq!(expected, ["QV647TGPR", "E1G7CWHXSV", "E1G7CWHXQ7"]);
+    assert_eq!(expected, ["QV647TGPR", "E1G7CWHXSF4J", "E1G7CWHXQC8S"]);
+    // The ids 0.1.1 gave the same findings still name them.
+    for (i, old) in ["QV647TGPR", "E1G7CWHXSV", "E1G7CWHXQ7"].iter().enumerate() {
+        assert_eq!(resolve_id(old, &expected), Ok(i), "{old}");
+    }
     let results: Vec<Vec<String>> = std::thread::scope(|s| {
         let handles: Vec<_> = (0..8).map(|_| s.spawn(|| finding_ids(&findings))).collect();
         handles.into_iter().map(|h| h.join().unwrap()).collect()
@@ -144,7 +149,10 @@ fn a_copy_in_another_file_extends_the_id_and_the_old_id_lists_both() {
     let alone = finding_ids(&[x("a.py")]);
     assert_eq!(alone[0].len(), ID_LENGTH);
     let both = finding_ids(&[x("a.py"), x("b.py")]);
-    assert!(both.iter().all(|id| id.len() > ID_LENGTH && id[..BODY_LENGTH] == alone[0][..BODY_LENGTH]));
+    assert!(
+        both.iter()
+            .all(|id| id.len() == ID_LENGTH + PATH_SYMBOLS && id[..BODY_LENGTH] == alone[0][..BODY_LENGTH])
+    );
     assert_eq!(resolve_id(&alone[0], &both), Err(IdError::Ambiguous(alone[0].clone(), both.clone())));
     assert_eq!(
         resolve_id(&alone[0][..BODY_LENGTH], &both),
@@ -337,4 +345,55 @@ fn the_key_of_an_id_is_where_every_id_it_can_name_starts() {
     assert_eq!(id_key("7kq"), None);
     assert_eq!(id_key("7K*Q3"), None);
     assert_eq!(id_key("7kq3-m9xp-r"), Some("7KQ3M9XP".into()));
+}
+
+/// The identity and path of a finding, as [`resolve_id_in`] asks for them.
+fn of<'a>(findings: &'a [Finding]) -> impl Fn(usize) -> (Fingerprint, &'a str) {
+    |i| (findings[i].identity, findings[i].path.as_str())
+}
+
+#[test]
+fn findings_without_copies_keep_the_short_id_and_copies_get_the_longer_one() {
+    check("findings_without_copies_keep_the_short_id_and_copies_get_the_longer_one", 300, |g| {
+        let findings = findings(g);
+        let ids = finding_ids(&findings);
+        for (f, id) in findings.iter().zip(&ids) {
+            if alone(&findings, f) {
+                // The id it has in a report of itself alone, which is the id 0.1.1 gave.
+                assert_eq!(*id, finding_ids(std::slice::from_ref(f))[0], "{f:?}");
+                assert_eq!(id.len(), ID_LENGTH);
+            } else {
+                assert!(id.len() >= ID_LENGTH + PATH_SYMBOLS, "{id}");
+            }
+        }
+    });
+}
+
+#[test]
+fn the_id_of_a_copy_does_not_depend_on_the_other_files_of_the_report() {
+    check("the_id_of_a_copy_does_not_depend_on_the_other_files_of_the_report", 300, |g| {
+        let all = findings(g);
+        let all_ids = finding_ids(&all);
+        // A report of part of the tree: a check of some files, or the tree after some went.
+        let kept: Vec<usize> = (0..all.len()).filter(|_| g.int_in(0..=1) == 1).collect();
+        let part: Vec<Finding> = kept.iter().map(|&i| all[i].clone()).collect();
+        let part_ids = finding_ids(&part);
+        for (k, &i) in kept.iter().enumerate() {
+            let (f, whole, here) = (&all[i], &all_ids[i], &part_ids[k]);
+            if !alone(&part, f) {
+                let shared = BODY_LENGTH + PATH_SYMBOLS;
+                assert_eq!(whole[..shared], here[..shared], "{f:?}");
+            }
+            // The id of the bigger report names the finding in the part, and the other way.
+            assert_eq!(resolve_id_in(whole, &part_ids, of(&part)), Ok(k), "{whole} in {part_ids:?}");
+            match resolve_id_in(here, &all_ids, of(&all)) {
+                Ok(j) => assert_eq!(j, i, "{here} in {all_ids:?}"),
+                // The short id of a copy alone in the part names every copy of the tree.
+                Err(IdError::Ambiguous(_, candidates)) => {
+                    assert!(here.len() < whole.len() && candidates.contains(whole), "{here} {candidates:?}");
+                }
+                Err(e) => panic!("{here} in {all_ids:?}: {e}"),
+            }
+        }
+    });
 }
