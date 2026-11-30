@@ -60,6 +60,10 @@ const PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 const INSTRUCTIONS: &str = "tx0 is a static analyzer. After editing files, call `check_changed`: it reports the problems your changes introduced in this session, each with an id, a one-line why and a fix where one is known; problems that were there before are left out and are not yours to fix unless asked. Findings under hints are less certain. Apply a fix with `fix` (id), see why and the corrected code with `explain` (id), and if a finding is wrong or intended, call `suppress` (id, reason) instead of writing suppression comments yourself. `rules_for` lists the rules that run on a file. For content not saved yet, use `check_text`.";
 
+/// Rules `rules` lists per call by default, and at most.
+const RULES_LIMIT: usize = 50;
+const RULES_LIMIT_MAX: usize = 200;
+
 /// Files already changed when the server starts whose findings it records, at most; the
 /// others are compared with the commit.
 const SNAPSHOT_LIMIT: usize = 500;
@@ -740,18 +744,102 @@ impl Server<'_> {
         })
     }
 
+    /// `rules`: the installed rules, filtered and a page at a time. With a path, only those
+    /// that run on it unless `all` is given; there are thousands, which no answer can hold.
     fn rules(&self, args: &Args<'_>) -> Result<Reply, String> {
         let path = args.string("path")?.map(|p| self.relative(&p)).transpose()?;
-        crate::check::rules_listing_with(
+        let all = args.bool("all")?;
+        let tier = args
+            .string("tier")?
+            .map(|t| {
+                tx0_config::Tier::parse(&t).ok_or_else(|| {
+                    format!("unknown tier `{t}`, expected default, recommended, strict or all")
+                })
+            })
+            .transpose()?;
+        let level = args.string("level")?;
+        if let Some(level) = &level
+            && !["error", "warning", "note"].contains(&level.as_str())
+        {
+            return Err(format!("unknown level `{level}`, expected error, warning or note"));
+        }
+        let pack = args.string("pack")?.map(|p| tx0_config::packs::normalize_pattern(&p)).transpose()?;
+        let query: Vec<String> =
+            args.string("query")?.unwrap_or_default().split_whitespace().map(str::to_lowercase).collect();
+        let limit = args.integer("limit")?.unwrap_or(RULES_LIMIT).clamp(1, RULES_LIMIT_MAX);
+        let offset = args.integer("offset")?.unwrap_or(0);
+        let filter = crate::check::RuleFilter { pack, ..crate::check::RuleFilter::default() };
+        let rows = crate::check::rule_rows(
             &self.checker,
             &self.root,
             path.as_deref(),
-            &crate::check::RuleFilter::default(),
+            &filter,
             &crate::check::Choice::default(),
-            true,
         )
-        .map(Reply::text)
-        .map_err(|e| describe(&e))
+        .map_err(|e| describe(&e))?;
+        let level_of = |row: &crate::check::RuleRow<'_>| row.level.unwrap_or(row.rule.level).as_str();
+        let matching: Vec<&crate::check::RuleRow<'_>> = rows
+            .iter()
+            .filter(|row| all || row.runs != Some(false))
+            .filter(|row| tier.is_none_or(|t| row.rule.tier == t))
+            .filter(|row| level.as_deref().is_none_or(|l| level_of(row) == l))
+            .filter(|row| {
+                let (id, summary) = (row.rule.id.to_lowercase(), row.rule.summary.to_lowercase());
+                query.iter().all(|word| id.contains(word) || summary.contains(word))
+            })
+            .collect();
+        let total = matching.len();
+        let page: Vec<&&crate::check::RuleRow<'_>> = matching.iter().skip(offset).take(limit).collect();
+        let next = (offset + page.len() < total).then_some(offset + page.len());
+        let what = match (&path, all) {
+            (Some(path), false) => format!("that run on {path}"),
+            (Some(path), true) => format!("installed, `runs` says whether each runs on {path}"),
+            (None, _) => "installed".to_owned(),
+        };
+        let mut out = format!("{total} {} {what}", crate::console::noun(total, "rule", "rules"));
+        if page.is_empty() {
+            out.push('\n');
+        } else {
+            let _ = write!(out, "; {}-{} shown", offset + 1, offset + page.len());
+            if let Some(next) = next {
+                let _ = write!(out, "; the next with offset {next}");
+            }
+            out.push_str("; id tier level");
+            if path.is_some() && all {
+                out.push_str(" runs");
+            }
+            out.push_str(" summary:\n");
+        }
+        let mut items = Vec::with_capacity(page.len());
+        for row in &page {
+            let rule = row.rule;
+            let runs = match row.runs {
+                Some(true) if all => " runs",
+                Some(false) if all => " off",
+                _ => "",
+            };
+            let _ =
+                writeln!(out, "{} {} {}{runs} {}", rule.id, rule.tier.as_str(), level_of(row), rule.summary);
+            let mut members = vec![
+                ("id", text(&rule.id)),
+                ("pack", text(row.pack.id)),
+                ("tier", text(rule.tier.as_str())),
+                ("level", text(level_of(row))),
+                ("depth", text(rule.depth.as_str())),
+                ("summary", text(&rule.summary)),
+            ];
+            if let Some(runs) = row.runs {
+                members.push(("runs", Value::Bool(runs)));
+            }
+            items.push(obj(members));
+        }
+        let structured = obj(vec![
+            ("total", count(total)),
+            ("offset", count(offset)),
+            ("next_offset", next.map_or(Value::Null, count)),
+            ("rules", Value::Array(items)),
+        ]);
+        Ok(Reply { text: out, structured: Some(structured) })
     }
 
     fn metrics(&self, args: &Args<'_>) -> Result<Reply, String> {
@@ -1143,9 +1231,9 @@ fn tools(server: bool) -> Value {
         ),
         tool(
             "rules",
-            "List the rules with their tier, level and summary, one JSON object per line, and whether each runs on `path`.",
-            r#"{"type":"object","properties":{"path":{"type":"string","description":"a file relative to the root"}}}"#,
-            None,
+            "List installed rules, one line each: id, tier, level, summary. With `path`, only the rules that run on that file (`all: true` lists the others too, marked). Filter by `tier`, `level`, `pack` and words in `query`; at most `limit` rules per call (default 50), the next page with `offset`.",
+            RULES_INPUT,
+            Some(RULES_OUTPUT),
         ),
         tool(
             "status",
@@ -1192,6 +1280,18 @@ const CHECK_CHANGED_INPUT: &str = r#"{"type":"object","properties":{
 const CHECK_CHANGED_OUTPUT: &str = r#"{"type":"object","properties":{
 "summary":{"type":"object","properties":{"files":{"type":"integer"},"blocking":{"type":"integer"},"hints":{"type":"integer"},"existing":{"type":"integer"},"omitted":{"type":"integer"}},"required":["files","blocking","hints","existing","omitted"]},
 "findings":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"rule":{"type":"string"},"level":{"type":"string","enum":["error","warning","note"]},"certainty":{"type":"string","enum":["high","medium","low"]},"blocking":{"type":"boolean"},"path":{"type":"string"},"message":{"type":"string"},"why":{"type":"string"},"fixable":{"type":"boolean"}},"required":["id","rule","level","certainty","blocking","path","message","why","fixable"]}}},"required":["summary","findings"]}"#;
+
+const RULES_INPUT: &str = r#"{"type":"object","properties":{
+"path":{"type":"string","description":"a file relative to the root: only the rules that run on it"},
+"all":{"type":"boolean","description":"with path, also the rules that do not run on it, with runs: false"},
+"tier":{"type":"string","enum":["default","recommended","strict","all"],"description":"only rules of this tier"},
+"level":{"type":"string","enum":["error","warning","note"],"description":"only rules of this level (on path, as the configuration sets it)"},
+"pack":{"type":"string","description":"only rules of this pack, such as security/injection, or of a theme, such as security"},
+"query":{"type":"string","description":"words that the id or summary must contain, any case"},
+"limit":{"type":"integer","minimum":1,"maximum":200,"description":"rules per call (default 50)"},
+"offset":{"type":"integer","minimum":0,"description":"rules to skip, for the next page"}},"additionalProperties":false}"#;
+
+const RULES_OUTPUT: &str = r#"{"type":"object","properties":{"total":{"type":"integer","description":"rules that match"},"offset":{"type":"integer"},"next_offset":{"type":["integer","null"],"description":"offset of the next page, null on the last"},"rules":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"pack":{"type":"string"},"tier":{"type":"string"},"level":{"type":"string"},"depth":{"type":"string"},"summary":{"type":"string"},"runs":{"type":"boolean"}},"required":["id","pack","tier","level","depth","summary"]}}},"required":["total","offset","next_offset","rules"]}"#;
 
 const CHECK_INPUT: &str = r#"{"type":"object","properties":{
 "paths":{"type":"array","items":{"type":"string"},"description":"files or directories to check, relative to the root; all when missing"},

@@ -1349,19 +1349,8 @@ pub(crate) fn rules_listing_with(
     choice: &Choice,
     json: bool,
 ) -> Result<String, Error> {
-    let mut config = load_config(root, checker)?;
-    choice.apply(&mut config)?;
-    // A rule runs on a file only if the file is configured for it and its pack or an overlay
-    // that handles the file brings it.
-    let preset = filter.preset(checker.catalog())?;
     let mut out = String::new();
-    for (rule, pack) in checker.catalog().rules_with_packs() {
-        if !filter.keeps(rule, pack, preset) {
-            continue;
-        }
-        let runs = path
-            .and_then(|p| Some((p, resolve_rule(checker.catalog(), &config, p, &rule.id)?)))
-            .map(|(p, e)| e.enabled() && checker.may_run(&rule.id, p));
+    for RuleRow { rule, pack, runs, .. } in rule_rows(checker, root, path, filter, choice)? {
         if json {
             let mut members = vec![
                 ("id".to_owned(), Value::String(rule.id.clone())),
@@ -1392,6 +1381,43 @@ pub(crate) fn rules_listing_with(
         }
     }
     Ok(out)
+}
+
+/// An installed rule as the listings show it, with whether it runs on a path.
+pub(crate) struct RuleRow<'c> {
+    pub(crate) rule: &'c tx0_config::RuleInfo,
+    pub(crate) pack: &'static tx0_config::Pack,
+    /// With a path: whether the rule runs on it.
+    pub(crate) runs: Option<bool>,
+    /// With a path: the level the configuration gives the rule there.
+    pub(crate) level: Option<tx0_config::Level>,
+}
+
+/// The installed rules the filter keeps, in the order of the catalog, with whether each
+/// runs on `path`.
+pub(crate) fn rule_rows<'c>(
+    checker: &'c Checker,
+    root: &Path,
+    path: Option<&str>,
+    filter: &RuleFilter,
+    choice: &Choice,
+) -> Result<Vec<RuleRow<'c>>, Error> {
+    let mut config = load_config(root, checker)?;
+    choice.apply(&mut config)?;
+    // A rule runs on a file only if the file is configured for it and its pack or an overlay
+    // that handles the file brings it.
+    let preset = filter.preset(checker.catalog())?;
+    let mut rows = Vec::new();
+    for (rule, pack) in checker.catalog().rules_with_packs() {
+        if !filter.keeps(rule, pack, preset) {
+            continue;
+        }
+        let effective = path.and_then(|p| Some((p, resolve_rule(checker.catalog(), &config, p, &rule.id)?)));
+        let runs = effective.as_ref().map(|(p, e)| e.enabled() && checker.may_run(&rule.id, p));
+        let level = effective.map(|(_, e)| e.level);
+        rows.push(RuleRow { rule, pack, runs, level });
+    }
+    Ok(rows)
 }
 
 /// What decides for one pack: the tier its rules run up to and the deepest that run, each
