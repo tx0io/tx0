@@ -434,3 +434,144 @@ export function Links(props: { url: string }) {
 "#,
     );
 }
+
+#[test]
+fn digest_compared_with_equals() {
+    example(
+        "digest-compared-with-equals",
+        r#"
+import crypto, { createHmac } from "crypto";
+export function valid(secret: string, body: string, signature: string) {
+  const expected = createHmac("sha256", secret).update(body).digest("hex");
+  if (expected === signature) { // want "this compares an HMAC signature with `===`"
+    return true;
+  }
+  const mac = crypto.createHmac("sha256", secret);
+  mac.update(body);
+  if (signature != mac.digest().toString("base64")) { // want "this compares an HMAC signature with `===`"
+    return false;
+  }
+  const checksum = crypto.createHash("sha256").update(body).digest("hex");
+  const fine = checksum === signature;
+  let later = createHmac("sha256", secret).digest("hex");
+  later = signature;
+  return fine && later === signature && crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(signature));
+}
+"#,
+    );
+}
+
+#[test]
+fn digest_compared_with_equals_in_tests() {
+    common::example_at(
+        "digest-compared-with-equals",
+        "src/webhook.test.ts",
+        r#"
+import { createHmac } from "crypto";
+export const same = (s: string) => createHmac("sha256", "k").update("b").digest("hex") === s;
+"#,
+    );
+}
+
+#[test]
+fn password_hashed_with_digest() {
+    example(
+        "password-hashed-with-digest",
+        r#"
+import crypto from "crypto";
+export function store(user: { password: string; id: number }, password: string, salt: string, data: string) {
+  const a = crypto.createHash("sha256").update(password).digest("hex"); // want "this password is hashed with a fast general-purpose hash"
+  const hash = crypto.createHash("md5");
+  hash.update(salt + user.password); // want "this password is hashed with a fast general-purpose hash"
+  const b = crypto.createHash("sha256").update(data).digest("hex");
+  const c = crypto.createHash("sha256").update(passwordHint(user.id)).digest("hex");
+  const d = crypto.createHmac("sha256", salt).update(password).digest("hex");
+  crypto.scrypt(password, salt, 64, () => {});
+  return [a, hash.digest("hex"), b, c, d];
+}
+function passwordHint(id: number) {
+  return String(id);
+}
+"#,
+    );
+}
+
+#[test]
+fn token_expiry_ignored() {
+    example(
+        "token-expiry-ignored",
+        r#"
+import jwt from "jsonwebtoken";
+export function check(token: string, key: string, options: object) {
+  const a = jwt.verify(token, key, { ignoreExpiration: true }); // want "this token is accepted however long ago it expired"
+  const b = jwt.verify(token, key, { ignoreExpiration: false, clockTolerance: 30 });
+  const c = jwt.verify(token, key, options);
+  const d = jwt.verify(token, key);
+  return [a, b, c, d];
+}
+"#,
+    );
+}
+
+#[test]
+fn token_without_expiry() {
+    example(
+        "token-without-expiry",
+        r#"
+import jwt from "jsonwebtoken";
+export function issue(user: { id: string }, key: string, claims: object, options: object) {
+  const a = jwt.sign({ sub: user.id }, key); // want "this token has no expiry"
+  const b = jwt.sign({ sub: user.id }, key, { algorithm: "HS256" }); // want "this token has no expiry"
+  jwt.sign({ sub: user.id }, key, (err: unknown, token: string) => token); // want "this token has no expiry"
+  const c = jwt.sign({ sub: user.id }, key, { expiresIn: "1h" });
+  const d = jwt.sign({ sub: user.id, exp: Math.floor(Date.now() / 1000) + 3600 }, key);
+  const e = jwt.sign(claims, key);
+  const f = jwt.sign({ ...claims }, key);
+  const g = jwt.sign({ sub: user.id }, key, options);
+  return [a, b, c, d, e, f, g];
+}
+"#,
+    );
+}
+
+#[test]
+fn hardcoded_jwt_secret() {
+    example(
+        "hardcoded-jwt-secret",
+        r#"
+import jwt from "jsonwebtoken";
+const SECRET = "change-this-secret-key";
+const FROM_ENV = process.env.JWT_SECRET;
+export function tokens(payload: object, token: string) {
+  const a = jwt.sign(payload, "s3cret"); // want "this token key is written in the source"
+  const b = jwt.verify(token, SECRET); // want "this token key is written in the source"
+  const c = jwt.sign(payload, process.env.JWT_SECRET || "dev-secret", { expiresIn: "1h" }); // want "this token key falls back to a value written in the source"
+  const d = jwt.sign(payload, process.env.JWT_SECRET ?? "", { expiresIn: "1h" });
+  const e = jwt.verify(token, FROM_ENV as string);
+  const f = jwt.sign(payload, readKey(), { algorithm: "RS256" });
+  return [a, b, c, d, e, f];
+}
+function readKey() {
+  return String(process.env.KEY);
+}
+"#,
+    );
+}
+
+#[test]
+fn hardcoded_session_secret() {
+    example(
+        "hardcoded-session-secret",
+        r#"
+import express from "express";
+import session from "express-session";
+import cookieSession from "cookie-session";
+const app = express();
+app.use(session({ secret: "keyboard cat", resave: false })); // want "this session secret is written in the source"
+app.use(session({ secret: process.env.SESSION_SECRET || "dev", resave: false })); // want "this session secret falls back to a value written in the source"
+app.use(cookieSession({ name: "s", keys: ["key1", process.env.KEY2 as string] })); // want "this session secret is written in the source"
+app.use(session({ secret: process.env.SESSION_SECRET as string, resave: false }));
+app.use(session({ secret: [String(process.env.A)], resave: false }));
+"#,
+    );
+}
