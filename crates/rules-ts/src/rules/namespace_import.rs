@@ -37,7 +37,7 @@ impl Rule for NamespaceImport {
     fn check(&self, cx: &mut Context<'_>) {
         for import in cx.nodes_of(IMPORT_DECL) {
             if !import.descendants().any(|n| n.kind() == NAMESPACE_IMPORT)
-                || import.child_token(tx0_ts::kind::TYPE_KW).is_some()
+                || crate::syntax::type_only_import(import)
             {
                 continue;
             }

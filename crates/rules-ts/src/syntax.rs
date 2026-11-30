@@ -20,6 +20,14 @@ use tx0_ts::kind::{
 
 pub(crate) use tx0_syntax::shape::same_tokens;
 
+/// Whether an import or export declaration brings in types only, as `import type` does, and
+/// Flow's `import typeof`: the module is not loaded for it.
+pub(crate) fn type_only_import(decl: SyntaxNode<'_>) -> bool {
+    decl.child_tokens()
+        .nth(1)
+        .is_some_and(|t| t.kind() == tx0_ts::kind::TYPE_KW || t.kind() == tx0_ts::kind::TYPEOF_KW)
+}
+
 /// An expression without the parentheses around it.
 pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
     shape::innermost(node, PAREN_EXPR)

@@ -208,6 +208,9 @@ pub(super) fn at_declaration_start(p: &mut P<'_, '_>) -> bool {
             USING_KW => return using_ahead(p, n),
             AWAIT_KW => return p.nth_at(n + 1, USING_KW) && using_ahead(p, n + 1),
             INTERFACE_KW | TYPE_KW => return p.nth_is_identifier(n + 1) && !p.newline_before(n + 1),
+            IDENT if p.dialect.flow && p.nth_at(n + 1, TYPE_KW) && p.nth_text(n) == b"opaque" => {
+                return p.nth_is_identifier(n + 2) && !p.newline_before(n + 1);
+            }
             MODULE_KW | NAMESPACE_KW => {
                 return (p.nth_is_identifier(n + 1) || p.nth_at(n + 1, STRING)) && !p.newline_before(n + 1);
             }
@@ -283,6 +286,11 @@ fn declaration_rest(p: &mut P<'_, '_>, m: Marker, seen: Seen) {
         }
         INTERFACE_KW => interface_decl(p, m),
         TYPE_KW => type_alias(p, m),
+        // A Flow opaque type, `opaque type T: Super = U`.
+        IDENT if p.dialect.flow && p.nth_at(1, TYPE_KW) && p.nth_text(0) == b"opaque" => {
+            p.bump();
+            type_alias(p, m);
+        }
         ENUM_KW => enum_decl(p, m),
         GLOBAL_KW | MODULE_KW | NAMESPACE_KW => module_decl(p, m),
         IMPORT_KW => import_decl(p, m),
@@ -585,6 +593,15 @@ fn type_alias(p: &mut P<'_, '_>, m: Marker) {
     }
     p.name();
     types::type_params_opt(p);
+    // The supertype of a Flow opaque type; a declared one has no `=`.
+    if p.dialect.flow && p.eat(COLON) {
+        types::type_(p);
+    }
+    if p.dialect.flow && !p.at(EQ) {
+        p.semicolon();
+        m.complete(p, TYPE_ALIAS_DECL);
+        return;
+    }
     if p.expect(EQ) {
         types::type_(p);
     }
@@ -655,6 +672,11 @@ fn import_decl(p: &mut P<'_, '_>, m: Marker) {
     p.bump();
     let deferred = match p.current() {
         TYPE_KW if type_is_phase(p) => {
+            p.bump();
+            false
+        }
+        // A Flow import of the types of values, `import typeof T from "m"`.
+        TYPEOF_KW if p.dialect.flow && (p.nth_is_identifier(1) || matches!(p.nth(1), STAR | L_BRACE)) => {
             p.bump();
             false
         }

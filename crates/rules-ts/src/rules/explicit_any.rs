@@ -7,7 +7,8 @@ use crate::syntax::{recovered, simple_type_name};
 
 /// `function parse(input: any)`, `data as any`: `any` turns type checking off for the value
 /// and for everything computed from it, so mistakes that the compiler would catch pass
-/// silently and spread. `unknown` keeps the checks and asks for a narrowing before use.
+/// silently and spread. `unknown` keeps the checks and asks for a narrowing before use; in
+/// Flow files, `mixed` does.
 ///
 /// Every written `any` type is reported. Code at the edges of untyped libraries uses it on
 /// purpose, which is why the rule is strict.
@@ -46,11 +47,17 @@ impl Rule for ExplicitAny {
         if !text.contains("any") {
             return;
         }
+        // In a Flow file the checked counterpart of `any` is `mixed`.
+        let message = if cx.tree().language().name == "javascript" && tx0_ts::flow_pragma(text.as_bytes()) {
+            "`any` switches off type checking here; `mixed` keeps it"
+        } else {
+            "`any` switches off type checking here; `unknown` keeps it"
+        };
         for ty in cx.nodes_of(TYPE_REF) {
             if simple_type_name(ty) != Some("any") || recovered(ty) {
                 continue;
             }
-            cx.report(ty, "`any` switches off type checking here; `unknown` keeps it").emit();
+            cx.report(ty, message).emit();
         }
     }
 }

@@ -1,5 +1,12 @@
 //! Token, trivia and node kinds of JavaScript and TypeScript.
 //!
+//! Flow files (see [`crate::Dialect::flow`]) add to the shapes below: `+` or `-` before a
+//! `TYPE_PARAM` or a `PROPERTY_SIGNATURE`, `|` after the `{` and before the `}` of an exact
+//! `OBJECT_TYPE`, `REST_TYPE` members `...` and `...T` in an `OBJECT_TYPE`, a
+//! `TYPE_ANNOTATION` after the expression of a `PAREN_EXPR` for a type cast `(x: T)`, and
+//! `opaque` before the `type` of a `TYPE_ALIAS_DECL`, with an optional `: Type` after its
+//! parameters and an optional `=`.
+//!
 //! Some conventions hold throughout:
 //!
 //! - Keywords have kinds of their own, including contextual ones such as `async`, `of` and
@@ -43,7 +50,7 @@
 //! INTERFACE_DECL  = Modifier* 'interface' NAME TYPE_PARAMS? EXTENDS_CLAUSE? OBJECT_TYPE
 //! ENUM_DECL       = Modifier* 'const'? 'enum' NAME '{' (ENUM_MEMBER ','?)* '}'
 //! MODULE_DECL     = Modifier* ('namespace' | 'module' | 'global') (NAME ('.' NAME)* | STRING)? (MODULE_BLOCK | ';')?
-//! IMPORT_DECL     = 'import' ('type' | 'defer')? (IMPORT_CLAUSE 'from')? STRING IMPORT_ATTRIBUTES? ';'?
+//! IMPORT_DECL     = 'import' ('type' | 'defer' | 'typeof')? (IMPORT_CLAUSE 'from')? STRING IMPORT_ATTRIBUTES? ';'?
 //! IMPORT_CLAUSE   = NAME (',' (NAMESPACE_IMPORT | NAMED_IMPORTS))? | NAMESPACE_IMPORT | NAMED_IMPORTS
 //! EXPORT_DECL     = 'export' 'type'? ('*' NAMESPACE_EXPORT? | NAMED_EXPORTS) ('from' STRING IMPORT_ATTRIBUTES?)? ';'?
 //! EXPORT_ASSIGNMENT = 'export' ('=' | 'default') Expr ';'?
@@ -69,8 +76,9 @@
 //! JSX_EXPRESSION  = '{' '...'? Expr? '}'
 //! JsxName         = IDENT | JSX_NAMESPACED_NAME | JSX_MEMBER_NAME
 //! TYPE_REF        = IDENT ('.' IDENT)* TYPE_ARGS?, where any keyword can stand for an IDENT
-//! TYPE_PARAM      = ('const' | 'in' | 'out')* NAME ('extends' Type)? ('=' Type)?
+//! TYPE_PARAM      = ('+' | '-')? ('const' | 'in' | 'out')* NAME (('extends' | ':') Type)? ('=' Type)?
 //! FUNCTION_TYPE   = TYPE_PARAMS? PARAM_LIST '=>' Type, and CONSTRUCTOR_TYPE after 'abstract'? 'new'
+//!                   (Flow: a PARAM may be '...'? Type, and `T => U` has one such PARAM)
 //! INFER_TYPE      = 'infer' TYPE_PARAM
 //! MAPPED_TYPE     = '{' ('+' | '-')? 'readonly'? '[' TYPE_PARAM ('as' Type)? ']' ('+' | '-')? '?'? TYPE_ANNOTATION? ';'? '}'
 //! TYPE_PREDICATE  = 'asserts'? (IDENT | THIS_TYPE) ('is' Type)?

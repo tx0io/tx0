@@ -61,3 +61,51 @@ fn top_level_await_in_modules() {
     assert!(kinds("await (x);").contains("CALL_EXPR"));
     assert!(kinds("import x from 'y';\nawait x;").contains("AWAIT_EXPR"));
 }
+
+#[test]
+fn a_flow_pragma_is_a_comment_before_the_first_token() {
+    for text in [
+        "// @flow\nx;",
+        "/**\n * Copyright\n *\n * @flow strict\n */\nx;",
+        "#!/usr/bin/env node\n/* @flow */\n",
+        "/* a */ // @flow\n",
+    ] {
+        assert!(tx0_ts::flow_pragma(text.as_bytes()), "{text}");
+    }
+    for text in ["x; // @flow\n", "// @flowtype\n", "// @flow-issue\n", "'@flow';\n", "// flow\n"] {
+        assert!(!tx0_ts::flow_pragma(text.as_bytes()), "{text}");
+    }
+}
+
+#[test]
+fn flow_annotations_parse_in_flow_files() {
+    let text = "\
+import type {A} from 'a';
+import typeof B from 'b';
+export opaque type Token: string = string;
+declare opaque type Hidden;
+type Maybe = ?string;
+type Exact = {| a: number, +b: string, -c: boolean |};
+type Inexact = {x: number, ...};
+type Spread = {...Exact, y: number};
+type Dispatch<A> = A => void;
+type Callback = (string, ?number, ...Array<mixed>) => void;
+type Named = (x: string, y?: number) => void;
+class Emitter<Events: Object, +T> {
+  map: Map<string, Array<Function>> = new Map<string, Array<Function>>();
+  add<Event: $Keys<Events>>(event: Event, listener: (...Events[Event]) => mixed): void {}
+}
+const n = (value: any).length;
+const f = (x: number): string => String(x);
+const g = (cb: number => void) => cb(1);
+const h = (a ? b : c);
+";
+    support::check_clean(text, Dialect::FLOW);
+}
+
+#[test]
+fn flow_syntax_needs_the_pragma() {
+    let text = "type Exact = {| a: number |};\n";
+    assert!(!tx0_ts::parse(text.as_bytes(), Dialect::JAVASCRIPT).errors().is_empty());
+    assert!(tx0_ts::parse(text.as_bytes(), Dialect::FLOW).errors().is_empty());
+}

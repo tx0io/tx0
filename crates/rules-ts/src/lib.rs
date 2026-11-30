@@ -72,8 +72,10 @@ fn tests(path: &str) -> bool {
 
 type Parse = fn(&[u8]) -> SyntaxTree;
 
+/// JavaScript, with Flow annotations in files with a `@flow` pragma.
 fn parse_javascript(text: &[u8]) -> SyntaxTree {
-    tx0_ts::parse(text, Dialect::JAVASCRIPT)
+    let dialect = if tx0_ts::flow_pragma(text) { Dialect::FLOW } else { Dialect::JAVASCRIPT };
+    tx0_ts::parse(text, dialect)
 }
 
 fn parse_typescript(text: &[u8]) -> SyntaxTree {

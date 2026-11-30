@@ -175,6 +175,9 @@ language with more files of its own in the tree. A header with Objective-C in it
 C++; tx0 does not check Objective-C, so such a header is usually skipped as mostly syntax
 errors (see below).
 
+JavaScript files with a `@flow` comment before their first line of code are read with
+Flow's type annotations.
+
 ## Files tx0 skips
 
 Some files are left out of a check without a note, because their findings could not be

@@ -18,7 +18,7 @@ const BODY_SCAN_LIMIT: usize = 4096;
 
 impl P<'_, '_> {
     /// The kind of the token at an absolute index; EOF past the end.
-    fn kind_at(&mut self, index: usize) -> SyntaxKind {
+    pub(super) fn kind_at(&mut self, index: usize) -> SyntaxKind {
         #[cfg(debug_assertions)]
         {
             self.spec_steps += 1;
@@ -27,7 +27,7 @@ impl P<'_, '_> {
     }
 
     /// The index of the bracket that closes the one at `index`, if the lexer matched it.
-    fn closer_of(&self, index: usize) -> Option<usize> {
+    pub(super) fn closer_of(&self, index: usize) -> Option<usize> {
         let closer = self.tokens.closers.get(index).copied().unwrap_or(u32::MAX);
         (closer != u32::MAX).then_some(closer as usize)
     }
@@ -51,7 +51,7 @@ pub(super) fn memo_key(index: usize, no_conditional: bool) -> u32 {
 /// `f<T>(x)`, rather than being a comparison. Only in TypeScript files: the type arguments
 /// must close, and what follows them must make sense after type arguments.
 pub(super) fn at_type_args_in_expression(p: &mut P<'_, '_>) -> bool {
-    if !p.dialect.typescript {
+    if !p.dialect.typescript && !p.dialect.flow {
         return false;
     }
     // `<=` and `<<=` are operators; `<<` may still open type arguments of a function type.
@@ -139,6 +139,11 @@ fn paren_shape(p: &mut P<'_, '_>, n: usize) -> Shape {
         return Shape::NotArrow;
     }
     match p.nth(n + 2) {
+        // In Flow, `(x: T)` not followed by an arrow or a return type is a type cast.
+        COLON if p.dialect.flow => {
+            let after = p.closer_of(p.pos() + n).map(|close| p.kind_at(close + 1));
+            if matches!(after, Some(ARROW | COLON | L_BRACE)) { Shape::Arrow } else { Shape::NotArrow }
+        }
         COLON => Shape::Arrow,
         QUESTION => {
             if matches!(p.nth(n + 3), COLON | COMMA | EQ | R_PAREN) {

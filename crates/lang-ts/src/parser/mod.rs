@@ -90,6 +90,9 @@ impl Context {
     /// In the constraint of `infer X extends C` and in the `extends` part of a
     /// conditional type, where `extends` does not start another conditional type.
     const NO_CONDITIONAL: Self = Self(16);
+    /// In the return type of an arrow function in a Flow file, where `=>` is the arrow's,
+    /// not that of a function type `T => U`.
+    const NO_BARE_ARROW: Self = Self(32);
 
     fn has(self, flag: Self) -> bool {
         self.0 & flag.0 != 0
@@ -273,6 +276,11 @@ impl<'p, 't> P<'p, 't> {
     fn current_text(&self) -> &'t [u8] {
         debug_assert!(self.spec.is_none(), "token text is not available while speculating");
         self.inner.current_text()
+    }
+
+    /// Text of the token `n` ahead; empty while speculating, where no text is available.
+    fn nth_text(&self, n: usize) -> &'t [u8] {
+        if self.spec.is_some() { b"" } else { self.inner.nth_text(n) }
     }
 
     fn start(&mut self) -> Marker {

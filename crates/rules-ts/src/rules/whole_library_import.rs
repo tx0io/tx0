@@ -48,8 +48,7 @@ impl Rule for WholeLibraryImport {
                 continue;
             }
             let Some(clause) = import.child(IMPORT_CLAUSE) else { continue };
-            if clause.children().all(|c| c.kind() == NAMED_IMPORTS)
-                || import.child_token(tx0_ts::kind::TYPE_KW).is_some()
+            if clause.children().all(|c| c.kind() == NAMED_IMPORTS) || crate::syntax::type_only_import(import)
             {
                 continue;
             }

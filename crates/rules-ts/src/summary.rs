@@ -160,7 +160,7 @@ fn word(token: SyntaxToken<'_>) -> String {
 
 fn import_decl(cx: &Context<'_>, b: &mut Builder, stmt: SyntaxNode<'_>) {
     let Some(spec) = stmt.child_token(STRING).and_then(|s| string_value(s.text())) else { return };
-    let type_only = stmt.child_tokens().nth(1).is_some_and(|t| t.kind() == TYPE_KW);
+    let type_only = crate::syntax::type_only_import(stmt);
     let decl_flags = if type_only { flag::TYPE_ONLY } else { 0 };
     let Some(clause) = stmt.child(IMPORT_CLAUSE) else {
         let anchor = anchor(cx, b, stmt);
@@ -256,7 +256,7 @@ fn export_decl(cx: &Context<'_>, b: &mut Builder, stmt: SyntaxNode<'_>) {
         return;
     }
     let spec = spec.unwrap_or_default();
-    let type_only = stmt.child_tokens().nth(1).is_some_and(|t| t.kind() == TYPE_KW);
+    let type_only = crate::syntax::type_only_import(stmt);
     let decl_flags = if type_only { flag::TYPE_ONLY } else { 0 };
     if stmt.child_token(STAR).is_some() {
         let anchor = anchor(cx, b, stmt);

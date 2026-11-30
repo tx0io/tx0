@@ -56,6 +56,11 @@ impl Rule for SelfImport {
         names.extend(compiled.map(|e| format!("{stem}.{e}")));
         let decls: Vec<_> = cx.nodes_of(IMPORT_DECL).chain(cx.nodes_of(EXPORT_DECL)).collect();
         for decl in decls {
+            // Types only, as Flow's `import typeof * as Exports from './self'`, which checks
+            // the file's own exports: nothing is loaded.
+            if crate::syntax::type_only_import(decl) {
+                continue;
+            }
             let Some(source) = decl.child_token(STRING) else { continue };
             let Some(module) = string_value(source.text()) else { continue };
             let Some(name) = module.strip_prefix("./") else { continue };

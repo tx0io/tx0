@@ -240,7 +240,8 @@ fn paren_arrow(p: &mut P<'_, '_>, return_type: bool) -> Done {
         types::type_params_opt(p);
         decls::param_list(p);
         if p.at(COLON) {
-            types::return_type(p);
+            let context = p.context.with(Context::NO_BARE_ARROW, true);
+            p.with_context(context, types::return_type);
         }
     });
     arrow_rest(p, m, is_async, return_type)
@@ -710,6 +711,10 @@ fn paren(p: &mut P<'_, '_>) -> Option<Done> {
     let m = p.start();
     p.bump();
     expr_allow_in(p);
+    // A Flow type cast, `(x: T)`.
+    if p.dialect.flow {
+        types::type_annotation_opt(p);
+    }
     p.expect(R_PAREN);
     p.leave();
     Some(m.complete(p, PAREN_EXPR))

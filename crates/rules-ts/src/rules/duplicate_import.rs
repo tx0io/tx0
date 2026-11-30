@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
-use tx0_ts::kind::{IMPORT_CLAUSE, IMPORT_DECL, NAMESPACE_IMPORT, SOURCE_FILE, STRING, TYPE_KW};
+use tx0_ts::kind::{IMPORT_CLAUSE, IMPORT_DECL, NAMESPACE_IMPORT, SOURCE_FILE, STRING};
 
 use super::info;
 use crate::syntax::string_value;
@@ -80,6 +80,6 @@ impl Rule for DuplicateImport {
 fn key(decl: SyntaxNode<'_>) -> Option<Key> {
     let clause = decl.child(IMPORT_CLAUSE)?;
     let module = string_value(decl.child_token(STRING)?.text())?;
-    let type_only = decl.child_token(TYPE_KW).is_some();
+    let type_only = crate::syntax::type_only_import(decl);
     Some(Key { module, type_only, namespace: clause.child(NAMESPACE_IMPORT).is_some() })
 }

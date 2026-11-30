@@ -141,6 +141,21 @@ fn self_import() {
     assert_eq!(report("src/widget.ts", text), 2);
     assert_eq!(report("src/other.ts", text), 1);
     assert_eq!(report("src/index.ts", "export * from \"./index\";\n"), 0);
+    // Types only load nothing: `import type`, and Flow's `import typeof`, which checks the
+    // file's own exports.
+    assert_eq!(report("src/widget.ts", "import type * as Self from \"./widget\";\n"), 0);
+    let flow = pack_with(Dialect::FLOW, Vec::new());
+    let typeof_self =
+        "// @flow\nimport typeof * as Exports from \"./flags\";\nimport { a } from \"./flags\";\n";
+    let findings = tx0_rule::check_file(
+        &flow,
+        &[(rule.as_ref(), &effective(rule.as_ref()))],
+        "src/flags.js",
+        typeof_self,
+        tx0_diagnostics::suppress::Date { year: 2026, month: 1, day: 1 },
+    )
+    .findings;
+    assert_eq!(findings.len(), 1, "{findings:?}");
     // From a JavaScript module, `./test.js` and `./test.cjs` are other files than `test.mjs`.
     let javascript = pack_with(Dialect::JAVASCRIPT, Vec::new());
     let mjs = "import a from \"./test.js\";\nimport \"./test.cjs\";\nimport b from \"./test.mjs\";\n";

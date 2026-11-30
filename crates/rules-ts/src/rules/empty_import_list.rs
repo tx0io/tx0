@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
-use tx0_ts::kind::{EXPORT_DECL, IMPORT_CLAUSE, IMPORT_DECL, NAMED_EXPORTS, NAMED_IMPORTS, STRING, TYPE_KW};
+use tx0_ts::kind::{EXPORT_DECL, IMPORT_CLAUSE, IMPORT_DECL, NAMED_EXPORTS, NAMED_IMPORTS, STRING};
 
 use super::{info, shape};
 
@@ -45,7 +45,7 @@ impl Rule for EmptyImportList {
         for decl in cx.nodes_of(IMPORT_DECL) {
             let Some(clause) = decl.child(IMPORT_CLAUSE) else { continue };
             // `import type {} from` loads type declarations without running the module.
-            if decl.child_token(TYPE_KW).is_some() {
+            if crate::syntax::type_only_import(decl) {
                 continue;
             }
             let only_empty = clause.children().count() == 1 && clause.child(NAMED_IMPORTS).is_some_and(empty);

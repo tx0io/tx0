@@ -28,6 +28,7 @@ use crate::kind::{KIND_DESCRIPTIONS, KIND_NAMES, SOURCE_FILE};
 
 /// The variant of the language a file is written in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[allow(clippy::struct_excessive_bools, reason = "independent switches of the grammar, each read on its own")]
 pub struct Dialect {
     /// TypeScript rather than JavaScript. In TypeScript, `f<T>(x)` is a call with type
     /// arguments; in JavaScript, two comparisons.
@@ -38,13 +39,23 @@ pub struct Dialect {
     /// A declaration file, `.d.ts`, which holds declarations only. The grammar is that of
     /// TypeScript; the flag is for later stages.
     pub declaration: bool,
+    /// JavaScript with Flow type annotations, for files with a `@flow` pragma (see
+    /// [`flow_pragma`]). Flow writes most annotations as TypeScript does; what it writes
+    /// otherwise is read too: bounds of type parameters as `<T: Bound>`, variance as `+x`
+    /// and `-x`, function types without parentheses (`T => U`) and with parameters without
+    /// names (`(string, number) => void`), exact objects `{| |}`, spreads and `...` in
+    /// object types, type casts `(x: T)`, `opaque type` and `import typeof`. As in
+    /// TypeScript, `f<T>(x)` is a call with type arguments.
+    pub flow: bool,
 }
 
 impl Dialect {
-    pub const JAVASCRIPT: Self = Self { typescript: false, jsx: true, declaration: false };
-    pub const TYPESCRIPT: Self = Self { typescript: true, jsx: false, declaration: false };
-    pub const TSX: Self = Self { typescript: true, jsx: true, declaration: false };
-    pub const DECLARATION: Self = Self { typescript: true, jsx: false, declaration: true };
+    pub const JAVASCRIPT: Self = Self { typescript: false, jsx: true, declaration: false, flow: false };
+    pub const TYPESCRIPT: Self = Self { typescript: true, jsx: false, declaration: false, flow: false };
+    pub const TSX: Self = Self { typescript: true, jsx: true, declaration: false, flow: false };
+    /// JavaScript with JSX and Flow annotations.
+    pub const FLOW: Self = Self { typescript: false, jsx: true, declaration: false, flow: true };
+    pub const DECLARATION: Self = Self { typescript: true, jsx: false, declaration: true, flow: false };
 
     /// The dialect of a file by the extension of its name: `.js`, `.mjs`, `.cjs` and `.jsx`
     /// are JavaScript with JSX, as in the TypeScript compiler; `.ts`, `.mts` and `.cts`
@@ -73,6 +84,46 @@ impl Dialect {
             (true, true) => &TSX,
         }
     }
+}
+
+/// Whether a JavaScript file says it is checked by Flow: `@flow` in a comment before its
+/// first token, as in `// @flow` or in the `@flow` line of a license header, after an
+/// optional `#!` line. `@flow strict` and `@flow weak` count; `@flowtype` and other words
+/// that only start with it do not.
+#[must_use]
+pub fn flow_pragma(text: &[u8]) -> bool {
+    let mut at = 0;
+    if text.starts_with(b"#!") {
+        at = text.iter().position(|&b| b == b'\n').unwrap_or(text.len());
+    }
+    // The leading comments are short; a file that starts with pages of them is cut off.
+    let end = text.len().min(at + (16 << 10));
+    while at < end {
+        let rest = &text[at..end];
+        let comment = if rest.starts_with(b"//") {
+            rest.iter().position(|&b| b == b'\n').unwrap_or(rest.len())
+        } else if rest.starts_with(b"/*") {
+            match rest.windows(2).position(|w| w == b"*/") {
+                Some(close) => close + 2,
+                None => rest.len(),
+            }
+        } else if rest[0].is_ascii_whitespace() {
+            at += 1;
+            continue;
+        } else {
+            return false;
+        };
+        let body = &rest[..comment];
+        let found = body.windows(5).enumerate().any(|(i, w)| {
+            w == b"@flow"
+                && !body.get(i + 5).is_some_and(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'-')
+        });
+        if found {
+            return true;
+        }
+        at += comment;
+    }
+    false
 }
 
 /// Top-level statements and declarations are items.

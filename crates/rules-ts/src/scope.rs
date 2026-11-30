@@ -913,7 +913,7 @@ impl<'a> Collector<'a> {
     }
 
     fn import(&mut self, node: SyntaxNode<'a>, scope: u32) {
-        let type_only = node.child_token(TYPE_KW).is_some();
+        let type_only = crate::syntax::type_only_import(node);
         let Some(clause) = node.child(IMPORT_CLAUSE) else { return };
         let kind = |type_only: bool| if type_only { BindingKind::TypeImport } else { BindingKind::Import };
         if let Some(name) = clause.child(NAME).and_then(tx0_syntax::SyntaxNode::first_token) {

@@ -24,10 +24,32 @@ pub(super) fn type_(p: &mut P<'_, '_>) -> Option<Done> {
 }
 
 fn type_inner(p: &mut P<'_, '_>) -> Option<Done> {
+    // Only the outermost type of an arrow's return type leaves `=>` to the arrow.
+    let bare_arrow = p.dialect.flow && !p.has(Context::NO_BARE_ARROW);
+    let context = p.context.with(Context::NO_BARE_ARROW, false);
+    p.with_context(context, |p| type_inner_rest(p, bare_arrow))
+}
+
+fn type_inner_rest(p: &mut P<'_, '_>, bare_arrow: bool) -> Option<Done> {
+    if p.dialect.flow
+        && p.at(L_PAREN)
+        && p.closer_of(p.pos()).is_some_and(|close| p.kind_at(close + 1) == ARROW)
+    {
+        return Some(flow_function_type(p));
+    }
     if at_function_type_start(p) {
         return Some(function_type(p));
     }
     let checked = union_or_intersection(p, PIPE)?;
+    // A Flow function type with one parameter type and no parentheses, `T => U`.
+    if bare_arrow && p.at(ARROW) && !p.newline_before(0) {
+        let param = checked.precede(p).complete(p, PARAM);
+        let list = param.precede(p).complete(p, PARAM_LIST);
+        let m = list.precede(p);
+        p.bump();
+        type_or_predicate(p);
+        return Some(m.complete(p, FUNCTION_TYPE));
+    }
     if p.has(Context::NO_CONDITIONAL) || p.newline_before(0) || !p.at(EXTENDS_KW) {
         return Some(checked);
     }
@@ -134,6 +156,38 @@ fn function_type(p: &mut P<'_, '_>) -> Done {
     m.complete(p, kind)
 }
 
+/// A Flow function type, whose parameters may be types without names, as in
+/// `(string, ?number) => void` and `(...Array<T>) => void`. A parameter with a name, as in
+/// `(x: T) => U`, is a parameter as in TypeScript.
+fn flow_function_type(p: &mut P<'_, '_>) -> Done {
+    let m = p.start();
+    let list = p.start();
+    p.comma_list(L_PAREN, R_PAREN, |p| {
+        let named = |p: &mut P<'_, '_>, n: usize| {
+            p.nth_is_identifier(n)
+                && (p.nth_at(n + 1, COLON) || p.nth_at(n + 1, QUESTION) && p.nth_at(n + 2, COLON))
+        };
+        let rest = usize::from(p.at(DOT3));
+        if named(p, rest) {
+            decls::param(p);
+            return true;
+        }
+        if !p.at(DOT3) && !at_type_start(p, 0, false) {
+            return false;
+        }
+        let param = p.start();
+        p.eat(DOT3);
+        type_allowing_conditional(p);
+        param.complete(p, PARAM);
+        true
+    });
+    list.complete(p, PARAM_LIST);
+    if p.expect(ARROW) {
+        type_or_predicate(p);
+    }
+    m.complete(p, FUNCTION_TYPE)
+}
+
 /// A union (`op` is `|`) or intersection (`&`), with an optional leading operator.
 fn union_or_intersection(p: &mut P<'_, '_>, op: SyntaxKind) -> Option<Done> {
     let (kind, constituent): (_, fn(&mut P<'_, '_>) -> Option<Done>) = if op == PIPE {
@@ -152,11 +206,12 @@ fn union_or_intersection(p: &mut P<'_, '_>, op: SyntaxKind) -> Option<Done> {
         }
     };
     let first = if leading { operand(p) } else { constituent(p) };
-    if !leading && !p.at(op) {
+    if !leading && (!p.at(op) || p.dialect.flow && op == PIPE && p.nth_at(1, R_BRACE)) {
         m.abandon(p);
         return first;
     }
-    while p.eat(op) {
+    // In Flow, `|}` closes an exact object type.
+    while !(p.dialect.flow && op == PIPE && p.nth_at(1, R_BRACE)) && p.eat(op) {
         operand(p);
     }
     Some(m.complete(p, kind))
@@ -511,7 +566,12 @@ pub(super) fn object_type(p: &mut P<'_, '_>) -> Option<Done> {
     }
     let m = p.start();
     if p.expect(L_BRACE) {
+        // A Flow exact object type, `{| |}`.
+        let exact = p.dialect.flow && p.eat(PIPE);
         type_members(p);
+        if exact {
+            p.eat(PIPE);
+        }
         p.expect(R_BRACE);
     }
     p.leave();
@@ -522,7 +582,20 @@ fn type_members(p: &mut P<'_, '_>) {
     let mut indented = false;
     while !p.at(R_BRACE) && !p.at_eof() && !p.at_outdented_item(&mut indented) {
         let before = p.pos();
-        if at_type_member_start(p) {
+        if p.dialect.flow && p.at(PIPE) && p.nth_at(1, R_BRACE) {
+            break;
+        }
+        if p.dialect.flow && p.at(DOT3) {
+            // A spread of another object type, `...T`, or `...` alone, which makes the
+            // object type inexact.
+            let m = p.start();
+            p.bump();
+            if !matches!(p.current(), COMMA | SEMICOLON | R_BRACE | PIPE) {
+                type_(p);
+            }
+            member_separator(p);
+            m.complete(p, REST_TYPE);
+        } else if at_type_member_start(p) {
             type_member(p);
         }
         if p.pos() == before {
@@ -538,7 +611,8 @@ fn at_type_member_start(p: &mut P<'_, '_>) -> bool {
     if matches!(p.current(), L_PAREN | LT | GET_KW | SET_KW) {
         return true;
     }
-    let mut n = 0;
+    // The variance of a Flow property, `+x` or `-x`.
+    let mut n = usize::from(p.dialect.flow && matches!(p.current(), PLUS | MINUS));
     let mut name = false;
     while decls::is_modifier_kind(p.nth(n)) {
         name = true;
@@ -573,6 +647,9 @@ fn type_member(p: &mut P<'_, '_>) {
         member_separator(p);
         m.complete(p, CONSTRUCT_SIGNATURE);
         return;
+    }
+    if p.dialect.flow && matches!(p.current(), PLUS | MINUS) {
+        p.bump();
     }
     decls::modifiers(p, decls::Modifiers::TYPE_MEMBER);
     if let Some(kind) = classes::at_accessor(p) {
@@ -619,6 +696,9 @@ pub(super) fn signature(p: &mut P<'_, '_>, in_type: bool) {
 
 /// The `,` or `;` after a type member, or a line break or `}` where a `;` may be left out.
 pub(super) fn member_separator(p: &mut P<'_, '_>) {
+    if p.dialect.flow && p.at(PIPE) && p.nth_at(1, R_BRACE) {
+        return;
+    }
     if !p.eat(COMMA) {
         p.semicolon();
     }
@@ -702,7 +782,8 @@ pub(super) fn type_params_opt(p: &mut P<'_, '_>) {
     while !p.at(GT) && !p.at_eof() {
         const END: TokenSet = TokenSet::new(&[GT, L_PAREN, L_BRACE, EXTENDS_KW, IMPLEMENTS_KW]);
         let before = p.pos();
-        if p.at(IN_KW) || p.at(CONST_KW) || p.at_identifier() {
+        if p.at(IN_KW) || p.at(CONST_KW) || p.at_identifier() || p.dialect.flow && (p.at(PLUS) || p.at(MINUS))
+        {
             type_param(p);
         }
         if p.pos() == before {
@@ -724,9 +805,14 @@ pub(super) fn type_params_opt(p: &mut P<'_, '_>) {
 
 fn type_param(p: &mut P<'_, '_>) {
     let m = p.start();
+    // The variance of a Flow type parameter, `+T` or `-T`.
+    if p.dialect.flow && (p.at(PLUS) || p.at(MINUS)) {
+        p.bump();
+    }
     decls::modifiers(p, decls::Modifiers::TYPE_PARAM);
     p.name();
-    if p.eat(EXTENDS_KW) {
+    // The bound of a Flow type parameter, `T: Bound`.
+    if p.eat(EXTENDS_KW) || p.dialect.flow && p.eat(COLON) {
         type_(p);
     }
     if p.eat(EQ) {
