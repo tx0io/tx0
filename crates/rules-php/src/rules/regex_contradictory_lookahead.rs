@@ -12,7 +12,7 @@ rule! {
     /// follows it, unless the pattern ignores case.
     RegexContradictoryLookahead,
     "regex-impossible-lookahead",
-    Recommended,
+    Strict,
     Error,
     ["bug"],
     "a lookahead in a regular expression contradicts the character that follows it, so the pattern never matches",

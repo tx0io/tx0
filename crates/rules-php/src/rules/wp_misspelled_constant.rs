@@ -12,7 +12,7 @@ rule! {
     /// settings only in case, or in one character for names of eight characters or more.
     WpMisspelledConstant,
     "wp-misspelled-constant",
-    Recommended,
+    Strict,
     Warning,
     ["bug"],
     "a constant in a WordPress configuration is a misspelling of a setting WordPress reads, so it has no effect",

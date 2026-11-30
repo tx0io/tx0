@@ -13,7 +13,7 @@ rule! {
     /// break, within one sequence of the pattern.
     RegexUnmatchableAnchor,
     "regex-unmatchable-anchor",
-    Recommended,
+    Strict,
     Error,
     ["bug"],
     "a ^ or $ in a regular expression stands where it can never match, so the pattern never matches",

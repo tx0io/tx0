@@ -12,7 +12,7 @@ rule! {
     /// between two others in a group.
     RegexEmptyAlternative,
     "regex-empty-alternative",
-    Recommended,
+    Strict,
     Warning,
     ["bug"],
     "an alternative of a regular expression is empty, so the choice also matches nothing at all",

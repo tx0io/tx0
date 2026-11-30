@@ -857,8 +857,8 @@ Authentication, sessions, cookies, CSRF, permissions and privileges.
 | `tx0/php:model-unguarded` | recommended | warning | fast | security, cwe-915 | mass assignment protection of a model is turned off |
 | `tx0/php:redirect-without-exit` | recommended | warning | fast | security, cwe-698 | a redirect is not followed by `exit` |
 | `tx0/php:session-id-from-request` | recommended | warning | fast | security, cwe-384 | the session id is set from request input |
-| `tx0/php:wp-repair-enabled` | recommended | warning | fast | security, cwe-306 | the WordPress database repair page is turned on, and it needs no login |
 | `tx0/php:cookie-without-protection` | strict | warning | fast | security, cwe-614 | a cookie is set without the secure and httponly flags |
+| `tx0/php:wp-repair-enabled` | strict | warning | fast | security, cwe-306 | the WordPress database repair page is turned on, and it needs no login |
 
 #### Rust
 
@@ -1008,7 +1008,7 @@ Credentials and keys written into code and files.
 |---|---|---|---|---|---|
 | `tx0/php:hardcoded-encryption-key` | default | error | fast | security, cwe-321 | data is encrypted with a key written in the code |
 | `tx0/php:hardcoded-credential` | recommended | warning | fast | security, cwe-798 | a password or secret key is written into the source as a literal |
-| `tx0/php:wp-weak-secret-key` | recommended | warning | fast | security, cwe-1392 | a WordPress key or salt is the sample text, empty or short, so login cookies can be forged |
+| `tx0/php:wp-weak-secret-key` | strict | warning | fast | security, cwe-1392 | a WordPress key or salt is the sample text, empty or short, so login cookies can be forged |
 
 #### Rust
 
@@ -1551,7 +1551,7 @@ File permissions, temporary files and checks raced by changes.
 | `tx0/php:permissive-umask` | recommended | warning | fast | security, cwe-732 | the file creation mask lets other users write new files |
 | `tx0/php:predictable-temp-file` | recommended | warning | fast | security, cwe-377 | a file with a fixed name is created in the shared temporary directory |
 | `tx0/php:world-writable-permission` | recommended | warning | fast | security, cwe-732 | a file is made writable by every user |
-| `tx0/php:wp-unfiltered-uploads` | recommended | warning | fast | security, cwe-434 | WordPress is told to accept uploads of every file type |
+| `tx0/php:wp-unfiltered-uploads` | strict | warning | fast | security, cwe-434 | WordPress is told to accept uploads of every file type |
 
 #### Rust
 
@@ -3345,8 +3345,8 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/php:position-as-boolean` | recommended | warning | fast | bug | a string position or array key that can be 0 is tested for truth |
 | `tx0/php:preg-quote-without-delimiter` | recommended | warning | fast | bug | `preg_quote` without a delimiter is put into a pattern delimited by `/` |
 | `tx0/php:twelve-hour-without-meridiem` | recommended | error | fast | bug | a date format has a 12-hour clock hour but no am or pm |
-| `tx0/php:wp-constant-after-settings` | recommended | warning | fast | bug | a WordPress setting is defined after wp-settings.php is loaded, when it no longer has an effect |
-| `tx0/php:wp-misspelled-constant` | recommended | warning | fast | bug | a constant in a WordPress configuration is a misspelling of a setting WordPress reads, so it has no effect |
+| `tx0/php:wp-constant-after-settings` | strict | warning | fast | bug | a WordPress setting is defined after wp-settings.php is loaded, when it no longer has an effect |
+| `tx0/php:wp-misspelled-constant` | strict | warning | fast | bug | a constant in a WordPress configuration is a misspelling of a setting WordPress reads, so it has no effect |
 
 #### Rust
 
@@ -3955,7 +3955,7 @@ Equality, identity, hashing and comparison.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/php:case-equal-to-earlier-case` | recommended | warning | fast | bug | a case of a switch is loosely equal to an earlier case, so it can never be reached |
+| `tx0/php:case-equal-to-earlier-case` | strict | warning | fast | bug | a case of a switch is loosely equal to an earlier case, so it can never be reached |
 | `tx0/php:float-equality` | strict | warning | fast | bug | a value is compared for equality with a floating-point literal |
 
 #### Rust
@@ -4287,18 +4287,18 @@ Strings, characters, escapes and regular expressions that do not match.
 |---|---|---|---|---|---|
 | `tx0/php:regex-delimiter` | default | warning | fast | bug | a literal pattern passed to a preg function has no valid delimiters |
 | `tx0/php:string-arithmetic` | default | error | fast | bug | a string that is not a number is an operand of `+` |
-| `tx0/php:grapheme-in-regex-class` | recommended | warning | fast | bug | a character class of a regular expression contains a combining mark or joiner, so it matches the parts of a character separately |
 | `tx0/php:regex-duplicate-alternative` | recommended | warning | fast | bug | an alternative of a regular expression repeats an earlier one, so it can never be the one that matches |
-| `tx0/php:regex-empty-alternative` | recommended | warning | fast | bug | an alternative of a regular expression is empty, so the choice also matches nothing at all |
 | `tx0/php:regex-empty-repeat` | recommended | warning | fast | bug | an unbounded repetition in a regular expression repeats a part that can match nothing |
-| `tx0/php:regex-impossible-lookahead` | recommended | error | fast | bug | a lookahead in a regular expression contradicts the character that follows it, so the pattern never matches |
 | `tx0/php:regex-lazy-at-end` | recommended | warning | fast | bug | a regular expression ends in a reluctant quantifier, which then matches as little as possible: nothing |
 | `tx0/php:regex-multibyte-without-utf` | recommended | warning | fast | bug | a regular expression without the u modifier puts a multibyte character in a class or under a quantifier, so it works on single bytes |
-| `tx0/php:regex-possessive-starves` | recommended | error | fast | bug | a possessive quantifier takes the characters that the next part of the regular expression needs, so it never matches |
 | `tx0/php:regex-replacement-missing-group` | recommended | warning | fast | bug | the replacement of preg_replace refers to a group that the pattern does not have, which PHP replaces with nothing |
-| `tx0/php:regex-unmatchable-anchor` | recommended | error | fast | bug | a ^ or $ in a regular expression stands where it can never match, so the pattern never matches |
-| `tx0/php:regex-unmatched-backreference` | recommended | error | fast | bug | a pattern refers back to a capture that does not exist yet at that point |
+| `tx0/php:grapheme-in-regex-class` | strict | warning | fast | bug | a character class of a regular expression contains a combining mark or joiner, so it matches the parts of a character separately |
 | `tx0/php:regex-anchor-binds-one-alternative` | strict | warning | fast | bug | a ^ or $ in a regular expression applies only to the first or last alternative, not to all of them |
+| `tx0/php:regex-empty-alternative` | strict | warning | fast | bug | an alternative of a regular expression is empty, so the choice also matches nothing at all |
+| `tx0/php:regex-impossible-lookahead` | strict | error | fast | bug | a lookahead in a regular expression contradicts the character that follows it, so the pattern never matches |
+| `tx0/php:regex-possessive-starves` | strict | error | fast | bug | a possessive quantifier takes the characters that the next part of the regular expression needs, so it never matches |
+| `tx0/php:regex-unmatchable-anchor` | strict | error | fast | bug | a ^ or $ in a regular expression stands where it can never match, so the pattern never matches |
+| `tx0/php:regex-unmatched-backreference` | strict | error | fast | bug | a pattern refers back to a capture that does not exist yet at that point |
 
 #### Rust
 
@@ -6151,7 +6151,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/php:assert-string-code` | default | warning | fast | bug | `assert` is given its condition as a string of code |
 | `tx0/php:assertion-after-expected-exception` | recommended | warning | fast | bug | an assertion follows the call that is expected to throw, so it never runs |
 | `tx0/php:assertion-compares-value-to-itself` | recommended | warning | fast | bug | an assertion compares a value with itself, so it always passes or always fails |
-| `tx0/php:test-method-not-public` | recommended | warning | fast | bug | a method named like a test is not public, so PHPUnit never runs it |
+| `tx0/php:test-method-not-public` | strict | warning | fast | bug | a method named like a test is not public, so PHPUnit never runs it |
 
 #### Rust
 

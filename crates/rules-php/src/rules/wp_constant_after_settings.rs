@@ -17,7 +17,7 @@ rule! {
     /// installer does with the database settings.
     WpConstantAfterSettings,
     "wp-constant-after-settings",
-    Recommended,
+    Strict,
     Warning,
     ["bug"],
     "a WordPress setting is defined after wp-settings.php is loaded, when it no longer has an effect",

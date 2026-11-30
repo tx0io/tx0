@@ -16,7 +16,7 @@ rule! {
     /// PHP 8. Cases written the same are left to `duplicate-case`.
     CaseEqualToEarlierCase,
     "case-equal-to-earlier-case",
-    Recommended,
+    Strict,
     Warning,
     ["bug"],
     "a case of a switch is loosely equal to an earlier case, so it can never be reached",

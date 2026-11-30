@@ -13,7 +13,7 @@ rule! {
     /// case.
     RegexPossessiveStarves,
     "regex-possessive-starves",
-    Recommended,
+    Strict,
     Error,
     ["bug"],
     "a possessive quantifier takes the characters that the next part of the regular expression needs, so it never matches",

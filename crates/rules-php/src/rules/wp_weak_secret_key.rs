@@ -21,7 +21,7 @@ rule! {
     /// left alone.
     WpWeakSecretKey,
     "wp-weak-secret-key",
-    Recommended,
+    Strict,
     Warning,
     ["security", "cwe-1392"],
     "a WordPress key or salt is the sample text, empty or short, so login cookies can be forged",

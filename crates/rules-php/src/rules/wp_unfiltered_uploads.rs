@@ -11,7 +11,7 @@ rule! {
     /// one by one with the `upload_mimes` filter instead.
     WpUnfilteredUploads,
     "wp-unfiltered-uploads",
-    Recommended,
+    Strict,
     Warning,
     ["security", "cwe-434"],
     "WordPress is told to accept uploads of every file type",

@@ -13,7 +13,7 @@ rule! {
     /// a method of that name nor holds it in a string, so that it is not a helper.
     TestMethodNotPublic,
     "test-method-not-public",
-    Recommended,
+    Strict,
     Warning,
     ["bug"],
     "a method named like a test is not public, so PHPUnit never runs it",

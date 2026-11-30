@@ -13,7 +13,7 @@ rule! {
     /// repetition, where a later round could have set the group.
     RegexUnmatchedBackreference,
     "regex-unmatched-backreference",
-    Recommended,
+    Strict,
     Error,
     ["bug"],
     "a pattern refers back to a capture that does not exist yet at that point",

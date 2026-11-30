@@ -11,7 +11,7 @@ rule! {
     /// moment of a repair and remove it afterwards.
     WpRepairEnabled,
     "wp-repair-enabled",
-    Recommended,
+    Strict,
     Warning,
     ["security", "cwe-306"],
     "the WordPress database repair page is turned on, and it needs no login",

@@ -14,7 +14,7 @@ rule! {
     /// purpose.
     GraphemeInRegexClass,
     "grapheme-in-regex-class",
-    Recommended,
+    Strict,
     Warning,
     ["bug"],
     "a character class of a regular expression contains a combining mark or joiner, so it matches the parts of a character separately",
