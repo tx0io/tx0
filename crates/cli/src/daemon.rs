@@ -426,10 +426,16 @@ mod unix {
             if left.is_zero() && running == 0 {
                 break;
             }
-            // While children run, wake up now and then to collect them.
+            // While children run, wake up now and then to collect them. With as many as may
+            // run at once, new requests wait in the socket's queue until one has ended.
             let wait = if running > 0 { left.min(Duration::from_secs(1)) } else { left };
-            let ready = process::wait_readable(&[listener.as_raw_fd(), notifications], Some(wait))
-                .map_err(io_error)?;
+            let ready = if running >= MAX_REQUESTS {
+                let notified = process::wait_readable(&[notifications], Some(wait)).map_err(io_error)?;
+                vec![false, notified[0]]
+            } else {
+                process::wait_readable(&[listener.as_raw_fd(), notifications], Some(wait))
+                    .map_err(io_error)?
+            };
             if ready[0] || ready[1] {
                 // Every change made before a request was queued before the request arrived.
                 if let Some(held) = Arc::get_mut(&mut warm) {
@@ -482,8 +488,18 @@ mod unix {
         Ok(())
     }
 
+    /// Requests answered at once, each by a child process; later ones wait in the queue of
+    /// the socket. Bounds the processes and memory a client that opens many connections
+    /// can make the daemon hold.
+    const MAX_REQUESTS: usize = 32;
+
+    /// How long a child waits for the whole request, so that a connection that sends
+    /// nothing does not hold one of the [`MAX_REQUESTS`] places for good.
+    const REQUEST_TIMEOUT: Duration = Duration::from_secs(30);
+
     /// Answers one request, in the child process.
     fn answer(mut stream: UnixStream, context: &Context) -> io::Result<()> {
+        stream.set_read_timeout(Some(REQUEST_TIMEOUT))?;
         let mut request = String::new();
         // A request is the hook's input and a few words around it.
         (&mut stream).take(crate::agents::MAX_HOOK_INPUT + 4096).read_to_string(&mut request)?;

@@ -264,3 +264,48 @@ fn a_daemon_starts_where_the_cache_and_temporary_paths_are_long() {
         std::thread::sleep(Duration::from_millis(50));
     }
 }
+
+/// The path of the Unix socket a process listens on, found through its descriptors.
+fn listening_socket(pid: u32) -> Option<std::path::PathBuf> {
+    let inodes: Vec<String> = std::fs::read_dir(format!("/proc/{pid}/fd"))
+        .ok()?
+        .flatten()
+        .filter_map(|fd| std::fs::read_link(fd.path()).ok())
+        .filter_map(|l| l.to_string_lossy().strip_prefix("socket:[")?.strip_suffix(']').map(str::to_owned))
+        .collect();
+    let table = std::fs::read_to_string("/proc/net/unix").ok()?;
+    table.lines().skip(1).find_map(|line| {
+        let fields: Vec<&str> = line.split_whitespace().collect();
+        let (inode, path) = (fields.get(6)?, fields.get(7)?);
+        (inodes.iter().any(|i| i == inode) && path.starts_with('/')).then(|| path.into())
+    })
+}
+
+/// Connections that send nothing take at most as many children as the daemon runs at once;
+/// the others wait, and the daemon answers again once they are gone.
+#[test]
+fn connections_that_send_nothing_hold_a_bounded_number_of_children() {
+    let project = Project::new();
+    project.write("a.go", GO_BAD);
+    let daemon = start(&project, "1m");
+    let socket = listening_socket(daemon.0.id()).expect("the daemon listens");
+    let idle: Vec<_> =
+        (0..80).filter_map(|_| std::os::unix::net::UnixStream::connect(&socket).ok()).collect();
+    assert!(idle.len() >= 32, "{}", idle.len());
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let mut most = 0;
+    while Instant::now() < deadline {
+        most = most.max(children(daemon.0.id()).len());
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!((1..=32).contains(&most), "{most} children");
+    drop(idle);
+    let deadline = Instant::now() + Duration::from_secs(60);
+    loop {
+        let run = project.tx0(&["check", "--format", "agent", "--timings"]);
+        if answered(&run) {
+            break;
+        }
+        assert!(Instant::now() < deadline, "{}", run.stderr);
+    }
+}
