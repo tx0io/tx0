@@ -708,6 +708,30 @@ fn the_session_of_the_tool_server_starts_when_the_server_starts() {
     server.finish();
 }
 
+#[test]
+fn a_server_started_again_takes_up_the_session() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("main.go", GO_OLD);
+    committed(&project);
+    let mut first = Server::start(&project);
+    first.send(r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#);
+    let (nothing, _) = text_of(&first.send(&call(1, "check_changed", "{}")));
+    assert!(nothing.starts_with("tx0: no files changed since the session started\n"), "{nothing}");
+    // Edited while the first server runs, which then ends, as on a reconnect.
+    project.write("zzm/before.go", "package zzm\n\nfunc f(n int) int {\n\tn = n\n\treturn n\n}\n");
+    first.finish();
+    let mut second = Server::start(&project);
+    second
+        .send(r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#);
+    let (text, error) = text_of(&second.send(&call(1, "check_changed", "{}")));
+    assert!(!error, "{text}");
+    assert!(text.starts_with("tx0: 1 new problem (1 warning) in 1 file\nzzm/before.go\n"), "{text}");
+    second.finish();
+}
+
 /// Sends one message per line to `tx0 mcp` and returns the replies.
 fn mcp(project: &Project, lines: &[String]) -> Vec<Value> {
     let input = lines.join("\n") + "\n";

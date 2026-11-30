@@ -186,7 +186,7 @@ tight schemas, results are small, and source is shown only as the line of each f
 
 | Tool | What it does |
 |---|---|
-| `check_changed` | what the agent introduced in the files changed since the server started (the session), or since the git revision `since`; ranked, within `budget` tokens, each with its line and column, the source line and the fix as a diff; `block` sets the certainty that counts as blocking |
+| `check_changed` | what the agent introduced in the files changed in the session (see below), or since the git revision `since`; ranked, within `budget` tokens, each with its line and column, the source line and the fix as a diff; `block` sets the certainty that counts as blocking |
 | `explain` | for `id`: the finding, one line of why, the corrected code as a diff when there is a fix, how to suppress it; `verbose` adds the rule's card. For `rule`: the rule's card with its certainty |
 | `fix` | applies the safe fix of `id` (or `ids`) and returns the diff; an unsafe fix only with `unsafe: true`, otherwise `applied: false` with the ids in `needs_unsafe`; an id that names no finding is listed in `skipped` and the others are applied; `apply: false` previews |
 | `suppress` | writes a suppression comment for `id` with `reason` in the syntax of the file, checked to suppress only that finding |
@@ -196,9 +196,16 @@ tight schemas, results are small, and source is shown only as the line of each f
 | `check_text` | as `check`, for content not saved yet; says when the content does not parse and the line of the first syntax error |
 | `check`, `metrics`, `coverage`, `gate` | as before |
 
-The session of the server starts when it starts: it records the commit and the content of
-files that were already changed then, so `check_changed` leaves out what was there before.
-This is not the last commit: `tx0 check --changed`, and `changed: true` of the tools
-`check` and `gate`, compare with the last commit; so does `check_changed` with
-`since: "HEAD"`. After `/clear` or in a second agent, a new session starts, and changes not
-yet committed count as there before.
+When a session of the server starts, it records the commit and the content of files that
+were already changed then, so `check_changed` leaves out what was there before. This is not
+the last commit: `tx0 check --changed`, and `changed: true` of the tools `check` and `gate`,
+compare with the last commit; so does `check_changed` with `since: "HEAD"`.
+
+Clients give the server no session id, and they start a new server after a reconnect
+(`/mcp`), a crash or a restart while the agent's work goes on. So the session belongs to
+the tree, not to one server process: a server that starts takes up the session of the
+servers before it when one of them was used within the last 12 hours (each tool call
+counts), and starts a new session otherwise. The name of the session is kept in the cache,
+beside the tree's index. Servers of one tree that run at the same time share the session.
+After a break of more than 12 hours a new session starts, and changes not yet committed
+count as there before.
