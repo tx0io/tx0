@@ -248,6 +248,13 @@ File paths from input that leave the directory meant for them.
 | `tx0/php:path-from-request` | recommended | warning | fast | security, cwe-22 | a file path or URL is taken from request input |
 | `tx0/php:request-path-in-file-access` | recommended | warning | deep | security, cwe-22 | a file is opened, written or included at a path taken from an HTTP request without a check |
 
+#### Rust
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/rust:request-path-in-file-access` | recommended | warning | fast | security, cwe-22 | a file path is built from a request parameter without checking that it stays in its directory |
+| `tx0/rust:zip-entry-path-traversal` | recommended | warning | fast | security, cwe-22 | the name of an archive entry is used as a path without checking that it stays in the target directory |
+
 #### C#
 
 | Rule | Tier | Level | Depth | Tags | Finds |
@@ -628,8 +635,11 @@ Weak algorithms, keys and randomness, and TLS without verification.
 | `tx0/rust:rng-seeded-with-constant` | default | warning | fast | security, cwe-336 | a random generator is seeded with a constant, so it produces the same numbers every run |
 | `tx0/rust:tls-verification-disabled` | default | error | fast | security, cwe-295 | TLS certificate or host name verification is turned off |
 | `tx0/rust:token-signature-not-checked` | default | error | fast | security, cwe-347 | a JSON web token is decoded without checking its signature |
+| `tx0/rust:constant-iv` | recommended | warning | fast | security, cwe-329 | a nonce or initialization vector is a constant, so it repeats for every message |
+| `tx0/rust:predictable-secret` | recommended | warning | fast | security, cwe-338 | a secret such as a token or password is made with a generator that is not cryptographically secure |
 | `tx0/rust:weak-cipher` | recommended | warning | fast | security, cwe-327 | a broken cipher or the ECB mode is used |
 | `tx0/rust:weak-hash` | recommended | warning | fast | security, cwe-328 | MD5 or SHA-1 is used |
+| `tx0/rust:weak-key-size` | recommended | warning | fast | security, cwe-326 | an RSA, DSA or Diffie-Hellman key is generated with fewer than 2048 bits |
 | `tx0/rust:cleartext-url` | strict | note | fast | security, cwe-319 | an `http://` URL to a remote host is written in the code |
 
 #### C#
@@ -829,6 +839,12 @@ Authentication, sessions, cookies, CSRF, permissions and privileges.
 | `tx0/php:redirect-without-exit` | recommended | warning | fast | security, cwe-698 | a redirect is not followed by `exit` |
 | `tx0/php:session-id-from-request` | recommended | warning | fast | security, cwe-384 | the session id is set from request input |
 | `tx0/php:cookie-without-protection` | strict | warning | fast | security, cwe-614 | a cookie is set without the secure and httponly flags |
+
+#### Rust
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/rust:cookie-without-protection` | strict | warning | fast | security, cwe-614 | a cookie is built with its `Secure` or `HttpOnly` attribute turned off |
 
 #### C#
 
@@ -1684,6 +1700,7 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/rust:invisible-character-in-literal` | recommended | warning | fast | security, cwe-1007 | a string or character literal holds an invisible or direction-changing character |
+| `tx0/rust:cors-any-origin` | strict | warning | fast | security, cwe-942 | a CORS policy accepts requests from any origin |
 | `tx0/rust:listen-on-all-interfaces` | strict | warning | fast | security, cwe-1327 | a server binds to `0.0.0.0` or `[::]`, which accepts connections from every network |
 
 #### C#
@@ -2207,6 +2224,8 @@ Errors and exceptions that are ignored, swallowed, too broad or lost.
 | `tx0/rust:boxed-error-in-public-api` | strict | warning | fast | maintainability | a public function of a library returns `Box<dyn Error>`, which its callers cannot match on |
 | `tx0/rust:discarded-error` | strict | note | fast | smell | `.ok()` is called on a result only to throw the error away |
 | `tx0/rust:error-cause-discarded` | strict | warning | fast | maintainability | `map_err(\|_\| ...)` replaces an error with another and drops the original, with its message and source |
+| `tx0/rust:panic-across-ffi` | strict | warning | fast | bug, unsafe | a function with a foreign ABI unwraps a value, and a panic there aborts the process |
+| `tx0/rust:panic-in-drop` | strict | warning | fast | bug | a destructor unwraps a value, and a panic there aborts the process during unwinding |
 | `tx0/rust:unit-error-type` | strict | note | fast | smell | a public function returns a `Result` whose error type is `()` |
 
 #### C#
@@ -2414,6 +2433,7 @@ Races, locks, threads, goroutines, coroutines and async code.
 | `tx0/rust:lock-held-across-await` | recommended | warning | fast | bug, concurrency | a lock guard or `RefCell` borrow is held across an `.await` |
 | `tx0/rust:mismatched-shared-cell` | recommended | warning | fast | smell, concurrency | `Rc` holds a lock, or `Arc` holds a `RefCell` or `Cell` |
 | `tx0/rust:static-mut` | recommended | warning | fast | security, concurrency | a `static mut` is declared |
+| `tx0/rust:send-sync-impl-without-bound` | strict | warning | fast | bug, unsafe, concurrency | `Send` or `Sync` is implemented for a generic type without requiring it of the type parameter |
 | `tx0/rust:spawned-thread-detached` | strict | warning | fast | concurrency | a thread or task is spawned and its handle dropped, so its result and panics are never seen |
 
 #### C#
@@ -2540,12 +2560,14 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/rust:uninitialized-memory` | default | error | fast | bug, security, cwe-908 | a value is made from uninitialized memory |
 | `tx0/rust:const-to-mut-cast` | recommended | warning | fast | bug, security | a shared reference or `*const` pointer is cast to `*mut` |
 | `tx0/rust:missing-safety-doc` | recommended | warning | fast | security | a public `unsafe fn` has no `# Safety` section in its documentation |
+| `tx0/rust:read-line-buffer-not-cleared` | recommended | warning | fast | bug | a loop reads lines into one buffer without clearing it, so each line is appended to the last |
 | `tx0/rust:set-len-on-uninitialized` | recommended | warning | fast | bug, unsafe | a vector made with `with_capacity` gets its length set with `set_len` before its elements are written |
 | `tx0/rust:unchecked-utf8-conversion` | recommended | warning | fast | unsafe | bytes are turned into a string with `from_utf8_unchecked`, which is undefined behaviour if they are not valid UTF-8 |
 | `tx0/rust:undocumented-unsafe-block` | recommended | warning | fast | security | an `unsafe` block has no `// SAFETY:` comment |
 | `tx0/rust:undocumented-unsafe-impl` | recommended | warning | fast | security | an `unsafe impl` has no `// SAFETY:` comment |
 | `tx0/rust:vec-repeat-shares-pointer` | recommended | warning | fast | bug | `vec![Rc::new(x); n]` clones the pointer, so every element shares one value |
 | `tx0/rust:transmute-call` | strict | note | fast | security | `mem::transmute` is called |
+| `tx0/rust:transmute-to-static-lifetime` | strict | warning | fast | bug, unsafe | `transmute` extends a reference's lifetime to `'static` |
 
 #### C++
 
@@ -3641,6 +3663,8 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/rust:serde-flatten-with-deny-unknown-fields` | default | warning | fast | bug, serde | a struct uses `#[serde(flatten)]` together with `deny_unknown_fields`, which `serde` does not support |
+| `tx0/rust:alloc-result-unchecked` | recommended | warning | fast | bug, unsafe | the pointer returned by a raw allocation is used without checking it for null |
+| `tx0/rust:exit-status-ignored` | recommended | warning | fast | bug | a command is run and its exit status thrown away, so a failing command goes unnoticed |
 | `tx0/rust:partial-read-write-ignored` | recommended | warning | fast | bug | the count returned by `read` or `write` is dropped, so a partial read or write goes unnoticed |
 
 #### C#
@@ -3976,6 +4000,8 @@ Indexes, iteration, keys and the contents of collections.
 | `tx0/rust:lazy-iterator-dropped` | default | warning | fast | bug | an iterator adapter such as `map` or `filter` is called as a statement, so its closure never runs |
 | `tx0/rust:literal-cast-out-of-range` | default | warning | fast | bug | an integer literal is cast with `as` to a type too small for it, so the value silently changes |
 | `tx0/rust:reversed-range` | default | warning | fast | bug | a range of literals starts after it ends, so it is empty |
+| `tx0/rust:index-into-empty-vec` | recommended | warning | fast | bug | a vector that was just created empty is indexed, which panics |
+| `tx0/rust:index-one-past-end` | recommended | warning | fast | bug | a slice is indexed at its length, one past its last element |
 
 #### C#
 
@@ -4500,6 +4526,7 @@ Repeated work and searches that cost more than they need to.
 | `tx0/rust:iter-count-for-len` | strict | warning | fast | performance | `.iter().count()` walks a collection to count what `.len()` knows |
 | `tx0/rust:linked-list` | strict | warning | fast | performance | a `LinkedList` is used, which is slower than `Vec` or `VecDeque` for almost every use |
 | `tx0/rust:mutex-of-primitive` | strict | note | fast | performance, concurrency | a `Mutex` guards a single boolean or integer |
+| `tx0/rust:remove-front-in-loop` | strict | warning | fast | performance | a loop removes or inserts at the front of a vector, which shifts all its elements each time |
 | `tx0/rust:search-then-is-some` | strict | warning | fast | performance | `.find(p).is_some()` or `.position(p).is_some()` asks for an element only to check that one exists |
 
 #### C#
@@ -4766,6 +4793,7 @@ I/O, queries, network clients, blocking calls and device sensors.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/rust:blocking-call-in-async` | recommended | warning | fast | bug, concurrency, performance | an async body calls `thread::sleep` or `block_on`, which block the executor |
+| `tx0/rust:blocking-io-in-async` | strict | warning | fast | performance, concurrency | an async body does file or process I/O through `std`, which blocks the executor's thread |
 
 #### C#
 

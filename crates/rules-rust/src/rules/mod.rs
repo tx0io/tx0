@@ -47,6 +47,7 @@ macro_rules! declare {
     };
 }
 
+mod alloc_result_unchecked;
 mod allocating_fallback;
 mod any_equals;
 mod approximate_constant;
@@ -60,6 +61,7 @@ mod bind_all_interfaces;
 mod bit_mask_impossible;
 mod block_on_in_async;
 mod blocking_call_in_async;
+mod blocking_io_in_async;
 mod bool_assert_comparison;
 mod bool_literal_comparison;
 mod box_default;
@@ -81,6 +83,9 @@ mod complex_condition;
 mod condvar_without_loop;
 mod const_to_mut_cast;
 mod constant_assertion;
+mod constant_iv;
+mod cookie_without_protection;
+mod cors_any_origin;
 mod dangling_cstring_pointer;
 mod debug_assert_side_effect;
 mod debug_with_secret;
@@ -106,6 +111,7 @@ mod err_question_mark;
 mod error_cause_discarded;
 mod excessive_float_precision;
 mod exit_in_library;
+mod exit_status_ignored;
 mod expect_outside_tests;
 mod explicit_iter_loop;
 mod extend_cloned;
@@ -134,7 +140,9 @@ mod identity_operation;
 mod if_let_only_checks;
 mod ignored_test_reason;
 mod impossible_length_check;
+mod index_into_empty_vec;
 mod index_loop;
+mod index_one_past_end;
 mod index_outside_tests;
 mod infinite_iterator_consumed;
 mod inherent_to_string;
@@ -190,6 +198,8 @@ mod newline_in_format;
 mod octal_like_escape;
 mod ok_then_expect;
 mod owned_type_reference_param;
+mod panic_across_ffi;
+mod panic_in_drop;
 mod panic_in_result_fn;
 mod panic_outside_tests;
 mod partial_cmp_unwrap;
@@ -200,6 +210,7 @@ mod print_literal_argument;
 mod push_str_format;
 mod push_str_single_char;
 mod rc_string;
+mod read_line_not_cleared;
 mod readonly_false;
 mod recursive_display;
 mod redundant_binding_pattern;
@@ -208,13 +219,16 @@ mod redundant_closure;
 mod redundant_field_names;
 mod regex_in_loop;
 mod remainder_by_one;
+mod remove_front_in_loop;
 mod replace_with_default;
 mod replace_with_none;
+mod request_path_traversal;
 mod reversed_assign_operator;
 mod reversed_range;
 mod secret_in_log;
 mod seeded_rng;
 mod self_assignment;
+mod send_sync_without_bound;
 mod serde_duplicate_rename;
 mod serde_flatten_deny;
 mod shared_pointer_in_vec_repeat;
@@ -236,6 +250,7 @@ mod tls_verification_disabled;
 mod to_string_in_format;
 mod too_many_returns;
 mod transmute_call;
+mod transmute_to_static;
 mod trim_split_whitespace;
 mod undocumented_unsafe_block;
 mod undocumented_unsafe_impl;
@@ -254,6 +269,8 @@ mod upper_case_acronym;
 mod useless_format;
 mod weak_cipher;
 mod weak_hash;
+mod weak_key_size;
+mod weak_rng_for_secret;
 mod while_let_next;
 mod while_true;
 mod wildcard_import;
@@ -262,6 +279,7 @@ mod world_writable_permissions;
 mod xor_as_power;
 mod zero_divided_by_zero;
 mod zero_index_method;
+mod zip_entry_path_traversal;
 
 /// Every rule of the pack.
 #[must_use]
@@ -364,6 +382,11 @@ fn panics_and_errors() -> Vec<Box<dyn Rule>> {
         Box::new(assert_is_ok::AssertIsOk::new()),
         Box::new(ignored_test_reason::IgnoredTestReason::new()),
         Box::new(partial_cmp_unwrap::PartialCmpUnwrap::new()),
+        Box::new(panic_across_ffi::PanicAcrossFfi::new()),
+        Box::new(panic_in_drop::PanicInDrop::new()),
+        Box::new(index_into_empty_vec::IndexIntoEmptyVec::new()),
+        Box::new(index_one_past_end::IndexOnePastEnd::new()),
+        Box::new(exit_status_ignored::ExitStatusIgnored::new()),
     ]
 }
 
@@ -384,6 +407,9 @@ fn unsafe_code() -> Vec<Box<dyn Rule>> {
         Box::new(uninit_vec::UninitVec::new()),
         Box::new(pointer_to_temporary::PointerToTemporary::new()),
         Box::new(from_utf8_unchecked::FromUtf8Unchecked::new()),
+        Box::new(alloc_result_unchecked::AllocResultUnchecked::new()),
+        Box::new(send_sync_without_bound::SendSyncWithoutBound::new()),
+        Box::new(transmute_to_static::TransmuteToStatic::new()),
     ]
 }
 
@@ -406,6 +432,13 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(secret_in_log::SecretInLog::new()),
         Box::new(bind_all_interfaces::BindAllInterfaces::new()),
         Box::new(debug_with_secret::DebugWithSecret::new()),
+        Box::new(constant_iv::ConstantIv::new()),
+        Box::new(cookie_without_protection::CookieWithoutProtection::new()),
+        Box::new(cors_any_origin::CorsAnyOrigin::new()),
+        Box::new(weak_key_size::WeakKeySize::new()),
+        Box::new(zip_entry_path_traversal::ZipEntryPathTraversal::new()),
+        Box::new(weak_rng_for_secret::WeakRngForSecret::new()),
+        Box::new(request_path_traversal::RequestPathTraversal::new()),
     ]
 }
 
@@ -424,6 +457,7 @@ fn concurrency() -> Vec<Box<dyn Rule>> {
         Box::new(double_lock::DoubleLock::new()),
         Box::new(condvar_without_loop::CondvarWithoutLoop::new()),
         Box::new(atomic_load_store::AtomicLoadStore::new()),
+        Box::new(blocking_io_in_async::BlockingIoInAsync::new()),
     ]
 }
 
@@ -484,6 +518,8 @@ fn api_misuse() -> Vec<Box<dyn Rule>> {
         Box::new(collect_then_is_empty::CollectThenIsEmpty::new()),
         Box::new(push_str_single_char::PushStrSingleChar::new()),
         Box::new(iter_nth_get::IterNthGet::new()),
+        Box::new(read_line_not_cleared::ReadLineNotCleared::new()),
+        Box::new(remove_front_in_loop::RemoveFrontInLoop::new()),
     ]
 }
 

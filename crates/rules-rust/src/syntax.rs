@@ -499,3 +499,121 @@ pub(crate) fn commented(token: SyntaxToken<'_>) -> bool {
 pub(crate) fn line_of(cx: &Context<'_>, offset: u32) -> usize {
     cx.text().get(..offset as usize).map_or(0, |before| before.matches('\n').count())
 }
+
+/// A call of `unwrap` or `expect` as a method, as text for messages. Explicit panics and
+/// assertions are left out: they state that the program should stop there.
+pub(crate) fn unwrap_site(node: SyntaxNode<'_>) -> Option<&'static str> {
+    let call = MethodCall::of(node)?;
+    match (text(call.name), call.arg_count()) {
+        ("unwrap", 0) => Some("`unwrap`"),
+        ("expect", 1) => Some("`expect`"),
+        _ => None,
+    }
+}
+
+/// The nodes of a function body that run as part of it: its descendants without nested
+/// items, whose bodies run only when called.
+pub(crate) fn body_nodes(body: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> {
+    let mut stack = vec![body];
+    std::iter::from_fn(move || {
+        let node = stack.pop()?;
+        for child in node.children() {
+            if !ITEMS.contains(&child.kind()) || child.kind() == MACRO_CALL {
+                stack.push(child);
+            }
+        }
+        Some(node)
+    })
+}
+
+/// The innermost loop around a node within its function or closure.
+pub(crate) fn enclosing_loop(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    node.ancestors()
+        .take_while(|a| !matches!(a.kind(), FN | CLOSURE_EXPR) && !is_async_block(*a))
+        .find(|a| LOOPS.contains(&a.kind()))
+}
+
+/// The first call of a method chain, below calls, `?` and `.await`: `Command::new("x")` for
+/// `Command::new("x").arg("y").spawn()?`.
+pub(crate) fn chain_root(expr: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    let mut current = unparen(expr);
+    loop {
+        match current.kind() {
+            METHOD_CALL_EXPR | TRY_EXPR | AWAIT_EXPR | FIELD_EXPR => match current.first_child() {
+                Some(inner) => current = unparen(inner),
+                None => return current,
+            },
+            _ => return current,
+        }
+    }
+}
+
+/// Whether a method chain starts with a call of a path that ends with the given segments.
+pub(crate) fn chain_starts_with_call(expr: SyntaxNode<'_>, segments: &[&str]) -> bool {
+    Call::of(chain_root(expr)).is_some_and(|c| c.path_ends_with(segments))
+}
+
+/// An expression without the `?`, `.unwrap()` and `.expect(..)` around it.
+pub(crate) fn unwrapped(expr: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    let mut current = unparen(expr);
+    loop {
+        if current.kind() == TRY_EXPR {
+            match current.first_child() {
+                Some(inner) => current = unparen(inner),
+                None => return current,
+            }
+            continue;
+        }
+        match MethodCall::of(current) {
+            Some(call)
+                if (call.named("unwrap") && call.arg_count() == 0)
+                    || (call.named("expect") && call.arg_count() == 1) =>
+            {
+                current = unparen(call.receiver);
+            }
+            _ => return current,
+        }
+    }
+}
+
+/// The outermost expression that only unwraps the given one: `x?`, `x.unwrap()`,
+/// `x.expect(..)` and parentheses around it.
+pub(crate) fn unwrapping_parent(expr: SyntaxNode<'_>) -> SyntaxNode<'_> {
+    let mut current = expr;
+    while let Some(parent) = current.parent() {
+        let unwraps = match parent.kind() {
+            TRY_EXPR | PAREN_EXPR => true,
+            METHOD_CALL_EXPR => MethodCall::of(parent).is_some_and(|m| {
+                m.receiver == current
+                    && ((m.named("unwrap") && m.arg_count() == 0)
+                        || (m.named("expect") && m.arg_count() == 1))
+            }),
+            _ => false,
+        };
+        if !unwraps {
+            break;
+        }
+        current = parent;
+    }
+    current
+}
+
+/// Whether an expression is a `std::process::Command` being built: a chain that starts
+/// with `Command::new`, or a local whose `let` or parameter mentions `Command`.
+pub(crate) fn is_command(cx: &Context<'_>, scopes: &crate::scope::Scopes, expr: SyntaxNode<'_>) -> bool {
+    if chain_starts_with_call(expr, &["Command", "new"]) {
+        return true;
+    }
+    let root = chain_root(expr);
+    let Some(binding) = scopes.binding_of(root) else { return false };
+    let decl = cx.tree().node(binding.decl);
+    decl.ancestors()
+        .find(|a| matches!(a.kind(), LET_STMT | PARAM))
+        .is_some_and(|d| cx.text_of(d).contains("Command"))
+}
+
+/// Whether the file uses an async runtime's process API, whose child handles behave
+/// differently from those of `std::process`.
+pub(crate) fn async_process_file(cx: &Context<'_>) -> bool {
+    cx.text_has("tokio::process") || cx.text_has("async_process") || cx.text_has("smol::process")
+}
