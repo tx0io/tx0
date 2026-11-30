@@ -29,6 +29,20 @@ impl Counts {
     }
 }
 
+/// Some of the findings a condition counts, one line each, by level: what makes a
+/// condition on findings fail.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Listed {
+    pub errors: Vec<String>,
+    pub warnings: Vec<String>,
+    pub notes: Vec<String>,
+    /// What the counts are made of, such as `every finding of the tree`.
+    pub what: String,
+}
+
+/// Findings a failing condition lists, at most.
+pub const LISTED: usize = 10;
+
 /// New code: what changed since a revision, and its token streams for counting the lines
 /// of code among the changed lines.
 #[derive(Debug)]
@@ -40,6 +54,8 @@ pub struct NewCode<'a> {
     pub tokens: &'a BTreeMap<String, TokenStream>,
     /// Findings that are new.
     pub findings: Counts,
+    /// Some of them.
+    pub listed: &'a Listed,
 }
 
 /// Everything the gate looks at.
@@ -48,6 +64,8 @@ pub struct Inputs<'a> {
     pub gate: &'a Gate,
     /// All findings of the tree.
     pub findings: Counts,
+    /// Some of them.
+    pub listed: &'a Listed,
     pub measured: &'a Measured,
     pub duplication: &'a Duplication,
     pub coverage: Option<&'a Mapped>,
@@ -162,6 +180,7 @@ pub fn evaluate(inputs: &Inputs<'_>) -> Outcome {
     // The limits of `[gate]` itself apply to what `tx0 check` reports with the same options:
     // new findings with a revision, all findings without. Without `[gate]`, any finding fails.
     let reported = inputs.new.as_ref().map_or(inputs.findings, |n| n.findings);
+    let reported_listed = inputs.new.as_ref().map_or(inputs.listed, |n| n.listed);
     let reported_scope = if inputs.new.is_some() { Scope::New } else { Scope::Overall };
     let counts = if gate.at.is_none() {
         Conditions { findings: Some(0), ..Conditions::default() }
@@ -174,7 +193,7 @@ pub fn evaluate(inputs: &Inputs<'_>) -> Outcome {
             ..Conditions::default()
         }
     };
-    findings(&mut outcome, reported_scope, &counts, reported);
+    findings(&mut outcome, reported_scope, &counts, reported, reported_listed);
     overall(&mut outcome, inputs);
     match &inputs.new {
         Some(code) => new_code(&mut outcome, inputs, code),
@@ -189,7 +208,7 @@ pub fn evaluate(inputs: &Inputs<'_>) -> Outcome {
 /// The conditions on the whole tree.
 fn overall(outcome: &mut Outcome, inputs: &Inputs<'_>) {
     let overall = &inputs.gate.overall;
-    findings(outcome, Scope::Overall, overall, inputs.findings);
+    findings(outcome, Scope::Overall, overall, inputs.findings, inputs.listed);
     if let Some(limit) = overall.duplication {
         let d = inputs.duplication;
         let offenders = d
@@ -249,7 +268,7 @@ fn new_code(outcome: &mut Outcome, inputs: &Inputs<'_>, code: &NewCode<'_>) {
         outcome.new_files += 1;
         outcome.new_lines += ranges.iter().map(|&(s, e)| u64::from(e - s + 1)).sum::<u64>();
     }
-    findings(outcome, Scope::New, new, code.findings);
+    findings(outcome, Scope::New, new, code.findings, code.listed);
     if let Some(limit) = new.duplication {
         let (mut lines, mut duplicated) = (0u64, 0u64);
         let mut offenders = Vec::new();
@@ -315,15 +334,23 @@ fn new_code(outcome: &mut Outcome, inputs: &Inputs<'_>, code: &NewCode<'_>) {
     }
 }
 
-fn findings(outcome: &mut Outcome, scope: Scope, conditions: &Conditions, counts: Counts) {
-    for (name, limit, count) in [
-        ("errors", conditions.errors, counts.errors),
-        ("warnings", conditions.warnings, counts.warnings),
-        ("notes", conditions.notes, counts.notes),
-        ("findings", conditions.findings, counts.total()),
+fn findings(outcome: &mut Outcome, scope: Scope, conditions: &Conditions, counts: Counts, listed: &Listed) {
+    let all: Vec<String> =
+        listed.errors.iter().chain(&listed.warnings).chain(&listed.notes).take(LISTED).cloned().collect();
+    for (name, limit, count, offenders) in [
+        ("errors", conditions.errors, counts.errors, &listed.errors),
+        ("warnings", conditions.warnings, counts.warnings, &listed.warnings),
+        ("notes", conditions.notes, counts.notes, &listed.notes),
+        ("findings", conditions.findings, counts.total(), &all),
     ] {
         if let Some(limit) = limit {
-            let detail = String::new();
+            // What was counted is said where it matters: when the count is over the limit.
+            let detail = if count > limit { listed.what.clone() } else { String::new() };
+            let mut offenders = offenders.clone();
+            let more = count.saturating_sub(offenders.len() as u64);
+            if more > 0 && !offenders.is_empty() {
+                offenders.push(format!("and {more} more"));
+            }
             push_max(
                 outcome,
                 scope,
@@ -331,7 +358,7 @@ fn findings(outcome: &mut Outcome, scope: Scope, conditions: &Conditions, counts
                 Some(Measure::Count(count)),
                 Measure::Count(limit),
                 detail,
-                Vec::new(),
+                offenders,
             );
         }
     }
