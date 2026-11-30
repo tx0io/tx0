@@ -218,6 +218,22 @@ fn run(program: &Program, input: &[u8], semantics: Semantics, budget: u64) -> Op
     Some(r)
 }
 
+/// Whether the analysis shows that matching `pattern` never takes exponential time: its
+/// automaton is built within the limits and no state of it reaches itself on one input
+/// along two paths. `false` when there is such a state, or when the analysis does not
+/// model the pattern or gives up on its size.
+#[must_use]
+pub fn free_of_exponential(pattern: &Node, dialect: Dialect, options: Options) -> bool {
+    if !has_unbounded(pattern) {
+        return true;
+    }
+    let flags =
+        Flags { ignore_case: options.ignore_case, dot_all: options.dot_all, multiline: options.multiline };
+    let Some(nfa) = Nfa::new(pattern, dialect, flags, true) else { return false };
+    let mut work = 0usize;
+    nfa.exponential(&mut work).is_empty() && work <= MAX_PRODUCT_WORK
+}
+
 /// Whether a pattern has a repetition without an upper bound outside lookarounds.
 fn has_unbounded(node: &Node) -> bool {
     match node {

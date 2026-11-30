@@ -12,6 +12,11 @@ const b = /^(?:\w*\s?)*$/; // want "a repeated group in this pattern contains an
 const c = /(ab)+/;
 const d = /(a{1,3})+/;
 const e = /\d+(?:\.\d+)?/;
+const f = /("[^"]*"|[^;])+;/; // want "a repeated group in this pattern contains another unbounded repetition"
+const subject = /^((re|fwd?|aw|wg)\s*:\s*)+/i;
+const host = /([a-z0-9-]+\.)+[a-z]{2,}/;
+const word = /[\w-]+(?:\.[\w-]+)+/;
+const parens = /\((?:[^()]|\([^()]*\))*\)/;
 "#,
     );
 }

@@ -14,6 +14,11 @@ use crate::syntax::recovered;
 /// Reported are `*`, `+` and `{n,}` applied to a group that contains, at any depth, another
 /// unbounded repetition. The pattern can usually be rewritten so that each part of the
 /// input can be matched in one way only.
+///
+/// Many such patterns match each text in one way only, as `([a-z0-9-]+\.)+` does, where
+/// every round of the outer repetition ends in a dot that the inner one does not match.
+/// Where the automaton of the pattern shows that, the pattern is left alone; this is the
+/// analysis that `regex-exponential-backtracking` confirms its findings with.
 pub(crate) struct RegexNestedRepetition(RuleInfo);
 
 impl RegexNestedRepetition {
@@ -46,7 +51,10 @@ impl Rule for RegexNestedRepetition {
                 continue;
             };
             let node = cx.tree().node(found.node);
-            if parsed.iter().flatten().any(|n| nested(n, false)) && !recovered(node) {
+            if parsed.iter().flatten().any(|n| nested(n, false))
+                && !recovered(node)
+                && !unambiguous(&found.text, flags)
+            {
                 cx.report(node, "a repeated group in this pattern contains another unbounded repetition")
                     .note("matching can take exponential time on inputs that almost match")
                     .emit();
@@ -74,4 +82,20 @@ fn nested(node: &Node, outer: bool) -> bool {
 /// Whether an atom matches at least one character, so that repeating it consumes text.
 fn can_repeat_text(atom: &Node) -> bool {
     !matches!(atom.kind, Kind::Anchor(_)) && !matches!(&atom.kind, Kind::Escape(e) if e == "b" || e == "B")
+}
+
+/// Whether the automaton of a pattern shows that it matches each text in one way only.
+fn unambiguous(text: &str, flags: &str) -> bool {
+    if flags.chars().any(|c| !"dgimsuvy".contains(c)) {
+        return false;
+    }
+    let unicode = flags.contains('u') || flags.contains('v');
+    let dialect = tx0_regex::Dialect::JavaScript { unicode };
+    let Ok(root) = tx0_regex::parse(text, dialect) else { return false };
+    let options = tx0_regex::redos::Options {
+        ignore_case: flags.contains('i'),
+        dot_all: flags.contains('s'),
+        multiline: flags.contains('m'),
+    };
+    tx0_regex::redos::free_of_exponential(&root, dialect, options)
 }
