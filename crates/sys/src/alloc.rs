@@ -2,8 +2,11 @@
 //!
 //! The static Linux builds link musl, whose `malloc` takes a global lock and keeps little
 //! memory around; with many threads that are parsing and freeing it is several times slower
-//! than glibc's. This allocator replaces it on Linux (x86-64 and `AArch64`). On other systems
-//! [`Allocator`] forwards to the system allocator.
+//! than glibc's. This allocator replaces it on Linux and macOS (x86-64 and `AArch64`). On
+//! macOS the system allocator kept what a long-running server freed: a language server that
+//! opened and closed thousands of documents grew with each thousand, while the same session
+//! stayed flat with this allocator on Linux. On other systems [`Allocator`] forwards to the
+//! system allocator.
 //!
 //! # Layout
 //!
@@ -46,7 +49,10 @@ use std::alloc::{GlobalAlloc, Layout};
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Allocator;
 
-#[cfg(not(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64"))))]
+#[cfg(not(all(
+    any(target_os = "linux", target_os = "macos"),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+)))]
 mod imp {
     use super::{GlobalAlloc, Layout};
 
@@ -147,7 +153,10 @@ pub fn mapped() -> usize {
     imp::mapped()
 }
 
-#[cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))]
+#[cfg(all(
+    any(target_os = "linux", target_os = "macos"),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
 mod imp {
     use super::{GlobalAlloc, Layout};
 
@@ -497,8 +506,17 @@ mod imp {
         const PROT_READ: c_int = 1;
         const PROT_WRITE: c_int = 2;
         const MAP_PRIVATE: c_int = 2;
+        #[cfg(target_os = "linux")]
         const MAP_ANONYMOUS: c_int = 0x20;
+        #[cfg(target_os = "macos")]
+        const MAP_ANONYMOUS: c_int = 0x1000;
+        #[cfg(target_os = "linux")]
         const MAP_NORESERVE: c_int = 0x4000;
+        #[cfg(target_os = "macos")]
+        const MAP_NORESERVE: c_int = 0;
+        #[cfg(target_os = "macos")]
+        const MAP_FIXED: c_int = 0x10;
+        #[cfg(target_os = "linux")]
         const MADV_DONTNEED: c_int = 4;
         const MAP_FAILED: *mut c_void = std::ptr::without_provenance_mut(usize::MAX);
 
@@ -512,7 +530,9 @@ mod imp {
                 off: i64,
             ) -> *mut c_void;
             fn munmap(addr: *mut c_void, len: usize) -> c_int;
+            #[cfg(target_os = "linux")]
             fn madvise(addr: *mut c_void, len: usize, advice: c_int) -> c_int;
+            #[cfg(target_os = "linux")]
             fn mremap(old: *mut c_void, old_len: usize, new_len: usize, flags: c_int, ...) -> *mut c_void;
             fn clock_gettime(clock: c_int, time: *mut Timespec) -> c_int;
             fn write(fd: c_int, buf: *const c_void, count: usize) -> isize;
@@ -530,7 +550,10 @@ mod imp {
             nsec: i64,
         }
 
+        #[cfg(target_os = "linux")]
         const CLOCK_MONOTONIC: c_int = 1;
+        #[cfg(target_os = "macos")]
+        const CLOCK_MONOTONIC: c_int = 6;
 
         /// Nanoseconds on the monotonic clock.
         pub(super) fn now() -> u64 {
@@ -567,9 +590,25 @@ mod imp {
         /// # Safety
         ///
         /// The range must be mapped by this allocator and hold nothing that is still used.
+        #[cfg(target_os = "linux")]
         pub(super) unsafe fn discard(p: *mut u8, len: usize) {
             // SAFETY: guaranteed by the caller; the pages read as zero afterwards.
             unsafe { madvise(p.cast(), len, MADV_DONTNEED) };
+        }
+
+        /// # Safety
+        ///
+        /// The range must be mapped by this allocator and hold nothing that is still used.
+        #[cfg(target_os = "macos")]
+        pub(super) unsafe fn discard(p: *mut u8, len: usize) {
+            // macOS has no advice that frees the pages at once and makes them read as zero:
+            // pages given up with MADV_FREE stay counted as resident until the system needs
+            // them. The range is replaced by a fresh mapping in place instead.
+            // SAFETY: guaranteed by the caller; MAP_FIXED replaces only this range, which
+            // belongs to the allocator, and the new pages read as zero.
+            unsafe {
+                mmap(p.cast(), len, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED, -1, 0)
+            };
         }
 
         /// Grows a mapping without moving it.
@@ -577,9 +616,33 @@ mod imp {
         /// # Safety
         ///
         /// `p` and `len` must be a mapping of this allocator.
+        #[cfg(target_os = "linux")]
         pub(super) unsafe fn grow(p: *mut u8, len: usize, new_len: usize) -> bool {
             // SAFETY: guaranteed by the caller; without MREMAP_MAYMOVE nothing else is touched.
             unsafe { mremap(p.cast(), len, new_len, 0) == p.cast() }
+        }
+
+        /// Grows a mapping without moving it, by mapping the range after it if that is free.
+        ///
+        /// # Safety
+        ///
+        /// `p` and `len` must be a mapping of this allocator.
+        #[cfg(target_os = "macos")]
+        pub(super) unsafe fn grow(p: *mut u8, len: usize, new_len: usize) -> bool {
+            let want = p.wrapping_add(len);
+            let more = new_len - len;
+            // SAFETY: without MAP_FIXED the address is only a hint, so nothing mapped is
+            // touched; a mapping elsewhere is unused and given back at once.
+            unsafe {
+                let got = mmap(want.cast(), more, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+                if got == want.cast() {
+                    return true;
+                }
+                if got != MAP_FAILED {
+                    munmap(got, more);
+                }
+            }
+            false
         }
     }
 
@@ -1412,7 +1475,11 @@ mod imp {
     }
 }
 
-#[cfg(all(test, target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))]
+#[cfg(test)]
+#[cfg(all(
+    any(target_os = "linux", target_os = "macos"),
+    any(target_arch = "x86_64", target_arch = "aarch64")
+))]
 mod tests {
     use super::imp::probe::{TestHeap, free};
     use super::imp::{CLASSES, MAX_SMALL, UNIT, class_for, class_of, class_size, class_units, find_run};

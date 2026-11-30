@@ -123,7 +123,7 @@ jobs:
             --package tx0-php --package tx0-python --package tx0-rust --package tx0-sql \
             --package tx0-ts --package tx0-xml
 
-  # tx0's allocator is the global allocator of the static Linux builds only. With
+  # tx0's allocator is the global allocator on Linux and macOS (x86-64, AArch64). With
   # alloc-check it poisons freed blocks and checks its free lists, so a write after free, a
   # double free or a corrupted list stops with a message instead of crashing later.
   alloc-check:
