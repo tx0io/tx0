@@ -3756,6 +3756,7 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/php:class-named-method` | recommended | warning | fast | bug | a method named like its class is no longer run as the constructor |
 | `tx0/php:deprecated-constant` | recommended | warning | fast | maintainability | a constant is used that PHP has deprecated or removed |
 | `tx0/php:deprecated-function` | recommended | warning | fast | maintainability | a function is called that PHP has deprecated |
+| `tx0/php:builtin-argument-count` | strict | error | fast | bug | a built-in function is called with too few or too many arguments, which PHP 8 rejects |
 
 #### Rust
 
@@ -6151,6 +6152,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/php:assert-string-code` | default | warning | fast | bug | `assert` is given its condition as a string of code |
 | `tx0/php:assertion-after-expected-exception` | recommended | warning | fast | bug | an assertion follows the call that is expected to throw, so it never runs |
 | `tx0/php:assertion-compares-value-to-itself` | recommended | warning | fast | bug | an assertion compares a value with itself, so it always passes or always fails |
+| `tx0/php:assertion-arguments-swapped` | strict | warning | fast | maintainability | an assertion passes the actual value first and the expected literal second, so failures read backwards |
 | `tx0/php:test-method-not-public` | strict | warning | fast | bug | a method named like a test is not public, so PHPUnit never runs it |
 
 #### Rust

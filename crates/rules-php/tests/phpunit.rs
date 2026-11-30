@@ -190,3 +190,26 @@ class NotATest
 "#,
     );
 }
+
+#[test]
+fn assertion_arguments_swapped() {
+    example(
+        "assertion-arguments-swapped",
+        r#"<?php
+class UserTest extends TestCase
+{
+    public function testName(): void
+    {
+        $this->assertSame($this->user->name(), 'Ann'); // want "the expected value comes first"
+        self::assertEquals($count, 3); // want "the expected value comes first"
+        $this->assertSame('Ann', $this->user->name());
+        $this->assertSame(Status::ACTIVE, 'active');
+        $this->assertSame(PHP_EOL, "\n");
+        $this->assertSame(-1, 1);
+        $this->assertSame($expected, $actual);
+        $this->assertCount($items, 3);
+    }
+}
+"#,
+    );
+}

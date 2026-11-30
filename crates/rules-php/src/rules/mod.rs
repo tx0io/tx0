@@ -70,6 +70,7 @@ mod array_merge_in_loop;
 mod array_push_single;
 mod assert_string_code;
 mod assertion_after_expected_exception;
+mod assertion_arguments_swapped;
 mod assertion_compares_value_to_itself;
 mod assignment_in_condition;
 mod autoload_function;
@@ -414,6 +415,7 @@ fn tests() -> Vec<Box<dyn Rule>> {
         Box::new(assertion_after_expected_exception::AssertionAfterExpectedException::new()),
         Box::new(assertion_compares_value_to_itself::AssertionComparesValueToItself::new()),
         Box::new(test_method_not_public::TestMethodNotPublic::new()),
+        Box::new(assertion_arguments_swapped::AssertionArgumentsSwapped::new()),
     ]
 }
 
