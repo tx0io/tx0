@@ -72,3 +72,9 @@ const VARIANTS: &[Variant] = &[
     ("block comments", |t| t.replace("{\n", "{ /* note */\n")),
     ("blank lines", |t| t.replace('\n', "\n\n")),
 ];
+
+/// The text after applying the fix of every finding of the rule `name`, and the
+/// applicability of each fix, with the round trip checked by `tx0_rule::testing::fixed`.
+pub(crate) fn fixed(name: &str, text: &str) -> (String, Vec<tx0_diagnostics::Applicability>) {
+    tx0_rule::testing::fixed(&pack_with(Vec::new()), rule(name).as_ref(), text)
+}
