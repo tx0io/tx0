@@ -200,6 +200,8 @@ mod regex;
 mod regex_in_loop;
 mod regex_patterns;
 mod repeated_conversion;
+mod request;
+mod request_flows;
 mod rethrow_only_catch;
 mod return_count;
 mod return_in_for_each;
@@ -210,6 +212,7 @@ mod run_catching_in_coroutine;
 mod safe_call_then_assert;
 mod safe_cast_asserted;
 mod secret_in_log;
+mod secret_in_preferences;
 mod self_assignment;
 mod self_bulk_operation;
 mod self_recursive_member;
@@ -246,6 +249,7 @@ mod truncating_literal_division;
 mod trust_all_certificates;
 mod type_check_in_catch;
 mod typed_array_not_recycled;
+mod unclosed_stream_in_chain;
 mod unconditional_self_call;
 mod unconfined_dispatcher;
 mod undocumented_public_api;
@@ -497,6 +501,10 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(csrf_disabled::CsrfDisabled::new()),
         Box::new(insecure_repository::InsecureRepository::new()),
         Box::new(regex_patterns::RegexExponentialBacktracking::new()),
+        Box::new(request_flows::RequestPathInFileAccess::new()),
+        Box::new(request_flows::OpenRedirect::new()),
+        Box::new(request_flows::RequestUrlFetched::new()),
+        Box::new(secret_in_preferences::SecretInPreferences::new()),
     ]
 }
 
@@ -588,6 +596,7 @@ fn design() -> Vec<Box<dyn Rule>> {
         Box::new(enum_values_call::EnumValuesCall::new()),
         Box::new(format_without_locale::FormatWithoutLocale::new()),
         Box::new(dynamic_dependency_version::DynamicDependencyVersion::new()),
+        Box::new(unclosed_stream_in_chain::UnclosedStreamInChain::new()),
     ]
 }
 

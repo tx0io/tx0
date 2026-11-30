@@ -242,6 +242,7 @@ File paths from input that leave the directory meant for them.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/kotlin:request-path-in-file-access` | recommended | warning | fast | security, cwe-22 | a file is opened or resolved at a path taken from an HTTP request without a check |
 | `tx0/kotlin:zip-entry-path-traversal` | recommended | warning | fast | security, cwe-22 | a file is created from the name of an archive entry without checking that it stays in the target directory |
 
 #### PHP
@@ -292,6 +293,12 @@ Servers that send requests to addresses from input.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/java:request-url-fetched` | recommended | warning | deep | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
+
+#### Kotlin
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/kotlin:request-url-fetched` | strict | warning | fast | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
 
 #### PHP
 
@@ -485,6 +492,12 @@ Redirects to locations from input.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/java:open-redirect` | recommended | warning | deep | security, cwe-601 | a handler redirects to a location taken from the request without a check |
+
+#### Kotlin
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/kotlin:open-redirect` | strict | warning | fast | security, cwe-601 | a handler redirects to a location taken from the request without a check |
 
 #### PHP
 
@@ -994,6 +1007,7 @@ Credentials and keys written into code and files.
 |---|---|---|---|---|---|
 | `tx0/kotlin:hardcoded-credential` | recommended | warning | fast | security, cwe-798 | a password, secret or token is written in the code |
 | `tx0/kotlin:hardcoded-crypto-key` | recommended | warning | fast | security, cwe-321 | a secret key is built from bytes written in the code |
+| `tx0/kotlin:secret-in-shared-preferences` | recommended | warning | fast | security, android, cwe-312 | a password, token or key is stored in plain `SharedPreferences` |
 
 #### C
 
@@ -2061,6 +2075,12 @@ Files, connections, cancel functions and other resources that are not released.
 | `tx0/java:unclosed-resource` | default | warning | fast | bug, cwe-772 | a file, socket or archive is opened into a local variable and never closed nor handed on |
 | `tx0/java:resource-open-on-return` | recommended | warning | fast | bug, cwe-772 | a resource the method closes on some paths is still open on a path that returns |
 | `tx0/java:session-attributes-never-cleared` | strict | warning | fast | bug, resources | a Spring controller keeps model attributes in the session but never calls `setComplete()` to remove them |
+
+#### Kotlin
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/kotlin:unclosed-stream-in-chain` | recommended | warning | fast | bug, resources, cwe-775 | a stream or reader is opened and used in one expression, so nothing ever closes it |
 
 #### C
 

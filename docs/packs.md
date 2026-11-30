@@ -10,21 +10,21 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | Pack | Finds | Go | Python | JS/TS | Java | Kotlin | C | PHP | Rust | C# | C++ | Dockerfile | YAML | Terraform | Secrets | SQL | HTML | CSS | XML | All | By tier | By depth |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
 | `security/injection` | SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lines built from input | 12 | 12 | 13 | 11 | 3 | 4 | 30 | 2 | 12 | 3 | | 3 | 1 | | 5 | 1 | | 1 | 113 | 13/76/24/0 | 81/0/32 |
-| `security/path-traversal` | file paths from input that leave the directory meant for them | 2 | 2 | 1 | 1 | 1 | | 2 | 2 | 2 | | | | | | | | | | 13 | 0/10/3/0 | 7/0/6 |
-| `security/ssrf` | servers that send requests to addresses from input | 1 | 1 | 1 | 1 | | | 2 | | 1 | | | | 2 | | | | | | 9 | 1/6/2/0 | 3/0/6 |
+| `security/path-traversal` | file paths from input that leave the directory meant for them | 2 | 2 | 1 | 1 | 2 | | 2 | 2 | 2 | | | | | | | | | | 14 | 0/11/3/0 | 8/0/6 |
+| `security/ssrf` | servers that send requests to addresses from input | 1 | 1 | 1 | 1 | 1 | | 2 | | 1 | | | | 2 | | | | | | 10 | 1/6/3/0 | 4/0/6 |
 | `security/xss` | input written into pages without the encoding of its place | 3 | 3 | 7 | 3 | 1 | | 3 | | 3 | | | | | | | 4 | 2 | 3 | 32 | 3/25/4/0 | 26/0/6 |
 | `security/deserialization` | objects read from untrusted data with formats that run code | 1 | 4 | 1 | 6 | 1 | | 3 | | 4 | | | | | | | | | | 20 | 5/12/3/0 | 15/0/5 |
-| `security/open-redirect` | redirects to locations from input | 1 | 1 | 1 | 1 | | | 2 | | 1 | | | | | | | | | | 7 | 0/7/0/0 | 1/0/6 |
+| `security/open-redirect` | redirects to locations from input | 1 | 1 | 1 | 1 | 1 | | 2 | | 1 | | | | | | | | | | 8 | 0/7/1/0 | 2/0/6 |
 | `security/crypto` | weak algorithms, keys and randomness, and TLS without verification | 20 | 14 | 13 | 12 | 16 | 6 | 16 | 9 | 18 | 5 | 2 | 1 | 28 | | 2 | 3 | 1 | 3 | 169 | 22/114/33/0 | 169/0/0 |
 | `security/authn-authz` | authentication, sessions, cookies, CSRF, permissions and privileges | 1 | 8 | 8 | 20 | 8 | 6 | 13 | 1 | 5 | 2 | 2 | 9 | 15 | | 3 | | | 11 | 112 | 12/73/27/0 | 112/0/0 |
-| `security/secrets` | credentials and keys written into code and files | 3 | 4 | 6 | 3 | 2 | 2 | 3 | 1 | 2 | 1 | 1 | 2 | 2 | 313 | 2 | 2 | | 2 | 351 | 144/198/9/0 | 351/0/0 |
+| `security/secrets` | credentials and keys written into code and files | 3 | 4 | 6 | 3 | 3 | 2 | 3 | 1 | 2 | 1 | 1 | 2 | 2 | 313 | 2 | 2 | | 2 | 352 | 144/199/9/0 | 352/0/0 |
 | `security/sensitive-data` | secrets and personal data in logs, responses and shared storage | 1 | 2 | 2 | 4 | 4 | 1 | 2 | 2 | 1 | 1 | | 1 | 2 | | | 2 | | 3 | 28 | 2/20/6/0 | 28/0/0 |
 | `security/files` | file permissions, temporary files and checks raced by changes | 4 | 3 | 2 | 3 | 2 | 6 | 4 | 3 | 2 | 4 | 1 | | | | 2 | | | | 36 | 4/27/5/0 | 36/0/0 |
 | `security/denial-of-service` | requests, archives and allocations without limits | 3 | 1 | 2 | 2 | | 3 | 1 | | 1 | 2 | | | | | | | | | 15 | 1/13/1/0 | 15/0/0 |
 | `security/configuration` | debug modes, CORS, security headers, listening addresses, hidden characters, and the supply chain: dependency versions, repositories and the integrity of included code | 5 | 7 | 6 | 3 | 4 | 1 | 10 | 3 | 5 | | 2 | 9 | 1 | | | 3 | | 7 | 66 | 6/37/23/0 | 66/0/0 |
 | `security/iac` | infrastructure written as code: public buckets, open policies, privileged containers, unencrypted storage | | 11 | 10 | | | | | | | | 3 | 27 | 31 | | | | | | 82 | 4/49/29/0 | 82/0/0 |
 | `reliability/null-safety` | values that are null or nil where they are used | 10 | 3 | 5 | 11 | 4 | 7 | 2 | | 7 | 6 | | | | | 11 | | | | 66 | 26/26/10/4 | 65/1/0 |
-| `reliability/resources` | files, connections, cancel functions and other resources that are not released | 15 | 1 | | 3 | | 7 | | 1 | 4 | 6 | | | | | 5 | 2 | | | 44 | 11/29/3/1 | 43/0/1 |
+| `reliability/resources` | files, connections, cancel functions and other resources that are not released | 15 | 1 | | 3 | 1 | 7 | | 1 | 4 | 6 | | | | | 5 | 2 | | | 45 | 11/30/3/1 | 44/0/1 |
 | `reliability/error-handling` | errors and exceptions that are ignored, swallowed, too broad or lost | 16 | 17 | 9 | 20 | 16 | 2 | 16 | 9 | 19 | 13 | | 1 | | | 6 | 3 | | | 147 | 37/63/47/0 | 147/0/0 |
 | `reliability/concurrency` | races, locks, threads, goroutines, coroutines and async code | 16 | 5 | 12 | 31 | 26 | 8 | | 13 | 14 | 10 | | | | | | | | | 135 | 42/68/22/3 | 133/2/0 |
 | `reliability/memory-safety` | use after free, double free, bounds, uninitialized memory and unsafe code | 1 | | 2 | 1 | | 66 | | 15 | | 58 | | 1 | | | | | | | 144 | 62/44/33/5 | 139/0/5 |
@@ -61,7 +61,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `frameworks/data-science` | NumPy, pandas, PyTorch and TensorFlow | | 12 | | | | | | | | | | | | | | | | | 12 | 3/4/5/0 | 12/0/0 |
 | `frameworks/spring` | Spring applications and callbacks | | | | 2 | | | | | | | | | | | | | | | 2 | 2/0/0/0 | 2/0/0 |
 | `frameworks/unity` | Unity scripts and their per-frame work | | | | | | | | | 7 | | | | | | | | | | 7 | 2/3/2/0 | 7/0/0 |
-| All | | 310 | 439 | 562 | 689 | 275 | 373 | 323 | 233 | 344 | 291 | 43 | 78 | 90 | 313 | 201 | 131 | 83 | 61 | 4839 | | |
+| All | | 310 | 439 | 562 | 689 | 280 | 373 | 323 | 233 | 344 | 291 | 43 | 78 | 90 | 313 | 201 | 131 | 83 | 61 | 4844 | | |
 
 By tier counts default/recommended/strict/all; by depth fast/project/deep. Themes:
 

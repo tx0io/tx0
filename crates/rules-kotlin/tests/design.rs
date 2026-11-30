@@ -1117,3 +1117,24 @@ val pattern = "a:b:1.+"
 "#,
     );
 }
+
+#[test]
+fn unclosed_stream_in_chain() {
+    example(
+        "unclosed-stream-in-chain",
+        r#"
+fun load(path: String, file: File, log: File, out: Writer): ByteArray {
+    val bytes = FileInputStream(path).readBytes() // want "the stream opened by `FileInputStream` is never closed after `readBytes`"
+    val first = file.bufferedReader().readLine() // want "the stream opened by `bufferedReader()` is never closed"
+    FileWriter(log).write("done") // want "never closed after `write`"
+    val text = FileReader(file).buffered().readText() // want "never closed"
+    val page = URL(path).openStream().readBytes() // want "the stream opened by `openStream()`"
+    val safe = FileInputStream(path).use { it.readBytes() }
+    val whole = file.readBytes()
+    PrintWriter(out).println("x")
+    val json = parser.reader().readText()
+    return bytes + safe + whole
+}
+"#,
+    );
+}

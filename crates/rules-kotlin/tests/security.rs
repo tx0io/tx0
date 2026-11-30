@@ -721,3 +721,115 @@ val empty = Regex("(a|a)*")
 "#,
     );
 }
+
+#[test]
+fn request_path_in_file_access() {
+    example(
+        "request-path-in-file-access",
+        r#"
+import io.ktor.server.application.ApplicationCall
+import org.springframework.web.bind.annotation.RequestParam
+
+class Files(private val root: File) {
+    suspend fun download(call: ApplicationCall) {
+        val name = call.parameters["name"]!!
+        call.respondFile(File(root, name)) // want "the file path comes from the request (`call.parameters"
+        val other = call.request.queryParameters["path"] ?: "index.html"
+        val stream = FileInputStream("$root/$other") // want "the file path comes from the request"
+        val checked = call.parameters["file"]!!
+        if (!checked.matches(Regex("[a-z]+\\.txt"))) return
+        call.respondFile(File(root, checked))
+        val missing = call.parameters["n"]
+        if (missing == null) return
+        call.respondFile(File(root, missing)) // want "the file path comes from the request"
+        val up = File(call.request.path()).parent
+    }
+
+    fun read(@RequestParam path: String, @RequestParam size: Int, plain: String): String {
+        val a = Paths.get("/data", path) // want "the file path comes from the request (`path`)"
+        val b = File(root, size.toString())
+        val c = File(root, plain)
+        return root.toPath().resolve(path).toString() // want "the file path comes from the request"
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn open_redirect() {
+    example(
+        "open-redirect",
+        r#"
+import io.ktor.server.application.ApplicationCall
+import org.springframework.web.bind.annotation.RequestParam
+
+class Login {
+    suspend fun done(call: ApplicationCall) {
+        call.respondRedirect(call.parameters["next"]!!) // want "the redirect target comes from the request"
+        call.respondRedirect("/home")
+    }
+
+    fun back(@RequestParam next: String): String {
+        return "redirect:$next" // want "the redirect target comes from the request (`next`)"
+    }
+
+    fun home(@RequestParam next: String): String {
+        if (!next.startsWith("/")) return "redirect:/"
+        return "redirect:$next"
+    }
+
+    fun view(@RequestParam tab: String): String = "settings/$tab"
+}
+"#,
+    );
+}
+
+#[test]
+fn request_url_fetched() {
+    example(
+        "request-url-fetched",
+        r#"
+import io.ktor.server.application.ApplicationCall
+
+class Proxy(private val client: HttpClient) {
+    suspend fun fetch(call: ApplicationCall) {
+        val target = call.request.queryParameters["url"]!!
+        val body = URL(target).readText() // want "the address comes from the request"
+        val page = client.get(target) // want "the address comes from the request"
+        val parsed = URL(target)
+        val fixed = client.get("https://api.example.com/status")
+        val request = Request.Builder().url(target).build() // want "the address comes from the request"
+        cache.get(target)
+        val wiki = client.request("https://en.wikipedia.org${call.request.uri}")
+        val host = client.get("https://${call.parameters["host"]}/status") // want "the address comes from the request"
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn secret_in_shared_preferences() {
+    example(
+        "secret-in-shared-preferences",
+        r#"
+import android.content.SharedPreferences
+
+const val KEY_TOKEN = "access_token"
+
+class Session(private val prefs: SharedPreferences) {
+    fun save(password: String, token: String, pushToken: String, name: String) {
+        prefs.edit().putString("password", password).apply() // want "the secret `password` is stored in plain preferences"
+        prefs.edit().putString(KEY_TOKEN, token).apply() // want "the secret `access_token`"
+        prefs.edit().putString("fcm_token", pushToken).apply()
+        prefs.edit().putString("user_name", name).apply()
+        prefs.edit().putString("password_hint", name).apply()
+        prefs.edit { putString("api_secret", token) } // want "the secret `api_secret`"
+        prefs.edit { putString("encrypted_secret", token) }
+        bundle.putString("password", password)
+    }
+}
+"#,
+    );
+}
