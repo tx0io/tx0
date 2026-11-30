@@ -20,7 +20,16 @@ pub trait Conjunction: Clone + Ord + Default {
 
     /// Whether every fact of `self` is in `other`, so that `self` covers more paths.
     fn subsumes(&self, other: &Self) -> bool;
+
+    /// How many facts the conjunction holds, for the weight of a state (see
+    /// [`Lattice::weight`]).
+    fn size(&self) -> usize {
+        1
+    }
 }
+
+/// Facts that count as one unit of work in the weight of a disjunctive state.
+const FACTS_PER_UNIT: usize = 4;
 
 /// The disjuncts at a point, at most `MAX`; none means the point is not reached.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
@@ -103,5 +112,12 @@ impl<D: Conjunction, const MAX: usize> Lattice for Disjunctive<D, MAX> {
             self.disjuncts = vec![merged];
         }
         *self != before
+    }
+
+    /// One unit, and one more for each [`FACTS_PER_UNIT`] facts over all disjuncts: joining
+    /// and normalizing them costs in proportion to their facts.
+    fn weight(&self) -> u32 {
+        let facts: usize = self.disjuncts.iter().map(Conjunction::size).sum();
+        u32::try_from(1 + facts / FACTS_PER_UNIT).unwrap_or(u32::MAX)
     }
 }

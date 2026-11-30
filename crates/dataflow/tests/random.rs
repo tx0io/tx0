@@ -427,3 +427,69 @@ fn liveness_passes_block_parameters_as_one_parallel_copy() {
         assert!(live.end[from.index()].contains(arg.index()), "{arg} is not live\n{}", ir.dump());
     }
 }
+
+/// The dominator analysis with states that say they weigh `W` units.
+struct Heavy<const W: u32>;
+
+#[derive(Clone, PartialEq, Debug)]
+struct Weighed<const W: u32>(All);
+
+impl<const W: u32> Lattice for Weighed<W> {
+    fn join(&mut self, other: &Self) -> bool {
+        self.0.join(&other.0)
+    }
+
+    fn weight(&self) -> u32 {
+        W
+    }
+}
+
+impl<const W: u32> Analysis for Heavy<W> {
+    type State = Weighed<W>;
+    const DIRECTION: Direction = Direction::Forward;
+
+    fn bottom(&self, body: &Body) -> Weighed<W> {
+        Weighed(Before.bottom(body))
+    }
+
+    fn boundary(&self, body: &Body) -> Weighed<W> {
+        Weighed(Before.boundary(body))
+    }
+
+    fn transfer_block(&self, body: &Body, block: BlockId, state: &mut Weighed<W>) {
+        Before.transfer_block(body, block, &mut state.0);
+    }
+}
+
+/// A visit counts against the budget of the file by the weight of the state it carries, so
+/// that large states run out of the budget at the work they cost; the solver's own limit
+/// and its results do not change.
+#[test]
+fn visits_count_against_the_budget_by_the_weight_of_their_state() {
+    check("visits_count_against_the_budget_by_the_weight_of_their_state", 200, |g| {
+        let body = build(&g.draw(program));
+        let limits = Limits { steps: u64::MAX, widen_after: u32::MAX };
+        let spent = |f: &dyn Fn()| {
+            let limits = tx0_budget::Limits {
+                steps: u64::MAX,
+                optional: 0,
+                memory: u64::MAX,
+                time: std::time::Duration::from_secs(3600),
+            };
+            tx0_budget::scope_with(limits, || {
+                f();
+                tx0_budget::spent()
+            })
+        };
+        let light = spent(&|| {
+            let _ = solve(&Heavy::<1>, &body, limits);
+        });
+        let heavy = spent(&|| {
+            let _ = solve(&Heavy::<50>, &body, limits);
+        });
+        assert_eq!(heavy, light * 50);
+        let (a, b) = (solve(&Heavy::<1>, &body, limits), solve(&Heavy::<50>, &body, limits));
+        assert_eq!(a.steps, b.steps);
+        assert!(a.start.iter().zip(&b.start).all(|(x, y)| x.0 == y.0));
+    });
+}

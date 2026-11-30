@@ -19,6 +19,15 @@ pub trait Lattice: Clone + PartialEq {
     fn widen(&mut self, other: &Self) -> bool {
         self.join(other)
     }
+
+    /// The work of carrying this state through one instruction, in units of the budget of
+    /// the file (see `tx0_budget`), where a small state is one unit. States whose cost grows
+    /// with what they hold, such as sets of facts per path, say so here, so that a function
+    /// with large states runs out of the budget at the work it does rather than at the
+    /// number of its visits.
+    fn weight(&self) -> u32 {
+        1
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -223,7 +232,12 @@ fn solve_with<A: Analysis>(
         let block = BlockId(by_priority[p as usize]);
         let index = block.index();
         let visit = 1 + body.block(block).len;
-        tx0_budget::step(visit);
+        let state = match A::DIRECTION {
+            Direction::Forward => &start[index],
+            Direction::Backward => &end[index],
+        };
+        // The solver's own limit counts visits; the budget of the file counts their work.
+        tx0_budget::step(visit.saturating_mul(state.weight()));
         steps += u64::from(visit);
         if steps > limits.steps {
             return Results { start, end, complete: false, steps };

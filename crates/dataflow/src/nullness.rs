@@ -85,6 +85,10 @@ impl<O: Copy + Eq> Disjunct<O> {
 }
 
 impl<O: Copy + Ord> Conjunction for Disjunct<O> {
+    fn size(&self) -> usize {
+        self.0.len()
+    }
+
     // Both lists are sorted by value with one fact per value, so one walk over both
     // compares them.
     fn common(&self, other: &Self) -> Self {

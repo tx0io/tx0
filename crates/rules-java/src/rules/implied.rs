@@ -125,6 +125,11 @@ pub(crate) struct Fact {
 pub(crate) struct Facts(Vec<Fact>);
 
 impl Lattice for Facts {
+    /// One unit, and one more for each 16 facts, which every join and transfer walks.
+    fn weight(&self) -> u32 {
+        u32::try_from(1 + self.0.len() / 16).unwrap_or(u32::MAX)
+    }
+
     /// Keeps the facts both sides hold, each from the earlier span. Both lists are sorted
     /// by test with each test once, so they are intersected in one merge, linear in their
     /// lengths rather than a search of the other list per fact.

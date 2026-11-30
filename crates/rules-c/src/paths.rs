@@ -160,6 +160,10 @@ impl Disjunct {
 }
 
 impl Conjunction for Disjunct {
+    fn size(&self) -> usize {
+        self.0.len()
+    }
+
     /// The facts of both. Both lists are sorted by value and tag, with each pair once, so
     /// one pass over them finds the shared facts.
     fn common(&self, other: &Self) -> Self {
