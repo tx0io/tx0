@@ -31,8 +31,167 @@
 /// Whether the text of a header is evidently C++ rather than C (see the module).
 #[must_use]
 pub fn written_in_cpp(text: &[u8]) -> bool {
+    // Most headers of a C tree hold none of what could be C++, which bytes show without
+    // reading the header token by token.
+    if !may_be_cpp(text) {
+        return false;
+    }
     let scan = scan(text);
     !scan.objective_c && evident(&scan.tokens)
+}
+
+/// Whether the text could hold anything that [`evident`] takes for C++, judged from its
+/// bytes alone and erring towards yes: a `::`, or one of the words it looks at followed by
+/// what it needs there. Comments, strings and conditional groups are not told apart here,
+/// and a comment or a line continuation right after a word counts as maybe.
+fn may_be_cpp(text: &[u8]) -> bool {
+    // A name, then spaces, then what `then` accepts.
+    let named = |rest: &[u8], then: &dyn Fn(&[u8]) -> bool| {
+        let len = rest.iter().take_while(|&&b| ident(b)).count();
+        if len == 0 {
+            return false;
+        }
+        let after = skip_space(&rest[len..]);
+        unsure(after) || then(after)
+    };
+    let colon = |r: &[u8]| r.first() == Some(&b':');
+    // The bytes are walked as [`scan`] walks them, without making tokens, and directive
+    // lines, which give no tokens, are passed by looking for their line breaks eight bytes
+    // at a time: in large headers of register definitions they are almost all of the text.
+    let mut pos = 0;
+    let mut line_start = true;
+    while pos < text.len() {
+        let byte = text[pos];
+        if byte == b'\n' {
+            line_start = true;
+            pos += 1;
+            continue;
+        }
+        if byte.is_ascii_whitespace() || (byte == b'\\' && text.get(pos + 1) == Some(&b'\n')) {
+            pos += 1;
+            continue;
+        }
+        if byte == b'/' && text.get(pos + 1) == Some(&b'/') {
+            pos = line_end_fast(text, pos);
+            continue;
+        }
+        if byte == b'/' && text.get(pos + 1) == Some(&b'*') {
+            pos = find(text, pos + 2, b"*/").map_or(text.len(), |end| end + 2);
+            continue;
+        }
+        if line_start && byte == b'#' {
+            pos = line_end_fast(text, pos);
+            continue;
+        }
+        line_start = false;
+        if byte == b'"' || (byte == b'\'' && !text[..pos].last().is_some_and(u8::is_ascii_alphanumeric)) {
+            pos = literal_end(text, pos);
+            continue;
+        }
+        if byte == b':' && text.get(pos + 1) == Some(&b':') {
+            return true;
+        }
+        if !ident(byte) {
+            pos += 1;
+            continue;
+        }
+        let len = text[pos..].iter().take_while(|&&b| ident(b)).count();
+        let word = &text[pos..pos + len];
+        pos += len;
+        if byte.is_ascii_digit() || !(5..=9).contains(&len) {
+            continue;
+        }
+        let rest = skip_space(&text[pos..]);
+        let cpp = match word {
+            // `namespace` with `{`, or with a name and `{` or `=`; `::` is found apart.
+            b"namespace" => {
+                unsure(rest)
+                    || rest.first() == Some(&b'{')
+                    || named(rest, &|r| matches!(r.first(), Some(b'{' | b'=')))
+            }
+            b"template" => unsure(rest) || rest.first() == Some(&b'<'),
+            b"extern" => unsure(rest) || rest.first() == Some(&b'"'),
+            b"class" => {
+                unsure(rest)
+                    || named(rest, &|r| matches!(r.first(), Some(b'{' | b':')) || r.starts_with(b"final"))
+            }
+            b"struct" => unsure(rest) || named(rest, &colon),
+            b"public" | b"private" | b"protected" => unsure(rest) || colon(rest),
+            b"using" => {
+                unsure(rest) || rest.starts_with(b"namespace") || named(rest, &|r| r.first() == Some(&b'='))
+            }
+            // `operator` and a punctuator other than those that end an expression, or `==`
+            // or `=(`.
+            b"operator" => {
+                unsure(rest)
+                    || match rest.first() {
+                        Some(b'=') => {
+                            let after = skip_space(&rest[1..]);
+                            unsure(after) || matches!(after.first(), Some(b'=' | b'('))
+                        }
+                        Some(&c) => !ident(c) && !matches!(c, b';' | b',' | b')' | b']' | b'}' | b'"'),
+                        None => true,
+                    }
+            }
+            _ => false,
+        };
+        if cpp {
+            return true;
+        }
+    }
+    false
+}
+
+/// [`line_end`], looking for line breaks eight bytes at a time.
+fn line_end_fast(text: &[u8], mut pos: usize) -> usize {
+    const ONES: u64 = 0x0101_0101_0101_0101;
+    const HIGH: u64 = 0x8080_8080_8080_8080;
+    loop {
+        // The next line break from `pos`.
+        let mut at = pos;
+        let found = loop {
+            if let Some(chunk) = text.get(at..at + 8) {
+                let word =
+                    u64::from_le_bytes(chunk.try_into().expect("eight bytes")) ^ (ONES * u64::from(b'\n'));
+                let zero = word.wrapping_sub(ONES) & !word & HIGH;
+                if zero != 0 {
+                    break Some(at + (zero.trailing_zeros() / 8) as usize);
+                }
+                at += 8;
+            } else {
+                break text[at.min(text.len())..].iter().position(|&b| b == b'\n').map(|i| at + i);
+            }
+        };
+        let Some(newline) = found else { return text.len() };
+        // A backslash right before the line break, or before `\r\n`, continues the line.
+        let continued = (newline > pos && text[newline - 1] == b'\\')
+            || (newline > pos + 1 && text[newline - 1] == b'\r' && text[newline - 2] == b'\\');
+        if !continued {
+            return newline;
+        }
+        pos = newline + 1;
+    }
+}
+
+/// Whether the tokens that [`scan`] reads at the start of `rest` cannot be told from its
+/// first byte: a comment, a directive, a line continuation, the end of the text, or a
+/// number or character literal, which give no token at all.
+fn unsure(rest: &[u8]) -> bool {
+    match rest.first() {
+        None => true,
+        Some(&b) => matches!(b, b'/' | b'\\' | b'#' | b'\'') || b.is_ascii_digit(),
+    }
+}
+
+/// Whether a byte belongs to a name as [`name_at`] reads one.
+fn ident(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_' || b >= 0x80
+}
+
+/// The text after the spaces and line breaks at its start.
+fn skip_space(text: &[u8]) -> &[u8] {
+    let n = text.iter().take_while(|b| b.is_ascii_whitespace()).count();
+    &text[n..]
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -280,6 +439,57 @@ mod tests {
         for text in c {
             assert!(!written_in_cpp(text.as_bytes()), "{text}");
         }
+    }
+
+    /// The bytes that are looked at first never say no where reading the tokens says yes.
+    #[test]
+    fn the_quick_look_at_the_bytes_agrees_with_the_tokens() {
+        const PIECES: &[&str] = &[
+            "class",
+            "struct",
+            "namespace",
+            "template",
+            "extern",
+            "public",
+            "private",
+            "protected",
+            "using",
+            "operator",
+            "final",
+            "A",
+            "b2",
+            "3",
+            "'x'",
+            "\"C\"",
+            ":",
+            "::",
+            "=",
+            "{",
+            "}",
+            "<",
+            ";",
+            " ",
+            "\n",
+            "/* c */",
+            "// c\n",
+            "#if __cplusplus\n",
+            "#endif\n",
+            "#define X\n",
+            "\\\n",
+            "@interface",
+            "[[",
+            "]]",
+            "&",
+            "(",
+            "\u{e9}",
+        ];
+        tx0_testkit::check("quick look agrees", 20_000, |g| {
+            let n = g.int_in(0..=12usize);
+            let text: String = (0..n).map(|_| PIECES[g.index(PIECES.len())]).collect();
+            let scan = super::scan(text.as_bytes());
+            let full = !scan.objective_c && super::evident(&scan.tokens);
+            assert_eq!(written_in_cpp(text.as_bytes()), full, "{text:?}");
+        });
     }
 
     #[test]

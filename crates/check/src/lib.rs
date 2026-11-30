@@ -1675,14 +1675,13 @@ impl Checker {
     /// Whether several packs handle `path` and one of them may recognize a file by its text
     /// (see [`LanguagePack::recognizes`]).
     fn recognized_by_text(&self, path: &str) -> bool {
-        let mut handling = self.packs.iter().filter(|p| p.handles(path));
-        let recognizing = |p: &LanguagePack| p.recognizes.is_some();
-        match (handling.next(), handling.next()) {
-            (Some(first), Some(second)) => {
-                recognizing(first) || recognizing(second) || handling.any(recognizing)
-            }
-            _ => false,
-        }
+        // The few packs that recognize text are asked first: for most files none handles
+        // them, and the other packs need not be asked at all.
+        let Some(recognizing) = self.packs.iter().position(|p| p.recognizes.is_some() && p.handles(path))
+        else {
+            return false;
+        };
+        self.packs.iter().enumerate().any(|(at, p)| at != recognizing && p.handles(path))
     }
 
     /// The position of the pack that checks `path`: of those that handle it, the first that
