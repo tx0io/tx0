@@ -52,6 +52,7 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 | `tx0/python:subprocess-shell` | recommended | warning | fast | security, cwe-78 | a command built at run time is run through the shell |
 | `tx0/python:xpath-from-request` | recommended | warning | deep | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
 | `tx0/python:request-value-logged` | strict | warning | deep | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
+| `tx0/python:sql-formatted-before-execution` | strict | warning | fast | security, cwe-89 | a query formatted from values reaches the database through a variable or a raw query wrapper |
 
 #### JavaScript and TypeScript
 
@@ -68,6 +69,7 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 | `tx0/ts:xml-external-entities` | recommended | warning | fast | security, cwe-611 | an XML parser is configured to expand external entities |
 | `tx0/ts:xpath-from-request` | recommended | warning | deep | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
 | `tx0/ts:bare-program-name` | strict | warning | fast | security | a program is started by its bare name, so whichever file of that name comes first on `PATH` runs |
+| `tx0/ts:nosql-operator-from-request` | strict | warning | fast | security, cwe-943 | a database filter takes a request value as it is, which can carry query operators |
 | `tx0/ts:request-value-logged` | strict | warning | deep | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 
 #### Java
@@ -540,6 +542,8 @@ Weak algorithms, keys and randomness, and TLS without verification.
 | `tx0/python:weak-key-size` | recommended | warning | fast | security, cwe-326 | an RSA or DSA key is made shorter than 2048 bits |
 | `tx0/python:weak-password-hasher` | recommended | warning | fast | security, cwe-916 | new passwords are hashed with a fast or unsalted scheme such as MD5, or kept as they are |
 | `tx0/python:weak-tls-version` | recommended | warning | fast | security, cwe-326 | an SSL or early TLS version with known attacks is used |
+| `tx0/python:digest-compared-with-equals` | strict | warning | fast | security, cwe-208 | an HMAC signature is compared with `==`, whose time depends on how many leading bytes match |
+| `tx0/python:password-hashed-with-digest` | strict | warning | fast | security, cwe-916 | a password goes into a fast general-purpose hash such as SHA-256 instead of a password hash |
 | `tx0/python:unencrypted-connection` | strict | warning | fast | security, cwe-319 | a connection is opened with FTP or Telnet, which encrypt nothing |
 
 #### JavaScript and TypeScript
@@ -551,12 +555,14 @@ Weak algorithms, keys and randomness, and TLS without verification.
 | `tx0/ts:cdn-asset-without-hash` | recommended | warning | fast | security | a script or stylesheet is loaded from another site without an `integrity` hash |
 | `tx0/ts:cipher-without-iv` | recommended | warning | fast | security, cwe-329 | `createCipher` derives key and IV from a password, without salt |
 | `tx0/ts:cleartext-request` | recommended | warning | fast | security, cwe-319 | a request is sent to an `http://` or `ws://` address |
+| `tx0/ts:digest-compared-with-equals` | recommended | warning | fast | security, cwe-208 | an HMAC signature is compared with `===`, whose time depends on how many leading characters match |
 | `tx0/ts:hostname-check-disabled` | recommended | warning | fast | security, cwe-297 | the hostname check of a TLS connection is replaced by one that accepts every host |
 | `tx0/ts:jwt-none-algorithm` | recommended | warning | fast | security, cwe-347 | a JSON web token is issued or accepted unsigned, with the algorithm `none` |
 | `tx0/ts:predictable-secret` | recommended | warning | fast | security, cwe-338 | `Math.random` produces a value that is named as a token, password or other secret |
 | `tx0/ts:tls-verification-disabled` | recommended | warning | fast | security, cwe-295 | certificate verification of a TLS connection is turned off |
 | `tx0/ts:weak-key-size` | recommended | warning | fast | security, cwe-326 | an RSA or DSA key pair is generated with fewer than 2048 bits |
 | `tx0/ts:weak-tls-version` | recommended | warning | fast | security, cwe-326 | a TLS connection allows SSL 3.0, TLS 1.0 or TLS 1.1 |
+| `tx0/ts:password-hashed-with-digest` | strict | warning | fast | security, cwe-916 | a password goes into a fast general-purpose hash such as SHA-256 instead of a password hash |
 
 #### Java
 
@@ -770,6 +776,8 @@ Authentication, sessions, cookies, CSRF, permissions and privileges.
 | `tx0/python:ldap-anonymous-bind` | recommended | warning | fast | security, cwe-287 | an LDAP connection binds anonymously or with an empty password, so the directory is used without authentication |
 | `tx0/python:cookie-without-flags` | strict | warning | fast | security, cwe-614, cwe-1004 | a cookie is set without `secure` or without `httponly` |
 | `tx0/python:route-mixes-safe-and-unsafe-methods` | strict | note | fast | security, cwe-352 | one view accepts both a read method such as GET and a write method such as POST |
+| `tx0/python:token-expiry-ignored` | strict | warning | fast | security, cwe-613 | a JSON web token is decoded without checking its expiry |
+| `tx0/python:token-without-expiry` | strict | warning | fast | security, cwe-613 | a JSON web token is made without an expiry, so it stays valid for good |
 
 #### JavaScript and TypeScript
 
@@ -781,6 +789,8 @@ Authentication, sessions, cookies, CSRF, permissions and privileges.
 | `tx0/ts:message-origin-unchecked` | recommended | warning | fast | security, cwe-346 | a window `message` handler never reads where the event came from |
 | `tx0/ts:post-message-any-origin` | recommended | warning | fast | security, cwe-345 | `postMessage` sends data to whatever origin the target window has, with `"*"` |
 | `tx0/ts:asks-device-permission` | strict | warning | fast | security | the page asks for the user's location, camera, microphone or permission to notify |
+| `tx0/ts:token-expiry-ignored` | strict | warning | fast | security, cwe-613 | a JSON web token is verified without checking its expiry |
+| `tx0/ts:token-without-expiry` | strict | warning | fast | security, cwe-613 | a JSON web token is signed without an expiry, so it stays valid for good |
 
 #### Java
 
@@ -962,6 +972,8 @@ Credentials and keys written into code and files.
 |---|---|---|---|---|---|
 | `tx0/ts:mnemonic-phrase-literal` | default | error | fast | security, cwe-798 | a wallet recovery phrase is written into the source |
 | `tx0/ts:hardcoded-credential` | recommended | warning | fast | security, cwe-798 | a password, API key or other secret is written into the source as a literal |
+| `tx0/ts:hardcoded-jwt-secret` | recommended | warning | fast | security, cwe-798 | a JSON Web Token is signed or checked with a key written in the source |
+| `tx0/ts:hardcoded-session-secret` | recommended | warning | fast | security, cwe-798 | session cookies are signed with a secret written in the source |
 | `tx0/ts:private-key-literal` | recommended | warning | fast | security, cwe-321 | a string literal contains a PEM private key |
 | `tx0/ts:secret-logged` | recommended | warning | fast | security | a password, token or other secret is written to a log |
 
@@ -1654,6 +1666,7 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | `tx0/python:debugger-call` | recommended | warning | fast | bug, cwe-489 | a call stops the program in a debugger |
 | `tx0/python:django-debug-setting` | recommended | warning | fast | security, cwe-489 | a Django settings module turns `DEBUG` on, or allows every host name |
 | `tx0/python:flask-debug` | recommended | warning | fast | security, cwe-489 | a Flask application is run in debug mode |
+| `tx0/python:fastapi-debug` | strict | warning | fast | security, cwe-489, cwe-209 | a FastAPI or Starlette application is created in debug mode, which sends tracebacks to clients |
 | `tx0/python:graphiql-explorer-on` | strict | note | fast | security | a GraphQL view is served with its interactive explorer turned on, which publishes the whole schema |
 | `tx0/python:hardcoded-ip-address` | strict | warning | fast | security, cwe-547 | an IP address is written into the source as a string literal |
 
@@ -1918,6 +1931,7 @@ Values that are null or nil where they are used.
 |---|---|---|---|---|---|
 | `tx0/ts:bang-after-optional-chain` | recommended | warning | fast | bug | `!` claims that an optional chain, which may give `undefined`, is set |
 | `tx0/ts:optional-method-called-unchecked` | recommended | warning | project | bug | a method that its declared type marks optional is called without a check |
+| `tx0/ts:bang-on-checked-null` | strict | warning | fast | bug | a non-null assertion is made in the branch where a check found the value null or undefined |
 | `tx0/ts:unsafe-optional-chaining` | strict | warning | fast | bug | a `?.` chain ends where `undefined` throws a `TypeError` |
 | `tx0/ts:null-dereference-across-calls` | all | warning | fast | bug, deep | the result of a call that can return `null` or `undefined` is used without a check |
 
@@ -2358,6 +2372,7 @@ Races, locks, threads, goroutines, coroutines and async code.
 | `tx0/ts:await-plain-value` | recommended | warning | fast | bug | `await` is applied to a value that is never a promise |
 | `tx0/ts:unawaited-async-call` | recommended | warning | fast | bug | the promise of an async call inside an async function is dropped without `await` |
 | `tx0/ts:constructor-starts-async-work` | strict | warning | fast | bug | a constructor starts asynchronous work whose result and errors nobody waits for |
+| `tx0/ts:effect-fetch-race` | strict | warning | fast | bug | an effect fetches data for its dependencies and stores the answer without dropping stale ones |
 
 #### Java
 
@@ -3164,9 +3179,12 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/ts:import-name-not-exported` | recommended | error | project | bug | an import names a binding that the imported module of the project does not export |
 | `tx0/ts:object-without-fallback` | recommended | warning | fast | bug | an `<object>` has neither content to fall back on nor a label |
 | `tx0/ts:output-shadows-dom-event` | recommended | warning | fast | bug | an Angular output has the name of a native DOM event such as `click` or `change` |
+| `tx0/ts:state-mutated-in-place` | recommended | warning | fast | bug | the array or object held by a `useState` state is changed in place, so no render follows |
 | `tx0/ts:unsafe-will-lifecycle` | recommended | warning | fast | bug | a class component defines `componentWillMount`, `componentWillReceiveProps` or `componentWillUpdate` |
 | `tx0/ts:useless-expression` | recommended | warning | fast | bug | an expression statement has no effect |
 | `tx0/ts:var-read-before-declared` | recommended | warning | fast | bug | a `var` is read before its declaration in the same function, where it is still `undefined` |
+| `tx0/ts:effect-subscription-without-cleanup` | strict | warning | fast | bug | an effect starts an interval or adds a global listener and returns no cleanup to stop it |
+| `tx0/ts:effect-updates-own-dependency` | strict | warning | fast | bug | an effect always changes a state that is in its own dependency list, so it runs without end |
 | `tx0/ts:global-assign` | strict | warning | fast | bug | a built-in global is assigned another value |
 | `tx0/ts:identical-operands` | strict | warning | fast | bug | both operands of an operator are the same |
 | `tx0/ts:read-only-assign` | strict | error | fast | bug | a constant or an imported binding is assigned, which throws when it runs |
@@ -4280,6 +4298,7 @@ Dates, durations, time zones, locales and character sets.
 | `tx0/python:datetime-out-of-range` | default | warning | fast | bug | a date or time is built from a literal field outside its range |
 | `tx0/python:strftime-hour-marker-mismatch` | default | warning | fast | bug | a date format uses the 12-hour `%I` without `%p`, or the 24-hour `%H` with `%p`, so the time reads wrong |
 | `tx0/python:naive-utc-datetime` | recommended | warning | fast | bug | `datetime.utcnow` or `utcfromtimestamp` makes a UTC time without a time zone |
+| `tx0/python:naive-aware-datetime-mixed` | strict | warning | fast | bug | a datetime without a time zone is compared with or subtracted from one that has a time zone |
 | `tx0/python:naive-datetime-now` | strict | warning | fast | bug | `datetime.now()` or `datetime.today()` makes a local time without a time zone |
 | `tx0/python:open-without-encoding` | strict | warning | fast | bug | a file is opened in text mode without an encoding, so it is read with the platform's default |
 
@@ -5530,6 +5549,7 @@ Structure, coupling, visibility, global state and other code smells.
 | `tx0/ts:var-escapes-block` | strict | warning | fast | smell | a `var` declared inside a block is used after that block, relying on function scope |
 | `tx0/ts:var-redeclared` | strict | warning | fast | smell | the same name is declared twice with `var` in one function |
 | `tx0/ts:whole-object-fallback-argument` | strict | warning | fast | smell | a parameter defaults to an object literal with properties, which a caller's partial object replaces whole |
+| `tx0/ts:exported-api-any` | all | warning | fast | maintainability | an exported function, class or type uses `any`, which spreads unchecked values to its callers |
 | `tx0/ts:labeled-statement` | all | warning | fast | smell | a statement is labeled for `break` or `continue` to jump to |
 | `tx0/ts:ref-without-type` | all | warning | fast | smell | a Vue `ref` is created without a type and without a value that gives one |
 | `tx0/ts:wide-union-type` | all | warning | fast | maintainability | a union type lists more members than the configured maximum |

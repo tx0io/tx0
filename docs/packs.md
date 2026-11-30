@@ -9,33 +9,33 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 
 | Pack | Finds | Go | Python | JS/TS | Java | Kotlin | C | PHP | Rust | C# | C++ | Dockerfile | YAML | Terraform | Secrets | SQL | HTML | CSS | XML | All | By tier | By depth |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
-| `security/injection` | SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lines built from input | 12 | 11 | 12 | 11 | 3 | 4 | 29 | 2 | 12 | 3 | | 3 | 1 | | 5 | 1 | | 1 | 110 | 13/76/21/0 | 78/0/32 |
+| `security/injection` | SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lines built from input | 12 | 12 | 13 | 11 | 3 | 4 | 29 | 2 | 12 | 3 | | 3 | 1 | | 5 | 1 | | 1 | 112 | 13/76/23/0 | 80/0/32 |
 | `security/path-traversal` | file paths from input that leave the directory meant for them | 2 | 2 | 1 | 1 | 1 | | 2 | 2 | 2 | | | | | | | | | | 13 | 0/10/3/0 | 7/0/6 |
 | `security/ssrf` | servers that send requests to addresses from input | 1 | 1 | 1 | 1 | | | 2 | | 1 | | | | 2 | | | | | | 9 | 1/6/2/0 | 3/0/6 |
 | `security/xss` | input written into pages without the encoding of its place | 3 | 3 | 7 | 3 | 1 | | 3 | | 3 | | | | | | | 4 | 2 | 3 | 32 | 3/25/4/0 | 26/0/6 |
 | `security/deserialization` | objects read from untrusted data with formats that run code | 1 | 4 | 1 | 6 | 1 | | 3 | | 4 | | | | | | | | | | 20 | 5/12/3/0 | 15/0/5 |
 | `security/open-redirect` | redirects to locations from input | 1 | 1 | 1 | 1 | | | 2 | | 1 | | | | | | | | | | 7 | 0/7/0/0 | 1/0/6 |
-| `security/crypto` | weak algorithms, keys and randomness, and TLS without verification | 20 | 12 | 11 | 12 | 16 | 6 | 16 | 9 | 18 | 5 | 2 | 1 | 28 | | 2 | 3 | 1 | 3 | 165 | 22/113/30/0 | 165/0/0 |
-| `security/authn-authz` | authentication, sessions, cookies, CSRF, permissions and privileges | 1 | 6 | 6 | 19 | 8 | 6 | 12 | 1 | 5 | 2 | 2 | 9 | 15 | | 3 | | | 11 | 106 | 12/72/22/0 | 106/0/0 |
-| `security/secrets` | credentials and keys written into code and files | 3 | 4 | 4 | 3 | 2 | 2 | 2 | 1 | 2 | 1 | 1 | 2 | 2 | 313 | 2 | 2 | | 2 | 348 | 144/196/8/0 | 348/0/0 |
+| `security/crypto` | weak algorithms, keys and randomness, and TLS without verification | 20 | 14 | 13 | 12 | 16 | 6 | 16 | 9 | 18 | 5 | 2 | 1 | 28 | | 2 | 3 | 1 | 3 | 169 | 22/114/33/0 | 169/0/0 |
+| `security/authn-authz` | authentication, sessions, cookies, CSRF, permissions and privileges | 1 | 8 | 8 | 19 | 8 | 6 | 12 | 1 | 5 | 2 | 2 | 9 | 15 | | 3 | | | 11 | 110 | 12/72/26/0 | 110/0/0 |
+| `security/secrets` | credentials and keys written into code and files | 3 | 4 | 6 | 3 | 2 | 2 | 2 | 1 | 2 | 1 | 1 | 2 | 2 | 313 | 2 | 2 | | 2 | 350 | 144/198/8/0 | 350/0/0 |
 | `security/sensitive-data` | secrets and personal data in logs, responses and shared storage | 1 | 2 | 2 | 4 | 4 | 1 | 2 | 2 | 1 | 1 | | 1 | 2 | | | 2 | | 3 | 28 | 2/20/6/0 | 28/0/0 |
 | `security/files` | file permissions, temporary files and checks raced by changes | 4 | 3 | 2 | 3 | 2 | 6 | 3 | 3 | 2 | 4 | 1 | | | | 2 | | | | 35 | 4/27/4/0 | 35/0/0 |
 | `security/denial-of-service` | requests, archives and allocations without limits | 3 | 1 | 2 | 2 | | 3 | 1 | | 1 | 2 | | | | | | | | | 15 | 1/13/1/0 | 15/0/0 |
-| `security/configuration` | debug modes, CORS, security headers, listening addresses, hidden characters, and the supply chain: dependency versions, repositories and the integrity of included code | 5 | 6 | 6 | 3 | 4 | 1 | 9 | 3 | 5 | | 2 | 9 | 1 | | | 3 | | 7 | 64 | 6/37/21/0 | 64/0/0 |
+| `security/configuration` | debug modes, CORS, security headers, listening addresses, hidden characters, and the supply chain: dependency versions, repositories and the integrity of included code | 5 | 7 | 6 | 3 | 4 | 1 | 9 | 3 | 5 | | 2 | 9 | 1 | | | 3 | | 7 | 65 | 6/37/22/0 | 65/0/0 |
 | `security/iac` | infrastructure written as code: public buckets, open policies, privileged containers, unencrypted storage | | 11 | 10 | | | | | | | | 3 | 27 | 31 | | | | | | 82 | 4/49/29/0 | 82/0/0 |
-| `reliability/null-safety` | values that are null or nil where they are used | 10 | 3 | 4 | 10 | 4 | 7 | 2 | | 7 | 6 | | | | | 11 | | | | 64 | 26/25/9/4 | 63/1/0 |
+| `reliability/null-safety` | values that are null or nil where they are used | 10 | 3 | 5 | 10 | 4 | 7 | 2 | | 7 | 6 | | | | | 11 | | | | 65 | 26/25/10/4 | 64/1/0 |
 | `reliability/resources` | files, connections, cancel functions and other resources that are not released | 15 | 1 | | 2 | | 7 | | 1 | 4 | 5 | | | | | 5 | 2 | | | 42 | 11/29/1/1 | 41/0/1 |
 | `reliability/error-handling` | errors and exceptions that are ignored, swallowed, too broad or lost | 16 | 17 | 9 | 19 | 16 | 2 | 15 | 9 | 19 | 13 | | 1 | | | 6 | 3 | | | 145 | 37/62/46/0 | 145/0/0 |
-| `reliability/concurrency` | races, locks, threads, goroutines, coroutines and async code | 16 | 5 | 11 | 29 | 26 | 3 | | 13 | 14 | 8 | | | | | | | | | 125 | 42/64/16/3 | 123/2/0 |
+| `reliability/concurrency` | races, locks, threads, goroutines, coroutines and async code | 16 | 5 | 12 | 29 | 26 | 3 | | 13 | 14 | 8 | | | | | | | | | 126 | 42/64/17/3 | 124/2/0 |
 | `reliability/memory-safety` | use after free, double free, bounds, uninitialized memory and unsafe code | 1 | | 2 | 1 | | 55 | | 15 | | 50 | | 1 | | | | | | | 125 | 62/38/20/5 | 120/0/5 |
 | `reliability/arithmetic` | overflow, division, precision, signs, shifts and numeric literals | 12 | 6 | 10 | 19 | 9 | 26 | 1 | 9 | 10 | 15 | | | | | 2 | | | 1 | 120 | 64/32/21/3 | 116/1/3 |
 | `reliability/control-flow` | unreachable code, endless loops, decided conditions and fall-through | 13 | 14 | 20 | 16 | 9 | 31 | 14 | 5 | 14 | 18 | | 1 | | | 14 | | | | 169 | 79/64/26/0 | 169/0/0 |
-| `reliability/logic` | expressions and statements that do not do what they appear to do | 20 | 38 | 34 | 34 | 6 | 22 | 28 | 10 | 27 | 18 | 12 | 6 | 2 | | 49 | 19 | 16 | 12 | 353 | 177/132/43/1 | 350/3/0 |
+| `reliability/logic` | expressions and statements that do not do what they appear to do | 20 | 38 | 37 | 34 | 6 | 22 | 28 | 10 | 27 | 18 | 12 | 6 | 2 | | 49 | 19 | 16 | 12 | 356 | 177/133/45/1 | 353/3/0 |
 | `reliability/api-misuse` | calls with wrong arguments, ignored results and deprecated or removed APIs | 23 | 27 | 28 | 27 | 6 | 13 | 21 | 4 | 11 | 6 | 3 | 8 | | | 11 | 6 | 21 | 7 | 222 | 122/71/29/0 | 217/5/0 |
 | `reliability/equality` | equality, identity, hashing and comparison | 2 | 4 | 2 | 24 | 10 | | 1 | 1 | 13 | | | | | | 1 | 1 | | | 59 | 15/34/10/0 | 55/4/0 |
 | `reliability/collections` | indexes, iteration, keys and the contents of collections | 7 | 13 | 18 | 17 | 4 | 1 | 4 | 7 | 5 | 4 | | 1 | | | 5 | 3 | 1 | 1 | 91 | 45/30/16/0 | 90/1/0 |
 | `reliability/strings-and-regex` | strings, characters, escapes and regular expressions that do not match | 5 | 19 | 13 | 19 | 10 | 11 | 2 | 1 | 3 | 7 | | | | | 5 | 1 | | 1 | 97 | 48/32/17/0 | 96/1/0 |
-| `reliability/time-and-locale` | dates, durations, time zones, locales and character sets | 4 | 5 | | 7 | 3 | | | | 5 | | | | | | 2 | 2 | 3 | 3 | 34 | 13/12/9/0 | 34/0/0 |
+| `reliability/time-and-locale` | dates, durations, time zones, locales and character sets | 4 | 6 | | 7 | 3 | | | | 5 | | | | | | 2 | 2 | 3 | 3 | 35 | 13/12/10/0 | 35/0/0 |
 | `reliability/object-contracts` | overriding, constructors, cloning, serialization, finalizers and enums | 1 | 8 | 10 | 23 | 2 | 3 | 8 | | 8 | 7 | | | | | | | 5 | | 75 | 24/36/15/0 | 69/6/0 |
 | `performance/algorithmic` | repeated work and searches that cost more than they need to | 5 | 8 | 2 | 13 | 11 | 4 | 3 | 10 | 13 | 5 | 5 | 3 | | | 18 | 4 | 4 | | 108 | 0/25/82/1 | 107/1/0 |
 | `performance/allocation` | allocations, copies, boxing and string building | 4 | 3 | 2 | 12 | 6 | | 1 | 13 | 11 | 10 | | | | | 1 | | | | 63 | 0/20/41/2 | 63/0/0 |
@@ -44,7 +44,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `maintainability/complexity` | size and complexity of functions, classes and files | 16 | 12 | 15 | 24 | 13 | 20 | 12 | 10 | 13 | 10 | | | | | 10 | 2 | 4 | 1 | 162 | 0/18/58/86 | 161/1/0 |
 | `maintainability/duplication` | code, literals and branches written twice | 3 | 6 | 5 | 2 | 2 | 2 | 2 | 1 | 1 | 1 | | | | | | | 4 | | 29 | 0/14/8/7 | 29/0/0 |
 | `maintainability/dead-code` | unused, empty and commented-out code | 3 | 11 | 13 | 14 | 8 | 13 | 11 | 3 | 9 | 8 | | | | | 7 | | 1 | | 101 | 0/59/40/2 | 100/1/0 |
-| `maintainability/design` | structure, coupling, visibility, global state and other code smells | 9 | 18 | 49 | 69 | 12 | 45 | 24 | 11 | 20 | 33 | 11 | 5 | 6 | | 21 | 4 | 8 | 1 | 346 | 0/91/234/21 | 343/3/0 |
+| `maintainability/design` | structure, coupling, visibility, global state and other code smells | 9 | 18 | 50 | 69 | 12 | 45 | 24 | 11 | 20 | 33 | 11 | 5 | 6 | | 21 | 4 | 8 | 1 | 347 | 0/91/234/22 | 344/3/0 |
 | `maintainability/seo` | titles, descriptions and viewports that search engines and browsers read | | | | | | | | | | | | | | | | 3 | | | 3 | 0/0/3/0 | 3/0/0 |
 | `maintainability/tests` | tests that check nothing, assertions that cannot fail and test setup | 6 | 31 | 29 | 39 | 11 | 2 | 1 | 10 | 18 | 2 | | | | | | | | 3 | 152 | 49/45/47/11 | 152/0/0 |
 | `style/naming` | names that do not follow the conventions of the language or hide others | 9 | 15 | 14 | 25 | 11 | 10 | 6 | 3 | 12 | 3 | | | | | 1 | 2 | 4 | | 115 | 0/13/44/58 | 111/4/0 |
@@ -61,7 +61,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `frameworks/data-science` | NumPy, pandas, PyTorch and TensorFlow | | 12 | | | | | | | | | | | | | | | | | 12 | 3/4/5/0 | 12/0/0 |
 | `frameworks/spring` | Spring applications and callbacks | | | | 2 | | | | | | | | | | | | | | | 2 | 2/0/0/0 | 2/0/0 |
 | `frameworks/unity` | Unity scripts and their per-frame work | | | | | | | | | 7 | | | | | | | | | | 7 | 2/3/2/0 | 7/0/0 |
-| All | | 310 | 432 | 549 | 669 | 275 | 356 | 287 | 233 | 344 | 273 | 43 | 78 | 90 | 313 | 201 | 131 | 83 | 61 | 4728 | | |
+| All | | 310 | 439 | 562 | 669 | 275 | 356 | 287 | 233 | 344 | 273 | 43 | 78 | 90 | 313 | 201 | 131 | 83 | 61 | 4748 | | |
 
 By tier counts default/recommended/strict/all; by depth fast/project/deep. Themes:
 
