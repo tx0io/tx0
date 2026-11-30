@@ -619,6 +619,16 @@ mod tests {
         assert_eq!(at("tx0/go:dangling-else", &["bug"]), Some("reliability/control-flow"));
         // A phrase matches whole words only.
         assert_eq!(at("tx0/c:reset-length", &["bug"]), Some("reliability/collections"));
+        // A pattern that backtracks on input is a denial of service, and a test in a
+        // condition or a type assertion is not one of a unit test.
+        let input = ["bug", "security", "cwe-1333"];
+        assert_eq!(at("tx0/ts:regex-backtracking-on-input", &input), Some("security/denial-of-service"));
+        assert_eq!(at("tx0/ts:regex-exponential-backtracking", &input), Some("performance/regex"));
+        assert_eq!(at("tx0/ts:nan-equality-test", &["bug"]), Some("reliability/equality"));
+        assert_eq!(at("tx0/ts:membership-test-misuse", &["bug"]), Some("reliability/logic"));
+        assert_eq!(at("tx0/python:length-sign-test", &["bug"]), Some("reliability/collections"));
+        assert_eq!(at("tx0/go:shadowed-assertion-else", &["bug"]), Some("reliability/logic"));
+        assert_eq!(at("tx0/ts:focused-test", &["bug"]), Some("maintainability/tests"));
     }
 
     #[test]
