@@ -63,6 +63,8 @@ fn write_new_with<T>(
     write: impl FnOnce(&mut fs::File) -> io::Result<T>,
 ) -> io::Result<T> {
     let mut file = OpenOptions::new().write(true).create_new(true).open(temp)?;
+    // Held while it is written: a file left by a writer that is gone has no lock.
+    crate::roots::lock_new(&file);
     if let Ok(metadata) = fs::metadata(path) {
         file.set_permissions(metadata.permissions())?;
     }

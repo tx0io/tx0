@@ -15,6 +15,7 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 
 pub mod backtracking;
+pub mod comments;
 mod dispatch;
 mod names;
 mod symbols;
@@ -22,6 +23,7 @@ pub mod testing;
 mod text_filter;
 pub mod vendored;
 
+pub use comments::CommentSyntax;
 pub use dispatch::{Plan, Triggers};
 pub use names::NameIndex;
 pub use symbols::SymbolPath;
@@ -115,8 +117,8 @@ pub struct LanguagePack {
     /// The same symbol as a path of names, when `symbol` is [`SymbolPath::of`] of it: the
     /// findings of a file then share the walks up the tree to their symbols.
     pub symbol_path: Option<SymbolPath>,
-    /// The text of a comment without its markers.
-    pub comment_body: fn(&str) -> &str,
+    /// How the language writes comments, for reading and writing suppressions.
+    pub comments: CommentSyntax,
     /// Paths the language's own tools leave alone, such as Go's `testdata` directories.
     pub skips: fn(&str) -> bool,
     /// Whether a path holds tests by the conventions of the language, such as Go's
@@ -712,6 +714,9 @@ pub struct Analysis {
     pub findings: Vec<Finding>,
     /// The zero-based line of each finding.
     pub lines: Vec<u32>,
+    /// For findings inside a token over several lines, the index of the finding and the
+    /// line the token starts on, by index: a suppression of that line covers them too.
+    pub starts: Vec<(u32, u32)>,
     pub directives: Vec<Directive>,
     /// Suppression comments that could not be read, or give no reason.
     pub problems: Vec<Problem>,
@@ -1121,17 +1126,20 @@ fn analyze_tree(
         .filter_map(|piece| {
             let range = piece.text_range();
             let raw = text.get(range.start as usize..range.end as usize)?;
-            Some(Comment { span: Span::new(range.start, range.end), text: (pack.comment_body)(raw) })
+            Some(Comment { span: Span::new(range.start, range.end), text: pack.comments.body(raw) })
         })
         .collect();
     let (directives, problems) = suppress::directives(&comments, text, &index);
-    let lines = findings.iter().map(|f| index.line_column(f.span.start).0).collect();
+    let lines: Vec<u32> = findings.iter().map(|f| index.line_column(f.span.start).0).collect();
+    let starts =
+        if pack.language.name == "text" { Vec::new() } else { starts(tree, &index, &findings, &lines) };
     let summary = summary.and_then(|flows| summary_of(pack, path, text, tree, &facts, flows));
     let positions = positions(text, &findings, &directives, &problems);
     (
         Analysis {
             findings,
             lines,
+            starts,
             directives,
             problems,
             syntax_errors: tree.errors().len(),
@@ -1140,6 +1148,27 @@ fn analyze_tree(
         },
         summary,
     )
+}
+
+/// For the findings that start inside a token over several lines, such as a raw string,
+/// the index of the finding and the line the token starts on. No comment can stand inside
+/// such a token, so a suppression for the token's first line covers them too.
+fn starts(tree: &SyntaxTree, index: &LineIndex, findings: &[Finding], lines: &[u32]) -> Vec<(u32, u32)> {
+    let mut out = Vec::new();
+    for (i, (finding, &line)) in findings.iter().zip(lines).enumerate() {
+        if tree.tokens().is_empty() {
+            break;
+        }
+        let range = tree.token_at_offset(finding.span.start).text_range();
+        if range.start >= finding.span.start {
+            continue;
+        }
+        let first = index.line_column(range.start).0;
+        if first < line {
+            out.push((u32::try_from(i).unwrap_or(u32::MAX), first));
+        }
+    }
+    out
 }
 
 /// The positions in `text` of every offset the findings, directives and problems of a file
@@ -1171,24 +1200,56 @@ fn positions(
 /// Applies the suppressions of an analysis. `today` decides which have expired.
 #[must_use]
 pub fn finish(analysis: Analysis, path: &str, today: Date) -> FileReport {
-    finish_where_run(analysis, path, today, &|_| true)
+    finish_where_run(analysis, path, today, &|_| true, &|_| None)
 }
+
+/// Says why a suppression that matches no finding names a rule: `None` for a rule that is
+/// installed, and for one that is not, a note such as ``no rule `x` is installed; did you
+/// mean `y`?``.
+pub type UnknownRule<'a> = &'a (dyn Fn(&str) -> Option<String> + Sync);
 
 /// Like [`finish`], for a check in which not every rule ran on the file: `ran` says whether
 /// a rule pattern of a suppression names a rule that ran, or no known rule (see
-/// [`suppress::apply_where_run`]).
+/// [`suppress::apply_where_run`]). `unknown` looks up the rules a suppression names that
+/// matched nothing, so that a misspelled one is pointed out.
 #[must_use]
 pub fn finish_where_run(
     analysis: Analysis,
     path: &str,
     today: Date,
     ran: &dyn Fn(&str) -> bool,
+    unknown: UnknownRule<'_>,
 ) -> FileReport {
-    let outcome =
-        suppress::apply_where_run(analysis.findings, &analysis.lines, &analysis.directives, today, ran);
+    let outcome = suppress::apply_where_run(
+        analysis.findings,
+        &analysis.lines,
+        &analysis.starts,
+        &analysis.directives,
+        today,
+        ran,
+    );
     let mut problems = analysis.problems;
     problems.extend(outcome.problems);
-    let mut problems: Vec<Finding> = problems.iter().map(|p| problem_finding(path, p)).collect();
+    let note = |problem: &Problem| match problem {
+        Problem::Unused { span } => analysis
+            .directives
+            .iter()
+            .filter(|d| d.span == *span)
+            .flat_map(|d| &d.rules)
+            .filter(|rule| !rule.ends_with('*'))
+            .find_map(|rule| unknown(rule)),
+        _ => None,
+    };
+    let mut problems: Vec<Finding> = problems
+        .iter()
+        .map(|p| {
+            let mut finding = problem_finding(path, p);
+            if let Some(note) = note(p) {
+                finding.message = format!("{}: {note}", finding.message);
+            }
+            finding
+        })
+        .collect();
     tx0_diagnostics::sort_findings(&mut problems);
     FileReport {
         findings: outcome.kept,

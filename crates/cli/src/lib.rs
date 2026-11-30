@@ -37,6 +37,7 @@ mod quality;
 mod remote;
 mod report;
 mod reuse;
+mod roots;
 mod session;
 mod setup;
 mod suppress;
@@ -118,13 +119,19 @@ commands:
                          agent introduced in its session on standard error and exits with 2;
                          checks as tx0 check does, with the profile of [hook] in
                          tx0.toml if it names one
-    --before             note the files before an edit instead, for a hook that runs then
+    --before             note the files before an edit instead, for a hook that runs then;
+                         never fails
+    --shell              for hooks around shell commands: before one, note when it starts;
+                         after it, check the files it changed (git lists them as changed and
+                         they are newer than its start)
     --block C            the least certainty that blocks: high (default), medium or low;
                          less certain findings are hints
     --budget N           the tokens the report may take (default 1500)
   setup                  set tx0 up for the agents, CI, pre-commit tools and editors found
                          in the repository: shows a plan, then writes it
     --yes, --dry-run     apply without asking; print the changes and write nothing
+    --user               also write files outside the repository, which apply to every
+                         project; otherwise the plan lists them
     --client NAME        set up this coding agent instead of those found; may be repeated
     --undo               take back what setup wrote
   doctor                 check the setup: binary, configuration, tool server, hook, cache,
@@ -163,7 +170,9 @@ commands:
   mcp [PATH]             serve tools for coding agents over stdio (Model Context Protocol)
   cache [stats|prune] [--budget SIZE]
                          show the size of the cache, or shrink it to SIZE (such as 500M or
-                         2G; by default TX0_CACHE_BUDGET or 20G), keeping what was used
+                         2G; by default TX0_CACHE_BUDGET, else 20G or half the free space of
+                         the disk), keeping what was used; the state of each tree is kept
+                         within a quarter of it
   cache export FILE      write the cached analyses to one file (- for standard output)
   cache import FILE      add the analyses of an exported file to the cache; it is checked
                          first, and a file of another tx0 version is refused
@@ -184,12 +193,14 @@ options:
   --quiet, -q            show no progress; outside a terminal, runs longer than a few
                          seconds print a plain line of progress now and then otherwise
 
-environment: TX0_CACHE is the cache directory, TX0_CACHE_BUDGET its size (default 20G).
+environment: TX0_CACHE is the cache directory, TX0_CACHE_BUDGET its size (default 20G, or
+half the free space of its disk if that is less).
 TX0_NO_UPDATE_CHECK=1 stops the commands run in a terminal from looking for a newer
 version once a day; so does update_check = false in tx0.toml.
 
 exit codes: 0 success; 1 findings fail the gate; 2 usage or configuration error;
-3 tx0 could not run. `tx0 hook` exits with 2 when it reports findings and 1 when it fails.
+3 tx0 could not run. `tx0 hook` exits with 2 when it reports findings and 1 when it fails;
+with a tx0.toml it cannot use it tells the agent so and exits with 0.
 ";
 
 /// Where state is kept between runs.
@@ -236,8 +247,7 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Usage(message) => f.write_str(message),
-            Self::Invalid(message) | Self::Feedback(message) => f.write_str(message),
+            Self::Usage(message) | Self::Invalid(message) | Self::Feedback(message) => f.write_str(message),
             Self::Io(path, error) => write!(f, "{}: {error}", path.display()),
             Self::Config(path, problems) => {
                 for problem in problems {
@@ -325,6 +335,13 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
     let start = Instant::now();
     if let Some(label) = activity(&args, &context.console) {
         progress::begin(&context.console, label);
+    }
+    // Hooks keep to their budget of time; `tx0 cache` prunes when asked.
+    if !context.no_cache
+        && !matches!(args.first(), None | Some(&("hook" | "cache" | "help" | "--help" | "-h" | "--version")))
+    {
+        let budget = check::store_config(&context).budget;
+        timed(&context, "prune trees", || roots::prune_now_and_then(&context.cache, budget));
     }
     let result = command(&args, &context, &mut progress::Output(out));
     progress::end();
@@ -599,10 +616,14 @@ fn packs_command(rest: &[&str], out: &mut dyn Write) -> Result<(), Error> {
     out.write_all(listing.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
 }
 
-/// `tx0 hook [--before] [--block C] [--budget N] [--root DIR] [FILE...]`.
+/// `tx0 hook [--before] [--shell] [--block C] [--budget N] [--root DIR] [FILE...]`.
 fn hook_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), Error> {
     let mut rest = rest.to_vec();
-    let mut options = agents::HookOptions { before: take_flag(&mut rest, "--before"), ..Default::default() };
+    let mut options = agents::HookOptions {
+        before: take_flag(&mut rest, "--before"),
+        shell: take_flag(&mut rest, "--shell"),
+        ..Default::default()
+    };
     if let Some(block) = take_text(&mut rest, "--block")? {
         options.block = certainty::Certainty::parse(block).ok_or_else(|| {
             Error::Usage(format!("unknown certainty `{block}`, expected high, medium or low"))
@@ -895,6 +916,8 @@ impl State {
             }
             fallback
         };
+        // Held for as long as this process runs, so the tree's state is not removed under it.
+        roots::hold(&dir);
         let git = root.join(".git");
         let probe = if same_device(root, &dir) || !git.is_dir() || writable(&git, "tx0-clock").is_err() {
             dir.join("clock")

@@ -925,7 +925,21 @@ impl Server<'_> {
             |level: Severity| last.as_ref().map_or(0, |l| l.iter().filter(|e| e.severity == level).count());
         let (errors, warnings, notes) =
             (count(Severity::Error), count(Severity::Warning), count(Severity::Note));
-        let gate = tree.config.gate.failures(errors, warnings, notes);
+        // The record holds the last check of any configuration: of `--profile ci` run by
+        // someone else, or of the hook. Its counts are shown with what they were made with,
+        // and the project's gate is applied to them only when that is the project
+        // configuration as it is now.
+        let sources = crate::last::sources(&state.last).unwrap_or_default();
+        let project = tree.source();
+        let foreign: Vec<&crate::last::Source> = sources.iter().filter(|s| **s != project).collect();
+        let gate = foreign.is_empty().then(|| tree.config.gate.failures(errors, warnings, notes));
+        let made_with = if foreign.is_empty() {
+            String::new()
+        } else {
+            let mut words: Vec<String> = sources.iter().map(|s| source_words(s, &project)).collect();
+            words.dedup();
+            format!(" (made with {}, not the project configuration)", words.join(" and "))
+        };
         let config = self.root.join(crate::check::CONFIG_FILE);
         let mut out = format!("tx0 {} on {}\n", env!("CARGO_PKG_VERSION"), self.root.display());
         let _ = writeln!(
@@ -934,22 +948,21 @@ impl Server<'_> {
             if config.is_file() { "tx0.toml" } else { "defaults (no tx0.toml)" },
             tree.config.tier.as_str()
         );
-        match &last {
-            None => out.push_str("no check yet; call `check`\n"),
-            Some(_) => {
-                let _ = writeln!(
-                    out,
-                    "last check: {errors} {}, {warnings} {}, {notes} {}; gate {}",
-                    crate::console::noun(errors, "error", "errors"),
-                    crate::console::noun(warnings, "warning", "warnings"),
-                    crate::console::noun(notes, "note", "notes"),
-                    if gate.is_empty() {
-                        "passed".to_owned()
-                    } else {
-                        format!("failed: {}", gate.join(", "))
-                    }
-                );
-            }
+        if last.is_none() {
+            out.push_str("no check yet; call `check`\n");
+        } else {
+            let verdict = match &gate {
+                None => "gate not evaluated on it; call `check` for the project configuration".to_owned(),
+                Some(gate) if gate.is_empty() => "gate passed".to_owned(),
+                Some(gate) => format!("gate failed: {}", gate.join(", ")),
+            };
+            let _ = writeln!(
+                out,
+                "last check{made_with}: {errors} {}, {warnings} {}, {notes} {}; {verdict}",
+                crate::console::noun(errors, "error", "errors"),
+                crate::console::noun(warnings, "warning", "warnings"),
+                crate::console::noun(notes, "note", "notes"),
+            );
         }
         let head = self.session.head();
         let _ = writeln!(
@@ -969,7 +982,12 @@ impl Server<'_> {
                 ("errors", json::count(errors)),
                 ("warnings", json::count(warnings)),
                 ("notes", json::count(notes)),
-                ("gate", gate_json(&gate)),
+                ("project_configuration", Value::Bool(last.is_some() && foreign.is_empty())),
+                (
+                    "made_with",
+                    Value::Array(sources.iter().map(|s| text(&source_words(s, &project))).collect()),
+                ),
+                ("gate", gate.as_deref().map_or(Value::Null, gate_json)),
             ])),
         })
     }
@@ -981,6 +999,16 @@ impl Server<'_> {
         let branch = args.string("branch")?;
         let (text, structured) = remote.call(&self.root, branch.as_deref())?;
         Ok(Reply { text, structured: Some(structured) })
+    }
+}
+
+/// What a check was made with, in words, for `status`.
+fn source_words(source: &crate::last::Source, project: &crate::last::Source) -> String {
+    match source.selection.as_deref() {
+        _ if source == project => "the project configuration".to_owned(),
+        Some("") => "the project configuration as tx0.toml was then".to_owned(),
+        Some(selection) => selection.to_owned(),
+        None => "a configuration not recorded".to_owned(),
     }
 }
 
@@ -1301,7 +1329,7 @@ fn tools(server: bool) -> Value {
         ),
         tool(
             "status",
-            "Say which tree and configuration the server uses, the counts and gate of the last check, and where the session started.",
+            "Say which tree and configuration the server uses, the counts of the last check with what it was made with (such as `--profile ci` from another process), the gate when that check used the project configuration, and where the session started.",
             r#"{"type":"object","properties":{},"additionalProperties":false}"#,
             None,
         ),
@@ -1375,33 +1403,41 @@ const REPORT_OUTPUT: &str = r#"{"type":"object","properties":{
 
 const FIX_OUTPUT: &str = r#"{"type":"object","properties":{"applied":{"type":"boolean","description":"whether files were written"},"reason":{"type":["string","null"],"description":"why nothing was written"},"needs_unsafe":{"type":"array","items":{"type":"string"},"description":"ids whose fix may change behaviour and needs unsafe: true"},"fixes":{"type":"integer"},"files":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"fixes":{"type":"integer"}}}},"ids":{"type":"array","items":{"type":"string"}},"skipped":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"reason":{"type":"string"}}}},"diff":{"type":"string"}},"required":["applied","reason","needs_unsafe","fixes","files","ids","skipped","diff"]}"#;
 
-/// Records the commit the tree is at and the bases of the files that are changed already,
-/// in a thread of its own.
+/// Records the start of the session: the commit the tree is at and the content of the files
+/// that are changed already, read now, before the server answers anything, so that an edit
+/// right after the start is the agent's. Their findings are taken in a thread of its own.
 fn start_snapshot(root: &Path, context: &Context, session: &Session) -> JoinHandle<()> {
+    let mut contents: Vec<(String, Option<Vec<u8>>)> = Vec::new();
+    if let Ok(head) = crate::changes::head(root) {
+        session.set_head(&head);
+        if let Ok(changed) =
+            crate::changes::Pending::start(root, &head, true).and_then(crate::changes::Pending::finish)
+        {
+            let handled = changed.all().iter().filter(|p| crate::check::relevant(p));
+            for path in handled.take(SNAPSHOT_LIMIT) {
+                contents.push((path.clone(), std::fs::read(root.join(path)).ok()));
+            }
+        }
+    }
     let (root, context, session) = (root.to_owned(), context.clone(), session.clone());
     std::thread::spawn(move || {
-        let Ok(head) = crate::changes::head(&root) else { return };
-        session.set_head(&head);
-        let Ok(changed) =
-            crate::changes::Pending::start(&root, &head, true).and_then(crate::changes::Pending::finish)
-        else {
+        if contents.is_empty() {
             return;
-        };
+        }
         let checker = crate::check::checker();
         let Ok(tree) = Tree::open(&root, &checker, &context, &crate::check::Choice::default()) else {
             return;
         };
-        let handled = changed.all().iter().filter(|p| checker.packs().iter().any(|pack| pack.handles(p)));
-        for path in handled.take(SNAPSHOT_LIMIT) {
-            let base = match std::fs::read(root.join(path)) {
-                Ok(bytes) => {
+        for (path, bytes) in contents {
+            let base = match bytes {
+                Some(bytes) => {
                     let text = String::from_utf8_lossy(&bytes);
-                    let report = tree.check_text(path, &text);
+                    let report = tree.check_text(&path, &text);
                     FileBase::of(tx0_check::content_fingerprint(&bytes), Source::Before, report.as_ref())
                 }
-                Err(_) => FileBase::absent(),
+                None => FileBase::absent(),
             };
-            session.put(path, base);
+            session.put(&path, base);
         }
         tree.sync();
     })

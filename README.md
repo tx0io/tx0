@@ -235,8 +235,11 @@ Ids use Crockford's base32 digits and letters, without `I`, `L`, `O` and `U`. Ca
 hyphens are ignored, and `I`, `L` and `O` are read as `1`, `1` and `0`. The last symbol is a
 check symbol: an id with one wrong or two swapped symbols is rejected rather than taken for
 another finding. A prefix of 4 to 8 symbols works too, as long as it names one finding. The
-same code with the same problem in several files gets one longer id per file, which starts
-like the shared one.
+same finding in several files gets a longer id that includes the file, such as
+`MB6FV575A4C5` (in rare cases a few symbols more), and that longer id changes when the file
+is renamed. It starts like the shared id and names the finding in every report, also where
+the report shows the shared id. The shared id names all copies, so commands refuse it and
+list them.
 
 The JSON output and the reports `tx0 push` sends give each finding's full identity with
 `identity_version`, now 1. Flagged code longer than 4 KiB counts by its first and last 2 KiB
@@ -501,7 +504,14 @@ if x <= x {
 ```
 
 A suppression needs a reason. One that has expired or no longer matches anything is
-reported itself.
+reported itself. It is written in the comment syntax of the file: `-- tx0: ...` in SQL,
+`/* tx0: ... */` in CSS, `<!-- tx0: ... -->` in HTML and XML, `{/* tx0: ... */}` between
+JSX elements. One comment can name several rules, `ignore[a, b]`, and suppresses only the
+rules it names. `tx0 suppress ID --reason "..."` writes the comment for a finding.
+Attributes and comments of other tools, such as `#[allow(...)]` in Rust or `# noqa` in
+Python, do not apply to tx0 rules; write `// tx0: ignore[...]` or `# tx0: ignore[...]`.
+A finding inside a string over several lines, such as a raw string, is suppressed by a
+comment for the line the string starts on.
 
 ## Metrics
 
@@ -571,8 +581,14 @@ which says which files changed without reading them. It is cheap to rebuild and 
 out: in a fresh clone every file time is new, so tx0 reads and fingerprints each file once,
 finds its analysis by content, and analyses nothing that is already in the store.
 
-The cache is kept within `TX0_CACHE_BUDGET` (default `20G`). `tx0 cache prune [--budget SIZE]`
-shrinks it now and keeps what recent runs read; `tx0 cache stats` shows its size. A cache
+The cache is kept within `TX0_CACHE_BUDGET`. Without it the budget is `20G`, or half of the
+space still free on the cache's disk if that is less (at least 512 MiB). The state per
+checkout in `roots/` is kept within a quarter of the budget: once a day a command removes
+the checkouts not used for 30 days, those last used by another tx0 version and not for 7
+days, and then the least recently used, other versions first. A checkout that a running tx0
+uses, or that was used within the hour, is never removed, and files of an interrupted write
+are removed once no process writes them. `tx0 cache prune [--budget SIZE]` shrinks it all
+now and keeps what recent runs read; `tx0 cache stats` shows its size. A cache
 directory that cannot be written is only read, and a missing one is ignored; tx0 never
 writes into the checkout instead. `--no-cache` analyses every file again.
 

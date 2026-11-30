@@ -349,6 +349,7 @@ fn held(analysis: &Analysis) -> usize {
     };
     256 + analysis.findings.iter().map(finding).sum::<usize>()
         + analysis.lines.len() * size_of::<u32>()
+        + analysis.starts.len() * size_of::<(u32, u32)>()
         + analysis.positions.len() * size_of::<(u32, tx0_diagnostics::Position)>()
         + analysis.directives.len() * size_of::<tx0_diagnostics::suppress::Directive>()
         + analysis.problems.len() * size_of::<tx0_diagnostics::suppress::Problem>()
@@ -438,8 +439,13 @@ fn finish_all(
         let positions = mem::take(&mut analysis.positions);
         let syntax_errors = analysis.syntax_errors > 0;
         let ran = mem::take(&mut outcome.ran);
-        let report =
-            finish_where_run(analysis, &outcome.path, request.today, &|p| checker.ran_or_unknown(&ran, p));
+        let report = finish_where_run(
+            analysis,
+            &outcome.path,
+            request.today,
+            &|p| checker.ran_or_unknown(&ran, p),
+            &|rule| checker.unknown_rule(rule),
+        );
         Some((report, positions, syntax_errors))
     };
     let threads = request.threads.max(1);
@@ -1134,6 +1140,21 @@ impl Checker {
         })
     }
 
+    /// For a rule a suppression names, `None` when it is installed, and otherwise a note
+    /// that says so, with the closest installed rule if one is close. The rules of tx0 itself
+    /// are not looked up.
+    #[must_use]
+    pub fn unknown_rule(&self, id: &str) -> Option<String> {
+        if id.starts_with("tx0/core:") || self.rule(id).is_some() {
+            return None;
+        }
+        let close = tx0_config::closest(id, self.catalog().rules().map(|r| r.id.as_str()));
+        Some(close.map_or_else(
+            || format!("no rule `{id}` is installed"),
+            |close| format!("no rule `{id}` is installed; did you mean `{close}`?"),
+        ))
+    }
+
     #[must_use]
     pub fn packs(&self) -> &[LanguagePack] {
         &self.packs
@@ -1464,7 +1485,9 @@ impl Checker {
             return Some(finish(skipped_analysis(path, &note), path, request.today));
         }
         let ran = plan.ran();
-        Some(finish_where_run(analysis, path, request.today, &|p| self.ran_or_unknown(&ran, p)))
+        Some(finish_where_run(analysis, path, request.today, &|p| self.ran_or_unknown(&ran, p), &|rule| {
+            self.unknown_rule(rule)
+        }))
     }
 
     /// Whether a rule pattern of a suppression names a rule of `ran`, the selections that

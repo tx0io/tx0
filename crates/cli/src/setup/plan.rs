@@ -200,8 +200,7 @@ pub(crate) fn plan(found: &Found, manifest: &Manifest, cover: Cover) -> Vec<Item
         for change in client.changes() {
             if change.scope != Scope::Project && !cover.user_files {
                 if !b.done(&change) {
-                    let file = change.file(probe).map_or_else(|| change.path.to_owned(), |f| shown(&f));
-                    b.note(format!("{file} ({}) is outside the repository; run with --user", change.what));
+                    b.note(outside_note(&change, probe));
                 }
                 continue;
             }
@@ -232,11 +231,17 @@ pub(crate) fn plan(found: &Found, manifest: &Manifest, cover: Cover) -> Vec<Item
         items.push(pre_commit(*hooks, found, manifest));
     }
     for editor in &found.editors {
-        if let Some(item) = editor_item(*editor, found, manifest) {
+        if let Some(item) = editor_item(*editor, found, manifest, cover) {
             items.push(item);
         }
     }
     items
+}
+
+/// The note on a file outside the repository that is written only with `--user`.
+fn outside_note(change: &Change, probe: &Probe) -> String {
+    let file = change.file(probe).map_or_else(|| change.path.to_owned(), |f| shown(&f));
+    format!("{file} ({}) is outside the repository; run with --user", change.what)
 }
 
 fn project(client: &'static str, path: &'static str, what: &'static str, edit: Edit) -> Change {
@@ -319,7 +324,7 @@ fn pre_commit(hooks: Hooks, found: &Found, manifest: &Manifest) -> Item {
     b.finish()
 }
 
-fn editor_item(editor: Editor, found: &Found, manifest: &Manifest) -> Option<Item> {
+fn editor_item(editor: Editor, found: &Found, manifest: &Manifest, cover: Cover) -> Option<Item> {
     match editor {
         Editor::Neovim => {
             let mut b = Builder::new(
@@ -336,8 +341,16 @@ fn editor_item(editor: Editor, found: &Found, manifest: &Manifest) -> Option<Ite
                 what: "the language server `tx0 lsp`",
                 edit: new_file(content::NEOVIM.to_owned(), false),
             };
-            b.change(&change);
-            Some(b.finish())
+            if cover.user_files {
+                b.change(&change);
+            } else if !b.done(&change) {
+                b.note(outside_note(&change, &found.probe));
+            }
+            let mut item = b.finish();
+            if item.state == State::Done && !item.notes.is_empty() {
+                item.state = State::Blocked;
+            }
+            Some(item)
         }
         Editor::Helix => {
             let mut b = Builder::new("helix", "Helix language server", Some("Helix"), manifest, &found.probe);

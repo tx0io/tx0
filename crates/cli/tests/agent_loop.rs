@@ -88,6 +88,13 @@ fn hooks_report_only_what_the_session_introduced() {
         text.ends_with("next: tx0 fix --finding ID | tx0 explain ID | tx0 suppress ID --reason TEXT\n"),
         "{text}"
     );
+    // Once per session: the finding of the change from before the session is named.
+    assert!(
+        text.contains(
+            "note: 1 finding in changes not committed before this session counts as there before and not reported; `tx0 check --changed --format agent` shows them\n"
+        ),
+        "{text}"
+    );
 
     // A later edit keeps the first base; moving old code around reports nothing new.
     let moved = edited
@@ -98,12 +105,21 @@ fn hooks_report_only_what_the_session_introduced() {
     let again = after(&project, "s2", "main.go", &[]);
     assert_eq!(again.code, Some(2), "{again:?}");
     assert!(again.stderr.starts_with("tx0: 1 new problem"), "{}", again.stderr);
+    assert!(!again.stderr.contains("note: "), "the note comes once: {}", again.stderr);
+    assert!(!again.stderr.contains("fixed"), "{}", again.stderr);
 
     // Back to the content before the session: nothing can be new, and nothing is checked.
     project.write("main.go", &dirty);
     let back = after(&project, "s2", "main.go", &["--timings"]);
     assert_eq!(back.code, Some(0), "{back:?}");
     assert!(!back.stderr.contains("check:"), "{}", back.stderr);
+    // What was reported is gone, and the agent is told.
+    let id = again.stderr.lines().nth(2).and_then(|l| l.split_whitespace().next()).unwrap().to_owned();
+    let context = json(back.stdout.trim());
+    assert_eq!(
+        str_at(&context, "hookSpecificOutput.additionalContext"),
+        format!("tx0: no new problems\nfixed 1: {id}\n")
+    );
 
     // A file the agent creates has an empty base.
     before(&project, "s2", "new.go");
@@ -322,14 +338,22 @@ fn a_budget_of_tokens_cuts_the_report_with_one_line_for_the_rest() {
     assert_eq!(small.code, Some(2));
     let shown = small.stderr.lines().filter(|l| l.contains(" warning tx0/go:self-assignment")).count();
     assert!((1..30).contains(&shown), "{}", small.stderr);
-    let rest = small.stderr.lines().find(|l| l.starts_with("+ ")).expect("a line for the rest");
-    assert!(
-        rest.starts_with(&format!(
-            "+ {} not shown ({} warnings): tx0 check --changed",
+    let mut lines = small.stderr.lines().skip_while(|l| !l.starts_with("+ "));
+    let rest = lines.next().expect("a line for the rest");
+    assert_eq!(
+        rest,
+        format!(
+            "+ {} not shown ({} warnings): tx0 check --changed --format agent --max-findings 0",
             30 - shown,
             30 - shown
-        )),
-        "{rest}"
+        ),
+    );
+    // Findings of one rule are counted together, with their lines.
+    let group = lines.next().unwrap();
+    assert!(
+        group.starts_with(&format!("  {} x tx0/go:self-assignment in main.go, lines ", 30 - shown))
+            && group.ends_with("-92"),
+        "{group}"
     );
     assert!(full.stderr.len() > small.stderr.len() * 3, "the budget keeps the report small");
 }
@@ -376,6 +400,254 @@ fn a_hook_that_finds_no_daemon_starts_one_unless_in_ci() {
     assert!(!answered(&hook(true)));
 }
 
+#[test]
+fn a_daemon_answers_hooks_that_read_their_input_with_options_that_take_values() {
+    if !cfg!(target_os = "linux") {
+        return;
+    }
+    let project = Project::new();
+    project.write("main.go", GO_OLD);
+    let run = |args: &[&str], input: &str| -> Run {
+        use std::io::Write;
+        let mut command = project.command();
+        command
+            .args(args)
+            .env("TX0_DAEMON_IDLE", "5s")
+            .env_remove("CI")
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped());
+        let mut child = command.spawn().unwrap();
+        child.stdin.take().unwrap().write_all(input.as_bytes()).unwrap();
+        child.wait_with_output().unwrap().into()
+    };
+    let answered = |run: &Run| run.stderr.contains("answered by the daemon");
+    // The first hook starts a daemon; the next ones are answered by it.
+    let _ = project.tx0_with_input(&["hook", "main.go"], b"");
+    let started = run(&["hook", "--timings", "main.go"], "");
+    let mut ready = answered(&started);
+    for _ in 0..100 {
+        if ready {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        ready = answered(&run(&["hook", "--timings", "main.go"], ""));
+    }
+    assert!(ready, "a daemon runs");
+    let absolute = project.root().join("main.go").display().to_string();
+    for event in ["PostToolUse", "AfterTool"] {
+        for path in ["main.go", absolute.as_str()] {
+            let input = payload(&project, "d", event, path);
+            for options in [&["--block", "low"][..], &["--budget", "1500"], &[]] {
+                let mut args = vec!["hook", "--timings"];
+                args.extend(options);
+                let hook = run(&args, &input);
+                assert!(answered(&hook), "{event} {path} {options:?}: {hook:?}");
+                assert_eq!(hook.code, Some(2), "{event} {path} {options:?}: {hook:?}");
+                assert!(
+                    hook.stderr.contains("\ntx0: 1 new problem (1 warning) in 1 file\n"),
+                    "{event} {path} {options:?}: {hook:?}"
+                );
+            }
+        }
+    }
+}
+
+/// The JSON of a hook around a shell command in session `session`.
+fn shell_payload(project: &Project, session: &str, event: &str, call: &str) -> String {
+    format!(
+        r#"{{"session_id":"{session}","cwd":{},"hook_event_name":"{event}","tool_name":"Bash","tool_use_id":"{call}","tool_input":{{"command":"sed -i s/a/b/ *.go"}}}}"#,
+        Value::String(project.root().display().to_string()).to_json(),
+    )
+}
+
+#[test]
+fn a_new_file_in_new_directories_is_noted_silently() {
+    let project = Project::new();
+    project.write("main.go", GO_OLD);
+    before(&project, "n", "src/neu/tief/datei.go");
+    before(&project, "n", "src/neu/tief/datei.go");
+    project.write("src/neu/tief/datei.go", GO_OLD);
+    let run = after(&project, "n", "src/neu/tief/datei.go", &[]);
+    assert_eq!(run.code, Some(2), "everything in a new file is new: {run:?}");
+    let plain = project.tx0(&["hook", "--before", "other/new/file.go"]);
+    assert_eq!(plain.code, Some(0), "{plain:?}");
+    assert!(plain.stderr.is_empty() && plain.stdout.is_empty(), "{plain:?}");
+}
+
+#[test]
+fn a_broken_configuration_is_told_to_the_agent_in_every_format() {
+    let project = Project::new();
+    project.write("main.go", GO_OLD);
+    project.write("tx0.toml", "tier = 3\n");
+    before(&project, "c", "main.go");
+    let claude = after(&project, "c", "main.go", &[]);
+    assert_eq!(claude.code, Some(0), "{claude:?}");
+    let output = json(claude.stdout.trim());
+    assert_eq!(str_at(&output, "hookSpecificOutput.hookEventName"), "PostToolUse");
+    let context = str_at(&output, "hookSpecificOutput.additionalContext");
+    assert!(context.starts_with("tx0 is not checking: tx0.toml: "), "{context}");
+    assert!(context.contains("line 1"), "{context}");
+    assert!(context.ends_with("fix tx0.toml; `tx0 check` shows whether it can be read\n"), "{context}");
+
+    let gemini = project.tx0_with_input(&["hook"], payload(&project, "c", "AfterTool", "main.go").as_bytes());
+    assert_eq!(gemini.code, Some(0), "{gemini:?}");
+    let output = json(gemini.stdout.trim());
+    assert_eq!(str_at(&output, "hookSpecificOutput.hookEventName"), "AfterTool");
+    assert_eq!(str_at(&output, "hookSpecificOutput.additionalContext"), context);
+
+    let plain = project.tx0(&["hook", "main.go"]);
+    assert_eq!(plain.code, Some(0), "{plain:?}");
+    assert_eq!(plain.stdout, context, "without an event, as text");
+
+    let check = project.tx0(&["check", "main.go"]);
+    assert_eq!(check.code, Some(2), "check keeps its exit code: {check:?}");
+}
+
+#[test]
+fn a_file_that_stops_parsing_gets_a_hint() {
+    let project = Project::new();
+    before(&project, "p", "a.ts");
+    project.write("a.ts", "export function f(a: number) {\n  return a;\n}\n\nexport function g( {\n");
+    let run = after(&project, "p", "a.ts", &[]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    let output = json(run.stdout.trim());
+    let context = str_at(&output, "hookSpecificOutput.additionalContext");
+    assert!(
+        context.contains(
+            "note: a.ts does not parse: syntax error at line 5; findings after it may be missing\n"
+        ),
+        "{context}"
+    );
+    // A file that did not parse before the session is not the agent's doing.
+    project.write("b.ts", "export function g( {\n");
+    before(&project, "p", "b.ts");
+    project.write("b.ts", "export function g( {\nconst x = 1;\n");
+    let old = after(&project, "p", "b.ts", &[]);
+    assert!(!old.stdout.contains("does not parse"), "{old:?}");
+}
+
+#[test]
+fn files_a_shell_command_changes_are_checked() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("main.go", GO_OLD);
+    project.write("other.go", "package main\n\nfunc g(n int) int {\n\treturn n\n}\n");
+    committed(&project);
+    // Changed before the command: not the command's.
+    project.write("main.go", GO_OLD.replace("\t_ = x\n", "\t_ = x\n\tu := 1\n\tu = u\n\t_ = u\n"));
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    let shell = |event: &str, call: &str, extra: &[&str]| -> Run {
+        let mut args = vec!["hook"];
+        args.extend(extra);
+        project.tx0_with_input(&args, shell_payload(&project, "sh", event, call).as_bytes())
+    };
+    let pre = shell("PreToolUse", "t1", &["--shell", "--before"]);
+    assert_eq!(pre.code, Some(0), "{pre:?}");
+    assert!(pre.stdout.is_empty() && pre.stderr.is_empty(), "{pre:?}");
+    project.write("other.go", "package main\n\nfunc g(n int) int {\n\tn = n\n\treturn n\n}\n");
+    let post = shell("PostToolUse", "t1", &["--shell"]);
+    assert_eq!(post.code, Some(2), "{post:?}");
+    assert!(
+        post.stderr.starts_with("tx0: 1 new problem (1 warning) in 1 file\nother.go\n"),
+        "{}",
+        post.stderr
+    );
+    assert!(!post.stderr.contains("`u`"), "{}", post.stderr);
+
+    // Without the note of its start, or in another call, nothing is known to be the command's.
+    let unknown = shell("PostToolUse", "t2", &["--shell"]);
+    assert_eq!(unknown.code, Some(0), "{unknown:?}");
+    assert!(unknown.stderr.is_empty() && unknown.stdout.is_empty(), "{unknown:?}");
+
+    // The input alone says it is a shell command; a fix through the shell is told.
+    let pre = shell("PreToolUse", "t3", &["--before"]);
+    assert_eq!(pre.code, Some(0), "{pre:?}");
+    project.write("other.go", "package main\n\nfunc g(n int) int {\n\treturn n\n}\n");
+    let fixed = shell("PostToolUse", "t3", &[]);
+    assert_eq!(fixed.code, Some(0), "{fixed:?}");
+    let context = json(fixed.stdout.trim());
+    assert!(
+        str_at(&context, "hookSpecificOutput.additionalContext")
+            .starts_with("tx0: no new problems\nfixed 1: "),
+        "{}",
+        fixed.stdout
+    );
+}
+
+#[test]
+fn a_file_moved_by_writing_it_anew_keeps_its_findings() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("old/main.go", GO_OLD);
+    committed(&project);
+    // Written under the new path while the old one is still there, then the old removed.
+    before(&project, "m", "new/main.go");
+    project.write("new/main.go", GO_OLD);
+    let moved = after(&project, "m", "new/main.go", &[]);
+    assert_eq!(moved.code, Some(0), "the old finding is not new: {moved:?}");
+    std::fs::remove_file(project.root().join("old/main.go")).unwrap();
+    // Without a hook before, the same.
+    project.write("other/main.go", GO_OLD);
+    let copied = after(&project, "m", "other/main.go", &[]);
+    assert_eq!(copied.code, Some(0), "{copied:?}");
+    let changed = project.tx0(&["check", "--changed", "--format", "agent"]);
+    assert!(!changed.stdout.contains("self-assignment"), "{}", changed.stdout);
+}
+
+#[test]
+fn files_outside_the_project_and_links_are_left_alone() {
+    let project = Project::new();
+    project.write("main.go", GO_OLD);
+    let scratch = project.outside("scratch");
+    std::fs::create_dir_all(&scratch).unwrap();
+    std::fs::write(scratch.join("report.go"), GO_OLD).unwrap();
+    let outside = after(&project, "o", &scratch.join("report.go").display().to_string(), &[]);
+    assert_eq!(outside.code, Some(0), "{outside:?}");
+    assert!(outside.stdout.is_empty() && outside.stderr.is_empty(), "{outside:?}");
+    let inside = after(&project, "o", "main.go", &[]);
+    assert_eq!(inside.code, Some(2), "a file of the project is checked: {inside:?}");
+    // Without a repository, a relative path is relative to where the agent works.
+    project.write("src/deep/a.go", GO_OLD);
+    let nested = after(&project, "o", "src/deep/a.go", &[]);
+    assert!(nested.stderr.contains("\nsrc/deep/a.go\n"), "{}", nested.stderr);
+    #[cfg(unix)]
+    {
+        std::os::unix::fs::symlink(scratch.join("report.go"), project.root().join("link.go")).unwrap();
+        let link = after(&project, "o", "link.go", &[]);
+        assert_eq!(link.code, Some(0), "{link:?}");
+        assert!(link.stdout.is_empty() && link.stderr.is_empty(), "{link:?}");
+    }
+}
+
+#[test]
+fn hints_are_shown_once_per_session_and_files_not_read_are_named_once() {
+    let project = Project::new();
+    project.write("tx0.toml", format!("{}\n[packs]\n\"style/*\" = \"all\"\n", common::ALL_TIER));
+    let go =
+        "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
+    project.write("p.go", go);
+    let first = after(&project, "once", "p.go", &[]);
+    assert!(first.stdout.contains("redundant-break"), "{first:?}");
+    project.write("p.go", go.replace("return x", "return x + 0"));
+    let second = after(&project, "once", "p.go", &[]);
+    assert_eq!(second.code, Some(0), "{second:?}");
+    assert!(!second.stdout.contains("redundant-break"), "shown once: {second:?}");
+    let other = after(&project, "other", "p.go", &[]);
+    assert!(other.stdout.contains("redundant-break"), "another session sees it: {other:?}");
+
+    project.write("latin.go", b"package p\n\n// caf\xe9\nfunc g() {}\n");
+    let latin = after(&project, "once", "latin.go", &[]);
+    assert_eq!(latin.code, Some(0), "{latin:?}");
+    assert!(latin.stdout.contains("note: latin.go is not valid UTF-8 and was not checked"), "{latin:?}");
+    let again = after(&project, "once", "latin.go", &[]);
+    assert!(!again.stdout.contains("UTF-8"), "named once: {again:?}");
+}
+
 /// A running `tx0 mcp`, for requests one at a time with edits in between.
 struct Server {
     child: std::process::Child,
@@ -412,6 +684,28 @@ impl Server {
         let mut child = self.child;
         assert!(child.wait().unwrap().success());
     }
+}
+
+#[test]
+fn the_session_of_the_tool_server_starts_when_the_server_starts() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("main.go", GO_OLD);
+    committed(&project);
+    let dirty = GO_OLD.replace("\t_ = x\n", "\t_ = x\n\tu := 1\n\tu = u\n\t_ = u\n");
+    project.write("main.go", &dirty);
+    let mut server = Server::start(&project);
+    server
+        .send(r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#);
+    // Edited at once, before any tool is called.
+    project.write("main.go", dirty.replace("func main() {\n", "func main() {\n\tw := 3\n\tw = w\n\t_ = w\n"));
+    let (text, error) = text_of(&server.send(&call(1, "check_changed", "{}")));
+    assert!(!error, "{text}");
+    assert!(text.starts_with("tx0: 1 new problem (1 warning) in 1 file"), "{text}");
+    assert!(text.contains("`w`") && !text.contains("`u`"), "{text}");
+    server.finish();
 }
 
 /// Sends one message per line to `tx0 mcp` and returns the replies.
@@ -667,13 +961,20 @@ fn init_configures_every_client_with_valid_files_and_runs_twice_without_change()
     }
     let claude = json(&project.read(".claude/settings.json"));
     assert_eq!(str_at(&claude, "model"), "opus", "settings are kept");
-    assert_eq!(array_at(&claude, "hooks.PostToolUse").len(), 2);
+    let post = array_at(&claude, "hooks.PostToolUse");
+    assert_eq!(post.len(), 3);
+    assert!(
+        post.iter()
+            .any(|e| str_at(e, "matcher") == "Bash" && str_at(e, "hooks.0.command") == "tx0 hook --shell"),
+        "{post:?}"
+    );
     assert_eq!(str_at(&claude, "hooks.PreToolUse.0.hooks.0.command"), "tx0 hook --before");
     assert_eq!(str_at(&json(&project.read(".mcp.json")), "mcpServers.tx0.command"), "tx0");
     assert_eq!(str_at(&json(&project.read(".vscode/mcp.json")), "servers.tx0.type"), "stdio");
     assert_eq!(str_at(&json(&project.read(".zed/settings.json")), "context_servers.tx0.command"), "tx0");
     let gemini = json(&project.read(".gemini/settings.json"));
     assert_eq!(str_at(&gemini, "hooks.AfterTool.0.hooks.0.command"), "tx0 hook");
+    assert!(array_at(&gemini, "hooks.AfterTool").iter().any(|e| str_at(e, "matcher") == "run_shell_command"));
 
     let codex = std::fs::read_to_string(home.join(".codex/config.toml")).unwrap();
     let document = tx0_toml::parse(&codex).expect("valid TOML");

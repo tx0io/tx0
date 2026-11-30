@@ -23,14 +23,29 @@ permissions:
 jobs:
   tx0:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
-      - uses: tx0io/tx0@v{VERSION}
+      # The whole history, so that the base of a pull request is there without a fetch.
+      - uses: actions/checkout@{CHECKOUT_COMMIT} # {CHECKOUT_TAG}
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: tx0io/tx0@{ACTION_COMMIT} # {ACTION_TAG}
         with:
           version: {VERSION}
 "
     )
 }
+
+/// The commit of the action that the workflow pins, with its tag: the newest release
+/// before this one, since a release cannot name its own commit. The action installs the
+/// version named in `version`. Updated after each release.
+const ACTION_COMMIT: &str = "efb2f97bd959de4a8131118215efa75c8a23c01d";
+const ACTION_TAG: &str = "v0.1.1";
+
+/// The commit of `actions/checkout` that the workflow pins, with its tag.
+const CHECKOUT_COMMIT: &str = "08c6903cd8c0fde910a37f88322edcfb5dd907a8";
+const CHECKOUT_TAG: &str = "v5.0.0";
 
 /// The marker that names the job in `.gitlab-ci.yml`.
 pub(crate) const GITLAB_MARKER: &str = "tx0 check";

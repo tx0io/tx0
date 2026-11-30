@@ -454,6 +454,65 @@ fn unsaved_content_with_many_findings_is_reported_within_a_limit() {
     assert_eq!(omitted, format!("lines too long to show; tx0 fix --finding {id} --dry-run --diff"));
 }
 
+#[test]
+fn the_short_id_of_copies_is_refused_and_the_longer_ids_name_one_copy_each() {
+    let project = Project::new();
+    project.write("tx0.toml", "");
+    project.write("a/main.go", GO_BAD);
+    project.write("b/main.go", GO_BAD);
+    let ids_of = |reply: &Value| -> Vec<String> {
+        array_at(reply, "result.structuredContent.findings")
+            .iter()
+            .map(|f| str_at(f, "id").to_owned())
+            .collect()
+    };
+    let checks = session(
+        &project,
+        &["mcp"],
+        &[&call(1, "check", r#"{"paths":["a/main.go"]}"#), &call(2, "check", r#"{"paths":["b/main.go"]}"#)],
+    );
+    let (short, also) = (ids_of(&checks[0]), ids_of(&checks[1]));
+    assert_eq!(short, also, "each copy alone has the short id");
+    let short = &short[0];
+    let refused = session(
+        &project,
+        &["mcp"],
+        &[
+            &call(1, "explain", &format!(r#"{{"id":"{short}"}}"#)),
+            &call(2, "fix", &format!(r#"{{"id":"{short}"}}"#)),
+            &call(3, "fix", &format!(r#"{{"ids":["{short}"]}}"#)),
+            &call(4, "suppress", &format!(r#"{{"id":"{short}","reason":"test"}}"#)),
+        ],
+    );
+    for reply in &refused {
+        let (text, error) = result_text(reply);
+        assert!(error, "{text}");
+        assert!(text.contains("matches several findings"), "{text}");
+        assert!(text.contains("in a/main.go)") && text.contains("in b/main.go)"), "{text}");
+    }
+    assert_eq!(project.read("a/main.go"), GO_BAD);
+    assert_eq!(project.read("b/main.go"), GO_BAD);
+
+    let whole = session(&project, &["mcp"], &[&call(1, "check", "{}")]);
+    let long = ids_of(&whole[0]);
+    assert_eq!(long.len(), 2);
+    assert!(long.iter().all(|id| id.len() == tx0_diagnostics::ID_LENGTH + tx0_diagnostics::PATH_SYMBOLS));
+    let done = session(
+        &project,
+        &["mcp"],
+        &[
+            &call(1, "explain", &format!(r#"{{"id":"{}"}}"#, long[0])),
+            &call(2, "suppress", &format!(r#"{{"id":"{}","reason":"test"}}"#, long[1])),
+        ],
+    );
+    let (card, error) = result_text(&done[0]);
+    assert!(!error && card.contains("a/main.go"), "{card}");
+    let (_, error) = result_text(&done[1]);
+    assert!(!error);
+    assert_eq!(project.read("a/main.go"), GO_BAD);
+    assert_ne!(project.read("b/main.go"), GO_BAD);
+}
+
 /// `rules` stays far below the output limit of clients: with a path only the rules that run
 /// there, filters, and a page at a time.
 #[test]
@@ -596,4 +655,35 @@ fn unsaved_content_that_does_not_parse_says_so() {
     assert!(!error, "{text}");
     assert!(text.contains("note: p.go does not parse: the first syntax error is on line 7;"), "{text}");
     assert_eq!(u64_at(&replies[0], "result.structuredContent.syntax_errors.first_line"), 7);
+}
+
+/// `status` reports the last check with what it was made with: the counts of a check with
+/// another tier or profile are not shown as those of the project configuration, nor judged
+/// by its gate.
+#[test]
+fn status_names_what_the_last_check_was_made_with() {
+    let project = Project::new();
+    project.write("p.go", "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n");
+    let other = project.tx0(&["check", "--tier", "all", "--format", "agent"]);
+    assert_eq!(other.code, Some(1), "{other:?}");
+    let replies = session(&project, &["mcp"], &[&call(1, "status", "{}")]);
+    let (text, _) = result_text(&replies[0]);
+    assert!(
+        text.contains("last check (made with --tier all, not the project configuration): ")
+            && text.contains("gate not evaluated on it"),
+        "{text}"
+    );
+    let structured = at(&replies[0], "result.structuredContent");
+    assert_eq!(str_at(structured, "tier"), "default");
+    assert_eq!(at(structured, "project_configuration").as_bool(), Some(false));
+    assert!(at(structured, "gate").is_null());
+    assert_eq!(array_at(structured, "made_with")[0].as_str(), Some("--tier all"));
+
+    project.tx0(&["check"]);
+    let replies = session(&project, &["mcp"], &[&call(1, "status", "{}")]);
+    let (text, _) = result_text(&replies[0]);
+    assert!(text.contains("last check: 0 errors, 0 warnings, 0 notes; gate passed"), "{text}");
+    let structured = at(&replies[0], "result.structuredContent");
+    assert_eq!(at(structured, "project_configuration").as_bool(), Some(true));
+    assert_eq!(array_at(structured, "made_with")[0].as_str(), Some("the project configuration"));
 }

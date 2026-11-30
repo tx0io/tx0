@@ -1,0 +1,145 @@
+//! How each language writes comments.
+//!
+//! One description per language serves both directions: reading the suppressions in a
+//! file's comments, and writing one with `tx0 suppress` or showing how to write one by hand.
+//! A marker a language does not have is never read as a comment, so `// tx0: ignore[...]`
+//! is not a suppression in SQL, where `//` starts no comment.
+
+/// The comment markers of a language. The first marker of each kind is the one tx0 writes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CommentSyntax {
+    /// Markers of comments that run to the end of the line, such as `//` or `#`.
+    pub line: &'static [&'static str],
+    /// The opening and closing markers of comments that end where they say, such as
+    /// `/*` and `*/`.
+    pub block: &'static [(&'static str, &'static str)],
+    /// Whether the language has JSX, where a comment among the children of an element is a
+    /// block comment in braces, `{/* ... */}`, and `//` there is text.
+    pub jsx: bool,
+}
+
+/// C, C++, C#, Java, Kotlin, Go, Rust, TypeScript, SCSS and Less.
+pub const C_LIKE: CommentSyntax = CommentSyntax { line: &["//"], block: &[SLASH_STAR], jsx: false };
+
+/// JavaScript and TypeScript with JSX.
+pub const JSX: CommentSyntax = CommentSyntax { jsx: true, ..C_LIKE };
+
+/// Python, YAML, Dockerfiles and other languages with `#` comments only.
+pub const HASH: CommentSyntax = CommentSyntax { line: &["#"], block: &[], jsx: false };
+
+/// HCL, as in Terraform: `#` is written, `//` and `/* */` are read.
+pub const HCL: CommentSyntax = CommentSyntax { line: &["#", "//"], block: &[SLASH_STAR], jsx: false };
+
+/// PHP.
+pub const PHP: CommentSyntax = CommentSyntax { line: &["//", "#"], block: &[SLASH_STAR], jsx: false };
+
+/// SQL: `--`, `/* */`, and `#` where a dialect has it.
+pub const SQL: CommentSyntax = CommentSyntax { line: &["--", "#"], block: &[SLASH_STAR], jsx: false };
+
+/// CSS, which has block comments only.
+pub const CSS: CommentSyntax = CommentSyntax { line: &[], block: &[SLASH_STAR], jsx: false };
+
+/// HTML, XML and Markdown.
+pub const MARKUP: CommentSyntax = CommentSyntax { line: &[], block: &[("<!--", "-->")], jsx: false };
+
+/// Files of no language tx0 parses, such as `.env` files and shell scripts: a line that
+/// starts with any common marker is a comment, and `#` is written.
+pub const TEXT: CommentSyntax = CommentSyntax {
+    line: &["#", "//", "--", ";", "%", "*"],
+    block: &[("<!--", "-->"), SLASH_STAR],
+    jsx: false,
+};
+
+/// Formats without comments, such as JSON: no suppression can be written in them.
+pub const NONE: CommentSyntax = CommentSyntax { line: &[], block: &[], jsx: false };
+
+const SLASH_STAR: (&str, &str) = ("/*", "*/");
+
+impl CommentSyntax {
+    /// The text of a comment without its markers, or the comment unchanged when it starts
+    /// with no marker of the language.
+    #[must_use]
+    pub fn body<'a>(&self, comment: &'a str) -> &'a str {
+        for (open, close) in self.block {
+            if let Some(body) = comment.strip_prefix(open) {
+                return body.strip_suffix(close).unwrap_or(body);
+            }
+        }
+        self.line.iter().find_map(|marker| comment.strip_prefix(marker)).unwrap_or(comment)
+    }
+
+    /// Whether the language has comments at all.
+    #[must_use]
+    pub fn has_comments(&self) -> bool {
+        !self.line.is_empty() || !self.block.is_empty()
+    }
+
+    /// `text` as a comment of its own: a line comment where the language has one, a block
+    /// comment otherwise.
+    #[must_use]
+    pub fn comment(&self, text: &str) -> String {
+        match (self.line.first(), self.block.first()) {
+            (Some(marker), _) => format!("{marker} {text}"),
+            (None, Some((open, close))) => format!("{open} {text} {close}"),
+            (None, None) => text.to_owned(),
+        }
+    }
+
+    /// `text` as a block comment, if the language has them.
+    #[must_use]
+    pub fn block_comment(&self, text: &str) -> Option<String> {
+        self.block.first().map(|(open, close)| format!("{open} {text} {close}"))
+    }
+
+    /// `text` as a comment among the children of a JSX element, if the language has JSX.
+    #[must_use]
+    pub fn jsx_comment(&self, text: &str) -> Option<String> {
+        self.jsx.then(|| self.block_comment(text)).flatten().map(|c| format!("{{{c}}}"))
+    }
+
+    /// How to write `text` as a comment on the line above code, for a person: one form, or
+    /// for JSX the form in code and the form between elements.
+    #[must_use]
+    pub fn advice(&self, text: &str) -> String {
+        match self.jsx_comment(text) {
+            Some(jsx) => format!("`{}` in code, `{jsx}` between JSX elements", self.comment(text)),
+            None => format!("`{}`", self.comment(text)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const D: &str = "tx0: ignore[tx0/x:y] reason=\"r\"";
+
+    #[test]
+    fn each_language_writes_its_own_comment() {
+        assert_eq!(SQL.comment(D), format!("-- {D}"));
+        assert_eq!(CSS.comment(D), format!("/* {D} */"));
+        assert_eq!(MARKUP.comment(D), format!("<!-- {D} -->"));
+        assert_eq!(HASH.comment(D), format!("# {D}"));
+        assert_eq!(HCL.comment(D), format!("# {D}"));
+        assert_eq!(C_LIKE.comment(D), format!("// {D}"));
+        assert_eq!(JSX.jsx_comment(D), Some(format!("{{/* {D} */}}")));
+        assert_eq!(C_LIKE.jsx_comment(D), None);
+        assert_eq!(HASH.block_comment(D), None);
+        assert!(JSX.advice(D).contains("between JSX elements"), "{}", JSX.advice(D));
+        assert_eq!(SQL.advice(D), format!("`-- {D}`"));
+    }
+
+    #[test]
+    fn only_the_markers_of_a_language_are_read() {
+        assert_eq!(SQL.body("-- tx0: a"), " tx0: a");
+        assert_eq!(SQL.body("/* tx0: a */"), " tx0: a ");
+        assert_eq!(SQL.body("// tx0: a"), "// tx0: a", "`//` starts no comment in SQL");
+        assert_eq!(CSS.body("// tx0: a"), "// tx0: a");
+        assert_eq!(MARKUP.body("<!-- tx0: a -->"), " tx0: a ");
+        assert_eq!(MARKUP.body("// tx0: a"), "// tx0: a");
+        assert_eq!(HASH.body("# tx0: a"), " tx0: a");
+        assert_eq!(C_LIKE.body("/// tx0: a"), "/ tx0: a", "doc comments are not suppressions");
+        assert_eq!(TEXT.body("; tx0: a"), " tx0: a");
+        assert_eq!(PHP.body("# tx0: a"), " tx0: a");
+    }
+}

@@ -6,10 +6,14 @@
 //! elsewhere in the file, reformatting, moving the code and renaming the file.
 //!
 //! The path is used only where it has to be: when findings in several files have the same
-//! identity (the same code with the same problem), each of them gets symbols from a
-//! fingerprint of identity and path after the 8 shared ones. Ids whose first 8 symbols collide
-//! by chance are lengthened in the same way as git abbreviates object ids, so a collision
-//! never changes the ids of other findings.
+//! identity (the same code with the same problem), each of them gets 3 symbols from a
+//! fingerprint of identity and path after the 8 shared ones, such as `MB6FV575A4C5`. That
+//! longer id depends on the finding alone, not on which other files a report covers, and it
+//! names the finding in every report, also in one where it is shown with the short id because
+//! no other copy is in it. Only when two copies in a report also share those 3 symbols, or
+//! ids of different identities share their first 8 by chance, are the ids lengthened further
+//! in the same way as git abbreviates object ids, so a collision never changes the ids of
+//! other findings.
 //!
 //! The check symbol makes every id a codeword of a linear code over GF(32): the symbols
 //! `s_0 .. s_n`, read as elements of GF(32) = GF(2)\[x\]/(x⁵ + x² + 1), satisfy
@@ -42,6 +46,10 @@ const ID_DOMAIN: &str = "tx0 finding id v2";
 
 /// The domain of the fingerprint that tells apart findings with the same identity.
 const PATH_DOMAIN: &str = "tx0 finding id v2 path";
+
+/// The symbols of identity and path that follow the shared ones in the id of a finding whose
+/// identity is also found in another file.
+pub const PATH_SYMBOLS: usize = 3;
 
 /// Symbols in a fingerprint: 5 bits each, 255 of the 256 bits.
 const SYMBOLS: usize = 51;
@@ -114,8 +122,12 @@ fn colliding_ids(hashes: &[Fingerprint], paths: &[&str], run: &[usize]) -> Vec<(
         run.iter().map(|&i| (pad(&symbols(&hashes[i])), SYMBOLS)).collect();
 
     // Findings with the same identity share the first symbols and continue with a fingerprint
-    // of identity and path. Equal paths, which no language pack produces, are told apart by
-    // their order in the slice.
+    // of identity and path, of which every id has at least `PATH_SYMBOLS`. The rank tells
+    // apart findings of the same identity in the same file, which no language pack produces
+    // (rules count occurrences within a file into the identity): it is the number of such
+    // findings before this one in the slice, so it depends on that file alone, and it is 0
+    // for every finding of a pack.
+    let mut lengths = vec![BODY_LENGTH; run.len()];
     let mut by_hash: Vec<usize> = (0..run.len()).collect();
     by_hash.sort_by(|&a, &b| {
         let (a, b) = (run[a], run[b]);
@@ -130,20 +142,18 @@ fn colliding_ids(hashes: &[Fingerprint], paths: &[&str], run: &[usize]) -> Vec<(
             for at in start..end {
                 let (k, i) = (by_hash[at], run[by_hash[at]]);
                 rank = if at > start && paths[run[by_hash[at - 1]]] == paths[i] { rank + 1 } else { 0 };
-                let mut salted = PATH_HASHER.clone();
-                salted.write(&(hashes[i], paths[i], rank));
-                let salt = symbols(&salted.finish());
-                streams[k].0[BODY_LENGTH..].copy_from_slice(&salt);
+                streams[k].0[BODY_LENGTH..].copy_from_slice(&path_symbols(hashes[i], paths[i], rank));
                 streams[k].1 = LONGEST;
+                lengths[k] = BODY_LENGTH + PATH_SYMBOLS;
             }
         }
         start = end;
     }
 
-    // Each id is the shortest prefix of its stream that no other stream starts with.
+    // Each id is the shortest prefix of its stream, at least as long as set above, that no
+    // other stream starts with.
     let mut order: Vec<usize> = (0..run.len()).collect();
     order.sort_by(|&a, &b| streams[a].0[..streams[a].1].cmp(&streams[b].0[..streams[b].1]));
-    let mut lengths = vec![BODY_LENGTH; run.len()];
     for pair in order.windows(2) {
         let (a, b) = (&streams[pair[0]], &streams[pair[1]]);
         let shared = a.0[..a.1].iter().zip(&b.0[..b.1]).take_while(|(x, y)| x == y).count();
@@ -155,6 +165,15 @@ fn colliding_ids(hashes: &[Fingerprint], paths: &[&str], run: &[usize]) -> Vec<(
         .zip(streams.iter().zip(lengths))
         .map(|(&i, ((stream, _), length))| (i, encode(&stream[..length])))
         .collect()
+}
+
+/// The symbols that follow the shared ones in the ids of findings whose identity is in
+/// several files: from a fingerprint of the [`id_hash`] of the identity, the path and the rank
+/// among findings of that identity in that file.
+fn path_symbols(hash: Fingerprint, path: &str, rank: u32) -> [u8; SYMBOLS] {
+    let mut salted = PATH_HASHER.clone();
+    salted.write(&(hash, path, rank));
+    symbols(&salted.finish())
 }
 
 fn pad(symbols: &[u8; SYMBOLS]) -> [u8; LONGEST] {
@@ -281,8 +300,18 @@ pub fn resolve_id(input: &str, ids: &[String]) -> Result<usize, IdError> {
         if check(body) != *last {
             return Err(IdError::Mistyped(input.to_owned()));
         }
-        if let Some(exact) = ids.iter().position(|id| *id == canonical) {
-            return Ok(exact);
+        // Ids gathered from checks of different parts of a tree can repeat; an id that names
+        // several findings is refused rather than taken for the first of them.
+        let exact: Vec<usize> = (0..ids.len()).filter(|&i| ids[i] == canonical).collect();
+        match exact.as_slice() {
+            [] => {}
+            [one] => return Ok(*one),
+            many => {
+                return Err(IdError::Ambiguous(
+                    input.to_owned(),
+                    many.iter().map(|&i| ids[i].clone()).collect(),
+                ));
+            }
         }
         prefix = &canonical[..body.len()];
     }
@@ -291,6 +320,65 @@ pub fn resolve_id(input: &str, ids: &[String]) -> Result<usize, IdError> {
         [] => Err(IdError::NotFound(input.to_owned())),
         [one] => Ok(*one),
         many => Err(IdError::Ambiguous(input.to_owned(), many.iter().map(|&i| ids[i].clone()).collect())),
+    }
+}
+
+/// The symbols every id that `input` can name starts with, as ids are written: the input's
+/// first [`BODY_LENGTH`] symbols, or all of a shorter prefix. `None` if the input is not an
+/// id or a prefix of one. Ids that do not start with them are never among the findings
+/// [`resolve_id`] can return, and neither are they in the same collision as any of those.
+#[must_use]
+pub fn id_key(input: &str) -> Option<String> {
+    let symbols = parse(input.trim())?;
+    if symbols.len() < MIN_PREFIX {
+        return None;
+    }
+    Some(symbols.iter().take(BODY_LENGTH).map(|&s| char::from(ALPHABET[usize::from(s)])).collect())
+}
+
+/// As [`resolve_id`], and a whole id also names a finding shown with a shorter id when it
+/// starts like the stream of symbols that finding's ids are taken from. So the longer id that
+/// a copy has in a report with another copy of it names it in a check of its file alone and
+/// after the other copies are gone, and an id lengthened for a collision names its finding
+/// in a report without the other finding. `finding` gives the identity and path of the
+/// finding at a position of `ids`; it is asked only for findings whose id is a shorter
+/// prefix of the input.
+///
+/// # Errors
+///
+/// As [`resolve_id`].
+pub fn resolve_id_in<'a>(
+    input: &str,
+    ids: &[String],
+    finding: impl Fn(usize) -> (Fingerprint, &'a str),
+) -> Result<usize, IdError> {
+    let not_found = match resolve_id(input, ids) {
+        Err(e @ IdError::NotFound(_)) => e,
+        other => return other,
+    };
+    // A whole id longer than the short ones, whose check symbol matched in `resolve_id`.
+    let Some(given) = parse(input.trim()).filter(|s| s.len() > ID_LENGTH) else {
+        return Err(not_found);
+    };
+    let wanted = &given[..given.len() - 1];
+    let canonical: String = wanted.iter().map(|&s| char::from(ALPHABET[usize::from(s)])).collect();
+    let matching: Vec<usize> = (0..ids.len())
+        .filter(|&i| ids[i].len() < given.len() && canonical.starts_with(body(&ids[i])))
+        .filter(|&i| {
+            let (identity, path) = finding(i);
+            let hash = id_hash(identity);
+            let own = symbols(&hash);
+            let mut copy = pad(&own);
+            copy[BODY_LENGTH..].copy_from_slice(&path_symbols(hash, path, 0));
+            own.starts_with(wanted) || copy.starts_with(wanted)
+        })
+        .collect();
+    match matching.as_slice() {
+        [] => Err(not_found),
+        [one] => Ok(*one),
+        many => {
+            Err(IdError::Ambiguous(input.trim().to_owned(), many.iter().map(|&i| ids[i].clone()).collect()))
+        }
     }
 }
 
@@ -325,12 +413,14 @@ mod tests {
     }
 
     /// The ids as first defined: every stream compared with its neighbours in the order of
-    /// all streams.
-    fn reference(hashes: &[Fingerprint], paths: &[&str]) -> Vec<String> {
+    /// all streams, the ids of findings whose identity is in several files at least `copies`
+    /// symbols long. In 0.1.1 that was [`BODY_LENGTH`], as for every other id.
+    fn reference(hashes: &[Fingerprint], paths: &[&str], copies: usize) -> Vec<String> {
         assert_eq!(hashes.len(), paths.len(), "a path for every hash");
         let n = hashes.len();
         let mut streams: Vec<([u8; LONGEST], usize)> =
             hashes.iter().map(|h| (pad(&symbols(h)), SYMBOLS)).collect();
+        let mut minimum = vec![BODY_LENGTH; n];
 
         // Findings with the same identity share the first symbols and continue with a fingerprint
         // of identity and path. Equal paths, which no language pack produces, are told apart by
@@ -352,6 +442,7 @@ mod tests {
                     let stream = &mut streams[i];
                     stream.0[BODY_LENGTH..].copy_from_slice(&salt);
                     stream.1 = LONGEST;
+                    minimum[i] = copies;
                 }
             }
             start = end;
@@ -360,7 +451,7 @@ mod tests {
         // Each id is the shortest prefix of its stream that no other stream starts with.
         let mut order: Vec<usize> = (0..n).collect();
         order.sort_by(|&a, &b| streams[a].0[..streams[a].1].cmp(&streams[b].0[..streams[b].1]));
-        let mut lengths = vec![BODY_LENGTH; n];
+        let mut lengths = minimum;
         for pair in order.windows(2) {
             let (a, b) = (&streams[pair[0]], &streams[pair[1]]);
             let shared = a.0[..a.1].iter().zip(&b.0[..b.1]).take_while(|(x, y)| x == y).count();
@@ -386,7 +477,15 @@ mod tests {
                 Fingerprint::from_bytes(bytes)
             });
             let paths: Vec<&str> = hashes.iter().map(|_| *g.pick(&names)).collect();
-            assert_eq!(ids_of_hashes(&hashes, &paths), reference(&hashes, &paths));
+            let ids = ids_of_hashes(&hashes, &paths);
+            assert_eq!(ids, reference(&hashes, &paths, BODY_LENGTH + PATH_SYMBOLS));
+            // The ids of 0.1.1 name the same findings: an id of a finding without a copy is
+            // the same, and one of a copy is a prefix of its id now.
+            let before = reference(&hashes, &paths, BODY_LENGTH);
+            for (i, old) in before.iter().enumerate() {
+                assert!(ids[i].starts_with(body(old)), "{old} -> {}", ids[i]);
+                assert_eq!(resolve_id(old, &ids), Ok(i), "{old} in {ids:?}");
+            }
         });
     }
 }

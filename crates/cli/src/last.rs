@@ -61,12 +61,32 @@ pub(crate) struct Entry {
     pub(crate) json: String,
 }
 
+/// The configuration a check ran with: its digest, and in words what chose it over the
+/// project configuration.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Source {
+    /// See [`crate::check::Tree::config_digest`].
+    pub(crate) config: String,
+    /// See [`crate::check::Tree::selection`]: empty for the project configuration; `None`
+    /// in records written before it was recorded.
+    pub(crate) selection: Option<String>,
+}
+
+impl Source {
+    pub(crate) fn new(config: &str, selection: &str) -> Self {
+        Self { config: config.to_owned(), selection: Some(selection.to_owned()) }
+    }
+}
+
 /// What made a record.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Made {
     pub(crate) tool: String,
     /// The digest of the configuration, see [`crate::check::Tree::config_digest`].
     pub(crate) config: String,
+    /// The configurations of the checks whose findings the record holds: one after a check of
+    /// the whole tree, more when parts checked with others were merged into it.
+    pub(crate) sources: Vec<Source>,
     /// The root fingerprint and file count of the tree the findings were made from, when they
     /// are those of the whole tree at that moment.
     pub(crate) tree: Option<(String, u64)>,
@@ -154,6 +174,8 @@ fn load_made_base(path: &Path) -> Option<(Made, Vec<Entry>)> {
 struct Part {
     scope: Vec<String>,
     entries: Vec<Entry>,
+    /// The configurations of the checks that wrote the entries.
+    sources: Vec<Source>,
 }
 
 impl Part {
@@ -175,6 +197,8 @@ fn load_part(path: &Path) -> Option<Part> {
     for line in lines {
         if let Some(scope) = line.strip_prefix("S ") {
             part.scope.push(tx0_json::parse(scope).ok()?.as_str()?.to_owned());
+        } else if let Some(source) = line.strip_prefix("C ") {
+            part.sources.push(read_source(&tx0_json::parse(source).ok()?)?);
         } else {
             part.entries.push(read_entry(line.strip_prefix("E ")?)?);
         }
@@ -209,7 +233,8 @@ fn sort_entries(entries: &mut [Entry]) {
 /// checked. The record only helps later checks, so failing to write it is not an error.
 /// `lines`, when given, are the entries of a check of the whole tree as [`body_of`] writes
 /// them, already written for the report.
-pub(crate) fn save(path: &Path, checked: &Checked, config: &str, lines: Option<&[String]>) {
+pub(crate) fn save(path: &Path, checked: &Checked, source: &Source, lines: Option<&[String]>) {
+    let config = source.config.as_str();
     if checked.all.len() > RECORD_FINDINGS {
         forget(path);
         return;
@@ -218,7 +243,12 @@ pub(crate) fn save(path: &Path, checked: &Checked, config: &str, lines: Option<&
         let tree = checked
             .tree
             .map(|(root, files)| (format!("b3:{}", root.to_hex()), u64::try_from(files).unwrap_or(u64::MAX)));
-        let made = Made { tool: env!("CARGO_PKG_VERSION").to_owned(), config: config.to_owned(), tree };
+        let made = Made {
+            tool: env!("CARGO_PKG_VERSION").to_owned(),
+            config: config.to_owned(),
+            sources: vec![source.clone()],
+            tree,
+        };
         match lines {
             Some(lines) => write_record(path, &made, lines),
             None => write_record(path, &made, &body_of(checked)),
@@ -238,15 +268,30 @@ pub(crate) fn save(path: &Path, checked: &Checked, config: &str, lines: Option<&
     part.scope.retain(|s| !within_sorted(&covered, s));
     part.scope.extend(covered);
     part.scope.sort();
+    add_source(&mut part.sources, source);
     if part.entries.len() + part.scope.len() > PART_LIMIT {
-        // Merged into the record, which is then complete again.
-        let made = Made { tool: env!("CARGO_PKG_VERSION").to_owned(), config: config.to_owned(), tree: None };
-        write_record(path, &made, &[body(&merge(load_base(path).unwrap_or_default(), part))]);
+        // Merged into the record, which is then complete again, with findings of every
+        // configuration the record and the parts were made with.
+        let (mut sources, base) = match load_made_base(path) {
+            Some((made, base)) => (made.sources, base),
+            None => (Vec::new(), Vec::new()),
+        };
+        for source in &part.sources {
+            add_source(&mut sources, source);
+        }
+        let made =
+            Made { tool: env!("CARGO_PKG_VERSION").to_owned(), config: config.to_owned(), sources, tree: None };
+        write_record(path, &made, &[body(&merge(base, part))]);
         // A part left behind is merged again by the next check.
         let _ = fs::remove_file(part_path(path));
         return;
     }
     let mut text = format!("{PART_HEADER}\n");
+    for source in &part.sources {
+        text.push_str("C ");
+        text.push_str(&write_source(source));
+        text.push('\n');
+    }
     for scope in &part.scope {
         let mut w = Writer::new();
         w.string(scope);
@@ -388,7 +433,7 @@ fn pieces(
 }
 
 /// A recorded finding found by its id.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Found {
     pub(crate) identity: String,
     pub(crate) id: String,
@@ -397,17 +442,32 @@ pub(crate) struct Found {
 }
 
 /// The one recorded finding that an id given as input names, by the rules of
-/// [`tx0_diagnostics::resolve_id`]; `None` when there is no record or the id names no single
+/// [`tx0_diagnostics::resolve_id_in`]; `None` when there is no record or the id names no single
 /// recorded finding.
 ///
-/// Ids are taken from the lines without decoding them; only the line found is decoded, so
-/// this costs one pass over the bytes of the record.
+/// The record and its parts come from checks of different scopes, so the ids they hold need
+/// not be those of one report: the same code in two files has the short id in a check of
+/// either file alone and longer ones in a check of both. The ids of the entries that can
+/// match are therefore worked out again from their identities and paths, as one check of
+/// all recorded findings would give them, and an id that names several copies names none.
+///
+/// Ids are taken from the lines without decoding them; only the lines that start like the
+/// input are decoded, so this costs one pass over the bytes of the record.
 pub(crate) fn find(path: &Path, input: &str) -> Option<Found> {
+    match candidates(path, input)?.as_mut_slice() {
+        [one] => Some(std::mem::take(one)),
+        _ => None,
+    }
+}
+
+/// The recorded findings that an id given as input names: the one it names, or every one an
+/// ambiguous id matches, as [`find`] works out their ids. `None` when there is no record.
+pub(crate) fn candidates(path: &Path, input: &str) -> Option<Vec<Found>> {
+    let key = tx0_diagnostics::id_key(input)?;
     let part = load_part(path);
     let text = fs::read_to_string(path).ok();
     // Candidates: the lines of the record outside the checked parts, then the parts' entries.
-    let mut lines: Vec<&str> = Vec::new();
-    let mut ids: Vec<String> = Vec::new();
+    let mut entries: Vec<Entry> = Vec::new();
     if let Some(text) = &text {
         let mut all = text.lines();
         all.next()?.strip_prefix(HEADER)?;
@@ -415,21 +475,38 @@ pub(crate) fn find(path: &Path, input: &str) -> Option<Found> {
         for line in all {
             let id = id_of(line)?;
             let file = path_of(line)?;
-            if part.as_ref().is_some_and(|p| p.covers(file)) {
+            if !id.starts_with(&key) || part.as_ref().is_some_and(|p| p.covers(file)) {
                 continue;
             }
-            lines.push(line);
-            ids.push(id.to_owned());
+            entries.push(read_entry(line)?);
         }
     }
-    let recorded = lines.len();
-    if let Some(part) = &part {
-        ids.extend(part.entries.iter().map(|e| e.gone.id.clone()));
+    if let Some(part) = part {
+        entries.extend(part.entries.into_iter().filter(|e| e.gone.id.starts_with(&key)));
     }
-    let at = tx0_diagnostics::resolve_id(input, &ids).ok()?;
-    let entry =
-        if at < recorded { read_entry(lines[at])? } else { part?.entries.into_iter().nth(at - recorded)? };
-    Some(Found { identity: entry.identity, id: entry.gone.id, path: entry.gone.path, rule: entry.gone.rule })
+    sort_entries(&mut entries);
+    let identities =
+        entries.iter().map(|e| Fingerprint::from_hex(&e.identity)).collect::<Option<Vec<_>>>()?;
+    let hashes: Vec<Fingerprint> = identities.iter().map(|&i| tx0_diagnostics::id_hash(i)).collect();
+    let paths: Vec<&str> = entries.iter().map(|e| e.gone.path.as_str()).collect();
+    let ids = tx0_diagnostics::ids_of_hashes(&hashes, &paths);
+    let named: Vec<usize> = match tx0_diagnostics::resolve_id_in(input, &ids, |i| (identities[i], paths[i])) {
+        Ok(at) => vec![at],
+        Err(tx0_diagnostics::IdError::Ambiguous(_, several)) => {
+            several.iter().filter_map(|id| ids.iter().position(|i| i == id)).collect()
+        }
+        Err(_) => Vec::new(),
+    };
+    let found = |at: usize| {
+        let entry = &entries[at];
+        Found {
+            identity: entry.identity.clone(),
+            id: ids[at].clone(),
+            path: entry.gone.path.clone(),
+            rule: entry.gone.rule.clone(),
+        }
+    };
+    Some(named.into_iter().map(found).collect())
 }
 
 /// The value of a string field of a record line as `tx0 check --format json` writes it,
@@ -466,14 +543,69 @@ fn write_made(made: &Made) -> String {
         w.field("tree", root).field_number("files", *files);
     }
     w.end_object();
-    w.finish()
+    let mut line = w.finish();
+    // Written as raw JSON after the fields above, so that the line reads as before for
+    // those fields.
+    if !made.sources.is_empty() {
+        line.pop();
+        line.push_str(",\"sources\":[");
+        let sources: Vec<String> = made.sources.iter().map(write_source).collect();
+        line.push_str(&sources.join(","));
+        line.push_str("]}");
+    }
+    line
 }
 
 fn read_made(line: &str) -> Option<Made> {
     let value = tx0_json::parse(line).ok()?;
     let text = |key: &str| value.get(key)?.as_str().map(str::to_owned);
     let tree = text("tree").and_then(|root| Some((root, value.get("files")?.as_u64()?)));
-    Some(Made { tool: text("tool")?, config: text("config")?, tree })
+    let config = text("config")?;
+    // Records from before the sources name only the digest.
+    let sources = match value.get("sources").and_then(tx0_json::Value::as_array) {
+        Some(items) => items.iter().map(read_source).collect::<Option<Vec<_>>>()?,
+        None => vec![Source { config: config.clone(), selection: None }],
+    };
+    Some(Made { tool: text("tool")?, config, sources, tree })
+}
+
+fn write_source(source: &Source) -> String {
+    let mut w = Writer::new();
+    w.begin_object().field("config", &source.config);
+    if let Some(selection) = &source.selection {
+        w.field("selection", selection);
+    }
+    w.end_object();
+    w.finish()
+}
+
+fn read_source(value: &tx0_json::Value) -> Option<Source> {
+    Some(Source {
+        config: value.get("config")?.as_str()?.to_owned(),
+        selection: value.get("selection").and_then(tx0_json::Value::as_str).map(str::to_owned),
+    })
+}
+
+fn add_source(sources: &mut Vec<Source>, source: &Source) {
+    if !sources.contains(source) {
+        sources.push(source.clone());
+        sources.sort();
+    }
+}
+
+/// The configurations the recorded findings were made with, or `None` when there is no
+/// readable record: the record's and those of the checked parts since.
+pub(crate) fn sources(path: &Path) -> Option<Vec<Source>> {
+    let base = load_made_base(path).map(|(made, _)| made.sources);
+    let part = load_part(path).map(|part| part.sources);
+    if base.is_none() && part.is_none() {
+        return None;
+    }
+    let mut all = base.unwrap_or_default();
+    for source in part.unwrap_or_default() {
+        add_source(&mut all, &source);
+    }
+    Some(all)
 }
 
 fn read_entry(line: &str) -> Option<Entry> {
@@ -518,13 +650,30 @@ mod tests {
     fn a_record_too_large_is_not_written_and_the_old_one_goes() {
         let dir = tx0_testkit::TempDir::new();
         let path = dir.path().join("last");
-        let made = super::Made { tool: "t".into(), config: "c".into(), tree: None };
+        let made = super::Made { tool: "t".into(), config: "c".into(), sources: Vec::new(), tree: None };
         super::write_record_within(&path, &made, &["a\n", "b\n"], 4);
         assert!(path.exists());
         std::fs::write(super::part_path(&path), "part").unwrap();
         super::write_record_within(&path, &made, &["a\n", "bb\n"], 4);
         assert!(!path.exists() && !super::part_path(&path).exists());
     }
+    /// What made a record reads back as written, and records from before the sources read as
+    /// made with an unknown selection.
+    #[test]
+    fn the_sources_of_a_record_read_back() {
+        let made = super::Made {
+            tool: "t".into(),
+            config: "c".into(),
+            sources: vec![super::Source::new("c", ""), super::Source::new("d", "--profile ci")],
+            tree: Some(("b3:00".into(), 3)),
+        };
+        let line = super::write_made(&made);
+        assert!(line.starts_with("{\"tool\":\"t\",\"config\":\"c\",\"tree\":\"b3:00\",\"files\":3,"), "{line}");
+        assert_eq!(super::read_made(&line), Some(made));
+        let old = super::read_made("{\"tool\":\"t\",\"config\":\"c\"}").unwrap();
+        assert_eq!(old.sources, [super::Source { config: "c".into(), selection: None }]);
+    }
+
     use tx0_fingerprint::Fingerprint;
 
     #[test]
