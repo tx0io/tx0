@@ -150,9 +150,26 @@ fn usage_errors_exit_with_two() {
     ] {
         let run = project.tx0(args);
         assert_eq!(run.code, Some(2), "{args:?}: {run:?}");
-        assert!(run.stderr.contains("usage: tx0 <command>"), "{args:?}: {}", run.stderr);
+        assert!(
+            run.stderr.starts_with("tx0: ")
+                && run.stderr.ends_with("see `tx0 --help`, or `tx0 COMMAND --help` for one command\n"),
+            "{args:?}: {}",
+            run.stderr
+        );
+        assert_eq!(
+            run.stderr.lines().count(),
+            2,
+            "one line and a pointer to the help, not the help: {}",
+            run.stderr
+        );
         assert!(run.stdout.is_empty(), "{args:?}: {}", run.stdout);
     }
+    let typo = project.tx0(&["check", "--max-finding", "3"]);
+    assert!(
+        typo.stderr.starts_with("tx0: unknown option `--max-finding`; did you mean `--max-findings`?\n"),
+        "{}",
+        typo.stderr
+    );
 }
 
 #[test]
@@ -349,7 +366,7 @@ fn since_reports_only_changed_lines_and_untracked_files() {
 
     let bad = project.tx0(&["check", "--since", "no-such-revision"]);
     assert_eq!(bad.code, Some(2), "{bad:?}");
-    assert!(bad.stderr.starts_with("--since no-such-revision: git diff"), "{}", bad.stderr);
+    assert!(bad.stderr.starts_with("tx0: --since no-such-revision: git diff"), "{}", bad.stderr);
 }
 
 #[test]
@@ -422,7 +439,15 @@ fn rules_lists_every_pack_and_what_runs_on_a_path() {
     assert_eq!(sorted.len(), ids.len(), "every rule once");
 
     project.write("tx0.toml", "[rules]\n\"tx0/go:self-assignment\" = \"off\"\n");
-    let on_path = project.tx0(&["rules", "--path", "main.go"]);
+    let only = project.tx0(&["rules", "--path", "main.go"]);
+    assert!(
+        only.stdout.lines().all(|l| l.contains("  runs ")),
+        "with a path, only what runs: {}",
+        only.stdout
+    );
+    assert!(only.stdout.contains("tx0/go:identical-operands "), "{}", only.stdout);
+    assert!(only.stdout.len() < 100_000, "{} bytes", only.stdout.len());
+    let on_path = project.tx0(&["rules", "--path", "main.go", "--all"]);
     assert_eq!(on_path.code, Some(0));
     let line =
         |id: &str| on_path.stdout.lines().find(|l| l.starts_with(&format!("{id} "))).unwrap().to_owned();
@@ -453,7 +478,7 @@ fn rules_lists_every_pack_and_what_runs_on_a_path() {
         .collect();
     assert!(!runs.is_empty() && runs.iter().all(|id| id.starts_with("tx0/secrets:")), "{runs:?}");
     let image = project.tx0(&["rules", "--path", "logo.png"]);
-    assert!(!image.stdout.contains("  runs "), "no rule runs on an image");
+    assert!(image.stdout.is_empty(), "no rule runs on an image: {}", image.stdout);
 }
 
 #[test]
@@ -474,7 +499,7 @@ fn explain_names_the_deciding_lines() {
 
     let unknown = project.tx0(&["explain", "tx0/go:nope", "a.go"]);
     assert_eq!(unknown.code, Some(2));
-    assert!(unknown.stderr.starts_with("no rule `tx0/go:nope` is installed\n"), "{}", unknown.stderr);
+    assert!(unknown.stderr.starts_with("tx0: no rule `tx0/go:nope` is installed\n"), "{}", unknown.stderr);
 }
 
 #[test]

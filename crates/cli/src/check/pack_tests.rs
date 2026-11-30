@@ -220,12 +220,13 @@ fn presets_turn_on_their_rules_and_are_listed() {
 
     let dir = project("presets", "presets = [\"cwe-top-25\"]\n");
     let filter = super::RuleFilter { preset: Some("cwe-top-25".into()), ..Default::default() };
-    let listing = super::rules_listing_with(&checker, &dir, None, &filter, &Choice::default(), true).unwrap();
+    let listing =
+        super::rules_listing_with(&checker, &dir, None, false, &filter, &Choice::default(), true).unwrap();
     let preset = catalog.preset("cwe-top-25").unwrap();
     assert_eq!(listing.lines().count(), catalog.rules().filter(|r| preset.selects(r)).count());
     let unknown = super::RuleFilter { preset: Some("cwe-top-52".into()), ..Default::default() };
-    let error =
-        super::rules_listing_with(&checker, &dir, None, &unknown, &Choice::default(), false).unwrap_err();
+    let error = super::rules_listing_with(&checker, &dir, None, false, &unknown, &Choice::default(), false)
+        .unwrap_err();
     assert!(error.to_string().contains("cwe-top-25"), "{error}");
 
     let packs = super::packs_listing(&dir, &Choice::default(), false).unwrap();

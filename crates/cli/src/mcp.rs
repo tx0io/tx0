@@ -58,7 +58,11 @@ const UNSEEN_FOR_STORE: usize = 16;
 
 const PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
-const INSTRUCTIONS: &str = "tx0 is a static analyzer. After editing files, call `check_changed`: it reports the problems your changes introduced in this session, each with an id, a one-line why and a fix where one is known; problems that were there before are left out and are not yours to fix unless asked. Findings under hints are less certain. Apply a fix with `fix` (id), see why and the corrected code with `explain` (id), and if a finding is wrong or intended, call `suppress` (id, reason) instead of writing suppression comments yourself. `rules_for` lists the rules that run on a file. For content not saved yet, use `check_text`.";
+const INSTRUCTIONS: &str = "tx0 is a static analyzer. After editing files, call `check_changed`: it reports the problems your changes introduced since this session started (not since the last commit), each with an id, a one-line why and a fix where one is known; problems that were there before are left out and are not yours to fix unless asked. Findings under hints are less certain. Apply a fix with `fix` (id), see why and the corrected code with `explain` (id), and if a finding is wrong or intended, call `suppress` (id, reason) instead of writing suppression comments yourself. `rules_for` lists the rules that run on a file. For content not saved yet, use `check_text`.";
+
+/// Rules `rules` lists per call by default, and at most.
+const RULES_LIMIT: usize = 50;
+const RULES_LIMIT_MAX: usize = 200;
 
 /// Files already changed when the server starts whose findings it records, at most; the
 /// others are compared with the commit.
@@ -395,7 +399,15 @@ impl Server<'_> {
             };
             return Ok(Reply {
                 text,
-                structured: Some(changed_json(&tree, &[], &[], &Introduced::default(), 0, 0)),
+                structured: Some(changed_json(
+                    &tree,
+                    &[],
+                    &[],
+                    &Introduced::default(),
+                    0,
+                    0,
+                    &Sources::new(),
+                )),
             });
         }
         let checked = tree.check(&scope).map_err(|e| describe(&e))?;
@@ -419,7 +431,15 @@ impl Server<'_> {
             budget,
             "check_changed with a larger budget",
         );
-        let structured = changed_json(&tree, &checked.all, &checked.ids, &found, rendered.shown, scope.len());
+        let structured = changed_json(
+            &tree,
+            &checked.all,
+            &checked.ids,
+            &found,
+            rendered.shown,
+            scope.len(),
+            &checked.sources(),
+        );
         let mut text = rendered.text;
         for skipped in &checked.report.skipped {
             let _ = writeln!(text, "note: {}", skipped.note());
@@ -587,15 +607,31 @@ impl Server<'_> {
             gone: &[],
             sources: &sources,
         });
+        let mut members = vec![("summary", summary_json(&summary))];
         if report.syntax_errors > 0 {
-            let _ = writeln!(out, "note: {}", crate::report::incomplete(&path));
+            // Findings stop being reliable where the parse goes wrong, so "no findings" would
+            // read as clean when it is not.
+            let first = first_syntax_error(&self.checker, &path, &content);
+            let note = match first {
+                Some(line) => format!(
+                    "{path} does not parse: the first syntax error is on line {line}; findings from there on may be missing, so the content is not known to be clean"
+                ),
+                None => crate::report::incomplete(&path),
+            };
+            let _ = writeln!(out, "note: {note}");
+            members.push((
+                "syntax_errors",
+                obj(vec![
+                    ("count", count(report.syntax_errors)),
+                    ("first_line", first.map_or(Value::Null, num)),
+                    ("note", text(&note)),
+                ]),
+            ));
         }
         let refs: Vec<&Finding> = findings.iter().collect();
         let id_refs: Vec<&str> = ids.iter().map(String::as_str).collect();
-        let structured = obj(vec![
-            ("summary", summary_json(&summary)),
-            ("findings", findings_json(&refs, &id_refs, None, &sources)),
-        ]);
+        members.insert(1, ("findings", findings_json(&refs, &id_refs, None, &sources)));
+        let structured = obj(members);
         Ok(Reply { text: out, structured: Some(structured) })
     }
 
@@ -615,6 +651,7 @@ impl Server<'_> {
             diff: true,
             ids: ids.iter().map(String::as_str).collect(),
             named_safe_only: !args.bool("unsafe")?,
+            unsafe_flag: "unsafe: true",
         };
         let tree = self.tree()?;
         let target = Target { root: self.root.clone(), scope };
@@ -625,20 +662,45 @@ impl Server<'_> {
             self.wrote(&written)?;
         }
         let diff = fixed.diff();
-        let verb =
-            if apply { "applied" } else { "would be applied; call again without apply: false to write them" };
         let (n, files) = (fixed.total(), fixed.counts.len());
-        let mut out = format!(
-            "{n} {} {verb} in {files} {}\n",
-            crate::console::noun(n, "fix", "fixes"),
-            crate::console::noun(files, "file", "files")
-        );
+        // `applied` says that files were written: a call that wrote nothing is no success.
+        let applied = apply && n > 0;
+        let mut out = if n == 0 {
+            let why = if !fixed.needs_unsafe.is_empty() && fixed.needs_unsafe.len() == fixed.skipped.len() {
+                "the only fixes may change behaviour; call again with unsafe: true if the diff below is right"
+            } else {
+                "see why below"
+            };
+            format!("no fix applied: {why}\n")
+        } else {
+            let verb = if apply {
+                "applied"
+            } else {
+                "would be applied; call again without apply: false to write them"
+            };
+            format!(
+                "{n} {} {verb} in {files} {}\n",
+                crate::console::noun(n, "fix", "fixes"),
+                crate::console::noun(files, "file", "files")
+            )
+        };
         for (id, reason) in &fixed.skipped {
             let _ = writeln!(out, "not fixed: {id}: {reason}");
         }
         out.push_str(&diff);
+        let reason = if applied {
+            Value::Null
+        } else if n > 0 {
+            text("apply: false only previews")
+        } else if !fixed.needs_unsafe.is_empty() && fixed.needs_unsafe.len() == fixed.skipped.len() {
+            text("needs unsafe: the fixes may change behaviour; call again with unsafe: true")
+        } else {
+            text("no fix could be applied; see skipped")
+        };
         let structured = obj(vec![
-            ("applied", Value::Bool(apply)),
+            ("applied", Value::Bool(applied)),
+            ("reason", reason),
+            ("needs_unsafe", Value::Array(fixed.needs_unsafe.iter().map(|id| text(id)).collect())),
             ("fixes", count(fixed.total())),
             (
                 "files",
@@ -714,18 +776,102 @@ impl Server<'_> {
         })
     }
 
+    /// `rules`: the installed rules, filtered and a page at a time. With a path, only those
+    /// that run on it unless `all` is given; there are thousands, which no answer can hold.
     fn rules(&self, args: &Args<'_>) -> Result<Reply, String> {
         let path = args.string("path")?.map(|p| self.relative(&p)).transpose()?;
-        crate::check::rules_listing_with(
+        let all = args.bool("all")?;
+        let tier = args
+            .string("tier")?
+            .map(|t| {
+                tx0_config::Tier::parse(&t).ok_or_else(|| {
+                    format!("unknown tier `{t}`, expected default, recommended, strict or all")
+                })
+            })
+            .transpose()?;
+        let level = args.string("level")?;
+        if let Some(level) = &level
+            && !["error", "warning", "note"].contains(&level.as_str())
+        {
+            return Err(format!("unknown level `{level}`, expected error, warning or note"));
+        }
+        let pack = args.string("pack")?.map(|p| tx0_config::packs::normalize_pattern(&p)).transpose()?;
+        let query: Vec<String> =
+            args.string("query")?.unwrap_or_default().split_whitespace().map(str::to_lowercase).collect();
+        let limit = args.integer("limit")?.unwrap_or(RULES_LIMIT).clamp(1, RULES_LIMIT_MAX);
+        let offset = args.integer("offset")?.unwrap_or(0);
+        let filter = crate::check::RuleFilter { pack, ..crate::check::RuleFilter::default() };
+        let rows = crate::check::rule_rows(
             &self.checker,
             &self.root,
             path.as_deref(),
-            &crate::check::RuleFilter::default(),
+            &filter,
             &crate::check::Choice::default(),
-            true,
         )
-        .map(Reply::text)
-        .map_err(|e| describe(&e))
+        .map_err(|e| describe(&e))?;
+        let level_of = |row: &crate::check::RuleRow<'_>| row.level.unwrap_or(row.rule.level).as_str();
+        let matching: Vec<&crate::check::RuleRow<'_>> = rows
+            .iter()
+            .filter(|row| all || row.runs != Some(false))
+            .filter(|row| tier.is_none_or(|t| row.rule.tier == t))
+            .filter(|row| level.as_deref().is_none_or(|l| level_of(row) == l))
+            .filter(|row| {
+                let (id, summary) = (row.rule.id.to_lowercase(), row.rule.summary.to_lowercase());
+                query.iter().all(|word| id.contains(word) || summary.contains(word))
+            })
+            .collect();
+        let total = matching.len();
+        let page: Vec<&&crate::check::RuleRow<'_>> = matching.iter().skip(offset).take(limit).collect();
+        let next = (offset + page.len() < total).then_some(offset + page.len());
+        let what = match (&path, all) {
+            (Some(path), false) => format!("that run on {path}"),
+            (Some(path), true) => format!("installed, `runs` says whether each runs on {path}"),
+            (None, _) => "installed".to_owned(),
+        };
+        let mut out = format!("{total} {} {what}", crate::console::noun(total, "rule", "rules"));
+        if page.is_empty() {
+            out.push('\n');
+        } else {
+            let _ = write!(out, "; {}-{} shown", offset + 1, offset + page.len());
+            if let Some(next) = next {
+                let _ = write!(out, "; the next with offset {next}");
+            }
+            out.push_str("; id tier level");
+            if path.is_some() && all {
+                out.push_str(" runs");
+            }
+            out.push_str(" summary:\n");
+        }
+        let mut items = Vec::with_capacity(page.len());
+        for row in &page {
+            let rule = row.rule;
+            let runs = match row.runs {
+                Some(true) if all => " runs",
+                Some(false) if all => " off",
+                _ => "",
+            };
+            let _ =
+                writeln!(out, "{} {} {}{runs} {}", rule.id, rule.tier.as_str(), level_of(row), rule.summary);
+            let mut members = vec![
+                ("id", text(&rule.id)),
+                ("pack", text(row.pack.id)),
+                ("tier", text(rule.tier.as_str())),
+                ("level", text(level_of(row))),
+                ("depth", text(rule.depth.as_str())),
+                ("summary", text(&rule.summary)),
+            ];
+            if let Some(runs) = row.runs {
+                members.push(("runs", Value::Bool(runs)));
+            }
+            items.push(obj(members));
+        }
+        let structured = obj(vec![
+            ("total", count(total)),
+            ("offset", count(offset)),
+            ("next_offset", next.map_or(Value::Null, count)),
+            ("rules", Value::Array(items)),
+        ]);
+        Ok(Reply { text: out, structured: Some(structured) })
     }
 
     fn metrics(&self, args: &Args<'_>) -> Result<Reply, String> {
@@ -736,6 +882,7 @@ impl Server<'_> {
             &scope,
             args.integer("top")?,
             args.string("sort")?.as_deref(),
+            args.integer("max_files")?,
         )?;
         Ok(Reply { text, structured: Some(structured) })
     }
@@ -846,7 +993,8 @@ fn since(args: &Args<'_>) -> Result<Option<(String, bool)>, String> {
     }
 }
 
-/// The structured content of `check_changed`: counts and the findings shown, small.
+/// The structured content of `check_changed`: counts and the findings the text shows, each
+/// with its place, its line and the diff of its fix, as the text has them.
 fn changed_json(
     tree: &Tree<'_>,
     findings: &[Finding],
@@ -854,20 +1002,42 @@ fn changed_json(
     found: &Introduced,
     shown: usize,
     files: usize,
+    sources: &dyn SourceTexts,
 ) -> Value {
     let blocking = found.blocking();
+    // The findings shown are few and ranked across files; each file is read once.
+    let mut texts: HashMap<&str, (String, LineIndex)> = HashMap::new();
     let items = found.items[..shown.min(found.items.len())].iter().map(|item| {
         let f = &findings[item.index];
+        let id = &ids[item.index];
+        let (source, index) = texts.entry(f.path.as_str()).or_insert_with(|| {
+            let source = sources.text(&f.path).map(std::borrow::Cow::into_owned).unwrap_or_default();
+            let index = LineIndex::new(&source);
+            (source, index)
+        });
+        let at = |offset: u32| {
+            let p = index.position(source, offset);
+            (p.line + 1, p.column_utf8 + 1)
+        };
+        let (line, column) = at(f.span.start);
+        let (end_line, end_column) = at(f.span.end);
+        let line_text = tx0_diagnostics::source_line(source, index, f.span);
         obj(vec![
-            ("id", text(&ids[item.index])),
+            ("id", text(id)),
             ("rule", text(&f.rule)),
             ("level", text(f.severity.as_str())),
             ("certainty", text(item.certainty.as_str())),
             ("blocking", Value::Bool(item.blocking)),
             ("path", text(&f.path)),
+            ("line", num(line)),
+            ("column", num(column)),
+            ("end_line", num(end_line)),
+            ("end_column", num(end_column)),
+            ("source", line_text.as_deref().map_or(Value::Null, text)),
             ("message", text(&f.message)),
             ("why", text(&introduced::why(tree.checker, f))),
             ("fixable", Value::Bool(f.fix.is_some())),
+            ("fix", fix_json(f, id, source, index)),
         ])
     });
     obj(vec![
@@ -962,28 +1132,7 @@ fn findings_json(
                         .collect(),
                 ),
             ),
-            (
-                "fix",
-                f.fix.as_ref().map_or(Value::Null, |fix| {
-                    let diff = edit_hunks_indexed(source, index, &fix.edits, 0).unwrap_or_default();
-                    let mut members = vec![
-                        ("applicability", text(fix.applicability.as_str())),
-                        ("description", text(&fix.description)),
-                    ];
-                    // A fix on a minified line would repeat the whole line twice per finding.
-                    if diff.lines().any(|line| line.len() > DIFF_LINE_BYTES) {
-                        let id = ids.get(i).copied().unwrap_or("");
-                        members.push(("diff", text("")));
-                        members.push((
-                            "diff_omitted",
-                            text(&format!("lines too long to show; tx0 fix --finding {id} --dry-run --diff")),
-                        ));
-                    } else {
-                        members.push(("diff", text(&diff)));
-                    }
-                    obj(members)
-                }),
-            ),
+            ("fix", fix_json(f, ids.get(i).copied().unwrap_or(""), source, index)),
         ];
         if let Some(status) = status.and_then(|s| s.get(i)) {
             members.push(("status", text(status.as_str())));
@@ -991,6 +1140,36 @@ fn findings_json(
         obj(members)
     });
     Value::Array(items.collect())
+}
+
+/// The one-based line of the first syntax error the language of `path` finds in `text`.
+fn first_syntax_error(checker: &Checker, path: &str, text: &str) -> Option<u32> {
+    let pack = checker.packs().iter().find(|pack| pack.handles(path))?;
+    let tree = (pack.parse)(text.as_bytes());
+    let start = tree.errors().iter().map(|e| e.range.start).min()?;
+    Some(LineIndex::new(text).line_column(start).0 + 1)
+}
+
+/// The fix of a finding with its diff, or null.
+fn fix_json(finding: &Finding, id: &str, source: &str, index: &LineIndex) -> Value {
+    finding.fix.as_ref().map_or(Value::Null, |fix| {
+        let diff = edit_hunks_indexed(source, index, &fix.edits, 0).unwrap_or_default();
+        let mut members = vec![
+            ("applicability", text(fix.applicability.as_str())),
+            ("description", text(&fix.description)),
+        ];
+        // A fix on a minified line would repeat the whole line twice per finding.
+        if diff.lines().any(|line| line.len() > DIFF_LINE_BYTES) {
+            members.push(("diff", text("")));
+            members.push((
+                "diff_omitted",
+                text(&format!("lines too long to show; tx0 fix --finding {id} --dry-run --diff")),
+            ));
+        } else {
+            members.push(("diff", text(&diff)));
+        }
+        obj(members)
+    })
 }
 
 /// The arguments of a tool call, checked for their types.
@@ -1072,7 +1251,7 @@ fn tools(server: bool) -> Value {
     let mut tools = vec![
         tool(
             "check_changed",
-            "Report what your changes introduced: findings in the files changed since this session started (or since the git revision `since`) that those files did not have before. Ranked, blocking findings first and less certain ones as hints; each with an id, line, a one-line why and the fix as a diff when known. Call it after editing.",
+            "Report what your changes introduced: findings in the files changed since this MCP session started (or since the git revision `since`) that those files did not have before. The session start is not the last commit: `check` with `changed: true` and `tx0 check --changed` compare with the last commit, and so does this tool with `since: \"HEAD\"`. Ranked, blocking findings first and less certain ones as hints; each with an id, line and column, the source line, a one-line why and the fix as a diff when known, as many as fit in `budget` tokens. Call it after editing.",
             CHECK_CHANGED_INPUT,
             Some(CHECK_CHANGED_OUTPUT),
         ),
@@ -1092,13 +1271,13 @@ fn tools(server: bool) -> Value {
         ),
         tool(
             "check_text",
-            "Check content that is not saved yet, as if it were the file at `path`. Returns the findings of that content in the same form as `check`.",
+            "Check content that is not saved yet, as if it were the file at `path`. Returns the findings of that content in the same form as `check`, and says when the content does not parse and from which line on findings may be missing.",
             r#"{"type":"object","properties":{"path":{"type":"string","description":"the file the content belongs to, relative to the root"},"text":{"type":"string","description":"the whole content of the file"},"max_findings":{"type":"integer","minimum":0,"description":"show at most this many findings (default 50, 0 for all)"}},"required":["path","text"]}"#,
             Some(REPORT_OUTPUT),
         ),
         tool(
             "fix",
-            "Apply the safe fix of a finding named by id and return the diff. A fix that may change behaviour is applied only with `unsafe: true`; `apply: false` only previews.",
+            "Apply the safe fix of a finding named by id and return the diff. A fix that may change behaviour is applied only with `unsafe: true`; without it, the answer is `applied: false` with the ids in `needs_unsafe` and the diff of each in `skipped`. With `ids`, an id that names no finding is listed in `skipped` and the others are applied. `apply: false` only previews.",
             r#"{"type":"object","properties":{"id":{"type":"string","description":"the id of a finding, as check_changed or check reports it"},"ids":{"type":"array","items":{"type":"string"},"description":"several ids instead of one"},"apply":{"type":"boolean","description":"false only previews the diff; true by default"},"unsafe":{"type":"boolean","description":"also apply a fix that may change behaviour"}},"additionalProperties":false}"#,
             Some(FIX_OUTPUT),
         ),
@@ -1116,9 +1295,9 @@ fn tools(server: bool) -> Value {
         ),
         tool(
             "rules",
-            "List the rules with their tier, level and summary, one JSON object per line, and whether each runs on `path`.",
-            r#"{"type":"object","properties":{"path":{"type":"string","description":"a file relative to the root"}}}"#,
-            None,
+            "List installed rules, one line each: id, tier, level, summary. With `path`, only the rules that run on that file (`all: true` lists the others too, marked). Filter by `tier`, `level`, `pack` and words in `query`; at most `limit` rules per call (default 50), the next page with `offset`.",
+            RULES_INPUT,
+            Some(RULES_OUTPUT),
         ),
         tool(
             "status",
@@ -1128,7 +1307,7 @@ fn tools(server: bool) -> Value {
         ),
         tool(
             "metrics",
-            "Measure the tree or some paths: lines of code, comment lines, complexity, nesting (complexity weighted by depth), length and parameters of functions, with totals, the functions that rank highest, and duplicated code. Read-only.",
+            "Measure the tree or some paths: lines of code, comment lines, complexity, nesting (complexity weighted by depth), length and parameters of functions, with totals, the `top` functions that rank highest, and duplicated code. `comment_density` and duplication `density` are percents of lines of code (3.27 means 3.27%); `units` in the result says so. Read-only.",
             crate::quality::METRICS_INPUT,
             None,
         ),
@@ -1164,11 +1343,23 @@ const CHECK_CHANGED_INPUT: &str = r#"{"type":"object","properties":{
 
 const CHECK_CHANGED_OUTPUT: &str = r#"{"type":"object","properties":{
 "summary":{"type":"object","properties":{"files":{"type":"integer"},"blocking":{"type":"integer"},"hints":{"type":"integer"},"existing":{"type":"integer"},"omitted":{"type":"integer"}},"required":["files","blocking","hints","existing","omitted"]},
-"findings":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"rule":{"type":"string"},"level":{"type":"string","enum":["error","warning","note"]},"certainty":{"type":"string","enum":["high","medium","low"]},"blocking":{"type":"boolean"},"path":{"type":"string"},"message":{"type":"string"},"why":{"type":"string"},"fixable":{"type":"boolean"}},"required":["id","rule","level","certainty","blocking","path","message","why","fixable"]}}},"required":["summary","findings"]}"#;
+"findings":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"rule":{"type":"string"},"level":{"type":"string","enum":["error","warning","note"]},"certainty":{"type":"string","enum":["high","medium","low"]},"blocking":{"type":"boolean"},"path":{"type":"string"},"line":{"type":"integer"},"column":{"type":"integer"},"end_line":{"type":"integer"},"end_column":{"type":"integer"},"source":{"type":["string","null"],"description":"the line the finding starts on, cut around the finding when long"},"message":{"type":"string"},"why":{"type":"string"},"fixable":{"type":"boolean"},"fix":{"type":["object","null"],"properties":{"applicability":{"type":"string","enum":["safe","unsafe","suggestion"]},"description":{"type":"string"},"diff":{"type":"string"},"diff_omitted":{"type":"string"}}}},"required":["id","rule","level","certainty","blocking","path","line","column","message","why","fixable","fix"]}}},"required":["summary","findings"]}"#;
+
+const RULES_INPUT: &str = r#"{"type":"object","properties":{
+"path":{"type":"string","description":"a file relative to the root: only the rules that run on it"},
+"all":{"type":"boolean","description":"with path, also the rules that do not run on it, with runs: false"},
+"tier":{"type":"string","enum":["default","recommended","strict","all"],"description":"only rules of this tier"},
+"level":{"type":"string","enum":["error","warning","note"],"description":"only rules of this level (on path, as the configuration sets it)"},
+"pack":{"type":"string","description":"only rules of this pack, such as security/injection, or of a theme, such as security"},
+"query":{"type":"string","description":"words that the id or summary must contain, any case"},
+"limit":{"type":"integer","minimum":1,"maximum":200,"description":"rules per call (default 50)"},
+"offset":{"type":"integer","minimum":0,"description":"rules to skip, for the next page"}},"additionalProperties":false}"#;
+
+const RULES_OUTPUT: &str = r#"{"type":"object","properties":{"total":{"type":"integer","description":"rules that match"},"offset":{"type":"integer"},"next_offset":{"type":["integer","null"],"description":"offset of the next page, null on the last"},"rules":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"pack":{"type":"string"},"tier":{"type":"string"},"level":{"type":"string"},"depth":{"type":"string"},"summary":{"type":"string"},"runs":{"type":"boolean"}},"required":["id","pack","tier","level","depth","summary"]}}},"required":["total","offset","next_offset","rules"]}"#;
 
 const CHECK_INPUT: &str = r#"{"type":"object","properties":{
 "paths":{"type":"array","items":{"type":"string"},"description":"files or directories to check, relative to the root; all when missing"},
-"changed":{"type":"boolean","description":"only findings that are new in the changes not yet committed"},
+"changed":{"type":"boolean","description":"only findings that are new in the changes not yet committed, compared with the last commit (check_changed compares with the start of the session)"},
 "since":{"type":"string","description":"only findings that are new since this git revision, such as main"},
 "new":{"type":"boolean","description":"only findings that are not in the baseline"},
 "baseline":{"type":"string","description":"the baseline file, instead of the one in tx0.toml"},
@@ -1179,9 +1370,10 @@ const CHECK_INPUT: &str = r#"{"type":"object","properties":{
 const REPORT_OUTPUT: &str = r#"{"type":"object","properties":{
 "summary":{"type":"object","properties":{"findings":{"type":"integer"},"errors":{"type":"integer"},"warnings":{"type":"integer"},"notes":{"type":"integer"},"files":{"type":"integer"},"omitted":{"type":"integer"},"new":{"type":"integer"},"fixed":{"type":"integer"},"in_baseline":{"type":"integer"},"gate":{"type":"object","properties":{"passed":{"type":"boolean"},"failed":{"type":"array","items":{"type":"string"}}}}},"required":["findings","errors","warnings","notes","files","omitted"]},
 "findings":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"rule":{"type":"string"},"severity":{"type":"string","enum":["error","warning","note"]},"path":{"type":"string"},"line":{"type":"integer"},"column":{"type":"integer"},"end_line":{"type":"integer"},"end_column":{"type":"integer"},"message":{"type":"string"},"notes":{"type":"array","items":{"type":"string"}},"labels":{"type":"array"},"fix":{"type":["object","null"]},"status":{"type":"string","enum":["new","open"]}},"required":["id","rule","severity","path","line","column","message"]}},
-"fixed":{"type":"array","items":{"type":"object"}}},"required":["summary","findings"]}"#;
+"fixed":{"type":"array","items":{"type":"object"}},
+"syntax_errors":{"type":"object","description":"present when the content does not parse","properties":{"count":{"type":"integer"},"first_line":{"type":["integer","null"]},"note":{"type":"string"}}}},"required":["summary","findings"]}"#;
 
-const FIX_OUTPUT: &str = r#"{"type":"object","properties":{"applied":{"type":"boolean"},"fixes":{"type":"integer"},"files":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"fixes":{"type":"integer"}}}},"ids":{"type":"array","items":{"type":"string"}},"skipped":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"reason":{"type":"string"}}}},"diff":{"type":"string"}},"required":["applied","fixes","files","ids","skipped","diff"]}"#;
+const FIX_OUTPUT: &str = r#"{"type":"object","properties":{"applied":{"type":"boolean","description":"whether files were written"},"reason":{"type":["string","null"],"description":"why nothing was written"},"needs_unsafe":{"type":"array","items":{"type":"string"},"description":"ids whose fix may change behaviour and needs unsafe: true"},"fixes":{"type":"integer"},"files":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"fixes":{"type":"integer"}}}},"ids":{"type":"array","items":{"type":"string"}},"skipped":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"reason":{"type":"string"}}}},"diff":{"type":"string"}},"required":["applied","reason","needs_unsafe","fixes","files","ids","skipped","diff"]}"#;
 
 /// Records the commit the tree is at and the bases of the files that are changed already,
 /// in a thread of its own.

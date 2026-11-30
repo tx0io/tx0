@@ -52,9 +52,27 @@ pub(crate) fn finding_card(tree: &Tree<'_>, id: &str) -> Result<String, Error> {
         );
         return Ok(out);
     }
+    out.push_str(&fix_line(finding, &checked.ids[index]));
+    out.push('\n');
     out.push_str(&rule_card(tree.checker, &finding.rule)?);
     let _ = writeln!(out, "suppress this one: tx0 suppress {} --reason \"...\"", checked.ids[index]);
     Ok(out)
+}
+
+/// What the card says about the fix of a finding: where the corrected code is and how to
+/// apply it, or plainly that there is no automatic fix and what to do instead.
+fn fix_line(finding: &tx0_diagnostics::Finding, id: &str) -> String {
+    use tx0_diagnostics::Applicability;
+    match &finding.fix {
+        Some(fix) if fix.applicability == Applicability::Safe => {
+            format!("corrected code: the diff above, a safe fix; tx0 fix --finding {id} applies it\n")
+        }
+        Some(fix) if fix.applicability == Applicability::Unsafe => format!(
+            "corrected code: the diff above, a fix that may change behaviour; check it, then tx0 fix --finding {id} --unsafe\n"
+        ),
+        Some(_) => "corrected code: the diff above is a suggestion to complete by hand\n".to_owned(),
+        None => "no automatic fix: change the code by hand so that the message above no longer holds; what the rule finds is below\n".to_owned(),
+    }
 }
 
 /// A finding for an agent, briefly: the finding with its line, one line of why, the

@@ -312,6 +312,10 @@ fn the_tools_report_fix_explain_and_suppress_what_the_agent_introduced() {
     assert_eq!(str_at(&findings[0], "certainty"), "high");
     assert_eq!(at(&findings[0], "blocking").as_bool(), Some(true));
     assert!(!str_at(&findings[0], "why").is_empty());
+    assert_eq!((u64_at(&findings[0], "line"), u64_at(&findings[0], "column")), (4, 2));
+    assert_eq!(str_at(&findings[0], "source"), "\tn = n");
+    assert!(at(&findings[0], "fix").is_null());
+    assert!(text.contains(&format!("  {id} 4:2 ")), "the text has the same place: {text}");
     assert_eq!(u64_at(&reply, "result.structuredContent.summary.blocking"), 1);
 
     // Editing the dirty file now makes its new finding the agent's, the old one not.
@@ -373,6 +377,39 @@ fn the_tools_report_fix_explain_and_suppress_what_the_agent_introduced() {
             "{name} has a tight schema"
         );
     }
+}
+
+/// `check_changed` gives what its description promises: the place, the line and the fix as
+/// a diff, in the structured content as in the text.
+#[test]
+fn check_changed_gives_the_line_and_the_fix_as_a_diff() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("tx0.toml", common::ALL_TIER);
+    project.write("p.go", "package p\n\nfunc f(x int) int {\n\treturn x\n}\n");
+    committed(&project);
+    let mut server = Server::start(&project);
+    server
+        .send(r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#);
+    // The first call waits until the start of the session is recorded.
+    server.send(&call(1, "check_changed", "{}"));
+    project.write(
+        "p.go",
+        "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n",
+    );
+    let reply = server.send(&call(2, "check_changed", "{}"));
+    server.finish();
+    let (text, error) = text_of(&reply);
+    assert!(!error, "{text}");
+    let findings = array_at(&reply, "result.structuredContent.findings");
+    let brk = findings.iter().find(|f| str_at(f, "rule") == "tx0/go:redundant-break").expect(&text);
+    assert_eq!((u64_at(brk, "line"), u64_at(brk, "column")), (7, 3));
+    assert_eq!(str_at(brk, "source"), "\t\tbreak");
+    assert_eq!(str_at(brk, "fix.applicability"), "safe");
+    assert_eq!(str_at(brk, "fix.diff"), "@@ -7 +6,0 @@\n-\t\tbreak\n");
+    assert!(text.contains("-\t\tbreak"), "{text}");
 }
 
 #[test]
