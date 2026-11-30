@@ -55,6 +55,17 @@ int later(int k)
   return x;
 }
 
+int included(unsigned op)
+{
+  unsigned eq;
+  switch (op) {
+    default: return -1;
+#define OP(name, value) case name: eq = value; break;
+#include "ops.def"
+  }
+  return eq;
+}
+
 int returned(void)
 {
   int r;
@@ -140,6 +151,14 @@ int count(int n)
   for (n = 0; n < 4; n++); // want "this semicolon is the whole body of the loop"
     total++;
   while (busy());
+  return total;
+}
+
+int mixed(int n)
+{
+  int total = 0;
+  while (busy());
+			total += n;
   return total;
 }
 "#,

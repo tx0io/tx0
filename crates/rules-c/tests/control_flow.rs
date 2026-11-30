@@ -141,6 +141,14 @@ int count(int n)
   while (busy());
   return total;
 }
+
+int mixed(int n)
+{
+  int total = 0;
+  while (busy());
+			total += n;
+  return total;
+}
 "#,
     );
 }

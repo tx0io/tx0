@@ -54,7 +54,7 @@ impl Rule for EmptyLoopBody {
                     continue;
                 }
                 let Some(next) = stmt.next_sibling() else { continue };
-                let deeper = column(text, next.text_range().start) > column(text, stmt.text_range().start)
+                let deeper = indented_deeper(text, next.text_range().start, stmt.text_range().start)
                     && text
                         .get(body.text_range().end as usize..next.text_range().start as usize)
                         .unwrap_or_default()
@@ -72,6 +72,19 @@ impl Rule for EmptyLoopBody {
 }
 
 /// The column of an offset, counting a tab as eight columns.
+/// Whether the line at `inner` is indented deeper than the line at `outer`. Where one line
+/// is indented with tabs and the other with spaces, how deep each looks depends on the
+/// width of a tab, so neither counts as deeper.
+fn indented_deeper(text: &str, inner: u32, outer: u32) -> bool {
+    let indent = |offset: u32| {
+        let start = text[..offset as usize].rfind('\n').map_or(0, |i| i + 1);
+        let line = &text[start..offset as usize];
+        &line[..line.len() - line.trim_start_matches([' ', '\t']).len()]
+    };
+    let (inner, outer) = (indent(inner), indent(outer));
+    inner.len() > outer.len() && inner.starts_with(outer)
+}
+
 pub(crate) fn column(text: &str, offset: u32) -> usize {
     let start = text[..offset as usize].rfind('\n').map_or(0, |i| i + 1);
     text[start..offset as usize].chars().fold(0, |c, ch| if ch == '\t' { (c / 8 + 1) * 8 } else { c + 1 })

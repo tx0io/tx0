@@ -159,7 +159,12 @@ fn first_read<'a>(
     let mut next = declaration.next_sibling();
     while let Some(stmt) = next {
         next = stmt.next_sibling();
-        if is_directive(stmt.kind()) || stmt.kind() == tx0_cpp::kind::MACRO_STMT {
+        // A directive inside a statement, as an `#include` of the cases of a `switch`,
+        // brings in code that may assign the variable.
+        if is_directive(stmt.kind())
+            || stmt.kind() == tx0_cpp::kind::MACRO_STMT
+            || stmt.descendants().any(|n| is_directive(n.kind()))
+        {
             return None;
         }
         if !mentions(scopes, stmt, decl) {
