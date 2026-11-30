@@ -178,6 +178,8 @@ struct Analysis<'a, L: Lang> {
     origin_spans: Vec<Span>,
     input_at: HashMap<u32, u16>,
     sinks: Vec<(u32, u16, String, Vec<ValueId>, Span)>,
+    /// The sites and kinds in `sinks`, to add each once without looking through them all.
+    sink_keys: std::collections::HashSet<(u32, u16)>,
     calls: Vec<PendingCall>,
     call_at: HashMap<u32, u16>,
     returns: Vec<Toks>,
@@ -221,6 +223,7 @@ pub fn analyze<L: Lang>(body: &Body, key: String, models: &Models, lang: &L) -> 
         origin_spans: Vec::new(),
         input_at: HashMap::new(),
         sinks: Vec::new(),
+        sink_keys: std::collections::HashSet::new(),
         calls: Vec::new(),
         call_at: HashMap::new(),
         returns: Vec::new(),
@@ -889,7 +892,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
     }
 
     fn add_sink(&mut self, site: u32, kinds: u16, key: &str, values: Vec<ValueId>, span: Span) {
-        if values.is_empty() || self.sinks.iter().any(|s| s.0 == site && s.1 == kinds) {
+        if values.is_empty() || !self.sink_keys.insert((site, kinds)) {
             return;
         }
         self.sinks.push((site, kinds, display(key), values, span));
