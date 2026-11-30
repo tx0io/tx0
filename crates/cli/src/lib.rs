@@ -59,7 +59,8 @@ usage: tx0 <command> [options]
 commands:
   check [PATH...]        check the tree and report what the rules find; PATHs limit the
                          check to some files and directories
-    --format F           human (default), agent (compact, for coding agents), json or sarif
+    --format F           human (default), agent (compact, for coding agents), json (one
+                         JSON object per finding and line, also called NDJSON) or sarif
     --changed            only findings that are new in the changes not yet committed
     --since REV          only findings that are new since the git revision REV
     --new                only findings that are not in the baseline
@@ -133,8 +134,9 @@ commands:
     --dry-run            show the changes as a diff and write nothing
     --user               also change files outside the repository
   rules [PATH] [--path FILE]
-                         list the rules with their pack, depth, tier and level, and whether
-                         each runs on FILE
+                         list the rules with their pack, depth, tier and level; with
+                         --path, only those that run on FILE
+    --all                with --path, also the rules that do not run on FILE, marked off
     --pack P             only the rules of P: a pack such as security/injection, a theme
                          such as security, or security/*
     --depth D            only the rules of depth D: fast, project or deep
@@ -231,7 +233,7 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Usage(message) => write!(f, "{message}\n\n{USAGE}"),
+            Self::Usage(message) => f.write_str(message),
             Self::Invalid(message) | Self::Feedback(message) => f.write_str(message),
             Self::Io(path, error) => write!(f, "{}: {error}", path.display()),
             Self::Config(path, problems) => {
@@ -255,7 +257,10 @@ pub fn error_text(error: &Error) -> String {
         // The report on standard output already says why.
         Error::Gate(_) => String::new(),
         Error::Config(..) | Error::Feedback(_) => error.to_string(),
-        Error::Usage(_) => format!("{error}\n"),
+        // One line and where the help is: the whole help would bury the line that matters.
+        Error::Usage(_) => {
+            format!("tx0: {error}\nsee `tx0 --help`, or `tx0 COMMAND --help` for one command\n")
+        }
         Error::Invalid(_) | Error::Io(..) | Error::Hook(_) => format!("tx0: {error}\n"),
     }
 }
@@ -570,10 +575,11 @@ fn watch_command(rest: &[&str], context: &Context, out: &mut dyn Write) -> Resul
 fn rules_command(rest: &[&str], out: &mut dyn Write) -> Result<(), Error> {
     let mut rest = rest.to_vec();
     let path = take_text(&mut rest, "--path")?;
+    let all = take_flag(&mut rest, "--all");
     let filter = check::RuleFilter::parse(&mut rest)?;
     let choice = check::Choice::parse(&mut rest)?;
     let root = canonical(&one_path(&rest)?)?;
-    let listing = check::rules_listing(&root, path, &filter, &choice, false)?;
+    let listing = check::rules_listing(&root, path, all, &filter, &choice, false)?;
     out.write_all(listing.as_bytes()).map_err(|e| Error::Io(PathBuf::from("<output>"), e))
 }
 
@@ -719,7 +725,14 @@ fn duration(text: &str) -> Result<Duration, Error> {
 /// path that starts with `-` can be written as `./-name`.
 fn paths<'a>(args: &[&'a str]) -> Result<Vec<&'a str>, Error> {
     if let Some(option) = args.iter().find(|a| a.starts_with('-')) {
-        return Err(Error::Usage(format!("unknown option `{option}`")));
+        let name = option.split('=').next().unwrap_or(option);
+        let known = [USAGE, REMOTE_USAGE].into_iter().flat_map(str::split_whitespace).filter_map(|word| {
+            let word = word.trim_end_matches([',', ';', ')', '.']);
+            (word.starts_with("--") && word.len() > 2).then_some(word)
+        });
+        let hint =
+            tx0_config::closest(name, known).map_or(String::new(), |c| format!("; did you mean `{c}`?"));
+        return Err(Error::Usage(format!("unknown option `{option}`{hint}")));
     }
     Ok(args.to_vec())
 }

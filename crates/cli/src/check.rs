@@ -1330,14 +1330,18 @@ impl RuleFilter {
 
 /// The installed rules, one per line: as JSON objects for tools, or as aligned columns. With
 /// a path, also whether each rule runs on it.
+///
+/// With a path, only the rules that run on it unless `all` is set: there are thousands of
+/// rules, and most are for other languages.
 pub(crate) fn rules_listing(
     root: &Path,
     path: Option<&str>,
+    all: bool,
     filter: &RuleFilter,
     choice: &Choice,
     json: bool,
 ) -> Result<String, Error> {
-    rules_listing_with(&checker(), root, path, filter, choice, json)
+    rules_listing_with(&checker(), root, path, all, filter, choice, json)
 }
 
 /// [`rules_listing`] with a checker that is already built.
@@ -1345,12 +1349,16 @@ pub(crate) fn rules_listing_with(
     checker: &Checker,
     root: &Path,
     path: Option<&str>,
+    all: bool,
     filter: &RuleFilter,
     choice: &Choice,
     json: bool,
 ) -> Result<String, Error> {
     let mut out = String::new();
     for RuleRow { rule, pack, runs, .. } in rule_rows(checker, root, path, filter, choice)? {
+        if runs == Some(false) && !all {
+            continue;
+        }
         if json {
             let mut members = vec![
                 ("id".to_owned(), Value::String(rule.id.clone())),
