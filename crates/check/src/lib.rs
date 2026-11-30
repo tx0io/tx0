@@ -35,7 +35,7 @@ use tx0_fingerprint::{Domain, Fingerprint};
 use tx0_index::Entry;
 use tx0_rule::{
     Analysis, Environment, EnvironmentFor, FileReport, LanguagePack, Overlay, Plan as Dispatch, Rule, View,
-    analyze_planned, finish,
+    analyze_planned, finish, finish_with,
 };
 use tx0_store::Cache;
 
@@ -420,7 +420,11 @@ const FINISH_ALONE: usize = 512;
 
 /// Takes the analysis of every readable outcome and finishes it: on all cores when there are
 /// many, in the order of `outcomes` either way.
-fn finish_all(outcomes: &mut [(usize, FileOutcome)], request: &Request<'_>) -> Vec<Option<Finished>> {
+fn finish_all(
+    checker: &Checker,
+    outcomes: &mut [(usize, FileOutcome)],
+    request: &Request<'_>,
+) -> Vec<Option<Finished>> {
     let one = |outcome: &mut FileOutcome| -> Option<Finished> {
         if outcome.unreadable {
             return None;
@@ -428,7 +432,8 @@ fn finish_all(outcomes: &mut [(usize, FileOutcome)], request: &Request<'_>) -> V
         let mut analysis = outcome.analysis.take()?;
         let positions = mem::take(&mut analysis.positions);
         let syntax_errors = analysis.syntax_errors > 0;
-        Some((finish(analysis, &outcome.path, request.today), positions, syntax_errors))
+        let report = finish_with(analysis, &outcome.path, request.today, &|rule| checker.unknown_rule(rule));
+        Some((report, positions, syntax_errors))
     };
     let threads = request.threads.max(1);
     if outcomes.len() < FINISH_ALONE || threads == 1 {
@@ -1115,6 +1120,21 @@ impl Checker {
         })
     }
 
+    /// For a rule a suppression names, `None` when it is installed, and otherwise a note
+    /// that says so, with the closest installed rule if one is close. The rules of tx0 itself
+    /// are not looked up.
+    #[must_use]
+    pub fn unknown_rule(&self, id: &str) -> Option<String> {
+        if id.starts_with("tx0/core:") || self.rule(id).is_some() {
+            return None;
+        }
+        let close = tx0_config::closest(id, self.catalog().rules().map(|r| r.id.as_str()));
+        Some(close.map_or_else(
+            || format!("no rule `{id}` is installed"),
+            |close| format!("no rule `{id}` is installed; did you mean `{close}`?"),
+        ))
+    }
+
     #[must_use]
     pub fn packs(&self) -> &[LanguagePack] {
         &self.packs
@@ -1363,7 +1383,7 @@ impl Checker {
         }
         // Suppressions are applied on all cores for a large check; the results are merged in
         // the order of the files.
-        let finished = finish_all(&mut outcomes, request);
+        let finished = finish_all(self, &mut outcomes, request);
         for ((_, outcome), finished) in outcomes.into_iter().zip(finished) {
             if outcome.unreadable {
                 match outcome.failed {
@@ -1444,7 +1464,7 @@ impl Checker {
                     .note();
             return Some(finish(skipped_analysis(path, &note), path, request.today));
         }
-        Some(finish(analysis, path, request.today))
+        Some(finish_with(analysis, path, request.today, &|rule| self.unknown_rule(rule)))
     }
 
     /// The rules of the pack or overlay in slot `at` that run on `path`. Only the rules of a

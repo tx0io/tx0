@@ -1171,10 +1171,41 @@ fn positions(
 /// Applies the suppressions of an analysis. `today` decides which have expired.
 #[must_use]
 pub fn finish(analysis: Analysis, path: &str, today: Date) -> FileReport {
+    finish_with(analysis, path, today, &|_| None)
+}
+
+/// Says why a suppression that matches no finding names a rule: `None` for a rule that is
+/// installed, and for one that is not, a note such as ``no rule `x` is installed; did you
+/// mean `y`?``.
+pub type UnknownRule<'a> = &'a (dyn Fn(&str) -> Option<String> + Sync);
+
+/// [`finish`], with the rules a suppression names that matched nothing looked up, so that
+/// a misspelled one is pointed out.
+#[must_use]
+pub fn finish_with(analysis: Analysis, path: &str, today: Date, unknown: UnknownRule<'_>) -> FileReport {
     let outcome = suppress::apply_at(analysis.findings, &analysis.lines, &analysis.directives, today);
     let mut problems = analysis.problems;
     problems.extend(outcome.problems);
-    let mut problems: Vec<Finding> = problems.iter().map(|p| problem_finding(path, p)).collect();
+    let note = |problem: &Problem| match problem {
+        Problem::Unused { span } => analysis
+            .directives
+            .iter()
+            .filter(|d| d.span == *span)
+            .flat_map(|d| &d.rules)
+            .filter(|rule| !rule.ends_with('*'))
+            .find_map(|rule| unknown(rule)),
+        _ => None,
+    };
+    let mut problems: Vec<Finding> = problems
+        .iter()
+        .map(|p| {
+            let mut finding = problem_finding(path, p);
+            if let Some(note) = note(p) {
+                finding.message = format!("{}: {note}", finding.message);
+            }
+            finding
+        })
+        .collect();
     tx0_diagnostics::sort_findings(&mut problems);
     FileReport {
         findings: outcome.kept,
