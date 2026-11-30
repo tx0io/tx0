@@ -111,8 +111,7 @@ fn hooks_report_only_what_the_session_introduced() {
 #[test]
 fn less_certain_findings_are_hints_that_do_not_block() {
     let project = Project::new();
-    // The hook's profile leaves out style; an entry of tx0.toml brings it back.
-    project.write("tx0.toml", format!("{}\n[packs]\n\"style/*\" = \"all\"\n", common::ALL_TIER));
+    project.write("tx0.toml", format!("{}\n", common::ALL_TIER));
     let go =
         "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);
@@ -148,6 +147,124 @@ fn less_certain_findings_are_hints_that_do_not_block() {
 
     let explained = project.tx0(&["explain", "tx0/go:self-assignment"]);
     assert!(explained.stdout.contains("certainty: high (tier default"), "{}", explained.stdout);
+}
+
+/// The rules of the findings of `check_changed`, sorted, with whether each blocks.
+fn changed_rules(reply: &Value) -> Vec<(String, bool)> {
+    let mut found: Vec<(String, bool)> = array_at(reply, "result.structuredContent.findings")
+        .iter()
+        .map(|f| (str_at(f, "rule").to_owned(), at(f, "blocking").as_bool().unwrap()))
+        .collect();
+    found.sort();
+    found
+}
+
+/// The rules of the findings a hook reported, with whether each blocks: those on standard
+/// error with exit code 2 block, hints in `additionalContext` do not.
+fn hook_rules(run: &Run) -> Vec<(String, bool)> {
+    let context = if run.stdout.trim().is_empty() {
+        String::new()
+    } else {
+        str_at(&json(run.stdout.trim()), "hookSpecificOutput.additionalContext").to_owned()
+    };
+    let mut found = Vec::new();
+    for (text, blocking) in [(run.stderr.as_str(), run.code == Some(2)), (context.as_str(), false)] {
+        let mut hints = false;
+        for line in text.lines() {
+            hints |= line.starts_with("hints");
+            let rule = line.split_whitespace().nth(3).filter(|w| w.starts_with("tx0/"));
+            if let (true, Some(rule)) = (line.starts_with("  ") && !line.starts_with("   "), rule) {
+                found.push((rule.to_owned(), blocking && !hints));
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+#[test]
+fn the_hook_and_the_tools_report_the_same_findings() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    let old = "export function f(x: number): number {\n  return x;\n}\n";
+    project.write("src/a.ts", old);
+    project.write("src/a.test.ts", "import { f } from './a';\n\nit('f', () => {\n  f(1);\n});\n");
+    committed(&project);
+    let mut server = Server::start(&project);
+    server
+        .send(r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#);
+    let (nothing, _) = text_of(&server.send(&call(1, "check_changed", "{}")));
+    assert!(nothing.starts_with("tx0: no files changed since the session started\n"), "{nothing}");
+    // A logic error in a condition, and a test that keeps the others from running: neither is
+    // left to the end.
+    before(&project, "same", "src/a.ts");
+    project.write(
+        "src/a.ts",
+        "export function f(x: number): number {\n  if (x === NaN) return 0;\n  return x;\n}\n",
+    );
+    let hook = after(&project, "same", "src/a.ts", &[]);
+    before(&project, "same", "src/a.test.ts");
+    project.write("src/a.test.ts", "import { f } from './a';\n\nit.only('f', () => {\n  f(1);\n});\n");
+    let test_hook = after(&project, "same", "src/a.test.ts", &[]);
+    let mut hooked = hook_rules(&hook);
+    hooked.extend(hook_rules(&test_hook));
+    hooked.sort();
+    assert!(hooked.iter().any(|(r, _)| r == "tx0/ts:nan-equality-test"), "{hook:?}");
+    assert!(hooked.iter().any(|(r, _)| r == "tx0/ts:focused-test"), "{test_hook:?}");
+    let reply = server.send(&call(2, "check_changed", "{}"));
+    assert_eq!(changed_rules(&reply), hooked, "{reply:?}");
+    server.finish();
+    let cli = project.tx0(&["check", "--changed", "--format", "json"]);
+    let mut checked: Vec<String> = cli.stdout.lines().map(|l| str_at(&json(l), "rule").to_owned()).collect();
+    checked.sort();
+    assert_eq!(checked, hooked.iter().map(|(r, _)| r.clone()).collect::<Vec<_>>(), "{cli:?}");
+
+    // `profile = "none"` is accepted, and [hook] gives the hook a profile of its own, which
+    // `explain` names.
+    project.write("tx0.toml", "tier = \"recommended\"\nprofile = \"none\"\n[hook]\nprofile = \"agent\"\n");
+    let checked = project.tx0(&["check", "src/a.ts"]);
+    assert_eq!(checked.code, Some(1), "{checked:?}");
+    let explained = project.tx0(&["explain", "tx0/go:sql-query-from-request", "main.go"]);
+    assert_eq!(explained.code, Some(0), "{explained:?}");
+    assert!(
+        explained.stdout.starts_with("tx0/go:sql-query-from-request on main.go: ")
+            && explained.stdout.contains(
+                "tx0 hook checks with the profile `agent` of [hook] (line 4 of tx0.toml): the rule does not run there\n"
+            )
+            && explained.stdout.contains("the deepest that run is project"),
+        "{}",
+        explained.stdout
+    );
+    let same = project.tx0(&["explain", "tx0/ts:nan-equality-test", "src/a.ts"]);
+    assert!(same.stdout.contains("the rule runs there too\n"), "{}", same.stdout);
+    project.write("tx0.toml", "[hook]\nprofile = \"fast\"\n");
+    let bad = project.tx0(&["check", "src/a.ts"]);
+    assert_eq!(bad.code, Some(2), "{bad:?}");
+    assert!(
+        bad.stderr.contains("unknown profile `fast`, expected one of agent, ci, audit or none"),
+        "{bad:?}"
+    );
+}
+
+#[test]
+fn a_suppression_of_a_rule_the_hook_does_not_run_is_not_reported() {
+    let project = Project::new();
+    // The hook leaves out the rules that follow values across files; a suppression of one
+    // of them, written for `tx0 check`, matches nothing in the hook's check and is left alone.
+    project.write("tx0.toml", "tier = \"recommended\"\n[hook]\nprofile = \"agent\"\n");
+    project.write(
+        "main.go",
+        "package main\n\n// tx0: ignore[tx0/go:sql-query-from-request] reason=\"checked by hand\"\nfunc main() {}\n",
+    );
+    let run = after(&project, "deep", "main.go", &[]);
+    assert!(
+        !run.stdout.contains("matches no finding") && !run.stderr.contains("matches no finding"),
+        "{run:?}"
+    );
+    let checked = project.tx0(&["check", "--format", "json"]);
+    assert!(checked.stdout.contains("this suppression matches no finding"), "{checked:?}");
 }
 
 #[test]

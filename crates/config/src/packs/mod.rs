@@ -492,16 +492,13 @@ pub struct Profile {
 pub const PROFILES: &[Profile] = &[
     Profile {
         name: "agent",
-        description: "for the hooks of coding agents: security and reliability at one file and the project's \
-                      declarations, nothing that follows values across files",
+        description: "for the hooks of coding agents in projects with deeper rules: every pack, at one file \
+                      and the project's declarations, nothing that follows values across files",
         tier: None,
         depth: Some(Depth::Project),
-        packs: &[
-            ("performance/*", Some(Selection::Off), None),
-            ("maintainability/*", Some(Selection::Off), None),
-            ("style/*", Some(Selection::Off), None),
-            ("accessibility/*", Some(Selection::Off), None),
-        ],
+        // No pack is left out: what an agent writes is checked for everything that a check
+        // reports at the end, only without the rules that cost the most.
+        packs: &[],
     },
     Profile {
         name: "ci",
@@ -510,12 +507,17 @@ pub const PROFILES: &[Profile] = &[
         depth: Some(Depth::Deep),
         packs: &[("security/*", None, Some(Depth::Deep)), ("reliability/*", None, Some(Depth::Deep))],
     },
+    // Each profile runs at least the rules of the one before it, for the same tx0.toml:
+    // agent, no profile, ci, audit.
     Profile {
         name: "audit",
-        description: "for a security review: every security rule at every depth",
-        tier: None,
-        depth: None,
-        packs: &[("security/*", Some(Selection::Tier(Tier::All)), Some(Depth::Deep))],
+        description: "for a security review: what ci runs, and every security rule at every depth",
+        tier: Some(Tier::Recommended),
+        depth: Some(Depth::Deep),
+        packs: &[
+            ("security/*", Some(Selection::Tier(Tier::All)), Some(Depth::Deep)),
+            ("reliability/*", None, Some(Depth::Deep)),
+        ],
     },
 ];
 

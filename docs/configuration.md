@@ -101,12 +101,33 @@ profile = "ci"
 
 | Profile | What it chooses |
 |---|---|
-| `agent` | no performance, maintainability, style or accessibility packs, and nothing deeper than `project`, so a check after an edit stays short. `tx0 hook` uses it unless `tx0.toml` names a profile |
+| `agent` | every pack, and nothing deeper than `project`, so a check after an edit stays short in projects that run deep rules |
+| `none` | no profile, the same as leaving `profile` out |
 | `ci` | the tier `recommended` when `tx0.toml` sets none, at every depth |
-| `audit` | every security rule at every depth |
+| `audit` | what `ci` chooses, and every security rule at every depth |
 
-Entries of `tx0.toml` win over those of the profile, so a profile can be adjusted line by
-line.
+In this order each profile runs at least the rules of the one before it, for the same
+`tx0.toml`. Entries of `tx0.toml` win over those of the profile, so a profile can be
+adjusted line by line.
+
+`profile` applies to every command: `tx0 check`, `tx0 hook`, the tool server (`tx0 mcp`),
+the gate and `tx0 explain`. What the hook reports while an agent edits is then what
+`tx0 check --changed` and the tool `check_changed` report at the end. The tier `default`
+has no deep rules, so `agent` changes nothing there.
+
+To check differently in the hook alone, `[hook]` names its profile:
+
+```toml
+tier = "recommended"
+
+[hook]
+profile = "agent"   # the hook leaves out deep rules; tx0 check runs them
+```
+
+`profile` in `[hook]` takes the same names, `none` included, and replaces `profile` for the
+hook. The hook then reports less than a check at the end, and `tx0 explain RULE FILE` says
+for each rule whether the hook runs it. A suppression of a rule that a check does not run,
+for its profile, tier, packs or the path, is not reported as matching no finding.
 
 ## The command line
 
@@ -117,7 +138,7 @@ tx0 check --use security:all,style:off,deep:off
 tx0 check --use security/injection:all:deep,reliability/*:recommended:project
 tx0 check --use depth:fast
 tx0 check --profile audit
-tx0 hook --profile none
+tx0 hook --profile agent
 ```
 
 An item is `PACKS:TIER`, `PACKS:TIER:DEPTH` or `PACKS:DEPTH` for packs, `DEPTH:TIER` for the
