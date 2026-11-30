@@ -226,7 +226,7 @@ fn named_fixes(
         let id = checked.ids[at].clone();
         match &finding.fix {
             _ if checked.changed.contains(&finding.path) => fixed.skipped.push((id, changed_reason())),
-            None => fixed.skipped.push((id, "it has no fix; `tx0 explain` it to see what to do".into())),
+            None => fixed.skipped.push((id, "it has no fix; change the code by hand so that its message no longer holds, or suppress it with a reason if it is wrong".into())),
             Some(fix) if fix.applicability == Applicability::Suggestion => {
                 let diff = edit_hunks(&checked.text(&finding.path), &fix.edits, 0).unwrap_or_default();
                 fixed.skipped.push((id, format!("its fix is a suggestion to complete by hand:\n{diff}")));
