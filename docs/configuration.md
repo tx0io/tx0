@@ -162,3 +162,25 @@ To turn it off, set `update_check = false` in the project's `tx0.toml`, or in
 `~/Library/Application Support/tx0`, on Windows `%APPDATA%\tx0`, or `TX0_CONFIG_DIR`)
 for every project; of the settings, only `update_check` is read from there. The variables
 `TX0_NO_UPDATE_CHECK=1` and `DO_NOT_TRACK=1` turn it off as well.
+
+## Files tx0 skips
+
+Some files are left out of a check without a note, because their findings could not be
+fixed where they are: copies of other projects (directories such as `vendor`,
+`third_party` or `node_modules`), minified and bundled files, and files that say a tool
+wrote them, with a comment such as `Code generated ... DO NOT EDIT` or `@generated` at the
+top. Language packs add the conventions of their language, such as Go's `testdata`
+directories or the output of the TypeScript compiler.
+
+Other files are skipped with a note, in every output format, and checked again by the
+next run:
+
+- files larger than 32 MiB;
+- files that are not valid UTF-8, or could not be read;
+- files whose analysis reached one of its budgets of work, memory or time
+  (`TX0_FILE_TIME_LIMIT` sets the time in seconds);
+- files that are mostly syntax errors: when more than half of the lines that hold
+  anything have a syntax error, the file is taken to be in another language or none, such
+  as a log saved with the extension of a script, and no rules run on it. The note gives
+  the share of lines. `TX0_UNPARSABLE_PERCENT` sets the threshold (`100` turns this off).
+  A file with fewer errors is checked, with a note that its findings may be incomplete.

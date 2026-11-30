@@ -77,6 +77,7 @@ fn analysis(g: &mut Gen) -> Analysis {
                 tx0_diagnostics::Position { line: g.int(), column_utf8: g.int(), column_utf16: g.int() };
             (g.int(), position)
         }),
+        unparsable: g.ratio(1, 3).then(|| g.int_in(0..=100)),
     }
 }
 
@@ -137,6 +138,7 @@ fn entries_of_another_format_are_rejected() {
         }],
         syntax_errors: 0,
         positions: Vec::new(),
+        unparsable: None,
     });
     assert!(encode::decode(&good).is_some());
     let mut other_version = good.clone();

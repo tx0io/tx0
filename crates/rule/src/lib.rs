@@ -713,9 +713,72 @@ pub struct Analysis {
     /// problems point at, sorted by offset. Kept with the analysis, so that reporting a cached
     /// analysis needs no text.
     pub positions: Vec<(u32, tx0_diagnostics::Position)>,
+    /// The file was not checked because most of it could not be parsed: the percent of its
+    /// lines that hold syntax errors (see [`unparsable`]).
+    pub unparsable: Option<u8>,
 }
 
-/// What checking one file produced.
+/// Lines of a file with syntax errors, in percent of its lines that hold anything, above
+/// which the file is taken to be in another language or no language at all, such as a log
+/// with the extension of a script, and is not checked: rules on a parse that is mostly
+/// errors find only noise. `TX0_UNPARSABLE_PERCENT` overrides it.
+pub const UNPARSABLE_PERCENT: u8 = 50;
+
+fn unparsable_percent() -> u8 {
+    static LIMIT: OnceLock<u8> = OnceLock::new();
+    *LIMIT.get_or_init(|| {
+        std::env::var("TX0_UNPARSABLE_PERCENT")
+            .ok()
+            .and_then(|s| s.trim().parse::<u8>().ok())
+            .filter(|p| *p <= 100)
+            .unwrap_or(UNPARSABLE_PERCENT)
+    })
+}
+
+/// The percent of the lines of `text` that hold something and are touched by a node of
+/// `tree` that the parser could not place (an error node), if it is above
+/// [`UNPARSABLE_PERCENT`]. Errors the parser reports in code it did place, such as a legacy
+/// octal literal, do not count: the code is still in the language.
+#[must_use]
+pub fn unparsable(tree: &SyntaxTree, text: &str) -> Option<u8> {
+    if tree.errors().is_empty() {
+        return None;
+    }
+    let bytes = text.as_bytes();
+    let starts: Vec<u32> = std::iter::once(0)
+        .chain(
+            bytes
+                .iter()
+                .enumerate()
+                .filter(|(_, b)| **b == b'\n')
+                .map(|(i, _)| u32::try_from(i + 1).unwrap_or(u32::MAX)),
+        )
+        .collect();
+    let line_of = |offset: u32| starts.partition_point(|&s| s <= offset).saturating_sub(1);
+    let mut touched = vec![false; starts.len()];
+    let mut mark = |start: u32, end: u32| {
+        let (first, last) = (line_of(start), line_of(end.saturating_sub(1).max(start)));
+        for t in &mut touched[first..=last] {
+            *t = true;
+        }
+    };
+    for node in tree.root().descendants().filter(|n| n.kind() == tx0_syntax::SyntaxKind::ERROR) {
+        let range = node.text_range();
+        mark(range.start, range.end);
+    }
+    let mut filled = 0usize;
+    let mut erroneous = 0usize;
+    for (i, &start) in starts.iter().enumerate() {
+        let end = starts.get(i + 1).map_or(bytes.len(), |&s| s as usize);
+        if bytes[start as usize..end].iter().all(u8::is_ascii_whitespace) {
+            continue;
+        }
+        filled += 1;
+        erroneous += usize::from(touched[i]);
+    }
+    let percent = u8::try_from(erroneous * 100 / filled.max(1)).unwrap_or(100);
+    (percent > unparsable_percent()).then_some(percent)
+}
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct FileReport {
     pub findings: Vec<Finding>,
@@ -900,7 +963,9 @@ pub fn analyze_planned_measured(
         return Analyzed::default();
     }
     let tree = (pack.parse)(text.as_bytes());
-    let measures = with_measures.then(|| tx0_metrics::measure(&tree, &pack.symbol));
+    // A file that is mostly syntax errors is not measured either: it is not in the language.
+    let measures = (with_measures && unparsable(&tree, text).is_none())
+        .then(|| tx0_metrics::measure(&tree, &pack.symbol));
     let summary = with_summary.then_some(flows);
     let (analysis, summary) = analyze_tree(pack, rules, plan, path, text, &tree, projects, view, summary);
     Analyzed { analysis, measures, summary }
@@ -991,6 +1056,11 @@ fn analyze_tree(
     summary: Option<bool>,
 ) -> (Analysis, Option<Summary>) {
     assert_eq!(plan.len(), rules.len(), "a plan is made for the rules it runs");
+    if let Some(percent) = unparsable(tree, text) {
+        let analysis =
+            Analysis { syntax_errors: tree.errors().len(), unparsable: Some(percent), ..Analysis::default() };
+        return (analysis, None);
+    }
     let facts = Facts::default();
     let kinds = plan.waits_for_kinds().then(|| facts.get_or_make(tree, KindIndex::new));
     let mut findings = Vec::new();
@@ -1052,7 +1122,15 @@ fn analyze_tree(
     let summary = summary.and_then(|flows| summary_of(pack, path, text, tree, &facts, flows));
     let positions = positions(text, &findings, &directives, &problems);
     (
-        Analysis { findings, lines, directives, problems, syntax_errors: tree.errors().len(), positions },
+        Analysis {
+            findings,
+            lines,
+            directives,
+            problems,
+            syntax_errors: tree.errors().len(),
+            positions,
+            unparsable: None,
+        },
         summary,
     )
 }

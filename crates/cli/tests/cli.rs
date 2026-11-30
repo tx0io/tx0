@@ -311,6 +311,44 @@ fn no_cache_leaves_no_record_of_the_run() {
     }
 }
 
+/// A file that is mostly syntax errors, such as a log with the extension of a script, is not
+/// checked, and every format says so; a script with one broken line is checked as usual.
+#[test]
+fn files_that_are_mostly_syntax_errors_are_skipped_with_a_note() {
+    use std::fmt::Write as _;
+    let fx = Fixture::new();
+    let mut log = String::new();
+    for i in 0..40 {
+        let _ = writeln!(
+            log,
+            "Info seq  [hh:mm:ss:mss] currentDirectory:: /home/src/{i} useCaseSensitiveFileNames:: false"
+        );
+    }
+    fx.write("a/src/log.js", &log);
+    fx.write("a/src/main.js", "function f(x) {\n  var y = x;\n  return y +;\n}\nvar z = 1;\nz = z;\n");
+    // The human format writes the note on standard error.
+    for format in ["json", "sarif"] {
+        let context = Context {
+            cache: fx.path("cache"),
+            no_cache: false,
+            cache_budget: None,
+            timings: false,
+            today: Date { year: 2026, month: 6, day: 1 },
+            console: Console::default(),
+        };
+        let args: Vec<String> = ["check", &fx.arg("a"), "--format", format, "--tier", "all"]
+            .iter()
+            .map(|a| (*a).to_owned())
+            .collect();
+        let mut out = Vec::new();
+        let _ = run(&args, &context, &mut out);
+        let out = String::from_utf8(out).unwrap().replace('\\', "");
+        assert!(out.contains("src/log.js could not be parsed as javascript ("), "{format}: {out}");
+        assert!(out.contains("% of its lines have syntax errors), skipped"), "{format}: {out}");
+        assert!(out.contains("main.js"), "{format}: {out}");
+    }
+}
+
 #[test]
 fn check_rejects_a_broken_configuration() {
     let fx = Fixture::new();

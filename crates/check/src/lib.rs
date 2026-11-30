@@ -579,6 +579,9 @@ pub enum Skip {
     TooLarge(u64),
     /// Its analysis reached a budget, named here (see `tx0_budget`).
     Budget(String),
+    /// Most of it could not be parsed as the language its name says: the language and the
+    /// percent of its lines with syntax errors (see [`tx0_rule::unparsable`]).
+    Unparsable(&'static str, u8),
 }
 
 impl Skipped {
@@ -594,6 +597,9 @@ impl Skipped {
                 size.div_ceil(1 << 20)
             ),
             Skip::Budget(budget) => format!("{path}: {budget}, skipped"),
+            Skip::Unparsable(language, percent) => format!(
+                "{path} could not be parsed as {language} ({percent} % of its lines have syntax errors), skipped"
+            ),
         }
     }
 }
@@ -1364,6 +1370,12 @@ impl Checker {
             }
             analysis
         });
+        if let Some(percent) = analysis.unparsable {
+            let note =
+                Skipped { path: path.to_owned(), reason: Skip::Unparsable(pack.language.name, percent) }
+                    .note();
+            return Some(finish(skipped_analysis(path, &note), path, request.today));
+        }
         Some(finish(analysis, path, request.today))
     }
 
@@ -1496,6 +1508,9 @@ impl Checker {
         let summarize = plan.summarizes();
         let input = |content: Fingerprint, summary| plan.project_input(content, summary);
         if let Some((analysis, weight)) = self.cached(request, &entry.path, key) {
+            if let Some(percent) = analysis.unparsable {
+                return failed(Skip::Unparsable(pack.language.name, percent));
+            }
             return Some(FileOutcome {
                 path: entry.path.clone(),
                 cached: true,
@@ -1555,6 +1570,9 @@ impl Checker {
             Err(budget) => return failed(Skip::Budget(budget)),
         };
         let weight = self.store(request, key, &analysis, sink);
+        if let Some(percent) = analysis.unparsable {
+            return failed(Skip::Unparsable(pack.language.name, percent));
+        }
         if let (Some(_), Some(measures)) = (request.cache, measures) {
             for (key, bytes) in tx0_metrics::cache::entries(request.build, pack.language, &content, &measures)
             {
