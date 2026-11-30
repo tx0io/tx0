@@ -229,6 +229,19 @@ fn simple_stmt(p: &mut Parser<'_>, start: &mut Start) -> bool {
             }
             IMPORT_FROM_STMT
         }
+        // `lazy import` and `lazy from ... import` of Python 3.15: `lazy` is a soft keyword.
+        IDENT if at_word(p, b"lazy") && p.nth_at(1, IMPORT_KW) => {
+            p.bump();
+            import(p);
+            *start = Start::Done;
+            IMPORT_STMT
+        }
+        IDENT if at_word(p, b"lazy") && p.nth_at(1, FROM_KW) => {
+            p.bump();
+            from_import(p, false);
+            *start = Start::Done;
+            IMPORT_FROM_STMT
+        }
         IDENT if at_word(p, b"type") && p.nth_at(1, IDENT) => {
             p.bump();
             p.bump();

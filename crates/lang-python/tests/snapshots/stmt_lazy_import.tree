@@ -1,0 +1,68 @@
+MODULE 0..155
+  IMPORT_STMT 0..16
+    IDENT 0..4 "lazy"
+    IMPORT_KW 5..11 "import"
+    IMPORT_ALIAS 12..16
+      DOTTED_NAME 12..16
+        IDENT 12..16 "json"
+  NEWLINE 16..16 ""
+  IMPORT_STMT 17..46
+    IDENT 17..21 "lazy"
+    IMPORT_KW 22..28 "import"
+    IMPORT_ALIAS 29..41
+      DOTTED_NAME 29..36
+        IDENT 29..31 "os"
+        DOT 31..32 "."
+        IDENT 32..36 "path"
+      AS_KW 37..39 "as"
+      IDENT 40..41 "p"
+    COMMA 41..42 ","
+    IMPORT_ALIAS 43..46
+      DOTTED_NAME 43..46
+        IDENT 43..46 "sys"
+  NEWLINE 46..46 ""
+  IMPORT_FROM_STMT 47..87
+    IDENT 47..51 "lazy"
+    FROM_KW 52..56 "from"
+    DOTTED_NAME 57..68
+      IDENT 57..68 "collections"
+    IMPORT_KW 69..75 "import"
+    IMPORT_ALIAS 76..87
+      IDENT 76..87 "OrderedDict"
+  NEWLINE 87..87 ""
+  IMPORT_FROM_STMT 88..114
+    IDENT 88..92 "lazy"
+    FROM_KW 93..97 "from"
+    DOT 98..99 "."
+    IMPORT_KW 100..106 "import"
+    IMPORT_ALIAS 107..114
+      IDENT 107..114 "sibling"
+  NEWLINE 114..114 ""
+  ASSIGN_STMT 115..123
+    NAME 115..119
+      IDENT 115..119 "lazy"
+    EQ 120..121 "="
+    LITERAL 122..123
+      INT 122..123 "1"
+  NEWLINE 123..123 ""
+  EXPR_STMT 124..137
+    CALL_EXPR 124..137
+      NAME 124..128
+        IDENT 124..128 "lazy"
+      ARG_LIST 128..137
+        L_PAREN 128..129 "("
+        NAME 129..136
+          IDENT 129..136 "import_"
+        R_PAREN 136..137 ")"
+  NEWLINE 137..137 ""
+  ASSIGN_STMT 138..154
+    ATTRIBUTE_EXPR 138..150
+      NAME 138..142
+        IDENT 138..142 "lazy"
+      DOT 142..143 "."
+      IDENT 143..150 "import_"
+    EQ 151..152 "="
+    LITERAL 153..154
+      INT 153..154 "2"
+  NEWLINE 154..154 ""
+  EOF 155..155 ""

@@ -16,8 +16,8 @@
 //! ASSIGN_STMT    = Expr '=' {Expr '='} (Expr | YIELD_EXPR)
 //! ANN_ASSIGN_STMT = Expr ':' Expr ['=' (Expr | YIELD_EXPR)]
 //! AUG_ASSIGN_STMT = Expr AugOp (Expr | YIELD_EXPR)
-//! IMPORT_STMT    = 'import' IMPORT_ALIAS {',' IMPORT_ALIAS}
-//! IMPORT_FROM_STMT = 'from' {'.' | '...'} [DOTTED_NAME] 'import' ('*' | ['('] IMPORT_ALIAS {',' IMPORT_ALIAS} [','] [')'])
+//! IMPORT_STMT    = ['lazy'] 'import' IMPORT_ALIAS {',' IMPORT_ALIAS}
+//! IMPORT_FROM_STMT = ['lazy'] 'from' {'.' | '...'} [DOTTED_NAME] 'import' ('*' | ['('] IMPORT_ALIAS {',' IMPORT_ALIAS} [','] [')'])
 //! IMPORT_ALIAS   = (DOTTED_NAME | IDENT) ['as' IDENT], a bare name after `from ... import`
 //! TYPE_ALIAS_STMT = 'type' IDENT [TYPE_PARAMS] '=' Expr
 //! IF_STMT        = 'if' Expr ':' BLOCK {ELIF_CLAUSE} [ELSE_CLAUSE]
