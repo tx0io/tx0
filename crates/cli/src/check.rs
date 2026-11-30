@@ -603,6 +603,11 @@ impl<'a> Tree<'a> {
                 tx0_check::most_steps(),
                 tx0_budget::FILE_STEPS
             );
+            eprintln!(
+                "most memory held by the analysis of one file: {} of {} MiB",
+                tx0_check::most_held() >> 20,
+                tx0_budget::FILE_MEMORY >> 20
+            );
         }
         if self.context.timings && (report.second_phase.files > 0 || report.second_phase.reused > 0) {
             let s = report.second_phase;

@@ -6,7 +6,7 @@ mod common;
 use std::collections::BTreeSet;
 use std::fs;
 
-use common::{Project, array_at, have_git, json, str_at, u64_at};
+use common::{Project, Run, array_at, have_git, json, str_at, u64_at};
 
 const GO_BAD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
 const GO_GOOD: &str = "package main\n\nfunc main() {}\n";
@@ -764,4 +764,36 @@ fn suppressing_and_explaining_problems_of_suppressions_and_crlf_files() {
         "every line still ends with CRLF: {text:?}"
     );
     assert_eq!(project.tx0(&["check"]).code, Some(0), "suppressed");
+}
+
+/// `TX0_FILE_BUDGET_LOG` names a file that gets the steps and the most bytes held of every
+/// analysed file, and `--timings` gives the largest of both, to calibrate the budgets.
+#[test]
+fn the_work_of_each_file_can_be_logged() {
+    let project = Project::new();
+    project.write("a.go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n");
+    project.write("b.py", "def f(x):\n    return x + 1\n");
+    let log = project.outside("budget.log");
+    let run = Run::from(
+        project
+            .command()
+            .args(["check", "--no-cache", "--timings"])
+            .env("TX0_FILE_BUDGET_LOG", &log)
+            .output()
+            .unwrap(),
+    );
+    assert!(run.stderr.contains("most work in the analysis of one file:"), "{}", run.stderr);
+    assert!(run.stderr.contains("most memory held by the analysis of one file:"), "{}", run.stderr);
+    let text = std::fs::read_to_string(&log).unwrap();
+    let mut paths: Vec<&str> = text
+        .lines()
+        .map(|line| {
+            let fields: Vec<&str> = line.split('\t').collect();
+            assert_eq!(fields.len(), 3, "{line}");
+            assert!(fields[0].parse::<u64>().is_ok() && fields[1].parse::<u64>().is_ok(), "{line}");
+            fields[2]
+        })
+        .collect();
+    paths.sort_unstable();
+    assert_eq!(paths, ["a.go", "b.py"]);
 }

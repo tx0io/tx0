@@ -1795,13 +1795,41 @@ pub fn most_steps() -> u64 {
     MOST_STEPS.load(Ordering::Relaxed)
 }
 
+static MOST_HELD: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// The most bytes the analysis of one file held in this process so far, as
+/// [`tx0_budget::held_peak`] measures them, to compare with [`tx0_budget::FILE_MEMORY`].
+pub fn most_held() -> u64 {
+    MOST_HELD.load(Ordering::Relaxed)
+}
+
+/// The file named by `TX0_FILE_BUDGET_LOG`, if set: every analysed file adds a line with its
+/// steps, the most bytes it held and its path, separated by tabs, to calibrate the budgets
+/// on a corpus.
+fn budget_log() -> Option<&'static std::sync::Mutex<fs::File>> {
+    static LOG: std::sync::OnceLock<Option<std::sync::Mutex<fs::File>>> = std::sync::OnceLock::new();
+    LOG.get_or_init(|| {
+        let path = std::env::var_os("TX0_FILE_BUDGET_LOG")?;
+        fs::OpenOptions::new().create(true).append(true).open(path).ok().map(std::sync::Mutex::new)
+    })
+    .as_ref()
+}
+
 /// Runs `f` within the budgets of one file. Gives the budget if it reached it, and
 /// otherwise its result, or the analysis that reports its panic.
 fn guarded<R>(path: &str, f: impl FnOnce() -> R) -> Result<Result<R, Analysis>, String> {
     let counted = || {
         tx0_budget::scope(|| {
             let done = f();
-            MOST_STEPS.fetch_max(tx0_budget::spent(), Ordering::Relaxed);
+            let (steps, held) = (tx0_budget::spent(), tx0_budget::held_peak());
+            MOST_STEPS.fetch_max(steps, Ordering::Relaxed);
+            MOST_HELD.fetch_max(held, Ordering::Relaxed);
+            if let Some(log) = budget_log()
+                && let Ok(mut log) = log.lock()
+            {
+                use std::io::Write as _;
+                let _ = writeln!(log, "{steps}\t{held}\t{path}");
+            }
             done
         })
     };

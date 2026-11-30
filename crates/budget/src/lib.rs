@@ -71,6 +71,8 @@ struct Active {
     steps: u64,
     optional: u64,
     memory_at_start: i64,
+    /// The most bytes held at a comparison so far.
+    peak: u64,
     deadline: Option<Instant>,
 }
 
@@ -130,6 +132,7 @@ pub fn scope_with<R>(limits: Limits, f: impl FnOnce() -> R) -> R {
         steps: 0,
         optional: 0,
         memory_at_start: memory(),
+        peak: 0,
         deadline: Instant::now().checked_add(limits.time),
     };
     ACTIVE.with(|a| a.set(Some(active)));
@@ -187,16 +190,28 @@ pub fn spent() -> u64 {
     ACTIVE.with(Cell::get).map_or(0, |a| a.steps + pending)
 }
 
+/// The most bytes the current scope has held: the largest of the amounts seen at the
+/// comparisons with the budget so far (every [`EVERY`] units) and now. Zero outside a scope
+/// or without a meter.
+#[must_use]
+pub fn held_peak() -> u64 {
+    ACTIVE.with(Cell::get).map_or(0, |a| {
+        let now = u64::try_from(memory().saturating_sub(a.memory_at_start)).unwrap_or(0);
+        a.peak.max(now)
+    })
+}
+
 #[cold]
 fn compare(units: u64) {
     let Some(mut active) = ACTIVE.with(Cell::get) else { return };
     active.steps += units;
+    let held = memory().saturating_sub(active.memory_at_start);
+    active.peak = active.peak.max(u64::try_from(held).unwrap_or(0));
     ACTIVE.with(|a| a.set(Some(active)));
     let limits = active.limits;
     if active.steps > limits.steps {
         exceed(format!("the analysis exceeded its budget of {} steps", limits.steps));
     }
-    let held = memory().saturating_sub(active.memory_at_start);
     if u64::try_from(held).is_ok_and(|held| held > limits.memory) {
         exceed(format!("the analysis exceeded its budget of {} MiB of memory", limits.memory >> 20));
     }
