@@ -298,3 +298,90 @@ pub fn value(measured: &Measured, duplication: Option<&Duplication>, options: Op
     members.push(("unreadable", array(measured.unreadable.iter().map(|p| text(p)))));
     obj(members)
 }
+
+/// What the units of the shares in [`compact_value`] are.
+pub const UNITS: [(&str, &str); 3] = [
+    ("comment_density", "comment lines per 100 lines of code (a percent of lines of code)"),
+    ("duplication.density", "duplicated lines of code per 100 lines of code (a percent)"),
+    ("length", "lines of code of a function"),
+];
+
+/// The report for the `metrics` tool, which must stay small whatever the scope: the totals,
+/// the `top` functions (the only list of functions), the `top` longest duplicated runs and,
+/// with `files`, at most `max_files` files with their totals and the count of their
+/// functions. Each list says how many it left out.
+#[must_use]
+pub fn compact_value(
+    measured: &Measured,
+    duplication: Option<&Duplication>,
+    options: Options,
+    files: bool,
+    max_files: usize,
+) -> Value {
+    let all_functions: usize = measured.files.iter().map(|f| f.metrics.functions.len()).sum();
+    let top = top_value(measured, options);
+    let shown = match &top {
+        Value::Array(items) => items.len(),
+        _ => 0,
+    };
+    let mut members = vec![
+        ("totals", totals_value(measured)),
+        ("units", obj(UNITS.iter().map(|(name, unit)| (*name, text(unit))).collect())),
+        ("top", top),
+        ("functions_not_listed", count(all_functions - shown)),
+    ];
+    if let Some(d) = duplication {
+        let mut longest: Vec<&Duplicate> = d.duplicates.iter().collect();
+        longest.sort_by(|a, b| b.tokens.cmp(&a.tokens).then_with(|| a.cmp(b)));
+        longest.truncate(options.top);
+        let location = |l: &crate::duplication::Location| {
+            obj(vec![
+                ("path", text(&l.path)),
+                ("first_line", num(l.first_line)),
+                ("last_line", num(l.last_line)),
+            ])
+        };
+        members.push((
+            "duplication",
+            obj(vec![
+                ("code", num(d.code)),
+                ("duplicated", num(d.duplicated)),
+                ("density", percent(d.density())),
+                ("min_tokens", num(d.options.min_tokens)),
+                ("runs", count(d.duplicates.len())),
+                (
+                    "longest",
+                    array(longest.iter().map(|dup| {
+                        obj(vec![
+                            ("copy", location(&dup.copy)),
+                            ("original", location(&dup.original)),
+                            ("tokens", num(dup.tokens)),
+                        ])
+                    })),
+                ),
+                ("runs_not_listed", count(d.duplicates.len() - longest.len())),
+            ]),
+        ));
+    }
+    if files {
+        let listed = measured.files.iter().take(max_files).map(|file| {
+            let m = &file.metrics;
+            obj(vec![
+                ("path", text(&file.path)),
+                ("language", text(file.language)),
+                ("lines", num(m.lines)),
+                ("code", num(m.code)),
+                ("comments", num(m.comments)),
+                ("complexity", num(m.complexity)),
+                ("nesting", num(m.nesting)),
+                ("functions", count(m.functions.len())),
+            ])
+        });
+        members.push(("files", array(listed)));
+        members.push(("files_not_listed", count(measured.files.len().saturating_sub(max_files))));
+    }
+    members.push(("cached", count(measured.cached)));
+    members.push(("generated", count(measured.generated)));
+    members.push(("unreadable", array(measured.unreadable.iter().map(|p| text(p)))));
+    obj(members)
+}

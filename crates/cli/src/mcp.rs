@@ -762,6 +762,7 @@ impl Server<'_> {
             &scope,
             args.integer("top")?,
             args.string("sort")?.as_deref(),
+            args.integer("max_files")?,
         )?;
         Ok(Reply { text, structured: Some(structured) })
     }
@@ -1154,7 +1155,7 @@ fn tools(server: bool) -> Value {
         ),
         tool(
             "metrics",
-            "Measure the tree or some paths: lines of code, comment lines, complexity, nesting (complexity weighted by depth), length and parameters of functions, with totals, the functions that rank highest, and duplicated code. Read-only.",
+            "Measure the tree or some paths: lines of code, comment lines, complexity, nesting (complexity weighted by depth), length and parameters of functions, with totals, the `top` functions that rank highest, and duplicated code. `comment_density` and duplication `density` are percents of lines of code (3.27 means 3.27%); `units` in the result says so. Read-only.",
             crate::quality::METRICS_INPUT,
             None,
         ),
