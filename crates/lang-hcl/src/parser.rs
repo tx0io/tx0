@@ -20,7 +20,11 @@ fn body(p: &mut Parser<'_>, in_block: bool) {
         if p.at_eof() || (in_block && p.at(R_BRACE)) {
             return;
         }
-        if p.at(IDENT) {
+        // A quoted name, as in `"default" = {...}`, is HCL 1, which configurations read
+        // by HCL 1 parsers, as Vault's are, still use.
+        if p.at(STRING) && p.nth_at(1, EQ) {
+            attribute(p);
+        } else if p.at(IDENT) {
             if p.nth_at(1, EQ) {
                 attribute(p);
             } else {

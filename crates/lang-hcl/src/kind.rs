@@ -4,7 +4,7 @@
 //!
 //! ```text
 //! CONFIG_FILE   = {ATTRIBUTE | BLOCK | NEWLINE} EOF
-//! ATTRIBUTE     = IDENT '=' Expr (NEWLINE | EOF)
+//! ATTRIBUTE     = (IDENT | STRING) '=' Expr (NEWLINE | EOF), a STRING name as in HCL 1
 //! BLOCK         = IDENT {STRING | IDENT} '{' {ATTRIBUTE | BLOCK | NEWLINE} '}'
 //! Expr          = CONDITIONAL | BINARY | UNARY | Postfix
 //! CONDITIONAL   = Expr '?' Expr ':' Expr

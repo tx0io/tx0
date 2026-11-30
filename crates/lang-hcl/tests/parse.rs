@@ -100,6 +100,15 @@ fn bodies_and_expressions() {
 }
 
 #[test]
+fn quoted_attribute_names_of_hcl_1_are_attributes() {
+    let tree = clean(
+        "listener \"tcp\" {\n  headers {\n    \"default\" = {\n      \"X-A\" = [\"a\"],\n    }\n    \"307\" = {}\n  }\n}\n",
+    );
+    assert_eq!(tree.root().descendants().filter(|n| n.kind() == ATTRIBUTE).count(), 2);
+    assert!(!check(b"\"x\" {}\n").errors().is_empty(), "a quoted name without `=` is not an attribute");
+}
+
+#[test]
 fn errors_are_kept_beside_what_parses() {
     let tree = check(b"a = \nresource \"x\" {\n  b = [1,\n}\nc = 1\n");
     assert!(!tree.errors().is_empty());
