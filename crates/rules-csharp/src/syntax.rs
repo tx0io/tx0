@@ -588,3 +588,45 @@ pub(crate) fn inside_token(cx: &Context<'_>, offset: u32) -> bool {
 pub(crate) fn text_has(cx: &Context<'_>, needles: &[&str]) -> bool {
     needles.iter().any(|n| cx.text_has(n))
 }
+
+/// Whether code is test code, where calls are often made on purpose with values that would
+/// be mistakes elsewhere: a file the pack takes for tests, a file under a directory named
+/// like a test project in any case (`Test`, `UnitTests`, `Foo.Tests`), or a test method or
+/// a test class.
+pub(crate) fn in_test_code(cx: &Context<'_>, node: SyntaxNode<'_>) -> bool {
+    let test_dir = |dir: &str| {
+        let lower = dir.to_ascii_lowercase();
+        lower == "test"
+            || lower == "tests"
+            || lower.ends_with("tests")
+            || lower.rsplit('.').next() == Some("test")
+    };
+    if cx.in_test_file() || cx.path().split('/').rev().skip(1).any(test_dir) {
+        return true;
+    }
+    node.ancestors().any(|a| {
+        is_test_method(a)
+            || (TYPE_DECLS.contains(&a.kind())
+                && attributes(a)
+                    .iter()
+                    .any(|n| matches!(n.as_str(), "TestFixture" | "TestClass" | "Collection")))
+    })
+}
+
+/// Whether a class may have a base class: its base list has an entry that does not look like
+/// an interface.
+pub(crate) fn has_base_class(ty: SyntaxNode<'_>) -> bool {
+    ty.child(tx0_csharp::kind::BASE_LIST)
+        .into_iter()
+        .flat_map(SyntaxNode::children)
+        .filter(|b| b.kind() == tx0_csharp::kind::BASE_TYPE)
+        .any(|b| {
+            let last = b
+                .descendants()
+                .find(|n| n.kind() == tx0_csharp::kind::NAMED_TYPE)
+                .and_then(|t| t.child_tokens().filter(|t| t.kind() == IDENT).last());
+            let Some(last) = last else { return true };
+            let text = last.text();
+            !(text.len() > 1 && text[0] == b'I' && text[1].is_ascii_uppercase())
+        })
+}

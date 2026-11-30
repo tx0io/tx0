@@ -283,3 +283,55 @@ class Csv
 "#,
     );
 }
+
+#[test]
+fn query_enumerated_twice() {
+    example(
+        "query-enumerated-twice",
+        r#"
+using System.Collections.Generic;
+using System.Linq;
+
+class Orders
+{
+    int Summary(List<int> amounts, List<int> limits)
+    {
+        var large = amounts.Where(a => a > 100);
+        if (large.Any())
+        {
+            return large.Count(); // want "the query `large` is enumerated again here, and runs again"
+        }
+        IEnumerable<int> sorted = from a in amounts orderby a select a;
+        int total = 0;
+        foreach (int limit in limits)
+        {
+            total += sorted.Count(); // want "the query `sorted` is run again on every pass of the loop"
+        }
+        var odd = amounts.Where(a => a % 2 == 1);
+        bool hit = limits.Any(l => odd.Contains(l));
+        return total;
+    }
+
+    List<int> Page(List<int> amounts, int skip)
+    {
+        var query = amounts.Where(a => a > 0);
+        int count = query.Count();
+        var page = query.Skip(skip).Take(10).ToList();
+        var list = amounts.Where(a => a > 1).ToList();
+        int first = list.Count + list.Count();
+        var once = amounts.Select(a => a * 2);
+        foreach (int item in once)
+        {
+            count += item;
+        }
+        var again = amounts.Where(a => a > 2);
+        again = again.ToList();
+        int n = again.Count() + again.Count();
+        var buffer = amounts.Skip(1);
+        int m = buffer.Count() + buffer.Count();
+        return page;
+    }
+}
+"#,
+    );
+}

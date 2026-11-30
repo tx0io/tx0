@@ -1,6 +1,9 @@
 mod common;
+mod fixes;
 
-use common::example;
+use common::{example, example_where_comments_matter};
+use fixes::fixed;
+use tx0_diagnostics::Applicability;
 
 #[test]
 fn reference_equals_value_type() {
@@ -575,6 +578,356 @@ class Fader
     }
 
     void Run(IEnumerator routine) { }
+}
+"#,
+    );
+}
+
+#[test]
+fn loop_runs_once() {
+    example(
+        "loop-runs-once",
+        r#"
+using System.Collections.Generic;
+
+class Scanner
+{
+    int First(int[] items)
+    {
+        for (int i = 0; i < items.Length; i++) // want "this loop ends every pass with `return`, so it runs at most once"
+        {
+            if (items[i] > 0)
+            {
+                items[i] = 0;
+            }
+            return items[i];
+        }
+        return -1;
+    }
+
+    void Drain(Queue<int> queue)
+    {
+        while (queue.Count > 0) // want "this loop ends every pass with `break`, so it runs at most once"
+        {
+            queue.Dequeue();
+            break;
+        }
+    }
+
+    int Retry(Queue<int> queue)
+    {
+        while (queue.Count > 0)
+        {
+            int next = queue.Dequeue();
+            if (next < 0)
+            {
+                continue;
+            }
+            return next;
+        }
+        for (int i = 0; i < 3; i++)
+        {
+            if (i == 2)
+            {
+                break;
+            }
+        }
+        do
+        {
+            if (queue.Count == 0)
+            {
+                break;
+            }
+            queue.Dequeue();
+            break;
+        }
+        while (false);
+        foreach (int item in queue)
+        {
+            return item;
+        }
+        while (queue.Count > 0) // want "this loop ends every pass with `return`, so it runs at most once"
+        {
+            for (int j = 0; j < 2; j++)
+            {
+                continue;
+            }
+            return 1;
+        }
+        return 0;
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn reversed_assign_operator() {
+    example(
+        "reversed-assign-operator",
+        r#"
+class Counter
+{
+    int total;
+    bool open;
+
+    void Add(int n, bool closed)
+    {
+        total =+ n; // want "`=+` assigns `+n`; `+=` may have been meant"
+        total =- 1; // want "`=-` assigns `-1`; `-=` may have been meant"
+        if (open =! closed) // want "`=!` assigns `!closed`; `!=` may have been meant"
+        {
+        }
+        total = -1;
+        total =-1;
+        total = +n;
+        total += n;
+        open = !closed;
+        open =! closed;
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn reversed_assign_operator_fix() {
+    let wrap = |body: &str| {
+        format!("class C\n{{\n    int t;\n    void F(int n)\n    {{\n        {body}\n    }}\n}}\n")
+    };
+    assert_eq!(
+        fixed("reversed-assign-operator", &wrap("t =+ n;")),
+        (wrap("t += n;"), vec![Applicability::Suggestion])
+    );
+    assert_eq!(
+        fixed("reversed-assign-operator", &wrap("t =- 2;")),
+        (wrap("t -= 2;"), vec![Applicability::Suggestion])
+    );
+}
+
+#[test]
+fn misleading_indentation() {
+    example_where_comments_matter(
+        "misleading-indentation",
+        r#"
+class Guard
+{
+    int count;
+
+    void Check(bool ready, int[] items)
+    {
+        if (ready)
+            count++;
+            count--; // want "this statement is indented like the body above it but runs after it"
+        if (ready)
+        count++; // want "this body is not indented deeper than the statement it belongs to"
+        foreach (int item in items)
+            count += item;
+        count = 0;
+        if (ready) count++;
+        count--;
+        for (int i = 0; i < 2; i++)
+        for (int j = 0; j < 2; j++)
+            count++;
+        if (ready)
+            count++;
+        else
+            count--;
+        count = 1;
+        if (ready)
+        {
+            count++;
+        }
+            count--;
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn overwritten_entry() {
+    example(
+        "overwritten-entry",
+        r#"
+using System.Collections.Generic;
+
+class Headers
+{
+    void Fill(Dictionary<int, string> map, int[] slots, int i)
+    {
+        map[1] = "text/html"; // want "`map[1]` is assigned again on the next statement before it is read"
+        map[1] = "application/json";
+        map[2] = "a";
+        map[3] = "b";
+        slots[i] = 1;
+        slots[i] = slots[i] + 1;
+        slots[i++] = 1;
+        slots[i++] = 2;
+        try
+        {
+            slots[0] = 1;
+            slots[0] = 2;
+        }
+        finally
+        {
+        }
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn self_bulk_operation() {
+    example(
+        "self-bulk-operation",
+        r#"
+using System.Collections.Generic;
+using System.Linq;
+
+class Sets
+{
+    void Merge(HashSet<int> seen, HashSet<int> other, List<int> list)
+    {
+        seen.UnionWith(seen); // want "`seen` is passed to its own `UnionWith`, which changes nothing"
+        seen.ExceptWith(seen); // want "`seen` is passed to its own `ExceptWith`, which removes every element"
+        bool same = list.SequenceEqual(list); // want "`list` is passed to its own `SequenceEqual`, which is always true"
+        list.AddRange(list); // want "`list` is passed to its own `AddRange`, which doubles the collection"
+        seen.UnionWith(other);
+        bool both = list.SequenceEqual(other);
+        Next().UnionWith(Next());
+    }
+
+    HashSet<int> Next() => new HashSet<int>();
+}
+"#,
+    );
+}
+
+#[test]
+fn swapped_arguments() {
+    example(
+        "swapped-arguments",
+        r#"
+class Shapes
+{
+    int Area(int width, int height) => width * height;
+
+    int Span(int low, int high)
+    {
+        if (low > high)
+        {
+            return Span(high, low);
+        }
+        return high - low;
+    }
+
+    int Box(int width, int height, int depth)
+    {
+        int a = Area(height, width); // want "`height` and `width` are passed to `Area` in the order of each other's parameters"
+        int c = Area(depth, width);
+        int d = Area(width: height, height: width);
+        return this.Area(height, width) + a + c + d; // want "`height` and `width` are passed to `Area` in the order of each other's parameters"
+    }
+
+    int Both(int width, int height) => Area(width, height) + Area(height, width);
+
+    int Turned(int width, int height)
+    {
+        int reversed = Area(height, width);
+        return reversed;
+    }
+
+    int Ratio(int x, int y, int min, int max) => Scale(y, x) + Clamp(max, min);
+
+    int Scale(int x, int y) => x / y;
+
+    int Clamp(int min, int max) => max - min;
+}
+"#,
+    );
+}
+
+#[test]
+fn static_field_read_before_initialized() {
+    example(
+        "static-field-read-before-initialized",
+        r#"
+using System;
+
+class Limits
+{
+    static readonly int Total = Base * 2; // want "`Base` is read before its initializer below has run"
+    static readonly int Base = 10;
+    static readonly int After = Base + 1;
+    const int Fixed = Later;
+    const int Later = 3;
+    static readonly Func<int> Lazy = () => Max;
+    static readonly int Max = 5;
+    static readonly string Label = nameof(Name);
+    static readonly string Name = "n";
+    static readonly Options Defaults = new Options { Size = 1 };
+    static readonly int Size = 4;
+}
+
+class Options
+{
+    public int Size { get; set; }
+}
+"#,
+    );
+}
+
+#[test]
+fn accessor_wrong_field() {
+    example(
+        "accessor-wrong-field",
+        r#"
+class Box
+{
+    private int _width;
+    private int _height;
+    private int _lastWidth;
+
+    public int Width
+    {
+        get { return _width; }
+        set { _width = value; }
+    }
+
+    public int Height
+    {
+        get { return _width; } // want "the `get` of `Height` returns `_width`, not `_height`"
+        set => this._width = value; // want "the `set` of `Height` assigns `_width`, not `_height`"
+    }
+
+    public int PreviousWidth => _lastWidth;
+
+    public int LastWidth
+    {
+        get { return _lastWidth; }
+    }
+
+    public int Depth
+    {
+        get { return _lastWidth; }
+    }
+}
+
+class Margin
+{
+    private int _top;
+    private int _left;
+
+    public int Top => _top;
+
+    public int Left
+    {
+        get { return _top; }
+    }
+
+    public string Describe() => _left.ToString();
 }
 "#,
     );

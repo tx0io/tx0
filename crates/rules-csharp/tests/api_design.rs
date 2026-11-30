@@ -521,3 +521,324 @@ class Totals
 "#,
     );
 }
+
+#[test]
+fn caller_info_parameter_not_last() {
+    example(
+        "caller-info-parameter-not-last",
+        r#"
+using System.Runtime.CompilerServices;
+
+class Log
+{
+    public void Trace(string message, [CallerMemberName] string member = "", int level = 0) // want "`member` takes caller information but `level` comes after it"
+    {
+    }
+
+    public void Debug(string message, int level = 0, [CallerMemberName] string member = "", [CallerLineNumber] int line = 0)
+    {
+    }
+
+    public void Info(string message, [CallerFilePath] string file = "", params object[] values)
+    {
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn one_way_operation_returns_value() {
+    example(
+        "one-way-operation-returns-value",
+        r#"
+using System.ServiceModel;
+
+[ServiceContract]
+public interface IOrders
+{
+    [OperationContract(IsOneWay = true)]
+    int Submit(string order); // want "one-way operation `Submit` returns `int`"
+
+    [OperationContract(IsOneWay = true)]
+    void Cancel(string order);
+
+    [OperationContract(IsOneWay = false)]
+    int Count();
+
+    [OperationContract]
+    string Status(string order);
+}
+"#,
+    );
+}
+
+#[test]
+fn serialization_callback_signature() {
+    example(
+        "serialization-callback-signature",
+        r#"
+using System.Runtime.Serialization;
+
+[DataContract]
+class Order
+{
+    [OnDeserialized]
+    private void Restore() // want "`[OnDeserialized]` method `Restore` takes 0 parameters"
+    {
+    }
+
+    [OnSerializing]
+    private bool Prepare(StreamingContext context) => true; // want "`[OnSerializing]` method `Prepare` returns `bool`"
+
+    [OnSerialized]
+    private void Done(object context) // want "`[OnSerialized]` method `Done` takes a `object`"
+    {
+    }
+
+    [OnDeserializing]
+    private void Start(StreamingContext context)
+    {
+    }
+
+    [OnDeserialized]
+    internal void Finish(System.Runtime.Serialization.StreamingContext context)
+    {
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn last_error_without_set_last_error() {
+    example(
+        "last-error-without-set-last-error",
+        r#"
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+
+static class Native
+{
+    [DllImport("kernel32.dll")]
+    static extern bool CloseHandle(IntPtr handle);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool FlushFileBuffers(IntPtr handle);
+
+    static void Close(IntPtr handle)
+    {
+        if (!CloseHandle(handle))
+        {
+            int error = Marshal.GetLastWin32Error(); // want "the last error is read after `CloseHandle`, which is declared without `SetLastError = true`"
+        }
+    }
+
+    static void Flush(IntPtr handle)
+    {
+        if (!FlushFileBuffers(handle))
+        {
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
+        if (!CloseHandle(handle))
+        {
+            throw new Win32Exception(); // want "`new Win32Exception()` reads the last error after `CloseHandle`"
+        }
+    }
+
+    static int Last() => Marshal.GetLastWin32Error();
+}
+"#,
+    );
+}
+
+#[test]
+fn equatable_without_object_equality() {
+    example(
+        "equatable-without-object-equality",
+        r#"
+using System;
+
+public class Point : IEquatable<Point> // want "`Point` implements `IEquatable` but overrides neither `Equals(object)` nor `GetHashCode`"
+{
+    public int X;
+
+    public bool Equals(Point other) => other != null && X == other.X;
+}
+
+public class Size : IEquatable<Size> // want "`Size` implements `IEquatable` but does not override `GetHashCode`"
+{
+    public int W;
+
+    public bool Equals(Size other) => other != null && W == other.W;
+
+    public override bool Equals(object obj) => Equals(obj as Size);
+}
+
+public class Color : IEquatable<Color>
+{
+    public int R;
+
+    public bool Equals(Color other) => other != null && R == other.R;
+
+    public override bool Equals(object obj) => Equals(obj as Color);
+
+    public override int GetHashCode() => R;
+}
+
+public class Shade : Color, IEquatable<Shade>
+{
+    public bool Equals(Shade other) => base.Equals(other);
+}
+
+public struct Cell : IEquatable<Cell>
+{
+    public int Row;
+
+    public bool Equals(Cell other) => Row == other.Row;
+}
+"#,
+    );
+}
+
+#[test]
+fn object_identity_in_value_equality() {
+    example(
+        "object-identity-in-value-equality",
+        r#"
+public class Account
+{
+    public int Id;
+
+    public override bool Equals(object obj) => obj is Account other && Id == other.Id;
+
+    public override int GetHashCode() => base.GetHashCode(); // want "`base.GetHashCode()` is the hash of the object's identity, but `Equals` compares values"
+}
+
+public class Order
+{
+    public int Id;
+
+    public override bool Equals(object obj) => base.Equals(obj) && obj is Order other && Id == other.Id; // want "`base.Equals` is reference equality here, so distinct objects are never equal"
+
+    public override int GetHashCode() => Id;
+}
+
+public class Entity
+{
+    public int Id;
+
+    public override bool Equals(object obj) => obj is Entity other && Id == other.Id;
+
+    public override int GetHashCode() => Id;
+}
+
+public class Customer : Entity
+{
+    public string Name;
+
+    public override bool Equals(object obj) => base.Equals(obj) && obj is Customer c && Name == c.Name;
+
+    public override int GetHashCode() => base.GetHashCode();
+}
+
+public class Handle
+{
+    public override string ToString() => base.ToString();
+
+    public override int GetHashCode() => base.GetHashCode();
+}
+"#,
+    );
+}
+
+#[test]
+fn native_charset_mismatch() {
+    example(
+        "native-charset-mismatch",
+        r#"
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+static class Native
+{
+    [DllImport("user32.dll")]
+    static extern bool SetWindowTextW(IntPtr window, string text); // want "`SetWindowTextW` takes UTF-16 text but its strings are marshalled as the default ANSI"
+
+    [DllImport("kernel32.dll", EntryPoint = "GetModuleFileNameW", CharSet = CharSet.Ansi)]
+    static extern int ModuleName(IntPtr module, StringBuilder name, int size); // want "`GetModuleFileNameW` takes UTF-16 text but its strings are marshalled as ANSI"
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int MessageBoxA(IntPtr owner, string text, string caption, uint type); // want "`MessageBoxA` takes ANSI text but its strings are marshalled as Unicode"
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int MessageBoxW(IntPtr owner, string text, string caption, uint type);
+
+    [DllImport("user32.dll")]
+    static extern bool SetWindowTextA(IntPtr window, string text);
+
+    [DllImport("kernel32.dll")]
+    static extern bool DeleteFileW([MarshalAs(UnmanagedType.LPWStr)] string path);
+
+    [DllImport("user32.dll")]
+    static extern IntPtr GetDC(IntPtr window);
+
+    [DllImport("gdi32.dll")]
+    static extern int GetDeviceCapsW(IntPtr dc, int index);
+}
+"#,
+    );
+}
+
+#[test]
+fn hash_code_of_mutable_field() {
+    example(
+        "hash-code-of-mutable-field",
+        r#"
+public class Point
+{
+    public int X;
+    private readonly int y;
+
+    public Point(int y)
+    {
+        this.y = y;
+    }
+
+    public override bool Equals(object obj) => obj is Point p && p.X == X && p.y == y;
+
+    public override int GetHashCode() => y * 31 + X; // want "`GetHashCode` reads `X`, which can change after the object is hashed"
+}
+
+public class Key
+{
+    public string Name { get; set; }
+    public int Id { get; init; }
+
+    public override bool Equals(object obj) => obj is Key k && k.Name == Name;
+
+    public override int GetHashCode() => this.Name.GetHashCode(); // want "`GetHashCode` reads `Name`, which can change after the object is hashed"
+}
+
+public class Fixed
+{
+    public int Id { get; }
+    private readonly string code = "a";
+    private int hits;
+
+    public override bool Equals(object obj) => obj is Fixed f && f.Id == Id;
+
+    public override int GetHashCode() => Id ^ code.GetHashCode();
+}
+
+public class Counter
+{
+    public int Count;
+
+    public override int GetHashCode() => Count;
+}
+"#,
+    );
+}

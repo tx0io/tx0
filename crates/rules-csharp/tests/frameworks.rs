@@ -393,3 +393,40 @@ class Spawner : MonoBehaviour
 "#,
     );
 }
+
+#[test]
+fn js_invokable_not_public() {
+    example(
+        "js-invokable-not-public",
+        r#"
+using System.Threading.Tasks;
+using Microsoft.JSInterop;
+
+public class Interop
+{
+    [JSInvokable]
+    private static Task<int> Count() => Task.FromResult(1); // want "`[JSInvokable]` method `Count` is not public"
+
+    [JSInvokable("Notify")]
+    internal void Notify(string text) // want "`[JSInvokable]` method `Notify` is not public"
+    {
+    }
+
+    [JSInvokable]
+    public void Resize(int width)
+    {
+    }
+
+    private void Helper()
+    {
+    }
+}
+
+public interface ICallbacks
+{
+    [JSInvokable]
+    void Done();
+}
+"#,
+    );
+}

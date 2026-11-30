@@ -495,3 +495,206 @@ class Files
 "#,
     );
 }
+
+#[test]
+fn constant_password_salt() {
+    example(
+        "constant-password-salt",
+        r#"
+using System.Security.Cryptography;
+using System.Text;
+
+class Hasher
+{
+    private static readonly byte[] Pepper = { 1, 2, 3, 4, 5, 6, 7, 8 };
+
+    byte[] Fixed(string password)
+    {
+        using var kdf = new Rfc2898DeriveBytes(password, Encoding.UTF8.GetBytes("salty"), 100000, HashAlgorithmName.SHA256); // want "the salt of this password hash is fixed in the code"
+        return kdf.GetBytes(32);
+    }
+
+    byte[] Zeroed(string password) => Rfc2898DeriveBytes.Pbkdf2(password, new byte[16], 100000, HashAlgorithmName.SHA256, 32); // want "the salt of this password hash is fixed in the code"
+
+    byte[] Field(string password) => Rfc2898DeriveBytes.Pbkdf2(password, Pepper, 100000, HashAlgorithmName.SHA256, 32); // want "the salt of this password hash is fixed in the code"
+
+    byte[] Random(string password)
+    {
+        byte[] salt = new byte[16];
+        RandomNumberGenerator.Fill(salt);
+        return Rfc2898DeriveBytes.Pbkdf2(password, salt, 100000, HashAlgorithmName.SHA256, 32);
+    }
+
+    byte[] Sized(string password)
+    {
+        using var kdf = new Rfc2898DeriveBytes(password, 16, 100000, HashAlgorithmName.SHA256);
+        return kdf.GetBytes(32);
+    }
+
+    byte[] Given(string password, byte[] salt) => Rfc2898DeriveBytes.Pbkdf2(password, salt, 100000, HashAlgorithmName.SHA256, 32);
+}
+"#,
+    );
+}
+
+#[test]
+fn empty_database_password() {
+    example(
+        "empty-database-password",
+        r#"
+class Settings
+{
+    string Main = "Server=db.local;Database=shop;User Id=sa;Password=;"; // want "this connection string logs in with an empty password"
+    string Other = "Host=pg;Username=app;Pwd="; // want "this connection string logs in with an empty password"
+    string Windows = "Server=db.local;Database=shop;Integrated Security=true;Password=;";
+    string Full = "Server=db.local;Database=shop;User Id=app;Password=secret;";
+    string Text = "Password=;";
+}
+"#,
+    );
+}
+
+#[test]
+fn ldap_anonymous_bind() {
+    example(
+        "ldap-anonymous-bind",
+        r#"
+using System.DirectoryServices;
+using System.DirectoryServices.Protocols;
+
+class Directory
+{
+    DirectoryEntry Open(string path)
+    {
+        var entry = new DirectoryEntry(path);
+        entry.AuthenticationType = AuthenticationTypes.None; // want "the directory connection does not authenticate"
+        return new DirectoryEntry(path, null, null, AuthenticationTypes.Anonymous); // want "the directory connection binds anonymously"
+    }
+
+    void Bind(LdapConnection connection)
+    {
+        connection.AuthType = AuthType.Basic; // want "the directory connection sends the password in clear text"
+        connection.AuthType = AuthType.Negotiate;
+        var entry = new DirectoryEntry("LDAP://dc", "u", "p", AuthenticationTypes.Secure);
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn transfer_without_tls() {
+    example(
+        "transfer-without-tls",
+        r#"
+using System.Net.Mail;
+using MailKit.Security;
+
+class Mailer
+{
+    void Send(SmtpClient client, bool tls)
+    {
+        client.EnableSsl = false; // want "the transfer is set to run without TLS"
+        var other = new SmtpClient("mail") { EnableSsl = false }; // want "the transfer is set to run without TLS"
+        client.EnableSsl = true;
+        client.EnableSsl = tls;
+        var options = SecureSocketOptions.None; // want "the mail connection is set to run without TLS"
+        var chosen = tls ? SecureSocketOptions.StartTls : SecureSocketOptions.None;
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn permissive_content_security_policy() {
+    example(
+        "permissive-content-security-policy",
+        r#"
+using Microsoft.AspNetCore.Http;
+
+class Headers
+{
+    void Apply(HttpResponse response)
+    {
+        response.Headers["Content-Security-Policy"] = "default-src 'self'; script-src 'self' 'unsafe-inline'"; // want "the policy allows `'unsafe-inline'` for scripts"
+        response.Headers["Content-Security-Policy"] = "default-src 'self' 'unsafe-eval'"; // want "the policy allows `'unsafe-eval'` for scripts"
+        response.Headers["Content-Security-Policy"] = "default-src 'self'; style-src 'self' 'unsafe-inline'";
+        response.Headers["Content-Security-Policy"] = "script-src 'self' 'nonce-abc123' 'unsafe-inline'";
+        response.Headers["Content-Security-Policy"] = "default-src 'self'";
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn constant_aead_nonce() {
+    example(
+        "constant-aead-nonce",
+        r#"
+using System.Security.Cryptography;
+
+class Sealer
+{
+    private static readonly byte[] Fixed = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+
+    void Seal(AesGcm aes, byte[] plain, byte[] cipher, byte[] tag)
+    {
+        aes.Encrypt(new byte[12], plain, cipher, tag); // want "the nonce of this encryption is fixed in the code, so it repeats"
+        aes.Encrypt(Fixed, plain, cipher, tag); // want "the nonce of this encryption is fixed in the code, so it repeats"
+        var nonce = new byte[12];
+        RandomNumberGenerator.Fill(nonce);
+        aes.Encrypt(nonce, plain, cipher, tag);
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn forwarded_headers_from_any_proxy() {
+    example(
+        "forwarded-headers-from-any-proxy",
+        r#"
+using System.Net;
+using Microsoft.AspNetCore.Builder;
+
+class Startup
+{
+    void Configure(ForwardedHeadersOptions options)
+    {
+        options.KnownNetworks.Clear(); // want "clearing `KnownNetworks` makes forwarded headers trusted from any sender"
+        options.KnownProxies.Clear(); // want "clearing `KnownProxies` makes forwarded headers trusted from any sender"
+        options.KnownProxies.Add(IPAddress.Parse("10.0.0.1"));
+        options.ForwardedHeaders.ToString();
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn https_metadata_not_required() {
+    example(
+        "https-metadata-not-required",
+        r#"
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Hosting;
+
+class Auth
+{
+    void Configure(JwtBearerOptions options, IHostEnvironment env)
+    {
+        options.RequireHttpsMetadata = false; // want "the issuer's signing keys may be fetched over plain HTTP"
+        if (env.IsDevelopment())
+        {
+            options.RequireHttpsMetadata = false;
+        }
+        options.RequireHttpsMetadata = true;
+        options.RequireHttpsMetadata = !env.IsDevelopment();
+    }
+}
+"#,
+    );
+}

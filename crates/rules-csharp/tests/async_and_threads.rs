@@ -425,3 +425,95 @@ class Downloader
 "#,
     );
 }
+
+#[test]
+fn mismatched_unlock() {
+    example(
+        "mismatched-unlock",
+        r#"
+using System.Threading;
+
+class Cache
+{
+    private readonly ReaderWriterLockSlim gate = new ReaderWriterLockSlim();
+    private readonly ReaderWriterLockSlim other = new ReaderWriterLockSlim();
+    private int value;
+
+    public int Read()
+    {
+        gate.EnterReadLock();
+        try
+        {
+            return value;
+        }
+        finally
+        {
+            gate.ExitWriteLock(); // want "`ExitWriteLock` releases a write lock, but this method took the lock in read mode"
+        }
+    }
+
+    public void Write(int next)
+    {
+        gate.EnterWriteLock();
+        try
+        {
+            value = next;
+        }
+        finally
+        {
+            gate.ExitWriteLock();
+        }
+    }
+
+    public void Upgrade(int next)
+    {
+        gate.EnterUpgradeableReadLock();
+        gate.EnterWriteLock();
+        value = next;
+        gate.ExitWriteLock();
+        gate.ExitUpgradeableReadLock();
+        other.EnterReadLock();
+        other.ExitReadLock();
+    }
+
+    public void Release()
+    {
+        gate.ExitReadLock();
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn sta_thread_missing() {
+    example(
+        "sta-thread-missing",
+        r#"
+using System.Windows.Forms;
+
+static class Program
+{
+    static void Main() // want "`Main` starts a Windows Forms message loop without `[STAThread]`"
+    {
+        Application.EnableVisualStyles();
+        Application.Run(new Form());
+    }
+}
+
+static class Tool
+{
+    [System.STAThread]
+    static void Main(string[] args)
+    {
+        Application.Run(new Form());
+    }
+
+    static void Start()
+    {
+        Application.Run(new Form());
+    }
+}
+"#,
+    );
+}

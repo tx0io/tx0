@@ -652,14 +652,18 @@ Weak algorithms, keys and randomness, and TLS without verification.
 | `tx0/csharp:constant-initialization-vector` | recommended | warning | fast | security, cwe-329 | a cipher gets an initialization vector that is all zeros or derived from a literal, so equal messages encrypt equally |
 | `tx0/csharp:dsa-signature` | recommended | warning | fast | security, cwe-327 | DSA is used for signatures, an algorithm that current standards no longer approve |
 | `tx0/csharp:few-key-iterations` | recommended | warning | fast | security, cwe-916 | a key is derived from a password with fewer than 10,000 iterations |
+| `tx0/csharp:https-metadata-not-required` | recommended | warning | fast | security, cwe-319 | the signing keys of an authentication issuer may be fetched over plain HTTP |
 | `tx0/csharp:key-derivation-default-hash` | recommended | warning | fast | security, cwe-916 | `Rfc2898DeriveBytes` is created without a hash algorithm, so it uses SHA-1 |
 | `tx0/csharp:obsolete-tls-version` | recommended | warning | fast | security, cwe-327 | SSL 3.0, TLS 1.0 or TLS 1.1 is selected explicitly, protocols with known attacks |
 | `tx0/csharp:predictable-random-secret` | recommended | warning | fast | security, cwe-338 | `System.Random` produces a token, password, key, salt or nonce, which an attacker can predict |
 | `tx0/csharp:revocation-check-disabled` | recommended | warning | fast | security, cwe-299 | the revocation check of certificates is switched off |
 | `tx0/csharp:rsa-pkcs1-encryption` | recommended | warning | fast | security, cwe-780 | RSA encryption uses PKCS#1 v1.5 padding, which is open to padding oracle attacks |
 | `tx0/csharp:token-validation-disabled` | recommended | warning | fast | security, cwe-347 | a security token check is switched off: issuer, audience, lifetime, signature or HTTPS metadata |
+| `tx0/csharp:transfer-without-tls` | recommended | warning | fast | security, cwe-319 | a mail or file transfer client is set to send without encryption |
 | `tx0/csharp:weak-cipher` | recommended | warning | fast | security, cwe-327 | a weak or obsolete cipher, DES, triple DES or RC2, is used |
 | `tx0/csharp:weak-hash` | recommended | warning | fast | security, cwe-328 | a broken hash algorithm, MD5 or SHA-1, is used |
+| `tx0/csharp:constant-aead-nonce` | strict | warning | fast | security, cwe-323 | an authenticated cipher encrypts with a nonce fixed in the code, which repeats for every message |
+| `tx0/csharp:constant-password-salt` | strict | warning | fast | security, cwe-760 | a password hash is derived with a salt fixed in the code |
 
 #### C++
 
@@ -855,7 +859,9 @@ Authentication, sessions, cookies, CSRF, permissions and privileges.
 |---|---|---|---|---|---|
 | `tx0/csharp:antiforgery-disabled` | recommended | warning | fast | security, cwe-352 | the antiforgery check is switched off for an action, controller or endpoint |
 | `tx0/csharp:cookie-protection-off` | recommended | warning | fast | security, cwe-614 | a cookie is set to be sent without TLS or to be readable by scripts |
+| `tx0/csharp:ldap-anonymous-bind` | recommended | warning | fast | security, cwe-287 | a directory connection binds anonymously or with a clear text password |
 | `tx0/csharp:weak-cookie-policy` | recommended | warning | fast | security, cwe-614 | a cookie policy sends cookies over plain HTTP or lets scripts read them |
+| `tx0/csharp:empty-database-password` | strict | warning | fast | security, cwe-521 | a database connection string in the code has an empty password |
 
 #### C++
 
@@ -1712,6 +1718,8 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/csharp:cors-any-origin` | recommended | warning | fast | security, cwe-942 | a CORS policy allows every origin |
+| `tx0/csharp:forwarded-headers-from-any-proxy` | recommended | warning | fast | security, cwe-348 | the forwarded headers of every sender are trusted, so clients can claim any address |
+| `tx0/csharp:permissive-content-security-policy` | recommended | warning | fast | security, cwe-693 | a content security policy lets pages run inline scripts or code built from strings |
 | `tx0/csharp:unguarded-developer-exception-page` | recommended | warning | fast | security, cwe-489 | the developer exception page is enabled without checking that the app runs in development |
 | `tx0/csharp:assembly-loaded-from-path` | strict | warning | fast | security, cwe-829 | an assembly is loaded from a file path, which runs whatever code is at that path |
 
@@ -2246,6 +2254,7 @@ Errors and exceptions that are ignored, swallowed, too broad or lost.
 | `tx0/csharp:empty-catch` | recommended | warning | fast | smell, cwe-390 | an exception is caught and ignored without a comment |
 | `tx0/csharp:empty-finally` | recommended | warning | fast | smell | a `finally` block is empty |
 | `tx0/csharp:event-raised-without-subscribers-check` | recommended | warning | fast | bug | an event is raised by calling it directly, which throws when nobody has subscribed |
+| `tx0/csharp:last-error-without-set-last-error` | recommended | warning | fast | bug | the last native error is read after a call of a native method that does not save it |
 | `tx0/csharp:reserved-exception-thrown` | recommended | warning | fast | smell | a too general or runtime-reserved exception type is thrown |
 | `tx0/csharp:throw-in-finally` | recommended | warning | fast | bug | a `finally` block throws, which replaces any exception already on its way |
 | `tx0/csharp:throw-in-getter` | recommended | warning | fast | smell | a property getter throws an exception other than the few that a getter is expected to throw |
@@ -2453,10 +2462,12 @@ Races, locks, threads, goroutines, coroutines and async code.
 | `tx0/csharp:lock-on-mutable-field` | recommended | warning | fast | bug | a `lock` takes a field that is assigned again outside the constructors, so threads may lock different objects |
 | `tx0/csharp:lock-on-weak-identity` | recommended | warning | fast | bug | a `lock` takes an object that other code can lock too: `this`, a type or a string |
 | `tx0/csharp:monitor-without-finally` | recommended | warning | fast | bug | `Monitor.Enter` is called outside a `try` whose `finally` calls `Monitor.Exit` |
+| `tx0/csharp:sta-thread-missing` | recommended | warning | fast | bug | the entry point of a Windows Forms application lacks the single-threaded apartment attribute |
 | `tx0/csharp:thread-abort` | recommended | warning | fast | bug | a thread is aborted, suspended or resumed, which can corrupt state or deadlock |
 | `tx0/csharp:unawaited-async-call` | recommended | warning | fast | bug | an `async` method calls a method ending in `Async` as a statement, without awaiting or keeping its task |
 | `tx0/csharp:volatile-compound` | recommended | warning | fast | bug | a `volatile` field is updated with `++`, `--` or a compound assignment, which is not atomic |
 | `tx0/csharp:double-checked-lock-not-volatile` | strict | warning | fast | bug, cwe-609 | a field is initialized with double-checked locking but is not `volatile`, so another thread can see it half built |
+| `tx0/csharp:mismatched-unlock` | strict | warning | fast | bug, concurrency | a reader-writer lock is released in another mode than the one the method took it in |
 
 #### C++
 
@@ -2998,8 +3009,11 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/csharp:stray-semicolon-body` | default | warning | fast | bug | an `if`, `while`, `for` or `foreach` is followed directly by `;`, so its body is empty |
 | `tx0/csharp:wrong-loop-direction` | default | warning | fast | bug | a `for` loop moves its counter away from the bound of its condition |
 | `tx0/csharp:constant-condition` | recommended | warning | fast | bug | an `if` or loop tests the literal `true` or `false` |
+| `tx0/csharp:misleading-indentation` | recommended | warning | fast | bug | the indentation around a body without braces suggests other statements belong to it than do |
 | `tx0/csharp:random-created-in-loop` | recommended | warning | fast | bug | a `Random` is created inside a loop, so instances made in quick succession may give the same numbers |
 | `tx0/csharp:unreachable-statement` | recommended | warning | fast | bug | a statement follows a `return`, `throw`, `break`, `continue` or `goto` in the same block and never runs |
+| `tx0/csharp:loop-runs-once` | strict | warning | fast | bug | a loop body always ends in a jump out of the loop, so it runs at most once |
+| `tx0/csharp:one-way-operation-returns-value` | strict | warning | fast | bug | a one-way service operation declares a return value, which the service host rejects |
 
 #### C++
 
@@ -3305,11 +3319,17 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/csharp:doubled-unary` | recommended | warning | fast | bug | a unary operator is applied twice in a row, as in `!!x` or `- -x` |
 | `tx0/csharp:eager-boolean-operator` | recommended | warning | fast | bug | two comparisons are joined with `&` or `\|`, which evaluate both sides where `&&` and `\|\|` would stop early |
 | `tx0/csharp:empty-guid-created` | recommended | warning | fast | bug | `new Guid()` creates the all-zero GUID, where `Guid.NewGuid()` was likely meant |
+| `tx0/csharp:overwritten-entry` | recommended | warning | fast | bug | an element of a collection is assigned twice in a row with the same key, so the first value is lost |
 | `tx0/csharp:parameter-overwritten-unread` | recommended | warning | fast | bug | a parameter is assigned in the first statement of its method, before its value is ever read |
 | `tx0/csharp:second-service-provider` | recommended | warning | fast | bug | `BuildServiceProvider` is called while services are still being registered, which creates a second container |
+| `tx0/csharp:self-bulk-operation` | recommended | warning | fast | bug | a collection is passed to a set or bulk operation of its own, which is a no-op or has a fixed result |
+| `tx0/csharp:static-field-read-before-initialized` | recommended | warning | fast | bug | a static field initializer reads a static field that is initialized further down, so it sees the default value |
 | `tx0/csharp:task-returned-from-using` | recommended | warning | fast | bug | a method that is not `async` returns a task from inside a `using`, which disposes the resource before the task ends |
 | `tx0/csharp:task-without-scheduler` | recommended | warning | fast | bug | `ContinueWith` or `TaskFactory.StartNew` runs on whatever scheduler is current, as no scheduler is passed |
 | `tx0/csharp:unprotected-semaphore-release` | recommended | warning | fast | bug | a semaphore is released outside a `finally` block, so an exception between wait and release keeps it taken |
+| `tx0/csharp:caller-info-parameter-not-last` | strict | warning | fast | bug | a caller information parameter is followed by an ordinary parameter, which positional calls fill into it |
+| `tx0/csharp:js-invokable-not-public` | strict | warning | fast | bug | a method that script code is to invoke is not public, so the call from script fails at run time |
+| `tx0/csharp:reversed-assign-operator` | strict | warning | fast | bug | an assignment is written `=+`, `=-` or `=!` where a compound operator was likely meant |
 
 #### C++
 
@@ -3692,6 +3712,7 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/csharp:ignored-read-count` | recommended | warning | fast | bug | the number of bytes or characters a `Read` call returns is ignored |
 | `tx0/csharp:log-template-arguments` | recommended | warning | fast | bug | a log message template has a different number of placeholders than arguments |
 | `tx0/csharp:singleton-db-context` | recommended | warning | fast | bug | an Entity Framework `DbContext` is registered as a singleton, though it is not thread-safe |
+| `tx0/csharp:swapped-arguments` | strict | warning | fast | bug | two arguments of a call are named like each other's parameters, so they are likely passed in the wrong order |
 
 #### C++
 
@@ -3884,9 +3905,12 @@ Equality, identity, hashing and comparison.
 | `tx0/csharp:equality-operator-without-equals` | recommended | warning | fast | bug | a type defines `==` but does not override `Equals`, so the two kinds of equality disagree |
 | `tx0/csharp:equals-casts-unchecked` | recommended | warning | fast | bug | `Equals(object)` casts its argument without checking its type, so comparing with another type throws |
 | `tx0/csharp:equals-without-get-hash-code` | recommended | warning | fast | bug | a type overrides `Equals` but not `GetHashCode`, so equal objects may hash differently |
+| `tx0/csharp:equatable-without-object-equality` | recommended | warning | fast | bug | a type implements typed equality but keeps the inherited object equality or hash code, so the two disagree |
 | `tx0/csharp:negative-hash-index` | recommended | warning | fast | bug | a hash code taken modulo a size is used as an index, which is negative for negative hash codes |
+| `tx0/csharp:object-identity-in-value-equality` | recommended | warning | fast | bug | a class that compares values calls object's identity-based hash code or equality from its overrides |
 | `tx0/csharp:recursive-equality-operator` | recommended | error | fast | bug | an `==` or `!=` operator compares its own operands with `==` or `!=`, which calls itself until the stack overflows |
 | `tx0/csharp:floating-point-equality` | strict | warning | fast | bug | a floating-point value is compared with `==` or `!=` to a fractional literal, which rounding rarely matches exactly |
+| `tx0/csharp:hash-code-of-mutable-field` | strict | warning | fast | bug | a hash code is computed from a field that can change while the object is in a hash table |
 
 #### SQL
 
@@ -4284,6 +4308,7 @@ Dates, durations, time zones, locales and character sets.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/csharp:dropped-delay` | default | warning | fast | bug | `Task.Delay` is called without awaiting the task, so nothing waits |
+| `tx0/csharp:native-charset-mismatch` | recommended | warning | fast | bug | a native function for wide or narrow text is declared with the other character set, so its strings are garbled |
 | `tx0/csharp:culture-dependent-parse` | strict | warning | fast | bug | a number or date is parsed with the culture of the current thread, so the same text parses differently on other machines |
 | `tx0/csharp:culture-sensitive-comparison` | strict | warning | fast | bug | strings are compared or searched with the current culture's rules, though no `StringComparison` is given |
 | `tx0/csharp:local-clock-read` | strict | warning | fast | bug | `DateTime.Now` is read, the local time, which jumps with daylight saving time and differs between servers |
@@ -4418,9 +4443,11 @@ Overriding, constructors, cloning, serialization, finalizers and enums.
 |---|---|---|---|---|---|
 | `tx0/csharp:recursive-property` | default | error | fast | bug | a property's accessor reads or assigns the property itself, which recurses until the stack overflows |
 | `tx0/csharp:suppress-finalize-other-object` | default | warning | fast | bug | `GC.SuppressFinalize` is called with something other than `this` |
+| `tx0/csharp:accessor-wrong-field` | recommended | warning | fast | bug | a property accessor reads or writes another field than the one the property is named after |
 | `tx0/csharp:throwing-finalizer` | recommended | warning | fast | bug | a finalizer throws an exception, which ends the process |
 | `tx0/csharp:virtual-call-in-constructor` | recommended | warning | fast | bug | a constructor calls a virtual or abstract method of its own class |
 | `tx0/csharp:flags-enum-values` | strict | warning | fast | bug | a `[Flags]` enum has a member whose value is neither a single bit nor a combination of others |
+| `tx0/csharp:serialization-callback-signature` | strict | warning | fast | bug | a serialization callback does not have the signature the serializer calls, so serializing fails at run time |
 | `tx0/csharp:setter-ignores-value` | strict | warning | fast | bug | a property's setter never uses `value`, so the assigned value is lost |
 
 #### C++
@@ -4822,6 +4849,7 @@ I/O, queries, network clients, blocking calls and device sensors.
 | `tx0/csharp:blocking-in-async` | recommended | warning | fast | bug, performance | an `async` method blocks on a task or sleeps instead of awaiting |
 | `tx0/csharp:blocking-wait-all-in-async` | recommended | warning | fast | bug, performance | an `async` method waits with `Task.WaitAll` or `Task.WaitAny`, which block the thread where `WhenAll` and `WhenAny` would await |
 | `tx0/csharp:new-http-client` | recommended | warning | fast | performance, bug | an `HttpClient` is created for a single use, which can exhaust sockets |
+| `tx0/csharp:query-enumerated-twice` | recommended | warning | fast | bug, performance | a deferred LINQ query held in a local is enumerated more than once, so it runs again each time |
 | `tx0/csharp:save-changes-in-async` | recommended | warning | fast | performance | an `async` method calls `SaveChanges`, which blocks on the database where `SaveChangesAsync` would not |
 | `tx0/csharp:save-changes-in-loop` | recommended | warning | fast | performance | `SaveChanges` is called inside a loop, so each round trip saves one change |
 | `tx0/csharp:interpolated-log-message` | strict | warning | fast | performance, smell | a log message is built with string interpolation instead of a template |

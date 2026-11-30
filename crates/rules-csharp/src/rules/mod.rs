@@ -7,6 +7,7 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::Rule;
 
 mod abs_of_hash_code;
+mod accessor_wrong_field;
 mod antiforgery_disabled;
 mod append_of_concatenation;
 mod append_of_to_string;
@@ -30,6 +31,7 @@ mod bool_literal_comparison;
 mod bool_literal_operand;
 mod boolean_assert_of_comparison;
 mod boolean_ternary;
+mod caller_info_parameter_not_last;
 mod case_conversion_comparison;
 mod cast_after_as;
 mod catch_null_reference;
@@ -48,10 +50,12 @@ mod component_parameter_not_public;
 mod component_parameter_with_logic;
 mod concrete_list_in_public_api;
 mod conditional_null_fallback;
+mod constant_aead_nonce;
 mod constant_array_argument;
 mod constant_assertion;
 mod constant_condition;
 mod constant_initialization_vector;
+mod constant_password_salt;
 mod cookie_protection_off;
 mod cors_any_origin;
 mod count_asserted_zero;
@@ -83,6 +87,7 @@ mod else_after_return;
 mod empty_array_allocation;
 mod empty_block;
 mod empty_catch;
+mod empty_database_password;
 mod empty_finalizer;
 mod empty_finally;
 mod empty_guid_created;
@@ -94,6 +99,7 @@ mod equality_operator_without_equals;
 mod equals_casts_unchecked;
 mod equals_null;
 mod equals_without_get_hash_code;
+mod equatable_without_object_equality;
 mod event_raised_without_subscribers_check;
 mod exception_details_in_response;
 mod exception_name_suffix;
@@ -113,12 +119,15 @@ mod flags_enum_without_zero;
 mod floating_point_equality;
 mod format_arguments;
 mod format_without_placeholders;
+mod forwarded_headers_from_any_proxy;
 mod gc_collect;
 mod general_catch;
 mod goto_statement;
 mod hardcoded_credential;
+mod hash_code_of_mutable_field;
 mod header_added_twice_throws;
 mod high_complexity;
+mod https_metadata_not_required;
 mod identical_branches;
 mod identical_operands;
 mod identity_select;
@@ -140,9 +149,12 @@ mod integer_division;
 mod interface_without_i_prefix;
 mod interpolated_log_message;
 mod interpolation_without_holes;
+mod js_invokable_not_public;
 mod key_derivation_default_hash;
 mod keys_contains;
 mod lambda_unsubscribe;
+mod last_error_without_set_last_error;
+mod ldap_anonymous_bind;
 mod ldap_filter_from_strings;
 mod linq_on_indexable;
 mod literal_crypto_key;
@@ -160,6 +172,7 @@ mod long_parameter_list;
 mod lookup_then_index;
 mod loop_condition_unchanged;
 mod loop_counter_assigned;
+mod loop_runs_once;
 mod loop_steps_other_variable;
 mod many_methods;
 mod many_returns;
@@ -167,10 +180,13 @@ mod many_type_parameters;
 mod materialized_to_count;
 mod method_name_casing;
 mod midpoint_rounding_default;
+mod misleading_indentation;
+mod mismatched_unlock;
 mod modified_while_iterating;
 mod monitor_without_finally;
 mod mutable_static_field;
 mod nan_comparison;
+mod native_charset_mismatch;
 mod negated_comparison;
 mod negative_hash_index;
 mod negative_size_check;
@@ -183,20 +199,25 @@ mod null_dereferenced_when_null;
 mod null_or_empty_written_out;
 mod null_task_returned;
 mod nullable_value_unchecked;
+mod object_identity_in_value_equality;
 mod obsolete_tls_version;
 mod obsolete_without_message;
 mod odd_test_with_one;
+mod one_way_operation_returns_value;
 mod out_parameter;
 mod overwritten_before_read;
+mod overwritten_entry;
 mod overwritten_increment;
 mod parallel_loop_shared_collection;
 mod parameter_overwritten_unread;
+mod permissive_content_security_policy;
 mod predictable_random_secret;
 mod predictable_temp_file;
 mod process_exit_in_library;
 mod public_abstract_constructor;
 mod public_field;
 mod public_nested_type;
+mod query_enumerated_twice;
 mod random_created_in_loop;
 mod raw_html_from_value;
 mod readonly_static_literal;
@@ -217,6 +238,7 @@ mod reserved_exception_thrown;
 mod rethrow_loses_stack;
 mod return_of_fresh_local;
 mod returned_postfix_increment;
+mod reversed_assign_operator;
 mod revocation_check_disabled;
 mod rooted_path_combined;
 mod rounded_integer_division;
@@ -227,6 +249,8 @@ mod save_changes_in_loop;
 mod sealed_type_protected_member;
 mod second_service_provider;
 mod self_assignment;
+mod self_bulk_operation;
+mod serialization_callback_signature;
 mod settable_collection_property;
 mod setter_ignores_value;
 mod several_declarators;
@@ -241,7 +265,9 @@ mod sleep_in_test;
 mod small_switch;
 mod sort_then_reverse;
 mod sql_from_strings;
+mod sta_thread_missing;
 mod start_new_async_lambda;
+mod static_field_read_before_initialized;
 mod static_field_set_by_instance;
 mod static_holder_class;
 mod static_member_of_generic_type;
@@ -249,6 +275,7 @@ mod stray_semicolon_body;
 mod string_concat_in_loop;
 mod suppress_finalize_other_object;
 mod swapped_argument_exception_arguments;
+mod swapped_arguments;
 mod switch_without_default;
 mod sync_over_async;
 mod taint_flows;
@@ -271,6 +298,7 @@ mod throwing_finalizer;
 mod to_string_returns_null;
 mod token_none_despite_parameter;
 mod token_validation_disabled;
+mod transfer_without_tls;
 mod type_check_then_cast;
 mod type_filter_then_cast;
 mod type_name_casing;
@@ -389,6 +417,8 @@ fn concurrency() -> Vec<Box<dyn Rule>> {
         Box::new(thread_abort::ThreadAbort::new()),
         Box::new(lambda_unsubscribe::LambdaUnsubscribe::new()),
         Box::new(gc_collect::GcCollect::new()),
+        Box::new(mismatched_unlock::MismatchedUnlock::new()),
+        Box::new(sta_thread_missing::StaThreadMissing::new()),
     ]
 }
 
@@ -410,6 +440,11 @@ fn library_contracts() -> Vec<Box<dyn Rule>> {
         Box::new(new_http_client::NewHttpClient::new()),
         Box::new(debug_assert_effect::DebugAssertEffect::new()),
         Box::new(array_to_string::ArrayToString::new()),
+        Box::new(caller_info_parameter_not_last::CallerInfoParameterNotLast::new()),
+        Box::new(one_way_operation_returns_value::OneWayOperationReturnsValue::new()),
+        Box::new(serialization_callback_signature::SerializationCallbackSignature::new()),
+        Box::new(last_error_without_set_last_error::LastErrorWithoutSetLastError::new()),
+        Box::new(native_charset_mismatch::NativeCharsetMismatch::new()),
     ]
 }
 
@@ -454,6 +489,9 @@ fn design() -> Vec<Box<dyn Rule>> {
         Box::new(collapsible_if::CollapsibleIf::new()),
         Box::new(goto_statement::GotoStatement::new()),
         Box::new(task_comment::TaskComment::new()),
+        Box::new(equatable_without_object_equality::EquatableWithoutObjectEquality::new()),
+        Box::new(object_identity_in_value_equality::ObjectIdentityInValueEquality::new()),
+        Box::new(hash_code_of_mutable_field::HashCodeOfMutableField::new()),
     ]
 }
 
@@ -524,6 +562,14 @@ fn values_and_conditions() -> Vec<Box<dyn Rule>> {
         Box::new(rooted_path_combined::RootedPathCombined::new()),
         Box::new(midpoint_rounding_default::MidpointRoundingDefault::new()),
         Box::new(delegate_begin_invoke::DelegateBeginInvoke::new()),
+        Box::new(loop_runs_once::LoopRunsOnce::new()),
+        Box::new(reversed_assign_operator::ReversedAssignOperator::new()),
+        Box::new(misleading_indentation::MisleadingIndentation::new()),
+        Box::new(overwritten_entry::OverwrittenEntry::new()),
+        Box::new(self_bulk_operation::SelfBulkOperation::new()),
+        Box::new(swapped_arguments::SwappedArguments::new()),
+        Box::new(static_field_read_before_initialized::StaticFieldReadBeforeInitialized::new()),
+        Box::new(accessor_wrong_field::AccessorWrongField::new()),
     ]
 }
 
@@ -663,6 +709,14 @@ fn security_settings() -> Vec<Box<dyn Rule>> {
         Box::new(dsa_signature::DsaSignature::new()),
         Box::new(revocation_check_disabled::RevocationCheckDisabled::new()),
         Box::new(world_writable_file_mode::WorldWritableFileMode::new()),
+        Box::new(constant_password_salt::ConstantPasswordSalt::new()),
+        Box::new(empty_database_password::EmptyDatabasePassword::new()),
+        Box::new(ldap_anonymous_bind::LdapAnonymousBind::new()),
+        Box::new(transfer_without_tls::TransferWithoutTls::new()),
+        Box::new(permissive_content_security_policy::PermissiveContentSecurityPolicy::new()),
+        Box::new(constant_aead_nonce::ConstantAeadNonce::new()),
+        Box::new(forwarded_headers_from_any_proxy::ForwardedHeadersFromAnyProxy::new()),
+        Box::new(https_metadata_not_required::HttpsMetadataNotRequired::new()),
     ]
 }
 
@@ -687,6 +741,7 @@ fn frameworks() -> Vec<Box<dyn Rule>> {
         Box::new(unity_object_null_propagation::UnityObjectNullPropagation::new()),
         Box::new(unity_object_created_with_new::UnityObjectCreatedWithNew::new()),
         Box::new(unity_method_by_name::UnityMethodByName::new()),
+        Box::new(js_invokable_not_public::JsInvokableNotPublic::new()),
     ]
 }
 
@@ -733,6 +788,7 @@ fn collections_and_strings() -> Vec<Box<dyn Rule>> {
         Box::new(culture_sensitive_comparison::CultureSensitiveComparison::new()),
         Box::new(local_clock_read::LocalClockRead::new()),
         Box::new(constant_array_argument::ConstantArrayArgument::new()),
+        Box::new(query_enumerated_twice::QueryEnumeratedTwice::new()),
     ]
 }
 
