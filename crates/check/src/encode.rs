@@ -19,7 +19,7 @@ use tx0_rule::Analysis;
 pub(crate) const DOMAIN: &str = "tx0 check analysis v3";
 
 const MAGIC: &[u8; 4] = b"tx0a";
-const VERSION: u8 = 5;
+const VERSION: u8 = 6;
 
 /// Writes the body first, collecting strings, then puts the table in front.
 #[derive(Default)]
@@ -186,6 +186,7 @@ pub(crate) fn analysis(a: &Analysis) -> Vec<u8> {
         previous = *offset;
     }
     e.number(a.unparsable.map_or(0, |percent| u64::from(percent) + 1));
+    e.number(u64::from(a.minified));
 
     let size: usize = e.strings.iter().map(|s| s.len() + 2).sum();
     let mut out = Vec::with_capacity(MAGIC.len() + 1 + 4 + size + e.body.len());
@@ -376,6 +377,11 @@ pub(crate) fn decode(bytes: &[u8]) -> Option<Analysis> {
         unparsable: match d.number()? {
             0 => None,
             n => Some(u8::try_from(n - 1).ok()?),
+        },
+        minified: match d.number()? {
+            0 => false,
+            1 => true,
+            _ => return None,
         },
     };
     (d.at == bytes.len()).then_some(analysis)

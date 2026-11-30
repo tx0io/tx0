@@ -207,7 +207,8 @@ Flow's type annotations.
 
 Some files are left out of a check without a note, because their findings could not be
 fixed where they are: copies of other projects (directories such as `vendor`,
-`third_party` or `node_modules`), minified and bundled files, and files that say a tool
+`third_party` or `node_modules`), minified and bundled files by their names (`app.min.js`,
+`vendor-bundle.js`), and files that say a tool
 wrote them, with a comment such as `Code generated ... DO NOT EDIT` or `@generated` at the
 top. Language packs add the conventions of their language, such as Go's `testdata`
 directories or the output of the TypeScript compiler.
@@ -223,4 +224,9 @@ next run:
   anything have a syntax error, the file is taken to be in another language or none, such
   as a log saved with the extension of a script, and no rules run on it. The note gives
   the share of lines. `TX0_UNPARSABLE_PERCENT` sets the threshold (`100` turns this off).
-  A file with fewer errors is checked, with a note that its findings may be incomplete.
+  A file with fewer errors is checked, with a note that its findings may be incomplete;
+- minified scripts and style sheets (`.js`, `.mjs`, `.cjs`, `.css`) whatever their names:
+  in the first 256 KiB, lines longer than 500 bytes hold at least half of the bytes, and
+  fewer than one byte in ten is whitespace. The human and agent formats name up to three
+  such files and count the others on one line (`tx0 check FILE` names a file it was asked
+  for); JSON and SARIF have one note per file.
