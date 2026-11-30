@@ -12,6 +12,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[dependencies]
+tx0-budget.workspace = true
+
 [dev-dependencies]
 tx0-sys = { path = "../sys" }
 tx0-testkit = { path = "../testkit" }

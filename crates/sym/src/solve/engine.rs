@@ -405,6 +405,9 @@ impl Engine {
             return Some(n);
         }
         let mut best: Option<(bool, u64, u32)> = None;
+        // A scan of every class for each split is work outside the solver's own steps,
+        // which only the budget of the file bounds.
+        tx0_budget::step(u32::try_from(self.nodes.len()).unwrap_or(u32::MAX));
         for i in 0..self.nodes.len() as u32 {
             if self.find(i) != i {
                 continue;
@@ -1052,6 +1055,7 @@ impl Engine {
     fn separate(&mut self, n: u32) -> Step {
         let r = self.find(n);
         let Some(c) = self.doms[r as usize].singleton() else { return Ok(()) };
+        tx0_budget::step(u32::try_from(self.diseqs.len()).unwrap_or(u32::MAX));
         for i in 0..self.diseqs.len() {
             let (x, y) = self.diseqs[i];
             let other = if self.find(x) == r {

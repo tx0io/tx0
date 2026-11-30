@@ -1226,6 +1226,7 @@ dependencies = [
 name = "tx0-sym"
 version = "0.1.0"
 dependencies = [
+ "tx0-budget",
  "tx0-sys",
  "tx0-testkit",
 ]
