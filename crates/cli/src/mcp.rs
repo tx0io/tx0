@@ -607,15 +607,31 @@ impl Server<'_> {
             gone: &[],
             sources: &sources,
         });
+        let mut members = vec![("summary", summary_json(&summary))];
         if report.syntax_errors > 0 {
-            let _ = writeln!(out, "note: {}", crate::report::incomplete(&path));
+            // Findings stop being reliable where the parse goes wrong, so "no findings" would
+            // read as clean when it is not.
+            let first = first_syntax_error(&self.checker, &path, &content);
+            let note = match first {
+                Some(line) => format!(
+                    "{path} does not parse: the first syntax error is on line {line}; findings from there on may be missing, so the content is not known to be clean"
+                ),
+                None => crate::report::incomplete(&path),
+            };
+            let _ = writeln!(out, "note: {note}");
+            members.push((
+                "syntax_errors",
+                obj(vec![
+                    ("count", count(report.syntax_errors)),
+                    ("first_line", first.map_or(Value::Null, num)),
+                    ("note", text(&note)),
+                ]),
+            ));
         }
         let refs: Vec<&Finding> = findings.iter().collect();
         let id_refs: Vec<&str> = ids.iter().map(String::as_str).collect();
-        let structured = obj(vec![
-            ("summary", summary_json(&summary)),
-            ("findings", findings_json(&refs, &id_refs, None, &sources)),
-        ]);
+        members.insert(1, ("findings", findings_json(&refs, &id_refs, None, &sources)));
+        let structured = obj(members);
         Ok(Reply { text: out, structured: Some(structured) })
     }
 
@@ -1126,6 +1142,14 @@ fn findings_json(
     Value::Array(items.collect())
 }
 
+/// The one-based line of the first syntax error the language of `path` finds in `text`.
+fn first_syntax_error(checker: &Checker, path: &str, text: &str) -> Option<u32> {
+    let pack = checker.packs().iter().find(|pack| pack.handles(path))?;
+    let tree = (pack.parse)(text.as_bytes());
+    let start = tree.errors().iter().map(|e| e.range.start).min()?;
+    Some(LineIndex::new(text).line_column(start).0 + 1)
+}
+
 /// The fix of a finding with its diff, or null.
 fn fix_json(finding: &Finding, id: &str, source: &str, index: &LineIndex) -> Value {
     finding.fix.as_ref().map_or(Value::Null, |fix| {
@@ -1247,7 +1271,7 @@ fn tools(server: bool) -> Value {
         ),
         tool(
             "check_text",
-            "Check content that is not saved yet, as if it were the file at `path`. Returns the findings of that content in the same form as `check`.",
+            "Check content that is not saved yet, as if it were the file at `path`. Returns the findings of that content in the same form as `check`, and says when the content does not parse and from which line on findings may be missing.",
             r#"{"type":"object","properties":{"path":{"type":"string","description":"the file the content belongs to, relative to the root"},"text":{"type":"string","description":"the whole content of the file"},"max_findings":{"type":"integer","minimum":0,"description":"show at most this many findings (default 50, 0 for all)"}},"required":["path","text"]}"#,
             Some(REPORT_OUTPUT),
         ),
@@ -1346,7 +1370,8 @@ const CHECK_INPUT: &str = r#"{"type":"object","properties":{
 const REPORT_OUTPUT: &str = r#"{"type":"object","properties":{
 "summary":{"type":"object","properties":{"findings":{"type":"integer"},"errors":{"type":"integer"},"warnings":{"type":"integer"},"notes":{"type":"integer"},"files":{"type":"integer"},"omitted":{"type":"integer"},"new":{"type":"integer"},"fixed":{"type":"integer"},"in_baseline":{"type":"integer"},"gate":{"type":"object","properties":{"passed":{"type":"boolean"},"failed":{"type":"array","items":{"type":"string"}}}}},"required":["findings","errors","warnings","notes","files","omitted"]},
 "findings":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"rule":{"type":"string"},"severity":{"type":"string","enum":["error","warning","note"]},"path":{"type":"string"},"line":{"type":"integer"},"column":{"type":"integer"},"end_line":{"type":"integer"},"end_column":{"type":"integer"},"message":{"type":"string"},"notes":{"type":"array","items":{"type":"string"}},"labels":{"type":"array"},"fix":{"type":["object","null"]},"status":{"type":"string","enum":["new","open"]}},"required":["id","rule","severity","path","line","column","message"]}},
-"fixed":{"type":"array","items":{"type":"object"}}},"required":["summary","findings"]}"#;
+"fixed":{"type":"array","items":{"type":"object"}},
+"syntax_errors":{"type":"object","description":"present when the content does not parse","properties":{"count":{"type":"integer"},"first_line":{"type":["integer","null"]},"note":{"type":"string"}}}},"required":["summary","findings"]}"#;
 
 const FIX_OUTPUT: &str = r#"{"type":"object","properties":{"applied":{"type":"boolean","description":"whether files were written"},"reason":{"type":["string","null"],"description":"why nothing was written"},"needs_unsafe":{"type":"array","items":{"type":"string"},"description":"ids whose fix may change behaviour and needs unsafe: true"},"fixes":{"type":"integer"},"files":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"fixes":{"type":"integer"}}}},"ids":{"type":"array","items":{"type":"string"}},"skipped":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"reason":{"type":"string"}}}},"diff":{"type":"string"}},"required":["applied","reason","needs_unsafe","fixes","files","ids","skipped","diff"]}"#;
 
