@@ -58,7 +58,7 @@ const UNSEEN_FOR_STORE: usize = 16;
 
 const PROTOCOL_VERSIONS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
-const INSTRUCTIONS: &str = "tx0 is a static analyzer. After editing files, call `check_changed`: it reports the problems your changes introduced in this session, each with an id, a one-line why and a fix where one is known; problems that were there before are left out and are not yours to fix unless asked. Findings under hints are less certain. Apply a fix with `fix` (id), see why and the corrected code with `explain` (id), and if a finding is wrong or intended, call `suppress` (id, reason) instead of writing suppression comments yourself. `rules_for` lists the rules that run on a file. For content not saved yet, use `check_text`.";
+const INSTRUCTIONS: &str = "tx0 is a static analyzer. After editing files, call `check_changed`: it reports the problems your changes introduced since this session started (not since the last commit), each with an id, a one-line why and a fix where one is known; problems that were there before are left out and are not yours to fix unless asked. Findings under hints are less certain. Apply a fix with `fix` (id), see why and the corrected code with `explain` (id), and if a finding is wrong or intended, call `suppress` (id, reason) instead of writing suppression comments yourself. `rules_for` lists the rules that run on a file. For content not saved yet, use `check_text`.";
 
 /// Rules `rules` lists per call by default, and at most.
 const RULES_LIMIT: usize = 50;
@@ -399,7 +399,15 @@ impl Server<'_> {
             };
             return Ok(Reply {
                 text,
-                structured: Some(changed_json(&tree, &[], &[], &Introduced::default(), 0, 0)),
+                structured: Some(changed_json(
+                    &tree,
+                    &[],
+                    &[],
+                    &Introduced::default(),
+                    0,
+                    0,
+                    &Sources::new(),
+                )),
             });
         }
         let checked = tree.check(&scope).map_err(|e| describe(&e))?;
@@ -423,7 +431,15 @@ impl Server<'_> {
             budget,
             "check_changed with a larger budget",
         );
-        let structured = changed_json(&tree, &checked.all, &checked.ids, &found, rendered.shown, scope.len());
+        let structured = changed_json(
+            &tree,
+            &checked.all,
+            &checked.ids,
+            &found,
+            rendered.shown,
+            scope.len(),
+            &checked.sources(),
+        );
         let mut text = rendered.text;
         for skipped in &checked.report.skipped {
             let _ = writeln!(text, "note: {}", skipped.note());
@@ -961,7 +977,8 @@ fn since(args: &Args<'_>) -> Result<Option<(String, bool)>, String> {
     }
 }
 
-/// The structured content of `check_changed`: counts and the findings shown, small.
+/// The structured content of `check_changed`: counts and the findings the text shows, each
+/// with its place, its line and the diff of its fix, as the text has them.
 fn changed_json(
     tree: &Tree<'_>,
     findings: &[Finding],
@@ -969,20 +986,42 @@ fn changed_json(
     found: &Introduced,
     shown: usize,
     files: usize,
+    sources: &dyn SourceTexts,
 ) -> Value {
     let blocking = found.blocking();
+    // The findings shown are few and ranked across files; each file is read once.
+    let mut texts: HashMap<&str, (String, LineIndex)> = HashMap::new();
     let items = found.items[..shown.min(found.items.len())].iter().map(|item| {
         let f = &findings[item.index];
+        let id = &ids[item.index];
+        let (source, index) = texts.entry(f.path.as_str()).or_insert_with(|| {
+            let source = sources.text(&f.path).map(std::borrow::Cow::into_owned).unwrap_or_default();
+            let index = LineIndex::new(&source);
+            (source, index)
+        });
+        let at = |offset: u32| {
+            let p = index.position(source, offset);
+            (p.line + 1, p.column_utf8 + 1)
+        };
+        let (line, column) = at(f.span.start);
+        let (end_line, end_column) = at(f.span.end);
+        let line_text = tx0_diagnostics::source_line(source, index, f.span);
         obj(vec![
-            ("id", text(&ids[item.index])),
+            ("id", text(id)),
             ("rule", text(&f.rule)),
             ("level", text(f.severity.as_str())),
             ("certainty", text(item.certainty.as_str())),
             ("blocking", Value::Bool(item.blocking)),
             ("path", text(&f.path)),
+            ("line", num(line)),
+            ("column", num(column)),
+            ("end_line", num(end_line)),
+            ("end_column", num(end_column)),
+            ("source", line_text.as_deref().map_or(Value::Null, text)),
             ("message", text(&f.message)),
             ("why", text(&introduced::why(tree.checker, f))),
             ("fixable", Value::Bool(f.fix.is_some())),
+            ("fix", fix_json(f, id, source, index)),
         ])
     });
     obj(vec![
@@ -1077,28 +1116,7 @@ fn findings_json(
                         .collect(),
                 ),
             ),
-            (
-                "fix",
-                f.fix.as_ref().map_or(Value::Null, |fix| {
-                    let diff = edit_hunks_indexed(source, index, &fix.edits, 0).unwrap_or_default();
-                    let mut members = vec![
-                        ("applicability", text(fix.applicability.as_str())),
-                        ("description", text(&fix.description)),
-                    ];
-                    // A fix on a minified line would repeat the whole line twice per finding.
-                    if diff.lines().any(|line| line.len() > DIFF_LINE_BYTES) {
-                        let id = ids.get(i).copied().unwrap_or("");
-                        members.push(("diff", text("")));
-                        members.push((
-                            "diff_omitted",
-                            text(&format!("lines too long to show; tx0 fix --finding {id} --dry-run --diff")),
-                        ));
-                    } else {
-                        members.push(("diff", text(&diff)));
-                    }
-                    obj(members)
-                }),
-            ),
+            ("fix", fix_json(f, ids.get(i).copied().unwrap_or(""), source, index)),
         ];
         if let Some(status) = status.and_then(|s| s.get(i)) {
             members.push(("status", text(status.as_str())));
@@ -1106,6 +1124,28 @@ fn findings_json(
         obj(members)
     });
     Value::Array(items.collect())
+}
+
+/// The fix of a finding with its diff, or null.
+fn fix_json(finding: &Finding, id: &str, source: &str, index: &LineIndex) -> Value {
+    finding.fix.as_ref().map_or(Value::Null, |fix| {
+        let diff = edit_hunks_indexed(source, index, &fix.edits, 0).unwrap_or_default();
+        let mut members = vec![
+            ("applicability", text(fix.applicability.as_str())),
+            ("description", text(&fix.description)),
+        ];
+        // A fix on a minified line would repeat the whole line twice per finding.
+        if diff.lines().any(|line| line.len() > DIFF_LINE_BYTES) {
+            members.push(("diff", text("")));
+            members.push((
+                "diff_omitted",
+                text(&format!("lines too long to show; tx0 fix --finding {id} --dry-run --diff")),
+            ));
+        } else {
+            members.push(("diff", text(&diff)));
+        }
+        obj(members)
+    })
 }
 
 /// The arguments of a tool call, checked for their types.
@@ -1187,7 +1227,7 @@ fn tools(server: bool) -> Value {
     let mut tools = vec![
         tool(
             "check_changed",
-            "Report what your changes introduced: findings in the files changed since this session started (or since the git revision `since`) that those files did not have before. Ranked, blocking findings first and less certain ones as hints; each with an id, line, a one-line why and the fix as a diff when known. Call it after editing.",
+            "Report what your changes introduced: findings in the files changed since this MCP session started (or since the git revision `since`) that those files did not have before. The session start is not the last commit: `check` with `changed: true` and `tx0 check --changed` compare with the last commit, and so does this tool with `since: \"HEAD\"`. Ranked, blocking findings first and less certain ones as hints; each with an id, line and column, the source line, a one-line why and the fix as a diff when known, as many as fit in `budget` tokens. Call it after editing.",
             CHECK_CHANGED_INPUT,
             Some(CHECK_CHANGED_OUTPUT),
         ),
@@ -1279,7 +1319,7 @@ const CHECK_CHANGED_INPUT: &str = r#"{"type":"object","properties":{
 
 const CHECK_CHANGED_OUTPUT: &str = r#"{"type":"object","properties":{
 "summary":{"type":"object","properties":{"files":{"type":"integer"},"blocking":{"type":"integer"},"hints":{"type":"integer"},"existing":{"type":"integer"},"omitted":{"type":"integer"}},"required":["files","blocking","hints","existing","omitted"]},
-"findings":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"rule":{"type":"string"},"level":{"type":"string","enum":["error","warning","note"]},"certainty":{"type":"string","enum":["high","medium","low"]},"blocking":{"type":"boolean"},"path":{"type":"string"},"message":{"type":"string"},"why":{"type":"string"},"fixable":{"type":"boolean"}},"required":["id","rule","level","certainty","blocking","path","message","why","fixable"]}}},"required":["summary","findings"]}"#;
+"findings":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"rule":{"type":"string"},"level":{"type":"string","enum":["error","warning","note"]},"certainty":{"type":"string","enum":["high","medium","low"]},"blocking":{"type":"boolean"},"path":{"type":"string"},"line":{"type":"integer"},"column":{"type":"integer"},"end_line":{"type":"integer"},"end_column":{"type":"integer"},"source":{"type":["string","null"],"description":"the line the finding starts on, cut around the finding when long"},"message":{"type":"string"},"why":{"type":"string"},"fixable":{"type":"boolean"},"fix":{"type":["object","null"],"properties":{"applicability":{"type":"string","enum":["safe","unsafe","suggestion"]},"description":{"type":"string"},"diff":{"type":"string"},"diff_omitted":{"type":"string"}}}},"required":["id","rule","level","certainty","blocking","path","line","column","message","why","fixable","fix"]}}},"required":["summary","findings"]}"#;
 
 const RULES_INPUT: &str = r#"{"type":"object","properties":{
 "path":{"type":"string","description":"a file relative to the root: only the rules that run on it"},
@@ -1295,7 +1335,7 @@ const RULES_OUTPUT: &str = r#"{"type":"object","properties":{"total":{"type":"in
 
 const CHECK_INPUT: &str = r#"{"type":"object","properties":{
 "paths":{"type":"array","items":{"type":"string"},"description":"files or directories to check, relative to the root; all when missing"},
-"changed":{"type":"boolean","description":"only findings that are new in the changes not yet committed"},
+"changed":{"type":"boolean","description":"only findings that are new in the changes not yet committed, compared with the last commit (check_changed compares with the start of the session)"},
 "since":{"type":"string","description":"only findings that are new since this git revision, such as main"},
 "new":{"type":"boolean","description":"only findings that are not in the baseline"},
 "baseline":{"type":"string","description":"the baseline file, instead of the one in tx0.toml"},
