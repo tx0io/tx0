@@ -236,8 +236,7 @@ impl Error {
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Usage(message) => f.write_str(message),
-            Self::Invalid(message) | Self::Feedback(message) => f.write_str(message),
+            Self::Usage(message) | Self::Invalid(message) | Self::Feedback(message) => f.write_str(message),
             Self::Io(path, error) => write!(f, "{}: {error}", path.display()),
             Self::Config(path, problems) => {
                 for problem in problems {
