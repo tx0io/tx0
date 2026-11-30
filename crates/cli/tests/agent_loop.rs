@@ -84,7 +84,10 @@ fn hooks_report_only_what_the_session_introduced() {
     );
     assert!(text.contains("    why: "), "every finding has one line of why: {text}");
     assert!(text.contains("    fix (safe): remove the assignment\n"), "{text}");
-    assert!(text.ends_with("next: tx0 fix --finding ID | tx0 explain ID | tx0 suppress ID --reason TEXT\n"), "{text}");
+    assert!(
+        text.ends_with("next: tx0 fix --finding ID | tx0 explain ID | tx0 suppress ID --reason TEXT\n"),
+        "{text}"
+    );
 
     // A later edit keeps the first base; moving old code around reports nothing new.
     let moved = edited
@@ -443,7 +446,8 @@ fn the_tools_report_fix_explain_and_suppress_what_the_agent_introduced() {
     let dirty = GO_OLD.replace("\t_ = x\n", "\t_ = x\n\tu := 1\n\tu = u\n\t_ = u\n");
     project.write("main.go", &dirty);
     // A field assigned to itself has no fix, which the `fix` calls below rely on.
-    let edited = "package main\n\nfunc g(t *T) int {\n\tt.n = t.n\n\treturn t.n\n}\n\ntype T struct{ n int }\n";
+    let edited =
+        "package main\n\nfunc g(t *T) int {\n\tt.n = t.n\n\treturn t.n\n}\n\ntype T struct{ n int }\n";
     // The server records the start of its session; the agent edits while it runs.
     let mut server = Server::start(&project);
     server
