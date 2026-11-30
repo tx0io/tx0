@@ -629,6 +629,28 @@ impl Server {
     }
 }
 
+#[test]
+fn the_session_of_the_tool_server_starts_when_the_server_starts() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("main.go", GO_OLD);
+    committed(&project);
+    let dirty = GO_OLD.replace("\t_ = x\n", "\t_ = x\n\tu := 1\n\tu = u\n\t_ = u\n");
+    project.write("main.go", &dirty);
+    let mut server = Server::start(&project);
+    server
+        .send(r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#);
+    // Edited at once, before any tool is called.
+    project.write("main.go", dirty.replace("func main() {\n", "func main() {\n\tw := 3\n\tw = w\n\t_ = w\n"));
+    let (text, error) = text_of(&server.send(&call(1, "check_changed", "{}")));
+    assert!(!error, "{text}");
+    assert!(text.starts_with("tx0: 1 new problem (1 warning) in 1 file"), "{text}");
+    assert!(text.contains("`w`") && !text.contains("`u`"), "{text}");
+    server.finish();
+}
+
 /// Sends one message per line to `tx0 mcp` and returns the replies.
 fn mcp(project: &Project, lines: &[String]) -> Vec<Value> {
     let input = lines.join("\n") + "\n";
