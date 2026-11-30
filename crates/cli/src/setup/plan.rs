@@ -200,7 +200,7 @@ pub(crate) fn plan(found: &Found, manifest: &Manifest, cover: Cover) -> Vec<Item
         for change in client.changes() {
             if change.scope != Scope::Project && !cover.user_files {
                 if !b.done(&change) {
-                    b.note(outside_note(&change, probe));
+                    b.note(outside_note(&change, probe, cover));
                 }
                 continue;
             }
@@ -238,10 +238,15 @@ pub(crate) fn plan(found: &Found, manifest: &Manifest, cover: Cover) -> Vec<Item
     items
 }
 
-/// The note on a file outside the repository that is written only with `--user`.
-fn outside_note(change: &Change, probe: &Probe) -> String {
+/// The note on a file outside the repository that is written only with `--user`: what
+/// would be added where, and the command that adds it.
+fn outside_note(change: &Change, probe: &Probe, cover: Cover) -> String {
     let file = change.file(probe).map_or_else(|| change.path.to_owned(), |f| shown(&f));
-    format!("{file} ({}) is outside the repository; run with --user", change.what)
+    let command = if cover.agents_only { "tx0 init --agents --user" } else { "tx0 setup --user" };
+    let what = change.what.strip_prefix("the ").unwrap_or(change.what);
+    format!(
+        "{file} is outside the repository and applies to every project; run `{command}` to add the {what} there"
+    )
 }
 
 fn project(client: &'static str, path: &'static str, what: &'static str, edit: Edit) -> Change {
@@ -344,7 +349,7 @@ fn editor_item(editor: Editor, found: &Found, manifest: &Manifest, cover: Cover)
             if cover.user_files {
                 b.change(&change);
             } else if !b.done(&change) {
-                b.note(outside_note(&change, &found.probe));
+                b.note(outside_note(&change, &found.probe, cover));
             }
             let mut item = b.finish();
             if item.state == State::Done && !item.notes.is_empty() {

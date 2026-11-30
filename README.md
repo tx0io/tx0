@@ -582,7 +582,8 @@ out: in a fresh clone every file time is new, so tx0 reads and fingerprints each
 finds its analysis by content, and analyses nothing that is already in the store.
 
 The cache is kept within `TX0_CACHE_BUDGET`. Without it the budget is `20G`, or half of the
-space still free on the cache's disk if that is less (at least 512 MiB). The state per
+space still free on the cache's disk if that is less (at least 512 MiB); a budget set with
+`TX0_CACHE_BUDGET` or `--budget` is used as it is. The state per
 checkout in `roots/` is kept within a quarter of the budget: once a day a command removes
 the checkouts not used for 30 days, those last used by another tx0 version and not for 7
 days, and then the least recently used, other versions first. A checkout that a running tx0
