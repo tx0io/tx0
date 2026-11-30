@@ -7,6 +7,7 @@ tools and editors. `tx0 doctor` checks that the result works.
 tx0 setup              # show the plan, pick items, write them
 tx0 setup --dry-run    # print the changes as a diff and write nothing
 tx0 setup --yes        # write the plan without asking, for scripts
+tx0 setup --user       # also write files outside the repository
 tx0 setup --undo       # take back what setup wrote
 tx0 doctor             # check binary, configuration, tool server, hook and cache
 ```
@@ -42,9 +43,16 @@ an item out by the name shown in brackets.
 | `neovim` | `plugin/tx0.lua` in the Neovim configuration (Neovim 0.11 and later) |
 | `helix` | `.helix/languages.toml` with the tx0 server added to the languages of the tree |
 
-`--client NAME` (repeatable) sets up the named agents instead of those found.
-`tx0 init --agents` is `tx0 setup --yes` limited to the coding agents and `AGENTS.md`; it
-changes files outside the repository only with `--user`.
+`--client NAME` (repeatable) sets up the named agents instead of those found. Files outside
+the repository (`~/.codex/config.toml`, the settings of Cline and Windsurf, the Neovim
+plugin) apply to every project; setup writes them only with `--user`, and otherwise lists
+them in the plan with what to run. With `--user` the plan marks each of them as outside the
+repository. `tx0 init --agents` is `tx0 setup --yes` limited to the coding agents and
+`AGENTS.md`, with the same rule.
+
+The GitHub Actions workflow pins `actions/checkout` and the tx0 action by commit, checks
+out the whole history without keeping the token in the checkout, and has a timeout, so it
+passes tx0's own rules for workflows.
 
 Every tool server entry runs `tx0 mcp` without a path, so the server works on the project
 the client starts it in. Codex, Cline and Windsurf read only their global configuration,

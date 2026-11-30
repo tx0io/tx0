@@ -162,7 +162,11 @@ fn every_file_is_written(project: &Project) {
         "model: sonnet\nlint-cmd:\n  - \"tx0 hook\"\nauto-lint: true\nread:\n  - AGENTS.md\n"
     );
     let workflow = project.read(".github/workflows/tx0.yml");
-    assert!(workflow.contains("uses: tx0io/tx0@v") && workflow.contains("branches: [main]"), "{workflow}");
+    assert!(
+        workflow.contains("uses: tx0io/tx0@efb2f97bd959de4a8131118215efa75c8a23c01d # v0.1.1")
+            && workflow.contains("branches: [main]"),
+        "{workflow}"
+    );
     let pre_commit = project.read(".pre-commit-config.yaml");
     assert!(pre_commit.starts_with("repos:\n  - repo: local\n    hooks:\n      - id: tx0\n"), "{pre_commit}");
     assert!(
@@ -207,9 +211,14 @@ fn every_client_is_set_up_and_undone() {
     project.write("lefthook.yml", "pre-push:\n  commands:\n    test:\n      run: make test\n");
     let before = snapshot(&project);
 
-    let run = tx0(&project, &["setup", "--yes"]);
+    let run = tx0(&project, &["setup", "--yes", "--user"]);
     assert_eq!(run.code, Some(0), "{run:?}");
     assert!(run.stdout.contains("found: Go, Python · GitHub"), "{}", run.stdout);
+    assert!(
+        run.stdout.contains("~/.codex/config.toml (new, outside the repository): tool server"),
+        "the plan says which files are outside the repository: {}",
+        run.stdout
+    );
     for name in [
         "Claude Code",
         "Codex CLI",
@@ -236,7 +245,7 @@ fn every_client_is_set_up_and_undone() {
 
     // A second run finds everything in place and changes nothing.
     let after = snapshot(&project);
-    let again = tx0(&project, &["setup", "--yes"]);
+    let again = tx0(&project, &["setup", "--yes", "--user"]);
     assert_eq!(again.code, Some(0), "{again:?}");
     assert!(!again.stdout.contains("\nplan:"), "{}", again.stdout);
     assert!(again.stdout.contains("already set up: "), "{}", again.stdout);
@@ -276,7 +285,7 @@ fn existing_files_are_extended_and_never_clobbered() {
     project.write(".github/workflows/ci.yml", "on: push\n");
     project.write("CLAUDE.md", "Read AGENTS.md first.\n");
 
-    let run = tx0(&project, &["setup", "--yes"]);
+    let run = tx0(&project, &["setup", "--yes", "--user"]);
     assert_eq!(run.code, Some(0), "{run:?}");
     let new_settings = project.read(".claude/settings.json");
     assert!(new_settings.contains("\"permissions\": { \"allow\": [\"Bash(make:*)\"] },"), "{new_settings}");
@@ -316,6 +325,40 @@ fn existing_files_are_extended_and_never_clobbered() {
     assert!(!project.root().join("tx0.toml").exists());
     assert!(!project.root().join(".github/workflows/tx0.yml").exists());
     assert!(project.root().join(".github/workflows/ci.yml").exists());
+}
+
+#[test]
+fn files_outside_the_repository_are_written_only_with_user() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    bin(&project, false);
+    repository(&project, "git@github.com:example/shop.git");
+    every_client(&project);
+    let home_before: BTreeMap<String, String> =
+        snapshot(&project).into_iter().filter(|(path, _)| path.starts_with("home/")).collect();
+    let run = tx0(&project, &["setup", "--yes"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    for line in [
+        "left out: Codex CLI [codex]\n  ~/.codex/config.toml (tool server `tx0 mcp`) is outside the repository; run with --user",
+        "~/.config/nvim/plugin/tx0.lua (the language server `tx0 lsp`) is outside the repository; run with --user",
+    ] {
+        assert!(run.stdout.contains(line), "{line}\n{}", run.stdout);
+    }
+    let home_after: BTreeMap<String, String> =
+        snapshot(&project).into_iter().filter(|(path, _)| path.starts_with("home/")).collect();
+    assert_eq!(home_after, home_before, "nothing outside the repository is written");
+    assert!(project.root().join(".mcp.json").is_file());
+
+    // The workflow passes tx0's own rules for workflows.
+    let workflow = project.read(".github/workflows/tx0.yml");
+    assert!(
+        workflow.contains("persist-credentials: false") && workflow.contains("timeout-minutes:"),
+        "{workflow}"
+    );
+    let check = project.tx0(&["check", "--tier", "all", "--format", "json", ".github/workflows/tx0.yml"]);
+    assert!(!check.stdout.contains("\"rule\":\"actions:"), "{}", check.stdout);
 }
 
 #[test]
