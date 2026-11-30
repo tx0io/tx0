@@ -386,11 +386,17 @@ fn react_raw_html() {
         r#"
 import DOMPurify from "dompurify";
 export function View(props: { html: string }) {
+  const clean = escapeHtml(props.html);
   return (
     <div>
-      <p dangerouslySetInnerHTML={{ __html: props.html }} /> // want "inserted without escaping"
+      <p dangerouslySetInnerHTML={{ __html: props.html }} /> // want "nothing here shows that it is escaped"
       <p dangerouslySetInnerHTML={{ __html: "<b>fixed</b>" }} />
       <p dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(props.html) }} />
+      <p dangerouslySetInnerHTML={{ __html: safeQuote(props.html) }} />
+      <p dangerouslySetInnerHTML={{ __html: esc(props.html) }} />
+      <p dangerouslySetInnerHTML={{ __html: clean }} />
+      <p dangerouslySetInnerHTML={{ __html: describe(props.html) }} /> // want "nothing here shows"
+      <p dangerouslySetInnerHTML={{ __html: unsafeRender(props.html) }} /> // want "nothing here shows"
     </div>
   );
 }
