@@ -19,7 +19,7 @@ impl EqualsUncheckedCast {
     pub(crate) fn new() -> Self {
         Self(info(
             "equals-unchecked-cast",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`equals` casts its argument without checking its type, throwing instead of returning `false`",

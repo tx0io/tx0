@@ -21,7 +21,7 @@ impl NegativeSizeCheck {
     pub(crate) fn new() -> Self {
         Self(info(
             "negative-size-check",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a size or length is compared with 0 in a way that is always true or always false",

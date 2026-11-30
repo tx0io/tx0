@@ -1933,8 +1933,8 @@ Values that are null or nil where they are used.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/kotlin:equals-null-call` | default | warning | fast | bug | `equals(null)` is false for every receiver that is not null |
-| `tx0/kotlin:lateinit-compared-with-null` | recommended | warning | fast | bug | a `lateinit` property is compared with `null`, which it never is, as reading it unassigned throws |
 | `tx0/kotlin:safe-call-then-not-null` | recommended | warning | fast | bug | a safe call is followed by `!!`, which throws when the safe call gave `null` |
+| `tx0/kotlin:lateinit-compared-with-null` | strict | warning | fast | bug | a `lateinit` property is compared with `null`, which it never is, as reading it unassigned throws |
 | `tx0/kotlin:null-dereference-across-calls` | all | warning | fast | bug, deep | the result of a call that can return `null`, often a Java method, is used without a check |
 
 #### C
@@ -2716,9 +2716,9 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | `tx0/kotlin:abs-can-be-negative` | recommended | warning | fast | bug | the absolute value of a hash code or random integer is taken, which is negative for the minimum value |
 | `tx0/kotlin:division-by-literal-zero` | recommended | warning | fast | bug, cwe-369 | a value is divided by the integer literal `0` |
 | `tx0/kotlin:integer-literal-division-truncates` | recommended | warning | fast | bug | two integer literals are divided and the fraction is lost |
-| `tx0/kotlin:jdbc-index-zero` | recommended | error | fast | bug | a JDBC parameter or column is addressed with index 0 or less, but they are numbered from 1 |
-| `tx0/kotlin:negative-size-check` | recommended | warning | fast | bug | a size or length is compared with 0 in a way that is always true or always false |
 | `tx0/kotlin:odd-check-with-remainder` | recommended | warning | fast | bug | `x % 2 == 1` is false for negative odd numbers, whose remainder is -1 |
+| `tx0/kotlin:jdbc-index-zero` | strict | error | fast | bug | a JDBC parameter or column is addressed with index 0 or less, but they are numbered from 1 |
+| `tx0/kotlin:negative-size-check` | strict | warning | fast | bug | a size or length is compared with 0 in a way that is always true or always false |
 
 #### C
 
@@ -3206,9 +3206,9 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/kotlin:has-next-calls-next` | default | error | fast | bug | an iterator's `hasNext` calls `next`, which moves the iterator instead of only looking |
 | `tx0/kotlin:identical-operands` | default | warning | fast | bug | both operands of an operator or comparison are the same |
 | `tx0/kotlin:self-assignment` | default | warning | fast | bug | an assignment writes back the value the variable already holds |
-| `tx0/kotlin:reversed-compound-assignment` | recommended | warning | fast | bug | `=+` or `=-` assigns a signed value where `+=` or `-=` was meant |
-| `tx0/kotlin:self-bulk-operation` | recommended | warning | fast | bug | a collection is passed to its own `addAll`, `removeAll`, `retainAll` or `containsAll` |
 | `tx0/kotlin:unary-operator-on-own-line` | recommended | warning | fast | bug | a `-` or `+` expression on the line after an assignment is a statement of its own, and its value is dropped |
+| `tx0/kotlin:reversed-compound-assignment` | strict | warning | fast | bug | `=+` or `=-` assigns a signed value where `+=` or `-=` was meant |
+| `tx0/kotlin:self-bulk-operation` | strict | warning | fast | bug | a collection is passed to its own `addAll`, `removeAll`, `retainAll` or `containsAll` |
 
 #### C
 
@@ -3855,11 +3855,11 @@ Equality, identity, hashing and comparison.
 | `tx0/kotlin:equals-without-hashcode` | default | error | fast | bug | a class overrides `equals` without `hashCode` |
 | `tx0/kotlin:array-equality` | recommended | warning | fast | bug | arrays are compared with `==`, which compares their identity, not their elements |
 | `tx0/kotlin:decimal-equality-with-scale` | recommended | warning | fast | bug | `==` on a `BigDecimal` treats 2.0 and 2.00 as different values |
-| `tx0/kotlin:equals-unchecked-cast` | recommended | warning | fast | bug | `equals` casts its argument without checking its type, throwing instead of returning `false` |
 | `tx0/kotlin:equals-with-narrow-parameter` | recommended | warning | fast | bug | `equals` is declared with a parameter other than `Any?`, which overloads instead of overriding |
 | `tx0/kotlin:float-literal-equality` | recommended | warning | fast | bug | a value is compared with `==` to a decimal fraction that no float or double holds exactly |
 | `tx0/kotlin:identity-comparison-with-literal` | recommended | warning | fast | bug | `===` compares identity with a literal, whose instances may or may not be shared |
 | `tx0/kotlin:self-recursive-equals-or-tostring` | recommended | error | fast | bug | `equals` uses `==` on `this`, or `toString` uses `this` in a string, and calls itself forever |
+| `tx0/kotlin:equals-unchecked-cast` | strict | warning | fast | bug | `equals` casts its argument without checking its type, throwing instead of returning `false` |
 
 #### PHP
 
@@ -4156,14 +4156,14 @@ Strings, characters, escapes and regular expressions that do not match.
 |---|---|---|---|---|---|
 | `tx0/kotlin:array-to-string` | recommended | warning | fast | bug | an array is turned into a string, which shows its type and address, not its elements |
 | `tx0/kotlin:char-literal-to-number` | recommended | warning | fast | bug | a character literal is converted with `toInt()` or a similar deprecated function, which gives its code, not its digit |
-| `tx0/kotlin:invalid-regex` | recommended | error | fast | bug | a regular expression literal is malformed, so compiling it throws |
-| `tx0/kotlin:regex-anchor-binds-one-alternative` | recommended | warning | fast | bug | a ^ or $ in a regular expression applies only to the first or last alternative, not to all of them |
-| `tx0/kotlin:regex-duplicate-alternative` | recommended | warning | fast | bug | an alternative of a regular expression repeats an earlier one, so it can never be the one that matches |
-| `tx0/kotlin:regex-empty-repeat` | recommended | warning | fast | bug | an unbounded repetition in a regular expression repeats a part that can match nothing |
-| `tx0/kotlin:regex-impossible-lookahead` | recommended | error | fast | bug | a lookahead in a regular expression contradicts the character that follows it, so the pattern never matches |
-| `tx0/kotlin:regex-possessive-starves` | recommended | error | fast | bug | a possessive quantifier takes the characters that the next part of the regular expression needs, so it never matches |
-| `tx0/kotlin:regex-unmatchable-anchor` | recommended | error | fast | bug | a ^ or $ in a regular expression stands where it can never match, so the pattern never matches |
-| `tx0/kotlin:regex-unmatched-backreference` | recommended | error | fast | bug | a pattern refers back to a capture that does not exist yet at that point |
+| `tx0/kotlin:invalid-regex` | strict | error | fast | bug | a regular expression literal is malformed, so compiling it throws |
+| `tx0/kotlin:regex-anchor-binds-one-alternative` | strict | warning | fast | bug | a ^ or $ in a regular expression applies only to the first or last alternative, not to all of them |
+| `tx0/kotlin:regex-duplicate-alternative` | strict | warning | fast | bug | an alternative of a regular expression repeats an earlier one, so it can never be the one that matches |
+| `tx0/kotlin:regex-empty-repeat` | strict | warning | fast | bug | an unbounded repetition in a regular expression repeats a part that can match nothing |
+| `tx0/kotlin:regex-impossible-lookahead` | strict | error | fast | bug | a lookahead in a regular expression contradicts the character that follows it, so the pattern never matches |
+| `tx0/kotlin:regex-possessive-starves` | strict | error | fast | bug | a possessive quantifier takes the characters that the next part of the regular expression needs, so it never matches |
+| `tx0/kotlin:regex-unmatchable-anchor` | strict | error | fast | bug | a ^ or $ in a regular expression stands where it can never match, so the pattern never matches |
+| `tx0/kotlin:regex-unmatched-backreference` | strict | error | fast | bug | a pattern refers back to a capture that does not exist yet at that point |
 
 #### C
 
@@ -4889,7 +4889,7 @@ Regular expressions that backtrack or are compiled again and again.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/kotlin:regex-compiled-in-loop` | recommended | warning | fast | performance | a regular expression with a constant pattern is compiled inside a loop |
-| `tx0/kotlin:regex-exponential-backtracking` | recommended | warning | fast | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
+| `tx0/kotlin:regex-exponential-backtracking` | strict | warning | fast | bug, security, cwe-1333 | a regular expression takes exponential time on some inputs, confirmed with an input that shows it |
 
 #### PHP
 

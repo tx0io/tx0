@@ -23,7 +23,7 @@ impl InvalidRegex {
     pub(crate) fn new() -> Self {
         Self(info(
             "invalid-regex",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "a regular expression literal is malformed, so compiling it throws",
@@ -68,7 +68,7 @@ impl RegexDuplicateAlternative {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-duplicate-alternative",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "an alternative of a regular expression repeats an earlier one, so it can never be the one that matches",
@@ -112,7 +112,7 @@ impl RegexEmptyRepeat {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-empty-repeat",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "an unbounded repetition in a regular expression repeats a part that can match nothing",
@@ -161,7 +161,7 @@ impl RegexUnmatchedBackreference {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-unmatched-backreference",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "a pattern refers back to a capture that does not exist yet at that point",
@@ -211,7 +211,7 @@ impl RegexImpossibleLookahead {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-impossible-lookahead",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "a lookahead in a regular expression contradicts the character that follows it, so the pattern never matches",
@@ -271,7 +271,7 @@ impl RegexUnmatchableAnchor {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-unmatchable-anchor",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "a ^ or $ in a regular expression stands where it can never match, so the pattern never matches",
@@ -336,7 +336,7 @@ impl RegexAnchorBindsOneAlternative {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-anchor-binds-one-alternative",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a ^ or $ in a regular expression applies only to the first or last alternative, not to all of them",
@@ -382,7 +382,7 @@ impl RegexPossessiveStarves {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-possessive-starves",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "a possessive quantifier takes the characters that the next part of the regular expression needs, so it never matches",
@@ -438,7 +438,7 @@ impl RegexExponentialBacktracking {
     pub(crate) fn new() -> Self {
         Self(info(
             "regex-exponential-backtracking",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug", "security", "cwe-1333"],
             "a regular expression takes exponential time on some inputs, confirmed with an input that shows it",

@@ -17,7 +17,7 @@ impl SelfBulkOperation {
     pub(crate) fn new() -> Self {
         Self(info(
             "self-bulk-operation",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a collection is passed to its own `addAll`, `removeAll`, `retainAll` or `containsAll`",

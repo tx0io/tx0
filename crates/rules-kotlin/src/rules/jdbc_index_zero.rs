@@ -22,7 +22,7 @@ impl JdbcIndexZero {
     pub(crate) fn new() -> Self {
         Self(info(
             "jdbc-index-zero",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Error,
             &["bug"],
             "a JDBC parameter or column is addressed with index 0 or less, but they are numbered from 1",

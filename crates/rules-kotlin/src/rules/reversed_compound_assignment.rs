@@ -18,7 +18,7 @@ impl ReversedCompoundAssignment {
     pub(crate) fn new() -> Self {
         Self(info(
             "reversed-compound-assignment",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`=+` or `=-` assigns a signed value where `+=` or `-=` was meant",

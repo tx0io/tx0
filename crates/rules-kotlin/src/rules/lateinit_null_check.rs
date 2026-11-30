@@ -21,7 +21,7 @@ impl LateinitNullCheck {
     pub(crate) fn new() -> Self {
         Self(info(
             "lateinit-compared-with-null",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a `lateinit` property is compared with `null`, which it never is, as reading it unassigned throws",
