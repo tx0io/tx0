@@ -19,7 +19,10 @@ def clean(name, path, url, line, n):
     i = name.removeprefix("PREFIX_")
     j = line.strip()
     k = name.lstrip(prefix)
-    return a, b, c, d, e, f, g, h, i, j, k
+    m = line.rstrip("ipz")
+    o = size.rstrip("Gi G")
+    p = path.lstrip("/media")  # want "not the string itself"
+    return a, b, c, d, e, f, g, h, i, j, k, m, o, p
 "#,
     );
 }

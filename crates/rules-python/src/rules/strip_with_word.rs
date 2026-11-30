@@ -12,9 +12,10 @@ use super::info;
 /// is `"t"`. `removeprefix` and `removesuffix`, since Python 3.9, remove a string.
 ///
 /// Reported are calls with one string literal that reads as a word rather than a set: at
-/// least three letters or digits, not all of them digits, and fewer than ten characters,
-/// as in `lstrip("PREFIX_")`, `rstrip(".txt")` or `lstrip("http://")`. Sets such as
-/// `strip(" \t\n")`, `rstrip("/")` or `lstrip("0")` are left alone.
+/// least three letters or digits, not all of them digits, not in alphabetical order, no
+/// blank, and fewer than ten characters, as in `lstrip("PREFIX_")`, `rstrip(".txt")` or
+/// `lstrip("http://")`. Sets such as `strip(" \t\n")`, `rstrip("/")`, `lstrip("0")` or
+/// `rstrip("ipz")` are left alone.
 pub(crate) struct StripWithWord(RuleInfo);
 
 impl StripWithWord {
@@ -62,15 +63,23 @@ impl Rule for StripWithWord {
             }
             let method = String::from_utf8_lossy(name).into_owned();
             let text = String::from_utf8_lossy(&value.value).into_owned();
-            cx.report(arg, format!("`{method}` removes any of the characters of \"{text}\", not the string itself"))
-                .note(format!("to remove the string, use `{instead}`"))
-                .emit();
+            cx.report(
+                arg,
+                format!("`{method}` removes any of the characters of \"{text}\", not the string itself"),
+            )
+            .note(format!("to remove the string, use `{instead}`"))
+            .emit();
         }
     }
 }
 
 /// Whether the characters given to a strip method read as a word rather than a set.
 fn word(chars: &[u8]) -> bool {
-    let alphanumeric = chars.iter().filter(|c| c.is_ascii_alphanumeric()).count();
-    alphanumeric >= 3 && chars.len() < 10 && !chars.iter().filter(|c| c.is_ascii_alphanumeric()).all(u8::is_ascii_digit)
+    let letters: Vec<u8> =
+        chars.iter().filter(|c| c.is_ascii_alphanumeric()).map(u8::to_ascii_lowercase).collect();
+    letters.len() >= 3
+        && chars.len() < 10
+        && !letters.iter().all(u8::is_ascii_digit)
+        && !letters.is_sorted()
+        && !chars.iter().any(u8::is_ascii_whitespace)
 }
