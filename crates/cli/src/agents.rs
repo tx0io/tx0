@@ -88,7 +88,7 @@ const SHELL_FILES: usize = 20;
 /// Writes the record of the last run, unless --no-cache says to store nothing.
 fn save_record(context: &Context, state: &State, checked: &Checked, tree: &Tree<'_>) {
     if !context.no_cache {
-        timed(context, "save last run", || last::save(&state.last, checked, &tree.config_digest, None));
+        timed(context, "save last run", || last::save(&state.last, checked, &tree.source(), None));
     }
 }
 
