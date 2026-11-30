@@ -322,7 +322,12 @@ pub(crate) fn render_to(
             }
             for skipped in &checked.report.skipped {
                 let mut w = Writer::new();
-                w.begin_object().field("note", &skipped.note()).field("path", &skipped.path).end_object();
+                w.begin_object().field("note", &skipped.note());
+                // A note about a whole project is about no one file.
+                if !skipped.path.is_empty() {
+                    w.field("path", &skipped.path);
+                }
+                w.end_object();
                 out.write_str(&w.finish())?;
                 out.write_char('\n')?;
             }

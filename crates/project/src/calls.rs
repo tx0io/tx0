@@ -501,7 +501,7 @@ impl Index {
 
 impl Project {
     pub(crate) fn call_index(&self) -> &Index {
-        self.calls.get_or_init(|| Index::build(self))
+        self.calls.get_or_init(|| self.once(|| Index::build(self)))
     }
 }
 

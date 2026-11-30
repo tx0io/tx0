@@ -14,6 +14,12 @@
 //! the outcome of every file. It is also kept under the summaries of those files: after an
 //! edit that leaves every summary as it was, only the prints at the head of the summaries
 //! are read, and the findings come from there without views or outcomes.
+//!
+//! The work of the rules on a view has a budget in proportion to the files of the view
+//! ([`limit`]). It is counted where it does not depend on the threads: the work of each
+//! file, kept with its outcome, and the work done once for all files, such as solving a
+//! function, counted once by whoever does it first. Past the budget none of the findings of
+//! the view are reported, with a note, rather than those of the files that came first.
 
 use std::collections::HashMap;
 use std::fs;
@@ -41,6 +47,66 @@ static RULES_DOMAIN: Domain = Domain::new("tx0 check second phase rules v1");
 
 /// Entries kept in memory before the memory starts over, as for analyses.
 const MEMORY_LIMIT: usize = 200_000;
+
+/// Steps the rules of the second phase may take on one view at least. On 195 real trees
+/// (rel-0.1.1b, tier all) the most was 20 million (the JDK, 52,961 files), and the most
+/// per file 594: this leaves 50 times that and more.
+const VIEW_STEPS: u64 = 1 << 30;
+/// And per file of the view, for larger ones: over 27 times the most per file seen.
+const VIEW_STEPS_PER_FILE: u64 = 1 << 14;
+
+/// The budget of the rules of the second phase on a view of `files` files: what the checker
+/// was given, or `TX0_SECOND_PHASE_STEPS` says (for tests of the command line), or one in
+/// proportion to the files.
+fn limit(checker: &Checker, files: usize) -> u64 {
+    static SET: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+    let set = || *SET.get_or_init(|| std::env::var("TX0_SECOND_PHASE_STEPS").ok()?.trim().parse().ok());
+    checker.second_phase_steps.or_else(set).unwrap_or_else(|| {
+        VIEW_STEPS.max(VIEW_STEPS_PER_FILE.saturating_mul(u64::try_from(files).unwrap_or(u64::MAX)))
+    })
+}
+
+/// The languages of a family, for the note on a view past its budget.
+fn languages(family: Family) -> &'static str {
+    match family {
+        Family::Java => "Java",
+        Family::Ecma => "JavaScript and TypeScript",
+        Family::Go => "Go",
+        Family::Python => "Python",
+        Family::C => "C and C++",
+        Family::Php => "PHP",
+        Family::CSharp => "C#",
+    }
+}
+
+/// Kept under the key of a view whose rules went past their budget, so that a check of
+/// the same view with outcomes reused, which counts only the work of the files it checks
+/// again, makes the same decision.
+const PAST_BUDGET: &[u8] = b"tx0 second phase past its budget";
+
+/// The key of what the rules of the second phase do on a view: the view, the files they
+/// check and their rules, and the budget.
+fn view_key(
+    checker: &Checker,
+    request: &Request<'_>,
+    files: &[File<'_>],
+    todo: &[usize],
+    print: Fingerprint,
+    limit: u64,
+) -> Fingerprint {
+    let mut rules = RulesPrints::default();
+    let mut h = StableHasher::new("tx0 check second phase view v1");
+    h.write(request.build);
+    h.write(&print);
+    h.write(&limit);
+    h.write(&todo.len());
+    for &i in todo {
+        let file = &files[i];
+        h.write(file.path);
+        h.write(&rules.print(&checker.packs[file.input.pack], &file.input.rules));
+    }
+    h.finish()
+}
 
 /// Summaries and outcomes of this process, by cache key.
 #[derive(Debug, Default)]
@@ -79,6 +145,12 @@ pub struct SecondPhase {
     pub types: usize,
     /// Memory of the summaries and the views, in bytes, roughly.
     pub bytes: usize,
+    /// Steps the rules took on the views, those of reused outcomes included, and their
+    /// budget; both summed over the views (see [`limit`]).
+    pub work: u64,
+    pub limit: u64,
+    /// Views whose rules went past their budget, so that none of their findings are given.
+    pub past_budget: usize,
     /// Files of the second phase whose summary could not be had because they could not be
     /// read; while there are any, the result as a whole is not kept.
     pub unread: usize,
@@ -161,6 +233,7 @@ pub(crate) fn run(
     request: &Request<'_>,
     files: &mut [File<'_>],
     progress: Option<&crate::Progress>,
+    skipped: &mut Vec<crate::Skipped>,
 ) -> SecondPhase {
     let mut stats = SecondPhase::default();
     let families: Vec<Family> = {
@@ -224,22 +297,18 @@ pub(crate) fn run(
         stats.views_time += started.elapsed();
         let started = Instant::now();
         let memo = DepMemo::with_capacity(project.files().len() * 4);
-        let todo: Vec<usize> = (0..files.len())
-            .filter(|&i| {
-                !files[i].input.rules.is_empty()
-                    && family_of(&checker.packs[files[i].input.pack]) == Some(family)
-                    && project.file_of(files[i].path).is_some()
-            })
-            .collect();
+        let todo = to_check(checker, files, &project, family);
         if let Some(progress) = progress {
             progress.set_phase(Phase::CrossFile);
             progress.set_step_total(todo.len());
         }
+        let view = (&project, print, family);
         let outcomes =
-            check_files(checker, request, files, &todo, (&project, print), &memo, &mut stats, progress);
+            within_budget(checker, request, files, &todo, view, &memo, &mut stats, progress, skipped);
         stats.outcomes_time += started.elapsed();
         let started = Instant::now();
         result.0 += todo.len();
+        let Some(outcomes) = outcomes else { continue };
         for (i, outcome) in todo.into_iter().zip(outcomes) {
             let file = &mut files[i];
             let Some(index) = project.file_of(file.path) else { continue };
@@ -249,6 +318,11 @@ pub(crate) fn run(
             }
         }
         stats.findings_time += started.elapsed();
+    }
+    // A view past its budget is checked again by the next check, which then finds it marked
+    // so; a result kept as a whole would not hold the note.
+    if stats.past_budget > 0 {
+        return stats;
     }
     if stats.unread == 0 {
         keep_result(request, files, key, &result);
@@ -480,6 +554,69 @@ fn keep_result(
         put_bytes(&mut bytes, &outcome.encode());
     }
     cache.offer(key, &bytes);
+}
+
+/// The files of `family` whose rules of the second phase run on the view `project`.
+fn to_check(checker: &Checker, files: &[File<'_>], project: &Project, family: Family) -> Vec<usize> {
+    (0..files.len())
+        .filter(|&i| {
+            !files[i].input.rules.is_empty()
+                && family_of(&checker.packs[files[i].input.pack]) == Some(family)
+                && project.file_of(files[i].path).is_some()
+        })
+        .collect()
+}
+
+/// The outcomes of the files `todo` of a view, or `None` with a note in `skipped` if its
+/// rules go past their budget ([`limit`]), now or as an earlier check of the same view found.
+#[allow(clippy::too_many_arguments)]
+fn within_budget(
+    checker: &Checker,
+    request: &Request<'_>,
+    files: &[File<'_>],
+    todo: &[usize],
+    (project, print, family): (&Project, Fingerprint, Family),
+    memo: &DepMemo,
+    stats: &mut SecondPhase,
+    progress: Option<&crate::Progress>,
+    skipped: &mut Vec<crate::Skipped>,
+) -> Option<Vec<Arc<Outcome>>> {
+    let limit = limit(checker, project.files().len());
+    let view = view_key(checker, request, files, todo, print, limit);
+    stats.limit = stats.limit.saturating_add(limit);
+    let mut past = past_budget(checker, request, view);
+    let mut outcomes = None;
+    if !past {
+        let all = check_files(checker, request, files, todo, (project, print), memo, stats, progress);
+        let work = all.iter().fold(project.shared_work(), |sum, o| sum.saturating_add(o.work));
+        stats.work = stats.work.saturating_add(work);
+        if work > limit {
+            mark_past_budget(checker, request, view);
+            past = true;
+        } else {
+            outcomes = Some(all);
+        }
+    }
+    if past {
+        stats.past_budget += 1;
+        let reason = crate::Skip::CrossFile(languages(family), project.files().len(), limit);
+        skipped.push(crate::Skipped { path: String::new(), reason });
+    }
+    outcomes
+}
+
+/// Whether an earlier check found the rules of the second phase past their budget on the
+/// view of key `view`.
+fn past_budget(checker: &Checker, request: &Request<'_>, view: Fingerprint) -> bool {
+    checker.project.get_outcome(view).is_some()
+        || request.cache.and_then(|cache| cache.get(view).ok().flatten()).is_some_and(|b| b == PAST_BUDGET)
+}
+
+fn mark_past_budget(checker: &Checker, request: &Request<'_>, view: Fingerprint) {
+    checker.project.put_outcome(view, &Arc::new(Outcome::default()));
+    if let Some(cache) = request.cache {
+        cache.offer(view, PAST_BUDGET);
+    }
 }
 
 fn put_bytes(out: &mut Vec<u8>, bytes: &[u8]) {
@@ -806,7 +943,7 @@ fn store_outcome(
     let cache = request.cache?;
     let stored = cache.get(manifest_key(key)).ok().flatten().and_then(|b| Outcome::decode(&b));
     let manifest = stored.unwrap_or_else(|| {
-        let manifest = Outcome { deps: outcome.deps.clone(), findings: Vec::new() };
+        let manifest = Outcome { deps: outcome.deps.clone(), findings: Vec::new(), work: 0 };
         cache.offer(manifest_key(key), &manifest.encode());
         manifest
     });

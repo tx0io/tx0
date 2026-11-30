@@ -195,6 +195,10 @@ impl Env for ProjectEnv<'_, '_> {
         Some(self.cx.shared(&name, crate::solve::Solved::default))
     }
 
+    fn shared_work(&mut self, units: u64) {
+        self.cx.add_shared_work(units);
+    }
+
     fn resolve(&mut self, from: Fid, target: &str) -> Vec<Fid> {
         let Some(rec) = self.record(from) else { return Vec::new() };
         let mut out: Vec<Fid> = Vec::new();

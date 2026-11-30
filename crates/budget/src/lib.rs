@@ -73,6 +73,9 @@ struct Active {
     memory_at_start: i64,
     /// The most bytes held at a comparison so far.
     peak: u64,
+    /// Of `steps`, those counted within [`aside`], and whether one is running.
+    aside: u64,
+    in_aside: bool,
     deadline: Option<Instant>,
 }
 
@@ -133,6 +136,8 @@ pub fn scope_with<R>(limits: Limits, f: impl FnOnce() -> R) -> R {
         optional: 0,
         memory_at_start: memory(),
         peak: 0,
+        aside: 0,
+        in_aside: false,
         deadline: Instant::now().checked_add(limits.time),
     };
     ACTIVE.with(|a| a.set(Some(active)));
@@ -190,6 +195,37 @@ pub fn spent() -> u64 {
     ACTIVE.with(Cell::get).map_or(0, |a| a.steps + pending)
 }
 
+/// Runs `f`, whose work counts against the budgets of the current scope like any other, but
+/// is also noted apart ([`spent_aside`]): work whose amount depends on what other threads
+/// did before, such as filling a cache that the files of a check share, so that the rest of
+/// the work of a scope does not. Within another `aside`, it only runs `f`.
+pub fn aside<R>(f: impl FnOnce() -> R) -> R {
+    struct Leave(u64);
+    impl Drop for Leave {
+        fn drop(&mut self) {
+            let pending = u64::from(EVERY - COUNTDOWN.with(Cell::get));
+            ACTIVE.with(|a| {
+                if let Some(mut active) = a.get() {
+                    active.aside += (active.steps + pending).saturating_sub(self.0);
+                    active.in_aside = false;
+                    a.set(Some(active));
+                }
+            });
+        }
+    }
+    let Some(mut active) = ACTIVE.with(Cell::get).filter(|a| !a.in_aside) else { return f() };
+    active.in_aside = true;
+    ACTIVE.with(|a| a.set(Some(active)));
+    let _leave = Leave(spent());
+    f()
+}
+
+/// The work of the current scope counted within [`aside`] so far.
+#[must_use]
+pub fn spent_aside() -> u64 {
+    ACTIVE.with(Cell::get).map_or(0, |a| a.aside)
+}
+
 /// The most bytes the current scope has held: the largest of the amounts seen at the
 /// comparisons with the budget so far (every [`EVERY`] units) and now. Zero outside a scope
 /// or without a meter.
@@ -245,6 +281,22 @@ mod tests {
 
     fn limits(steps: u64, time: Duration) -> Limits {
         Limits { steps, optional: 10, memory: u64::MAX, time }
+    }
+
+    #[test]
+    fn work_aside_is_counted_and_noted_apart() {
+        aside(|| step(5));
+        assert_eq!(spent_aside(), 0, "outside a scope");
+        scope_with(limits(u64::MAX, Duration::from_secs(3600)), || {
+            step(3);
+            aside(|| {
+                step(EVERY * 2 + 7);
+                aside(|| step(4));
+            });
+            step(2);
+            assert_eq!(spent(), u64::from(EVERY * 2 + 16));
+            assert_eq!(spent_aside(), u64::from(EVERY * 2 + 11));
+        });
     }
 
     #[test]

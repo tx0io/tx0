@@ -798,6 +798,45 @@ fn the_work_of_each_file_can_be_logged() {
     assert_eq!(paths, ["a.go", "b.py"]);
 }
 
+/// Past the budget of the second phase, none of its findings are given, and every format
+/// says so once; with any number of threads.
+#[test]
+fn findings_across_files_past_their_budget_are_left_out_with_a_note() {
+    let project = Project::new();
+    project.write("tx0.toml", common::ALL_TIER);
+    project.write(
+        "api/user.go",
+        "package api\n\nimport (\n\t\"database/sql\"\n\t\"net/http\"\n\n\t\"example.com/app/store\"\n)\n\nfunc user(db *sql.DB, w http.ResponseWriter, r *http.Request) {\n\tstore.Find(db, r.FormValue(\"name\"))\n}\n",
+    );
+    project.write(
+        "store/find.go",
+        "package store\n\nimport \"database/sql\"\n\nfunc Find(db *sql.DB, name string) {\n\tquery := \"SELECT id FROM users WHERE name = '\" + name + \"'\"\n\tdb.Query(query)\n}\n",
+    );
+    let run = |format: &str, threads: &str, steps: Option<&str>| {
+        let mut command = project.command();
+        command.args(["check", "--no-cache", "--format", format]).env("TX0_THREADS", threads);
+        if let Some(steps) = steps {
+            command.env("TX0_SECOND_PHASE_STEPS", steps);
+        }
+        Run::from(command.output().unwrap())
+    };
+    let flow = "tx0/go:sql-query-from-request";
+    assert!(run("json", "1", None).stdout.contains(flow), "within the budget");
+    let note = "the rules across files of Go exceeded their budget of 1 steps for 2 files; none of their \
+                findings are reported";
+    for format in ["human", "agent", "json", "sarif"] {
+        let one = run(format, "1", Some("1"));
+        let eight = run(format, "8", Some("1"));
+        assert_eq!((&one.stdout, one.code), (&eight.stdout, eight.code), "{format}");
+        assert!(!one.stdout.contains(flow), "{format}: {}", one.stdout);
+        let both = format!("{}{}", one.stdout, one.stderr);
+        assert!(both.contains(note), "{format}: {both}");
+    }
+    let json = run("json", "1", Some("1")).stdout;
+    let line = json.lines().find(|l| l.contains("rules across files")).unwrap();
+    assert!(!line.contains("\"path\""), "a note about the project names no file: {line}");
+}
+
 /// A file skipped for its content is skipped again by the next check of the same content,
 /// so the report is kept and taken as it was, notes included, instead of being made again.
 #[test]

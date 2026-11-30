@@ -274,3 +274,100 @@ fn taint_summaries_shared_by_files_give_the_same_flows_in_any_order() {
     assert!(flows.iter().all(|f| f.notes.iter().any(|n| n.contains("store/find.go"))));
     assert_eq!(check(4), one);
 }
+
+/// 40 handlers that reach one chain of calls in the store, which they share the summaries
+/// of within a check.
+fn handlers_sharing_a_chain(root: &Path) {
+    use std::fmt::Write as _;
+    let mut store = String::from("package store\n\nimport \"database/sql\"\n\n");
+    for i in 0..12 {
+        let _ = write!(store, "func Find{i}(db *sql.DB, name string) {{\n\tFind{}(db, name)\n}}\n\n", i + 1);
+    }
+    store.push_str("func Find12(db *sql.DB, name string) {\n\tdb.Query(\"SELECT id FROM users WHERE name = '\" + name + \"'\")\n}\n");
+    write(root, "store/find.go", &store);
+    for h in 0..40 {
+        let handler =
+            HANDLER.replace("func user(", &format!("func user{h}(")).replace("store.Find(", "store.Find0(");
+        write(root, &format!("api/user{h}.go"), &handler);
+    }
+}
+
+fn check_go(checker: &Checker, root: &Path, cache: Option<&Cache>, threads: usize) -> Report {
+    let mut index = Index::default();
+    index.refresh_with(root, &root.join(".git-probe"), Options { threads: 2, ..Options::default() }).unwrap();
+    let config = Config { tier: tx0_config::Tier::All, ..Config::default() };
+    let request = Request {
+        root,
+        files: index.entries(),
+        config: &config,
+        cache,
+        today: TODAY,
+        threads,
+        build: "test",
+        measures: false,
+    };
+    checker.check(&request).unwrap()
+}
+
+/// The work of the second phase is counted where it does not depend on the threads, so the
+/// same project gets the same count and the same decision with one thread or eight; past
+/// the budget, by a single step, none of the findings of the view are given, with a note.
+#[test]
+fn the_budget_of_the_second_phase_decides_the_same_with_any_number_of_threads() {
+    let dir = TempDir::new();
+    let root = dir.path().join("repo");
+    handlers_sharing_a_chain(&root);
+    let go = || Checker::new(vec![tx0_go_rules::pack()]);
+
+    let one = check_go(&go(), &root, None, 1);
+    assert_eq!(sql_flows(&one).len(), 40);
+    let work = one.second_phase.work;
+    assert!(work > 0 && work <= one.second_phase.limit, "{:?}", one.second_phase);
+    assert_eq!(one.second_phase.past_budget, 0);
+    for _ in 0..4 {
+        let eight = check_go(&go(), &root, None, 8);
+        assert_eq!(eight.second_phase.work, work, "the work counted does not depend on the threads");
+        assert_eq!(eight.findings, one.findings);
+    }
+
+    for threads in [1, 8] {
+        let at = check_go(&go().with_second_phase_steps(work), &root, None, threads);
+        assert_eq!(at.findings, one.findings, "{threads} threads, at the budget");
+        assert!(at.skipped.is_empty());
+
+        let past = check_go(&go().with_second_phase_steps(work - 1), &root, None, threads);
+        assert!(sql_flows(&past).is_empty(), "{threads} threads, one step past the budget");
+        assert!(past.findings.iter().all(|f| one.findings.contains(f)), "the first phase is as it was");
+        assert_eq!(past.second_phase.past_budget, 1);
+        assert_eq!(past.skipped.len(), 1, "{:?}", past.skipped);
+        assert_eq!(
+            past.skipped[0].note(),
+            format!(
+                "the rules across files of Go exceeded their budget of {} steps for 41 files; none of their \
+                 findings are reported",
+                work - 1
+            )
+        );
+    }
+}
+
+/// A check that reuses the outcomes of a view past its budget counts less work, as it does
+/// not solve the shared functions again; the view is marked, so it decides the same.
+#[test]
+fn a_view_past_its_budget_stays_past_it_when_outcomes_are_reused() {
+    let dir = TempDir::new();
+    let root = dir.path().join("repo");
+    handlers_sharing_a_chain(&root);
+    let work = check_go(&Checker::new(vec![tx0_go_rules::pack()]), &root, None, 4).second_phase.work;
+    let store = Cache::Write(SegmentStore::open(&dir.path().join("cache"), StoreConfig::default()).unwrap());
+    let checker = Checker::new(vec![tx0_go_rules::pack()]).with_second_phase_steps(work - 1);
+    let first = check_go(&checker, &root, Some(&store), 4);
+    assert_eq!(first.second_phase.past_budget, 1);
+    // From the memory of the checker, and from the store with a new one.
+    let again = check_go(&checker, &root, Some(&store), 4);
+    assert_eq!((again.second_phase.past_budget, again.findings.clone()), (1, first.findings.clone()));
+    store.sync().unwrap();
+    let fresh = Checker::new(vec![tx0_go_rules::pack()]).with_second_phase_steps(work - 1);
+    let stored = check_go(&fresh, &root, Some(&store), 4);
+    assert_eq!((stored.second_phase.past_budget, stored.findings), (1, first.findings));
+}

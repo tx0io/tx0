@@ -137,6 +137,11 @@ pub struct Pending {
 pub struct Outcome {
     pub deps: Vec<(DepKey, Fingerprint)>,
     pub findings: Vec<Pending>,
+    /// The work the rules took on the file, as the budget counts it, without what they did
+    /// for all files of the view ([`Project::shared_work`]): the same whichever thread and
+    /// in whatever order the files were checked. A rule that ran out of its budget counts
+    /// the whole budget.
+    pub work: u64,
 }
 
 /// What a rule of the second phase sees while it checks one file.
@@ -205,7 +210,16 @@ impl<'a> ProjectContext<'a> {
         self.project.shared(name, make)
     }
 
+    /// Counts `units` of work done for all files of the check, such as solving a function
+    /// once for every file that reaches it; see [`Project::add_shared_work`]. Whatever
+    /// thread does a piece first counts it, the same amount, and no other.
+    pub fn add_shared_work(&self, units: u64) {
+        self.project.add_shared_work(units);
+    }
+
     pub(crate) fn record(&mut self, kind: DepKind, file: u32, index: u32, name: &str) {
+        // Every question to the view counts, as the work of the rules on the second phase.
+        tx0_budget::check();
         let key = DepKey { kind, path: Arc::clone(self.project.path(file)), index, name: name.into() };
         if !self.deps.contains_key(&key) {
             let print = dep_print(self.project, &key);
@@ -383,6 +397,7 @@ impl<'a> ProjectContext<'a> {
         let mut out = Vec::new();
         let mut queue = vec![t];
         while let Some(at) = queue.pop() {
+            tx0_budget::check();
             for &s in self.subtypes(at) {
                 if s != t && !out.contains(&s) {
                     out.push(s);
@@ -534,6 +549,7 @@ pub type Configured<'r> = (&'r dyn ProjectRule, &'r RuleInfo, &'r BTreeMap<Strin
 pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Outcome {
     let mut deps = BTreeMap::new();
     let mut findings = Vec::new();
+    let mut work = 0u64;
     let check = NEXT_CHECK.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     for (rule, info, params) in rules {
         let before = findings.len();
@@ -550,11 +566,15 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
                     check,
                 };
                 rule.check_project(&mut cx);
+                work += tx0_budget::spent() - tx0_budget::spent_aside();
             });
         }));
         // A rule that fails on one file loses its findings there; the other rules and
         // files go on.
         if let Err(payload) = ran {
+            if tx0_budget::is_exceeded(&*payload) {
+                work += tx0_budget::FILE_STEPS;
+            }
             findings.truncate(before);
             let reason = tx0_budget::exceeded(&*payload)
                 .map_or_else(|| tx0_diagnostics::panic_text(&*payload), str::to_owned);
@@ -567,7 +587,7 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
             });
         }
     }
-    Outcome { deps: deps.into_iter().collect(), findings }
+    Outcome { deps: deps.into_iter().collect(), findings, work }
 }
 
 /// Fingerprints of dependencies, computed once per view and shared by all files.
@@ -837,7 +857,8 @@ impl Outcome {
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let mut out = Vec::new();
-        out.extend_from_slice(b"tx0o");
+        out.extend_from_slice(b"tx0w");
+        out.extend_from_slice(&self.work.to_le_bytes());
         let word = |out: &mut Vec<u8>, n: usize| {
             out.extend_from_slice(&u32::try_from(n).unwrap_or(u32::MAX).to_le_bytes());
         };
@@ -877,10 +898,11 @@ impl Outcome {
     /// An outcome from bytes written by [`Outcome::encode`], or `None`.
     #[must_use]
     pub fn decode(bytes: &[u8]) -> Option<Self> {
-        if bytes.get(..4)? != b"tx0o" {
+        if bytes.get(..4)? != b"tx0w" {
             return None;
         }
-        let mut r = Reader::new(bytes.get(4..)?);
+        let work = u64::from_le_bytes(bytes.get(4..12)?.try_into().ok()?);
+        let mut r = Reader::new(bytes.get(12..)?);
         let text =
             |r: &mut Reader<'_>| -> Option<String> { String::from_utf8(r.bytes_padded()?.to_vec()).ok() };
         let n = r.u32()? as usize;
@@ -912,6 +934,6 @@ impl Outcome {
             }
             findings.push(Pending { rule, anchor, message, notes, labels });
         }
-        r.done().then_some(Self { deps, findings })
+        r.done().then_some(Self { deps, findings, work })
     }
 }

@@ -308,9 +308,11 @@ fn outcomes_survive_encoding() {
             notes: vec!["n".into(), "ö".into()],
             labels: vec![(3, "here".into())],
         }],
+        work: 1 << 40,
     };
     assert_eq!(Outcome::decode(&outcome.encode()), Some(outcome));
     assert_eq!(Outcome::decode(b"tx0o"), None);
+    assert_eq!(Outcome::decode(b"tx0w"), None);
 }
 
 #[test]

@@ -73,6 +73,9 @@ pub struct Checker {
     memory: Option<Memory>,
     /// Summaries and outcomes of the second phase, see [`project`].
     project: project::Memory,
+    /// The budget of the rules of the second phase on each view, in place of the one in
+    /// proportion to its files; see [`Checker::with_second_phase_steps`].
+    second_phase_steps: Option<u64>,
 }
 
 /// The rules of a pack that run on a file, by their position in the pack, with their
@@ -582,6 +585,10 @@ pub enum Skip {
     /// Most of it could not be parsed as the language its name says: the language and the
     /// percent of its lines with syntax errors (see [`tx0_rule::unparsable`]).
     Unparsable(&'static str, u8),
+    /// Not a file: the rules across files of a language took more than their budget for the
+    /// whole project, and all their findings are left out (see [`SecondPhase::work`]). The
+    /// languages, the files of the project, and the budget in steps.
+    CrossFile(&'static str, usize, u64),
 }
 
 impl Skip {
@@ -591,7 +598,7 @@ impl Skip {
     #[must_use]
     pub fn follows_from_content(&self) -> bool {
         match self {
-            Self::TooLarge(_) | Self::Unparsable(..) => true,
+            Self::TooLarge(_) | Self::Unparsable(..) | Self::CrossFile(..) => true,
             Self::Budget(budget) => !budget.contains("time limit"),
             Self::Unreadable(_) => false,
         }
@@ -613,6 +620,10 @@ impl Skipped {
             Skip::Budget(budget) => format!("{path}: {budget}, skipped"),
             Skip::Unparsable(language, percent) => format!(
                 "{path} could not be parsed as {language} ({percent} % of its lines have syntax errors), skipped"
+            ),
+            Skip::CrossFile(languages, files, limit) => format!(
+                "the rules across files of {languages} exceeded their budget of {limit} steps for {files} files; \
+                 none of their findings are reported"
             ),
         }
     }
@@ -899,9 +910,19 @@ impl Checker {
             catalog: OnceLock::new(),
             memory: None,
             project: project::Memory::default(),
+            second_phase_steps: None,
         };
         checker.index_rules();
         checker
+    }
+
+    /// Gives the rules of the second phase `steps` on each view of the project, in place of
+    /// a budget in proportion to its files: to see what happens past it without a project
+    /// large enough.
+    #[must_use]
+    pub fn with_second_phase_steps(mut self, steps: u64) -> Self {
+        self.second_phase_steps = Some(steps);
+        self
     }
 
     /// Adds an overlay, whose rules run on the files it handles besides their language packs.
@@ -1302,7 +1323,7 @@ impl Checker {
                 Some(project::File { path: &o.path, input, analysis: o.analysis.as_mut()? })
             })
             .collect();
-        report.second_phase = project::run(self, request, &mut second, progress);
+        report.second_phase = project::run(self, request, &mut second, progress, &mut report.skipped);
         drop(second);
         if let Some(progress) = progress {
             progress.set_phase(Phase::Report);

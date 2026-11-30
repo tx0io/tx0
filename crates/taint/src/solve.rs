@@ -308,6 +308,19 @@ pub struct Node {
     targets: Vec<Vec<FuncKey>>,
 }
 
+impl Node {
+    /// The size of the function for the work of solving it: its records and call targets.
+    fn size(&self) -> u64 {
+        let rec = &self.rec;
+        let records = rec.origins.len()
+            + rec.returns.iter().map(Vec::len).sum::<usize>()
+            + rec.sinks.len()
+            + rec.calls.len();
+        let targets: usize = self.targets.iter().map(Vec::len).sum();
+        1 + (records + targets) as u64
+    }
+}
+
 /// Whether input reaching `t` must still be a part, given whether it must be one at `t`:
 /// a part taken on the way satisfies the need, unless the value went through an unknown
 /// call before, see [`NEED`].
@@ -818,17 +831,27 @@ pub fn findings<E: Env>(env: &mut E, file: u32, count: u32, kind: Kinds, options
     let known: HashMap<FuncKey, Arc<Sum>> =
         solved.as_ref().map_or_else(HashMap::new, |s| s.of(&walk.nodes.0));
     let mut store = Store::new();
-    if known.is_empty() {
-        tx0_interproc::solve_cold(&walk.graph, &domain, &walk.nodes, &mut store, 1);
-    } else if known.len() < walk.nodes.0.len() {
-        let graph = graph_of(&walk.nodes.0, |k| !known.contains_key(k));
-        tx0_interproc::solve_cold(
-            &graph,
-            &Known { domain: &domain, known: &known },
-            &walk.nodes,
-            &mut store,
-            1,
-        );
+    let solve = |store: &mut Store<Sum>| {
+        if known.is_empty() {
+            tx0_interproc::solve_cold(&walk.graph, &domain, &walk.nodes, store, 1);
+        } else if known.len() < walk.nodes.0.len() {
+            let graph = graph_of(&walk.nodes.0, |k| !known.contains_key(k));
+            tx0_interproc::solve_cold(
+                &graph,
+                &Known { domain: &domain, known: &known },
+                &walk.nodes,
+                store,
+                1,
+            );
+        }
+    };
+    // What other files solved before depends on the order the threads took the files in,
+    // so with shared summaries the solving is set aside from the work of this file, and each
+    // function counts once, by its size, as the first file stores it.
+    if solved.is_some() {
+        tx0_budget::aside(|| solve(&mut store));
+    } else {
+        solve(&mut store);
     }
 
     let mut out = Vec::new();
@@ -838,7 +861,8 @@ pub fn findings<E: Env>(env: &mut E, file: u32, count: u32, kind: Kinds, options
         domain.func(node, &get).findings(file, &mut out);
     }
     if let Some(solved) = solved {
-        solved.add(store);
+        let units = solved.add(store, &walk.nodes.0);
+        env.shared_work(units);
     }
     out
 }
@@ -862,14 +886,22 @@ impl Solved {
         nodes.keys().filter_map(|k| Some((k.clone(), Arc::clone(solved.get(k)?)))).collect()
     }
 
-    fn add(&self, store: Store<Sum>) {
+    /// Keeps the summaries of `store` that are not known yet, and gives the work they stand
+    /// for: the size of each function, so that every function counts once per check, by
+    /// whichever file solved it first.
+    fn add(&self, store: Store<Sum>, nodes: &HashMap<FuncKey, Node>) -> u64 {
         let mut solved = self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut units = 0;
         for (key, out) in store.into_outputs() {
             if solved.len() >= SOLVED_LIMIT {
                 break;
             }
-            solved.entry(key).or_insert_with(|| Arc::new(out));
+            if let std::collections::hash_map::Entry::Vacant(entry) = solved.entry(key) {
+                units += nodes.get(entry.key()).map_or(1, Node::size);
+                entry.insert(Arc::new(out));
+            }
         }
+        units
     }
 }
 

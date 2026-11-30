@@ -111,6 +111,8 @@ pub struct Project {
     pub(crate) calls: std::sync::OnceLock<crate::calls::Index>,
     /// What rules share across the files of this view, by name (see [`Project::shared`]).
     shared: std::sync::Mutex<HashMap<String, Arc<dyn std::any::Any + Send + Sync>>>,
+    /// Work done once for all files of the view, see [`Project::shared_work`].
+    shared_work: std::sync::atomic::AtomicU64,
 }
 
 /// Public types of `java.lang`, which every Java file sees without an import.
@@ -194,9 +196,32 @@ impl Project {
         if let Some(found) = shared.get(name).and_then(|v| Arc::clone(v).downcast::<T>().ok()) {
             return found;
         }
-        let value = Arc::new(make());
+        let value = Arc::new(self.once(make));
         shared.insert(name.to_owned(), Arc::clone(&value) as Arc<dyn std::any::Any + Send + Sync>);
         value
+    }
+
+    /// Runs `make`, which is done once for all files of the view by whichever file asks
+    /// first, and counts its work as [`Project::shared_work`] instead of as that file's.
+    pub(crate) fn once<T>(&self, make: impl FnOnce() -> T) -> T {
+        let before = tx0_budget::spent_aside();
+        let value = tx0_budget::aside(make);
+        self.add_shared_work(tx0_budget::spent_aside() - before);
+        value
+    }
+
+    /// Counts `units` of work done for all files of the view, each piece once, however many
+    /// threads check them and in whatever order.
+    pub fn add_shared_work(&self, units: u64) {
+        self.shared_work.fetch_add(units, std::sync::atomic::Ordering::Relaxed);
+    }
+
+    /// The work done for all files of the view rather than for one, counted once each:
+    /// together with the [`crate::Outcome::work`] of its files, the work of the second
+    /// phase on the view, the same with any number of threads.
+    #[must_use]
+    pub fn shared_work(&self) -> u64 {
+        self.shared_work.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Merges the summaries of one family. Files are ordered by path, so the view does not
@@ -246,6 +271,7 @@ impl Project {
             flows: HashMap::new(),
             calls: std::sync::OnceLock::new(),
             shared: std::sync::Mutex::default(),
+            shared_work: std::sync::atomic::AtomicU64::new(0),
         };
         for (file, f) in (0u32..).zip(&project.files) {
             for (i, flow) in (0u32..).zip(&f.summary.flows) {

@@ -487,6 +487,7 @@ impl Project {
                 return Some(path);
             }
             for (_, next) in modules.edges(self, at) {
+                tx0_budget::check();
                 if let Ok(i) = cycle.binary_search(&next)
                     && previous[i] == NONE
                 {

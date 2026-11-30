@@ -44,6 +44,11 @@ pub trait Env {
         let _ = (kind, options);
         None
     }
+    /// Counts `units` of work done for all files that share [`Env::solved`]: the size of
+    /// each function solved for them, once.
+    fn shared_work(&mut self, units: u64) {
+        let _ = units;
+    }
 }
 
 /// One step of a trace.

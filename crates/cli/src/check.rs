@@ -628,6 +628,10 @@ impl<'a> Tree<'a> {
                 s.outcomes_time.as_secs_f64() * 1e3,
                 s.findings_time.as_secs_f64() * 1e3,
             );
+            eprintln!(
+                "second phase work: {} of {} steps, {} views past their budget",
+                s.work, s.limit, s.past_budget
+            );
         }
         timed(self.context, "sync cache", || self.sync());
         let all = timed(self.context, "merge findings", || {
