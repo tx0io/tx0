@@ -67,9 +67,25 @@ fn report(
     top: usize,
     json: bool,
 ) -> Result<String, String> {
-    let (text, value) = both(tree, given, since, top)?;
+    let (text, value) = both(tree, given, since, top, &CLI_WORDS)?;
     Ok(if json { value.to_json() + "\n" } else { text })
 }
+
+/// How the command line or the tool names its inputs in messages.
+struct Words {
+    /// How to give a report.
+    reports: &'static str,
+    /// How `--changed` and `--since` are named.
+    changed: &'static str,
+    since: &'static str,
+}
+
+const CLI_WORDS: Words = Words { reports: "--coverage FILE", changed: "--changed", since: "--since" };
+const TOOL_WORDS: Words = Words {
+    reports: "the parameter `reports` (paths relative to the root)",
+    changed: "`changed`",
+    since: "`since`",
+};
 
 /// The report as text and as JSON.
 fn both(
@@ -77,16 +93,24 @@ fn both(
     given: &[&str],
     since: Option<&Since>,
     top: usize,
+    words: &Words,
 ) -> Result<(String, Value), String> {
     let reports = reports(tree, given);
     let loaded = load(tree, &reports).map_err(|e| e.to_string())?.ok_or_else(|| {
-        "no coverage report; give one with --coverage FILE or list them in [coverage] reports of tx0.toml"
-            .to_owned()
+        format!(
+            "no coverage report; give one with {} or list them in [coverage] reports of tx0.toml",
+            words.reports
+        )
     })?;
     let on_new = match since {
         Some((revision, head)) => {
-            let lines = crate::newcode::new_lines(&tree.root, revision, *head)
-                .map_err(|e| format!("--since {revision}: {e}"))?;
+            let lines = crate::newcode::new_lines(&tree.root, revision, *head).map_err(|e| {
+                if *head {
+                    format!("{}: {e}", words.changed)
+                } else {
+                    format!("{} {revision}: {e}", words.since)
+                }
+            })?;
             Some((revision.as_str(), coverage::on_new_code(&loaded.mapped, &lines)))
         }
         None => None,
@@ -103,7 +127,7 @@ pub(crate) fn tool(
     top: Option<usize>,
 ) -> Result<(String, Value), String> {
     let given: Vec<&str> = reports.iter().map(String::as_str).collect();
-    both(tree, &given, since, top.unwrap_or(10))
+    both(tree, &given, since, top.unwrap_or(10), &TOOL_WORDS)
 }
 
 pub(crate) const COVERAGE_INPUT: &str = r#"{"type":"object","properties":{

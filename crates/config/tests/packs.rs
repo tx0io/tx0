@@ -169,11 +169,32 @@ default = "fast"
 fn profiles_sit_below_the_file_and_the_command_line_above() {
     let mut agent = parse("tier = \"strict\"\n");
     agent.use_profile("agent", None).unwrap();
-    // Style and maintainability off, nothing deeper than the project.
-    assert_eq!(running(&agent), ["nil-across-files", "nil-map-write", "sql-from-strings"]);
-    let mut kept = parse("tier = \"strict\"\n[packs]\nstyle = \"recommended\"\n");
+    // Every pack, nothing deeper than the project.
+    let mut expected = running(&parse("tier = \"strict\"\n"));
+    assert!(expected.contains(&"method-naming".to_owned()));
+    expected.retain(|r| r != "sql-query-from-request");
+    assert_eq!(running(&agent), expected);
+    let mut kept = parse("tier = \"strict\"\n[packs]\nstyle = \"off\"\n");
     kept.use_profile("agent", None).unwrap();
-    assert!(running(&kept).contains(&"method-naming".to_owned()));
+    assert!(!running(&kept).contains(&"method-naming".to_owned()));
+    // `none` is no profile, in tx0.toml as on the command line.
+    let none = parse("profile = \"none\"\n");
+    assert_eq!((none.profile, none.tier), (None, Tier::Default));
+    assert_eq!(running(&none), running(&parse("")));
+    let mut cleared = parse("profile = \"ci\"\n");
+    cleared.use_profile("none", None).unwrap();
+    assert_eq!(cleared, parse(""));
+    // The profile of the hook is read, and only read: the hook applies it.
+    let hook = parse("[hook]\nprofile = \"agent\"\n");
+    assert_eq!(hook.hook_profile.map(|(n, _)| n), Some("agent"));
+    assert_eq!(hook.profile, None);
+    assert_eq!(parse("[hook]\nprofile = \"none\"\n").hook_profile.map(|(n, _)| n), Some("none"));
+    let errors = Config::parse("[hook]\nprofile = \"agnet\"\nprofil = \"ci\"\n").unwrap_err();
+    assert_eq!(errors.len(), 2, "{errors:?}");
+    assert!(errors.iter().any(|e| e.suggestion.as_deref() == Some("agent")), "{errors:?}");
+    assert!(errors.iter().any(|e| e.suggestion.as_deref() == Some("profile")), "{errors:?}");
+    let message = Config::parse("profile = \"nonee\"\n").unwrap_err()[0].to_string();
+    assert!(message.contains("or none") && message.contains("did you mean `none`"), "{message}");
     // The tier of a profile applies only when tx0.toml sets none.
     let ci = parse("profile = \"ci\"\n");
     assert_eq!(ci.tier, Tier::Recommended);

@@ -19,7 +19,9 @@ mod secret;
 pub mod suppress;
 mod terminal;
 
-pub use agent::{AgentRefs, AgentReport, Gone, Status, Summary, agent, agent_finding, write_agent};
+pub use agent::{
+    AgentRefs, AgentReport, Gone, Status, Summary, agent, agent_finding, source_line, write_agent,
+};
 pub use diff::{edit_hunks, edit_hunks_indexed, unified_diff};
 pub use edit::{EditError, apply_edits};
 pub use finding::{

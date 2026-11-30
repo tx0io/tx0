@@ -175,7 +175,8 @@ impl Detector {
             tags,
             params: Vec::new(),
             summary,
-            version: 1,
+            // 2: the note no longer says the secret is in the history when it may not be.
+            version: 2,
             depth: tx0_config::Depth::Fast,
         };
         Self { index, spec, info }
@@ -234,7 +235,7 @@ impl Rule for Detector {
                 String::new(),
                 format!("{} {what} is written here: `{shown}`", capitalize(article(what))),
             )
-            .note("move it to a secret store or the environment, and revoke it: it is in the history")
+            .note("move it to a secret store or the environment; if it was ever committed or shared, revoke it, as it stays in the history")
             .identity_text(format!("{}:{}", self.spec.id, identity_mask(secret)))
             .emit();
         }

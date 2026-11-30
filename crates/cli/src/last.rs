@@ -388,11 +388,12 @@ fn pieces(
 }
 
 /// A recorded finding found by its id.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Found {
     pub(crate) identity: String,
     pub(crate) id: String,
     pub(crate) path: String,
+    pub(crate) rule: String,
 }
 
 /// The one recorded finding that an id given as input names, by the rules of
@@ -408,6 +409,15 @@ pub(crate) struct Found {
 /// Ids are taken from the lines without decoding them; only the lines that start like the
 /// input are decoded, so this costs one pass over the bytes of the record.
 pub(crate) fn find(path: &Path, input: &str) -> Option<Found> {
+    match candidates(path, input)?.as_mut_slice() {
+        [one] => Some(std::mem::take(one)),
+        _ => None,
+    }
+}
+
+/// The recorded findings that an id given as input names: the one it names, or every one an
+/// ambiguous id matches, as [`find`] works out their ids. `None` when there is no record.
+pub(crate) fn candidates(path: &Path, input: &str) -> Option<Vec<Found>> {
     let key = tx0_diagnostics::id_key(input)?;
     let part = load_part(path);
     let text = fs::read_to_string(path).ok();
@@ -435,9 +445,23 @@ pub(crate) fn find(path: &Path, input: &str) -> Option<Found> {
     let hashes: Vec<Fingerprint> = identities.iter().map(|&i| tx0_diagnostics::id_hash(i)).collect();
     let paths: Vec<&str> = entries.iter().map(|e| e.gone.path.as_str()).collect();
     let ids = tx0_diagnostics::ids_of_hashes(&hashes, &paths);
-    let at = tx0_diagnostics::resolve_id_in(input, &ids, |i| (identities[i], paths[i])).ok()?;
-    let entry = entries.swap_remove(at);
-    Some(Found { identity: entry.identity, id: ids[at].clone(), path: entry.gone.path })
+    let named: Vec<usize> = match tx0_diagnostics::resolve_id_in(input, &ids, |i| (identities[i], paths[i])) {
+        Ok(at) => vec![at],
+        Err(tx0_diagnostics::IdError::Ambiguous(_, several)) => {
+            several.iter().filter_map(|id| ids.iter().position(|i| i == id)).collect()
+        }
+        Err(_) => Vec::new(),
+    };
+    let found = |at: usize| {
+        let entry = &entries[at];
+        Found {
+            identity: entry.identity.clone(),
+            id: ids[at].clone(),
+            path: entry.gone.path.clone(),
+            rule: entry.gone.rule.clone(),
+        }
+    };
+    Some(named.into_iter().map(found).collect())
 }
 
 /// The value of a string field of a record line as `tx0 check --format json` writes it,

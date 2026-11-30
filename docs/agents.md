@@ -130,13 +130,19 @@ tight schemas, results are small, and source is shown only as the line of each f
 
 | Tool | What it does |
 |---|---|
-| `check_changed` | what the agent introduced in the files changed since the server started (the session), or since the git revision `since`; ranked, within `budget` tokens; `block` sets the certainty that counts as blocking |
+| `check_changed` | what the agent introduced in the files changed since the server started (the session), or since the git revision `since`; ranked, within `budget` tokens, each with its line and column, the source line and the fix as a diff; `block` sets the certainty that counts as blocking |
 | `explain` | for `id`: the finding, one line of why, the corrected code as a diff when there is a fix, how to suppress it; `verbose` adds the rule's card. For `rule`: the rule's card with its certainty |
-| `fix` | applies the safe fix of `id` (or `ids`) and returns the diff; an unsafe fix only with `unsafe: true`; `apply: false` previews |
+| `fix` | applies the safe fix of `id` (or `ids`) and returns the diff; an unsafe fix only with `unsafe: true`, otherwise `applied: false` with the ids in `needs_unsafe`; an id that names no finding is listed in `skipped` and the others are applied; `apply: false` previews |
 | `suppress` | writes a suppression comment for `id` with `reason` in the syntax of the file, checked to suppress only that finding |
 | `rules_for` | the rules that run on `path`, one line each with level and certainty |
 | `status` | root, configuration, tier, the last check, and the session |
-| `check`, `check_text`, `rules`, `metrics`, `coverage`, `gate` | as before |
+| `rules` | installed rules, one line each; with `path` only those that run on it (`all` adds the others); filters `tier`, `level`, `pack` and `query`; 50 per call by default, more with `offset` |
+| `check_text` | as `check`, for content not saved yet; says when the content does not parse and the line of the first syntax error |
+| `check`, `metrics`, `coverage`, `gate` | as before |
 
 The session of the server starts when it starts: it records the commit and the content of
 files that were already changed then, so `check_changed` leaves out what was there before.
+This is not the last commit: `tx0 check --changed`, and `changed: true` of the tools
+`check` and `gate`, compare with the last commit; so does `check_changed` with
+`since: "HEAD"`. After `/clear` or in a second agent, a new session starts, and changes not
+yet committed count as there before.

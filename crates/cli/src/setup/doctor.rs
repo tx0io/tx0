@@ -41,13 +41,17 @@ enum Level {
 struct Report<'a> {
     out: &'a mut dyn Write,
     failed: usize,
+    warned: usize,
 }
 
 impl Report<'_> {
     fn line(&mut self, level: Level, text: &str, fix: Option<&str>) -> Result<(), Error> {
         let tag = match level {
             Level::Ok => "ok  ",
-            Level::Warn => "warn",
+            Level::Warn => {
+                self.warned += 1;
+                "warn"
+            }
             Level::Fail => {
                 self.failed += 1;
                 "fail"
@@ -74,7 +78,7 @@ pub(crate) fn run(rest: &[&str], context: &Context, out: &mut dyn Write) -> Resu
     }
     let root = Target::find(&[], root)?.root;
     let probe = Probe::of_environment(&root);
-    let mut report = Report { out, failed: 0 };
+    let mut report = Report { out, failed: 0, warned: 0 };
 
     // The binary itself and the one agents start.
     let own = std::env::current_exe().map_or_else(|_| "tx0".into(), |p| shown(&p));
@@ -134,17 +138,29 @@ pub(crate) fn run(rest: &[&str], context: &Context, out: &mut dyn Write) -> Resu
     let found = detect::detect(probe);
     let mut checked: Vec<PathBuf> = Vec::new();
     for client in &found.clients {
-        // A client is configured when its configuration files need no change.
+        // A client is configured when its configuration files need no change; it runs tx0
+        // already when one of them names tx0, as an older setup or a plugin leaves it.
         let mut configured = true;
+        let mut names_tx0 = false;
         for change in client.changes().iter().filter(|c| c.is_configuration()) {
             let Some(file) = change.file(&found.probe) else { continue };
             check_file(&mut report, &file)?;
             let current = fs::read_to_string(&file).ok();
+            names_tx0 |= current.as_deref().is_some_and(|text| text.contains("tx0"));
             configured &= current.is_some() && change.apply(current.as_deref()) == Ok(None);
             checked.push(file);
         }
         if configured {
             report.line(Level::Ok, &format!("{} is configured", client.name), None)?;
+        } else if names_tx0 {
+            report.line(
+                Level::Warn,
+                &format!(
+                    "{} runs tx0, but its configuration differs from what `tx0 setup` writes now",
+                    client.name
+                ),
+                Some("run `tx0 setup` to bring it up to date"),
+            )?;
         } else {
             report.line(
                 Level::Warn,
@@ -210,6 +226,12 @@ pub(crate) fn run(rest: &[&str], context: &Context, out: &mut dyn Write) -> Resu
         let failed = report.failed;
         let _ = writeln!(report.out, "\n{failed} problem{} found", if failed == 1 { "" } else { "s" });
         return Err(Error::Gate(vec![format!("doctor found {failed} problems")]));
+    }
+    // Warnings are not failures, but "everything works" under them would contradict them.
+    let warned = report.warned;
+    if warned > 0 {
+        let s = if warned == 1 { "" } else { "s" };
+        return writeln!(report.out, "\ntx0 works; see the {warned} warning{s} above").map_err(Error::output);
     }
     writeln!(report.out, "\neverything works").map_err(Error::output)
 }

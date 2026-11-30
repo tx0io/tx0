@@ -28,7 +28,11 @@ functions by complexity:
 | `--root DIR` | the root of the tree, as for `tx0 check` |
 
 The tool server offers the same report as the tool `metrics`, with the arguments `paths`,
-`top` and `sort`. With `paths`, the structured result lists every file and function.
+`top`, `sort` and `max_files`. Its structured result lists only the `top` functions and the
+`top` longest duplicated runs, and with `paths` at most `max_files` files (default 50) with
+their totals and the count of their functions; each list says how many it left out.
+`comment_density` and the duplication `density` are percents of lines of code: 3.27 means
+3.27 comment lines per 100 lines of code.
 
 ## What is measured
 

@@ -30,8 +30,8 @@ mod suggest;
 
 pub use catalog::{Area, Catalog, Param, ParamValue, Preset, RuleInfo, Tier};
 pub use config::{
-    Config, ConfigError, DepthRule, DepthSetting, Gate, Level, Origin, Override, PackSetting, RuleSetting,
-    Setting,
+    Config, ConfigError, DepthRule, DepthSetting, Gate, Level, NO_PROFILE, Origin, Override, PackSetting,
+    RuleSetting, Setting,
 };
 pub use packs::{Depth, Pack, Profile, Selection, Theme};
 pub use quality::{Conditions, CoverageReports, Duplicates};

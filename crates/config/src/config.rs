@@ -170,6 +170,9 @@ pub struct Config {
     pub presets: Vec<(String, Position)>,
     /// The profile in force, from `profile` or the command line.
     pub profile: Option<(&'static str, Option<Position>)>,
+    /// `profile` in `[hook]`: the profile `tx0 hook` uses in place of `profile`, or `none`
+    /// for no profile there. Only the hook applies it.
+    pub hook_profile: Option<(&'static str, Position)>,
     /// `[packs]`, with the entries of the profile and the command line.
     pub packs: Vec<PackSetting>,
     /// `[depth]`, with the entries of the profile and the command line.
@@ -203,6 +206,7 @@ impl Default for Config {
             tier_profile: None,
             presets: Vec::new(),
             profile: None,
+            hook_profile: None,
             packs: Vec::new(),
             depth: Vec::new(),
             exclude: Vec::new(),
@@ -261,9 +265,10 @@ impl From<tx0_toml::Error> for ConfigError {
     }
 }
 
-const TOP_LEVEL: [&str; 15] = [
+const TOP_LEVEL: [&str; 16] = [
     "tier",
     "profile",
+    "hook",
     "presets",
     "packs",
     "depth",
@@ -290,6 +295,7 @@ const SQL_DIALECTS: [(&str, &[&str]); 6] = [
 ];
 const GATE_KEYS: [&str; 6] = ["errors", "warnings", "notes", "findings", "new", "overall"];
 const OVERRIDE_KEYS: [&str; 2] = ["paths", "rules"];
+const HOOK_KEYS: [&str; 1] = ["profile"];
 
 impl Config {
     /// Reads `tx0.toml`. Every problem is reported, not only the first.
@@ -420,13 +426,12 @@ fn read(document: &Document, errors: &mut Vec<ConfigError>) -> Config {
     }
     if let Ok(Some(item)) = root.optional("profile") {
         let used = item.as_str().map_err(ConfigError::from).and_then(|name| {
-            config.use_profile(name, Some(item.position())).map_err(|e| {
-                ConfigError::at(&item, e).suggest(closest(name, packs::PROFILES.iter().map(|p| p.name)))
-            })
+            config.use_profile(name, Some(item.position())).map_err(|e| profile_error(&item, name, e))
         });
-        if let Err(e) = used {
-            errors.push(e);
-        }
+        errors.extend(used.err());
+    }
+    if let Ok(Some(table)) = root.optional("hook") {
+        config.hook_profile = hook_profile(&table, errors);
     }
     if let Ok(Some(item)) = root.optional("gate") {
         config.gate = gate(&item, errors);
@@ -584,6 +589,38 @@ fn depth(item: &Item<'_>) -> Result<Depth, ConfigError> {
     })
 }
 
+/// `profile` of `[hook]`, checked.
+fn hook_profile(table: &Item<'_>, errors: &mut Vec<ConfigError>) -> Option<(&'static str, Position)> {
+    unknown_keys(table, &HOOK_KEYS, errors);
+    let item = table.optional("profile").ok().flatten()?;
+    let named = item
+        .as_str()
+        .map_err(ConfigError::from)
+        .and_then(|name| profile_name(name).ok_or_else(|| profile_error(&item, name, unknown_profile(name))));
+    named.map(|name| (name, item.position())).map_err(|e| errors.push(e)).ok()
+}
+
+/// The name that stands for no profile, in `profile`, `[hook]` and `--profile`.
+pub const NO_PROFILE: &str = "none";
+
+/// `name` as the static name of a profile, or of no profile.
+fn profile_name(name: &str) -> Option<&'static str> {
+    if name == NO_PROFILE {
+        return Some(NO_PROFILE);
+    }
+    packs::profile_named(name).map(|p| p.name)
+}
+
+fn unknown_profile(name: &str) -> String {
+    let names: Vec<&str> = packs::PROFILES.iter().map(|p| p.name).collect();
+    format!("unknown profile `{name}`, expected one of {} or {NO_PROFILE}", names.join(", "))
+}
+
+fn profile_error(item: &Item<'_>, name: &str, message: String) -> ConfigError {
+    let names = packs::PROFILES.iter().map(|p| p.name).chain([NO_PROFILE]);
+    ConfigError::at(item, message).suggest(closest(name, names))
+}
+
 impl Config {
     /// Puts the profile `name` in force in place of the one before: its packs and depth
     /// below those of `tx0.toml`, and its tier when `tier` is not set.
@@ -592,10 +629,11 @@ impl Config {
     ///
     /// When there is no such profile.
     pub fn use_profile(&mut self, name: &str, at: Option<Position>) -> Result<(), String> {
-        let profile = packs::profile_named(name).ok_or_else(|| {
-            let names: Vec<&str> = packs::PROFILES.iter().map(|p| p.name).collect();
-            format!("unknown profile `{name}`, expected one of {} or none", names.join(", "))
-        })?;
+        if name == NO_PROFILE {
+            self.clear_profile();
+            return Ok(());
+        }
+        let profile = packs::profile_named(name).ok_or_else(|| unknown_profile(name))?;
         self.clear_profile();
         let origin = Origin::Profile(profile.name);
         for (pattern, selection, depth) in profile.packs {

@@ -375,12 +375,19 @@ fn fixes_are_previewed_as_diffs_and_applied_by_id() {
     let agent = project.tx0(&["check", "--format", "agent"]);
     let found = ids(&agent.stdout);
     let comparison = &found[1];
-    let one = project.tx0(&["fix", "--finding", comparison]);
-    assert_eq!(one.code, Some(0), "{one:?}");
-    assert_eq!(
-        one.stdout, "fixed 1 in p.go\n1 fix applied in 1 file\n",
-        "naming a finding applies its unsafe fix"
+    let refused = project.tx0(&["fix", "--finding", comparison]);
+    assert_eq!(refused.code, Some(2), "{refused:?}");
+    assert!(
+        refused.stdout.contains(&format!(
+            "not fixed: {comparison}: its fix may change behaviour; apply it with --unsafe if it is right:\n"
+        )),
+        "an unsafe fix needs --unsafe, as in the fix tool: {}",
+        refused.stdout
     );
+    assert_eq!(project.read("p.go"), GO_STRICT);
+    let one = project.tx0(&["fix", "--finding", comparison, "--unsafe"]);
+    assert_eq!(one.code, Some(0), "{one:?}");
+    assert_eq!(one.stdout, "fixed 1 in p.go\n1 fix applied in 1 file\n");
     assert!(project.read("p.go").contains("\tif ok {\n") && project.read("p.go").contains("break"));
     let gone = project.tx0(&["fix", "--finding", comparison]);
     assert_eq!(gone.code, Some(2));
@@ -475,6 +482,11 @@ fn explain_prints_cards_for_rules_and_findings() {
         finding.stdout
     );
     assert!(finding.stdout.contains("\ntx0/go:self-assignment\nfinds: "), "{}", finding.stdout);
+    assert!(
+        finding.stdout.contains("\nno automatic fix: change the code by hand"),
+        "a card says plainly that there is no fix: {}",
+        finding.stdout
+    );
     assert!(finding.stdout.ends_with(&format!("suppress this one: tx0 suppress {id} --reason \"...\"\n")));
 
     let typo = project.tx0(&["explain", "tx0/go:self-asignment"]);
