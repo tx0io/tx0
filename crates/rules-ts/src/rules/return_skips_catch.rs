@@ -22,8 +22,9 @@ use crate::syntax::{
 ///
 /// The returned call must certainly give a promise, as a call of an async function or
 /// method of this file does, a call of the global `fetch` or of `Promise.all`,
-/// `Promise.any`, `Promise.race` or `Promise.reject`, or `.then(...)` or `.finally(...)`
-/// on one of these. A chain with `.catch(...)` handles the rejection itself and is left
+/// `Promise.any` or `Promise.race`, or `.then(...)` or `.finally(...)` on one of these.
+/// `Promise.reject(...)` is left alone: it rejects on purpose, often to pass an error past
+/// the `catch`. A chain with `.catch(...)` handles the rejection itself and is left
 /// alone. The `try` must have a `catch` or `finally` in the same async function.
 pub(crate) struct ReturnSkipsCatch(RuleInfo);
 
@@ -102,7 +103,7 @@ fn gives_promise(scopes: &Scopes<'_>, call: SyntaxNode<'_>) -> bool {
     }
     let Some((object, name)) = member(target) else { return false };
     match name {
-        "all" | "any" | "race" | "reject" => scopes.global(object) == Some("Promise"),
+        "all" | "any" | "race" => scopes.global(object) == Some("Promise"),
         "then" | "finally" => {
             let object = unparen(object);
             object.kind() == CALL_EXPR && gives_promise(scopes, object)
