@@ -4,7 +4,8 @@
 //! and `$_FILES`, from the headers and paths in `$_SERVER`, from `php://input`, and from
 //! the request objects of the common frameworks (`$request->input(...)`,
 //! `$request->query->get(...)`). An expression carries input when input reaches it through
-//! concatenation, interpolation, indexing, `??`, the conditional operator, a few string
+//! concatenation, interpolation, indexing (but not `['tmp_name']`, the path PHP chose for an
+//! uploaded file), `??`, the conditional operator, a few string
 //! functions that pass their argument on, or a local variable whose last assignment
 //! before the expression, in the same function, carries input. Any other call, and casts
 //! to numbers and booleans, end the flow: the call may well escape or check the value,
@@ -349,6 +350,10 @@ fn find<'a>(facts: &Search<'_>, expr: SyntaxNode<'a>, at: u32, depth: u32) -> Op
                         "REQUEST_URI" | "QUERY_STRING" | "PHP_SELF" | "PATH_INFO" | "PATH_TRANSLATED"
                     );
                 return sent.then_some(expr);
+            }
+            // The path of an uploaded file in the temporary directory, which PHP chose.
+            if expr.children().nth(1).and_then(string_value).is_some_and(|k| k == "tmp_name") {
+                return None;
             }
             find(facts, base, at, depth)
         }

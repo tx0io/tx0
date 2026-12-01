@@ -238,6 +238,25 @@ function find($db)
 }
 
 #[test]
+fn the_temporary_path_of_an_upload_is_not_input() {
+    example(
+        "path-from-request",
+        r#"<?php
+function upload()
+{
+    $logo = $_FILES['logo'];
+    if ($logo['error'] == 0 && is_uploaded_file($logo['tmp_name'])) {
+        $data = file_get_contents($logo['tmp_name']);
+        unlink($_FILES['logo']['tmp_name']);
+        file_put_contents('uploads/' . $logo['name'], $data); // want "request input from `$_FILES` reaches the file path or URL"
+    }
+    return fopen('uploads/' . $_FILES['logo']['full_path'], 'r'); // want "request input from `$_FILES` reaches the file path or URL"
+}
+"#,
+    );
+}
+
+#[test]
 fn path_from_request() {
     example(
         "path-from-request",
