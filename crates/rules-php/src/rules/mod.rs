@@ -95,6 +95,7 @@ mod class_named_method;
 mod cleartext_ftp;
 mod cleartext_url_fetch;
 mod closing_tag_at_end;
+mod code_after_test_skipped;
 mod code_from_request;
 mod cognitive_complexity;
 mod collapsible_if;
@@ -421,6 +422,7 @@ fn tests() -> Vec<Box<dyn Rule>> {
         Box::new(test_without_assertion::TestWithoutAssertion::new()),
         Box::new(data_provider_not_static::DataProviderNotStatic::new()),
         Box::new(dump_and_die::DumpAndDie::new()),
+        Box::new(code_after_test_skipped::CodeAfterTestSkipped::new()),
         Box::new(assertion_arguments_swapped::AssertionArgumentsSwapped::new()),
     ]
 }
