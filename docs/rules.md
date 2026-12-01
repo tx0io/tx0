@@ -3387,6 +3387,7 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/php:value-returned-from-void` | default | error | fast | bug | a function declared `void` or `never` returns |
 | `tx0/php:captured-variable-modified` | recommended | warning | fast | bug | a variable captured by value is updated inside the closure |
 | `tx0/php:concatenation-with-arithmetic` | recommended | warning | fast | bug | `.` and `+` or `-` are mixed without parentheses |
+| `tx0/php:dump-and-die` | recommended | warning | fast | bug | `dd()` is left in code and ends the request or the test run |
 | `tx0/php:env-outside-config` | recommended | warning | fast | bug | `env()` is read outside the configuration files of a Laravel application |
 | `tx0/php:iso-year-with-month` | recommended | error | fast | bug | a date format combines the ISO week year with a month or day |
 | `tx0/php:nested-named-function` | recommended | warning | fast | bug | a named function is declared inside another function |
@@ -6198,7 +6199,9 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/php:assert-string-code` | default | warning | fast | bug | `assert` is given its condition as a string of code |
 | `tx0/php:assertion-after-expected-exception` | recommended | warning | fast | bug | an assertion follows the call that is expected to throw, so it never runs |
 | `tx0/php:assertion-compares-value-to-itself` | recommended | warning | fast | bug | an assertion compares a value with itself, so it always passes or always fails |
+| `tx0/php:test-without-assertion` | recommended | warning | fast | bug, test | a test makes no assertion, so it passes whatever the code does |
 | `tx0/php:assertion-arguments-swapped` | strict | warning | fast | maintainability | an assertion passes the actual value first and the expected literal second, so failures read backwards |
+| `tx0/php:data-provider-not-static` | strict | warning | fast | bug, test | a data provider named by a `DataProvider` attribute is not static |
 | `tx0/php:test-method-not-public` | strict | warning | fast | bug | a method named like a test is not public, so PHPUnit never runs it |
 
 #### Rust

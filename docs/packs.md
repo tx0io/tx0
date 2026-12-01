@@ -30,7 +30,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `reliability/memory-safety` | use after free, double free, bounds, uninitialized memory and unsafe code | 1 | | 2 | 1 | | 66 | | 15 | | 58 | | 1 | | | | | | | | 144 | 62/44/33/5 | 139/0/5 |
 | `reliability/arithmetic` | overflow, division, precision, signs, shifts and numeric literals | 12 | 6 | 10 | 19 | 9 | 27 | 1 | 9 | 12 | 16 | | | | | | 2 | | | 1 | 124 | 65/34/22/3 | 120/1/3 |
 | `reliability/control-flow` | unreachable code, endless loops, decided conditions and fall-through | 13 | 14 | 21 | 16 | 9 | 31 | 14 | 5 | 14 | 20 | | 1 | | | | 14 | | | | 172 | 79/66/27/0 | 172/0/0 |
-| `reliability/logic` | expressions and statements that do not do what they appear to do | 21 | 39 | 38 | 36 | 6 | 22 | 30 | 10 | 28 | 19 | 12 | 6 | | 2 | | 49 | 19 | 16 | 12 | 365 | 180/134/50/1 | 362/3/0 |
+| `reliability/logic` | expressions and statements that do not do what they appear to do | 21 | 39 | 38 | 36 | 6 | 22 | 31 | 10 | 28 | 19 | 12 | 6 | | 2 | | 49 | 19 | 16 | 12 | 366 | 180/135/50/1 | 363/3/0 |
 | `reliability/api-misuse` | calls with wrong arguments, ignored results and deprecated or removed APIs | 23 | 27 | 28 | 29 | 6 | 14 | 22 | 4 | 11 | 6 | 3 | 8 | | | | 11 | 6 | 21 | 7 | 226 | 122/74/30/0 | 221/5/0 |
 | `reliability/equality` | equality, identity, hashing and comparison | 2 | 4 | 3 | 25 | 10 | | 2 | 1 | 13 | 1 | | | | | | 1 | 1 | | | 63 | 16/35/12/0 | 59/4/0 |
 | `reliability/collections` | indexes, iteration, keys and the contents of collections | 7 | 14 | 18 | 17 | 4 | 1 | 4 | 7 | 5 | 4 | | 1 | 1 | | | 5 | 3 | 1 | 1 | 93 | 46/31/16/0 | 92/1/0 |
@@ -46,7 +46,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `maintainability/dead-code` | unused, empty and commented-out code | 3 | 11 | 13 | 14 | 8 | 13 | 12 | 3 | 9 | 8 | | | | | | 7 | | 1 | | 102 | 0/59/41/2 | 101/1/0 |
 | `maintainability/design` | structure, coupling, visibility, global state and other code smells | 9 | 18 | 50 | 70 | 12 | 45 | 24 | 11 | 20 | 33 | 11 | 5 | | 6 | | 21 | 4 | 8 | 1 | 348 | 0/91/235/22 | 345/3/0 |
 | `maintainability/seo` | titles, descriptions and viewports that search engines and browsers read | | | | | | | | | | | | | | | | | 3 | | | 3 | 0/0/3/0 | 3/0/0 |
-| `maintainability/tests` | tests that check nothing, assertions that cannot fail and test setup | 5 | 30 | 25 | 42 | 11 | 1 | 5 | 10 | 15 | 2 | | | | | | | | | 3 | 149 | 43/45/50/11 | 149/0/0 |
+| `maintainability/tests` | tests that check nothing, assertions that cannot fail and test setup | 5 | 30 | 25 | 42 | 11 | 1 | 7 | 10 | 15 | 2 | | | | | | | | | 3 | 151 | 43/46/51/11 | 151/0/0 |
 | `style/naming` | names that do not follow the conventions of the language or hide others | 9 | 15 | 14 | 25 | 11 | 10 | 6 | 3 | 12 | 3 | | | | | | 1 | 2 | 4 | | 115 | 0/13/44/58 | 111/4/0 |
 | `style/conventions` | idioms of the language and shorter ways to write the same | 41 | 53 | 104 | 105 | 27 | 43 | 33 | 65 | 27 | 24 | 1 | | | | | 14 | 5 | 6 | | 548 | 0/3/165/380 | 548/0/0 |
 | `style/formatting` | layout, whitespace, braces and order | 5 | 7 | 11 | 21 | 3 | 5 | 8 | 2 | | 1 | | | | | | 2 | | | | 65 | 0/0/23/42 | 65/0/0 |
@@ -61,7 +61,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `frameworks/data-science` | NumPy, pandas, PyTorch and TensorFlow | | 12 | | | | | | | | | | | | | | | | | | 12 | 3/4/5/0 | 12/0/0 |
 | `frameworks/spring` | Spring applications and callbacks | | | | 2 | | | | | | | | | | | | | | | | 2 | 2/0/0/0 | 2/0/0 |
 | `frameworks/unity` | Unity scripts and their per-frame work | | | | | | | | | 7 | | | | | | | | | | | 7 | 2/3/2/0 | 7/0/0 |
-| All | | 310 | 440 | 563 | 689 | 280 | 373 | 323 | 233 | 344 | 291 | 43 | 78 | 1 | 90 | 313 | 201 | 131 | 83 | 61 | 4847 | | |
+| All | | 310 | 440 | 563 | 689 | 280 | 373 | 326 | 233 | 344 | 291 | 43 | 78 | 1 | 90 | 313 | 201 | 131 | 83 | 61 | 4850 | | |
 
 By tier counts default/recommended/strict/all; by depth fast/project/deep. Themes:
 

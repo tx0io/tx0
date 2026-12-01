@@ -5,8 +5,8 @@ use tx0_syntax::SyntaxNode;
 use crate::syntax::{Call, call_args, method_calls, method_name, unparen, variable_name};
 
 rule! {
-    /// `User::create($request->all())` or `$post->update($_POST)`: every field the request
-    /// sends is written to the model, including ones the form never had, such as
+    /// `User::create($request->all())`, `$user->forceFill($request->except('_token'))` or
+    /// `$post->update($_POST)`: every field the request sends is written to the model, including ones the form never had, such as
     /// `is_admin` or `user_id`. Pass the validated or named fields, as
     /// `$request->validated()` or `$request->only([...])`.
     MassAssignmentFromRequest,
@@ -18,17 +18,23 @@ rule! {
 }
 
 /// Whether `expr` is all of the request: `$request->all()`, `request()->all()`,
-/// `$request->input()` without a key, or `$_POST` and `$_REQUEST` themselves.
+/// `$request->input()` without a key, `$request->except(...)`, which leaves out only the
+/// fields it names, or `$_POST` and `$_REQUEST` themselves.
 fn whole_request(expr: SyntaxNode<'_>) -> bool {
     let expr = unparen(expr);
     if variable_name(expr).is_some_and(|v| matches!(v, "_POST" | "_REQUEST" | "_GET")) {
         return true;
     }
-    if expr.kind() != METHOD_CALL || call_args(expr).next().is_some() {
+    if expr.kind() != METHOD_CALL {
         return false;
     }
     let Some(name) = method_name(expr) else { return false };
-    if !matches!(name.as_str(), "all" | "input" | "post") {
+    let whole = match name.as_str() {
+        "all" | "input" | "post" => call_args(expr).next().is_none(),
+        "except" => true,
+        _ => false,
+    };
+    if !whole {
         return false;
     }
     let receiver = expr.first_child();
@@ -37,7 +43,8 @@ fn whole_request(expr: SyntaxNode<'_>) -> bool {
 }
 
 fn check(cx: &mut Context<'_>) {
-    if !cx.text_has("all()") && !cx.text_has("$_POST") && !cx.text_has("$_REQUEST") {
+    if !cx.text_has("all()") && !cx.text_has("except(") && !cx.text_has("$_POST") && !cx.text_has("$_REQUEST")
+    {
         return;
     }
     let found: Vec<_> = method_calls(cx)

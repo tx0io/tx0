@@ -118,6 +118,7 @@ mod count_in_loop_condition;
 mod crypt_without_salt;
 mod csrf_protection_disabled;
 mod cyclomatic_complexity;
+mod data_provider_not_static;
 mod date_format;
 mod debug_mode_enabled;
 mod debug_output;
@@ -125,6 +126,7 @@ mod deprecated_constant;
 mod deprecated_function;
 mod dollar_brace_interpolation;
 mod double_quotes_without_interpolation;
+mod dump_and_die;
 mod duplicate_array_key;
 mod duplicate_captured_variable;
 mod duplicate_case;
@@ -325,6 +327,7 @@ mod switch_without_default;
 mod tab_indentation;
 mod taint_flows;
 mod test_method_not_public;
+mod test_without_assertion;
 mod this_in_static_closure;
 mod this_in_static_method;
 mod throw_generic_exception;
@@ -415,6 +418,9 @@ fn tests() -> Vec<Box<dyn Rule>> {
         Box::new(assertion_after_expected_exception::AssertionAfterExpectedException::new()),
         Box::new(assertion_compares_value_to_itself::AssertionComparesValueToItself::new()),
         Box::new(test_method_not_public::TestMethodNotPublic::new()),
+        Box::new(test_without_assertion::TestWithoutAssertion::new()),
+        Box::new(data_provider_not_static::DataProviderNotStatic::new()),
+        Box::new(dump_and_die::DumpAndDie::new()),
         Box::new(assertion_arguments_swapped::AssertionArgumentsSwapped::new()),
     ]
 }
