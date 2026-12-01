@@ -494,7 +494,8 @@ impl<'a> Tree<'a> {
         self.cache.get_or_init(|| timed(self.context, "open cache", || open_cache(self.context))).as_ref()
     }
 
-    pub(crate) fn request<'r>(&'r self, files: &'r [tx0_index::Entry]) -> Request<'r> {
+    /// A request to check `files`; `partial` when they are only some files of the tree.
+    pub(crate) fn request<'r>(&'r self, files: &'r [tx0_index::Entry], partial: bool) -> Request<'r> {
         Request {
             root: &self.root,
             files,
@@ -504,6 +505,7 @@ impl<'a> Tree<'a> {
             threads: tx0_parallel::threads().min(files.len()).max(1),
             build: crate::BUILD,
             measures: self.config.duplicates.reported(),
+            partial,
         }
     }
 
@@ -513,8 +515,14 @@ impl<'a> Tree<'a> {
         self.check_files(files.entries(), files.all(), scope)
     }
 
-    /// Checks the files of an index that are within `scope` (all for an empty scope).
-    pub(crate) fn check_index(&self, index: &tx0_index::Index, scope: &[String]) -> Result<Checked, Error> {
+    /// Checks the files of an index that are within `scope` (all for an empty scope);
+    /// `narrow` when the index holds only some files of the tree, such as the changed ones.
+    pub(crate) fn check_index(
+        &self,
+        index: &tx0_index::Index,
+        scope: &[String],
+        narrow: bool,
+    ) -> Result<Checked, Error> {
         let scoped: Vec<tx0_index::Entry>;
         let files = if scope.is_empty() {
             index.entries()
@@ -522,7 +530,7 @@ impl<'a> Tree<'a> {
             scoped = index.entries().iter().filter(|e| within(scope, &e.path)).cloned().collect();
             &scoped
         };
-        self.check_files(files, index.entries(), scope)
+        self.check_files_of(files, index.entries(), scope, narrow || !scope.is_empty())
     }
 
     /// The files within `scope` (all for an empty scope), from the refreshed index.
@@ -690,10 +698,21 @@ impl<'a> Tree<'a> {
         all: &[tx0_index::Entry],
         scope: &[String],
     ) -> Result<Checked, Error> {
+        self.check_files_of(files, all, scope, !scope.is_empty())
+    }
+
+    /// [`Tree::check_files`], `partial` when `files` are only some files of the tree.
+    fn check_files_of(
+        &self,
+        files: &[tx0_index::Entry],
+        all: &[tx0_index::Entry],
+        scope: &[String],
+        partial: bool,
+    ) -> Result<Checked, Error> {
         let entries = all;
         let progress = self.progress.as_deref();
         let mut report =
-            timed(self.context, "check", || self.checker.check_with(&self.request(files), progress))
+            timed(self.context, "check", || self.checker.check_with(&self.request(files, partial), progress))
                 .map_err(|e| Error::Io(self.root.clone(), e))?;
         if let Some(progress) = progress.filter(|_| self.config.duplicates.reported()) {
             progress.set_phase(tx0_check::Phase::Duplicates);
@@ -809,13 +828,13 @@ impl<'a> Tree<'a> {
 
     /// Checks `text` as the content of `path`, through the cache.
     pub(crate) fn check_text(&self, path: &str, text: &str) -> Option<FileReport> {
-        self.checker.check_text(&self.request(&[]), path, text)
+        self.checker.check_text(&self.request(&[], true), path, text)
     }
 
     /// Checks each text as the content of its path, through the cache, with the second
     /// phase over them together: the findings to compare with a check of those files.
     pub(crate) fn check_texts(&self, texts: &[(&str, &str)]) -> Vec<Option<FileReport>> {
-        self.checker.check_texts(&self.request(&[]), texts)
+        self.checker.check_texts(&self.request(&[], true), texts)
     }
 
     /// Writes what was added to the cache.
