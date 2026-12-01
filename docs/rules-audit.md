@@ -48,7 +48,7 @@ floor for the speed of the whole analysis.
 | Pack | Rules | Areas (sec / rel / maint / perf) | Tiers (def / rec / strict / all) | With fixes | metadata | tests | organization | examples |
 |---|---:|---|---|---:|---:|---:|---:|---:|
 | Go | 318 | 59 / 152 / 96 / 11 | 86 / 103 / 77 / 52 | 38 | 44 | 24 | 2 | 0 |
-| Python | 455 | 77 / 192 / 165 / 21 | 93 / 141 / 118 / 103 | 24 | 35 | 15 | 6 | 0 |
+| Python | 456 | 78 / 192 / 165 / 21 | 93 / 141 / 119 / 103 | 24 | 35 | 15 | 6 | 0 |
 | JavaScript and TypeScript | 580 | 92 / 223 / 257 / 8 | 102 / 211 / 120 / 147 | 56 | 34 | 25 | 14 | 0 |
 | Java | 696 | 77 / 262 / 314 / 43 | 111 / 226 / 278 / 81 | 59 | 138 | 33 | 10 | 0 |
 | C | 373 | 44 / 183 / 142 / 4 | 67 / 111 / 153 / 42 | 13 | 51 | 18 | 2 | 0 |
