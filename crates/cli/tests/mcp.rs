@@ -471,8 +471,11 @@ fn the_short_id_of_copies_is_refused_and_the_longer_ids_name_one_copy_each() {
         &["mcp"],
         &[&call(1, "check", r#"{"paths":["a/main.go"]}"#), &call(2, "check", r#"{"paths":["b/main.go"]}"#)],
     );
-    let (short, also) = (ids_of(&checks[0]), ids_of(&checks[1]));
-    assert_eq!(short, also, "each copy alone has the short id");
+    // The first check knows of no copy; the second knows the first from the record.
+    let (short, long) = (ids_of(&checks[0]), ids_of(&checks[1]));
+    assert_eq!(short[0].len(), tx0_diagnostics::ID_LENGTH);
+    assert_eq!(long[0].len(), tx0_diagnostics::ID_LENGTH + tx0_diagnostics::PATH_SYMBOLS);
+    assert_eq!(short[0][..8], long[0][..8]);
     let short = &short[0];
     let refused = session(
         &project,

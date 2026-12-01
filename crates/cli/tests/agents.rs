@@ -278,11 +278,14 @@ fn the_short_id_of_copies_checked_one_at_a_time_changes_neither_copy() {
     project.write("tx0.toml", "");
     project.write("a/main.go", GO_BAD);
     project.write("b/main.go", GO_BAD);
-    // Each copy checked alone has the short id, and each check records its part.
+    // The first copy checked alone has the short id; its check records it, so the check of
+    // the second knows of the copy and shows the longer id.
     let a = ids(&project.tx0(&["check", "a/main.go", "--format", "agent"]).stdout);
     let b = ids(&project.tx0(&["check", "b/main.go", "--format", "agent"]).stdout);
-    assert_eq!(a, b, "the same code alone in a check has the same id");
-    let id = b[0].clone();
+    assert_eq!(a[0].len(), tx0_diagnostics::ID_LENGTH);
+    assert_eq!(b[0].len(), tx0_diagnostics::ID_LENGTH + tx0_diagnostics::PATH_SYMBOLS);
+    assert_eq!(a[0][..8], b[0][..8]);
+    let id = a[0].clone();
     for command in [
         vec!["suppress", id.as_str(), "--reason", "test"],
         vec!["fix", "--finding", id.as_str()],
@@ -296,9 +299,8 @@ fn the_short_id_of_copies_checked_one_at_a_time_changes_neither_copy() {
             assert_eq!(project.read(path), GO_BAD, "{command:?} changed {path}");
         }
     }
-    // The longer ids of a check of both name one copy each.
-    let both = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
-    let run = project.tx0(&["suppress", &both[1], "--reason", "test"]);
+    // The longer id the check of the second copy showed names it alone.
+    let run = project.tx0(&["suppress", &b[0], "--reason", "test"]);
     assert_eq!(run.code, Some(0), "{run:?}");
     assert_eq!(project.read("a/main.go"), GO_BAD);
     assert_ne!(project.read("b/main.go"), GO_BAD);
@@ -319,15 +321,16 @@ fn the_longer_id_of_a_copy_names_it_in_every_scope() {
         assert!(run.stdout.contains(&format!(" in {path}\n")), "{id}: {}", run.stdout);
     };
     names(&long[1], "b/main.go");
-    // After a check of the other copy alone, which shows it with the short id.
-    let short = ids(&project.tx0(&["check", "a/main.go", "--format", "agent"]).stdout);
-    assert_eq!(short[0].len(), tx0_diagnostics::ID_LENGTH);
+    // After a check of the other copy alone, which knows the copy from the record.
+    let one = ids(&project.tx0(&["check", "a/main.go", "--format", "agent"]).stdout);
+    assert_eq!(one, long[..1]);
     names(&long[0], "a/main.go");
     names(&long[1], "b/main.go");
     // After the other copy is gone, when the whole check shows the short id.
     std::fs::remove_file(project.root().join("a/main.go")).unwrap();
     let alone = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
-    assert_eq!(alone, short);
+    assert_eq!(alone[0].len(), tx0_diagnostics::ID_LENGTH);
+    assert_eq!(alone[0][..8], long[1][..8]);
     names(&long[1], "b/main.go");
     let missing = project.tx0(&["explain", &long[0]]);
     assert_eq!(missing.code, Some(2), "{missing:?}");
@@ -357,6 +360,180 @@ fn ids_of_copies_from_a_check_with_another_tier_are_resolved_the_same_way() {
     let run = project.tx0(&["explain", last]);
     assert_eq!(run.code, Some(0), "{run:?}");
     assert!(run.stdout.contains(" in b/p.go\n"), "{}", run.stdout);
+}
+
+/// The ids in any output: words of capital letters and digits that end in their check symbol.
+fn ids_in(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| {
+            w.len() >= tx0_diagnostics::ID_LENGTH
+                && w.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        })
+        .filter(|w| tx0_diagnostics::is_well_formed(w))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// A tree with the same finding committed in `a/main.go` and about to be added to
+/// `b/main.go`, as when an agent writes code that is already somewhere else.
+fn copy_about_to_be_made() -> Project {
+    let project = Project::new();
+    project.write("tx0.toml", "");
+    project.write("a/main.go", GO_BAD);
+    project.write("b/main.go", GO_GOOD);
+    committed(&project);
+    project
+}
+
+#[test]
+fn after_a_whole_check_the_hook_shows_the_longer_id_of_a_new_copy() {
+    if !have_git() {
+        return;
+    }
+    let project = copy_about_to_be_made();
+    let whole = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    assert_eq!(whole.len(), 1);
+    assert_eq!(whole[0].len(), tx0_diagnostics::ID_LENGTH, "a/main.go alone has the short id");
+    project.write("b/main.go", GO_BAD);
+    let hook = project.tx0(&["hook", "b/main.go"]);
+    assert_eq!(hook.code, Some(2), "{hook:?}");
+    let shown = ids_in(&hook.stderr);
+    assert_eq!(shown.len(), 1, "{}", hook.stderr);
+    let id = &shown[0];
+    assert_eq!(id.len(), tx0_diagnostics::ID_LENGTH + tx0_diagnostics::PATH_SYMBOLS, "{}", hook.stderr);
+    assert_eq!(id[..8], whole[0][..8]);
+    // The short id names both copies, in whatever order the checks ran.
+    for command in
+        [vec!["explain", whole[0].as_str()], vec!["suppress", whole[0].as_str(), "--reason", "test"]]
+    {
+        let run = project.tx0(&command);
+        assert_eq!(run.code, Some(2), "{command:?}: {run:?}");
+        assert!(
+            run.stderr.contains("in a/main.go)") && run.stderr.contains("in b/main.go)"),
+            "{}",
+            run.stderr
+        );
+    }
+    assert_eq!(project.read("a/main.go"), GO_BAD);
+    // The id the hook showed names the copy it was shown for.
+    let explain = project.tx0(&["explain", id]);
+    assert!(explain.stdout.starts_with(&format!("finding {id} in b/main.go\n")), "{explain:?}");
+    let run = project.tx0(&["suppress", id, "--reason", "test"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert_eq!(project.read("a/main.go"), GO_BAD);
+    assert_ne!(project.read("b/main.go"), GO_BAD);
+}
+
+#[test]
+fn check_changed_shows_the_longer_id_of_a_new_copy() {
+    if !have_git() {
+        return;
+    }
+    let project = copy_about_to_be_made();
+    let _ = project.tx0(&["check", "--format", "agent"]);
+    project.write("b/main.go", GO_BAD);
+    let changed = ids(&project.tx0(&["check", "--changed", "--format", "agent"]).stdout);
+    assert_eq!(changed.len(), 1);
+    assert_eq!(changed[0].len(), tx0_diagnostics::ID_LENGTH + tx0_diagnostics::PATH_SYMBOLS);
+    let run = project.tx0(&["suppress", &changed[0], "--reason", "test"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert_eq!(project.read("a/main.go"), GO_BAD);
+    assert_ne!(project.read("b/main.go"), GO_BAD);
+}
+
+#[test]
+fn the_short_id_a_hook_showed_names_both_copies_once_a_check_found_the_other() {
+    if !have_git() {
+        return;
+    }
+    let project = copy_about_to_be_made();
+    project.write("b/main.go", GO_BAD);
+    // No check of the tree before: the hook knows of no copy and shows the short id.
+    let hook = project.tx0(&["hook", "b/main.go"]);
+    let shown = ids_in(&hook.stderr);
+    assert_eq!(shown.len(), 1, "{}", hook.stderr);
+    let short = &shown[0];
+    assert_eq!(short.len(), tx0_diagnostics::ID_LENGTH);
+    // Nothing knows of the other copy yet: the id names the copy it was shown for.
+    let explain = project.tx0(&["explain", short]);
+    assert!(explain.stdout.starts_with(&format!("finding {short} in b/main.go\n")), "{explain:?}");
+    // A check of the tree finds the other copy, and the short id names both from then on.
+    let _ = project.tx0(&["check", "--format", "agent"]);
+    for command in [vec!["explain", short.as_str()], vec!["suppress", short.as_str(), "--reason", "test"]] {
+        let run = project.tx0(&command);
+        assert_eq!(run.code, Some(2), "{command:?}: {run:?}");
+        assert!(
+            run.stderr.contains("in a/main.go)") && run.stderr.contains("in b/main.go)"),
+            "{}",
+            run.stderr
+        );
+    }
+    assert_eq!(project.read("a/main.go"), GO_BAD);
+    assert_eq!(project.read("b/main.go"), GO_BAD);
+    // The ids of the whole check, and the ones 0.1.1 gave the copies (the shortest prefix of the
+    // same stream that tells them apart), name one copy each.
+    let long = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    for (id, path) in long.iter().zip(["a/main.go", "b/main.go"]) {
+        let explain = project.tx0(&["explain", id]);
+        assert!(explain.stdout.contains(&format!(" in {path}\n")), "{explain:?}");
+    }
+    if long[0].as_bytes()[8] != long[1].as_bytes()[8] {
+        for (id, path) in long.iter().zip(["a/main.go", "b/main.go"]) {
+            let old = tx0_diagnostics::ALPHABET
+                .iter()
+                .map(|&c| format!("{}{}", &id[..9], char::from(c)))
+                .find(|old| tx0_diagnostics::is_well_formed(old))
+                .unwrap();
+            let explain = project.tx0(&["explain", &old]);
+            assert!(explain.stdout.contains(&format!(" in {path}\n")), "{old}: {explain:?}");
+        }
+    }
+}
+
+#[test]
+fn a_check_with_fewer_rules_leaves_the_copy_a_hook_reported() {
+    if !have_git() {
+        return;
+    }
+    // The order of the report: a check with every rule, an edit that copies a line of
+    // settings, the hook, a check of the changes with the project's rules, which do not
+    // include the hook's hint, then the id the hook showed.
+    let settings = |debug: bool| {
+        format!(
+            "from .base import *\n\n{}ALLOWED_HOSTS = [\"x\"]\n",
+            if debug { "DEBUG = True\n" } else { "" }
+        )
+    };
+    let project = Project::new();
+    project.write("proj/settings/__init__.py", "");
+    project.write("proj/settings/base.py", "import os\n\nSECRET_KEY = os.environ[\"S\"]\n\nDEBUG = True\n");
+    project.write("proj/settings/production.py", settings(false));
+    committed(&project);
+    let _ = project.tx0(&["check", "--tier", "all", "--format", "agent"]);
+    project.write("proj/settings/production.py", settings(true));
+    let hook = project.tx0(&["hook", "proj/settings/production.py"]);
+    let shown = ids_in(&format!("{}{}", hook.stdout, hook.stderr));
+    assert_eq!(shown.len(), 1, "{hook:?}");
+    let id = &shown[0];
+    assert_eq!(id.len(), tx0_diagnostics::ID_LENGTH + tx0_diagnostics::PATH_SYMBOLS, "{hook:?}");
+    let _ = project.tx0(&["check", "--changed"]);
+    let short = tx0_diagnostics::ALPHABET
+        .iter()
+        .map(|&c| format!("{}{}", &id[..8], char::from(c)))
+        .find(|short| tx0_diagnostics::is_well_formed(short))
+        .unwrap();
+    let refused = project.tx0(&["suppress", &short, "--reason", "test"]);
+    assert_eq!(refused.code, Some(2), "{refused:?}");
+    assert!(
+        refused.stderr.contains("in proj/settings/base.py)")
+            && refused.stderr.contains("in proj/settings/production.py)"),
+        "{}",
+        refused.stderr
+    );
+    let run = project.tx0(&["suppress", id, "--reason", "test"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert!(run.stdout.contains("at proj/settings/production.py:"), "{}", run.stdout);
+    assert!(!project.read("proj/settings/base.py").contains("tx0:"));
 }
 
 #[test]
@@ -444,7 +621,7 @@ fn fixes_are_previewed_as_diffs_and_applied_by_id() {
     assert_eq!(refused.code, Some(2), "{refused:?}");
     assert!(
         refused.stdout.contains(&format!(
-            "not fixed: {comparison}: its fix may change behaviour; apply it with --unsafe if it is right:\n"
+            "not fixed: {comparison}: its fix may change behaviour; apply it with --unsafe if it is right:\n--- a/p.go\n+++ b/p.go\n@@"
         )),
         "an unsafe fix needs --unsafe, as in the fix tool: {}",
         refused.stdout

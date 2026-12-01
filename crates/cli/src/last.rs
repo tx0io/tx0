@@ -233,7 +233,18 @@ fn sort_entries(entries: &mut [Entry]) {
 /// checked. The record only helps later checks, so failing to write it is not an error.
 /// `lines`, when given, are the entries of a check of the whole tree as [`body_of`] writes
 /// them, already written for the report.
-pub(crate) fn save(path: &Path, checked: &Checked, source: &Source, lines: Option<&[String]>) {
+///
+/// A check of part of the tree replaces the entries of the files it covered, except those
+/// of rules it did not run there (`runs` says which ran): a hook with one profile and a
+/// check with another then leave the findings of both, so that an id one of them showed is
+/// still found, and still found ambiguous when another file has the same finding.
+pub(crate) fn save(
+    path: &Path,
+    checked: &Checked,
+    source: &Source,
+    lines: Option<&[String]>,
+    runs: &(dyn Fn(&str, &str) -> bool + Sync),
+) {
     let config = source.config.as_str();
     if checked.all.len() > RECORD_FINDINGS {
         forget(path);
@@ -263,7 +274,23 @@ pub(crate) fn save(path: &Path, checked: &Checked, source: &Source, lines: Optio
     }
     covered.sort();
     let mut part = load_part(path).unwrap_or_default();
-    part.entries.retain(|e| !within_sorted(&covered, &e.gone.path));
+    // The entries of the record for covered files that no part replaced yet, of rules this
+    // check did not run; the part takes them over.
+    let kept_from_record: Vec<Entry> = fs::read_to_string(path)
+        .ok()
+        .map(|text| {
+            text.lines()
+                .skip(2)
+                .filter(|line| {
+                    path_of(line).is_some_and(|file| within_sorted(&covered, file) && !part.covers(file))
+                })
+                .filter_map(read_entry)
+                .filter(|e| !runs(&e.gone.path, &e.gone.rule))
+                .collect()
+        })
+        .unwrap_or_default();
+    part.entries.retain(|e| !within_sorted(&covered, &e.gone.path) || !runs(&e.gone.path, &e.gone.rule));
+    part.entries.extend(kept_from_record);
     part.entries.extend(entries(checked));
     part.scope.retain(|s| !within_sorted(&covered, s));
     part.scope.extend(covered);
@@ -511,6 +538,58 @@ pub(crate) fn candidates(path: &Path, input: &str) -> Option<Vec<Found>> {
         }
     };
     Some(named.into_iter().map(found).collect())
+}
+
+/// A recorded finding in a file that a check of part of the tree did not look at.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Copy {
+    pub(crate) identity: Fingerprint,
+    pub(crate) path: String,
+    pub(crate) rule: String,
+}
+
+/// The recorded findings outside the files a partial check covered whose identity is that
+/// of one of its `findings`: copies of them that the check does not see, but whose ids it
+/// must regard, so that it gives each copy the id a check of the whole tree gives it.
+///
+/// One pass over the bytes of the record; only lines with one of the identities are decoded.
+pub(crate) fn copies_outside(path: &Path, findings: &[Finding], covered: impl Fn(&str) -> bool) -> Vec<Copy> {
+    let wanted: std::collections::HashSet<String> = findings.iter().map(|f| f.identity.to_hex()).collect();
+    if wanted.is_empty() {
+        return Vec::new();
+    }
+    let part = load_part(path);
+    let mut copies: Vec<Copy> = Vec::new();
+    let mut take = |identity: &str, file: &str, rule: &str| {
+        if wanted.contains(identity)
+            && !covered(file)
+            && let Some(identity) = Fingerprint::from_hex(identity)
+        {
+            copies.push(Copy { identity, path: file.to_owned(), rule: rule.to_owned() });
+        }
+    };
+    if let Ok(text) = fs::read_to_string(path) {
+        let mut lines = text.lines();
+        if lines.next().is_some_and(|l| l.starts_with(HEADER)) && lines.next().is_some() {
+            for line in lines {
+                let (Some(identity), Some(file)) = (field(line, "identity"), path_of(line)) else { continue };
+                if !wanted.contains(identity) || part.as_ref().is_some_and(|p| p.covers(file)) {
+                    continue;
+                }
+                if let Some(rule) = field(line, "rule") {
+                    take(identity, file, rule);
+                }
+            }
+        }
+    }
+    if let Some(part) = &part {
+        for entry in &part.entries {
+            take(&entry.identity, &entry.gone.path, &entry.gone.rule);
+        }
+    }
+    copies.sort_by(|a, b| (&a.path, a.identity).cmp(&(&b.path, b.identity)));
+    copies.dedup_by(|a, b| a.path == b.path && a.identity == b.identity);
+    copies
 }
 
 /// The value of a string field of a record line as `tx0 check --format json` writes it,
