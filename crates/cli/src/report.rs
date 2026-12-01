@@ -662,7 +662,7 @@ pub(crate) fn skip_notes(checked: &Checked) -> Vec<String> {
 /// The note on a file with template syntax, in every format.
 pub(crate) fn templated(path: &str) -> String {
     format!(
-        "{path} is a templated YAML file (Helm or Go templates); the kubernetes rules and the other rules that read its structure did not check it"
+        "{path} is a templated YAML file (Helm, Go or Jinja templates); the kubernetes rules and the other rules that read its structure did not check it"
     )
 }
 
@@ -674,7 +674,7 @@ pub(crate) fn templated_notes(checked: &Checked) -> Vec<String> {
     let mut notes: Vec<String> = named.iter().map(|p| templated(p)).collect();
     if others.len() > MINIFIED_NAMED {
         notes.push(format!(
-            "{} templated YAML files (Helm or Go templates) were not checked by the kubernetes rules and the other rules that read their structure, such as {}",
+            "{} templated YAML files (Helm, Go or Jinja templates) were not checked by the kubernetes rules and the other rules that read their structure, such as {}",
             others.len(),
             others[0]
         ));

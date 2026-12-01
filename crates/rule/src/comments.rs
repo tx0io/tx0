@@ -25,38 +25,74 @@ pub struct CommentSyntax {
     /// as `{{/* ... */}}` in a Helm chart: read on lines of their own, where the language
     /// itself sees no comment.
     pub templates: &'static [(&'static str, &'static str)],
+    /// Whether tx0 writes a block comment even where the language has line comments, as in
+    /// C, where `//` is not allowed before C99.
+    pub writes_block: bool,
 }
 
 /// C#, Java, Kotlin, Go, Rust, TypeScript, SCSS and Less.
-pub const C_LIKE: CommentSyntax =
-    CommentSyntax { line: &["//"], block: &[SLASH_STAR], jsx: false, covers: &[], templates: &[] };
+pub const C_LIKE: CommentSyntax = CommentSyntax {
+    line: &["//"],
+    block: &[SLASH_STAR],
+    jsx: false,
+    covers: &[],
+    templates: &[],
+    writes_block: false,
+};
 
-/// C and C++: a `#define` over several lines, continued with backslashes, holds no
+/// C++: a `#define` over several lines, continued with backslashes, holds no
 /// comment, so a suppression before it covers it.
 pub const C_PREPROCESSED: CommentSyntax = CommentSyntax { covers: &["DEFINE_DIRECTIVE"], ..C_LIKE };
+
+/// C: as C++, but suppressions are written as `/* */`, which every C standard allows.
+pub const C: CommentSyntax = CommentSyntax { writes_block: true, ..C_PREPROCESSED };
 
 /// JavaScript and TypeScript with JSX.
 pub const JSX: CommentSyntax = CommentSyntax { jsx: true, ..C_LIKE };
 
 /// Python, YAML, Dockerfiles and other languages with `#` comments only.
 pub const HASH: CommentSyntax =
-    CommentSyntax { line: &["#"], block: &[], jsx: false, covers: &[], templates: &[] };
+    CommentSyntax { line: &["#"], block: &[], jsx: false, covers: &[], templates: &[], writes_block: false };
 
 /// HCL, as in Terraform: `#` is written, `//` and `/* */` are read.
-pub const HCL: CommentSyntax =
-    CommentSyntax { line: &["#", "//"], block: &[SLASH_STAR], jsx: false, covers: &[], templates: &[] };
+pub const HCL: CommentSyntax = CommentSyntax {
+    line: &["#", "//"],
+    block: &[SLASH_STAR],
+    jsx: false,
+    covers: &[],
+    templates: &[],
+    writes_block: false,
+};
 
 /// PHP.
-pub const PHP: CommentSyntax =
-    CommentSyntax { line: &["//", "#"], block: &[SLASH_STAR], jsx: false, covers: &[], templates: &[] };
+pub const PHP: CommentSyntax = CommentSyntax {
+    line: &["//", "#"],
+    block: &[SLASH_STAR],
+    jsx: false,
+    covers: &[],
+    templates: &[],
+    writes_block: false,
+};
 
 /// SQL: `--`, `/* */`, and `#` where a dialect has it.
-pub const SQL: CommentSyntax =
-    CommentSyntax { line: &["--", "#"], block: &[SLASH_STAR], jsx: false, covers: &[], templates: &[] };
+pub const SQL: CommentSyntax = CommentSyntax {
+    line: &["--", "#"],
+    block: &[SLASH_STAR],
+    jsx: false,
+    covers: &[],
+    templates: &[],
+    writes_block: false,
+};
 
 /// CSS, which has block comments only.
-pub const CSS: CommentSyntax =
-    CommentSyntax { line: &[], block: &[SLASH_STAR], jsx: false, covers: &[], templates: &[] };
+pub const CSS: CommentSyntax = CommentSyntax {
+    line: &[],
+    block: &[SLASH_STAR],
+    jsx: false,
+    covers: &[],
+    templates: &[],
+    writes_block: false,
+};
 
 /// HTML, XML and Markdown.
 pub const MARKUP: CommentSyntax = CommentSyntax {
@@ -65,6 +101,7 @@ pub const MARKUP: CommentSyntax = CommentSyntax {
     jsx: false,
     covers: &["START_TAG"],
     templates: &[],
+    writes_block: false,
 };
 
 /// Files of no language tx0 parses, such as `.env` files and shell scripts: a line that
@@ -83,6 +120,7 @@ pub const TEXT: CommentSyntax = CommentSyntax {
     jsx: false,
     covers: &[],
     templates: &[],
+    writes_block: false,
 };
 
 /// The comment syntax of a file that no language pack parses, by its name, for writing a
@@ -91,13 +129,31 @@ pub const TEXT: CommentSyntax = CommentSyntax {
 /// here starts a comment line that the text reader takes as one (see [`TEXT`]).
 #[must_use]
 pub fn of_text_file(path: &str) -> CommentSyntax {
-    const SLASHES: CommentSyntax =
-        CommentSyntax { line: &["//"], block: &[], jsx: false, covers: &[], templates: &[] };
+    const SLASHES: CommentSyntax = CommentSyntax {
+        line: &["//"],
+        block: &[],
+        jsx: false,
+        covers: &[],
+        templates: &[],
+        writes_block: false,
+    };
     const SLASHES_AND_BLOCKS: CommentSyntax = C_LIKE;
-    const INI: CommentSyntax =
-        CommentSyntax { line: &[";", "#"], block: &[], jsx: false, covers: &[], templates: &[] };
-    const DASHES: CommentSyntax =
-        CommentSyntax { line: &["--"], block: &[], jsx: false, covers: &[], templates: &[] };
+    const INI: CommentSyntax = CommentSyntax {
+        line: &[";", "#"],
+        block: &[],
+        jsx: false,
+        covers: &[],
+        templates: &[],
+        writes_block: false,
+    };
+    const DASHES: CommentSyntax = CommentSyntax {
+        line: &["--"],
+        block: &[],
+        jsx: false,
+        covers: &[],
+        templates: &[],
+        writes_block: false,
+    };
     const HTML_ONLY: CommentSyntax = CommentSyntax { covers: &[], ..MARKUP };
     let name = path.rsplit('/').next().unwrap_or(path);
     let lower = name.to_ascii_lowercase();
@@ -153,15 +209,27 @@ pub const GO_TEMPLATE_BLOCKS: &[(&str, &str)] =
     &[("{{- /*", "*/}}"), ("{{/*", "*/}}"), ("{{- /*", "*/ -}}"), ("{{/*", "*/ -}}")];
 
 /// Go templates on their own, as Helm's `.tpl` files.
-pub const GO_TEMPLATE: CommentSyntax =
-    CommentSyntax { line: &[], block: GO_TEMPLATE_BLOCKS, jsx: false, covers: &[], templates: &[] };
+pub const GO_TEMPLATE: CommentSyntax = CommentSyntax {
+    line: &[],
+    block: GO_TEMPLATE_BLOCKS,
+    jsx: false,
+    covers: &[],
+    templates: &[],
+    writes_block: false,
+};
 
 /// YAML, whose files may also be Helm templates.
 pub const YAML: CommentSyntax = CommentSyntax { templates: GO_TEMPLATE_BLOCKS, ..HASH };
 
 /// Twig templates.
-pub const TWIG: CommentSyntax =
-    CommentSyntax { line: &[], block: &[("{#", "#}")], jsx: false, covers: &[], templates: &[] };
+pub const TWIG: CommentSyntax = CommentSyntax {
+    line: &[],
+    block: &[("{#", "#}")],
+    jsx: false,
+    covers: &[],
+    templates: &[],
+    writes_block: false,
+};
 
 /// The syntax to write a suppression in where a file is a Helm template: one under a
 /// `templates/` directory or with the extension `.tpl` that uses `{{`. A `#` line there
@@ -174,7 +242,7 @@ pub fn go_template(path: &str, text: &str) -> Option<CommentSyntax> {
 
 /// Formats without comments, such as JSON: no suppression can be written in them.
 pub const NONE: CommentSyntax =
-    CommentSyntax { line: &[], block: &[], jsx: false, covers: &[], templates: &[] };
+    CommentSyntax { line: &[], block: &[], jsx: false, covers: &[], templates: &[], writes_block: false };
 
 const SLASH_STAR: (&str, &str) = ("/*", "*/");
 
@@ -205,6 +273,7 @@ impl CommentSyntax {
     #[must_use]
     pub fn comment(&self, text: &str) -> String {
         match (self.line.first(), self.block.first()) {
+            (_, Some((open, close))) if self.writes_block => format!("{open} {text} {close}"),
             (Some(marker), _) => format!("{marker} {text}"),
             (None, Some((open, close))) => format!("{open} {text} {close}"),
             (None, None) => text.to_owned(),
@@ -248,6 +317,8 @@ mod tests {
         assert_eq!(HASH.comment(D), format!("# {D}"));
         assert_eq!(HCL.comment(D), format!("# {D}"));
         assert_eq!(C_LIKE.comment(D), format!("// {D}"));
+        assert_eq!(C.comment(D), format!("/* {D} */"), "C before C99 has no `//`");
+        assert_eq!(C.body("// tx0: a"), " tx0: a", "but `//` is read");
         assert_eq!(JSX.jsx_comment(D), Some(format!("{{/* {D} */}}")));
         assert_eq!(C_LIKE.jsx_comment(D), None);
         assert_eq!(HASH.block_comment(D), None);
