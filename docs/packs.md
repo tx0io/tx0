@@ -21,12 +21,12 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `security/sensitive-data` | secrets and personal data in logs, responses and shared storage | 1 | 2 | 5 | 4 | 4 | 1 | 2 | 2 | 1 | 1 | | 3 | | 2 | | | 2 | | 3 | 33 | 2/21/10/0 | 33/0/0 |
 | `security/files` | file permissions, temporary files and checks raced by changes | 4 | 3 | 2 | 3 | 2 | 6 | 4 | 3 | 2 | 4 | 1 | | | | | 2 | | | | 36 | 4/27/5/0 | 36/0/0 |
 | `security/denial-of-service` | requests, archives and allocations without limits | 3 | 2 | 4 | 3 | | 3 | 3 | | 3 | 2 | | | | | | | | | | 23 | 2/14/3/4 | 23/0/0 |
-| `security/configuration` | debug modes, CORS, security headers, listening addresses, hidden characters, and the supply chain: dependency versions, repositories and the integrity of included code | 6 | 7 | 8 | 3 | 5 | 1 | 10 | 3 | 5 | | 2 | 10 | | 1 | | | 3 | | 7 | 71 | 6/37/28/0 | 71/0/0 |
+| `security/configuration` | debug modes, CORS, security headers, listening addresses, hidden characters, and the supply chain: dependency versions, repositories and the integrity of included code | 6 | 7 | 8 | 3 | 6 | 1 | 10 | 3 | 5 | | 2 | 10 | | 1 | | | 3 | | 7 | 72 | 6/37/29/0 | 72/0/0 |
 | `security/iac` | infrastructure written as code: public buckets, open policies, privileged containers, unencrypted storage | | 11 | 10 | | | | | | | | 3 | 27 | | 31 | | | | | | 82 | 4/49/29/0 | 82/0/0 |
 | `reliability/null-safety` | values that are null or nil where they are used | 10 | 3 | 5 | 11 | 4 | 7 | 2 | | 7 | 6 | | | | | | 11 | | | | 66 | 26/26/10/4 | 65/1/0 |
 | `reliability/resources` | files, connections, cancel functions and other resources that are not released | 15 | 1 | | 5 | 1 | 7 | | 1 | 4 | 6 | | | | | | 5 | 2 | | | 47 | 11/32/3/1 | 46/0/1 |
 | `reliability/error-handling` | errors and exceptions that are ignored, swallowed, too broad or lost | 16 | 17 | 9 | 20 | 16 | 2 | 16 | 9 | 19 | 13 | | 1 | | | | 6 | 3 | | | 147 | 37/63/47/0 | 147/0/0 |
-| `reliability/concurrency` | races, locks, threads, goroutines, coroutines and async code | 16 | 5 | 12 | 31 | 26 | 8 | | 13 | 15 | 10 | | | | | | | | | | 136 | 42/68/23/3 | 134/2/0 |
+| `reliability/concurrency` | races, locks, threads, goroutines, coroutines and async code | 16 | 6 | 12 | 31 | 26 | 8 | | 13 | 15 | 10 | | | | | | | | | | 137 | 42/68/24/3 | 135/2/0 |
 | `reliability/memory-safety` | use after free, double free, bounds, uninitialized memory and unsafe code | 1 | | 2 | 1 | | 66 | | 15 | | 58 | | 1 | | | | | | | | 144 | 62/44/33/5 | 139/0/5 |
 | `reliability/arithmetic` | overflow, division, precision, signs, shifts and numeric literals | 12 | 6 | 10 | 20 | 9 | 27 | 1 | 9 | 12 | 16 | | | | | | 2 | | | 1 | 125 | 65/34/23/3 | 121/1/3 |
 | `reliability/control-flow` | unreachable code, endless loops, decided conditions and fall-through | 15 | 15 | 22 | 16 | 9 | 31 | 14 | 5 | 14 | 20 | | 1 | | | | 14 | | | | 176 | 79/66/31/0 | 176/0/0 |
@@ -61,7 +61,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `frameworks/data-science` | NumPy, pandas, PyTorch and TensorFlow | | 12 | | | | | | | | | | | | | | | | | | 12 | 3/4/5/0 | 12/0/0 |
 | `frameworks/spring` | Spring applications and callbacks | | | | 2 | | | | | | | | | | | | | | | | 2 | 2/0/0/0 | 2/0/0 |
 | `frameworks/unity` | Unity scripts and their per-frame work | | | | | | | | | 7 | | | | | | | | | | | 7 | 2/3/2/0 | 7/0/0 |
-| All | | 318 | 454 | 580 | 696 | 281 | 373 | 326 | 233 | 345 | 291 | 43 | 81 | 1 | 90 | 313 | 201 | 134 | 83 | 61 | 4904 | | |
+| All | | 318 | 455 | 580 | 696 | 282 | 373 | 326 | 233 | 345 | 291 | 43 | 81 | 1 | 90 | 313 | 201 | 134 | 83 | 61 | 4906 | | |
 
 By tier counts default/recommended/strict/all; by depth fast/project/deep. Themes:
 
