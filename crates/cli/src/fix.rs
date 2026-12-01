@@ -68,13 +68,13 @@ impl Fixed {
 pub(crate) fn run(
     target: &Target,
     options: &Options<'_>,
+    choice: &crate::check::Choice,
     context: &Context,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
     let console = &context.console;
     let checker = checker();
-    let tree = Tree::open(&target.root, &checker, context, &crate::check::Choice::default())?
-        .with_recorded_rules(&options.ids);
+    let tree = Tree::open(&target.root, &checker, context, choice)?.with_recorded_rules(&options.ids);
     let fixed = compute(&tree, target, options)?;
     if !options.dry_run {
         write(&tree, &fixed)?;

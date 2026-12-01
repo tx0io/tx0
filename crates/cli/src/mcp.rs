@@ -2,7 +2,7 @@
 //! standard input and output.
 //!
 //! The tools work on the tree the server was started for: `check_changed` reports what the
-//! agent introduced since the server started (its session) or since a git revision,
+//! agent introduced in its session (see [`server_session`]) or since a git revision,
 //! `check` reports findings, `check_text` checks content that is not saved yet, `fix`
 //! applies or previews fixes by finding id, `explain` says why a finding matters and shows
 //! the corrected code, `suppress` writes a suppression comment, `rules_for` lists the rules
@@ -11,9 +11,10 @@
 //! the server holds for the project. Results come as structured content and as text in the agent format, which is
 //! what clients show the model.
 //!
-//! When the server starts, it records the commit the tree is at and the files that are
-//! already changed, with their findings, so that `check_changed` leaves out what was there
-//! before the agent began. That runs beside the first requests.
+//! When a session starts, the server records the commit the tree is at and the files that
+//! are already changed, with their findings, so that `check_changed` leaves out what was
+//! there before the agent began. A server that starts again soon after, as after a
+//! reconnect or a restart of the client, takes up the session of the one before.
 //! Every call works on the current state of the files; the checker stays in memory between
 //! calls, and unchanged files come from the cache, so an agent can call `check` after every
 //! edit.
@@ -85,10 +86,8 @@ pub fn serve(
     let io = |e| Error::Io(PathBuf::from("<mcp>"), e);
     let remote = crate::remote::Status::configured(&root);
     let state = State::for_root(&root, context);
-    let started =
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
-    let session = Session::open(&state, &format!("mcp {} {started}", std::process::id()));
-    let snapshot = start_snapshot(&root, context, &session);
+    let (session, resumed) = server_session(&state);
+    let snapshot = (!resumed).then(|| start_snapshot(&root, context, &session));
     let server = Server {
         root,
         context,
@@ -97,7 +96,8 @@ pub fn serve(
         seen: RefCell::default(),
         remote,
         session,
-        snapshot: Mutex::new(Some(snapshot)),
+        snapshot: Mutex::new(snapshot),
+        session_file: session_file(&state),
     };
     let mut reader = LineReader::new(input);
     while let Some(line) = reader.read().map_err(io)? {
@@ -125,6 +125,8 @@ struct Server<'a> {
     session: Session,
     /// The recording of the session's start, until a tool waits for it.
     snapshot: Mutex<Option<JoinHandle<()>>>,
+    /// The record of the session for the next server, whose time each tool call renews.
+    session_file: PathBuf,
     /// The index kept current between calls, from the first call on.
     live: RefCell<Option<Live>>,
     seen: RefCell<Seen>,
@@ -179,6 +181,7 @@ impl Server<'_> {
             "ping" => Ok(obj(Vec::new())),
             "tools/list" => Ok(obj(vec![("tools", tools(self.remote.is_some()))])),
             "tools/call" => {
+                renew(&self.session_file);
                 let params = params.ok_or_else(|| RpcError::new(codes::INVALID_PARAMS, "missing params"))?;
                 let name = params.get("name").and_then(Value::as_str).unwrap_or("");
                 let empty = Value::Object(Vec::new());
@@ -974,7 +977,7 @@ impl Server<'_> {
         let head = self.session.head();
         let _ = writeln!(
             out,
-            "session: since the server started{}; check_changed blocks on high certainty",
+            "session: since it started{}; check_changed blocks on high certainty",
             head.as_deref().map_or(String::new(), |h| format!(", at commit {}", &h[..h.len().min(12)]))
         );
         Ok(Reply {
@@ -1286,7 +1289,7 @@ fn tools(server: bool) -> Value {
     let mut tools = vec![
         tool(
             "check_changed",
-            "Report what your changes introduced: findings in the files changed since this MCP session started (or since the git revision `since`) that those files did not have before. The session start is not the last commit: `check` with `changed: true` and `tx0 check --changed` compare with the last commit, and so does this tool with `since: \"HEAD\"`. Ranked, blocking findings first and less certain ones as hints; each with an id, line and column, the source line, a one-line why and the fix as a diff when known, as many as fit in `budget` tokens. Call it after editing.",
+            "Report what your changes introduced: findings in the files changed since this session started, which a server restarted within 12 hours takes up (or since the git revision `since`) that those files did not have before. The session start is not the last commit: `check` with `changed: true` and `tx0 check --changed` compare with the last commit, and so does this tool with `since: \"HEAD\"`. Ranked, blocking findings first and less certain ones as hints; each with an id, line and column, the source line, a one-line why and the fix as a diff when known, as many as fit in `budget` tokens. Call it after editing.",
             CHECK_CHANGED_INPUT,
             Some(CHECK_CHANGED_OUTPUT),
         ),
@@ -1409,6 +1412,54 @@ const REPORT_OUTPUT: &str = r#"{"type":"object","properties":{
 "syntax_errors":{"type":"object","description":"present when the content does not parse","properties":{"count":{"type":"integer"},"first_line":{"type":["integer","null"]},"note":{"type":"string"}}}},"required":["summary","findings"]}"#;
 
 const FIX_OUTPUT: &str = r#"{"type":"object","properties":{"applied":{"type":"boolean","description":"whether files were written"},"reason":{"type":["string","null"],"description":"why nothing was written"},"needs_unsafe":{"type":"array","items":{"type":"string"},"description":"ids whose fix may change behaviour and needs unsafe: true"},"fixes":{"type":"integer"},"files":{"type":"array","items":{"type":"object","properties":{"path":{"type":"string"},"fixes":{"type":"integer"}}}},"ids":{"type":"array","items":{"type":"string"}},"skipped":{"type":"array","items":{"type":"object","properties":{"id":{"type":"string"},"reason":{"type":"string"}}}},"diff":{"type":"string"}},"required":["applied","reason","needs_unsafe","fixes","files","ids","skipped","diff"]}"#;
+
+/// A session of the server that no server used for this long is not taken up again: the
+/// next server starts a new one.
+const RESUME_WITHIN: std::time::Duration = std::time::Duration::from_hours(12);
+
+/// The file that names the session the servers of a tree use.
+fn session_file(state: &State) -> PathBuf {
+    state.last.with_file_name("mcp-session")
+}
+
+/// Sets the time of the session's record to now.
+fn renew(file: &Path) {
+    let _ = std::fs::File::options()
+        .write(true)
+        .open(file)
+        .and_then(|f| f.set_modified(std::time::SystemTime::now()));
+}
+
+/// The session of a server, and whether it is taken up from a server before.
+///
+/// Clients give the server no session id, and they start a new server after a reconnect, a
+/// crash or a restart while the agent's session goes on. So the session is kept per tree:
+/// a server takes up the session of the last one when a server used it within
+/// [`RESUME_WITHIN`] (each tool call counts) and it has its start recorded; otherwise it
+/// starts a new one. Servers of the same tree that run at once share it.
+fn server_session(state: &State) -> (Session, bool) {
+    let file = session_file(state);
+    let recent = std::fs::metadata(&file)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| std::time::SystemTime::now().duration_since(t).ok())
+        .is_some_and(|age| age < RESUME_WITHIN);
+    if recent
+        && let Ok(text) = std::fs::read_to_string(&file)
+        && !text.trim().is_empty()
+    {
+        let session = Session::open(state, text.trim());
+        if session.head().is_some() {
+            renew(&file);
+            return (session, true);
+        }
+    }
+    let started =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    let id = format!("mcp {} {started}", std::process::id());
+    let _ = crate::atomic::replace(&file, format!("{id}\n").as_bytes(), false);
+    (Session::open(state, &id), false)
+}
 
 /// Records the start of the session: the commit the tree is at and the content of the files
 /// that are changed already, read now, before the server answers anything, so that an edit

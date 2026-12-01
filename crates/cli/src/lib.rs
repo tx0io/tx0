@@ -63,6 +63,7 @@ commands:
     --format F           human (default), agent (compact, for coding agents), json (one
                          JSON object per finding and line, also called NDJSON) or sarif
     --changed            only findings that are new in the changes not yet committed
+    --hints              also the security hints the hook runs for an agent's changes
     --since REV          only findings that are new since the git revision REV
     --new                only findings that are not in the baseline
     --baseline FILE      the baseline, instead of `baseline` in tx0.toml
@@ -80,7 +81,8 @@ commands:
                          0 shows all
     --root DIR           the root of the tree; by default the nearest directory above
                          the first PATH with tx0.toml or .git
-  fix [PATH...]         apply the fixes that keep behaviour
+  fix [PATH...]         apply the fixes that keep behaviour; --tier, --profile and --use
+                         choose the rules as for check
     --unsafe             also apply fixes that may change behaviour
     --finding ID         apply the fix of this finding only; may be repeated; an unsafe
                          fix needs --unsafe as well
@@ -343,7 +345,8 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
         let budget = check::store_config(&context).budget;
         timed(&context, "prune trees", || roots::prune_now_and_then(&context.cache, budget));
     }
-    let result = command(&args, &context, &mut progress::Output(out));
+    let result = command(&args, &context, &mut progress::Output(out))
+        .map_err(|error| with_option_hint(error, args.first().copied().unwrap_or("")));
     progress::end();
     if timings {
         eprintln!("total: {:.1} ms", start.elapsed().as_secs_f64() * 1000.0);
@@ -352,6 +355,37 @@ pub fn run(args: &[String], context: &Context, out: &mut dyn Write) -> Result<()
         }
     }
     result
+}
+
+const UNKNOWN_OPTION: &str = "unknown option ";
+
+/// An unknown option, with the closest option the command takes, or with where its options
+/// are listed when another command takes it: a suggestion of an option the command refuses
+/// would send the user in a circle.
+fn with_option_hint(error: Error, command: &str) -> Error {
+    let Error::Usage(message) = &error else { return error };
+    let Some(option) = message.strip_prefix(UNKNOWN_OPTION).map(|o| o.trim_matches('`')) else {
+        return error;
+    };
+    let name = option.split('=').next().unwrap_or(option);
+    let words = |text: String| -> Vec<String> {
+        text.split_whitespace()
+            .map(|word| word.trim_end_matches([',', ';', ')', '.']))
+            .filter(|word| word.starts_with("--") && word.len() > 2)
+            .map(str::to_owned)
+            .collect()
+    };
+    let own = command_usage(command).map(words).unwrap_or_default();
+    let hint = if own.iter().any(|o| o == name) {
+        String::new()
+    } else if let Some(close) = tx0_config::closest(name, own.iter().map(String::as_str)) {
+        format!("; did you mean `{close}`?")
+    } else if !own.is_empty() && words(format!("{USAGE}{REMOTE_USAGE}")).iter().any(|o| o == name) {
+        format!("; `tx0 {command}` does not take it, see `tx0 {command} --help`")
+    } else {
+        String::new()
+    };
+    Error::Usage(format!("{message}{hint}"))
 }
 
 /// The processor time and peak memory of this process so far, where the system says.
@@ -433,8 +467,10 @@ fn command(args: &[&str], context: &Context, out: &mut dyn Write) -> Result<(), 
                 named_safe_only: !unsafe_too,
                 unsafe_flag: "--unsafe",
             };
+            // Another tier, profile or packs choose which rules' fixes apply, as for check.
+            let choice = check::Choice::parse(&mut rest)?;
             let root = take_text(&mut rest, "--root")?;
-            fix::run(&Target::find(&paths(&rest)?, root)?, &options, &context, out)
+            fix::run(&Target::find(&paths(&rest)?, root)?, &options, &choice, &context, out)
         }
         ["suppress", rest @ ..] => suppress_command(rest, &context, out),
         ["explain", rest @ ..] => {
@@ -746,14 +782,8 @@ fn duration(text: &str) -> Result<Duration, Error> {
 /// path that starts with `-` can be written as `./-name`.
 fn paths<'a>(args: &[&'a str]) -> Result<Vec<&'a str>, Error> {
     if let Some(option) = args.iter().find(|a| a.starts_with('-')) {
-        let name = option.split('=').next().unwrap_or(option);
-        let known = [USAGE, REMOTE_USAGE].into_iter().flat_map(str::split_whitespace).filter_map(|word| {
-            let word = word.trim_end_matches([',', ';', ')', '.']);
-            (word.starts_with("--") && word.len() > 2).then_some(word)
-        });
-        let hint =
-            tx0_config::closest(name, known).map_or(String::new(), |c| format!("; did you mean `{c}`?"));
-        return Err(Error::Usage(format!("unknown option `{option}`{hint}")));
+        // `run` adds what the command does take.
+        return Err(Error::Usage(format!("{UNKNOWN_OPTION}`{option}`")));
     }
     Ok(args.to_vec())
 }
@@ -1151,8 +1181,10 @@ const QUIET: std::time::Duration = std::time::Duration::from_millis(150);
 const CONFIG_TEMPLATE: &str = r#"# Configuration of tx0. Every setting is optional.
 
 # Which rules run: "default" (bugs and security problems with measured precision),
-# "recommended", "strict" or "all". Each tier includes the ones before it.
-tier = "default"
+# "recommended", "strict" or "all". Each tier includes the ones before it. Left out, it
+# is "default" and a profile such as `--profile ci` chooses its own; set here, it wins
+# over every profile.
+# tier = "recommended"
 
 # Presets turn on the rules of a published list of weaknesses, whatever their tier:
 # "owasp-top-10" (2021) and "cwe-top-25" (2024). `tx0 rules --preset NAME` lists them.
@@ -1167,7 +1199,7 @@ tier = "default"
 # [hook]
 # profile = "agent"
 # The checks of an agent's own changes (the hook, check_changed and
-# tx0 check --changed --format agent) also run the security packs at the tier
+# tx0 check --hints) also run the security packs at the tier
 # "recommended", as hints, where no profile or tier is set. This turns that off:
 # security-hints = false
 

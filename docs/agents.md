@@ -131,7 +131,7 @@ finding has its id, line and column, level, rule and message, the source line wi
 one line of why (the finding's first note, else what its rule finds) and its fix as a diff
 without context when it has one. Findings are added until the budget of tokens is used (the
 first is always shown); the rest are counted on one line with the command that lists them
-all (`tx0 check --changed --format agent --max-findings 0`). After three findings of one
+all (`tx0 check --changed --hints --format agent --max-findings 0`). After three findings of one
 rule in one file the others of that rule come after the remaining findings, and the line
 for the rest names the largest groups (`77 x tx0/go:self-assignment in main.go, lines
 14-92`).
@@ -152,16 +152,20 @@ for the others. `tx0 explain RULE` and the tool `rules_for` show each rule's
 certainty and what it is based on.
 
 The hook blocks only on findings of at least `--block` (high by default). The others are
-listed under `hints` and do not send the agent back.
+listed under `hints` and do not send the agent back. Certainty and level are separate: the
+level says how much a problem matters, the certainty how sure the rule is of it, so a
+finding of level error from a rule of the tier `recommended` is a hint. `--block medium`
+makes those block too.
 
 ### Security hints
 
-The hook, the tool `check_changed` and `tx0 check --changed --format agent` run the security
+The hook, the tool `check_changed` and `tx0 check --hints` run the security
 packs at the tier `recommended` (all but `security/open-redirect`), with the rules that
 follow input within the edited files. They report injection, unsafe deserialization, path
 traversal, cross-site scripting, weak crypto and similar problems that the default tier
-leaves out. These rules have certainty medium, so their findings are hints. Whole-tree
-checks, the gate and CI are not affected. Where `tx0.toml` sets a profile or a tier other
+leaves out. These rules have certainty medium, so their findings are hints. `tx0 check`
+without `--hints` does not run them in any format, so `--format agent` and `--format json`
+report the same findings and the gate counts those; CI is not affected. Where `tx0.toml` sets a profile or a tier other
 than `default`, the configuration decides alone. `[hook] security-hints = false` turns them
 off (see [configuration](configuration.md#security-hints-in-the-checks-of-an-agent)).
 
@@ -186,7 +190,7 @@ tight schemas, results are small, and source is shown only as the line of each f
 
 | Tool | What it does |
 |---|---|
-| `check_changed` | what the agent introduced in the files changed since the server started (the session), or since the git revision `since`; ranked, within `budget` tokens, each with its line and column, the source line and the fix as a diff; `block` sets the certainty that counts as blocking |
+| `check_changed` | what the agent introduced in the files changed in the session (see below), or since the git revision `since`; ranked, within `budget` tokens, each with its line and column, the source line and the fix as a diff; `block` sets the certainty that counts as blocking |
 | `explain` | for `id`: the finding, one line of why, the corrected code as a diff when there is a fix, how to suppress it; `verbose` adds the rule's card. For `rule`: the rule's card with its certainty |
 | `fix` | applies the safe fix of `id` (or `ids`) and returns the diff; an unsafe fix only with `unsafe: true`, otherwise `applied: false` with the ids in `needs_unsafe`; an id that names no finding is listed in `skipped` and the others are applied; `apply: false` previews |
 | `suppress` | writes a suppression comment for `id` with `reason` in the syntax of the file, checked to suppress only that finding |
@@ -196,9 +200,16 @@ tight schemas, results are small, and source is shown only as the line of each f
 | `check_text` | as `check`, for content not saved yet; says when the content does not parse and the line of the first syntax error |
 | `check`, `metrics`, `coverage`, `gate` | as before |
 
-The session of the server starts when it starts: it records the commit and the content of
-files that were already changed then, so `check_changed` leaves out what was there before.
-This is not the last commit: `tx0 check --changed`, and `changed: true` of the tools
-`check` and `gate`, compare with the last commit; so does `check_changed` with
-`since: "HEAD"`. After `/clear` or in a second agent, a new session starts, and changes not
-yet committed count as there before.
+When a session of the server starts, it records the commit and the content of files that
+were already changed then, so `check_changed` leaves out what was there before. This is not
+the last commit: `tx0 check --changed`, and `changed: true` of the tools `check` and `gate`,
+compare with the last commit; so does `check_changed` with `since: "HEAD"`.
+
+Clients give the server no session id, and they start a new server after a reconnect
+(`/mcp`), a crash or a restart while the agent's work goes on. So the session belongs to
+the tree, not to one server process: a server that starts takes up the session of the
+servers before it when one of them was used within the last 12 hours (each tool call
+counts), and starts a new session otherwise. The name of the session is kept in the cache,
+beside the tree's index. Servers of one tree that run at the same time share the session.
+After a break of more than 12 hours a new session starts, and changes not yet committed
+count as there before.
