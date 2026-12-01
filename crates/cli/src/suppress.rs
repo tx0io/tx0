@@ -45,12 +45,19 @@ pub(crate) fn run(
         .map_err(Error::output)
 }
 
-/// How the language of a file writes comments; files of no language take `#`, except JSON,
-/// which has no comments.
-pub(crate) fn syntax(tree: &Tree<'_>, path: &str) -> CommentSyntax {
-    let syntax = tree.checker.reader(path).map_or(tx0_rule::comments::TEXT, |p| p.comments);
-    let json = path.rsplit_once('.').is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("json"));
-    if json && syntax == tx0_rule::comments::TEXT { tx0_rule::comments::NONE } else { syntax }
+/// How a file with the content `text` writes comments: Go template comments in a Helm
+/// template, the syntax of its language pack, or for a file no pack parses, the syntax tx0
+/// knows for its name, and none for the rest, into which nothing is written.
+pub(crate) fn syntax(tree: &Tree<'_>, path: &str, text: &str) -> CommentSyntax {
+    let pack = tree.checker.reader(path);
+    let templates = pack.is_none_or(|p| p.language.name == "text" || !p.comments.templates.is_empty());
+    if templates && let Some(template) = tx0_rule::comments::go_template(path, text) {
+        return template;
+    }
+    match pack {
+        Some(pack) if pack.language.name != "text" => pack.comments,
+        _ => tx0_rule::comments::of_text_file(path),
+    }
 }
 
 pub(crate) fn suppress(
@@ -64,6 +71,7 @@ pub(crate) fn suppress(
 
 /// As [`suppress`], with the finding looked up among the findings of `scope` only, which
 /// spares checking the whole tree when the caller knows the finding's file.
+#[allow(clippy::too_many_lines)]
 pub(crate) fn suppress_in(
     tree: &Tree<'_>,
     scope: &[String],
@@ -101,10 +109,15 @@ pub(crate) fn suppress_in(
             finding.path
         )));
     };
-    let syntax = syntax(tree, &finding.path);
+
     let until = until.map_or(String::new(), |d| format!(" until={d}"));
     let rest = format!(" reason=\"{reason}\"{until}");
 
+    let syntax = syntax(tree, &finding.path, &text);
+    // Comments of a template language are not the file's own: its parser may see syntax
+    // errors in them, which change nothing.
+    let template =
+        tree.checker.reader(&finding.path).is_some_and(|p| p.language.name != "text" && syntax != p.comments);
     let lines = LineIndex::new(&text);
     let line = lines.position(&text, finding.span.start).line;
     let line_of = |f: &tx0_diagnostics::Finding| lines.position(&text, f.span.start).line;
@@ -112,13 +125,20 @@ pub(crate) fn suppress_in(
     let before = tree
         .check_text(&finding.path, &text)
         .ok_or_else(|| Error::Invalid("no rule runs on the file".into()))?;
-    // The findings that must remain after an edit: all but those of the rule on the lines
-    // the suppression covers, which a suppression covers alike.
-    let expected = |covered: &dyn Fn(u32) -> bool| {
+    // The line a suppression for an earlier line also covers a finding from, such as the
+    // first line of the start tag or raw string it is in (see `tx0_rule::covering_line`).
+    let pack = tree.checker.reader(&finding.path);
+    let parsed = pack.map(|p| (p.parse)(text.as_bytes()));
+    let covering = |f: &tx0_diagnostics::Finding| {
+        tx0_rule::covering_line(pack?, parsed.as_ref()?, &lines, f.span.start, line_of(f))
+    };
+    // The findings that must remain after a suppression for line `at`: all but those of the
+    // rule that it covers.
+    let expected = |at: u32| {
         let mut kept: Vec<_> = before
             .findings
             .iter()
-            .filter(|f| f.rule != finding.rule || !covered(line_of(f)))
+            .filter(|f| f.rule != finding.rule || (line_of(f) != at && covering(f) != Some(at)))
             .map(|f| (f.rule.clone(), f.identity))
             .collect();
         kept.sort();
@@ -133,24 +153,29 @@ pub(crate) fn suppress_in(
             remaining.sort();
             remaining == expected
                 && after.problems.len() <= before.problems.len()
-                && after.syntax_errors <= before.syntax_errors
+                && (template || after.syntax_errors <= before.syntax_errors)
         })
     };
 
-    let mut found = first_that_works(
-        places(&text, &lines, line, &syntax, &finding.rule, &rest),
-        &expected(&|l| l == line),
-    );
-    // Inside a token over several lines, such as a raw string, no comment can stand: a
-    // suppression of the line the token starts on covers it.
-    let token = tree.checker.reader(&finding.path).and_then(|pack| token_lines(pack, &text, &lines, finding));
+    // In Markdown a comment in a code block would show as text.
+    let markdown = finding
+        .path
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("markdown"));
+    let places = |at: u32| {
+        if markdown && in_markdown_code(&text, at) {
+            Vec::new()
+        } else {
+            places(&text, &lines, at, &syntax, &finding.rule, &rest)
+        }
+    };
+    let mut found = first_that_works(places(line), &expected(line));
+    // Where no comment can stand on the finding's line or above it, inside a start tag or a
+    // raw string over several lines, a suppression for the line it starts on covers it.
     if found.is_none()
-        && let Some((first, last)) = token
+        && let Some(first) = covering(finding)
     {
-        found = first_that_works(
-            places(&text, &lines, first, &syntax, &finding.rule, &rest),
-            &expected(&|l| l == first || (l > first && l <= last)),
-        );
+        found = first_that_works(places(first), &expected(first));
     }
     if let Some((edited, at, comment)) = found {
         let now = fs::read(&file).map_err(|e| Error::Io(file.clone(), e))?;
@@ -167,7 +192,19 @@ pub(crate) fn suppress_in(
     // No comment suppresses the finding alone. Advise only what was checked to work: a
     // suppression of the rule in the whole file, or else an override in tx0.toml.
     let file_wide = format!("tx0: ignore-file[{}]{rest}", finding.rule);
-    let wide = first_that_works(places_for_file(&text, &lines, &syntax, &file_wide), &expected(&|_| true));
+    let mut others: Vec<_> = before
+        .findings
+        .iter()
+        .filter(|f| f.rule != finding.rule)
+        .map(|f| (f.rule.clone(), f.identity))
+        .collect();
+    others.sort();
+    // Nothing goes before the front matter of a Markdown file.
+    let wide = if markdown && text.starts_with("---") {
+        None
+    } else {
+        first_that_works(places_for_file(&text, &lines, &syntax, &file_wide), &others)
+    };
     tree.sync();
     let advice = match wide {
         Some((_, at, comment)) => {
@@ -181,26 +218,19 @@ pub(crate) fn suppress_in(
     Err(Error::Invalid(format!("found no place for a suppression of {id} that suppresses only it; {advice}")))
 }
 
-/// The first and last line of the token over several lines that `finding` starts inside,
-/// such as a raw string, from a parse of `text`.
-fn token_lines(
-    pack: &tx0_rule::LanguagePack,
-    text: &str,
-    lines: &LineIndex,
-    finding: &tx0_diagnostics::Finding,
-) -> Option<(u32, u32)> {
-    if pack.language.name == "text" {
-        return None;
+/// Whether the zero-based `line` of Markdown is in a fenced or an indented code block.
+fn in_markdown_code(text: &str, line: u32) -> bool {
+    let mut fenced = false;
+    for (n, l) in text.lines().enumerate() {
+        if n == line as usize {
+            return fenced || l.starts_with("    ") || l.starts_with('\t');
+        }
+        let t = l.trim_start();
+        if t.starts_with("```") || t.starts_with("~~~") {
+            fenced = !fenced;
+        }
     }
-    let parsed = (pack.parse)(text.as_bytes());
-    if parsed.tokens().is_empty() {
-        return None;
-    }
-    let range = parsed.token_at_offset(finding.span.start).text_range();
-    let first = lines.line_column(range.start).0;
-    let last = lines.line_column(range.end).0;
-    (range.start < finding.span.start && first < lines.line_column(finding.span.start).0)
-        .then_some((first, last))
+    fenced
 }
 
 /// Edits that put a suppression of the whole file on a line of its own: at the top, or

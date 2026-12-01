@@ -578,6 +578,224 @@ fn hand_written_suppressions_in_jsx_and_sql_are_read_as_their_language_reads_com
     assert!(run.stdout.ends_with("1 finding suppressed\n"), "{}", run.stdout);
 }
 
+const MANIFEST: &str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>
+<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"
+    package=\"com.example\">
+    <application
+        android:debuggable=\"true\"
+        android:allowBackup=\"true\"
+        android:usesCleartextTraffic=\"true\"
+        android:label=\"x\">
+        <activity
+            android:name=\".Main\"
+            android:exported=\"true\" />
+    </application>
+</manifest>
+";
+
+#[test]
+fn files_of_no_language_get_the_comment_of_their_type_or_none() {
+    let project = Project::new();
+    // Not a real key: random letters in the shape of one.
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    let written = [
+        (
+            "prisma/schema.prisma",
+            format!("model A {{\n  token String @default(\"{key}\")\n}}\n"),
+            "  // tx0: ignore[",
+        ),
+        ("api/a.proto", format!("syntax = \"proto3\";\noption (k) = \"{key}\";\n"), "// tx0: ignore["),
+        (
+            "s.graphql",
+            format!("type Q {{\n  a: String @deprecated(reason: \"{key}\")\n}}\n"),
+            "  # tx0: ignore[",
+        ),
+        ("c.toml", format!("[a]\nkey = \"{key}\"\n"), "# tx0: ignore["),
+        ("c.ini", format!("[a]\nkey = {key}\n"), "; tx0: ignore["),
+        (".env", format!("A=1\nAWS_KEY={key}\n"), "# tx0: ignore["),
+        ("a.properties", format!("aws.key={key}\n"), "# tx0: ignore["),
+        ("a.cfg", format!("[a]\nkey = {key}\n"), "# tx0: ignore["),
+        ("a.conf", format!("key {key}\n"), "# tx0: ignore["),
+        ("q.sql", format!("SELECT '{key}';\n"), "-- tx0: ignore["),
+        ("r.md", format!("# Setup\n\nSet the key to {key} first.\n"), "<!-- tx0: ignore["),
+    ];
+    let refused = [
+        ("post.mdx", format!("# Post\n\nexport const config = {{ key: \"{key}\" }}\n")),
+        ("notes.txt", format!("the key is {key}\n")),
+        ("data.csv", format!("name,key\nprod,{key}\n")),
+        ("f.json", format!("{{\n  \"key\": \"{key}\"\n}}\n")),
+    ];
+    for (path, text, _) in &written {
+        project.write(path, text);
+    }
+    for (path, text) in &refused {
+        project.write(path, text);
+    }
+    let agent = project.tx0(&["check", "--format", "agent"]).stdout;
+    let id_in = |path: &str| -> String {
+        let at = agent.lines().position(|l| l == path).unwrap_or_else(|| panic!("{path}: {agent}"));
+        ids(&agent.lines().skip(at + 1).take(1).collect::<Vec<_>>().join("\n")).remove(0)
+    };
+    for (path, _, comment) in &written {
+        let run = project.tx0(&["suppress", &id_in(path), "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}");
+        let text = project.read(path);
+        assert!(text.lines().any(|l| l.starts_with(comment)), "{path}: {text}");
+    }
+    for (path, text) in &refused {
+        let run = project.tx0(&["suppress", &id_in(path), "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(2), "{path}: {run:?}");
+        assert_eq!(&project.read(path), text, "nothing is written into {path}");
+        assert!(run.stderr.contains("[[overrides]] entry"), "{path}: {}", run.stderr);
+    }
+    let after = project.tx0(&["check", "--format", "agent"]).stdout;
+    for (path, _, _) in &written {
+        assert!(!after.lines().any(|l| l == *path), "{path}: {after}");
+    }
+}
+
+#[test]
+fn a_suppression_before_a_define_covers_its_continued_lines() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    for path in ["a.cpp", "b.c"] {
+        let text = format!(
+            "#define CREDENTIALS \\\n    \"{key}\", \\\n    \"user\"\n\nint main(void) {{ return 0; }}\n"
+        );
+        project.write(path, &text);
+        let id = ids(&project.tx0(&["check", "--format", "agent", path]).stdout).remove(0);
+        let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}");
+        assert_eq!(
+            project.read(path),
+            format!("// tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"a test fixture\"\n{text}"),
+            "{path}"
+        );
+    }
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+}
+
+#[test]
+fn helm_and_twig_templates_get_template_comments() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    let directive = "tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"a test fixture\"";
+    let cases = [
+        (
+            "charts/x/templates/_helpers.tpl",
+            format!(
+                "{{{{- define \"x.token\" -}}}}\n{{{{- .Values.apiToken | default \"{key}\" -}}}}\n{{{{- end -}}}}\n"
+            ),
+            format!("{{{{- /* {directive} */}}}}\n"),
+        ),
+        (
+            "charts/x/templates/secret.yaml",
+            format!(
+                "apiVersion: v1\nkind: Secret\nmetadata:\n  name: {{{{ .Release.Name }}}}\nstringData:\n  token: {key}\n"
+            ),
+            format!("  {{{{- /* {directive} */}}}}\n"),
+        ),
+        (
+            "templates/list.html.twig",
+            format!("{{% extends 'base.html.twig' %}}\n{{% set key = '{key}' %}}\n"),
+            format!("{{# {directive} #}}\n"),
+        ),
+    ];
+    for (path, text, comment) in &cases {
+        project.write(path, text);
+        let agent = project.tx0(&["check", "--format", "agent", path]).stdout;
+        let id = ids(&agent).remove(0);
+        let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}");
+        let written = project.read(path);
+        // Only the comment line is added, before the line with the key.
+        let at = text.find(&key).map(|i| text[..i].rfind('\n').map_or(0, |n| n + 1)).unwrap();
+        assert_eq!(written, format!("{}{comment}{}", &text[..at], &text[at..]), "{path}");
+        let after = project.tx0(&["check", "--format", "agent", path]).stdout;
+        assert!(ids(&after).is_empty(), "{path}: {after}");
+    }
+}
+
+#[test]
+fn explain_gives_the_comment_syntax_of_yaml() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    project.write("config.yaml", format!("aws:\n  key: {key}\n"));
+    let id = ids(&project.tx0(&["check", "--format", "agent"]).stdout).remove(0);
+    let card = project.tx0(&["explain", &id]);
+    assert!(
+        card.stdout.contains("`# tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"...\"`"),
+        "{}",
+        card.stdout
+    );
+    assert!(!card.stdout.contains("// tx0:"), "{}", card.stdout);
+}
+
+#[test]
+fn markdown_code_blocks_get_no_comment() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    let text = format!("# Setup\n\n```sh\nexport AWS_KEY={key}\n```\n");
+    project.write("r.md", &text);
+    let id = ids(&project.tx0(&["check", "--format", "agent"]).stdout).remove(0);
+    let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+    assert_eq!(run.code, Some(2), "{run:?}");
+    assert_eq!(project.read("r.md"), text);
+    assert!(
+        run.stderr.contains("in the whole file works, as line 1: `<!-- tx0: ignore-file["),
+        "{}",
+        run.stderr
+    );
+}
+
+#[test]
+fn findings_on_attributes_of_a_tag_over_several_lines_are_suppressed_before_the_tag() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"all\"\n");
+    project.write("app/src/main/AndroidManifest.xml", MANIFEST);
+    let path = "app/src/main/AndroidManifest.xml";
+    let before = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    assert!(before.len() >= 4, "{before:?}");
+    suppress_all(&project, path, &["fixture"; 8]);
+    let text = project.read(path);
+    // One comment before each tag; the attributes and the tags are unchanged.
+    let application = text.find("    <application\n").unwrap();
+    let above = &text[..application];
+    assert!(
+        above.ends_with("reason=\"fixture\" -->\n")
+            && above.contains("    <!-- tx0: ignore[tx0/xml:android-debuggable")
+            && above.contains("tx0/xml:android-cleartext-traffic"),
+        "{text}"
+    );
+    assert!(text.contains("-->\n        <activity\n            android:name"), "{text}");
+    assert!(
+        text.lines().filter(|l| l.contains("tx0:")).all(|l| l.trim_start().starts_with("<!-- tx0: ignore[")),
+        "{text}"
+    );
+    let without: String = text.lines().filter(|l| !l.contains("tx0:")).flat_map(|l| [l, "\n"]).collect();
+    assert_eq!(without, MANIFEST, "only comment lines are added");
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+}
+
+#[test]
+fn a_suppression_before_a_tag_covers_its_attributes_and_not_its_children() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"all\"\n");
+    let rules = "tx0/xml:android-debuggable, tx0/xml:android-exported-without-permission";
+    let manifest = MANIFEST.replace(
+        "    <application\n",
+        &format!("    <!-- tx0: ignore[{rules}] reason=\"by hand\" -->\n    <application\n"),
+    );
+    project.write("AndroidManifest.xml", &manifest);
+    let agent = project.tx0(&["check", "--format", "agent"]).stdout;
+    assert!(!agent.contains("android-debuggable"), "{agent}");
+    // The exported activity is a child of the element, not part of its start tag.
+    assert!(agent.contains("android-exported-without-permission"), "{agent}");
+    assert!(!agent.contains("tx0/core:suppression"), "{agent}");
+}
+
 #[test]
 fn findings_inside_strings_over_several_lines_are_suppressed_where_the_string_starts() {
     let project = Project::new();
