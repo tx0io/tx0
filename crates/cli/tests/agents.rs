@@ -655,6 +655,28 @@ fn files_of_no_language_get_the_comment_of_their_type_or_none() {
 }
 
 #[test]
+fn a_suppression_before_a_define_covers_its_continued_lines() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    for path in ["a.cpp", "b.c"] {
+        let text = format!(
+            "#define CREDENTIALS \\\n    \"{key}\", \\\n    \"user\"\n\nint main(void) {{ return 0; }}\n"
+        );
+        project.write(path, &text);
+        let id = ids(&project.tx0(&["check", "--format", "agent", path]).stdout).remove(0);
+        let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}");
+        assert_eq!(
+            project.read(path),
+            format!("// tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"a test fixture\"\n{text}"),
+            "{path}"
+        );
+    }
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+}
+
+#[test]
 fn markdown_code_blocks_get_no_comment() {
     let project = Project::new();
     let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");

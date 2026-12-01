@@ -23,9 +23,13 @@ pub struct CommentSyntax {
     pub covers: &'static [&'static str],
 }
 
-/// C, C++, C#, Java, Kotlin, Go, Rust, TypeScript, SCSS and Less.
+/// C#, Java, Kotlin, Go, Rust, TypeScript, SCSS and Less.
 pub const C_LIKE: CommentSyntax =
     CommentSyntax { line: &["//"], block: &[SLASH_STAR], jsx: false, covers: &[] };
+
+/// C and C++: a `#define` over several lines, continued with backslashes, holds no
+/// comment, so a suppression before it covers it.
+pub const C_PREPROCESSED: CommentSyntax = CommentSyntax { covers: &["DEFINE_DIRECTIVE"], ..C_LIKE };
 
 /// JavaScript and TypeScript with JSX.
 pub const JSX: CommentSyntax = CommentSyntax { jsx: true, ..C_LIKE };
