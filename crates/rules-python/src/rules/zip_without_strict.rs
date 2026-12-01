@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::CALL_EXPR;
-use tx0_rule::{Context, Rule, Triggers};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers};
 
 use crate::api::{arguments, builtin_callee, has_unpacked_keywords, keyword};
 use crate::scope::Scopes;
@@ -12,6 +12,8 @@ use super::info;
 /// mismatch raise `ValueError`, and `strict=False` says that cutting off is meant. Reported
 /// are calls of the builtin `zip` with at least two arguments and no `strict` or
 /// `**kwargs`.
+///
+/// Reported only where the project requires Python 3.10 or later.
 pub(crate) struct ZipWithoutStrict(RuleInfo);
 
 impl ZipWithoutStrict {
@@ -37,11 +39,18 @@ impl Rule for ZipWithoutStrict {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PYTHON_PROJECT)
+    }
+
     fn triggers(&self) -> Triggers {
         Triggers::nodes(&[CALL_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if !crate::version::at_least(cx, 10) {
+            return;
+        }
         let mut scopes = None;
         for call in cx.nodes_of(CALL_EXPR) {
             if call.first_child().is_none_or(|c| c.text() != b"zip") || arguments(call).len() < 2 {

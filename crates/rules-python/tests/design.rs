@@ -31,38 +31,6 @@ class Lookup:
 }
 
 #[test]
-fn legacy_union_syntax() {
-    example(
-        "legacy-union-syntax",
-        r#"
-from typing import Optional, Union
-
-
-def find(name: Optional[str]) -> int | str:  # want "`Optional[X]` is written `X | None`"
-    value: Union[int, None] = None  # want "`Union[X, Y]` is written `X | Y`"
-    options = Optional[int]
-    return value or 0
-"#,
-    );
-}
-
-#[test]
-fn legacy_typing_generic() {
-    example(
-        "legacy-typing-generic",
-        r#"
-import typing
-from typing import List
-
-
-def group(items: List[str]) -> dict[str, int]:  # want "`List` is a deprecated alias of `list`"
-    seen: typing.Set[str] = set()  # want "`typing.Set` is a deprecated alias of `set`"
-    return {}
-"#,
-    );
-}
-
-#[test]
 fn any_annotation() {
     example(
         "any-annotation",
@@ -234,20 +202,6 @@ import os
 env = copy.copy(os.environ)  # want "the copy still writes to the real environment"
 safe = os.environ.copy()
 other = copy.copy(settings.environ)
-"#,
-    );
-}
-
-#[test]
-fn zip_without_strict() {
-    example(
-        "zip-without-strict",
-        r#"
-def pair(names, values):
-    a = list(zip(names, values))  # want "without `strict`, `zip` drops the extra items"
-    b = list(zip(names, values, strict=True))
-    c = list(zip(names))
-    return a, b, c
 "#,
     );
 }

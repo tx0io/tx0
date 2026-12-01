@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ATTRIBUTE_EXPR, NAME};
-use tx0_rule::{Context, Rule, Triggers};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers};
 
 use crate::api::qualified;
 use crate::scope::Scopes;
@@ -11,6 +11,9 @@ use super::info;
 /// `dict[str, int]`, `tuple[int, ...]`, `set[str]`, `frozenset[str]` and `type[C]`.
 /// `typing.List` and the other aliases are deprecated duplicates. Reported are those aliases
 /// from `typing` in annotations; stubs keep their style.
+///
+/// Reported only where the project requires Python 3.9 or later, or the module postpones
+/// its annotations.
 pub(crate) struct LegacyTypingGeneric(RuleInfo);
 
 impl LegacyTypingGeneric {
@@ -36,12 +39,19 @@ impl Rule for LegacyTypingGeneric {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PYTHON_PROJECT)
+    }
+
     fn triggers(&self) -> Triggers {
         Triggers::ALWAYS.text(&["typing"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
         if crate::naming::is_stub(cx.path()) || !cx.text_has("typing") {
+            return;
+        }
+        if !crate::version::at_least(cx, 9) && !crate::version::postponed_annotations(cx) {
             return;
         }
         let mut scopes = None;

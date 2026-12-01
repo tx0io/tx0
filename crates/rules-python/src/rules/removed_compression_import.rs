@@ -1,12 +1,14 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{DOTTED_NAME, IDENT, IMPORT_ALIAS, IMPORT_FROM_STMT, IMPORT_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 
 /// Python 3.14 gathers `zlib`, `gzip`, `bz2`, `lzma` and the new `zstd` under the `compression`
 /// package and keeps the old names as aliases for compatibility. Code that targets 3.14 and
 /// later can import `compression.zlib` and the others from their new home.
+///
+/// Reported only where the project requires Python 3.14 or later.
 pub(crate) struct RemovedCompressionImport(RuleInfo);
 
 impl RemovedCompressionImport {
@@ -32,7 +34,14 @@ impl Rule for RemovedCompressionImport {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PYTHON_PROJECT)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if !crate::version::at_least(cx, 14) {
+            return;
+        }
         let text = cx.text();
         if !["zlib", "gzip", "bz2", "lzma"].iter().any(|m| text.contains(m)) {
             return;

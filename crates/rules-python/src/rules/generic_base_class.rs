@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ARG_LIST, CLASS_DEF, SUBSCRIPT_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use crate::api::last_name;
 
@@ -9,6 +9,8 @@ use super::info;
 /// `class Box(Generic[T])` needs a module-level `T = TypeVar("T")`; `class Box[T]:` declares the
 /// parameter where it is used and scopes it to the class. The older form remains for code
 /// that supports earlier versions.
+///
+/// Reported only where the project requires Python 3.12 or later.
 pub(crate) struct GenericBaseClass(RuleInfo);
 
 impl GenericBaseClass {
@@ -34,7 +36,14 @@ impl Rule for GenericBaseClass {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PYTHON_PROJECT)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if !crate::version::at_least(cx, 12) {
+            return;
+        }
         if !cx.text_has("Generic[") {
             return;
         }

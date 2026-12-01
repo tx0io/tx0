@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use crate::api::calls_named;
 
@@ -8,6 +8,8 @@ use super::info;
 /// `pytz` time zones give wrong offsets when passed as `tzinfo` and need extra calls around
 /// arithmetic. Since Python 3.9, `zoneinfo.ZoneInfo("Europe/Berlin")` follows the standard
 /// `datetime` rules directly.
+///
+/// Reported only where the project requires Python 3.9 or later.
 pub(crate) struct PytzTimezoneUsed(RuleInfo);
 
 impl PytzTimezoneUsed {
@@ -33,7 +35,14 @@ impl Rule for PytzTimezoneUsed {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PYTHON_PROJECT)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if !crate::version::at_least(cx, 9) {
+            return;
+        }
         if !cx.text_has("pytz") {
             return;
         }
