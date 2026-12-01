@@ -14,6 +14,8 @@ use super::info;
 /// methods such as `__init__`, overloads, property setters and deleters, and methods marked
 /// `@override`, which the documentation of the method they replace covers, are not checked,
 /// and neither are stubs and test files.
+///
+/// Migrations that Django wrote are left alone.
 pub(crate) struct UndocumentedFunction(RuleInfo);
 
 impl UndocumentedFunction {
@@ -44,6 +46,9 @@ impl Rule for UndocumentedFunction {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::django_migration(cx) {
+            return;
+        }
         if crate::naming::is_stub(cx.path()) || cx.in_test_file() {
             return;
         }
