@@ -149,7 +149,26 @@ class Startup
         Load().GetAwaiter().GetResult(); // want "`GetAwaiter().GetResult()` blocks this thread until the task ends"
     }
 
+    int Count(Task<int> pending, Outcome outcome)
+    {
+        var total = CountAsync().Result; // want "`.Result` blocks this thread until the task ends"
+        outcome.Result = total;
+        return total + pending.Result + outcome.Result; // want "`.Result` blocks this thread until the task ends"
+    }
+
+    int Fast(Task<int> pending) => pending.IsCompletedSuccessfully ? pending.Result : -1;
+
+    Task<int> Then(Task<int> pending) => pending.ContinueWith(done => done.Result + 1);
+
+    async Task<int> Later(Task<int> pending) => await pending;
+
     Task Load() => Task.CompletedTask;
+    Task<int> CountAsync() => Task.FromResult(1);
+}
+
+class Outcome
+{
+    public int Result { get; set; }
 }
 "#,
     );
