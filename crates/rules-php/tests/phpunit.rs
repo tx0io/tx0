@@ -213,3 +213,235 @@ class UserTest extends TestCase
 "#,
     );
 }
+
+#[test]
+fn test_without_assertion() {
+    example(
+        "test-without-assertion",
+        r#"<?php
+namespace Tests\Feature;
+
+use PHPUnit\Framework\Attributes\DoesNotPerformAssertions;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+class SongBookmarkTest extends TestCase
+{
+    public function testStoresBookmark(): void // want "`testStoresBookmark` makes no assertion"
+    {
+        $this->actingAs($this->user)->post('/api/bookmarks', ['position' => 12]);
+    }
+
+    #[Test]
+    public function deletesBookmark(): void // want "`deletesBookmark` makes no assertion"
+    {
+        $bookmark = SongBookmark::factory()->create();
+        $bookmark->delete();
+    }
+
+    public function testListsBookmarks(): void
+    {
+        $this->getJson('/api/bookmarks')->assertOk()->assertJsonCount(2);
+    }
+
+    public function testRejectsGuests(): void
+    {
+        $this->expectException(AuthenticationException::class);
+        (new BookmarkService())->store(null, 12);
+    }
+
+    public function testNotifies(): void
+    {
+        $this->mock(Notifier::class, fn ($mock) => $mock->shouldReceive('send')->once());
+        $this->post('/api/bookmarks', ['position' => 1]);
+        Mail::assertSent(BookmarkMail::class);
+    }
+
+    public function testUsesHelper(): void
+    {
+        $this->storeAndCheck(3);
+    }
+
+    public function testUsesInheritedHelper(): void
+    {
+        $this->assertBookmarkCount(3);
+        $this->seeBookmarks();
+    }
+
+    public function testUsesQuietHelper(): void // want "`testUsesQuietHelper` makes no assertion"
+    {
+        $this->store(3);
+    }
+
+    #[DoesNotPerformAssertions]
+    public function testDoesNotThrow(): void
+    {
+        (new BookmarkService())->warm();
+    }
+
+    /**
+     * @doesNotPerformAssertions
+     */
+    public function testAlsoDoesNotThrow(): void
+    {
+        (new BookmarkService())->warm();
+    }
+
+    public function testNotWrittenYet(): void
+    {
+    }
+
+    public function testRunsTheFilter(): void
+    {
+        add_filter('bookmark_title', [$this, 'checkTitle']);
+        apply_filters('bookmark_title', 'x');
+    }
+
+    public function testImportFailsSilently(): void
+    {
+        (new BookmarkImporter())->import('broken.json');
+    }
+
+    /**
+     * @expectedDeprecated old_bookmark_api
+     */
+    public function testOldApi(): void
+    {
+        old_bookmark_api();
+    }
+
+    public function checkTitle($title)
+    {
+        $this->assertSame('x', $title);
+        return $title;
+    }
+
+    public function testSkipped(): void
+    {
+        $this->markTestSkipped('later');
+    }
+
+    private function storeAndCheck(int $position): void
+    {
+        $this->post('/api/bookmarks', ['position' => $position]);
+        $this->assertDatabaseHas('song_bookmarks', ['position' => $position]);
+    }
+
+    private function store(int $position): void
+    {
+        $this->post('/api/bookmarks', ['position' => $position]);
+    }
+}
+
+class TearDownTest extends TestCase
+{
+    public function testRuns(): void
+    {
+        $this->service->run();
+    }
+
+    protected function tearDown(): void
+    {
+        $this->assertSame([], $this->service->errors());
+        parent::tearDown();
+    }
+}
+
+class Helper
+{
+    public function testConnection(): void
+    {
+        $this->client->ping();
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn data_provider_not_static() {
+    example(
+        "data-provider-not-static",
+        r#"<?php
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+class PositionTest extends TestCase
+{
+    #[DataProvider('positions')]
+    public function testFormats(int $seconds, string $text): void
+    {
+        $this->assertSame($text, Position::format($seconds));
+    }
+
+    public function positions(): array // want "the data provider `positions` is not static"
+    {
+        return [[0, '0:00'], [61, '1:01']];
+    }
+
+    #[DataProvider('invalid')]
+    #[\PHPUnit\Framework\Attributes\DataProvider('negative')]
+    public function testRejects(int $seconds): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        Position::format($seconds);
+    }
+
+    public static function invalid(): array
+    {
+        return [[PHP_INT_MAX]];
+    }
+
+    public function negative(): iterable // want "the data provider `negative` is not static"
+    {
+        yield [-1];
+    }
+
+    /**
+     * @dataProvider legacy
+     */
+    public function testLegacy(int $seconds): void
+    {
+        $this->assertIsString(Position::format($seconds));
+    }
+
+    public function legacy(): array
+    {
+        return [[1]];
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn dump_and_die() {
+    example(
+        "dump-and-die",
+        r#"<?php
+class SongBookmarkTest extends TestCase
+{
+    public function testStores(): void
+    {
+        $response = $this->post('/api/bookmarks', ['position' => 12]);
+        dd($response->json()); // want "`dd()` prints the value and ends the script here"
+        $response->dd(); // want "`dd()` prints the value and ends the script here"
+        Song::query()->where('id', 1)->dd(); // want "`dd()` prints the value and ends the script here"
+        $this->dd();
+        $response->assertCreated();
+    }
+}
+"#,
+    );
+    example(
+        "dump-and-die",
+        r#"<?php
+function dd($value)
+{
+    echo json_encode($value);
+}
+
+dd([1, 2]);
+"#,
+    );
+}
