@@ -1,6 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::{BANG, MINUS, PREFIX_EXPR, TILDE};
-use tx0_rule::{Context, Rule};
+use tx0_diagnostics::Applicability;
+use tx0_rule::{Context, Rule, replace};
 
 use super::info;
 use crate::syntax::snippet;
@@ -50,7 +51,14 @@ impl Rule for DoubledUnary {
                 continue;
             }
             let shown = snippet(expr);
-            cx.report(expr, format!("`{shown}` applies the same operator twice, which undoes itself")).emit();
+            let operand = inner.first_child().map(|o| String::from_utf8_lossy(o.text()).into_owned());
+            let mut report =
+                cx.report(expr, format!("`{shown}` applies the same operator twice, which undoes itself"));
+            if let Some(operand) = operand {
+                report =
+                    report.fix(Applicability::Safe, "remove both operators", vec![replace(expr, operand)]);
+            }
+            report.emit();
         }
     }
 }
