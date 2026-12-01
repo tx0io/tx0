@@ -76,7 +76,7 @@ impl Rule for UnawaitedThrowsAssertion {
 }
 
 /// Whether a file uses `NUnit`, by its `using` or its test attributes, and not `xUnit` or `MSTest`.
-fn nunit(text: &str) -> bool {
+pub(super) fn nunit(text: &str) -> bool {
     let other = ["using Xunit", "Microsoft.VisualStudio.TestTools", "[Fact", "[Theory", "[TestMethod"];
     let ours = ["using NUnit", "[TestFixture", "[Test]", "[TestCase", "[Test,"];
     ours.iter().any(|w| text.contains(w)) && !other.iter().any(|w| text.contains(w))
