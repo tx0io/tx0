@@ -2399,6 +2399,7 @@ Races, locks, threads, goroutines, coroutines and async code.
 | `tx0/python:cancel-scope-without-await` | default | warning | fast | bug | a timeout or cancel scope wraps code that never awaits, so the timeout can never interrupt it |
 | `tx0/python:coroutine-not-awaited` | default | warning | fast | bug | a coroutine is created by a call and dropped without being awaited |
 | `tx0/python:sync-with-async-manager` | default | warning | fast | bug | a plain `with` enters a context manager that only supports `async with`, which raises at run time |
+| `tx0/python:async-client-call-not-awaited` | strict | warning | fast | bug | a coroutine method of an asynchronous client is called without `await`, so it never runs |
 | `tx0/python:cancellation-swallowed` | strict | warning | fast | bug | an `except` clause catches the cancellation exception and does not raise it again, so the task keeps running after being cancelled |
 
 #### JavaScript and TypeScript

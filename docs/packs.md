@@ -26,7 +26,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `reliability/null-safety` | values that are null or nil where they are used | 10 | 3 | 5 | 11 | 4 | 7 | 2 | | 7 | 6 | | | | | | 11 | | | | 66 | 26/26/10/4 | 65/1/0 |
 | `reliability/resources` | files, connections, cancel functions and other resources that are not released | 15 | 1 | | 3 | 1 | 7 | | 1 | 4 | 6 | | | | | | 5 | 2 | | | 45 | 11/30/3/1 | 44/0/1 |
 | `reliability/error-handling` | errors and exceptions that are ignored, swallowed, too broad or lost | 16 | 17 | 9 | 20 | 16 | 2 | 16 | 9 | 19 | 13 | | 1 | | | | 6 | 3 | | | 147 | 37/63/47/0 | 147/0/0 |
-| `reliability/concurrency` | races, locks, threads, goroutines, coroutines and async code | 16 | 5 | 12 | 31 | 26 | 8 | | 13 | 14 | 10 | | | | | | | | | | 135 | 42/68/22/3 | 133/2/0 |
+| `reliability/concurrency` | races, locks, threads, goroutines, coroutines and async code | 16 | 6 | 12 | 31 | 26 | 8 | | 13 | 14 | 10 | | | | | | | | | | 136 | 42/68/23/3 | 134/2/0 |
 | `reliability/memory-safety` | use after free, double free, bounds, uninitialized memory and unsafe code | 1 | | 2 | 1 | | 66 | | 15 | | 58 | | 1 | | | | | | | | 144 | 62/44/33/5 | 139/0/5 |
 | `reliability/arithmetic` | overflow, division, precision, signs, shifts and numeric literals | 12 | 6 | 10 | 19 | 9 | 27 | 1 | 9 | 12 | 16 | | | | | | 2 | | | 1 | 124 | 65/34/22/3 | 120/1/3 |
 | `reliability/control-flow` | unreachable code, endless loops, decided conditions and fall-through | 15 | 15 | 21 | 16 | 9 | 31 | 14 | 5 | 14 | 20 | | 1 | | | | 14 | | | | 175 | 79/66/30/0 | 175/0/0 |
@@ -61,7 +61,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `frameworks/data-science` | NumPy, pandas, PyTorch and TensorFlow | | 12 | | | | | | | | | | | | | | | | | | 12 | 3/4/5/0 | 12/0/0 |
 | `frameworks/spring` | Spring applications and callbacks | | | | 2 | | | | | | | | | | | | | | | | 2 | 2/0/0/0 | 2/0/0 |
 | `frameworks/unity` | Unity scripts and their per-frame work | | | | | | | | | 7 | | | | | | | | | | | 7 | 2/3/2/0 | 7/0/0 |
-| All | | 318 | 454 | 563 | 689 | 280 | 373 | 323 | 233 | 344 | 291 | 43 | 78 | 1 | 90 | 313 | 201 | 133 | 83 | 61 | 4871 | | |
+| All | | 318 | 455 | 563 | 689 | 280 | 373 | 323 | 233 | 344 | 291 | 43 | 78 | 1 | 90 | 313 | 201 | 133 | 83 | 61 | 4872 | | |
 
 By tier counts default/recommended/strict/all; by depth fast/project/deep. Themes:
 

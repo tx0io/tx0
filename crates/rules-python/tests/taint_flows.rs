@@ -356,4 +356,3 @@ async def restore(request: web.Request) -> web.Response:
         )],
     );
 }
-
