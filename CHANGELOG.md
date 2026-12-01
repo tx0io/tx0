@@ -94,6 +94,8 @@ some types, ids of copies could name the wrong file, and some fixes broke the bu
 - In PHP, a comparison with an empty string or `null` no longer counts as checking input,
   and the temporary path of an upload is not input.
 - A gorm handle returned by `GetDB()` from another package reaches the SQL rules.
+- `rust:tls-verification-disabled` also finds `tls_danger_accept_invalid_certs` and
+  `tls_danger_accept_invalid_hostnames`, the names reqwest 0.13 uses.
 
 ## 0.1.1 - 2026-11-30
 
