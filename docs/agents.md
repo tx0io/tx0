@@ -152,7 +152,10 @@ for the others. `tx0 explain RULE` and the tool `rules_for` show each rule's
 certainty and what it is based on.
 
 The hook blocks only on findings of at least `--block` (high by default). The others are
-listed under `hints` and do not send the agent back.
+listed under `hints` and do not send the agent back. Certainty and level are separate: the
+level says how much a problem matters, the certainty how sure the rule is of it, so a
+finding of level error from a rule of the tier `recommended` is a hint. `--block medium`
+makes those block too.
 
 ### Security hints
 

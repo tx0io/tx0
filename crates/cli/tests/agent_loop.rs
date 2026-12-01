@@ -142,7 +142,7 @@ fn less_certain_findings_are_hints_that_do_not_block() {
     assert_eq!(str_at(&output, "hookSpecificOutput.hookEventName"), "PostToolUse");
     let context = str_at(&output, "hookSpecificOutput.additionalContext");
     assert!(
-        context.starts_with("tx0: no new problems; 1 hint\nhints (less certain, not blocking):\np.go\n"),
+        context.starts_with("tx0: no new problems; 1 hint\nhints (less certain rules, not blocking, also at level error):\np.go\n"),
         "{context}"
     );
     assert!(context.contains("tx0/go:redundant-break"), "{context}");
