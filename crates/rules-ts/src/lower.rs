@@ -1250,8 +1250,16 @@ impl<'s, 'a> Fn<'s, 'a> {
             let v = self.expr(inner);
             return self.b.intrinsic(self.block, "ts.nonnull", vec![v], at);
         }
+        if k == AWAIT_EXPR
+            && let Some(inner) = e.first_child()
+        {
+            // The value is the awaited one, as the models of its call say; a note that it was
+            // awaited tells sinks that a response serializes such values, as JSON.
+            let v = self.expr(inner);
+            self.b.intrinsic_effect(self.block, "js.awaited", &[v], at);
+            return v;
+        }
         if k == PAREN_EXPR
-            || k == AWAIT_EXPR
             || k == NON_NULL_EXPR
             || k == AS_EXPR
             || k == SATISFIES_EXPR

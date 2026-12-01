@@ -40,7 +40,7 @@ fn pack() -> LanguagePack {
         parse: tx0_go::parse,
         symbol: |_| String::new(),
         symbol_path: None,
-        comments: tx0_rule::CommentSyntax { line: &[], block: &[], jsx: false },
+        comments: tx0_rule::comments::NONE,
         skips: |_| false,
         tests: |_| false,
         generated: |_| false,

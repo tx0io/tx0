@@ -110,6 +110,22 @@ pub(crate) fn condition_of(stmt: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
     } else {
         return None;
     };
+    // The condition must sit between the parentheses of the statement: with a macro
+    // between `if` and `(`, as in `if FMT_CONSTEXPR20 (c) x = 1;`, the parser takes the
+    // body for part of the condition.
+    if kind == IF_STMT || kind == WHILE_STMT {
+        let open = condition
+            .first_token()
+            .and_then(tx0_syntax::SyntaxToken::prev_token)
+            .is_some_and(|t| t.text() == b"(");
+        let close = condition
+            .last_token()
+            .and_then(tx0_syntax::SyntaxToken::next_token)
+            .is_some_and(|t| t.text() == b")");
+        if !open || !close {
+            return None;
+        }
+    }
     (condition.kind() == ASSIGN_EXPR).then_some(condition)
 }
 

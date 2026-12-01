@@ -4,7 +4,8 @@
 //! The pack reads files whatever their language, so it cannot parse them. It still needs a
 //! tree, for positions and for the suppression comments of files that no language pack
 //! handles, such as `.env` or `.properties` files. A line whose first characters are a
-//! common comment marker (`#`, `//`, `;`, `--`, `<!--`, `/*`, `*` or `%`) is a comment.
+//! common comment marker (`#`, `//`, `;`, `--`, `<!--`, `/*`, `*` or `%`), or of a template
+//! comment (`{{/*`, `{{- /*` or `{#`), is a comment.
 //! For files a language pack handles, that pack's own tree decides what is a comment.
 //!
 //! The lines between two comments are one token, newlines included: the rules of the
@@ -31,7 +32,7 @@ pub(crate) static TEXT: Language = Language {
     is_item: |_, _| false,
 };
 
-const MARKERS: &[&[u8]] = &[b"#", b"//", b";", b"--", b"<!--", b"/*", b"*", b"%"];
+const MARKERS: &[&[u8]] = &[b"#", b"//", b";", b"--", b"<!--", b"/*", b"*", b"%", b"{{/*", b"{{- /*", b"{#"];
 
 pub(crate) fn parse(text: &[u8]) -> SyntaxTree {
     let mut lexed = Lexed::new(text);

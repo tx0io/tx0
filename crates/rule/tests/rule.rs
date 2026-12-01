@@ -108,7 +108,13 @@ fn pack(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
                 .unwrap_or_default()
         },
         symbol_path: None,
-        comments: tx0_rule::CommentSyntax { line: &["//"], block: &[], jsx: false },
+        comments: tx0_rule::CommentSyntax {
+            line: &["//"],
+            block: &[],
+            jsx: false,
+            covers: &[],
+            templates: &[],
+        },
         skips: |path| path.starts_with("testdata/"),
         tests: |_| false,
         generated: |text| text.starts_with("// Code generated"),

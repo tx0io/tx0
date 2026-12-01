@@ -57,7 +57,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         parse: tx0_c::parse,
         symbol,
         symbol_path: Some(SYMBOL),
-        comments: tx0_rule::comments::C_LIKE,
+        comments: tx0_rule::comments::C_PREPROCESSED,
         skips,
         tests,
         generated: left_alone,

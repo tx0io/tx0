@@ -81,6 +81,14 @@ bool check(const std::vector<int> &v, const std::string &s) {
 }
 "#,
     );
+    // The fix is offered only for standard containers: a view of another library may
+    // have no `empty()`.
+    let pack = tx0_cpp_rules::pack_with(Vec::new());
+    let rule = super::common::rule("size-compared-with-zero");
+    let text = "#include <vector>\nbool f(const std::vector<int> &v, fmt::string_view s) {\n  return v.size() == 0 || s.size() == 0;\n}\n";
+    let report = tx0_rule::testing::run(&pack, rule.as_ref(), text);
+    assert_eq!(report.findings.len(), 2);
+    assert!(report.findings[0].fix.is_some() && report.findings[1].fix.is_none(), "{:?}", report.findings);
 }
 
 #[test]

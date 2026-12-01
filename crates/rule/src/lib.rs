@@ -1139,7 +1139,7 @@ fn analyze_tree(
 
     let index = LineIndex::new(text);
     let token_count = u32::try_from(tree.tokens().len()).unwrap_or(u32::MAX);
-    let comments: Vec<Comment<'_>> = (0..token_count)
+    let mut comments: Vec<Comment<'_>> = (0..token_count)
         .flat_map(|i| tree.token(tx0_syntax::TokenId(i)).leading_trivia())
         .filter(|piece| matches!(piece.class(), TriviaClass::Comment | TriviaClass::Directive))
         .filter_map(|piece| {
@@ -1148,10 +1148,12 @@ fn analyze_tree(
             Some(Comment { span: Span::new(range.start, range.end), text: pack.comments.body(raw) })
         })
         .collect();
+    if template_comments(pack, text, &mut comments) {
+        comments.sort_by_key(|c| c.span.start);
+    }
     let (directives, problems) = suppress::directives(&comments, text, &index);
     let lines: Vec<u32> = findings.iter().map(|f| index.line_column(f.span.start).0).collect();
-    let starts =
-        if pack.language.name == "text" { Vec::new() } else { starts(tree, &index, &findings, &lines) };
+    let starts = starts(pack, tree, &index, &findings, &lines);
     let summary = summary.and_then(|flows| summary_of(pack, path, text, tree, &facts, flows));
     let positions = positions(text, &findings, &directives, &problems);
     (
@@ -1171,25 +1173,81 @@ fn analyze_tree(
     )
 }
 
-/// For the findings that start inside a token over several lines, such as a raw string,
-/// the index of the finding and the line the token starts on. No comment can stand inside
-/// such a token, so a suppression for the token's first line covers them too.
-fn starts(tree: &SyntaxTree, index: &LineIndex, findings: &[Finding], lines: &[u32]) -> Vec<(u32, u32)> {
+/// Adds the comments of a template language on lines of their own, such as `{{/* ... */}}`
+/// in a Helm chart, which the language itself does not see; whether there were any.
+fn template_comments<'t>(pack: &LanguagePack, text: &'t str, comments: &mut Vec<Comment<'t>>) -> bool {
+    let templates = pack.comments.templates;
+    if templates.is_empty() || !templates.iter().any(|(open, _)| text.contains(open)) {
+        return false;
+    }
+    let mut added = false;
+    let mut at = 0;
+    for line in text.split_inclusive('\n') {
+        let content = line.trim();
+        if templates.iter().any(|(open, close)| content.starts_with(open) && content.ends_with(close)) {
+            let start = at + (line.len() - line.trim_start().len());
+            let span = Span::new(index_u32(start), index_u32(start + content.len()));
+            comments.push(Comment { span, text: pack.comments.body(content) });
+            added = true;
+        }
+        at += line.len();
+    }
+    added
+}
+
+fn index_u32(i: usize) -> u32 {
+    u32::try_from(i).unwrap_or(u32::MAX)
+}
+
+/// For the findings that a suppression of an earlier line also covers (see
+/// [`covering_line`]), the index of the finding and that line.
+fn starts(
+    pack: &LanguagePack,
+    tree: &SyntaxTree,
+    index: &LineIndex,
+    findings: &[Finding],
+    lines: &[u32],
+) -> Vec<(u32, u32)> {
     let mut out = Vec::new();
     for (i, (finding, &line)) in findings.iter().zip(lines).enumerate() {
-        if tree.tokens().is_empty() {
-            break;
-        }
-        let range = tree.token_at_offset(finding.span.start).text_range();
-        if range.start >= finding.span.start {
-            continue;
-        }
-        let first = index.line_column(range.start).0;
-        if first < line {
+        if let Some(first) = covering_line(pack, tree, index, finding.span.start, line) {
             out.push((u32::try_from(i).unwrap_or(u32::MAX), first));
         }
     }
     out
+}
+
+/// The earlier line whose suppressions also cover a finding at `offset` on `line`, where no
+/// comment can stand on the finding's own line or the line above it: the first line of a
+/// node of a kind the language's comments name in [`CommentSyntax::covers`], such as a start
+/// tag over several lines, or else the first line of a token over several lines that holds
+/// the finding, such as a raw string. Files of no language have none: their tokens are runs
+/// of lines.
+#[must_use]
+pub fn covering_line(
+    pack: &LanguagePack,
+    tree: &SyntaxTree,
+    index: &LineIndex,
+    offset: u32,
+    line: u32,
+) -> Option<u32> {
+    if pack.language.name == "text" || tree.tokens().is_empty() {
+        return None;
+    }
+    let token = tree.token_at_offset(offset);
+    if !pack.comments.covers.is_empty() {
+        let node = token.parent();
+        let covering = std::iter::once(node)
+            .chain(node.ancestors())
+            .find(|n| pack.comments.covers.contains(&pack.language.kind_name(n.kind())));
+        if let Some(n) = covering {
+            let first = index.line_column(n.text_range().start).0;
+            return (first < line).then_some(first);
+        }
+    }
+    let range = token.text_range();
+    let first = index.line_column(range.start).0;
+    (range.start < offset && first < line).then_some(first)
 }
 
 /// The positions in `text` of every offset the findings, directives and problems of a file

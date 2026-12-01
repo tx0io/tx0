@@ -97,3 +97,16 @@ pub(crate) fn project_example(name: &str, files: &[(&str, &str)]) {
         );
     }
 }
+
+/// [`example`] for a file whose `go.mod` names the version `go`.
+#[allow(dead_code)]
+pub(crate) fn example_on(name: &str, go: &str, text: &str) {
+    example_as(name, &Setup { path: "a.go", project: Some(go), ..Setup::default() }, &[], text);
+}
+
+/// The number of findings of the rule `name` on `text` under the `go` line `go`, or without
+/// a `go.mod` for `None`.
+#[allow(dead_code)]
+pub(crate) fn count_on(name: &str, go: Option<&str>, text: &str) -> usize {
+    tx0_rule::testing::run_in(&pack_with(Vec::new()), rule(name).as_ref(), text, go).findings.len()
+}

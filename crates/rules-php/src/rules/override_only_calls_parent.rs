@@ -8,7 +8,9 @@ rule! {
     /// A method whose whole body is `return parent::same($a, $b);` with its own
     /// parameters in order: it does what the inherited method does, and only adds code to
     /// read. Methods with a doc comment or attributes, which often change what the
-    /// method documents or how a framework sees it, are left alone.
+    /// method documents or how a framework sees it, are left alone, and so are methods with
+    /// a parameter that declares a property (`private readonly Album $album` in a
+    /// constructor) or has a default value, which may differ from the parent's.
     OverrideOnlyCallsParent,
     "override-only-calls-parent",
     Recommended,
@@ -49,6 +51,13 @@ fn check(cx: &mut Context<'_>) {
             continue;
         };
         let Some(call) = only_call(body) else { continue };
+        let changes = params
+            .children()
+            .filter(|p| p.kind() == PARAM)
+            .any(|p| p.child(MODIFIERS).is_some() || p.child_token(EQ).is_some());
+        if changes {
+            continue;
+        }
         let lower = String::from_utf8_lossy(name.text()).to_ascii_lowercase();
         if method_name(call).as_deref() != Some(lower.as_str()) {
             continue;

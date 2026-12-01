@@ -229,11 +229,11 @@ fn named_fixes(
             _ if checked.changed.contains(&finding.path) => fixed.skipped.push((id, changed_reason())),
             None => fixed.skipped.push((id, "it has no fix; change the code by hand so that its message no longer holds, or suppress it with a reason if it is wrong".into())),
             Some(fix) if fix.applicability == Applicability::Suggestion => {
-                let diff = edit_hunks(&checked.text(&finding.path), &fix.edits, 0).unwrap_or_default();
+                let diff = named_diff(checked, finding, &fix.edits);
                 fixed.skipped.push((id, format!("its fix is a suggestion to complete by hand:\n{diff}")));
             }
             Some(fix) if options.named_safe_only && fix.applicability == Applicability::Unsafe => {
-                let diff = edit_hunks(&checked.text(&finding.path), &fix.edits, 0).unwrap_or_default();
+                let diff = named_diff(checked, finding, &fix.edits);
                 fixed.needs_unsafe.push(id.clone());
                 fixed.skipped.push((
                     id,
@@ -249,6 +249,12 @@ fn named_fixes(
         }
     }
     Ok(named)
+}
+
+/// The diff of a fix that is not applied, with the file it is in, as every diff names it.
+fn named_diff(checked: &Checked, finding: &Finding, edits: &[Edit]) -> String {
+    let hunks = edit_hunks(&checked.text(&finding.path), edits, 0).unwrap_or_default();
+    format!("--- a/{path}\n+++ b/{path}\n{hunks}", path = finding.path)
 }
 
 /// The fixes of a run, applied in memory.
@@ -309,7 +315,7 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
         // The changed files are checked again from memory for the next round.
         findings.clear();
         for (path, new_text) in changed {
-            let report = tree.check_text(&path, &new_text);
+            let report = tree.check_text_whole(&path, &new_text);
             if let Some(report) = report {
                 let mut list = report.findings;
                 list.extend(report.problems);
