@@ -1,4 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
+use tx0_diagnostics::{Applicability, Edit, Span};
 use tx0_kotlin::kind::*;
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
@@ -8,7 +9,8 @@ use crate::syntax::*;
 
 /// `Toast.makeText(context, "Saved", Toast.LENGTH_SHORT)` only creates the toast; nothing
 /// appears until `show()` is called on it. Reported is a `makeText` call whose result is
-/// dropped as a statement without `show()` in its chain.
+/// dropped as a statement without `show()` in its chain. The fix calls `show()` at the end
+/// of the chain: a toast that is never shown does nothing, so nothing else can be meant.
 pub(crate) struct ToastNotShown(RuleInfo);
 
 impl ToastNotShown {
@@ -44,7 +46,12 @@ impl Rule for ToastNotShown {
             if chain.iter().any(|c| c.name() == Some("show")) || !chain_dropped(node, &chain) {
                 continue;
             }
-            cx.report(call.callee, "the toast is made but never shown").note("call `show()` on it").emit();
+            let end = chain.last().map_or(node, |c| c.node).text_range().end;
+            let edit = Edit { span: Span::new(end, end), replacement: ".show()".to_owned() };
+            cx.report(call.callee, "the toast is made but never shown")
+                .note("call `show()` on it")
+                .fix(Applicability::Safe, "call `show()`", vec![edit])
+                .emit();
         }
     }
 }

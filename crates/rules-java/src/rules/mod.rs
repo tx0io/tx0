@@ -94,6 +94,7 @@ mod compare_subtraction;
 mod compare_to_constant;
 mod compare_to_overload;
 mod compare_to_without_equals;
+mod compared_with_nan;
 mod competing_test_annotations;
 mod complex_regex;
 mod concat_in_append;
@@ -123,6 +124,7 @@ mod deep_nesting;
 mod default_annotation_argument;
 mod default_charset;
 mod default_package;
+mod default_password_encoder_user;
 mod default_typing_enabled;
 mod default_value_initializer;
 mod delete_on_exit;
@@ -198,6 +200,7 @@ mod finalize_without_super;
 mod finalizer_attack_surface;
 mod finalizers_on_exit;
 mod finally_jump;
+mod float_assertion_without_delta;
 mod float_compare_by_operators;
 mod float_counter;
 mod float_equality;
@@ -207,6 +210,7 @@ mod flow;
 mod for_as_while;
 mod for_each_add;
 mod format_arguments;
+mod format_conversion_mismatch;
 mod format_newline_escape;
 mod format_passed_to_formatter;
 mod format_without_arguments;
@@ -629,7 +633,9 @@ mod unannotated_setup;
 mod unbounded_archive_entries;
 mod unchecked_optional_get;
 mod unchecked_read_cast;
+mod unclosed_jdbc_resource;
 mod unclosed_resource;
+mod unclosed_stream_in_chain;
 mod unconditional_self_call;
 mod undeclared_method_call;
 mod undocumented_public_api;
@@ -1200,6 +1206,12 @@ fn data_flow() -> Vec<Box<dyn Rule>> {
         Box::new(nullable_dereference::NullableDereference::new()),
         Box::new(lock_held_on_return::LockHeldOnReturn::new()),
         Box::new(resource_open_on_return::ResourceOpenOnReturn::new()),
+        Box::new(unclosed_stream_in_chain::UnclosedStreamInChain::new()),
+        Box::new(unclosed_jdbc_resource::UnclosedJdbcResource::new()),
+        Box::new(compared_with_nan::ComparedWithNan::new()),
+        Box::new(format_conversion_mismatch::FormatConversionMismatch::new()),
+        Box::new(default_password_encoder_user::DefaultPasswordEncoderUser::new()),
+        Box::new(float_assertion_without_delta::FloatAssertionWithoutDelta::new()),
     ]
 }
 

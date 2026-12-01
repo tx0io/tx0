@@ -1,6 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
+use tx0_diagnostics::Applicability;
 use tx0_kotlin::kind::*;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, Rule, replace};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -9,7 +10,8 @@ use crate::syntax::*;
 /// A `PendingIntent` created with flags `0` is mutable on older Android versions, so the app
 /// that receives it can fill in or change the intent and act with this app's identity. Since
 /// Android 12 the call throws unless `FLAG_IMMUTABLE` or `FLAG_MUTABLE` is given. Reported when
-/// the flags are a literal or name neither.
+/// the flags are a literal or name neither. The fix adds `FLAG_IMMUTABLE`; it is unsafe, as
+/// an intent that the receiver must fill in needs `FLAG_MUTABLE` instead.
 pub(crate) struct MutablePendingIntent(RuleInfo);
 
 impl MutablePendingIntent {
@@ -54,8 +56,15 @@ impl Rule for MutablePendingIntent {
             if says || !plain_flags(flags) {
                 continue;
             }
+            let unparened = unparen(flags);
+            let replacement = if unparened.kind() == LITERAL && int_value(unparened) == Some(0) {
+                "PendingIntent.FLAG_IMMUTABLE".to_owned()
+            } else {
+                format!("{flags_text} or PendingIntent.FLAG_IMMUTABLE")
+            };
             cx.report(flags, "the pending intent does not say whether it is immutable")
                 .note("add `PendingIntent.FLAG_IMMUTABLE`, or `FLAG_MUTABLE` if it must change")
+                .fix(Applicability::Unsafe, "add `FLAG_IMMUTABLE`", vec![replace(flags, replacement)])
                 .emit();
         }
     }

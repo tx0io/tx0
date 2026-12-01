@@ -1,6 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::{ASSIGN_EXPR, CATCH_DECL, NAME, NAME_REF, THROW_STMT};
-use tx0_rule::{Context, Rule};
+use tx0_diagnostics::Applicability;
+use tx0_rule::{Context, Rule, replace};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
@@ -48,6 +49,7 @@ impl Rule for RethrowLosesStack {
             let shown = text(value);
             cx.report(stmt, format!("`throw {shown};` replaces the stack trace of the caught exception"))
                 .note("use `throw;` to rethrow it unchanged")
+                .fix(Applicability::Safe, "rethrow with `throw;`", vec![replace(stmt, "throw;")])
                 .emit();
         }
     }

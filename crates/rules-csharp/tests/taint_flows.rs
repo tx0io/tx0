@@ -307,3 +307,28 @@ public class CatalogController : Controller
         )],
     );
 }
+
+#[test]
+fn sql_query_from_request_in_minimal_api() {
+    project_example(
+        "sql-query-from-request",
+        &[(
+            "Program.cs",
+            r#"
+using Microsoft.EntityFrameworkCore;
+
+public static class Routes
+{
+    public static void Map(WebApplication app)
+    {
+        app.MapGet("/orders", (string customer, ShopContext db) =>
+            db.Orders.FromSqlRaw($"SELECT * FROM Orders WHERE Customer = '{customer}'")); // want "input reaches the text of an SQL query through `FromSqlRaw`"
+        app.MapGet("/orders/{id}", (int id, ShopContext db) =>
+            db.Orders.FromSqlRaw($"SELECT * FROM Orders WHERE Id = {id}"));
+        var names = new[] { "a" }.Select((string name) => $"SELECT * FROM Orders WHERE Customer = '{name}'");
+    }
+}
+"#,
+        )],
+    );
+}

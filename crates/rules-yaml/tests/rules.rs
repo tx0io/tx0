@@ -512,3 +512,59 @@ fn compose() {
         "version: \"3.8\" # want \"obsolete\"\nservices:\n  a:\n    image: a:1\n",
     );
 }
+
+#[test]
+fn spring() {
+    let app = "src/main/resources/application.yml";
+    example(
+        "spring:actuator-exposes-all",
+        app,
+        "management:\n  endpoints:\n    web:\n      exposure:\n        include: \"*\" # want \"every actuator endpoint is exposed\"\n",
+    );
+    example(
+        "spring:actuator-exposes-all",
+        "config/application-prod.yaml",
+        "management.endpoints.web.exposure.include: health,*  # want \"every actuator endpoint is exposed\"\n---\nspring.config.activate.on-profile: dev\nmanagement.endpoints.web.exposure.include: \"*\"\n",
+    );
+    example(
+        "spring:actuator-exposes-all",
+        app,
+        "management:\n  endpoints.web.exposure:\n    include: \"*\"\n    exclude: heapdump,env,threaddump\n",
+    );
+    example(
+        "spring:actuator-exposes-all",
+        "src/main/resources/application-dev.yml",
+        "management.endpoints.web.exposure.include: \"*\"\n",
+    );
+    example(
+        "spring:actuator-exposes-all",
+        "deploy/values.yml",
+        "management.endpoints.web.exposure.include: \"*\"\n",
+    );
+    example(
+        "spring:actuator-exposes-all",
+        "spring-boot-admin-samples/client/src/main/resources/application.yml",
+        "management.endpoints.web.exposure.include: \"*\"\n",
+    );
+    example(
+        "spring:h2-console-enabled",
+        app,
+        "spring:\n  h2:\n    console:\n      enabled: true # want \"the H2 web console is switched on\"\n",
+    );
+    example(
+        "spring:h2-console-enabled",
+        app,
+        "spring:\n  h2.console.enabled: false\n---\nspring:\n  profiles: local\n  h2.console.enabled: true\n",
+    );
+    example(
+        "spring:stack-trace-in-errors",
+        app,
+        "server:\n  error:\n    include-stacktrace: always # want \"every error response carries the stack trace\"\n",
+    );
+    example(
+        "spring:stack-trace-in-errors",
+        "bootstrap.yml",
+        "server.error.includeStacktrace: ALWAYS # want \"every error response carries the stack trace\"\nserver.error.include-message: always\n",
+    );
+    example("spring:stack-trace-in-errors", app, "server.error.include-stacktrace: on_param\n");
+}

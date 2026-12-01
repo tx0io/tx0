@@ -1,6 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::{INTERPOLATED_STRING, INTERPOLATION};
-use tx0_rule::{Context, Rule};
+use tx0_diagnostics::Applicability;
+use tx0_rule::{Context, Rule, replace};
 
 use super::info;
 
@@ -36,7 +37,19 @@ impl Rule for InterpolationWithoutHoles {
             if string.children().any(|c| c.kind() == INTERPOLATION) {
                 continue;
             }
-            cx.report(string, "this interpolated string has no holes").emit();
+            let written = String::from_utf8_lossy(string.text()).into_owned();
+            // Without `$`, `{{` and `}}` would stay doubled, and raw strings count their `$`.
+            let plain = !written.contains("{{") && !written.contains("}}") && !written.contains("\"\"\"");
+            let mut report = cx.report(string, "this interpolated string has no holes");
+            if plain
+                && written.matches('$').count() >= 1
+                && (written.starts_with('$') || written.starts_with("@$"))
+            {
+                let replacement = written.replacen('$', "", 1);
+                report =
+                    report.fix(Applicability::Safe, "remove the `$`", vec![replace(string, replacement)]);
+            }
+            report.emit();
         }
     }
 }

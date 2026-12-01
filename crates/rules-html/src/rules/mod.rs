@@ -171,6 +171,7 @@ mod term_outside_description_list;
 mod timed_refresh;
 mod todo_comment;
 mod unclosed_element;
+mod unescaped_request_value_in_template;
 mod uninformative_alt;
 mod unknown_aria_attribute;
 mod unknown_button_type;
@@ -208,6 +209,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(conditional_comment::ConditionalComment::new()),
         Box::new(control_without_label::ControlWithoutLabel::new()),
         Box::new(credentials_in_url::CredentialsInUrl::new()),
+        Box::new(unescaped_request_value_in_template::UnescapedRequestValueInTemplate::new()),
         Box::new(defer_without_src::DeferWithoutSrc::new()),
         Box::new(details_without_summary::DetailsWithoutSummary::new()),
         Box::new(dimension_with_unit::DimensionWithUnit::new()),

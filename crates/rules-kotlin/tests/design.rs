@@ -99,7 +99,12 @@ class Formatter {
     private fun format(value: Int, width: Int): String = value.toString() // want "the parameter `width` is never read"
     fun public(value: Int, unusedHere: Int) = value
     private fun ignored(_unusedFlag: Boolean, unusedSize: Int) = 1
-    override fun toString() = format(1, 2) + ignored(true, 1)
+    override fun toString() = format(1, 2) + ignored(true, 1) + configure { }
+    private fun configure(block: StringBuilder.() -> Unit): String {
+        val builder = StringBuilder()
+        builder.block()
+        return builder.toString()
+    }
 }
 
 private fun Project.android(block: AndroidExtension.() -> Unit) {
@@ -184,6 +189,12 @@ fun keys(name: String): String {
 }
 "#,
     );
+    let (text, applicabilities) = fixed(
+        "locale-dependent-case-conversion",
+        "fun f(s: String?) = s?.toLowerCase() + s!!.decapitalize()\n",
+    );
+    assert_eq!(text, "fun f(s: String?) = s?.lowercase() + s!!.replaceFirstChar { it.lowercase() }\n");
+    assert_eq!(applicabilities, [tx0_diagnostics::Applicability::Safe; 2]);
 }
 
 #[test]

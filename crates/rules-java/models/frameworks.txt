@@ -113,6 +113,33 @@ sink         Yaml.loadAll                          arg0 deserialize
 sink         Kryo.readClassAndObject               arg0 deserialize
 sink         SerializationUtils.deserialize        arg0 deserialize
 
+# Expression languages and script engines: the text is run as code. Spring's SpEL, Jakarta
+# EL, OGNL, MVEL, JEXL, Groovy, Velocity templates and the JSR 223 script engines.
+sink         ExpressionParser.parseExpression      arg0 code
+sink         SpelExpressionParser.parseExpression  arg0 code
+sink         SpelExpressionParser.parseRaw         arg0 code
+sink         TemplateAwareExpressionParser.parseExpression arg0 code
+sink         ELProcessor.eval                      arg0 code
+sink         ELProcessor.getValue                  arg0 code
+sink         ELProcessor.setValue                  arg0 code
+sink         ExpressionFactory.createValueExpression arg1 code
+sink         ExpressionFactory.createMethodExpression arg1 code
+sink         Ognl.parseExpression                  arg0 code
+sink         Ognl.getValue                         arg0 code
+sink         Ognl.setValue                         arg0 code
+sink         MVEL.eval                             arg0 code
+sink         MVEL.compileExpression                arg0 code
+sink         MVEL.evalToString                     arg0 code
+sink         JexlEngine.createExpression           arg0 code
+sink         JexlEngine.createScript               arg0 code
+sink         GroovyShell.evaluate                  arg0 code
+sink         GroovyShell.parse                     arg0 code
+sink         GroovyClassLoader.parseClass          arg0 code
+sink         ScriptEngine.eval                     arg0 code
+sink         Compilable.compile                    arg0 code
+sink         Velocity.evaluate                     arg3 code
+sink         VelocityEngine.evaluate               arg3 code
+
 # Logging: SLF4J, Log4j, Commons Logging. The message and its arguments are written.
 sink         Logger.trace                          args log
 sink         Logger.debug                          args log

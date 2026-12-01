@@ -517,3 +517,69 @@ static class Tool
 "#,
     );
 }
+
+#[test]
+fn value_task_consumed_twice() {
+    example(
+        "value-task-consumed-twice",
+        r#"
+using System.IO;
+using System.Threading.Tasks;
+
+class Reader
+{
+    async Task<int> Twice(Stream stream, byte[] buffer)
+    {
+        ValueTask<int> read = stream.ReadAsync(buffer);
+        int count = await read;
+        return count + await read; // want "this `ValueTask` is consumed a second time"
+    }
+
+    async Task Looped(Stream stream, byte[] buffer)
+    {
+        ValueTask<int> read = stream.ReadAsync(buffer);
+        for (int i = 0; i < 3; i++)
+        {
+            await read; // want "this `ValueTask` is consumed on every pass of the loop"
+        }
+    }
+
+    int Blocking(Stream stream, byte[] buffer)
+    {
+        ValueTask<int> read = stream.ReadAsync(buffer);
+        var first = read.Result;
+        return first + read.Result; // want "this `ValueTask` is consumed a second time"
+    }
+
+    async Task<int> Once(Stream stream, byte[] buffer)
+    {
+        ValueTask<int> read = stream.ReadAsync(buffer);
+        if (read.IsCompleted)
+        {
+            return await read;
+        }
+        else
+        {
+            return await read;
+        }
+    }
+
+    async Task<int> AsTaskTwice(Stream stream, byte[] buffer)
+    {
+        Task<int> read = stream.ReadAsync(buffer).AsTask();
+        int count = await read;
+        return count + await read;
+    }
+
+    async Task Fresh(Stream stream, byte[] buffer)
+    {
+        ValueTask<int> read = stream.ReadAsync(buffer);
+        while (await read > 0)
+        {
+            read = stream.ReadAsync(buffer);
+        }
+    }
+}
+"#,
+    );
+}

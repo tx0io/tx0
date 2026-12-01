@@ -1,6 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_csharp::kind::BINARY_EXPR;
-use tx0_rule::{Context, Rule};
+use tx0_csharp::kind::{
+    BINARY_EXPR, ELEMENT_ACCESS, INVOCATION_EXPR, MEMBER_ACCESS, NAME_REF, PAREN_EXPR, THIS_EXPR,
+};
+use tx0_diagnostics::Applicability;
+use tx0_rule::{Context, Rule, replace};
 
 use super::info;
 use crate::syntax::{Call, operation, snippet, unparen};
@@ -53,8 +56,25 @@ impl Rule for CountInsteadOfAny {
             };
             if tests_empty {
                 let shown = snippet(expr);
+                let count_left = Call::of(unparen(op.left)).is_some();
+                // Whether the comparison is true for an empty sequence.
+                let empty = matches!(
+                    (op.operator, count_left),
+                    ("==" | "<=" | "<", true) | ("==" | ">=" | ">", false)
+                );
+                let Some(receiver_node) = count.receiver else { continue };
+                let mut receiver = String::from_utf8_lossy(receiver_node.text()).into_owned();
+                let simple =
+                    [NAME_REF, MEMBER_ACCESS, INVOCATION_EXPR, PAREN_EXPR, THIS_EXPR, ELEMENT_ACCESS]
+                        .contains(&receiver_node.kind());
+                if !simple {
+                    receiver = format!("({receiver})");
+                }
+                let negation = if empty { "!" } else { "" };
+                let replacement = format!("{negation}{receiver}.Any()");
                 cx.report(expr, format!("`{shown}` counts every element to test for emptiness"))
                     .note("use `Any()`")
+                    .fix(Applicability::Unsafe, "use `Any()`", vec![replace(expr, replacement)])
                     .emit();
             }
         }

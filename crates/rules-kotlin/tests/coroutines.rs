@@ -16,6 +16,11 @@ class Uploader(private val scope: CoroutineScope) {
         scope.launch { send(file) }
         println(GlobalScope.coroutineContext)
     }
+
+    @OptIn(DelicateCoroutinesApi::class)
+    fun fireAndForget(file: String) {
+        GlobalScope.launch { send(file) }
+    }
 }
 "#,
     );

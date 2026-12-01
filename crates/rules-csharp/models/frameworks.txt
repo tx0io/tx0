@@ -4,6 +4,8 @@
 input-global Request
 input-global HttpContext
 input-type   HttpRequest
+# The parameters of the handlers of minimal API routes, read as this global.
+input-global MinimalApi.BoundParameter
 input-type   HttpContext
 input-type   IFormCollection
 input-type   IQueryCollection
