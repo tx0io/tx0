@@ -12,7 +12,7 @@ use crate::syntax::{string_value, unparen};
 /// claims, set its header to `"alg": "none"` and pass the check (CWE-347). Likewise
 /// `jwt.encode(claims, None, algorithm="none")` issues tokens that anyone can forge.
 ///
-/// Reported is a call of `jwt.decode` (PyJWT) or `jose.jwt.decode` whose `algorithms` is a
+/// Reported is a call of `jwt.decode` (`PyJWT`) or `jose.jwt.decode` whose `algorithms` is a
 /// list, tuple or set literal holding the string `"none"` in any case, and a call of
 /// `jwt.encode` or `jose.jwt.encode` whose `algorithm` is that string.
 pub(crate) struct JwtNoneAlgorithm(RuleInfo);

@@ -64,13 +64,13 @@ impl Rule for MethodTestedAsValue {
         }
         for attr in tested {
             let Some(receiver) = attr.first_child().filter(|r| r.kind() == NAME) else { continue };
-            let Some(name) = attr.child_token(IDENT).map(|t| t.text()) else { continue };
+            let Some(name) = attr.child_token(IDENT).map(tx0_syntax::SyntaxToken::text) else { continue };
             let Some(def) = attr.ancestors().find(|a| a.kind() == FUNCTION_DEF) else { continue };
             let Some(class) = class_of(def) else { continue };
             let first = Params::of(def)
                 .and_then(|p| p.positional.first().copied())
                 .and_then(|p| p.child_token(IDENT))
-                .map(|t| t.text());
+                .map(tx0_syntax::SyntaxToken::text);
             if first != Some(receiver.text()) || decorator_names(def).any(|d| d == b"staticmethod") {
                 continue;
             }

@@ -22,7 +22,7 @@ impl DjangoPickleSessions {
             Tier::Strict,
             Level::Warning,
             &["security", "cwe-502"],
-            "Django sessions are stored as pickles, which run code when a forged session is loaded",
+            "sessions of Django are stored as pickles, which run code when a forged session is loaded",
         ))
     }
 }

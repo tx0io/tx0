@@ -57,7 +57,7 @@ impl Rule for ParametrizeArgumentRepeated {
             let calls: Vec<SyntaxNode<'_>> = def
                 .children()
                 .filter(|d| d.kind() == DECORATOR)
-                .filter_map(|d| d.first_child())
+                .filter_map(tx0_syntax::SyntaxNode::first_child)
                 .filter(|e| {
                     e.kind() == CALL_EXPR
                         && e.first_child().is_some_and(|c| c.text().ends_with(b"parametrize"))
