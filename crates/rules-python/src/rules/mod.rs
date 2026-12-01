@@ -21,6 +21,7 @@ mod assertion_after_raising_call;
 mod assertion_in_try_caught;
 mod assertion_literal_type_mismatch;
 mod assignment_contradicts_annotation;
+mod async_client_call_not_awaited;
 mod async_lambda_handler;
 mod async_timeout_parameter;
 mod async_without_await;
@@ -469,6 +470,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(assertion_in_try_caught::AssertionInTryCaught::new()),
         Box::new(assertion_literal_type_mismatch::AssertionLiteralTypeMismatch::new()),
         Box::new(assignment_contradicts_annotation::AssignmentContradictsAnnotation::new()),
+        Box::new(async_client_call_not_awaited::AsyncClientCallNotAwaited::new()),
         Box::new(async_lambda_handler::AsyncLambdaHandler::new()),
         Box::new(async_timeout_parameter::AsyncTimeoutParameter::new()),
         Box::new(async_without_await::AsyncWithoutAwait::new()),
