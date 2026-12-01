@@ -412,3 +412,54 @@ public class Audit {
         )],
     );
 }
+
+#[test]
+fn request_value_evaluated() {
+    project_example(
+        "request-value-evaluated",
+        &[(
+            "src/main/java/app/Calculator.java",
+            r#"
+package app;
+
+import javax.script.ScriptEngine;
+import javax.script.ScriptEngineManager;
+import javax.script.ScriptException;
+import org.springframework.expression.Expression;
+import org.springframework.expression.ExpressionParser;
+import org.springframework.expression.spel.standard.SpelExpressionParser;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class Calculator {
+  private final ExpressionParser parser = new SpelExpressionParser();
+
+  @GetMapping("/calc")
+  public Object calc(@RequestParam String formula) {
+    Expression expression = parser.parseExpression(formula); // want "input reaches code that is run through `ExpressionParser.parseExpression`"
+    return expression.getValue();
+  }
+
+  @GetMapping("/script")
+  public Object script(@RequestParam String code) throws ScriptException {
+    ScriptEngine engine = new ScriptEngineManager().getEngineByName("js");
+    return engine.eval("var x = " + code); // want "input reaches code that is run through `ScriptEngine.eval`"
+  }
+
+  @GetMapping("/field")
+  public Object field(@RequestParam int index) {
+    return parser.parseExpression("items[" + index + "]").getValue();
+  }
+
+  @GetMapping("/fixed")
+  public Object fixed(@RequestParam String name) {
+    Object value = parser.parseExpression("T(java.lang.Math).PI").getValue();
+    return name + value;
+  }
+}
+"#,
+        )],
+    );
+}

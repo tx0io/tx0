@@ -28,6 +28,9 @@
 //! - `xpath-from-request`: an `XPath` expression is built from input (CWE-643).
 //! - `request-value-deserialized`: input is deserialized into objects of classes it
 //!   chooses: `ObjectInputStream`, `XMLDecoder`, `XStream`, the `load` of `SnakeYAML` (CWE-502).
+//! - `request-value-evaluated`: input is run as code (CWE-94, CWE-917): parsed as an
+//!   expression of `SpEL`, Jakarta EL, OGNL, MVEL or JEXL, evaluated by Groovy or a script
+//!   engine, or as a Velocity template.
 //! - `request-value-in-header`: a response header is set from input that may hold line
 //!   breaks (CWE-113).
 //! - `request-value-logged`: input is written to a log as it is, so a line break in it
@@ -124,6 +127,14 @@ pub(super) fn rules() -> Vec<Box<dyn Rule>> {
             "data taken from an HTTP request is deserialized into objects of classes it names",
             Kinds::DESERIALIZE,
             "a deserializer",
+        ),
+        rule(
+            "request-value-evaluated",
+            Tier::Strict,
+            "cwe-94",
+            "a value taken from an HTTP request is run as code: an expression, a script or a template",
+            Kinds::CODE,
+            "code that is run",
         ),
         rule(
             "request-value-in-header",
