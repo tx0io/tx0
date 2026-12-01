@@ -31,6 +31,7 @@ int f(int x, int *p)
     r++;
   return r;
 }
+
 "#,
     );
 }
@@ -44,4 +45,13 @@ fn constant_assignment_condition_fix() {
     let (out, applicabilities) = fixes::fixed("constant-assignment-condition", text);
     assert_eq!(out, "int f(int x)\n{\n  if (x == 1)\n    return 1;\n  return 0;\n}\n");
     assert_eq!(applicabilities, [Unsafe]);
+}
+
+#[test]
+fn constant_assignment_condition_after_a_macro() {
+    // A macro between `if` and `(` makes the body look like part of the condition.
+    let text = "void range(char *out, bool debug)\n{\n  if FMT_CONSTEXPR20 (debug)\n    *out++ = '\"';\n}\n";
+    let rule = common::rule("constant-assignment-condition");
+    let report = tx0_rule::testing::run(&tx0_cpp_rules::pack_with(Vec::new()), rule.as_ref(), text);
+    assert!(report.findings.is_empty(), "{:?}", report.findings);
 }

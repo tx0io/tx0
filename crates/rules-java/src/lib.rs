@@ -53,6 +53,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         rules: rules.into(),
         summarize: Some(summary::summarize),
         recognizes: None,
+        templated: None,
     }
 }
 

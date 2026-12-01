@@ -8,9 +8,9 @@ use super::info;
 /// `func log(args ...interface{})`: since Go 1.18 the predeclared `any` names the empty
 /// interface, and the standard library and most code write it so.
 ///
-/// Reported is an empty interface type, `interface{}`, in a module for Go 1.18 or later or
-/// of unknown version, in a file that does not declare `any` itself. The fix writes `any`
-/// and is safe.
+/// Reported is an empty interface type, `interface{}`, in a module whose `go.mod` names Go
+/// 1.18 or later, in a file that does not declare `any` itself. The fix writes `any` and is
+/// safe. Without a `go.mod`, the code may be for an older Go, and nothing is reported.
 pub(crate) struct EmptyInterfaceSpelledOut(RuleInfo);
 
 impl EmptyInterfaceSpelledOut {
@@ -36,8 +36,12 @@ impl Rule for EmptyInterfaceSpelledOut {
         &self.0
     }
 
+    fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
+        Some(crate::version::GO_MOD)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text_has("interface{}") || crate::version::before(cx, 18) {
+        if !cx.text_has("interface{}") || !crate::version::at_least(cx, 18) {
             return;
         }
         let declares_any =

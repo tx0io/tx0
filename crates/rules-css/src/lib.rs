@@ -63,6 +63,7 @@ pub fn pack_with(dialect: Dialect, rules: impl Into<tx0_rule::Rules>) -> Languag
         rules: rules.into(),
         summarize: None,
         recognizes: None,
+        templated: None,
         imports: None,
     }
 }

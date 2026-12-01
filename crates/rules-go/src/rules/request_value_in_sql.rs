@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_go::kind::{CALL_EXPR, NAME};
+use tx0_go::kind::{CALL_EXPR, IDENT, NAME, SELECTOR_EXPR};
 use tx0_rule::{Context, Rule};
 
 use super::info;
@@ -16,7 +16,9 @@ use crate::syntax::{arguments, method_call, unparen};
 /// `Queryx`, `QueryRowx` and `MustExec` of sqlx and of `Raw`, `Where`, `Order` and
 /// `Having` of gorm, the argument after the context for their `Context` forms (and for
 /// the methods of pgx, whose first argument is a context), and the argument after the
-/// destination for `Select` and `Get` of sqlx. The file imports `database/sql`, sqlx, gorm or pgx, and the statement holds
+/// destination for `Select` and `Get` of sqlx. The file imports `database/sql`, sqlx, gorm or pgx,
+/// or the receiver is the handle of a `GetDB()` call, as gin and echo apps keep a shared
+/// gorm handle in a package of their own (`db := common.GetDB()`), and the statement holds
 /// a request value: directly, in a concatenation, through `fmt.Sprintf`, or through a
 /// local variable built so that the function does not check in a condition, as described
 /// for the request values of the pack, including those of gin, echo, fiber, chi and
@@ -72,7 +74,8 @@ impl Rule for RequestValueInSql {
 
     fn check(&self, cx: &mut Context<'_>) {
         let tree = cx.tree();
-        if !DRIVERS.iter().any(|d| scope::imports(tree, d)) {
+        let getdb = cx.text_has("GetDB(");
+        if !getdb && !DRIVERS.iter().any(|d| scope::imports(tree, d)) {
             return;
         }
         if !scope::imports(tree, b"net/http") && !Web::of(tree).any() {
@@ -85,7 +88,8 @@ impl Rule for RequestValueInSql {
         let gorm = DRIVERS[2..4].iter().any(|d| scope::imports(tree, d));
         for call in cx.nodes_of(CALL_EXPR) {
             let Some((receiver, method)) = method_call(call) else { continue };
-            let Some(mut at) = statement(method, sqlx, gorm) else { continue };
+            let handle = getdb && is_getdb_handle(&scopes, receiver, 4);
+            let Some(mut at) = statement(method, sqlx, gorm || handle) else { continue };
             // A package such as `sql`, a handler context or a request is not a database.
             if matches!(scopes.resolve(unparen(receiver)), Target::Import(_))
                 || values.context(&scopes, receiver).is_some()
@@ -104,6 +108,35 @@ impl Rule for RequestValueInSql {
                 .note("pass the value as a parameter with a placeholder instead")
                 .emit();
         }
+    }
+}
+
+/// Whether `receiver` is the result of a call of a function named `GetDB`, directly, through
+/// calls of gorm's chain methods on it, or through a variable declared with it as value.
+fn is_getdb_handle(scopes: &Scopes<'_>, receiver: tx0_syntax::SyntaxNode<'_>, depth: u8) -> bool {
+    let receiver = unparen(receiver);
+    if depth == 0 {
+        return false;
+    }
+    if receiver.kind() == CALL_EXPR {
+        let Some(callee) = receiver.first_child().map(unparen) else { return false };
+        let name = if callee.kind() == SELECTOR_EXPR {
+            callee.child_token(IDENT).map(tx0_syntax::SyntaxToken::text)
+        } else {
+            (callee.kind() == NAME).then(|| callee.text())
+        };
+        return match name {
+            Some(b"GetDB") => true,
+            // `db.Model(&u).Where(...)`: the chain keeps the handle.
+            Some(_) if callee.kind() == SELECTOR_EXPR => {
+                callee.first_child().is_some_and(|inner| is_getdb_handle(scopes, inner, depth - 1))
+            }
+            _ => false,
+        };
+    }
+    match scopes.resolve(receiver) {
+        Target::Decl(decl) => decl.value.is_some_and(|v| is_getdb_handle(scopes, v, depth - 1)),
+        _ => false,
     }
 }
 

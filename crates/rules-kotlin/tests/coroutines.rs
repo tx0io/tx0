@@ -36,6 +36,23 @@ fun start() {
 }
 "#,
     );
+    example(
+        "global-scope-coroutine",
+        r#"
+import kotlinx.coroutines.*
+
+class Sync {
+    @OptIn(DelicateCoroutinesApi::class)
+    fun start() {
+        GlobalScope.launch { println("meant") }
+    }
+
+    fun other() {
+        GlobalScope.launch { println("not opted in") } // want "`GlobalScope.launch` starts a coroutine"
+    }
+}
+"#,
+    );
 }
 
 #[test]

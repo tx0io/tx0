@@ -46,7 +46,7 @@ impl Rule for RedundantSemicolon {
                     let Some(next) = token.next_token() else { continue };
                     let line_ends = next.leading_trivia().any(|p| p.text().contains(&b'\n'))
                         || matches!(next.kind(), R_BRACE | SEMICOLON | SyntaxKind::EOF);
-                    if !line_ends {
+                    if !line_ends || empty_body(token) {
                         continue;
                     }
                     let range = token.text_range();
@@ -65,4 +65,17 @@ impl Rule for RedundantSemicolon {
             }
         }
     }
+}
+
+/// `while (f());`: the `;` is the empty body of a loop or an `if`; removing it makes the next
+/// statement the body.
+fn empty_body(semicolon: tx0_syntax::SyntaxToken<'_>) -> bool {
+    let Some(prev) = semicolon.prev_token() else { return false };
+    if !matches!(prev.kind(), R_PAREN | ELSE_KW | DO_KW) {
+        return false;
+    }
+    // the `)` of the header (or `else`, `do`) itself, not the `)` of a call in the body
+    let owner = prev.parent();
+    matches!(owner.kind(), WHILE_STMT | FOR_STMT | IF_EXPR | DO_WHILE_STMT)
+        && owner.last_token().is_some_and(|t| t.text_range() == prev.text_range())
 }

@@ -11,6 +11,10 @@ rule! {
     /// literals, nothing in the body changes those variables, and nothing leaves the loop,
     /// so a loop that starts never stops. The update was forgotten or changes another
     /// variable.
+    ///
+    /// Besides assignments, a variable counts as changed by `unset` of it or of one of its
+    /// elements, by an assignment to one of its elements, and by being passed to a call,
+    /// which can take it by reference, as `array_pop($queue)` does.
     LoopConditionNeverChanges,
     "loop-condition-never-changes",
     Default,
@@ -57,7 +61,8 @@ fn check(cx: &mut Context<'_>) {
                     let at = tree.node(u.node).text_range().start;
                     range.start <= at
                         && at < range.end
-                        && matches!(u.access, Access::Write | Access::ReadWrite)
+                        && (matches!(u.access, Access::Write | Access::ReadWrite)
+                            || changed_in_place(tree.node(u.node)))
                 })
             })
         });
@@ -84,4 +89,20 @@ fn check(cx: &mut Context<'_>) {
         .note("once the condition holds, the loop never ends")
         .emit();
     }
+}
+
+/// Whether a use of a variable changes it or its elements without an assignment to the
+/// variable itself: inside `unset(...)`, as the array of an assigned element, or as an
+/// argument of a call.
+fn changed_in_place(variable: SyntaxNode<'_>) -> bool {
+    let mut node = variable;
+    while let Some(parent) = node.parent() {
+        match parent.kind() {
+            UNSET_STMT | ARG_LIST => return true,
+            INDEX_EXPR if parent.first_child() == Some(node) => node = parent,
+            ASSIGN_EXPR => return parent.first_child() == Some(node) && node != variable,
+            _ => return false,
+        }
+    }
+    false
 }

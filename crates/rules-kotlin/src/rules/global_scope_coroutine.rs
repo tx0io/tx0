@@ -12,8 +12,8 @@ use crate::syntax::*;
 /// tied to the lifetime of the work.
 ///
 /// Reported for a call on `GlobalScope` when the file can see `kotlinx.coroutines.GlobalScope`
-/// and declares no `GlobalScope` of its own, unless the code opts in to the delicate API
-/// with `@OptIn(DelicateCoroutinesApi::class)`, which is the decision the rule asks for.
+/// and declares no `GlobalScope` of its own. A call under `@OptIn(DelicateCoroutinesApi::class)`,
+/// the opt-in the library asks for, is left alone.
 pub(crate) struct GlobalScopeCoroutine(RuleInfo);
 
 impl GlobalScopeCoroutine {
@@ -51,7 +51,10 @@ impl Rule for GlobalScopeCoroutine {
         for node in cx.nodes_of(CALL_EXPR) {
             let Some(call) = Call::of(node) else { continue };
             let Some(receiver) = call.receiver() else { continue };
-            if !names(receiver, "GlobalScope") || call.lambdas().is_empty() || opted_in(cx, node) {
+            if !names(receiver, "GlobalScope") || call.lambdas().is_empty() {
+                continue;
+            }
+            if opted_in(node) {
                 continue;
             }
             let name = call.name().unwrap_or("launch");
@@ -62,18 +65,14 @@ impl Rule for GlobalScopeCoroutine {
     }
 }
 
-/// Whether the code opts in to the delicate API on purpose: `@OptIn(DelicateCoroutinesApi::class)`
-/// on a declaration around the call, or on the file.
-fn opted_in(cx: &Context<'_>, node: tx0_syntax::SyntaxNode<'_>) -> bool {
-    let says = |modifiers: tx0_syntax::SyntaxNode<'_>| {
-        let t = text(modifiers);
-        t.contains("OptIn") && t.contains("DelicateCoroutinesApi")
+/// Whether the call is under `@OptIn(DelicateCoroutinesApi::class)`, on the file, on a
+/// declaration around it or on the expression, which says the use of `GlobalScope` is meant.
+fn opted_in(call: tx0_syntax::SyntaxNode<'_>) -> bool {
+    let marked = |n: tx0_syntax::SyntaxNode<'_>| {
+        n.children().filter(|c| c.kind() == MODIFIERS || c.kind() == ANNOTATION).any(|m| {
+            let text = m.text();
+            text.windows(5).any(|w| w == b"OptIn") && text.windows(21).any(|w| w == b"DelicateCoroutinesApi")
+        })
     };
-    let around = node
-        .ancestors()
-        .filter(|a| matches!(a.kind(), FUN_DECL | CLASS_DECL | OBJECT_DECL | PROPERTY_DECL))
-        .filter_map(|a| a.child(MODIFIERS))
-        .any(says);
-    let text = cx.text();
-    around || text.contains("@file:OptIn") && text.contains("DelicateCoroutinesApi")
+    call.ancestors().any(marked)
 }

@@ -327,7 +327,7 @@ impl Engine<'_> {
         let report = self
             .tree
             .checker
-            .check_with(&self.tree.request(&entries), progress.as_deref())
+            .check_with(&self.tree.request(&entries, false), progress.as_deref())
             .map_err(self.io())?;
         let mut found = report.findings;
         found.extend(report.problems);
@@ -358,7 +358,7 @@ impl Engine<'_> {
             progress.reset();
         }
         let report =
-            self.tree.checker.check_with(&self.tree.request(&entries), progress).map_err(self.io())?;
+            self.tree.checker.check_with(&self.tree.request(&entries, true), progress).map_err(self.io())?;
         let mut found = report.findings;
         found.extend(report.problems);
         let mut all = touched;

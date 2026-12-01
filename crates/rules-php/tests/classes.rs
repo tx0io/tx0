@@ -454,6 +454,21 @@ class Child extends Base
         parent::boot();
         $this->ready = true;
     }
+
+    public function __construct(private readonly Album $album)
+    {
+        parent::__construct($album);
+    }
+
+    public function message($text = 'Koel Plus is required')
+    {
+        return parent::message($text);
+    }
+
+    public function request(string $message, RequestInterface $request, int $code = 0, ?\Throwable $previous = null) // want "`request` only calls the parent method"
+    {
+        return parent::request($message, $request, $code, $previous);
+    }
 }
 "#,
     );

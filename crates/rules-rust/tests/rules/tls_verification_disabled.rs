@@ -10,6 +10,8 @@ fn client(builder: ClientBuilder, ctx: &mut SslContextBuilder) {
     ctx.set_verify(SslVerifyMode::NONE); // want "`set_verify`"
     ctx.set_verify(SslVerifyMode::PEER);
     let d = builder.danger_accept_invalid_certs(false);
+    let e = builder.tls_danger_accept_invalid_certs(true); // want "`tls_danger_accept_invalid_certs` turns off TLS verification"
+    let f = builder.tls_danger_accept_invalid_hostnames(true); // want "`tls_danger_accept_invalid_hostnames` turns off TLS verification"
 }
 "#,
     );

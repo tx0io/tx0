@@ -316,8 +316,9 @@ fn declaration(cx: &Context<'_>, b: &mut Builder, stmt: SyntaxNode<'_>) {
     if k == VAR_DECL {
         for declarator in stmt.children().filter(|d| d.kind() == DECLARATOR) {
             let Some(binding) = declarator.first_child() else { continue };
-            let names: Vec<SyntaxNode<'_>> = std::iter::once(binding)
-                .chain(binding.descendants())
+            // `descendants` starts with the binding itself.
+            let names: Vec<SyntaxNode<'_>> = binding
+                .descendants()
                 .filter(|n| n.kind() == NAME)
                 .filter(|n| {
                     n.parent().is_some_and(|p| {

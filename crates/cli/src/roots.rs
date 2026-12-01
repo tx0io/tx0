@@ -321,7 +321,8 @@ mod tests {
     }
 
     fn age(path: &Path, ago: Duration) {
-        let file = File::open(path).unwrap();
+        // Windows sets times only through a handle opened for writing
+        let file = fs::OpenOptions::new().write(true).open(path).unwrap();
         file.set_modified(SystemTime::now() - ago).unwrap();
     }
 

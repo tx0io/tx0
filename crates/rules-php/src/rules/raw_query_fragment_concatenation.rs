@@ -9,6 +9,10 @@ rule! {
     /// of a query builder put their text into the SQL as written, so a value pasted into
     /// it is not bound and not escaped. Pass values as the bindings argument, as
     /// `whereRaw('name = ?', [$name])`.
+    ///
+    /// A fragment that has `?` placeholders and is given bindings passes its values that
+    /// way; what it pastes are column names and aliases, which cannot be bound, and it is
+    /// left alone. So are variables named for a column, table, alias or field.
     RawQueryFragmentConcatenation,
     "raw-query-fragment-concatenation",
     Recommended,
@@ -34,6 +38,10 @@ fn safe(node: SyntaxNode<'_>) -> bool {
     let node = unparen(node);
     match node.kind() {
         LITERAL | CAST_EXPR | NAME_EXPR | CLASS_CONST => true,
+        VARIABLE => crate::syntax::variable_name(node).is_some_and(|n| {
+            let n = n.to_ascii_lowercase();
+            ["column", "table", "alias", "field"].iter().any(|w| n.contains(w))
+        }),
         CALL_EXPR => Call::of(node).is_some_and(|c| {
             c.name().starts_with("int") || c.name().contains("escape") || c.name().contains("quote")
         }),
@@ -85,7 +93,13 @@ fn check(cx: &mut Context<'_>) {
         if name == "raw" && call.kind() != STATIC_CALL {
             continue;
         }
-        if let Some(value) = call_args(call).next().and_then(pasted) {
+        let mut args = call_args(call);
+        let Some(fragment) = args.next() else { continue };
+        let bound = args.next().is_some() && fragment.text().contains(&b'?');
+        if bound {
+            continue;
+        }
+        if let Some(value) = pasted(fragment) {
             found.push((value, call));
         }
     }
