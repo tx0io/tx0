@@ -83,7 +83,7 @@ fn is_async(decl: SyntaxNode<'_>) -> bool {
 
 /// Whether an expression is probably a task: a call of a method whose name ends in
 /// `Async`, or a name whose declared type is a task.
-fn looks_like_task(expr: SyntaxNode<'_>) -> bool {
+pub(super) fn looks_like_task(expr: SyntaxNode<'_>) -> bool {
     let expr = unparen(expr);
     if let Some(call) = Call::of(expr) {
         return call.name.text().ends_with(b"Async");
