@@ -5,7 +5,7 @@ mod fixes;
 
 use common::example;
 use tx0_diagnostics::Applicability;
-use tx0_diagnostics::Applicability::Safe;
+use tx0_diagnostics::Applicability::Unsafe;
 
 #[test]
 fn else_after_return() {
@@ -48,7 +48,7 @@ export function read(user: Record<string, string>) {
 "#,
     );
     let (out, applicabilities) = fixes::fixed("quoted-member-access", "a['b'];\nc?.['d'];\n");
-    assert_eq!((out.as_str(), applicabilities), ("a.b;\nc?.d;\n", vec![Safe, Safe]));
+    assert_eq!((out.as_str(), applicabilities), ("a.b;\nc?.d;\n", vec![Unsafe, Unsafe]));
 }
 
 #[test]
