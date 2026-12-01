@@ -80,6 +80,7 @@ some types, ids of copies could name the wrong file, and some fixes broke the bu
   `cpp:constant-assignment-condition` does not take a macro before the condition for an
   assignment; the `.empty()` fix is offered only for standard containers; the
   `python:assert-tuple` fix keeps a space after `assert` when the tuple follows it directly.
+  `go:ungrouped-parameters` does not join a parameter with a variadic one after it.
 - A hook answered by the daemon with an option that takes a value, such as `--block low`,
   got no input and reported nothing.
 - Fewer false findings: NUnit's `Assert.ThrowsAsync`, `Optional.get()` after AssertJ checks,
