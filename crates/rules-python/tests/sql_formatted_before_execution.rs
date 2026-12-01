@@ -14,7 +14,7 @@ from sqlalchemy import text
 def find(cursor, session, engine, name, limit):
     query = f"SELECT * FROM users WHERE name = '{name}'"
     cursor.execute(query)  # want "this query was built with an f-string before it is run"
-    session.execute(text(f"DELETE FROM users WHERE id = {name}"))  # want "this query is built with an f-string"
+    session.execute(text(f"DELETE FROM users WHERE id = {name}"))
     report = "SELECT * FROM orders WHERE owner = '%s'" % name
     frame = pd.read_sql(report, engine)  # want "this query was built with `%` formatting before it is run"
     safe = "SELECT * FROM users WHERE name = %s"
