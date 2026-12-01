@@ -1834,6 +1834,7 @@ Infrastructure written as code: public buckets, open policies, privileged contai
 | `tx0/python:s3-public-acl` | recommended | warning | fast | security, cwe-732 | an AWS CDK S3 bucket is given an access control list or grant that opens it to everyone or to every AWS user |
 | `tx0/python:s3-bucket-without-versioning` | strict | note | fast | security | an AWS CDK S3 bucket is defined without versioning, so an overwrite or delete cannot be undone |
 | `tx0/python:s3-call-without-bucket-owner` | strict | note | fast | security | a boto3 S3 call names a bucket without `ExpectedBucketOwner`, so it would also act on a bucket of the same name in another account |
+| `tx0/python:s3-object-public-acl` | strict | warning | fast | security, cwe-732 | an S3 object or bucket is written with an access list that lets anyone read it |
 | `tx0/python:security-group-open-egress` | strict | note | fast | security | an AWS CDK security group allows all outbound traffic, which lets a compromised instance reach anything |
 
 #### JavaScript and TypeScript
