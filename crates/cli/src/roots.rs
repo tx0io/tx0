@@ -321,9 +321,22 @@ mod tests {
     }
 
     fn age(path: &Path, ago: Duration) {
-        // Windows sets times only through a handle opened for writing
-        let file = fs::OpenOptions::new().write(true).open(path).unwrap();
+        let file = handle_for_times(path);
         file.set_modified(SystemTime::now() - ago).unwrap();
+    }
+
+    /// A handle that may set the times of a file or a directory: Windows wants the right to
+    /// write attributes, which a plain open does not ask for.
+    #[cfg(windows)]
+    fn handle_for_times(path: &Path) -> File {
+        use std::os::windows::fs::OpenOptionsExt;
+        const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
+        fs::OpenOptions::new().access_mode(FILE_WRITE_ATTRIBUTES).open(path).unwrap()
+    }
+
+    #[cfg(not(windows))]
+    fn handle_for_times(path: &Path) -> File {
+        File::open(path).unwrap()
     }
 
     fn mark(dir: &Path, version: &str, ago: Duration) {
