@@ -52,6 +52,9 @@ fn static_context_reference() {
     example(
         "static-context-reference",
         r#"
+import android.widget.TextView
+import com.example.vault.CipherView
+
 class App : Application() {
     companion object {
         lateinit var activity: MainActivity // want "`activity` keeps a `MainActivity`"
@@ -67,6 +70,14 @@ object Holder {
 
 class Screen {
     var view: View? = null
+}
+
+object Registry {
+    lateinit var applicationContext: Context
+    val CipherList.cipherView: CipherView get() = first()
+    val current: Context get() = App.instance
+    private val injected: Context by inject()
+    val model: CipherView = CipherView()
 }
 "#,
     );
@@ -243,5 +254,76 @@ fun save(prefs: SharedPreferences) {
     transaction.commit()
 }
 "#,
+    );
+}
+
+#[test]
+fn android_fixes() {
+    use common::fixed;
+    use tx0_diagnostics::Applicability::{Safe, Unsafe};
+    let (text, applicabilities) = fixed(
+        "toast-not-shown",
+        "fun f(c: Context) {\n    Toast.makeText(c, \"Saved\", Toast.LENGTH_SHORT).setGravity(0, 0, 0)\n    Toast.makeText(c, \"Done\", Toast.LENGTH_LONG)\n}\n",
+    );
+    assert_eq!(
+        text,
+        "fun f(c: Context) {\n    Toast.makeText(c, \"Saved\", Toast.LENGTH_SHORT).setGravity(0, 0, 0).show()\n    Toast.makeText(c, \"Done\", Toast.LENGTH_LONG).show()\n}\n"
+    );
+    assert_eq!(applicabilities, [Safe, Safe]);
+    let (text, applicabilities) = fixed(
+        "pending-intent-without-mutability",
+        "fun f(c: Context, i: Intent) {\n    PendingIntent.getActivity(c, 0, i, 0)\n    PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT)\n}\n",
+    );
+    assert_eq!(
+        text,
+        "fun f(c: Context, i: Intent) {\n    PendingIntent.getActivity(c, 0, i, PendingIntent.FLAG_IMMUTABLE)\n    PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)\n}\n"
+    );
+    assert_eq!(applicabilities, [Unsafe, Unsafe]);
+}
+
+#[test]
+fn debuggable_release_build() {
+    use tx0_rule::testing::{Setup, check_example_as};
+    let rule = common::rule("debuggable-release-build");
+    let pack = tx0_kotlin_rules::pack_with(Vec::new());
+    let setup = Setup { path: "app/build.gradle.kts", ..Setup::default() };
+    check_example_as(
+        &pack,
+        rule.as_ref(),
+        r#"
+android {
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isDebuggable = true // want "the release build is debuggable"
+        }
+        getByName("staging") {
+            isDebuggable = true
+        }
+        debug {
+            isDebuggable = true
+        }
+    }
+}
+
+android.buildTypes.getByName("release") {
+    isJniDebuggable = true // want "the release build is debuggable"
+}
+"#,
+        &setup,
+    );
+    let sample = Setup { path: "samples/demo-app/build.gradle.kts", ..Setup::default() };
+    check_example_as(
+        &pack,
+        rule.as_ref(),
+        "android { buildTypes { release { isDebuggable = true } } }\n",
+        &sample,
+    );
+    let other = Setup { path: "src/main/kotlin/Config.kt", ..Setup::default() };
+    check_example_as(
+        &pack,
+        rule.as_ref(),
+        "fun release(block: () -> Unit) {}\nfun f() { release { isDebuggable = true } }\n",
+        &other,
     );
 }

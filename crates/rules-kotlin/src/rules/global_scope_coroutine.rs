@@ -12,7 +12,8 @@ use crate::syntax::*;
 /// tied to the lifetime of the work.
 ///
 /// Reported for a call on `GlobalScope` when the file can see `kotlinx.coroutines.GlobalScope`
-/// and declares no `GlobalScope` of its own.
+/// and declares no `GlobalScope` of its own, unless the code opts in to the delicate API
+/// with `@OptIn(DelicateCoroutinesApi::class)`, which is the decision the rule asks for.
 pub(crate) struct GlobalScopeCoroutine(RuleInfo);
 
 impl GlobalScopeCoroutine {
@@ -50,7 +51,7 @@ impl Rule for GlobalScopeCoroutine {
         for node in cx.nodes_of(CALL_EXPR) {
             let Some(call) = Call::of(node) else { continue };
             let Some(receiver) = call.receiver() else { continue };
-            if !names(receiver, "GlobalScope") || call.lambdas().is_empty() {
+            if !names(receiver, "GlobalScope") || call.lambdas().is_empty() || opted_in(cx, node) {
                 continue;
             }
             let name = call.name().unwrap_or("launch");
@@ -59,4 +60,20 @@ impl Rule for GlobalScopeCoroutine {
                 .emit();
         }
     }
+}
+
+/// Whether the code opts in to the delicate API on purpose: `@OptIn(DelicateCoroutinesApi::class)`
+/// on a declaration around the call, or on the file.
+fn opted_in(cx: &Context<'_>, node: tx0_syntax::SyntaxNode<'_>) -> bool {
+    let says = |modifiers: tx0_syntax::SyntaxNode<'_>| {
+        let t = text(modifiers);
+        t.contains("OptIn") && t.contains("DelicateCoroutinesApi")
+    };
+    let around = node
+        .ancestors()
+        .filter(|a| matches!(a.kind(), FUN_DECL | CLASS_DECL | OBJECT_DECL | PROPERTY_DECL))
+        .filter_map(|a| a.child(MODIFIERS))
+        .any(says);
+    let text = cx.text();
+    around || text.contains("@file:OptIn") && text.contains("DelicateCoroutinesApi")
 }

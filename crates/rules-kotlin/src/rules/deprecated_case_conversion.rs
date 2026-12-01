@@ -1,4 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
+use tx0_diagnostics::{Applicability, Edit, Span};
 use tx0_kotlin::kind::*;
 use tx0_rule::{Context, Rule};
 
@@ -9,6 +10,8 @@ use crate::syntax::*;
 /// device set to Turkish, which breaks comparisons, keys and protocol text. The standard
 /// library deprecates them in favor of `uppercase()`, `lowercase()` and `replaceFirstChar`,
 /// which use the invariant locale, or take a locale for text meant for people.
+///
+/// The fix writes the replacement that the standard library names in its deprecation.
 pub(crate) struct DeprecatedCaseConversion(RuleInfo);
 
 impl DeprecatedCaseConversion {
@@ -48,8 +51,14 @@ impl Rule for DeprecatedCaseConversion {
             if call.arg_count() != 0 || call.receiver().is_none() || !call.lambdas().is_empty() {
                 continue;
             }
+            let Some(token) = call.callee.last_token() else { continue };
+            let edit = Edit {
+                span: Span::new(token.text_range().start, node.text_range().end),
+                replacement: replacement.to_owned(),
+            };
             cx.report(call.callee, format!("`{name}()` depends on the default locale"))
                 .note(format!("use `{replacement}`"))
+                .fix(Applicability::Safe, format!("use `{replacement}`"), vec![edit])
                 .emit();
         }
     }

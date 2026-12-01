@@ -108,6 +108,13 @@ class AnyHost : HostnameVerifier {
 }
 
 fun client(builder: OkHttpClient.Builder) = builder.hostnameVerifier { _, _ -> true } // want "the hostname verifier accepts every host"
+
+fun global() {
+    HttpsURLConnection.setDefaultHostnameVerifier { _, _ -> true } // want "the hostname verifier accepts every host"
+    val legacy = SSLSocketFactory.ALLOW_ALL_HOSTNAME_VERIFIER // want "this hostname verifier accepts every host"
+    val apache = NoopHostnameVerifier.INSTANCE // want "this hostname verifier accepts every host"
+    val strict = DefaultHostnameVerifier()
+}
 "#,
     );
 }
@@ -153,6 +160,16 @@ fun find(db: SQLiteDatabase, name: String, table: String) {
     db.execSQL("SELECT 1")
     db.execSQL("DELETE FROM $TABLE WHERE " + "id = 1")
     log.execute("running $name")
+}
+
+fun room(db: SupportSQLiteDatabase, name: String, table: String) {
+    db.query("SELECT * FROM users WHERE name = '$name'") // want "the query passed to `query`"
+    val query = SimpleSQLiteQuery("SELECT * FROM users WHERE name = '" + name + "'") // want "the query passed to `SimpleSQLiteQuery`"
+    db.query(SimpleSQLiteQuery("SELECT * FROM users WHERE name = ?", arrayOf(name)))
+    db.query("SELECT * FROM $TABLE")
+    db.query("SELECT COUNT(*) FROM $table")
+    db.query("SELECT * FROM a JOIN b ON a.id = ${Tables.B_ID} WHERE x LIKE ? ESCAPE '$ESCAPE'")
+    cache.query("users named $name")
 }
 "#,
     );
@@ -265,6 +282,12 @@ fun setup() {
 }
 "#,
     );
+    let (text, applicabilities) = common::fixed(
+        "webview-debugging-enabled",
+        "fun f() = WebView.setWebContentsDebuggingEnabled(true)\n",
+    );
+    assert_eq!(text, "fun f() = WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)\n");
+    assert_eq!(applicabilities, [tx0_diagnostics::Applicability::Unsafe]);
 }
 
 #[test]
@@ -470,6 +493,9 @@ fun login(user: String, password: String, accessToken: String, tokenType: String
     logger.info("token: {}", accessToken) // want "`accessToken` is written to the log"
     logger.info("type: {}", tokenType)
     Log.d("auth", "login $user")
+    Log.d("auth", "token length ${accessToken.length}")
+    Log.d("auth", "token missing: ${accessToken == null}")
+    Log.d("auth", "token ${accessToken.take(4)}, missing ${password.isEmpty()}") // want "`accessToken` is written to the log"
 }
 "#,
     );

@@ -55,6 +55,7 @@ mod csrf_disabled;
 mod cyclomatic_complexity;
 mod data_class_array;
 mod date_format_locale;
+mod debuggable_release_build;
 mod decimal_equality;
 mod dedicated_thread_context;
 mod deprecated_case_conversion;
@@ -475,6 +476,7 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(webview_javascript::WebviewJavascript::new()),
         Box::new(webview_file_access::WebviewFileAccess::new()),
         Box::new(webview_debugging::WebviewDebugging::new()),
+        Box::new(debuggable_release_build::DebuggableReleaseBuild::new()),
         Box::new(javascript_interface::JavascriptInterface::new()),
         Box::new(mutable_pending_intent::MutablePendingIntent::new()),
         Box::new(object_deserialization::ObjectDeserialization::new()),
