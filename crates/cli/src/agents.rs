@@ -375,7 +375,7 @@ fn after(
             options.block,
         )
     });
-    notes.extend(syntax_notes(rules, &root, &checked, &scope, &bases));
+    notes.extend(syntax_notes(rules, &root, &checked, &scope, (&bases, session.as_ref())));
     let mut found = found;
     if let Some(session) = &session {
         let told = Told { session, tree: &tree, checked: &checked, scope: &scope, bases: &bases };
@@ -525,14 +525,27 @@ fn track(
     fixed
 }
 
+/// A note for each checked file with template syntax, once per session: the agent cannot
+/// change that, but should not take the silence for a checked file.
+fn templated_notes(checked: &Checked, scope: &[String], session: Option<&Session>) -> Vec<String> {
+    checked
+        .report
+        .templated
+        .iter()
+        .filter(|path| scope.contains(path))
+        .filter(|path| session.is_none_or(|s| s.first_time(&format!("templated {path}"))))
+        .map(|path| crate::report::templated(path))
+        .collect()
+}
+
 /// A note for each checked file that does not parse while its base did, with the line of
-/// its first syntax error.
+/// its first syntax error, and for each with template syntax (see [`templated_notes`]).
 fn syntax_notes(
     rules: &tx0_check::Checker,
     root: &Path,
     checked: &Checked,
     scope: &[String],
-    bases: &BTreeMap<String, FileBase>,
+    (bases, session): (&BTreeMap<String, FileBase>, Option<&Session>),
 ) -> Vec<String> {
     let skipped: BTreeSet<&str> = checked.report.skipped.iter().map(|s| s.path.as_str()).collect();
     let mut notes = Vec::new();
@@ -555,6 +568,7 @@ fn syntax_notes(
             "{path} does not parse: syntax error at line {line}; findings after it may be missing"
         ));
     }
+    notes.extend(templated_notes(checked, scope, session));
     notes
 }
 

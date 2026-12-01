@@ -43,6 +43,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         rules: rules.into(),
         summarize: None,
         recognizes: None,
+        templated: Some(syntax::template_syntax),
     }
 }
 
@@ -70,6 +71,7 @@ pub fn json_pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         rules: rules.into(),
         summarize: None,
         recognizes: None,
+        templated: None,
     }
 }
 

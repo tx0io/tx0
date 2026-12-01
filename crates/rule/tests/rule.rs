@@ -122,6 +122,7 @@ fn pack(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         rules: rules.into(),
         summarize: None,
         recognizes: None,
+        templated: None,
     }
 }
 

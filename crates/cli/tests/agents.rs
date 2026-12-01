@@ -1578,6 +1578,48 @@ fn the_checks_of_an_agent_show_the_same_security_hints_and_tx0_check_does_not() 
 }
 
 #[test]
+fn templated_yaml_files_are_named_as_not_checked() {
+    let project = Project::new();
+    let manifest = "apiVersion: v1\nkind: Pod\nmetadata:\n  name: {{ .Release.Name }}\nspec:\n  hostNetwork: true\n  containers: [{name: a, image: a:1}]\n";
+    project.write("charts/a/templates/pod.yaml", manifest);
+    let agent = project.tx0(&["check", "--tier", "all", "--format", "agent"]);
+    assert!(
+        agent.stdout.contains(
+            "note: charts/a/templates/pod.yaml is a templated YAML file (Helm or Go templates); the kubernetes rules and the other rules that read its structure did not check it\n"
+        ),
+        "{}",
+        agent.stdout
+    );
+    assert!(!agent.stdout.contains("has syntax errors"), "{}", agent.stdout);
+    let json = project.tx0(&["check", "--tier", "all", "--format", "json"]);
+    assert!(json.stdout.contains("\"path\":\"charts/a/templates/pod.yaml\""), "{}", json.stdout);
+    for i in 0..4 {
+        project.write(&format!("charts/a/templates/p{i}.yaml"), manifest);
+    }
+    let many = project.tx0(&["check", "--format", "agent"]);
+    assert!(
+        many.stdout.contains(
+            "note: 5 templated YAML files (Helm or Go templates) were not checked by the kubernetes rules"
+        ),
+        "{}",
+        many.stdout
+    );
+    let named = project.tx0(&["check", "--format", "agent", "charts/a/templates/p0.yaml"]);
+    assert!(named.stdout.contains("p0.yaml is a templated YAML file"), "{}", named.stdout);
+
+    // The hook says so once per session.
+    let payload = format!(
+        r#"{{"session_id":"t","cwd":{},"hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{{"file_path":"charts/a/templates/pod.yaml"}}}}"#,
+        tx0_json::Value::String(project.root().display().to_string()).to_json()
+    );
+    let hook = project.tx0_with_input(&["hook"], payload.as_bytes());
+    assert_eq!(hook.code, Some(0), "{hook:?}");
+    assert!(hook.stdout.contains("pod.yaml is a templated YAML file"), "{hook:?}");
+    let again = project.tx0_with_input(&["hook"], payload.as_bytes());
+    assert!(!again.stdout.contains("templated"), "{again:?}");
+}
+
+#[test]
 fn the_ids_of_security_hints_work_with_explain_fix_and_suppress() {
     if !have_git() {
         return;
