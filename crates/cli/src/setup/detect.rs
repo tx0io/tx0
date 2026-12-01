@@ -7,19 +7,10 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::collections::HashMap;
 use std::process::Command;
 
 use crate::clients::{self, Client, Probe};
-
-/// The languages tx0 checks, by file name extension.
-const LANGUAGES: &[(&str, &[&str])] = &[
-    ("C", &["c", "h"]),
-    ("Go", &["go"]),
-    ("Java", &["java"]),
-    ("JavaScript", &["js", "mjs", "cjs", "jsx"]),
-    ("Python", &["py", "pyi"]),
-    ("TypeScript", &["ts", "mts", "cts", "tsx"]),
-];
 
 /// Directories of code that is not the project's own, which a minimal tx0.toml excludes when
 /// they are tracked.
@@ -98,7 +89,7 @@ pub(crate) struct Found {
     pub(crate) root: PathBuf,
     pub(crate) probe: Probe,
     /// The languages tx0 checks that the tree has, most files first.
-    pub(crate) languages: Vec<&'static str>,
+    pub(crate) languages: Vec<String>,
     pub(crate) host: Option<Host>,
     /// CI systems with configuration in the repository.
     pub(crate) ci: Vec<Host>,
@@ -114,7 +105,7 @@ pub(crate) fn detect(probe: Probe) -> Found {
     let root = probe.root.clone();
     let root = root.as_path();
     let files = files(root);
-    let languages = languages(&files);
+    let languages = languages(&files, &crate::check::checker());
     let vendored = VENDORED
         .iter()
         .filter(|dir| root.join(dir).is_dir() && files.iter().any(|f| f.starts_with(&format!("{dir}/"))))
@@ -226,18 +217,41 @@ fn files(root: &Path) -> Vec<String> {
     found
 }
 
-fn languages(files: &[String]) -> Vec<&'static str> {
-    let mut counts: Vec<(&'static str, usize)> = LANGUAGES.iter().map(|(name, _)| (*name, 0)).collect();
-    for file in files {
-        let Some((_, ext)) = file.rsplit_once('.') else { continue };
-        if let Some(i) = LANGUAGES.iter().position(|(_, exts)| exts.contains(&ext)) {
-            counts[i].1 += 1;
+/// The languages of the packs that handle `files`, by name, most files first: from the
+/// packs themselves, so that every language tx0 checks is found.
+fn languages(files: &[String], checker: &tx0_check::Checker) -> Vec<String> {
+    let mut by_extension: HashMap<&str, String> = HashMap::new();
+    let mut by_name: HashMap<&str, String> = HashMap::new();
+    for pack in checker.packs() {
+        let name = crate::ui::words::language_name(pack.language.name);
+        for e in pack.extensions {
+            // Entries that start with an uppercase letter are file names, such as Dockerfile.
+            let map = if e.starts_with(char::is_uppercase) { &mut by_name } else { &mut by_extension };
+            map.entry(e).or_insert_with(|| name.clone());
         }
     }
-    counts.retain(|(_, n)| *n > 0);
+    let mut counts: HashMap<&str, usize> = HashMap::new();
+    for file in files {
+        let base = file.rsplit('/').next().unwrap_or(file);
+        let name = by_name.get(base).or_else(|| {
+            let (_, ext) = base.rsplit_once('.')?;
+            by_extension.get(ext).or_else(|| by_extension.get(ext.to_ascii_lowercase().as_str()))
+        });
+        if let Some(name) = name {
+            *counts.entry(name.as_str()).or_default() += 1;
+        }
+    }
+    let mut counts: Vec<(&str, usize)> = counts.into_iter().collect();
     counts.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
-    counts.into_iter().map(|(name, _)| name).collect()
+    // Nearly every repository has configuration files; they are named only when there is
+    // nothing else.
+    let code: Vec<String> =
+        counts.iter().filter(|(name, _)| !DATA.contains(name)).map(|(name, _)| (*name).to_owned()).collect();
+    if code.is_empty() { counts.into_iter().map(|(name, _)| name.to_owned()).collect() } else { code }
 }
+
+/// Languages of data and configuration, as [`languages`] names them.
+const DATA: [&str; 3] = ["JSON", "YAML", "XML"];
 
 /// The host of a remote URL, in the https and the ssh form.
 pub(crate) fn host_of(url: &str) -> Option<Host> {
@@ -275,7 +289,32 @@ mod tests {
 
     #[test]
     fn languages_are_ordered_by_files() {
-        let files = ["a.py", "b.py", "c.go", "d.tsx", "e.rs", "f"].map(str::to_owned);
-        assert_eq!(languages(&files), ["Python", "Go", "TypeScript"]);
+        let checker = crate::check::checker();
+        let files = ["a.py", "b.py", "c.go", "d.tsx", "e.rs", "f", "g.json", "h.json", "i.json"].map(str::to_owned);
+        assert_eq!(languages(&files, &checker), ["Python", "Go", "Rust", "TypeScript"]);
+    }
+
+    /// Every language tx0 checks is found, not only those of a list kept by hand.
+    #[test]
+    fn every_language_tx0_checks_is_found() {
+        let checker = crate::check::checker();
+        for (file, language) in [
+            ("app/src/main/java/Main.kt", "Kotlin"),
+            ("build.gradle.kts", "Kotlin"),
+            ("src/Program.cs", "C#"),
+            ("app/Http/Controller.php", "PHP"),
+            ("src/main.rs", "Rust"),
+            ("src/a.cpp", "C++"),
+            ("src/a.c", "C"),
+            ("src/Main.java", "Java"),
+            ("main.go", "Go"),
+            ("a.py", "Python"),
+            ("a.ts", "TypeScript"),
+            ("a.js", "JavaScript"),
+            ("Dockerfile", "Dockerfile"),
+            ("config.yml", "YAML"),
+        ] {
+            assert_eq!(languages(&[file.to_owned()], &checker), [language], "{file}");
+        }
     }
 }

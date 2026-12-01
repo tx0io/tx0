@@ -395,6 +395,9 @@ pub fn write_json_lines(
                 w.end_array().end_object();
             }
         }
+        // Last, so that the fields before keep their places for readers that rely on them;
+        // every line of the JSON format says what it is.
+        w.field("type", "finding");
         w.end_object();
         w.drain_to(out)?;
         out.write_char('\n')?;

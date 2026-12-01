@@ -117,6 +117,9 @@ const fn rank(severity: Severity) -> u8 {
     }
 }
 
+/// The line above the hints.
+pub(crate) const HINTS_HEADER: &str = "hints (less certain rules, not blocking, also at level error):\n";
+
 /// Tokens a text takes, estimated on the safe side: ids and code cut into short pieces.
 pub(crate) fn tokens(text: &str) -> usize {
     text.chars().count().div_ceil(3)
@@ -178,7 +181,9 @@ pub(crate) fn render(
         let finding = &findings[item.index];
         let mut block = String::new();
         if !item.blocking && !in_hints {
-            block.push_str("hints (less certain, not blocking):\n");
+            // The level says how much a problem matters, the certainty how sure the rule is:
+            // an error of a less certain rule is a hint too, which the header says.
+            block.push_str(HINTS_HEADER);
         }
         let same_file = path == Some(finding.path.as_str()) && (item.blocking || in_hints);
         if !same_file {

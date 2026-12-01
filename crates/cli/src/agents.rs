@@ -80,7 +80,7 @@ struct Input {
 }
 
 /// The command the line for findings not shown names: it lists all of them.
-const ALL_COMMAND: &str = "tx0 check --changed --format agent --max-findings 0";
+const ALL_COMMAND: &str = "tx0 check --changed --hints --format agent --max-findings 0";
 
 /// Files after a shell command that are checked at most; the others are counted.
 const SHELL_FILES: usize = 20;

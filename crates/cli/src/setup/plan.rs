@@ -367,7 +367,7 @@ fn editor_item(editor: Editor, found: &Found, manifest: &Manifest, cover: Cover)
                 .unwrap_or_default();
             let mut languages = Vec::new();
             for (language, name, servers) in content::HELIX_LANGUAGES {
-                if !found.languages.contains(language) {
+                if !found.languages.iter().any(|l| l == language) {
                     continue;
                 }
                 if configured.iter().any(|c| c == name) {
