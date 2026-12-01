@@ -183,8 +183,7 @@ impl Plan<'_> {
         if !selection.project_files.is_empty() {
             let directory = path.rsplit_once('/').map_or("", |(directory, _)| directory);
             for (at, file) in &selection.project_files {
-                facts[*at] =
-                    projects.content(root, directory, file.names).map(|content| (file.fact)(&content));
+                facts[*at] = projects.fact(root, directory, file);
             }
         }
         facts
@@ -2230,21 +2229,77 @@ pub fn project_facts(root: &Path, path: &str, rules: &[(&dyn Rule, &Effective)])
 struct ProjectFiles {
     /// The content of the nearest file of a name, by directory relative to the root.
     found: Mutex<HashMap<ProjectKey, Option<Arc<str>>>>,
+    /// The content of single files, by path relative to the root, for project files that
+    /// inherit.
+    files: Mutex<HashMap<String, Option<Arc<str>>>>,
+    /// The facts already read, by directory and project file.
+    facts: Mutex<HashMap<FactKey, Option<String>>>,
 }
 
 /// A directory relative to the root, and the names of a project file.
 type ProjectKey = (String, &'static [&'static str]);
 
+/// A directory relative to the root, the names of a project file and its reader.
+type FactKey = (String, &'static [&'static str], usize);
+
 impl ProjectFiles {
     fn facts(&self, root: &Path, path: &str, rules: &[(&dyn Rule, &Effective)]) -> Vec<Option<String>> {
         let directory = path.rsplit_once('/').map_or("", |(directory, _)| directory);
-        rules
-            .iter()
-            .map(|(rule, _)| {
-                let file = rule.project_file()?;
-                self.content(root, directory, file.names).map(|content| (file.fact)(&content))
-            })
-            .collect()
+        rules.iter().map(|(rule, _)| self.fact(root, directory, &rule.project_file()?)).collect()
+    }
+
+    /// The fact of the project file `file` for the files of `directory`: that of the nearest
+    /// file, or, for a file that inherits, the first one that is not empty from the nearest
+    /// file up. `None` when there is no such file.
+    fn fact(&self, root: &Path, directory: &str, file: &tx0_rule::ProjectFile) -> Option<String> {
+        let key = (directory.to_owned(), file.names, file.fact as usize);
+        if let Some(known) = self.facts.lock().expect("project facts lock").get(&key) {
+            return known.clone();
+        }
+        let fact = if file.inherit {
+            self.inherited(root, directory, file)
+        } else {
+            self.content(root, directory, file.names).map(|content| (file.fact)(&content))
+        };
+        self.facts.lock().expect("project facts lock").insert(key, fact.clone());
+        fact
+    }
+
+    /// The first fact that is not empty among the files `file.names` in `directory` and the
+    /// directories above it, in that order; an empty one if all the files there have an
+    /// empty fact.
+    fn inherited(&self, root: &Path, directory: &str, file: &tx0_rule::ProjectFile) -> Option<String> {
+        let mut found = None;
+        for name in file.names {
+            let path = if directory.is_empty() { (*name).to_owned() } else { format!("{directory}/{name}") };
+            if let Some(content) = self.file(root, path) {
+                let fact = (file.fact)(&content);
+                if !fact.is_empty() {
+                    return Some(fact);
+                }
+                found = Some(String::new());
+            }
+        }
+        if directory.is_empty() {
+            return found;
+        }
+        let parent = directory.rsplit_once('/').map_or("", |(parent, _)| parent);
+        self.fact(root, parent, file).or(found)
+    }
+
+    /// The content of the file at `path` relative to the root, if it is there, readable and
+    /// not past [`MAX_FILE_BYTES`].
+    fn file(&self, root: &Path, path: String) -> Option<Arc<str>> {
+        if let Some(known) = self.files.lock().expect("project files lock").get(&path) {
+            return known.clone();
+        }
+        let content = read_capped(&root.join(&path))
+            .ok()
+            .filter(|bytes| bytes.len() as u64 <= MAX_FILE_BYTES)
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+            .map(Arc::from);
+        self.files.lock().expect("project files lock").insert(path, content.clone());
+        content
     }
 
     /// The content of the first of the files `names` in `directory`, or in the nearest

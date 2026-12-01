@@ -93,6 +93,11 @@ pub struct ProjectFile {
     pub names: &'static [&'static str],
     /// Reads the fact the rule needs from the content of the file.
     pub fact: fn(&str) -> String,
+    /// Whether a file whose fact is empty leaves the question open: the other names in the
+    /// same directory are read next, then the files in the directories above, and the first
+    /// fact that is not empty counts. Without it the nearest file decides alone. A build
+    /// file of a module that takes its settings from a parent build file inherits them.
+    pub inherit: bool,
 }
 
 /// The paths a file imports, as written in it, such as `net/http` for Go.

@@ -11,7 +11,11 @@ use tx0_rule::{Context, ProjectFile};
 
 /// The project file of the rules that depend on the language version.
 pub(crate) const BUILD_FILE: ProjectFile =
-    ProjectFile { names: &["pom.xml", "build.gradle", "build.gradle.kts"], fact: java_version };
+    ProjectFile {
+    names: &["pom.xml", "build.gradle", "build.gradle.kts"],
+    fact: java_version,
+    inherit: false,
+};
 
 /// The Java release a build file compiles for, as a number such as `8` or `17`, or an
 /// empty string if it names none.
