@@ -32,7 +32,7 @@ fn migration_checked_for_bugs() {
 
 #[test]
 fn migration_left_alone_by_shape_rules() {
-    for rule in ["unused-parameter", "module-naming", "undocumented-class"] {
+    for rule in ["unused-parameter", "django-field-mutable-default", "module-naming", "undocumented-class"] {
         let text = MIGRATION.replace("  # want \"`undefined_default` is not defined anywhere\"", "");
         example_at(rule, "breads/migrations/0011_review.py", &text);
     }
