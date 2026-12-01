@@ -171,6 +171,29 @@ fn usage_errors_exit_with_two() {
         "{}",
         typo.stderr
     );
+    // Only options the command takes are suggested; one another command takes is named so.
+    let other = project.tx0(&["explain", "tx0/go:self-assignment", "--tier", "all"]);
+    assert!(
+        other.stderr.starts_with("tx0: unknown option `--tier`; `tx0 explain` does not take it, see `tx0 explain --help`\n"),
+        "{}",
+        other.stderr
+    );
+    let near = project.tx0(&["fix", "--dry-runn"]);
+    assert!(near.stderr.starts_with("tx0: unknown option `--dry-runn`; did you mean `--dry-run`?\n"), "{}", near.stderr);
+}
+
+/// `fix` takes --tier, --profile and --use as check does, to apply the fixes of rules the
+/// configuration does not run.
+#[test]
+fn fix_takes_the_tier_of_check() {
+    let project = Project::new();
+    let go = "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
+    project.write("p.go", go);
+    let default = project.tx0(&["fix", "p.go", "--dry-run"]);
+    assert_eq!(default.stdout, "0 fixes would be applied in 0 files\n", "{default:?}");
+    let all = project.tx0(&["fix", "p.go", "--tier", "all"]);
+    assert_eq!(all.code, Some(0), "{all:?}");
+    assert!(!project.read("p.go").contains("break"), "{all:?}");
 }
 
 #[test]
@@ -699,6 +722,16 @@ fn init_writes_a_configuration_that_check_accepts() {
     assert!(run.stdout.contains("tx0 mcp"));
     assert!(project.tx0(&["init"]).stdout.contains("exists; nothing written"));
     assert_eq!(project.tx0(&["check"]).code, Some(0));
+    // The written file sets no tier, so a profile still chooses its own: --profile ci finds
+    // what it finds without tx0.toml.
+    project.write("p.go", "package p\n\nfunc f(x int) int {\n\tif x == x {\n\t\treturn 1\n\t}\n\treturn 0\n}\n");
+    let with = project.tx0(&["check", "--profile", "ci", "--format", "json"]).stdout;
+    let config = project.read("tx0.toml");
+    std::fs::remove_file(project.root().join("tx0.toml")).unwrap();
+    let without = project.tx0(&["check", "--profile", "ci", "--format", "json"]).stdout;
+    project.write("tx0.toml", &config);
+    assert_eq!(with.lines().count(), without.lines().count(), "with:\n{with}\nwithout:\n{without}");
+    assert!(!config.lines().any(|l| l.trim_start().starts_with("tier")), "{config}");
 }
 
 #[cfg(target_os = "linux")]
