@@ -131,7 +131,7 @@ finding has its id, line and column, level, rule and message, the source line wi
 one line of why (the finding's first note, else what its rule finds) and its fix as a diff
 without context when it has one. Findings are added until the budget of tokens is used (the
 first is always shown); the rest are counted on one line with the command that lists them
-all (`tx0 check --changed --format agent --max-findings 0`). After three findings of one
+all (`tx0 check --changed --hints --format agent --max-findings 0`). After three findings of one
 rule in one file the others of that rule come after the remaining findings, and the line
 for the rest names the largest groups (`77 x tx0/go:self-assignment in main.go, lines
 14-92`).
@@ -159,12 +159,13 @@ makes those block too.
 
 ### Security hints
 
-The hook, the tool `check_changed` and `tx0 check --changed --format agent` run the security
+The hook, the tool `check_changed` and `tx0 check --hints` run the security
 packs at the tier `recommended` (all but `security/open-redirect`), with the rules that
 follow input within the edited files. They report injection, unsafe deserialization, path
 traversal, cross-site scripting, weak crypto and similar problems that the default tier
-leaves out. These rules have certainty medium, so their findings are hints. Whole-tree
-checks, the gate and CI are not affected. Where `tx0.toml` sets a profile or a tier other
+leaves out. These rules have certainty medium, so their findings are hints. `tx0 check`
+without `--hints` does not run them in any format, so `--format agent` and `--format json`
+report the same findings and the gate counts those; CI is not affected. Where `tx0.toml` sets a profile or a tier other
 than `default`, the configuration decides alone. `[hook] security-hints = false` turns them
 off (see [configuration](configuration.md#security-hints-in-the-checks-of-an-agent)).
 

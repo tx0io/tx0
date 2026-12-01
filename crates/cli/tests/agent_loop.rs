@@ -343,7 +343,7 @@ fn a_budget_of_tokens_cuts_the_report_with_one_line_for_the_rest() {
     assert_eq!(
         rest,
         format!(
-            "+ {} not shown ({} warnings): tx0 check --changed --format agent --max-findings 0",
+            "+ {} not shown ({} warnings): tx0 check --changed --hints --format agent --max-findings 0",
             30 - shown,
             30 - shown
         ),

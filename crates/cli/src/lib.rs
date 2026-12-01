@@ -63,6 +63,7 @@ commands:
     --format F           human (default), agent (compact, for coding agents), json (one
                          JSON object per finding and line, also called NDJSON) or sarif
     --changed            only findings that are new in the changes not yet committed
+    --hints              also the security hints the hook runs for an agent's changes
     --since REV          only findings that are new since the git revision REV
     --new                only findings that are not in the baseline
     --baseline FILE      the baseline, instead of `baseline` in tx0.toml
@@ -363,7 +364,9 @@ const UNKNOWN_OPTION: &str = "unknown option ";
 /// would send the user in a circle.
 fn with_option_hint(error: Error, command: &str) -> Error {
     let Error::Usage(message) = &error else { return error };
-    let Some(option) = message.strip_prefix(UNKNOWN_OPTION).map(|o| o.trim_matches('`')) else { return error };
+    let Some(option) = message.strip_prefix(UNKNOWN_OPTION).map(|o| o.trim_matches('`')) else {
+        return error;
+    };
     let name = option.split('=').next().unwrap_or(option);
     let words = |text: String| -> Vec<String> {
         text.split_whitespace()
@@ -1196,7 +1199,7 @@ const CONFIG_TEMPLATE: &str = r#"# Configuration of tx0. Every setting is option
 # [hook]
 # profile = "agent"
 # The checks of an agent's own changes (the hook, check_changed and
-# tx0 check --changed --format agent) also run the security packs at the tier
+# tx0 check --hints) also run the security packs at the tier
 # "recommended", as hints, where no profile or tier is set. This turns that off:
 # security-hints = false
 
