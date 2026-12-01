@@ -13,6 +13,9 @@ Notable changes to tx0 are listed here. The format follows
   `tx0 live` apply it only with `--unsafe`, `unsafe: true` or a confirmation. Such fixes
   broke code in some places (an overload, a recursion in `is_empty` or `eq`, a language
   version below what the fix needs).
+- A fix that would add syntax errors to its file is no longer shown in the reports of the
+  hook and `check_changed` or offered as a code action by `tx0 lsp`; the finding says why. `tx0 fix` and the `fix` tool already
+  left such fixes out.
 
 ## 0.1.2 - 2026-12-01
 

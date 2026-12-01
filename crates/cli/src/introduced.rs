@@ -177,8 +177,17 @@ pub(crate) fn render(
     let mut shown = 0;
     let mut path: Option<&str> = None;
     let mut in_hints = false;
+    // A fix shown with a finding is one the agent may apply by hand: none that does not parse.
+    let broken = crate::fix::broken_fixes(
+        checker.packs(),
+        findings,
+        introduced.items.iter().map(|i| i.index),
+        |path| sources.text(path).map(std::borrow::Cow::into_owned),
+    );
+    let cleared: BTreeMap<usize, Finding> =
+        broken.iter().map(|&at| (at, crate::fix::without_fix(&findings[at]))).collect();
     for item in &introduced.items {
-        let finding = &findings[item.index];
+        let finding = cleared.get(&item.index).unwrap_or(&findings[item.index]);
         let mut block = String::new();
         if !item.blocking && !in_hints {
             // The level says how much a problem matters, the certainty how sure the rule is:
@@ -207,7 +216,9 @@ pub(crate) fn render(
         out.push_str(&groups(findings, rest, sources));
     }
     if !introduced.items.is_empty() {
-        let fixable = introduced.items[..shown].iter().any(|i| findings[i.index].fix.is_some());
+        let fixable = introduced.items[..shown]
+            .iter()
+            .any(|i| findings[i.index].fix.is_some() && !broken.contains(&i.index));
         let fix = if fixable { "tx0 fix --finding ID | " } else { "" };
         let _ = writeln!(out, "next: {fix}tx0 explain ID | tx0 suppress ID --reason TEXT");
     }
