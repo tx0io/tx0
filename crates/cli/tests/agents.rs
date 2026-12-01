@@ -1293,10 +1293,13 @@ fn the_checks_of_an_agent_show_the_same_security_hints_and_tx0_check_does_not() 
     let text = str_at(&array_at(&reply, "result.content")[0], "text").to_owned();
     assert_eq!(listed_rules(&text), from_hook, "check_changed: {text}\nhook: {}", hook.stdout);
 
-    let changed = project.tx0(&["check", "--changed", "--format", "agent"]);
+    // `--hints` asks for them; the format alone does not change which findings come.
+    let changed = project.tx0(&["check", "--changed", "--hints", "--format", "agent"]);
     for rule in &from_hook {
         assert!(changed.stdout.contains(rule.as_str()), "{rule}: {}", changed.stdout);
     }
+    let plain = project.tx0(&["check", "--changed", "--format", "agent"]);
+    assert!(!plain.stdout.contains("request-value-in-command"), "{}", plain.stdout);
 
     let check = project.tx0(&["check", "--format", "agent"]);
     assert!(

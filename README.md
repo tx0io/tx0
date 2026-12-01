@@ -282,6 +282,14 @@ error and 3 when tx0 could not run. Without a gate, any finding fails it.
   the gate first, then findings grouped by file, each with its id, the source line and its
   fix as a diff. It shows at most 50 findings unless told otherwise, and says how many it
   left out.
+- `tx0 check --format json` writes JSON lines (NDJSON): one object per line, each with a
+  `type`. `finding` lines have `id`, `rule`, `severity`, `path`, `message`, `identity`,
+  `identity_version`, `range` (`start_offset`, `end_offset`, `start_line`, `start_column`,
+  `end_line`, `end_column`; lines and columns from 1, columns in bytes), `labels`,
+  `notes`, `fix` (null or `description`, `applicability` and `edits`) and, with `--delta`,
+  `status`. With `--delta`, `fixed` lines name the findings that went away (`id`, `rule`,
+  `path`, `message`, `line`, `column`). `note` lines say why a file was left out (`note`,
+  and `path` when it is about one file). Every format reports the same findings.
 - `tx0 watch` keeps the findings of a tree current from change notifications (Linux for
   now). In a terminal it adds a line for each change with the findings that came (`+`) and
   went (`-`), above a status line with the keys: `r` checks everything again, `f` applies

@@ -681,7 +681,7 @@ impl Config {
     }
 
     /// Adds what the checks of an agent's own changes run beyond the configuration: the
-    /// hook, the tool server's `check_changed` and `tx0 check --changed --format agent`.
+    /// hook, the tool server's `check_changed` and `tx0 check --hints`.
     /// Every security pack but `security/open-redirect` runs at tier recommended, with
     /// the rules that follow values within the checked files. Their findings are hints:
     /// their certainty is medium, so they do not block. Entries of `tx0.toml` and the
