@@ -578,6 +578,65 @@ fn hand_written_suppressions_in_jsx_and_sql_are_read_as_their_language_reads_com
     assert!(run.stdout.ends_with("1 finding suppressed\n"), "{}", run.stdout);
 }
 
+const MANIFEST: &str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>
+<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"
+    package=\"com.example\">
+    <application
+        android:debuggable=\"true\"
+        android:allowBackup=\"true\"
+        android:usesCleartextTraffic=\"true\"
+        android:label=\"x\">
+        <activity
+            android:name=\".Main\"
+            android:exported=\"true\" />
+    </application>
+</manifest>
+";
+
+#[test]
+fn findings_on_attributes_of_a_tag_over_several_lines_are_suppressed_before_the_tag() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"all\"\n");
+    project.write("app/src/main/AndroidManifest.xml", MANIFEST);
+    let path = "app/src/main/AndroidManifest.xml";
+    let before = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    assert!(before.len() >= 4, "{before:?}");
+    suppress_all(&project, path, &["fixture"; 8]);
+    let text = project.read(path);
+    // One comment before each tag; the attributes and the tags are unchanged.
+    let application = text.find("    <application\n").unwrap();
+    let above = &text[..application];
+    assert!(
+        above.ends_with("reason=\"fixture\" -->\n")
+            && above.contains("    <!-- tx0: ignore[tx0/xml:android-debuggable")
+            && above.contains("tx0/xml:android-cleartext-traffic"),
+        "{text}"
+    );
+    assert!(text.contains("-->\n        <activity\n            android:name"), "{text}");
+    assert!(text.lines().filter(|l| l.contains("tx0:")).all(|l| l.trim_start().starts_with("<!-- tx0: ignore[")), "{text}");
+    let without: String = text.lines().filter(|l| !l.contains("tx0:")).map(|l| format!("{l}\n")).collect();
+    assert_eq!(without, MANIFEST, "only comment lines are added");
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+}
+
+#[test]
+fn a_suppression_before_a_tag_covers_its_attributes_and_not_its_children() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"all\"\n");
+    let rules = "tx0/xml:android-debuggable, tx0/xml:android-exported-without-permission";
+    let manifest = MANIFEST.replace(
+        "    <application\n",
+        &format!("    <!-- tx0: ignore[{rules}] reason=\"by hand\" -->\n    <application\n"),
+    );
+    project.write("AndroidManifest.xml", &manifest);
+    let agent = project.tx0(&["check", "--format", "agent"]).stdout;
+    assert!(!agent.contains("android-debuggable"), "{agent}");
+    // The exported activity is a child of the element, not part of its start tag.
+    assert!(agent.contains("android-exported-without-permission"), "{agent}");
+    assert!(!agent.contains("tx0/core:suppression"), "{agent}");
+}
+
 #[test]
 fn findings_inside_strings_over_several_lines_are_suppressed_where_the_string_starts() {
     let project = Project::new();

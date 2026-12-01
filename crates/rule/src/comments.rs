@@ -16,31 +16,37 @@ pub struct CommentSyntax {
     /// Whether the language has JSX, where a comment among the children of an element is a
     /// block comment in braces, `{/* ... */}`, and `//` there is text.
     pub jsx: bool,
+    /// The kinds of nodes, by name, that can span lines but hold no comment, such as the
+    /// start tag of an XML element: a suppression for the line a node starts on covers the
+    /// findings inside it, as one above `<application` covers `android:debuggable` lines
+    /// below.
+    pub covers: &'static [&'static str],
 }
 
 /// C, C++, C#, Java, Kotlin, Go, Rust, TypeScript, SCSS and Less.
-pub const C_LIKE: CommentSyntax = CommentSyntax { line: &["//"], block: &[SLASH_STAR], jsx: false };
+pub const C_LIKE: CommentSyntax = CommentSyntax { line: &["//"], block: &[SLASH_STAR], jsx: false, covers: &[] };
 
 /// JavaScript and TypeScript with JSX.
 pub const JSX: CommentSyntax = CommentSyntax { jsx: true, ..C_LIKE };
 
 /// Python, YAML, Dockerfiles and other languages with `#` comments only.
-pub const HASH: CommentSyntax = CommentSyntax { line: &["#"], block: &[], jsx: false };
+pub const HASH: CommentSyntax = CommentSyntax { line: &["#"], block: &[], jsx: false, covers: &[] };
 
 /// HCL, as in Terraform: `#` is written, `//` and `/* */` are read.
-pub const HCL: CommentSyntax = CommentSyntax { line: &["#", "//"], block: &[SLASH_STAR], jsx: false };
+pub const HCL: CommentSyntax = CommentSyntax { line: &["#", "//"], block: &[SLASH_STAR], jsx: false, covers: &[] };
 
 /// PHP.
-pub const PHP: CommentSyntax = CommentSyntax { line: &["//", "#"], block: &[SLASH_STAR], jsx: false };
+pub const PHP: CommentSyntax = CommentSyntax { line: &["//", "#"], block: &[SLASH_STAR], jsx: false, covers: &[] };
 
 /// SQL: `--`, `/* */`, and `#` where a dialect has it.
-pub const SQL: CommentSyntax = CommentSyntax { line: &["--", "#"], block: &[SLASH_STAR], jsx: false };
+pub const SQL: CommentSyntax = CommentSyntax { line: &["--", "#"], block: &[SLASH_STAR], jsx: false, covers: &[] };
 
 /// CSS, which has block comments only.
-pub const CSS: CommentSyntax = CommentSyntax { line: &[], block: &[SLASH_STAR], jsx: false };
+pub const CSS: CommentSyntax = CommentSyntax { line: &[], block: &[SLASH_STAR], jsx: false, covers: &[] };
 
 /// HTML, XML and Markdown.
-pub const MARKUP: CommentSyntax = CommentSyntax { line: &[], block: &[("<!--", "-->")], jsx: false };
+pub const MARKUP: CommentSyntax =
+    CommentSyntax { line: &[], block: &[("<!--", "-->")], jsx: false, covers: &["START_TAG"] };
 
 /// Files of no language tx0 parses, such as `.env` files and shell scripts: a line that
 /// starts with any common marker is a comment, and `#` is written.
@@ -48,10 +54,11 @@ pub const TEXT: CommentSyntax = CommentSyntax {
     line: &["#", "//", "--", ";", "%", "*"],
     block: &[("<!--", "-->"), SLASH_STAR],
     jsx: false,
+    covers: &[],
 };
 
 /// Formats without comments, such as JSON: no suppression can be written in them.
-pub const NONE: CommentSyntax = CommentSyntax { line: &[], block: &[], jsx: false };
+pub const NONE: CommentSyntax = CommentSyntax { line: &[], block: &[], jsx: false, covers: &[] };
 
 const SLASH_STAR: (&str, &str) = ("/*", "*/");
 

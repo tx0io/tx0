@@ -112,13 +112,20 @@ pub(crate) fn suppress_in(
     let before = tree
         .check_text(&finding.path, &text)
         .ok_or_else(|| Error::Invalid("no rule runs on the file".into()))?;
-    // The findings that must remain after an edit: all but those of the rule on the lines
-    // the suppression covers, which a suppression covers alike.
-    let expected = |covered: &dyn Fn(u32) -> bool| {
+    // The line a suppression for an earlier line also covers a finding from, such as the
+    // first line of the start tag or raw string it is in (see `tx0_rule::covering_line`).
+    let pack = tree.checker.reader(&finding.path);
+    let parsed = pack.map(|p| (p.parse)(text.as_bytes()));
+    let covering = |f: &tx0_diagnostics::Finding| {
+        tx0_rule::covering_line(pack?, parsed.as_ref()?, &lines, f.span.start, line_of(f))
+    };
+    // The findings that must remain after a suppression for line `at`: all but those of the
+    // rule that it covers.
+    let expected = |at: u32| {
         let mut kept: Vec<_> = before
             .findings
             .iter()
-            .filter(|f| f.rule != finding.rule || !covered(line_of(f)))
+            .filter(|f| f.rule != finding.rule || (line_of(f) != at && covering(f) != Some(at)))
             .map(|f| (f.rule.clone(), f.identity))
             .collect();
         kept.sort();
@@ -137,20 +144,13 @@ pub(crate) fn suppress_in(
         })
     };
 
-    let mut found = first_that_works(
-        places(&text, &lines, line, &syntax, &finding.rule, &rest),
-        &expected(&|l| l == line),
-    );
-    // Inside a token over several lines, such as a raw string, no comment can stand: a
-    // suppression of the line the token starts on covers it.
-    let token = tree.checker.reader(&finding.path).and_then(|pack| token_lines(pack, &text, &lines, finding));
+    let mut found = first_that_works(places(&text, &lines, line, &syntax, &finding.rule, &rest), &expected(line));
+    // Where no comment can stand on the finding's line or above it, inside a start tag or a
+    // raw string over several lines, a suppression for the line it starts on covers it.
     if found.is_none()
-        && let Some((first, last)) = token
+        && let Some(first) = covering(finding)
     {
-        found = first_that_works(
-            places(&text, &lines, first, &syntax, &finding.rule, &rest),
-            &expected(&|l| l == first || (l > first && l <= last)),
-        );
+        found = first_that_works(places(&text, &lines, first, &syntax, &finding.rule, &rest), &expected(first));
     }
     if let Some((edited, at, comment)) = found {
         let now = fs::read(&file).map_err(|e| Error::Io(file.clone(), e))?;
@@ -167,7 +167,10 @@ pub(crate) fn suppress_in(
     // No comment suppresses the finding alone. Advise only what was checked to work: a
     // suppression of the rule in the whole file, or else an override in tx0.toml.
     let file_wide = format!("tx0: ignore-file[{}]{rest}", finding.rule);
-    let wide = first_that_works(places_for_file(&text, &lines, &syntax, &file_wide), &expected(&|_| true));
+    let mut others: Vec<_> =
+        before.findings.iter().filter(|f| f.rule != finding.rule).map(|f| (f.rule.clone(), f.identity)).collect();
+    others.sort();
+    let wide = first_that_works(places_for_file(&text, &lines, &syntax, &file_wide), &others);
     tree.sync();
     let advice = match wide {
         Some((_, at, comment)) => {
@@ -179,28 +182,6 @@ pub(crate) fn suppress_in(
         ),
     };
     Err(Error::Invalid(format!("found no place for a suppression of {id} that suppresses only it; {advice}")))
-}
-
-/// The first and last line of the token over several lines that `finding` starts inside,
-/// such as a raw string, from a parse of `text`.
-fn token_lines(
-    pack: &tx0_rule::LanguagePack,
-    text: &str,
-    lines: &LineIndex,
-    finding: &tx0_diagnostics::Finding,
-) -> Option<(u32, u32)> {
-    if pack.language.name == "text" {
-        return None;
-    }
-    let parsed = (pack.parse)(text.as_bytes());
-    if parsed.tokens().is_empty() {
-        return None;
-    }
-    let range = parsed.token_at_offset(finding.span.start).text_range();
-    let first = lines.line_column(range.start).0;
-    let last = lines.line_column(range.end).0;
-    (range.start < finding.span.start && first < lines.line_column(finding.span.start).0)
-        .then_some((first, last))
 }
 
 /// Edits that put a suppression of the whole file on a line of its own: at the top, or
