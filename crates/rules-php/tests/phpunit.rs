@@ -455,3 +455,58 @@ dd([1, 2]);
 ",
     );
 }
+
+#[test]
+fn code_after_test_skipped() {
+    example(
+        "code-after-test-skipped",
+        r#"<?php
+use PHPUnit\Framework\TestCase;
+
+class ImportTest extends TestCase
+{
+    public function testImports(): void
+    {
+        $this->markTestSkipped('needs the API');
+        $result = (new Importer())->run(); // want "this never runs: `markTestSkipped` before it throws"
+        $this->assertCount(3, $result);
+    }
+
+    public function testExports(): void
+    {
+        if (!extension_loaded('zip')) {
+            $this->markTestSkipped('needs zip');
+            return;
+        }
+        $this->assertTrue((new Exporter())->run());
+    }
+
+    public function testParses(): void
+    {
+        try {
+            (new Parser())->parse('{');
+            $this->fail('no exception');
+        } catch (ParseError $e) {
+            $this->assertSame(1, $e->getLine());
+        }
+        $this->markTestIncomplete('more cases');
+    }
+
+    public function testLater(): void
+    {
+        $this->markTestIncomplete();
+        self::assertTrue(false); // want "this never runs: `markTestIncomplete` before it throws"
+    }
+}
+
+class Report
+{
+    public function run(): void
+    {
+        $this->fail();
+        $this->log();
+    }
+}
+"#,
+    );
+}
