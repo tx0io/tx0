@@ -65,7 +65,8 @@ some types, ids of copies could name the wrong file, and some fixes broke the bu
 
 - Suppressions use the comment syntax of the file: `--` in SQL, `/* */` in CSS,
   `<!-- -->` in HTML, XML and Markdown, `{/* */}` between JSX elements, `{{- /* */}}` in
-  Helm templates, `{# #}` in Twig, `//` in Prisma and Protocol Buffers, `;` in INI files.
+  Helm templates, `{# #}` in Twig, `//` in Prisma and Protocol Buffers, `;` in INI files, and `/* */` in C, so files
+  built as C89 still compile.
   Nothing is written into JSON, MDX or files of unknown type; tx0 points to an override in
   tx0.toml instead. Several findings on one line, attributes of a multi-line XML tag, raw
   strings, template literals and multi-line macros can be suppressed.
