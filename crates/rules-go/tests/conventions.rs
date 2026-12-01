@@ -9,8 +9,9 @@ use tx0_diagnostics::Applicability;
 
 #[test]
 fn empty_interface_spelled_out() {
-    example(
+    common::example_on(
         "empty-interface-spelled-out",
+        "1.18",
         r#"package p
 
 func log(args ...interface{}) {} // want "`any` names the empty interface"
@@ -22,9 +23,13 @@ type Logger interface {
     );
     let text = "package p\n\nvar v interface{}\n";
     assert_eq!(
-        fixed("empty-interface-spelled-out", text),
+        fixes::fixed_on("empty-interface-spelled-out", "1.22", text),
         ("package p\n\nvar v any\n".to_owned(), vec![Applicability::Safe])
     );
+    // `any` needs Go 1.18; without a `go.mod` the version is not known.
+    for go in [Some("1.16"), Some(""), None] {
+        assert_eq!(common::count_on("empty-interface-spelled-out", go, text), 0, "{go:?}");
+    }
 }
 
 #[test]

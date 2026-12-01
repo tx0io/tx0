@@ -68,13 +68,13 @@ impl Fixed {
 pub(crate) fn run(
     target: &Target,
     options: &Options<'_>,
+    choice: &crate::check::Choice,
     context: &Context,
     out: &mut dyn Write,
 ) -> Result<(), Error> {
     let console = &context.console;
     let checker = checker();
-    let tree = Tree::open(&target.root, &checker, context, &crate::check::Choice::default())?
-        .with_recorded_rules(&options.ids);
+    let tree = Tree::open(&target.root, &checker, context, choice)?.with_recorded_rules(&options.ids);
     let fixed = compute(&tree, target, options)?;
     if !options.dry_run {
         write(&tree, &fixed)?;
@@ -229,11 +229,11 @@ fn named_fixes(
             _ if checked.changed.contains(&finding.path) => fixed.skipped.push((id, changed_reason())),
             None => fixed.skipped.push((id, "it has no fix; change the code by hand so that its message no longer holds, or suppress it with a reason if it is wrong".into())),
             Some(fix) if fix.applicability == Applicability::Suggestion => {
-                let diff = edit_hunks(&checked.text(&finding.path), &fix.edits, 0).unwrap_or_default();
+                let diff = named_diff(checked, finding, &fix.edits);
                 fixed.skipped.push((id, format!("its fix is a suggestion to complete by hand:\n{diff}")));
             }
             Some(fix) if options.named_safe_only && fix.applicability == Applicability::Unsafe => {
-                let diff = edit_hunks(&checked.text(&finding.path), &fix.edits, 0).unwrap_or_default();
+                let diff = named_diff(checked, finding, &fix.edits);
                 fixed.needs_unsafe.push(id.clone());
                 fixed.skipped.push((
                     id,
@@ -249,6 +249,12 @@ fn named_fixes(
         }
     }
     Ok(named)
+}
+
+/// The diff of a fix that is not applied, with the file it is in, as every diff names it.
+fn named_diff(checked: &Checked, finding: &Finding, edits: &[Edit]) -> String {
+    let hunks = edit_hunks(&checked.text(&finding.path), edits, 0).unwrap_or_default();
+    format!("--- a/{path}\n+++ b/{path}\n{hunks}", path = finding.path)
 }
 
 /// The fixes of a run, applied in memory.

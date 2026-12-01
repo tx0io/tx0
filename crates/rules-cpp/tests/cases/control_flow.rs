@@ -319,6 +319,26 @@ int pick(int n)
     return 0;
   }
 }
+
+enum class Kind { text, number };
+int size(Kind k)
+{
+  switch (k) {
+  case Kind::text:
+    return 1;
+  case Kind::number:
+    return 2;
+  }
+  switch (k) { // want "this `switch` has no `default` case"
+  case Kind::text:
+    return 1;
+  }
+  switch (static_cast<Align>(k)) {
+  case Align::left:
+    return 3;
+  }
+  return 0;
+}
 "#,
     );
 }
@@ -389,6 +409,15 @@ int both(int a, int b)
   }
   return 0;
 }
+
+template <typename T> int sized(T t)
+{
+  if constexpr (sizeof(T) > 4) {
+    if (t.big())
+      return 1;
+  }
+  return 0;
+}
 "#,
     );
 }
@@ -410,6 +439,15 @@ int check(int err)
   else
     err = 3;
   return err;
+}
+
+template <typename T> int text(T s)
+{
+  if constexpr (sizeof(T) == 0) {
+    return 0;
+  } else {
+    return s.size();
+  }
 }
 "#,
     );

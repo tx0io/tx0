@@ -90,6 +90,26 @@ function count_up($n)
         $more = fetch();
     }
 }
+
+function drain(array $processes, array $queue, array $seen)
+{
+    while ($processes) {
+        foreach ($processes as $i => $process) {
+            if ($process->done()) {
+                unset($processes[$i]);
+            }
+        }
+    }
+    while ($queue) {
+        handle(array_pop($queue));
+    }
+    while (count($seen) < 3) {
+        $seen[] = next_item();
+    }
+    while ($seen) { // want "the loop body never changes what its condition reads"
+        echo $seen[0];
+    }
+}
 "#,
     );
 }

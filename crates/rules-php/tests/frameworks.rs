@@ -147,11 +147,14 @@ fn raw_query_fragment_concatenation() {
     example(
         "raw-query-fragment-concatenation",
         r#"<?php
-function search($query, $name, $limit)
+function search($query, $name, $limit, $order, $alias, $a, $b)
 {
     $query->whereRaw("name = '$name'"); // want "this value is pasted into a raw query fragment"
     $query->whereRaw('name = ?', [$name]);
     $query->orderByRaw('score * ' . (int) $limit);
+    $query->whereRaw("($order > ? OR ($order = ? AND id > ?))", [$a, $a, $b]);
+    $query->selectRaw("count(*) as $alias");
+    $query->whereRaw("$order > $name", [$a]); // want "this value is pasted into a raw query fragment"
     return DB::raw('price * ' . $limit); // want "this value is pasted into a raw query fragment"
 }
 "#,

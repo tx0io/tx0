@@ -106,9 +106,9 @@ impl Options {
         };
         let level = take_text(args, "--level")?.map(level).transpose()?;
         let mut choice = crate::check::Choice::parse(args)?;
-        // `--changed --format agent` is how an agent checks its own changes, as the hook
-        // does: with the same security hints.
-        if format == Format::Agent && matches!(since, Some(Since::Head)) {
+        // The security hints of the checks of an agent's own changes, as the hook runs them,
+        // only when asked: the format changes how findings are shown, never which.
+        if take_flag(args, "--hints") {
             choice = choice.for_agent();
         }
         Ok(Self {
@@ -168,10 +168,14 @@ pub(crate) fn check(tree: &Tree<'_>, scope: &[String], options: &Options) -> Res
     timed(tree.context, "refresh changed", || index.refresh_paths(&mut walk, &paths))
         .map_err(|e| Error::Io(tree.root.clone(), e))?;
     drop(asking);
-    let mut checked = tree.check_index(&index, scope)?;
+    let mut checked = tree.check_index(&index, scope, true)?;
     let base = crate::progress::during(format!("checking the changed files as of {revision}"));
     checked.since = Some(timed(tree.context, "base", || changes::base(tree, changed)).map_err(usage)?);
     drop(base);
+    // Only the changed files were checked: copies of their findings elsewhere are known from
+    // the record.
+    let state = State::for_root(&tree.root, tree.context);
+    timed(tree.context, "recorded copies", || checked.regard_copies(&state.last));
     Ok(checked)
 }
 
@@ -181,7 +185,7 @@ pub(crate) fn select(tree: &Tree<'_>, checked: &Checked, options: &Options) -> R
     let previous = if options.delta { crate::last::load(&state.last) } else { None };
     if !tree.context.no_cache {
         crate::timed(tree.context, "save last run", || {
-            crate::last::save(&state.last, checked, &tree.source(), None);
+            crate::last::save(&state.last, checked, &tree.source(), None, &tree.runs());
         });
     }
     choose(tree, checked, options, previous)
@@ -613,6 +617,7 @@ fn gone_json(gone: &Gone) -> String {
         .field("message", &gone.message)
         .field("status", "fixed");
     w.field_number("line", gone.line.into()).field_number("column", gone.column.into());
+    w.field("type", "fixed");
     w.end_object();
     w.finish()
 }
@@ -654,6 +659,7 @@ pub(crate) fn skipped_lines(skipped: &[tx0_check::Skipped]) -> String {
         if !skipped.path.is_empty() {
             w.field("path", &skipped.path);
         }
+        w.field("type", "note");
         w.end_object();
         out.push_str(&w.finish());
         out.push('\n');

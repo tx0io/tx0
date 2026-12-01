@@ -80,7 +80,7 @@ struct Input {
 }
 
 /// The command the line for findings not shown names: it lists all of them.
-const ALL_COMMAND: &str = "tx0 check --changed --format agent --max-findings 0";
+const ALL_COMMAND: &str = "tx0 check --changed --hints --format agent --max-findings 0";
 
 /// Files after a shell command that are checked at most; the others are counted.
 const SHELL_FILES: usize = 20;
@@ -88,7 +88,9 @@ const SHELL_FILES: usize = 20;
 /// Writes the record of the last run, unless --no-cache says to store nothing.
 fn save_record(context: &Context, state: &State, checked: &Checked, tree: &Tree<'_>) {
     if !context.no_cache {
-        timed(context, "save last run", || last::save(&state.last, checked, &tree.source(), None));
+        timed(context, "save last run", || {
+            last::save(&state.last, checked, &tree.source(), None, &tree.runs());
+        });
     }
 }
 
