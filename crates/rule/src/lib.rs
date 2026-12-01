@@ -1143,8 +1143,7 @@ fn analyze_tree(
         .collect();
     let (directives, problems) = suppress::directives(&comments, text, &index);
     let lines: Vec<u32> = findings.iter().map(|f| index.line_column(f.span.start).0).collect();
-    let starts =
-        starts(pack, tree, &index, &findings, &lines);
+    let starts = starts(pack, tree, &index, &findings, &lines);
     let summary = summary.and_then(|flows| summary_of(pack, path, text, tree, &facts, flows));
     let positions = positions(text, &findings, &directives, &problems);
     (
@@ -1188,7 +1187,13 @@ fn starts(
 /// the finding, such as a raw string. Files of no language have none: their tokens are runs
 /// of lines.
 #[must_use]
-pub fn covering_line(pack: &LanguagePack, tree: &SyntaxTree, index: &LineIndex, offset: u32, line: u32) -> Option<u32> {
+pub fn covering_line(
+    pack: &LanguagePack,
+    tree: &SyntaxTree,
+    index: &LineIndex,
+    offset: u32,
+    line: u32,
+) -> Option<u32> {
     if pack.language.name == "text" || tree.tokens().is_empty() {
         return None;
     }
