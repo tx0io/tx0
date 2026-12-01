@@ -6,6 +6,88 @@ Notable changes to tx0 are listed here. The format follows
 
 ## Unreleased
 
+## 0.1.2 - 2026-12-01
+
+4847 rules: 1077 in `default` (the same as before), 1774 more in `recommended`, 1338 more
+in `strict` and 658 more in `all`. This release fixes what agent sessions on real
+repositories ran into: the hook and the final check disagreed, suppressions broke files of
+some types, ids of copies could name the wrong file, and some fixes broke the build.
+
+### Added
+
+- Security hints in the checks of an agent: the hook, `check_changed` and
+  `tx0 check --changed --hints` add the security packs of tier `recommended` with flow
+  analysis, except open redirects, as hints that do not block. `tx0 check`, the gate and CI
+  are unchanged. `[hook] security-hints = false` turns them off.
+- `[hook] profile` in tx0.toml sets a profile for the hook only; `profile = "none"` is
+  accepted.
+- Edits made through the shell are checked: `tx0 setup` adds hooks on Bash and
+  `run_shell_command` that check the files a command changed (at most 20).
+- The hook says when an edit fixed a finding ("fixed 1: ID"), when a file does not parse,
+  when tx0.toml cannot be read (exit 0, so the agent learns that nothing was checked), and
+  once per session how many findings in uncommitted files predate the session.
+- Minified `.js`, `.mjs`, `.cjs` and `.css` files are skipped, with a note.
+- Templated YAML files (Helm, Go templates) are named as not checked by the rules that read
+  their structure.
+- The cache removes trees unused for 30 days, trees of other versions unused for 7 days, and
+  temporary files an interrupted write left behind; the default budget follows the free
+  disk space. `tx0 cache prune` and `tx0 cache stats`.
+- Every line of `--format json` has a `type` (`finding`, `fixed`, `note`).
+- 3 rules in `recommended`: `json:duplicate-key`, `python:strip-with-word` and
+  `ts:nosql-where-built-from-strings`.
+
+### Changed
+
+- The hook, `check --changed`, `check_changed`, the gate and `explain` use one
+  configuration. The `agent` profile no longer turns packs off; it only limits the depth.
+  The profiles are ordered: `agent`, none, `ci`, `audit`, each a superset of the one before.
+- 17 rules moved to the pack they belong to, among them the ReDoS rules on input to
+  `security/denial-of-service` and `ts:nan-equality-test`, `python:length-sign-test` and
+  `go:shadowed-assertion-else` to `reliability`. Tiers and levels are unchanged.
+- A finding that is also in another file has a 12-symbol id that includes the file; other
+  ids are unchanged, and the ids 0.1.1 gave copies still resolve. An id that names several
+  copies is refused with their ids and files.
+- `tx0 fix --finding ID` applies a fix that may change behaviour only with `--unsafe`, as
+  the tool server does. `fix` takes `--tier`, `--profile` and `--use`.
+- `tx0 setup` writes files outside the repository only with `--user`, finds every language
+  tx0 checks, and writes a workflow with pinned actions, `persist-credentials: false` and a
+  timeout. `tx0 init` writes the tier as a comment.
+- `check --changed` reports the same findings in every format; the gate counts what `check`
+  reports for the project configuration.
+- A tool server started again continues the session of the one before (within 12 hours),
+  so `check_changed` keeps the edits made before a reconnect.
+- The tool server: `check_changed` returns line, column, source line and the fix as a diff;
+  `rules` with a path lists only the rules that run there, with filters and paging; `gate`
+  lists what fails; `fix` answers `applied: false` with a reason when only unsafe fixes
+  exist; `status` names what its last check was made with.
+
+### Fixed
+
+- Suppressions use the comment syntax of the file: `--` in SQL, `/* */` in CSS,
+  `<!-- -->` in HTML, XML and Markdown, `{/* */}` between JSX elements, `{{- /* */}}` in
+  Helm templates, `{# #}` in Twig, `//` in Prisma and Protocol Buffers, `;` in INI files.
+  Nothing is written into JSON, MDX or files of unknown type; tx0 points to an override in
+  tx0.toml instead. Several findings on one line, attributes of a multi-line XML tag, raw
+  strings, template literals and multi-line macros can be suppressed.
+- The markers `tx0 setup` writes into AGENTS.md and CLAUDE.md are not reported as
+  suppressions.
+- A suppression of a rule that did not run is not reported as matching no finding.
+- Existing flow findings in an edited file are no longer reported as new by the hook and
+  `check --changed`.
+- Fixes that broke code: `go:empty-interface-spelled-out` and other Go rules follow the Go
+  version in go.mod; `rust:bool-literal-comparison` reports only operands that are `bool`;
+  `cpp:constant-assignment-condition` does not take a macro before the condition for an
+  assignment; the `.empty()` fix is offered only for standard containers.
+- A hook answered by the daemon with an option that takes a value, such as `--block low`,
+  got no input and reported nothing.
+- Fewer false findings: NUnit's `Assert.ThrowsAsync`, `Optional.get()` after AssertJ checks,
+  Thymeleaf templates, `if constexpr`, complete `enum class` switches, constant shell, eval
+  and SQL strings in Python and TypeScript, Express sending objects, names used only after
+  `typeof` in types, exports reached through path aliases, and others.
+- In PHP, a comparison with an empty string or `null` no longer counts as checking input,
+  and the temporary path of an upload is not input.
+- A gorm handle returned by `GetDB()` from another package reaches the SQL rules.
+
 ## 0.1.1 - 2026-11-30
 
 4844 rules: 1077 in `default` (the same as in 0.1.0), 1771 more in `recommended`, 1338 more
