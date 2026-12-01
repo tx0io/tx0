@@ -94,14 +94,18 @@ fn defined_name(node: SyntaxNode<'_>) -> Option<String> {
 }
 
 /// Directories of caches, virtual environments, installed packages and build output,
-/// which hold code that is not the project's own.
+/// which hold code that is not the project's own, and `.semgrep`, whose files are the
+/// fixtures of linter rules, written to show the mistakes the rules find.
 fn skips(path: &str) -> bool {
     if tx0_rule::vendored::path(path) {
         return true;
     }
     let parts: Vec<&str> = path.split('/').collect();
     parts.iter().any(|part| {
-        matches!(*part, "__pycache__" | ".venv" | "venv" | "site-packages" | "node_modules" | ".tox")
+        matches!(
+            *part,
+            "__pycache__" | ".venv" | "venv" | "site-packages" | "node_modules" | ".tox" | ".semgrep"
+        )
     }) || parts.windows(2).any(|pair| pair == ["build", "lib"])
 }
 
@@ -152,10 +156,13 @@ mod tests {
             "venv/x.py",
             "lib/site-packages/x.py",
             "build/lib/p/m.py",
+            ".semgrep/correctness/django/filter-without-assignment.py",
         ] {
             assert!(skips(path), "{path}");
         }
-        for path in ["src/m.py", "build/m.py", "lib/build.py", "venvs/x.py", "tests/library/m.py"] {
+        for path in
+            ["src/m.py", "build/m.py", "lib/build.py", "venvs/x.py", "tests/library/m.py", "semgrep/rules.py"]
+        {
             assert!(!skips(path), "{path}");
         }
     }
