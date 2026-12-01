@@ -461,6 +461,12 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 self.set_tag(*dst, tag)
             }
             Inst::Call(call) => self.tag_call(call, self.body.list(call.dsts).first().copied()),
+            // `with Client() as c`: the object entered is, for the types the models know,
+            // the one the context manager's `__enter__` gives back.
+            Inst::Intrinsic { dst: Some(dst), name, args } if self.body.symbol(*name) == "py.enter" => {
+                let tag = self.body.list(*args).first().and_then(|a| self.tag(*a)).map(ToString::to_string);
+                self.set_tag(*dst, tag)
+            }
             _ => false,
         }
     }

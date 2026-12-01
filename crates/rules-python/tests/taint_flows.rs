@@ -14,6 +14,7 @@ import sqlite3
 
 from flask import Flask, request
 from sqlalchemy import delete, select, text
+from sqlmodel import text as sqlmodel_text
 
 from .db import User, find_user, find_page
 
@@ -38,6 +39,7 @@ def orm(session):
     name = request.args.get("name", "")
     session.execute(select(User).where(User.name == name))
     session.execute(delete(User).where(User.name == name))
+    session.exec(sqlmodel_text(f"SELECT * FROM users WHERE name = '{name}'"))  # want "input reaches the text of an SQL query through `sqlmodel.text`"
     return session.execute(text("SELECT * FROM users WHERE name = '" + name + "'"))  # want "input reaches the text of an SQL query through `sqlalchemy.text`"
 "#,
             ),
@@ -131,6 +133,7 @@ fn request_url_fetched() {
         &[(
             "proxy.py",
             r#"
+import httpx
 import requests
 from flask import request
 
@@ -139,6 +142,16 @@ def fetch():
     url = request.args["url"]
     requests.get(url, timeout=5)  # want "input reaches the address of an outgoing connection through `requests.get`"
     requests.get(f"https://api.example.org/items/{url}", timeout=5)
+
+
+async def fetch_async():
+    url = request.args["url"]
+    async with httpx.AsyncClient() as client:
+        await client.get(url)  # want "input reaches the address of an outgoing connection through `httpx.AsyncClient.get`"
+    with requests.Session() as session:
+        session.get(url, timeout=5)  # want "input reaches the address of an outgoing connection through `requests.Session.get`"
+    with open("/etc/hosts") as hosts:
+        requests.get(hosts.read(), timeout=5)
 "#,
         )],
     );

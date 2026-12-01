@@ -269,6 +269,8 @@ sink         sqlalchemy.text               arg0 sql
 sink         sqlalchemy.sql.text           arg0 sql
 sink         sqlalchemy.sql.expression.text arg0 sql
 sink         sqlalchemy.literal_column     arg0 sql
+sink         sqlmodel.text                 arg0 sql
+sink         sqlmodel.sql.expression.text  arg0 sql
 sink         psycopg2.sql.SQL              arg0 sql
 sink         psycopg.sql.SQL               arg0 sql
 sink         pandas.read_sql               arg0 sql
