@@ -42,6 +42,29 @@ class Store
 }
 "#,
     );
+    example(
+        "unawaited-async-call",
+        r#"
+using System;
+using System.Threading.Tasks;
+using NUnit.Framework;
+
+[TestFixture]
+public class StoreTests
+{
+    [Test]
+    public async Task Fails()
+    {
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await LoadAsync());
+        Assert.CatchAsync(async () => await LoadAsync());
+        LoadAsync(); // want "the task of `LoadAsync` is neither awaited nor kept"
+        await Task.Yield();
+    }
+
+    Task LoadAsync() => Task.CompletedTask;
+}
+"#,
+    );
 }
 #[test]
 fn async_lambda_as_action() {
