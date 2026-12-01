@@ -125,7 +125,10 @@ impl Rule for UndefinedName {
         for token in unknown {
             let name = token.parent();
             let text = token.text();
-            if IMPLICIT.contains(&text) || in_annotation(name) || excused(cx.text(), token.text_range().start)
+            if IMPLICIT.contains(&text)
+                || in_annotation(name)
+                || type_checking_only(name)
+                || excused(cx.text(), token.text_range().start)
             {
                 continue;
             }

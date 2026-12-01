@@ -53,8 +53,11 @@ const FUNCTIONS: [(&[u8], &[u8], usize); 7] = [
     (b"context", b"WithTimeoutCause", 1),
 ];
 
+/// A type of a package, by import path and name, with its fields of type `time.Duration`.
+type DurationFields = (&'static [u8], &'static [u8], &'static [&'static [u8]]);
+
 /// The types with fields of type `time.Duration`, with those fields.
-const FIELDS: [(&[u8], &[u8], &[&[u8]]); 4] = [
+const FIELDS: [DurationFields; 4] = [
     (b"net/http", b"Client", &[b"Timeout"]),
     (b"net/http", b"Server", &[b"ReadTimeout", b"ReadHeaderTimeout", b"WriteTimeout", b"IdleTimeout"]),
     (
@@ -86,10 +89,10 @@ impl Rule for DurationWithoutUnit {
         let mut found: Vec<(SyntaxNode<'_>, String)> = Vec::new();
         for call in cx.nodes_of(CALL_EXPR) {
             if let Some(f) = called(&scopes, call) {
-                if let Some(&(_, name, at)) = FUNCTIONS.iter().find(|(p, n, _)| (*p, *n) == f) {
-                    if let Some(n) = arguments(call).get(at).copied().filter(|a| small(*a)) {
-                        found.push((n, format!("`{}` is given", String::from_utf8_lossy(name))));
-                    }
+                if let Some(&(_, name, at)) = FUNCTIONS.iter().find(|(p, n, _)| (*p, *n) == f)
+                    && let Some(n) = arguments(call).get(at).copied().filter(|a| small(*a))
+                {
+                    found.push((n, format!("`{}` is given", String::from_utf8_lossy(name))));
                 }
                 continue;
             }
@@ -100,10 +103,10 @@ impl Rule for DurationWithoutUnit {
             if called(&scopes, unparen(receiver)) != Some((b"time", b"Now")) {
                 continue;
             }
-            if let [n] = arguments(call).as_slice() {
-                if small(*n) {
-                    found.push((*n, format!("`{}` is given", String::from_utf8_lossy(method))));
-                }
+            if let [n] = arguments(call).as_slice()
+                && small(*n)
+            {
+                found.push((*n, format!("`{}` is given", String::from_utf8_lossy(method))));
             }
         }
         for compare in cx.nodes_of(BINARY_EXPR) {

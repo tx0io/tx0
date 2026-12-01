@@ -50,7 +50,7 @@ impl Rule for ComparisonOrLiteral {
     fn check(&self, cx: &mut Context<'_>) {
         let mut conditions = Vec::new();
         for kind in [IF_STMT, ELIF_CLAUSE, WHILE_STMT, ASSERT_STMT, COMP_IF] {
-            conditions.extend(cx.nodes_of(kind).filter_map(|n| n.first_child()));
+            conditions.extend(cx.nodes_of(kind).filter_map(tx0_syntax::SyntaxNode::first_child));
         }
         conditions.extend(cx.nodes_of(CONDITIONAL_EXPR).filter_map(|n| n.children().nth(1)));
         conditions.sort_by_key(|n| n.id());

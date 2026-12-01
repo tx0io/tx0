@@ -53,7 +53,7 @@ impl Rule for DjangoPickleSessions {
                 continue;
             }
             let Some(class) = string_value(*value) else { continue };
-            if !class.value.rsplit(|&c| c == b'.').next().is_some_and(|last| last == b"PickleSerializer") {
+            if class.value.rsplit(|&c| c == b'.').next().is_none_or(|last| last != b"PickleSerializer") {
                 continue;
             }
             cx.report(*value, "sessions are stored as pickles, so a forged session runs code on the server")
