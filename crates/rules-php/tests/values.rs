@@ -66,6 +66,18 @@ if (md5($password) == $stored) { // want "a hash is compared loosely"
 }
 $same = hash_equals($stored, md5($password));
 $strict = sha1($a) === $b;
+
+function verify($payload, $signature, $other)
+{
+    $expected = md5($payload . 'secret');
+    if ($expected == $signature) { // want "a hash is compared loosely"
+        return true;
+    }
+    $digest = md5($payload);
+    $digest = strtoupper($digest);
+    $counted = count($other);
+    return $digest == $signature || $counted == 2 || $expected === $signature;
+}
 "#,
     );
 }
