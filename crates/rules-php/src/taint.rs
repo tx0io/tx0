@@ -3,9 +3,11 @@
 //! Request input is read from the superglobals `$_GET`, `$_POST`, `$_REQUEST`, `$_COOKIE`
 //! and `$_FILES`, from the headers and paths in `$_SERVER`, from `php://input`, and from
 //! the request objects of the common frameworks (`$request->input(...)`,
-//! `$request->query->get(...)`). An expression carries input when input reaches it through
+//! `$request->query->get(...)`), from Laravel's `request('q')` helper and `Request`
+//! facade, and from the fields Laravel's request reads as properties (`$request->q`, see
+//! [`request_property`]). An expression carries input when input reaches it through
 //! concatenation, interpolation, indexing, `??`, the conditional operator, a few string
-//! functions that pass their argument on, or a local variable whose last assignment
+//! functions that pass their argument on, Laravel's path helpers such as `storage_path`, or a local variable whose last assignment
 //! before the expression, in the same function, carries input. Any other call, and casts
 //! to numbers and booleans, end the flow: the call may well escape or check the value,
 //! and a rule that knew nothing better would report every use of every function. In
@@ -29,7 +31,8 @@ use tx0_rule::Context;
 use tx0_syntax::{NodeId, SyntaxNode, SyntaxTree};
 
 use crate::syntax::{
-    Call, FUNCTIONS, jumps, method_name, same_tokens_any_case, string_value, unparen, variable_name,
+    Call, FUNCTIONS, jumps, method_name, plain_name, same_tokens_any_case, string_value, unparen,
+    variable_name,
 };
 
 /// How many assignments a search follows back from one expression.
@@ -107,7 +110,8 @@ pub fn input<'a>(cx: &Context<'a>, expr: SyntaxNode<'a>) -> Option<SyntaxNode<'a
     let guards = cx.shared(|_| {
         Guards::of([IF_STMT, ELSEIF_CLAUSE, CONDITIONAL_EXPR].into_iter().flat_map(|k| cx.nodes_of(k)))
     });
-    let search = Search { assignments: &assignments, guards: &guards, steps: Cell::new(STEPS) };
+    let laravel = cx.text_has("Illuminate\\");
+    let search = Search { assignments: &assignments, guards: &guards, steps: Cell::new(STEPS), laravel };
     find(&search, expr, expr.text_range().start, DEPTH)
 }
 
@@ -120,6 +124,8 @@ struct Search<'s> {
     assignments: &'s Assignments,
     guards: &'s Guards,
     steps: Cell<u32>,
+    /// Whether the file imports from Laravel, whose requests read fields as properties.
+    laravel: bool,
 }
 
 /// A condition that checks values: the values it checks and the text where their uses
@@ -335,6 +341,10 @@ fn find<'a>(facts: &Search<'_>, expr: SyntaxNode<'a>, at: u32, depth: u32) -> Op
             {
                 return Some(expr);
             }
+            // Laravel's `request('q')`, which reads the field, or every field with an array.
+            if call.name() == "request" && call.arg_count() > 0 {
+                return Some(expr);
+            }
             if call.name() == "sprintf" {
                 let strings = call.arg(0).and_then(string_value).map(|f| string_arguments(&f));
                 return call.args().enumerate().skip(1).find_map(|(i, a)| {
@@ -348,6 +358,8 @@ fn find<'a>(facts: &Search<'_>, expr: SyntaxNode<'a>, at: u32, depth: u32) -> Op
             None
         }
         METHOD_CALL => framework_input(expr),
+        STATIC_CALL => facade_input(expr),
+        PROPERTY_FETCH => request_property(expr, facts.laravel),
         _ => None,
     }
 }
@@ -431,7 +443,129 @@ fn framework_input(call: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
         CALL_EXPR => Call::of(receiver).is_some_and(|c| c.name() == "request" && c.arg_count() == 0),
         _ => false,
     };
+    let field = call.child(ARG_LIST).and_then(|a| a.first_child()).and_then(string_value);
+    if request && field.is_some_and(|f| validated(call, &f)) {
+        return None;
+    }
     request.then_some(call)
+}
+
+/// Whether the function around `read` validates the request field `field` before it, with
+/// a rule that limits what the field can hold: `$request->validate(['sort' =>
+/// 'in:name,date'])`, `$this->validate($request, [...])` or `Validator::make(...)`. Rules
+/// such as `required` or `string` let any text through and do not count.
+fn validated(read: SyntaxNode<'_>, field: &str) -> bool {
+    let Some(function) = read.ancestors().find(|a| FUNCTIONS.contains(&a.kind()) && a.kind() != ARROW_FN)
+    else {
+        return false;
+    };
+    let at = read.text_range().start;
+    function.descendants().filter(|d| matches!(d.kind(), METHOD_CALL | STATIC_CALL)).any(|call| {
+        if call.text_range().end > at {
+            return false;
+        }
+        let validates = match method_name(call).as_deref() {
+            Some("validate" | "validatewithbag") => true,
+            Some("make") => call.first_child().and_then(plain_name).is_some_and(|n| n.ends_with("validator")),
+            _ => false,
+        };
+        validates
+            && call.descendants().filter(|d| d.kind() == ARRAY_ELEMENT).any(|element| {
+                let mut parts = element.children();
+                let (Some(key), Some(rules)) = (parts.next(), parts.next()) else { return false };
+                let named = string_value(key).is_some_and(|k| {
+                    k == field || k.strip_prefix(field).is_some_and(|rest| rest.starts_with('.'))
+                });
+                let rules = String::from_utf8_lossy(rules.text()).to_ascii_lowercase();
+                named && LIMITING.iter().any(|r| rules.contains(r))
+            })
+    })
+}
+
+/// Validation rules of Laravel after which a field holds a number, a date, one of fixed
+/// values or text that matches a pattern.
+const LIMITING: [&str; 15] = [
+    "regex:",
+    "in:",
+    "integer",
+    "numeric",
+    "uuid",
+    "ulid",
+    "alpha",
+    "boolean",
+    "date",
+    "exists:",
+    "rule::in",
+    "rule::exists",
+    "enum",
+    "digits",
+    "decimal",
+];
+
+/// `Request::input('q')` and the other reads of Laravel's `Request` facade, written with
+/// its short name or in full.
+fn facade_input(call: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    let class = call.first_child().and_then(plain_name)?;
+    if class != "request" && class != "illuminate\\support\\facades\\request" {
+        return None;
+    }
+    let name = method_name(call)?;
+    matches!(
+        name.as_str(),
+        "input" | "get" | "post" | "query" | "cookie" | "header" | "all" | "string" | "str"
+    )
+    .then_some(call)
+}
+
+/// `$request->name`: Laravel's request reads a field of the input, or a parameter of the
+/// route, for a property it does not declare. Counted only in a file that imports from
+/// Laravel, on `request()` or on a variable that a parameter declares as `Request`; the
+/// properties of the request itself, as `$request->query`, are not fields. A form request
+/// such as `StoreSongRequest` validates its fields with rules in another file, so its
+/// properties are left alone, and so are fields the function [`validated`].
+fn request_property(fetch: SyntaxNode<'_>, laravel: bool) -> Option<SyntaxNode<'_>> {
+    if !laravel {
+        return None;
+    }
+    if fetch.parent().is_some_and(|p| p.kind() == ASSIGN_EXPR && p.first_child() == Some(fetch)) {
+        return None;
+    }
+    let property = fetch.child_tokens().filter(|t| t.kind() == IDENT).last()?;
+    if fetch.children().nth(1).is_some()
+        || matches!(
+            property.text(),
+            b"attributes" | b"request" | b"query" | b"server" | b"files" | b"cookies" | b"headers"
+        )
+    {
+        return None;
+    }
+    let receiver = fetch.first_child()?;
+    let request = match receiver.kind() {
+        CALL_EXPR => Call::of(receiver).is_some_and(|c| c.name() == "request" && c.arg_count() == 0),
+        VARIABLE => variable_name(receiver).is_some_and(|name| declared_request(receiver, name)),
+        _ => false,
+    };
+    let field = String::from_utf8_lossy(property.text()).into_owned();
+    (request && !validated(fetch, &field)).then_some(fetch)
+}
+
+/// Whether a function around `at` declares the parameter `$name` as `Request`.
+fn declared_request(at: SyntaxNode<'_>, name: &str) -> bool {
+    for function in at.ancestors().filter(|a| FUNCTIONS.contains(&a.kind())) {
+        let param = function
+            .child(PARAM_LIST)
+            .into_iter()
+            .flat_map(SyntaxNode::children)
+            .find(|p| p.kind() == PARAM && p.child(VARIABLE).and_then(variable_name) == Some(name));
+        if let Some(param) = param {
+            return param.children().find(|c| c.kind() == NAMED_TYPE).is_some_and(|t| {
+                let text = String::from_utf8_lossy(t.text()).to_ascii_lowercase();
+                let short = text.rsplit('\\').next().unwrap_or(&text);
+                short == "request"
+            });
+        }
+    }
+    false
 }
 
 fn contains(tree: &SyntaxTree, outer: NodeId, inner: SyntaxNode<'_>) -> bool {
@@ -445,7 +579,7 @@ fn contains(tree: &SyntaxTree, outer: NodeId, inner: SyntaxNode<'_>) -> bool {
 const REQUEST: [&str; 5] = ["_GET", "_POST", "_REQUEST", "_COOKIE", "_FILES"];
 
 /// Functions that return their argument, or a piece or reformatting of it, unescaped.
-const PASSING: [&str; 26] = [
+const PASSING: [&str; 34] = [
     "trim",
     "ltrim",
     "rtrim",
@@ -472,4 +606,13 @@ const PASSING: [&str; 26] = [
     "nl2br",
     "wp_unslash",
     "stripcslashes",
+    // Laravel's helpers that put a relative path under a directory of the application.
+    "base_path",
+    "storage_path",
+    "public_path",
+    "resource_path",
+    "app_path",
+    "database_path",
+    "config_path",
+    "lang_path",
 ];

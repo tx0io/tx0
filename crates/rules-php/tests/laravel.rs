@@ -1,0 +1,210 @@
+//! Request input of Laravel applications: the fields its request reads as properties, the
+//! `request()` helper and `Request` facade, and the sinks of the framework.
+
+mod common;
+
+use common::example;
+
+#[test]
+fn request_properties_are_input_in_laravel_code() {
+    example(
+        "sql-from-request",
+        r#"<?php
+namespace App\Http\Controllers;
+
+use App\Http\Requests\DeleteSongRequest;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class SongController
+{
+    public function destroy(Request $request)
+    {
+        DB::statement("DELETE FROM songs WHERE id = {$request->id}"); // want "request input from `$request->id` reaches the SQL query"
+        DB::statement('DELETE FROM songs WHERE id = ?', [$request->id]);
+        return DB::select('SELECT * FROM songs WHERE title = ' . $request->title); // want "request input from `$request->title` reaches the SQL query"
+    }
+
+    public function purge(DeleteSongRequest $request)
+    {
+        // A form request validates its fields with rules in another file.
+        $ids = $request->ids;
+        DB::unprepared("DELETE FROM songs WHERE id IN ($ids)");
+        DB::unprepared("DELETE FROM songs WHERE id IN ({$request->input('ids')})"); // want "request input from `$request->input('ids')` reaches the SQL query"
+    }
+
+    public function validated(Request $request)
+    {
+        $request->validate(['year' => 'required|integer', 'sort' => ['required', Rule::in(['title', 'year'])], 'q' => 'required|string']);
+        DB::select("SELECT * FROM songs WHERE year = {$request->year} ORDER BY {$request->input('sort')}");
+        DB::select("SELECT * FROM songs WHERE title = '{$request->q}'"); // want "request input from `$request->q` reaches the SQL query"
+    }
+
+    public function bags(Request $request)
+    {
+        // The properties of the request itself are not fields.
+        return DB::select('SELECT ' . $request->query . ' FROM songs');
+    }
+
+    public function closure()
+    {
+        return fn (Request $request) => DB::select("SELECT * FROM t WHERE a = '$request->a'"); // want "request input from `$request->a` reaches the SQL query"
+    }
+
+    public function helper()
+    {
+        DB::select('SELECT * FROM t WHERE a = ' . request('a')); // want "request input from `request('a')` reaches the SQL query"
+        DB::select('SELECT * FROM t WHERE a = ' . request()->a); // want "request input from `request()->a` reaches the SQL query"
+        DB::connection('legacy')->select('SELECT * FROM t WHERE a = ' . request('a')); // want "request input from `request('a')` reaches the SQL query"
+    }
+
+    public function builder(Request $request)
+    {
+        // The query builder quotes columns and binds values.
+        DB::table('songs')->select($request->input('column'))->get();
+        DB::table('songs')->where('id', $request->id)->update(['title' => $request->title]);
+        DB::table('songs')->delete($request->id);
+    }
+
+    public function other($request, Song $song)
+    {
+        // Untyped, or not a request: the properties are its own.
+        DB::select('SELECT * FROM t WHERE a = ' . $request->a);
+        DB::select('SELECT * FROM t WHERE a = ' . $song->title);
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn the_request_facade_is_input() {
+    example(
+        "sql-from-request",
+        r#"<?php
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Request;
+
+function search()
+{
+    return DB::select('SELECT * FROM t WHERE a = ' . Request::input('a')); // want "request input from `Request::input('a')` reaches the SQL query"
+}
+"#,
+    );
+}
+
+#[test]
+fn request_properties_need_laravel() {
+    example(
+        "sql-from-request",
+        r#"<?php
+namespace Acme\Api;
+
+class Client
+{
+    public function send(Request $request, $db)
+    {
+        return $db->query('SELECT * FROM t WHERE a = ' . $request->name);
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn laravel_commands_from_request() {
+    example(
+        "command-from-request",
+        r#"<?php
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Process;
+use Illuminate\Support\Facades\Route;
+
+Route::post('ping', function (Request $request) {
+    exec('ping -c 1 ' . $request->host, $out); // want "request input from `$request->host` reaches the shell command"
+    Process::run('ping -c 1 ' . $request->host); // want "request input from `$request->host` reaches the shell command"
+    Process::timeout(10)->run("ping -c 1 {$request->input('host')}"); // want "request input from `$request->input('host')` reaches the shell command"
+    Process::run(['ping', '-c', '1', $request->host]);
+    Process::run('ping -c 1 ' . escapeshellarg($request->host));
+    return shell_exec(request('cmd')); // want "request input from `request('cmd')` reaches the shell command"
+});
+"#,
+    );
+}
+
+#[test]
+fn laravel_urls_from_request() {
+    example(
+        "fetch-url-from-request",
+        r#"<?php
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+
+function preview(Request $request)
+{
+    $a = Http::get($request->url); // want "request input from `$request->url` reaches the URL the server fetches"
+    $b = Http::withToken('t')->timeout(5)->get($request->input('url')); // want "request input from `$request->input('url')` reaches the URL the server fetches"
+    $c = Http::withToken('t')->get('https://api.example.com/items', ['q' => $request->q]);
+    $d = Http::get("https://api.example.com/items/{$request->id}");
+    $e = Http::get(config('services.api') . '/items/' . $request->id);
+    $f = Http::get('https://' . $request->host . '/status'); // want "request input from `$request->host` reaches the URL the server fetches"
+    $g = Http::post("http://{$request->input('host')}/hook"); // want "request input from `$request->input('host')` reaches the URL the server fetches"
+    return [$a, $b, $c, $d, $e, $f, $g];
+}
+"#,
+    );
+}
+
+#[test]
+fn laravel_paths_from_request() {
+    example(
+        "path-from-request",
+        r#"<?php
+use Illuminate\Http\Request;
+
+function export(Request $request)
+{
+    $a = file_get_contents($request->url); // want "request input from `$request->url` reaches the file path or URL"
+    $b = file_get_contents(storage_path('exports/' . $request->input('file'))); // want "request input from `$request->input('file')` reaches the file path or URL"
+    $c = file_get_contents(storage_path('exports/' . basename($request->input('file'))));
+    return response()->download(storage_path('exports/' . $request->input('file'))); // want "request input from `$request->input('file')` reaches the file path or URL"
+}
+
+function report()
+{
+    return response()->file(storage_path('reports/summary.pdf'));
+}
+"#,
+    );
+}
+
+#[test]
+fn laravel_includes_from_request() {
+    example(
+        "include-from-request",
+        r#"<?php
+use Illuminate\Http\Request;
+
+function plugin(Request $request)
+{
+    include base_path('plugins/' . $request->input('name') . '.php'); // want "request input from `$request->input('name')` reaches the included file"
+    include base_path('plugins/core.php');
+}
+"#,
+    );
+}
+
+#[test]
+fn mass_assignment_of_all_but_some_fields() {
+    example(
+        "mass-assignment-from-request",
+        r#"<?php
+function update($request, $user)
+{
+    $user->forceFill($request->except('_token'))->save(); // want "`forcefill` receives every field of the request"
+    $user->fill($request->except(['_token', 'is_admin'])); // want "`fill` receives every field of the request"
+    $user->fill($request->only(['name', 'email']));
+}
+"#,
+    );
+}

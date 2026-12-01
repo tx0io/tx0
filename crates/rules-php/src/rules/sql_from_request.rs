@@ -4,13 +4,16 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::{info, report_input};
-use crate::syntax::{Call, calls, method_name};
+use crate::syntax::{Call, calls, method_name, plain_name, variable_name};
 
 /// `mysqli_query($db, "SELECT * FROM users WHERE id = $_GET[id]")`: an SQL query built
 /// from what the request sent lets the sender change the query. The query functions of
 /// the `mysqli`, `mysql`, `pg` and `sqlite` extensions, the `query`, `exec` and `prepare`
 /// methods of PDO and similar objects, `WordPress`'s `$wpdb` methods and the raw-query
-/// methods of Laravel's query builder are checked; values belong in bound parameters.
+/// methods of Laravel's query builder and the `DB` facade (`DB::select`, `DB::statement`,
+/// `DB::unprepared` and the like), Doctrine's DBAL (`executeQuery`, `fetchAllAssociative`
+/// and the like), `createQuery` and the conditions of its query builder (`where`,
+/// `andWhere`, `having`, ...) are checked; values belong in bound parameters.
 /// Input that a condition checked on the way, as a table prefix matched against a
 /// pattern with `preg_match` before the query, and numbers put in with `%d` of
 /// `sprintf`, do not count.
@@ -60,6 +63,76 @@ const METHODS: [&str; 17] = [
     "statement",
 ];
 
+/// The methods of Laravel's database connection that run the SQL text they are given.
+/// The query builder has methods of the same names that take columns or values, so these
+/// count only on the `DB` facade or a connection it returns.
+const DATABASE: [&str; 9] = [
+    "select",
+    "selectone",
+    "scalar",
+    "cursor",
+    "insert",
+    "update",
+    "delete",
+    "unprepared",
+    "affectingstatement",
+];
+
+/// The methods of Doctrine's DBAL connection that run SQL text, and the entity manager's
+/// `createQuery`, which takes DQL.
+const DOCTRINE: [&str; 11] = [
+    "executequery",
+    "executestatement",
+    "executeupdate",
+    "fetchallassociative",
+    "fetchassociative",
+    "fetchallnumeric",
+    "fetchnumeric",
+    "fetchone",
+    "fetchfirstcolumn",
+    "fetchallkeyvalue",
+    "createquery",
+];
+
+/// The methods of Doctrine's query builder whose argument is a DQL or SQL condition.
+const CONDITIONS: [&str; 6] = ["where", "andwhere", "orwhere", "having", "andhaving", "orhaving"];
+
+/// Whether a call is made on Doctrine's query builder: at the end of a chain through
+/// `createQueryBuilder(...)`, or on a variable named `$qb` or `$queryBuilder`. Laravel's
+/// builder has methods of the same names, which take a column and a value.
+fn on_query_builder(call: SyntaxNode<'_>) -> bool {
+    let mut current = call.first_child();
+    while let Some(node) = current {
+        if node.kind() != METHOD_CALL {
+            return variable_name(node)
+                .is_some_and(|v| v.eq_ignore_ascii_case("qb") || v.eq_ignore_ascii_case("querybuilder"));
+        }
+        if method_name(node).as_deref() == Some("createquerybuilder") {
+            return true;
+        }
+        current = node.first_child();
+    }
+    false
+}
+
+/// Whether a call is made on Laravel's `DB` facade, `DB::select(...)`, or on a connection
+/// it names, `DB::connection('x')->select(...)`.
+fn on_database(call: SyntaxNode<'_>) -> bool {
+    let facade = |n: SyntaxNode<'_>| {
+        plain_name(n).is_some_and(|c| c == "db" || c == "illuminate\\support\\facades\\db")
+    };
+    let Some(receiver) = call.first_child() else { return false };
+    match call.kind() {
+        STATIC_CALL => facade(receiver),
+        METHOD_CALL => {
+            receiver.kind() == STATIC_CALL
+                && method_name(receiver).as_deref() == Some("connection")
+                && receiver.first_child().is_some_and(facade)
+        }
+        _ => false,
+    }
+}
+
 impl Rule for SqlFromRequest {
     fn info(&self) -> &RuleInfo {
         &self.0
@@ -75,7 +148,11 @@ impl Rule for SqlFromRequest {
         let methods: Vec<_> = [METHOD_CALL, STATIC_CALL].into_iter().flat_map(|k| cx.nodes_of(k)).collect();
         for call in methods {
             let Some(name) = method_name(call) else { continue };
-            if !METHODS.contains(&name.as_str()) {
+            let sql = METHODS.contains(&name.as_str())
+                || DOCTRINE.contains(&name.as_str())
+                || DATABASE.contains(&name.as_str()) && on_database(call)
+                || CONDITIONS.contains(&name.as_str()) && on_query_builder(call);
+            if !sql {
                 continue;
             }
             if let Some(arg) = call.children().last().and_then(tx0_syntax::SyntaxNode::first_child) {
