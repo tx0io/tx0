@@ -266,7 +266,7 @@ class Child(Base):
     );
     assert_eq!(
         fixed("explicit-super-arguments", "class A(B):\n    def f(self):\n        super(A, self).f()\n"),
-        ("class A(B):\n    def f(self):\n        super().f()\n".to_owned(), vec![Applicability::Safe])
+        ("class A(B):\n    def f(self):\n        super().f()\n".to_owned(), vec![Applicability::Unsafe])
     );
 }
 

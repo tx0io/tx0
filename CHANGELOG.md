@@ -6,6 +6,14 @@ Notable changes to tx0 are listed here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- Only rules of tier `default` have safe fixes. A fix that a rule of another tier calls
+  safe is now unsafe, so `tx0 fix`, the `fix` tool and the safe-fix key of `tx0 ui` and
+  `tx0 live` apply it only with `--unsafe`, `unsafe: true` or a confirmation. Such fixes
+  broke code in some places (an overload, a recursion in `is_empty` or `eq`, a language
+  version below what the fix needs).
+
 ## 0.1.2 - 2026-12-01
 
 4847 rules: 1077 in `default` (the same as before), 1774 more in `recommended`, 1338 more

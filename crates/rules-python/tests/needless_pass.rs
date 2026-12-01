@@ -30,5 +30,5 @@ class Empty:
 fn fixes_needless_pass() {
     let before = "def f(x):\n    x()\n    pass\n    pass  # later\n";
     let after = "def f(x):\n    x()\n    # later\n";
-    assert_eq!(fixed("needless-pass", before), (after.to_owned(), vec![Applicability::Safe; 2]));
+    assert_eq!(fixed("needless-pass", before), (after.to_owned(), vec![Applicability::Unsafe; 2]));
 }

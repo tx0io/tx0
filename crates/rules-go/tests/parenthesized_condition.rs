@@ -31,5 +31,5 @@ func f(x int) int {
 fn fixes_remove_the_parentheses() {
     let text = "package p\n\nfunc f(x int) bool {\n\tif (x > 0) {\n\t\treturn true\n\t}\n\treturn false\n}\n";
     let after = "package p\n\nfunc f(x int) bool {\n\tif x > 0 {\n\t\treturn true\n\t}\n\treturn false\n}\n";
-    assert_eq!(fixed("parenthesized-condition", text), (after.to_owned(), vec![Applicability::Safe]));
+    assert_eq!(fixed("parenthesized-condition", text), (after.to_owned(), vec![Applicability::Unsafe]));
 }

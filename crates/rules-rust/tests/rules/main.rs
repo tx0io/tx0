@@ -214,6 +214,7 @@ mod uninitialized_memory;
 mod unit_error_type;
 mod unit_return_type;
 mod unreadable_literal;
+mod unsafe_fixes_outside_default;
 mod unused_async;
 mod unwrap_after_check;
 mod unwrap_after_failed_check;

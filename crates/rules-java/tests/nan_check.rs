@@ -24,12 +24,12 @@ mod fixes;
 
 #[test]
 fn nan_check_fixes() {
-    use tx0_diagnostics::Applicability::Safe;
+    use tx0_diagnostics::Applicability::Unsafe;
     let text = "class A {\n  boolean f(double d, float g) {\n    return d != d || g == g;\n  }\n}\n";
     let (out, applicabilities) = fixes::fixed("nan-check", text);
     assert_eq!(
         out,
         "class A {\n  boolean f(double d, float g) {\n    return Double.isNaN(d) || !Float.isNaN(g);\n  }\n}\n"
     );
-    assert_eq!(applicabilities, [Safe, Safe]);
+    assert_eq!(applicabilities, [Unsafe, Unsafe]);
 }

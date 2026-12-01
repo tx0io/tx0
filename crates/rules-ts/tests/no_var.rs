@@ -29,7 +29,7 @@ mod fixes;
 
 #[test]
 fn no_var_fixes() {
-    use tx0_diagnostics::Applicability::{Safe, Unsafe};
+    use tx0_diagnostics::Applicability::Unsafe;
     let text = "\
 export {};
 var a = 1;
@@ -49,7 +49,7 @@ function f(x: number) {
 }
 ";
     let (_, applicabilities) = fixes::fixed("no-var", text);
-    assert_eq!(applicabilities, [Safe, Safe, Unsafe, Unsafe, Unsafe]);
+    assert_eq!(applicabilities, [Unsafe, Unsafe, Unsafe, Unsafe, Unsafe]);
     let (out, applicabilities) = fixes::fixed("no-var", "var a = 1;\n");
     assert_eq!((out.as_str(), applicabilities.as_slice()), ("let a = 1;\n", &[Unsafe][..]));
 }

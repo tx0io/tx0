@@ -298,7 +298,7 @@ func f(n int) {
     );
     let text = "package p\n\nimport \"fmt\"\n\nfunc f(n int) { fmt.Print(fmt.Sprintf(\"%d\", n)) }\n";
     let after = "package p\n\nimport \"fmt\"\n\nfunc f(n int) { fmt.Printf(\"%d\", n) }\n";
-    assert_eq!(fixed("print-of-sprintf", text), (after.to_owned(), vec![Applicability::Safe]));
+    assert_eq!(fixed("print-of-sprintf", text), (after.to_owned(), vec![Applicability::Unsafe]));
 }
 
 #[test]
@@ -324,7 +324,7 @@ func f(n *big.Int) (string, []byte, string) {
     let text =
         "package p\n\nimport \"bytes\"\n\nfunc f(buf *bytes.Buffer) string { return string(buf.Bytes()) }\n";
     let after = "package p\n\nimport \"bytes\"\n\nfunc f(buf *bytes.Buffer) string { return buf.String() }\n";
-    assert_eq!(fixed("buffer-conversion", text), (after.to_owned(), vec![Applicability::Safe]));
+    assert_eq!(fixed("buffer-conversion", text), (after.to_owned(), vec![Applicability::Unsafe]));
 }
 
 #[test]
@@ -343,7 +343,7 @@ func f(n int) ([]int, chan int, []int) {
     );
     let text = "package p\n\nvar s = make([]int, 4, 4)\n";
     let after = "package p\n\nvar s = make([]int, 4)\n";
-    assert_eq!(fixed("redundant-make-capacity", text), (after.to_owned(), vec![Applicability::Safe]));
+    assert_eq!(fixed("redundant-make-capacity", text), (after.to_owned(), vec![Applicability::Unsafe]));
 }
 
 #[test]
@@ -363,7 +363,7 @@ func g(s, t []int) []int {
     );
     let text = "package p\n\nfunc f(s []int) []int { return s[1:len(s)] }\n";
     let after = "package p\n\nfunc f(s []int) []int { return s[1:] }\n";
-    assert_eq!(fixed("slice-to-length", text), (after.to_owned(), vec![Applicability::Safe]));
+    assert_eq!(fixed("slice-to-length", text), (after.to_owned(), vec![Applicability::Unsafe]));
 }
 
 #[test]
@@ -381,7 +381,7 @@ func f(c chan int) {
     );
     let text = "package p\n\nfunc f() {\n\tfor true {\n\t}\n}\n";
     let after = "package p\n\nfunc f() {\n\tfor {\n\t}\n}\n";
-    assert_eq!(fixed("for-true", text), (after.to_owned(), vec![Applicability::Safe]));
+    assert_eq!(fixed("for-true", text), (after.to_owned(), vec![Applicability::Unsafe]));
 }
 
 #[test]
@@ -400,7 +400,7 @@ func f(err error, role string) bool {
     );
     let text = "package p\n\nfunc f(n int) bool { return 3 == n }\n";
     let after = "package p\n\nfunc f(n int) bool { return n == 3 }\n";
-    assert_eq!(fixed("yoda-condition", text), (after.to_owned(), vec![Applicability::Safe]));
+    assert_eq!(fixed("yoda-condition", text), (after.to_owned(), vec![Applicability::Unsafe]));
 }
 
 #[test]
@@ -421,7 +421,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
     );
     let text = "package p\n\nimport \"net/http\"\n\nfunc f(w http.ResponseWriter) { w.WriteHeader(500) }\n";
     let after = "package p\n\nimport \"net/http\"\n\nfunc f(w http.ResponseWriter) { w.WriteHeader(http.StatusInternalServerError) }\n";
-    assert_eq!(fixed("http-status-literal", text), (after.to_owned(), vec![Applicability::Safe]));
+    assert_eq!(fixed("http-status-literal", text), (after.to_owned(), vec![Applicability::Unsafe]));
 }
 
 #[test]

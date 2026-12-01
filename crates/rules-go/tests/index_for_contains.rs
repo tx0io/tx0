@@ -32,6 +32,6 @@ fn fixes_call_contains() {
         |e: &str| format!("package p\n\nimport \"strings\"\n\nfunc f(s string) bool {{ return {e} }}\n");
     assert_eq!(
         fixed("index-for-contains", &wrap("strings.Index(s, \"a\") == -1")),
-        (wrap("!strings.Contains(s, \"a\")"), vec![Applicability::Safe])
+        (wrap("!strings.Contains(s, \"a\")"), vec![Applicability::Unsafe])
     );
 }

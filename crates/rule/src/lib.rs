@@ -665,12 +665,16 @@ impl Report<'_, '_> {
         self
     }
 
+    /// Gives the finding a fix. Only the fixes of rules in tier `default` keep
+    /// [`Applicability::Safe`], since only those rules have measured precision; a safe fix of
+    /// any other rule is offered as [`Applicability::Unsafe`] (see [`applicability_of`]).
     pub fn fix(
         mut self,
         applicability: Applicability,
         description: impl Into<String>,
         edits: Vec<Edit>,
     ) -> Self {
+        let applicability = applicability_of(self.cx.rule, applicability);
         self.fix = Some(Fix { description: description.into(), applicability, edits });
         self
     }
@@ -708,6 +712,20 @@ impl Report<'_, '_> {
             fix: self.fix,
             identity: id,
         });
+    }
+}
+
+/// The applicability a fix of `rule` is offered with, when the rule says `declared`. A fix
+/// that a rule outside tier `default` calls safe becomes unsafe, so that `tx0 fix` applies it
+/// only when asked to: those rules are not measured as closely, and a fix that looks safe
+/// in one place can change what code does in another (an overload, a recursion, a language
+/// version).
+#[must_use]
+pub fn applicability_of(rule: &RuleInfo, declared: Applicability) -> Applicability {
+    if declared == Applicability::Safe && rule.tier != tx0_config::Tier::Default {
+        Applicability::Unsafe
+    } else {
+        declared
     }
 }
 

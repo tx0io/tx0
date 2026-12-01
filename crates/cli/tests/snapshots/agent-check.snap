@@ -27,7 +27,7 @@ src/p.go
   CHSTR2TCF 7:3 warning tx0/go:redundant-break this `break` is redundant: a case ends by itself
     7 | 		break
       | 		^^^^^
-    fix (safe): remove the `break`
+    fix (unsafe): remove the `break`
     @@ -7 +6,0 @@
     -		break
   B1MCM4JBQ 9:5 warning tx0/go:bool-literal-comparison the comparison with `true` can be left out

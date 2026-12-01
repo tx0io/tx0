@@ -5,7 +5,7 @@ mod common;
 mod fixes;
 
 use common::example;
-use tx0_diagnostics::Applicability::Safe;
+use tx0_diagnostics::Applicability::Unsafe;
 
 #[test]
 fn size_compared_for_emptiness() {
@@ -189,7 +189,7 @@ fn redundant_jump_fixes() {
     let text = "class A {\n  void f() {\n    g();\n    return;\n  }\n\n  void g() {}\n}\n";
     let (out, applicabilities) = fixes::fixed("needless-final-jump", text);
     assert_eq!(out, "class A {\n  void f() {\n    g();\n  }\n\n  void g() {}\n}\n");
-    assert_eq!(applicabilities, [Safe]);
+    assert_eq!(applicabilities, [Unsafe]);
 }
 
 #[test]
@@ -453,7 +453,7 @@ fn lowercase_literal_suffix_fixes() {
     let text = "class A {\n  long a = 10l;\n}\n";
     let (out, applicabilities) = fixes::fixed("lowercase-literal-suffix", text);
     assert_eq!(out, "class A {\n  long a = 10L;\n}\n");
-    assert_eq!(applicabilities, [Safe]);
+    assert_eq!(applicabilities, [Unsafe]);
 }
 
 #[test]
@@ -591,7 +591,7 @@ fn float_literal_cast_fixes() {
     let text = "class A {\n  float a = (float) 0.5;\n}\n";
     let (out, applicabilities) = fixes::fixed("float-literal-cast", text);
     assert_eq!(out, "class A {\n  float a = 0.5f;\n}\n");
-    assert_eq!(applicabilities, [Safe]);
+    assert_eq!(applicabilities, [Unsafe]);
 }
 
 #[test]
@@ -613,7 +613,7 @@ fn explicit_array_initializer_fixes() {
     let text = "class A {\n  int[] p = new int[] {2, 3};\n}\n";
     let (out, applicabilities) = fixes::fixed("explicit-array-initializer", text);
     assert_eq!(out, "class A {\n  int[] p = {2, 3};\n}\n");
-    assert_eq!(applicabilities, [Safe]);
+    assert_eq!(applicabilities, [Unsafe]);
 }
 
 #[test]

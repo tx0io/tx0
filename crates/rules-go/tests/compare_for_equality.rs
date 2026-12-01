@@ -32,6 +32,6 @@ fn fixes_test_equality_directly() {
         |e: &str| format!("package p\n\nimport \"bytes\"\n\nfunc f(x, y []byte) bool {{ return {e} }}\n");
     assert_eq!(
         fixed("compare-for-equality", &wrap("bytes.Compare(x, y) == 0")),
-        (wrap("bytes.Equal(x, y)"), vec![Applicability::Safe])
+        (wrap("bytes.Equal(x, y)"), vec![Applicability::Unsafe])
     );
 }

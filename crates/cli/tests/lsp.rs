@@ -156,7 +156,8 @@ fn diagnostics_use_utf16_columns_and_quick_fixes_edit_correctly() {
     let actions = response(&messages, 2).get("result").unwrap().as_array().unwrap();
     assert_eq!(actions.len(), 1, "{actions:?}");
     assert_eq!(str_at(&actions[0], "kind"), "quickfix");
-    assert_eq!(at(&actions[0], "isPreferred").as_bool(), Some(true));
+    // Preferred are safe fixes, which only rules of tier default have.
+    assert_eq!(at(&actions[0], "isPreferred").as_bool(), Some(false));
     let edits = at(&actions[0], "edit.changes").get(&uri).unwrap().as_array().unwrap();
     let mut text = C_WITH_EMOJI.to_owned();
     for edit in edits.iter().rev() {

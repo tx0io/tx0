@@ -105,7 +105,7 @@ fn whitespace_at_line_end() {
     assert_eq!(found, [5, 44]);
     assert_eq!(
         fixed("whitespace-at-line-end", "x = 1  \ny = 2\t\n"),
-        ("x = 1\ny = 2\n".to_owned(), vec![Applicability::Safe, Applicability::Safe])
+        ("x = 1\ny = 2\n".to_owned(), vec![Applicability::Unsafe, Applicability::Unsafe])
     );
 }
 
@@ -116,7 +116,7 @@ fn missing_final_newline() {
         "x = 1\ny = 2  # want \"the file does not end with a line break\"",
     );
     example_as_written("missing-final-newline", "x = 1\n");
-    assert_eq!(fixed("missing-final-newline", "x = 1"), ("x = 1\n".to_owned(), vec![Applicability::Safe]));
+    assert_eq!(fixed("missing-final-newline", "x = 1"), ("x = 1\n".to_owned(), vec![Applicability::Unsafe]));
 }
 
 #[test]

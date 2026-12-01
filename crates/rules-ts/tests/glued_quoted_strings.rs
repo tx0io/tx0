@@ -22,6 +22,6 @@ use tx0_diagnostics::Applicability;
 #[test]
 fn glued_quoted_strings_fixes() {
     let (out, applicabilities) = fixes::fixed("glued-quoted-strings", "const a = 'x' + 'y';\n");
-    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
     assert_eq!(out, "const a = 'xy';\n");
 }
