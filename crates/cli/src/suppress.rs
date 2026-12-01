@@ -45,12 +45,14 @@ pub(crate) fn run(
         .map_err(Error::output)
 }
 
-/// How the language of a file writes comments; files of no language take `#`, except JSON,
-/// which has no comments.
+/// How a file writes comments: the syntax of its language pack, or for a file no pack
+/// parses, the syntax tx0 knows for its name, and none for the rest, into which nothing is
+/// written.
 pub(crate) fn syntax(tree: &Tree<'_>, path: &str) -> CommentSyntax {
-    let syntax = tree.checker.reader(path).map_or(tx0_rule::comments::TEXT, |p| p.comments);
-    let json = path.rsplit_once('.').is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("json"));
-    if json && syntax == tx0_rule::comments::TEXT { tx0_rule::comments::NONE } else { syntax }
+    match tree.checker.reader(path) {
+        Some(pack) if pack.language.name != "text" => pack.comments,
+        _ => tx0_rule::comments::of_text_file(path),
+    }
 }
 
 pub(crate) fn suppress(
@@ -64,6 +66,7 @@ pub(crate) fn suppress(
 
 /// As [`suppress`], with the finding looked up among the findings of `scope` only, which
 /// spares checking the whole tree when the caller knows the finding's file.
+#[allow(clippy::too_many_lines)]
 pub(crate) fn suppress_in(
     tree: &Tree<'_>,
     scope: &[String],
@@ -144,13 +147,25 @@ pub(crate) fn suppress_in(
         })
     };
 
-    let mut found = first_that_works(places(&text, &lines, line, &syntax, &finding.rule, &rest), &expected(line));
+    // In Markdown a comment in a code block would show as text.
+    let markdown = finding
+        .path
+        .rsplit_once('.')
+        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("md") || ext.eq_ignore_ascii_case("markdown"));
+    let places = |at: u32| {
+        if markdown && in_markdown_code(&text, at) {
+            Vec::new()
+        } else {
+            places(&text, &lines, at, &syntax, &finding.rule, &rest)
+        }
+    };
+    let mut found = first_that_works(places(line), &expected(line));
     // Where no comment can stand on the finding's line or above it, inside a start tag or a
     // raw string over several lines, a suppression for the line it starts on covers it.
     if found.is_none()
         && let Some(first) = covering(finding)
     {
-        found = first_that_works(places(&text, &lines, first, &syntax, &finding.rule, &rest), &expected(first));
+        found = first_that_works(places(first), &expected(first));
     }
     if let Some((edited, at, comment)) = found {
         let now = fs::read(&file).map_err(|e| Error::Io(file.clone(), e))?;
@@ -167,10 +182,19 @@ pub(crate) fn suppress_in(
     // No comment suppresses the finding alone. Advise only what was checked to work: a
     // suppression of the rule in the whole file, or else an override in tx0.toml.
     let file_wide = format!("tx0: ignore-file[{}]{rest}", finding.rule);
-    let mut others: Vec<_> =
-        before.findings.iter().filter(|f| f.rule != finding.rule).map(|f| (f.rule.clone(), f.identity)).collect();
+    let mut others: Vec<_> = before
+        .findings
+        .iter()
+        .filter(|f| f.rule != finding.rule)
+        .map(|f| (f.rule.clone(), f.identity))
+        .collect();
     others.sort();
-    let wide = first_that_works(places_for_file(&text, &lines, &syntax, &file_wide), &others);
+    // Nothing goes before the front matter of a Markdown file.
+    let wide = if markdown && text.starts_with("---") {
+        None
+    } else {
+        first_that_works(places_for_file(&text, &lines, &syntax, &file_wide), &others)
+    };
     tree.sync();
     let advice = match wide {
         Some((_, at, comment)) => {
@@ -182,6 +206,21 @@ pub(crate) fn suppress_in(
         ),
     };
     Err(Error::Invalid(format!("found no place for a suppression of {id} that suppresses only it; {advice}")))
+}
+
+/// Whether the zero-based `line` of Markdown is in a fenced or an indented code block.
+fn in_markdown_code(text: &str, line: u32) -> bool {
+    let mut fenced = false;
+    for (n, l) in text.lines().enumerate() {
+        if n == line as usize {
+            return fenced || l.starts_with("    ") || l.starts_with('\t');
+        }
+        let t = l.trim_start();
+        if t.starts_with("```") || t.starts_with("~~~") {
+            fenced = !fenced;
+        }
+    }
+    fenced
 }
 
 /// Edits that put a suppression of the whole file on a line of its own: at the top, or

@@ -594,6 +594,84 @@ const MANIFEST: &str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>
 ";
 
 #[test]
+fn files_of_no_language_get_the_comment_of_their_type_or_none() {
+    let project = Project::new();
+    // Not a real key: random letters in the shape of one.
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    let written = [
+        (
+            "prisma/schema.prisma",
+            format!("model A {{\n  token String @default(\"{key}\")\n}}\n"),
+            "  // tx0: ignore[",
+        ),
+        ("api/a.proto", format!("syntax = \"proto3\";\noption (k) = \"{key}\";\n"), "// tx0: ignore["),
+        (
+            "s.graphql",
+            format!("type Q {{\n  a: String @deprecated(reason: \"{key}\")\n}}\n"),
+            "  # tx0: ignore[",
+        ),
+        ("c.toml", format!("[a]\nkey = \"{key}\"\n"), "# tx0: ignore["),
+        ("c.ini", format!("[a]\nkey = {key}\n"), "; tx0: ignore["),
+        (".env", format!("A=1\nAWS_KEY={key}\n"), "# tx0: ignore["),
+        ("a.properties", format!("aws.key={key}\n"), "# tx0: ignore["),
+        ("a.cfg", format!("[a]\nkey = {key}\n"), "# tx0: ignore["),
+        ("a.conf", format!("key {key}\n"), "# tx0: ignore["),
+        ("q.sql", format!("SELECT '{key}';\n"), "-- tx0: ignore["),
+        ("r.md", format!("# Setup\n\nSet the key to {key} first.\n"), "<!-- tx0: ignore["),
+    ];
+    let refused = [
+        ("post.mdx", format!("# Post\n\nexport const config = {{ key: \"{key}\" }}\n")),
+        ("notes.txt", format!("the key is {key}\n")),
+        ("data.csv", format!("name,key\nprod,{key}\n")),
+        ("f.json", format!("{{\n  \"key\": \"{key}\"\n}}\n")),
+    ];
+    for (path, text, _) in &written {
+        project.write(path, text);
+    }
+    for (path, text) in &refused {
+        project.write(path, text);
+    }
+    let agent = project.tx0(&["check", "--format", "agent"]).stdout;
+    let id_in = |path: &str| -> String {
+        let at = agent.lines().position(|l| l == path).unwrap_or_else(|| panic!("{path}: {agent}"));
+        ids(&agent.lines().skip(at + 1).take(1).collect::<Vec<_>>().join("\n")).remove(0)
+    };
+    for (path, _, comment) in &written {
+        let run = project.tx0(&["suppress", &id_in(path), "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}");
+        let text = project.read(path);
+        assert!(text.lines().any(|l| l.starts_with(comment)), "{path}: {text}");
+    }
+    for (path, text) in &refused {
+        let run = project.tx0(&["suppress", &id_in(path), "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(2), "{path}: {run:?}");
+        assert_eq!(&project.read(path), text, "nothing is written into {path}");
+        assert!(run.stderr.contains("[[overrides]] entry"), "{path}: {}", run.stderr);
+    }
+    let after = project.tx0(&["check", "--format", "agent"]).stdout;
+    for (path, _, _) in &written {
+        assert!(!after.lines().any(|l| l == *path), "{path}: {after}");
+    }
+}
+
+#[test]
+fn markdown_code_blocks_get_no_comment() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    let text = format!("# Setup\n\n```sh\nexport AWS_KEY={key}\n```\n");
+    project.write("r.md", &text);
+    let id = ids(&project.tx0(&["check", "--format", "agent"]).stdout).remove(0);
+    let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+    assert_eq!(run.code, Some(2), "{run:?}");
+    assert_eq!(project.read("r.md"), text);
+    assert!(
+        run.stderr.contains("in the whole file works, as line 1: `<!-- tx0: ignore-file["),
+        "{}",
+        run.stderr
+    );
+}
+
+#[test]
 fn findings_on_attributes_of_a_tag_over_several_lines_are_suppressed_before_the_tag() {
     let project = Project::new();
     project.write("tx0.toml", "tier = \"all\"\n");
@@ -613,8 +691,11 @@ fn findings_on_attributes_of_a_tag_over_several_lines_are_suppressed_before_the_
         "{text}"
     );
     assert!(text.contains("-->\n        <activity\n            android:name"), "{text}");
-    assert!(text.lines().filter(|l| l.contains("tx0:")).all(|l| l.trim_start().starts_with("<!-- tx0: ignore[")), "{text}");
-    let without: String = text.lines().filter(|l| !l.contains("tx0:")).map(|l| format!("{l}\n")).collect();
+    assert!(
+        text.lines().filter(|l| l.contains("tx0:")).all(|l| l.trim_start().starts_with("<!-- tx0: ignore[")),
+        "{text}"
+    );
+    let without: String = text.lines().filter(|l| !l.contains("tx0:")).flat_map(|l| [l, "\n"]).collect();
     assert_eq!(without, MANIFEST, "only comment lines are added");
     let after = project.tx0(&["check"]);
     assert_eq!(after.code, Some(0), "{after:?}");

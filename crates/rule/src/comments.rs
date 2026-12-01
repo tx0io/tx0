@@ -24,7 +24,8 @@ pub struct CommentSyntax {
 }
 
 /// C, C++, C#, Java, Kotlin, Go, Rust, TypeScript, SCSS and Less.
-pub const C_LIKE: CommentSyntax = CommentSyntax { line: &["//"], block: &[SLASH_STAR], jsx: false, covers: &[] };
+pub const C_LIKE: CommentSyntax =
+    CommentSyntax { line: &["//"], block: &[SLASH_STAR], jsx: false, covers: &[] };
 
 /// JavaScript and TypeScript with JSX.
 pub const JSX: CommentSyntax = CommentSyntax { jsx: true, ..C_LIKE };
@@ -33,13 +34,16 @@ pub const JSX: CommentSyntax = CommentSyntax { jsx: true, ..C_LIKE };
 pub const HASH: CommentSyntax = CommentSyntax { line: &["#"], block: &[], jsx: false, covers: &[] };
 
 /// HCL, as in Terraform: `#` is written, `//` and `/* */` are read.
-pub const HCL: CommentSyntax = CommentSyntax { line: &["#", "//"], block: &[SLASH_STAR], jsx: false, covers: &[] };
+pub const HCL: CommentSyntax =
+    CommentSyntax { line: &["#", "//"], block: &[SLASH_STAR], jsx: false, covers: &[] };
 
 /// PHP.
-pub const PHP: CommentSyntax = CommentSyntax { line: &["//", "#"], block: &[SLASH_STAR], jsx: false, covers: &[] };
+pub const PHP: CommentSyntax =
+    CommentSyntax { line: &["//", "#"], block: &[SLASH_STAR], jsx: false, covers: &[] };
 
 /// SQL: `--`, `/* */`, and `#` where a dialect has it.
-pub const SQL: CommentSyntax = CommentSyntax { line: &["--", "#"], block: &[SLASH_STAR], jsx: false, covers: &[] };
+pub const SQL: CommentSyntax =
+    CommentSyntax { line: &["--", "#"], block: &[SLASH_STAR], jsx: false, covers: &[] };
 
 /// CSS, which has block comments only.
 pub const CSS: CommentSyntax = CommentSyntax { line: &[], block: &[SLASH_STAR], jsx: false, covers: &[] };
@@ -56,6 +60,62 @@ pub const TEXT: CommentSyntax = CommentSyntax {
     jsx: false,
     covers: &[],
 };
+
+/// The comment syntax of a file that no language pack parses, by its name, for writing a
+/// suppression into it; [`NONE`] where tx0 does not know it, such as JSON, CSV, plain text
+/// or MDX, so that nothing is written that would break the file or show in it. Each marker
+/// here starts a comment line that the text reader takes as one (see [`TEXT`]).
+#[must_use]
+pub fn of_text_file(path: &str) -> CommentSyntax {
+    const SLASHES: CommentSyntax = CommentSyntax { line: &["//"], block: &[], jsx: false, covers: &[] };
+    const SLASHES_AND_BLOCKS: CommentSyntax = C_LIKE;
+    const INI: CommentSyntax = CommentSyntax { line: &[";", "#"], block: &[], jsx: false, covers: &[] };
+    const DASHES: CommentSyntax = CommentSyntax { line: &["--"], block: &[], jsx: false, covers: &[] };
+    const HTML_ONLY: CommentSyntax = CommentSyntax { covers: &[], ..MARKUP };
+    let name = path.rsplit('/').next().unwrap_or(path);
+    let lower = name.to_ascii_lowercase();
+    // Names without an extension, or whose extension says nothing.
+    if lower == ".env" || lower.starts_with(".env.") {
+        return HASH;
+    }
+    if matches!(
+        lower.as_str(),
+        "makefile"
+            | "gnumakefile"
+            | "gemfile"
+            | "rakefile"
+            | "procfile"
+            | "brewfile"
+            | "vagrantfile"
+            | ".gitignore"
+            | ".gitattributes"
+            | ".dockerignore"
+            | ".npmrc"
+            | ".editorconfig"
+            | ".bashrc"
+            | ".zshrc"
+            | ".profile"
+            | "codeowners"
+    ) || (lower.starts_with('.') && lower.ends_with("ignore"))
+    {
+        return HASH;
+    }
+    if lower == "jenkinsfile" {
+        return SLASHES_AND_BLOCKS;
+    }
+    let Some((_, extension)) = lower.rsplit_once('.') else { return NONE };
+    match extension {
+        "prisma" => SLASHES,
+        "proto" | "groovy" | "gradle" | "swift" | "scala" | "dart" | "zig" => SLASHES_AND_BLOCKS,
+        "graphql" | "gql" | "toml" | "env" | "properties" | "cfg" | "conf" | "sh" | "bash" | "zsh"
+        | "fish" | "ps1" | "rb" | "pl" | "r" | "tcl" | "nix" | "mk" | "cmake" | "dockerignore"
+        | "gitignore" => HASH,
+        "ini" => INI,
+        "lua" | "hs" | "elm" => DASHES,
+        "md" | "markdown" => HTML_ONLY,
+        _ => NONE,
+    }
+}
 
 /// Formats without comments, such as JSON: no suppression can be written in them.
 pub const NONE: CommentSyntax = CommentSyntax { line: &[], block: &[], jsx: false, covers: &[] };
@@ -134,6 +194,31 @@ mod tests {
         assert_eq!(HASH.block_comment(D), None);
         assert!(JSX.advice(D).contains("between JSX elements"), "{}", JSX.advice(D));
         assert_eq!(SQL.advice(D), format!("`-- {D}`"));
+    }
+
+    #[test]
+    fn files_of_no_language_get_a_comment_only_where_their_syntax_is_known() {
+        for (path, comment) in [
+            ("prisma/schema.prisma", "// x"),
+            ("api/a.proto", "// x"),
+            ("s.graphql", "# x"),
+            ("q.gql", "# x"),
+            ("Cargo.toml", "# x"),
+            ("a/.env", "# x"),
+            (".env.local", "# x"),
+            ("app.properties", "# x"),
+            ("setup.cfg", "# x"),
+            ("nginx.conf", "# x"),
+            ("php.ini", "; x"),
+            ("run.sh", "# x"),
+            ("init.lua", "-- x"),
+            ("README.md", "<!-- x -->"),
+        ] {
+            assert_eq!(of_text_file(path).comment("x"), comment, "{path}");
+        }
+        for path in ["a.json", "post.mdx", "notes.txt", "data.csv", "LICENSE", "a.bin"] {
+            assert!(!of_text_file(path).has_comments(), "{path}");
+        }
     }
 
     #[test]
