@@ -124,7 +124,10 @@ function cart()
 {
     $items = unserialize($_COOKIE['cart']); // want "request input from `$_COOKIE` reaches the unserialized data"
     $saved = unserialize(file_get_contents('cache.dat'));
-    return [$items, $saved];
+    $plain = unserialize(base64_decode($_COOKIE['queue']), ['allowed_classes' => false]);
+    $listed = unserialize($_COOKIE['cart'], ['allowed_classes' => [Cart::class]]);
+    $open = unserialize($_COOKIE['cart'], ['allowed_classes' => true]); // want "request input from `$_COOKIE` reaches the unserialized data"
+    return [$items, $saved, $plain, $listed, $open];
 }
 "#,
     );

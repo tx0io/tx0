@@ -329,6 +329,26 @@ fn types() {
 }
 
 #[test]
+fn properties_that_may_redeclare_a_parent_property() {
+    example(
+        "missing-property-type",
+        r#"<?php
+class Song extends Model
+{
+    protected $fillable = ['title'];
+    protected $casts = ['length' => 'float'];
+    private $cache; // want "the property `$cache` has no type"
+}
+
+class Plain
+{
+    protected $items; // want "the property `$items` has no type"
+}
+"#,
+    );
+}
+
+#[test]
 fn boolean_flag_parameter() {
     example(
         "boolean-flag-parameter",
