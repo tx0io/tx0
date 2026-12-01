@@ -10,7 +10,9 @@ rule! {
     /// read. Methods with a doc comment or attributes, which often change what the
     /// method documents or how a framework sees it, are left alone, and so are methods with
     /// a parameter that declares a property (`private readonly Album $album` in a
-    /// constructor) or has a default value, which may differ from the parent's.
+    /// constructor) or has a default value other than `null`, `0`, `''`, `false` or `[]`,
+    /// which may differ from the parent's. The parent's defaults are not known here, and the
+    /// neutral ones are those most often repeated as they are.
     OverrideOnlyCallsParent,
     "override-only-calls-parent",
     Recommended,
@@ -54,7 +56,7 @@ fn check(cx: &mut Context<'_>) {
         let changes = params
             .children()
             .filter(|p| p.kind() == PARAM)
-            .any(|p| p.child(MODIFIERS).is_some() || p.child_token(EQ).is_some());
+            .any(|p| p.child(MODIFIERS).is_some() || p.child_token(EQ).is_some() && !neutral_default(p));
         if changes {
             continue;
         }
@@ -80,4 +82,15 @@ fn check(cx: &mut Context<'_>) {
             .note("remove it and let the parent method be inherited")
             .emit();
     }
+}
+
+/// Whether the default value of a parameter is `null`, `0`, `0.0`, `''`, `""`, `false` or
+/// `[]`, the defaults an override most often repeats from its parent.
+fn neutral_default(param: tx0_syntax::SyntaxNode<'_>) -> bool {
+    let Some(eq) = param.child_token(EQ) else { return false };
+    let Some(value) = param.children().find(|c| c.text_range().start >= eq.text_range().end) else {
+        return false;
+    };
+    let text = String::from_utf8_lossy(value.text()).to_ascii_lowercase();
+    matches!(text.trim(), "null" | "0" | "0.0" | "''" | "\"\"" | "false" | "[]" | "array()")
 }

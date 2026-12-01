@@ -464,6 +464,11 @@ class Child extends Base
     {
         return parent::message($text);
     }
+
+    public function request(string $message, RequestInterface $request, int $code = 0, ?\Throwable $previous = null) // want "`request` only calls the parent method"
+    {
+        return parent::request($message, $request, $code, $previous);
+    }
 }
 "#,
     );
