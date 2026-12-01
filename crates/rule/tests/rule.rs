@@ -114,6 +114,7 @@ fn pack(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
             jsx: false,
             covers: &[],
             templates: &[],
+            writes_block: false,
         },
         skips: |path| path.starts_with("testdata/"),
         tests: |_| false,
@@ -122,6 +123,7 @@ fn pack(rules: Vec<Box<dyn Rule>>) -> LanguagePack {
         rules: rules.into(),
         summarize: None,
         recognizes: None,
+        templated: None,
     }
 }
 

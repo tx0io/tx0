@@ -48,6 +48,7 @@ fn pack() -> LanguagePack {
         rules: Vec::new().into(),
         summarize: None,
         recognizes: None,
+        templated: None,
     }
 }
 

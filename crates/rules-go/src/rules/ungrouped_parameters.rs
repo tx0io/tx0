@@ -50,6 +50,8 @@ impl Rule for UngroupedParameters {
                 if names != 1
                     || second.child_tokens().all(|t| t.kind() != IDENT)
                     || first.child_token(ELLIPSIS).is_some()
+                    // `job string, files ...string`: a variadic parameter cannot share its type
+                    || second.child_token(ELLIPSIS).is_some()
                 {
                     continue;
                 }

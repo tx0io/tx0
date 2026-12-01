@@ -139,6 +139,10 @@ pub struct LanguagePack {
     /// the pack that recognizes its text; only when none does, to the pack with the most
     /// files of its own in the tree.
     pub recognizes: Option<fn(&[u8]) -> bool>,
+    /// Whether a file holds the syntax of a template language, such as Helm's `{{ }}`, which
+    /// keeps the rules that read the structure of the file from running on it. Such files
+    /// are named in a note, since their silence does not mean they were checked.
+    pub templated: Option<fn(&SyntaxTree) -> bool>,
 }
 
 /// The rules of a pack or overlay. Most runs check files of a few languages, so the rules
@@ -731,6 +735,9 @@ pub struct Analysis {
     /// The file was not checked because it is a minified script or style sheet (see
     /// [`vendored::minified`]).
     pub minified: bool,
+    /// The file holds template syntax, and the rules that read its structure did not run
+    /// (see [`LanguagePack::templated`]).
+    pub templated: bool,
 }
 
 /// The analysis of a file that is left out whole for what it holds, before it is parsed:
@@ -1160,6 +1167,7 @@ fn analyze_tree(
             positions,
             unparsable: None,
             minified: false,
+            templated: pack.templated.is_some_and(|templated| templated(tree)),
         },
         summary,
     )

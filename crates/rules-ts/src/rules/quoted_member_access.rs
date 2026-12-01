@@ -104,7 +104,9 @@ impl Rule for QuotedMemberAccess {
             let replacement = if optional { name.clone() } else { format!(".{name}") };
             let edit = Edit { span: Span::new(start, close.text_range().end), replacement };
             cx.report(key, format!("`[\"{name}\"]` can be written `.{name}`"))
-                .fix(Applicability::Safe, format!("write `.{name}`"), vec![edit])
+                // not safe: with `noPropertyAccessFromIndexSignature` in tsconfig, `.name` on an index
+                // signature does not type-check (TS4111)
+                .fix(Applicability::Unsafe, format!("write `.{name}`"), vec![edit])
                 .emit();
         }
     }

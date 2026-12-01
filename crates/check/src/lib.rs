@@ -417,9 +417,9 @@ impl Memory {
     }
 }
 
-/// A file's findings with its suppressions applied, the positions its analysis recorded, and
-/// whether it has syntax errors.
-type Finished = (FileReport, Vec<(u32, tx0_diagnostics::Position)>, bool);
+/// A file's findings with its suppressions applied, the positions its analysis recorded,
+/// whether it has syntax errors, and whether it holds template syntax.
+type Finished = (FileReport, Vec<(u32, tx0_diagnostics::Position)>, bool, bool);
 
 /// Files below this many are finished on the calling thread.
 const FINISH_ALONE: usize = 512;
@@ -438,6 +438,7 @@ fn finish_all(
         let mut analysis = outcome.analysis.take()?;
         let positions = mem::take(&mut analysis.positions);
         let syntax_errors = analysis.syntax_errors > 0;
+        let templated = analysis.templated;
         let ran = mem::take(&mut outcome.ran);
         let report = finish_where_run(
             analysis,
@@ -446,7 +447,7 @@ fn finish_all(
             &|p| checker.ran_or_unknown(&ran, p),
             &|rule| checker.unknown_rule(rule),
         );
-        Some((report, positions, syntax_errors))
+        Some((report, positions, syntax_errors, templated))
     };
     let threads = request.threads.max(1);
     if outcomes.len() < FINISH_ALONE || threads == 1 {
@@ -597,6 +598,9 @@ pub struct Report {
     pub skipped: Vec<Skipped>,
     /// Files with syntax errors, whose findings may be incomplete.
     pub with_syntax_errors: Vec<String>,
+    /// Files with template syntax, on which the rules that read their structure did not run
+    /// (see [`tx0_rule::LanguagePack::templated`]).
+    pub templated: Vec<String>,
     /// For each checked file, the fingerprint of the content its findings were made from.
     /// The file may have changed since; spans apply only to a text with this fingerprint.
     pub contents: BTreeMap<String, Fingerprint>,
@@ -1427,11 +1431,14 @@ impl Checker {
                 }
                 continue;
             }
-            let Some((file, positions, syntax_errors)) = finished else { continue };
+            let Some((file, positions, syntax_errors, templated)) = finished else { continue };
             report.checked += 1;
             report.cached += usize::from(outcome.cached);
             report.contents.insert(outcome.path.clone(), outcome.content);
-            if syntax_errors {
+            // A template is not YAML until it is rendered: its syntax errors are the template's.
+            if templated {
+                report.templated.push(outcome.path.clone());
+            } else if syntax_errors {
                 report.with_syntax_errors.push(outcome.path.clone());
             }
             if !positions.is_empty() {

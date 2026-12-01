@@ -54,7 +54,10 @@ pub(crate) fn syntax(tree: &Tree<'_>, path: &str, text: &str) -> CommentSyntax {
     if templates && let Some(template) = tx0_rule::comments::go_template(path, text) {
         return template;
     }
+    // A header may be included from C, whatever pack reads it.
+    let header = path.rsplit_once('.').is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("h"));
     match pack {
+        Some(pack) if header && pack.comments.line.contains(&"//") => tx0_rule::comments::C,
         Some(pack) if pack.language.name != "text" => pack.comments,
         _ => tx0_rule::comments::of_text_file(path),
     }

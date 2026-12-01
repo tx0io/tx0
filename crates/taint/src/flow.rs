@@ -54,6 +54,12 @@ pub trait Lang {
     fn static_key(&self, symbol: &str) -> String {
         symbol.to_owned()
     }
+    /// The declared result type of a function of the file that a call names by the symbol
+    /// the lowering gave it, as models name types, where no model gives one.
+    fn returns(&self, symbol: &str) -> Option<String> {
+        let _ = symbol;
+        None
+    }
     /// How the second phase can find the target of a call no model describes, or `None`
     /// if it cannot.
     fn target(&self, target: Target<'_>, arity: usize) -> Option<String>;
@@ -487,7 +493,11 @@ impl<'a, L: Lang> Analysis<'a, L> {
     fn tag_call(&mut self, call: &'a Call<Pooled>, dst: Option<ValueId>) -> bool {
         let Some(dst) = dst else { return false };
         let parts = self.parts(call);
-        let tag = parts.keys.iter().find_map(|k| self.models.returns(k, parts.args.len()).map(str::to_owned));
+        let tag = parts
+            .keys
+            .iter()
+            .find_map(|k| self.models.returns(k, parts.args.len()).map(str::to_owned))
+            .or_else(|| parts.static_symbol.and_then(|s| self.lang.returns(s)));
         let mut changed = self.set_tag(dst, tag);
         // A model that passes data on to the result: remembered for guards.
         if !self.derived.contains_key(&dst) {
