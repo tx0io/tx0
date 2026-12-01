@@ -313,3 +313,47 @@ def audit():
         )],
     );
 }
+
+#[test]
+fn aiohttp_request_values() {
+    project_example(
+        "request-value-in-command",
+        &[(
+            "admin.py",
+            r#"
+import subprocess
+
+from aiohttp import web
+
+
+async def ping(request: web.Request) -> web.Response:
+    host = request.query["host"]
+    subprocess.check_output(f"ping -c 1 {host}", shell=True)  # want "input reaches a command through `subprocess.check_output`"
+    subprocess.run(["ping", "-c", "1", request.method])
+    return web.Response(text="ok")
+
+
+async def untyped(request):
+    subprocess.check_output(f"ping -c 1 {request.query['host']}", shell=True)
+    return web.Response(text="ok")
+"#,
+        )],
+    );
+    project_example(
+        "request-value-deserialized",
+        &[(
+            "admin.py",
+            r#"
+import pickle
+
+from aiohttp import web
+
+
+async def restore(request: web.Request) -> web.Response:
+    state = pickle.loads(await request.read())  # want "input reaches"
+    return web.Response(text=str(state))
+"#,
+        )],
+    );
+}
+
