@@ -10,20 +10,23 @@ use crate::scope::Scopes;
 /// checking the server's certificate and name, anyone on the network path can pose as the
 /// server and read or change the traffic (CWE-295).
 ///
-/// Reported are `verify=False` in calls of `requests` and `httpx`, the unverified context
+/// Reported are `verify=False` in calls of `requests` and `httpx` and in the clients and
+/// resources of `boto3`, the unverified context
 /// functions of `ssl`, `cert_reqs=ssl.CERT_NONE`, and assignments of `ssl.CERT_NONE` to
 /// `verify_mode` or of `False` to `check_hostname`.
 pub(crate) struct TlsVerifyDisabled(RuleInfo);
 
 impl TlsVerifyDisabled {
     pub(crate) fn new() -> Self {
-        Self(info(
+        let mut info = info(
             "tls-verify-disabled",
             Tier::Recommended,
             Level::Warning,
             &["security", "cwe-295"],
             "the certificate or host name of a TLS server is not checked",
-        ))
+        );
+        info.version = 2;
+        Self(info)
     }
 }
 
@@ -53,6 +56,8 @@ const CLIENTS: &[&str] = &[
     "httpx.stream",
     "httpx.Client",
     "httpx.AsyncClient",
+    "boto3.client",
+    "boto3.resource",
     "ssl._create_unverified_context",
     "ssl._create_stdlib_context",
     "ssl.wrap_socket",

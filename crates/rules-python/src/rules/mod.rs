@@ -345,6 +345,7 @@ mod router_prefix_at_include;
 mod s3_bucket_without_ssl;
 mod s3_bucket_without_versioning;
 mod s3_call_without_bucket_owner;
+mod s3_object_public_acl;
 mod s3_public_acl;
 mod same_literal_every_return;
 mod security_group_open_egress;
@@ -567,6 +568,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(parametrize_argument_repeated::ParametrizeArgumentRepeated::new()),
         Box::new(repeated_string_literal::RepeatedStringLiteral::new()),
         Box::new(eager_log_formatting::EagerLogFormatting::new()),
+        Box::new(s3_object_public_acl::S3ObjectPublicAcl::new()),
         Box::new(test_passes_by_returning::TestPassesByReturning::new()),
         Box::new(einops_expression_malformed::EinopsExpressionMalformed::new()),
         Box::new(else_after_return::ElseAfterReturn::new()),
