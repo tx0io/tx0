@@ -86,6 +86,8 @@ some types, ids of copies could name the wrong file, and some fixes broke the bu
   Thymeleaf templates, `if constexpr`, complete `enum class` switches, constant shell, eval
   and SQL strings in Python and TypeScript, Express sending objects, names used only after
   `typeof` in types, exports reached through path aliases, and others.
+- `kotlin:unconditional-self-call` no longer reports a call that names a parameter or local of
+  the same name, such as a lambda passed in.
 - In PHP, a comparison with an empty string or `null` no longer counts as checking input,
   and the temporary path of an upload is not input.
 - A gorm handle returned by `GetDB()` from another package reaches the SQL rules.
