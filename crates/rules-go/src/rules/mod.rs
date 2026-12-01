@@ -35,6 +35,7 @@ mod compare_for_equality;
 mod compare_new_error;
 mod complex_condition;
 mod cond_wait_outside_loop;
+mod condition_covered_by_earlier;
 mod constant_cipher_key;
 mod constant_condition;
 mod constant_iv;
@@ -42,8 +43,10 @@ mod constant_salt;
 mod context_field;
 mod context_key_basic_type;
 mod context_not_first;
+mod context_todo_left;
 mod cookie_without_protection;
 mod copied_lock;
+mod copy_into_empty_slice;
 mod cors_any_origin;
 mod cyclomatic_complexity;
 mod dead_store;
@@ -65,6 +68,8 @@ mod duplicate_condition;
 mod duplicate_import;
 mod duration_name_with_unit;
 mod duration_times_duration;
+mod duration_without_unit;
+mod echo_debug_mode;
 mod else_after_return;
 mod else_if_without_else;
 mod empty_branch;
@@ -104,6 +109,7 @@ mod format_arguments;
 mod fresh_context_with_parameter;
 mod function_compared_with_nil;
 mod getter_named_get;
+mod gin_abort_without_return;
 mod gob_decodes_request;
 mod goroutine_dump_in_response;
 mod goroutine_range_never_closed;
@@ -127,6 +133,7 @@ mod impossible_sign_check;
 mod increment_by_one;
 mod index_at_length;
 mod index_for_contains;
+mod index_into_empty_slice;
 mod ineffective_recover;
 mod initialism_case;
 mod insecure_cipher_suite;
@@ -193,6 +200,7 @@ mod profiling_endpoint_import;
 mod query_rows_dropped;
 mod random_range_one;
 mod range_over_rune_conversion;
+mod range_value_field_write;
 mod raw_block_encryption;
 mod receiver_name_mismatch;
 mod receiver_named_self;
@@ -314,6 +322,14 @@ mod zero_time_comparison;
 #[must_use]
 pub fn all() -> Vec<Box<dyn Rule>> {
     let mut rules: Vec<Box<dyn Rule>> = vec![
+        Box::new(condition_covered_by_earlier::ConditionCoveredByEarlier::new()),
+        Box::new(context_todo_left::ContextTodoLeft::new()),
+        Box::new(copy_into_empty_slice::CopyIntoEmptySlice::new()),
+        Box::new(duration_without_unit::DurationWithoutUnit::new()),
+        Box::new(echo_debug_mode::EchoDebugMode::new()),
+        Box::new(gin_abort_without_return::GinAbortWithoutReturn::new()),
+        Box::new(index_into_empty_slice::IndexIntoEmptySlice::new()),
+        Box::new(range_value_field_write::RangeValueFieldWrite::new()),
         Box::new(self_assignment::SelfAssignment::new()),
         Box::new(identical_operands::IdenticalOperands::new()),
         Box::new(unreachable_code::UnreachableCode::new()),

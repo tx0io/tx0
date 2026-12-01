@@ -69,7 +69,7 @@ impl Rule for FreshContextWithParameter {
 }
 
 /// The name of the first parameter of type `context.Context` of a function declaration.
-fn context_param(scopes: &Scopes<'_>, function: SyntaxNode<'_>) -> Option<String> {
+pub(super) fn context_param(scopes: &Scopes<'_>, function: SyntaxNode<'_>) -> Option<String> {
     let params = function.child(PARAM_LIST)?;
     params.children().filter(|p| p.kind() == PARAM_DECL).find_map(|p| {
         let ty = p.child(TYPE_NAME)?;
