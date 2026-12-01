@@ -17,7 +17,8 @@ use super::info;
 /// mock or declaration file, or when its exports cannot be listed. Default exports are left
 /// alone, since frameworks load them by convention. Imports in files the pack does not
 /// read, such as Vue or Svelte components, are not seen, which is one reason the rule is in
-/// the strict tier.
+/// the strict tier. A check of some files only, such as the changed ones, does not see the
+/// imports of the others and reports nothing.
 pub(crate) struct ExportNeverImported(RuleInfo);
 
 impl ExportNeverImported {
@@ -55,6 +56,10 @@ impl Rule for ExportNeverImported {
 
 impl ProjectRule for ExportNeverImported {
     fn check_project(&self, cx: &mut ProjectContext<'_>) {
+        // A file outside a partial view may import any name.
+        if !cx.sees_whole_project() {
+            return;
+        }
         let summary = cx.summary();
         let skipped = flag::INCOMPLETE | flag::OPEN_EXPORTS | flag::TEST_FILE | flag::DECLARATION_FILE;
         if summary.flags & skipped != 0 || summary.exports.is_empty() {

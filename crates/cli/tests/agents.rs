@@ -135,6 +135,48 @@ fn changed_reports_what_the_changes_introduced() {
 }
 
 #[test]
+fn changed_files_alone_do_not_make_exports_look_never_imported() {
+    if !have_git() {
+        return;
+    }
+    // `cn` is imported through the alias `@/lib/utils` by a file that is not changed.
+    let project = Project::new();
+    project
+        .write("tsconfig.json", r#"{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["./*"] } } }"#);
+    project.write(
+        "lib/utils.ts",
+        "export function cn(a: string): string {\n  return a;\n}\nexport const x = 1;\n",
+    );
+    project.write("components/a.tsx", "import { cn } from \"@/lib/utils\";\n\nexport const A = cn(\"a\");\n");
+    committed(&project);
+    project.write(
+        "lib/utils.ts",
+        "export function cn(a: string): string {\n  return a.trim();\n}\nexport const x = 1;\n",
+    );
+    project.write("lib/rel.ts", "export const y = 1;\nexport const z = 2;\n");
+    project.write(
+        "lib/other.ts",
+        "import { x } from \"./utils\";\nimport { y } from \"./rel\";\n\nexport const sum = x + y;\n",
+    );
+    let rule = "tx0/ts:export-never-imported";
+    let changed = project.tx0(&["check", "--changed", "--tier", "strict", "--format", "json"]);
+    assert!(
+        !changed.stdout.contains(rule),
+        "a check of the changed files does not see every import: {changed:?}"
+    );
+    // A check of the whole tree sees them all: the alias keeps `cn` quiet, and `z` is reported.
+    let full = project.tx0(&["check", "--tier", "strict", "--format", "json"]);
+    let reported: Vec<String> = full
+        .stdout
+        .lines()
+        .map(json)
+        .filter(|f| str_at(f, "rule") == rule)
+        .map(|f| str_at(&f, "message").to_owned())
+        .collect();
+    assert_eq!(reported, ["`z` is exported, but no module of the project imports it"], "{full:?}");
+}
+
+#[test]
 fn changed_in_a_repository_without_commits_reports_everything() {
     if !have_git() {
         return;
@@ -236,11 +278,14 @@ fn the_short_id_of_copies_checked_one_at_a_time_changes_neither_copy() {
     project.write("tx0.toml", "");
     project.write("a/main.go", GO_BAD);
     project.write("b/main.go", GO_BAD);
-    // Each copy checked alone has the short id, and each check records its part.
+    // The first copy checked alone has the short id; its check records it, so the check of
+    // the second knows of the copy and shows the longer id.
     let a = ids(&project.tx0(&["check", "a/main.go", "--format", "agent"]).stdout);
     let b = ids(&project.tx0(&["check", "b/main.go", "--format", "agent"]).stdout);
-    assert_eq!(a, b, "the same code alone in a check has the same id");
-    let id = b[0].clone();
+    assert_eq!(a[0].len(), tx0_diagnostics::ID_LENGTH);
+    assert_eq!(b[0].len(), tx0_diagnostics::ID_LENGTH + tx0_diagnostics::PATH_SYMBOLS);
+    assert_eq!(a[0][..8], b[0][..8]);
+    let id = a[0].clone();
     for command in [
         vec!["suppress", id.as_str(), "--reason", "test"],
         vec!["fix", "--finding", id.as_str()],
@@ -254,9 +299,8 @@ fn the_short_id_of_copies_checked_one_at_a_time_changes_neither_copy() {
             assert_eq!(project.read(path), GO_BAD, "{command:?} changed {path}");
         }
     }
-    // The longer ids of a check of both name one copy each.
-    let both = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
-    let run = project.tx0(&["suppress", &both[1], "--reason", "test"]);
+    // The longer id the check of the second copy showed names it alone.
+    let run = project.tx0(&["suppress", &b[0], "--reason", "test"]);
     assert_eq!(run.code, Some(0), "{run:?}");
     assert_eq!(project.read("a/main.go"), GO_BAD);
     assert_ne!(project.read("b/main.go"), GO_BAD);
@@ -277,15 +321,16 @@ fn the_longer_id_of_a_copy_names_it_in_every_scope() {
         assert!(run.stdout.contains(&format!(" in {path}\n")), "{id}: {}", run.stdout);
     };
     names(&long[1], "b/main.go");
-    // After a check of the other copy alone, which shows it with the short id.
-    let short = ids(&project.tx0(&["check", "a/main.go", "--format", "agent"]).stdout);
-    assert_eq!(short[0].len(), tx0_diagnostics::ID_LENGTH);
+    // After a check of the other copy alone, which knows the copy from the record.
+    let one = ids(&project.tx0(&["check", "a/main.go", "--format", "agent"]).stdout);
+    assert_eq!(one, long[..1]);
     names(&long[0], "a/main.go");
     names(&long[1], "b/main.go");
     // After the other copy is gone, when the whole check shows the short id.
     std::fs::remove_file(project.root().join("a/main.go")).unwrap();
     let alone = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
-    assert_eq!(alone, short);
+    assert_eq!(alone[0].len(), tx0_diagnostics::ID_LENGTH);
+    assert_eq!(alone[0][..8], long[1][..8]);
     names(&long[1], "b/main.go");
     let missing = project.tx0(&["explain", &long[0]]);
     assert_eq!(missing.code, Some(2), "{missing:?}");
@@ -315,6 +360,180 @@ fn ids_of_copies_from_a_check_with_another_tier_are_resolved_the_same_way() {
     let run = project.tx0(&["explain", last]);
     assert_eq!(run.code, Some(0), "{run:?}");
     assert!(run.stdout.contains(" in b/p.go\n"), "{}", run.stdout);
+}
+
+/// The ids in any output: words of capital letters and digits that end in their check symbol.
+fn ids_in(text: &str) -> Vec<String> {
+    text.split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| {
+            w.len() >= tx0_diagnostics::ID_LENGTH
+                && w.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        })
+        .filter(|w| tx0_diagnostics::is_well_formed(w))
+        .map(str::to_owned)
+        .collect()
+}
+
+/// A tree with the same finding committed in `a/main.go` and about to be added to
+/// `b/main.go`, as when an agent writes code that is already somewhere else.
+fn copy_about_to_be_made() -> Project {
+    let project = Project::new();
+    project.write("tx0.toml", "");
+    project.write("a/main.go", GO_BAD);
+    project.write("b/main.go", GO_GOOD);
+    committed(&project);
+    project
+}
+
+#[test]
+fn after_a_whole_check_the_hook_shows_the_longer_id_of_a_new_copy() {
+    if !have_git() {
+        return;
+    }
+    let project = copy_about_to_be_made();
+    let whole = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    assert_eq!(whole.len(), 1);
+    assert_eq!(whole[0].len(), tx0_diagnostics::ID_LENGTH, "a/main.go alone has the short id");
+    project.write("b/main.go", GO_BAD);
+    let hook = project.tx0(&["hook", "b/main.go"]);
+    assert_eq!(hook.code, Some(2), "{hook:?}");
+    let shown = ids_in(&hook.stderr);
+    assert_eq!(shown.len(), 1, "{}", hook.stderr);
+    let id = &shown[0];
+    assert_eq!(id.len(), tx0_diagnostics::ID_LENGTH + tx0_diagnostics::PATH_SYMBOLS, "{}", hook.stderr);
+    assert_eq!(id[..8], whole[0][..8]);
+    // The short id names both copies, in whatever order the checks ran.
+    for command in
+        [vec!["explain", whole[0].as_str()], vec!["suppress", whole[0].as_str(), "--reason", "test"]]
+    {
+        let run = project.tx0(&command);
+        assert_eq!(run.code, Some(2), "{command:?}: {run:?}");
+        assert!(
+            run.stderr.contains("in a/main.go)") && run.stderr.contains("in b/main.go)"),
+            "{}",
+            run.stderr
+        );
+    }
+    assert_eq!(project.read("a/main.go"), GO_BAD);
+    // The id the hook showed names the copy it was shown for.
+    let explain = project.tx0(&["explain", id]);
+    assert!(explain.stdout.starts_with(&format!("finding {id} in b/main.go\n")), "{explain:?}");
+    let run = project.tx0(&["suppress", id, "--reason", "test"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert_eq!(project.read("a/main.go"), GO_BAD);
+    assert_ne!(project.read("b/main.go"), GO_BAD);
+}
+
+#[test]
+fn check_changed_shows_the_longer_id_of_a_new_copy() {
+    if !have_git() {
+        return;
+    }
+    let project = copy_about_to_be_made();
+    let _ = project.tx0(&["check", "--format", "agent"]);
+    project.write("b/main.go", GO_BAD);
+    let changed = ids(&project.tx0(&["check", "--changed", "--format", "agent"]).stdout);
+    assert_eq!(changed.len(), 1);
+    assert_eq!(changed[0].len(), tx0_diagnostics::ID_LENGTH + tx0_diagnostics::PATH_SYMBOLS);
+    let run = project.tx0(&["suppress", &changed[0], "--reason", "test"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert_eq!(project.read("a/main.go"), GO_BAD);
+    assert_ne!(project.read("b/main.go"), GO_BAD);
+}
+
+#[test]
+fn the_short_id_a_hook_showed_names_both_copies_once_a_check_found_the_other() {
+    if !have_git() {
+        return;
+    }
+    let project = copy_about_to_be_made();
+    project.write("b/main.go", GO_BAD);
+    // No check of the tree before: the hook knows of no copy and shows the short id.
+    let hook = project.tx0(&["hook", "b/main.go"]);
+    let shown = ids_in(&hook.stderr);
+    assert_eq!(shown.len(), 1, "{}", hook.stderr);
+    let short = &shown[0];
+    assert_eq!(short.len(), tx0_diagnostics::ID_LENGTH);
+    // Nothing knows of the other copy yet: the id names the copy it was shown for.
+    let explain = project.tx0(&["explain", short]);
+    assert!(explain.stdout.starts_with(&format!("finding {short} in b/main.go\n")), "{explain:?}");
+    // A check of the tree finds the other copy, and the short id names both from then on.
+    let _ = project.tx0(&["check", "--format", "agent"]);
+    for command in [vec!["explain", short.as_str()], vec!["suppress", short.as_str(), "--reason", "test"]] {
+        let run = project.tx0(&command);
+        assert_eq!(run.code, Some(2), "{command:?}: {run:?}");
+        assert!(
+            run.stderr.contains("in a/main.go)") && run.stderr.contains("in b/main.go)"),
+            "{}",
+            run.stderr
+        );
+    }
+    assert_eq!(project.read("a/main.go"), GO_BAD);
+    assert_eq!(project.read("b/main.go"), GO_BAD);
+    // The ids of the whole check, and the ones 0.1.1 gave the copies (the shortest prefix of the
+    // same stream that tells them apart), name one copy each.
+    let long = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    for (id, path) in long.iter().zip(["a/main.go", "b/main.go"]) {
+        let explain = project.tx0(&["explain", id]);
+        assert!(explain.stdout.contains(&format!(" in {path}\n")), "{explain:?}");
+    }
+    if long[0].as_bytes()[8] != long[1].as_bytes()[8] {
+        for (id, path) in long.iter().zip(["a/main.go", "b/main.go"]) {
+            let old = tx0_diagnostics::ALPHABET
+                .iter()
+                .map(|&c| format!("{}{}", &id[..9], char::from(c)))
+                .find(|old| tx0_diagnostics::is_well_formed(old))
+                .unwrap();
+            let explain = project.tx0(&["explain", &old]);
+            assert!(explain.stdout.contains(&format!(" in {path}\n")), "{old}: {explain:?}");
+        }
+    }
+}
+
+#[test]
+fn a_check_with_fewer_rules_leaves_the_copy_a_hook_reported() {
+    if !have_git() {
+        return;
+    }
+    // The order of the report: a check with every rule, an edit that copies a line of
+    // settings, the hook, a check of the changes with the project's rules, which do not
+    // include the hook's hint, then the id the hook showed.
+    let settings = |debug: bool| {
+        format!(
+            "from .base import *\n\n{}ALLOWED_HOSTS = [\"x\"]\n",
+            if debug { "DEBUG = True\n" } else { "" }
+        )
+    };
+    let project = Project::new();
+    project.write("proj/settings/__init__.py", "");
+    project.write("proj/settings/base.py", "import os\n\nSECRET_KEY = os.environ[\"S\"]\n\nDEBUG = True\n");
+    project.write("proj/settings/production.py", settings(false));
+    committed(&project);
+    let _ = project.tx0(&["check", "--tier", "all", "--format", "agent"]);
+    project.write("proj/settings/production.py", settings(true));
+    let hook = project.tx0(&["hook", "proj/settings/production.py"]);
+    let shown = ids_in(&format!("{}{}", hook.stdout, hook.stderr));
+    assert_eq!(shown.len(), 1, "{hook:?}");
+    let id = &shown[0];
+    assert_eq!(id.len(), tx0_diagnostics::ID_LENGTH + tx0_diagnostics::PATH_SYMBOLS, "{hook:?}");
+    let _ = project.tx0(&["check", "--changed"]);
+    let short = tx0_diagnostics::ALPHABET
+        .iter()
+        .map(|&c| format!("{}{}", &id[..8], char::from(c)))
+        .find(|short| tx0_diagnostics::is_well_formed(short))
+        .unwrap();
+    let refused = project.tx0(&["suppress", &short, "--reason", "test"]);
+    assert_eq!(refused.code, Some(2), "{refused:?}");
+    assert!(
+        refused.stderr.contains("in proj/settings/base.py)")
+            && refused.stderr.contains("in proj/settings/production.py)"),
+        "{}",
+        refused.stderr
+    );
+    let run = project.tx0(&["suppress", id, "--reason", "test"]);
+    assert_eq!(run.code, Some(0), "{run:?}");
+    assert!(run.stdout.contains("at proj/settings/production.py:"), "{}", run.stdout);
+    assert!(!project.read("proj/settings/base.py").contains("tx0:"));
 }
 
 #[test]
@@ -402,7 +621,7 @@ fn fixes_are_previewed_as_diffs_and_applied_by_id() {
     assert_eq!(refused.code, Some(2), "{refused:?}");
     assert!(
         refused.stdout.contains(&format!(
-            "not fixed: {comparison}: its fix may change behaviour; apply it with --unsafe if it is right:\n"
+            "not fixed: {comparison}: its fix may change behaviour; apply it with --unsafe if it is right:\n--- a/p.go\n+++ b/p.go\n@@"
         )),
         "an unsafe fix needs --unsafe, as in the fix tool: {}",
         refused.stdout
@@ -576,6 +795,241 @@ fn hand_written_suppressions_in_jsx_and_sql_are_read_as_their_language_reads_com
     );
     let run = project.tx0(&["check"]);
     assert!(run.stdout.ends_with("1 finding suppressed\n"), "{}", run.stdout);
+}
+
+const MANIFEST: &str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>
+<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"
+    package=\"com.example\">
+    <application
+        android:debuggable=\"true\"
+        android:allowBackup=\"true\"
+        android:usesCleartextTraffic=\"true\"
+        android:label=\"x\">
+        <activity
+            android:name=\".Main\"
+            android:exported=\"true\" />
+    </application>
+</manifest>
+";
+
+#[test]
+fn files_of_no_language_get_the_comment_of_their_type_or_none() {
+    let project = Project::new();
+    // Not a real key: random letters in the shape of one.
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    let written = [
+        (
+            "prisma/schema.prisma",
+            format!("model A {{\n  token String @default(\"{key}\")\n}}\n"),
+            "  // tx0: ignore[",
+        ),
+        ("api/a.proto", format!("syntax = \"proto3\";\noption (k) = \"{key}\";\n"), "// tx0: ignore["),
+        (
+            "s.graphql",
+            format!("type Q {{\n  a: String @deprecated(reason: \"{key}\")\n}}\n"),
+            "  # tx0: ignore[",
+        ),
+        ("c.toml", format!("[a]\nkey = \"{key}\"\n"), "# tx0: ignore["),
+        ("c.ini", format!("[a]\nkey = {key}\n"), "; tx0: ignore["),
+        (".env", format!("A=1\nAWS_KEY={key}\n"), "# tx0: ignore["),
+        ("a.properties", format!("aws.key={key}\n"), "# tx0: ignore["),
+        ("a.cfg", format!("[a]\nkey = {key}\n"), "# tx0: ignore["),
+        ("a.conf", format!("key {key}\n"), "# tx0: ignore["),
+        ("q.sql", format!("SELECT '{key}';\n"), "-- tx0: ignore["),
+        ("r.md", format!("# Setup\n\nSet the key to {key} first.\n"), "<!-- tx0: ignore["),
+    ];
+    let refused = [
+        ("post.mdx", format!("# Post\n\nexport const config = {{ key: \"{key}\" }}\n")),
+        ("notes.txt", format!("the key is {key}\n")),
+        ("data.csv", format!("name,key\nprod,{key}\n")),
+        ("f.json", format!("{{\n  \"key\": \"{key}\"\n}}\n")),
+    ];
+    for (path, text, _) in &written {
+        project.write(path, text);
+    }
+    for (path, text) in &refused {
+        project.write(path, text);
+    }
+    let agent = project.tx0(&["check", "--format", "agent"]).stdout;
+    let id_in = |path: &str| -> String {
+        let at = agent.lines().position(|l| l == path).unwrap_or_else(|| panic!("{path}: {agent}"));
+        ids(&agent.lines().skip(at + 1).take(1).collect::<Vec<_>>().join("\n")).remove(0)
+    };
+    for (path, _, comment) in &written {
+        let run = project.tx0(&["suppress", &id_in(path), "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}");
+        let text = project.read(path);
+        assert!(text.lines().any(|l| l.starts_with(comment)), "{path}: {text}");
+    }
+    for (path, text) in &refused {
+        let run = project.tx0(&["suppress", &id_in(path), "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(2), "{path}: {run:?}");
+        assert_eq!(&project.read(path), text, "nothing is written into {path}");
+        assert!(run.stderr.contains("[[overrides]] entry"), "{path}: {}", run.stderr);
+    }
+    let after = project.tx0(&["check", "--format", "agent"]).stdout;
+    for (path, _, _) in &written {
+        assert!(!after.lines().any(|l| l == *path), "{path}: {after}");
+    }
+}
+
+#[test]
+fn suppressions_in_c_files_and_headers_are_block_comments() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    let directive = "tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"a test fixture\"";
+    for path in ["z.c", "z.h"] {
+        let text = format!("static const char *key = \"{key}\";\n");
+        project.write(path, &text);
+        let id = ids(&project.tx0(&["check", "--format", "agent", path]).stdout).remove(0);
+        let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}");
+        let written = project.read(path);
+        assert_eq!(written, format!("/* {directive} */\n{text}"), "{path}");
+        assert!(!written.contains("//"), "{path}: {written}");
+        let after = project.tx0(&["check", "--format", "agent", path]).stdout;
+        assert!(ids(&after).is_empty(), "{path}: {after}");
+    }
+}
+
+#[test]
+fn a_suppression_before_a_define_covers_its_continued_lines() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    let directive = "tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"a test fixture\"";
+    // C gets a block comment, which every C standard allows; C++ keeps `//`.
+    for (path, comment) in [("a.cpp", format!("// {directive}")), ("b.c", format!("/* {directive} */"))] {
+        let text = format!(
+            "#define CREDENTIALS \\\n    \"{key}\", \\\n    \"user\"\n\nint main(void) {{ return 0; }}\n"
+        );
+        project.write(path, &text);
+        let id = ids(&project.tx0(&["check", "--format", "agent", path]).stdout).remove(0);
+        let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}");
+        assert_eq!(project.read(path), format!("{comment}\n{text}"), "{path}");
+    }
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+}
+
+#[test]
+fn helm_and_twig_templates_get_template_comments() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    let directive = "tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"a test fixture\"";
+    let cases = [
+        (
+            "charts/x/templates/_helpers.tpl",
+            format!(
+                "{{{{- define \"x.token\" -}}}}\n{{{{- .Values.apiToken | default \"{key}\" -}}}}\n{{{{- end -}}}}\n"
+            ),
+            format!("{{{{- /* {directive} */}}}}\n"),
+        ),
+        (
+            "charts/x/templates/secret.yaml",
+            format!(
+                "apiVersion: v1\nkind: Secret\nmetadata:\n  name: {{{{ .Release.Name }}}}\nstringData:\n  token: {key}\n"
+            ),
+            format!("  {{{{- /* {directive} */}}}}\n"),
+        ),
+        (
+            "templates/list.html.twig",
+            format!("{{% extends 'base.html.twig' %}}\n{{% set key = '{key}' %}}\n"),
+            format!("{{# {directive} #}}\n"),
+        ),
+    ];
+    for (path, text, comment) in &cases {
+        project.write(path, text);
+        let agent = project.tx0(&["check", "--format", "agent", path]).stdout;
+        let id = ids(&agent).remove(0);
+        let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}");
+        let written = project.read(path);
+        // Only the comment line is added, before the line with the key.
+        let at = text.find(&key).map(|i| text[..i].rfind('\n').map_or(0, |n| n + 1)).unwrap();
+        assert_eq!(written, format!("{}{comment}{}", &text[..at], &text[at..]), "{path}");
+        let after = project.tx0(&["check", "--format", "agent", path]).stdout;
+        assert!(ids(&after).is_empty(), "{path}: {after}");
+    }
+}
+
+#[test]
+fn explain_gives_the_comment_syntax_of_yaml() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    project.write("config.yaml", format!("aws:\n  key: {key}\n"));
+    let id = ids(&project.tx0(&["check", "--format", "agent"]).stdout).remove(0);
+    let card = project.tx0(&["explain", &id]);
+    assert!(
+        card.stdout.contains("`# tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"...\"`"),
+        "{}",
+        card.stdout
+    );
+    assert!(!card.stdout.contains("// tx0:"), "{}", card.stdout);
+}
+
+#[test]
+fn markdown_code_blocks_get_no_comment() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    let text = format!("# Setup\n\n```sh\nexport AWS_KEY={key}\n```\n");
+    project.write("r.md", &text);
+    let id = ids(&project.tx0(&["check", "--format", "agent"]).stdout).remove(0);
+    let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+    assert_eq!(run.code, Some(2), "{run:?}");
+    assert_eq!(project.read("r.md"), text);
+    assert!(
+        run.stderr.contains("in the whole file works, as line 1: `<!-- tx0: ignore-file["),
+        "{}",
+        run.stderr
+    );
+}
+
+#[test]
+fn findings_on_attributes_of_a_tag_over_several_lines_are_suppressed_before_the_tag() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"all\"\n");
+    project.write("app/src/main/AndroidManifest.xml", MANIFEST);
+    let path = "app/src/main/AndroidManifest.xml";
+    let before = ids(&project.tx0(&["check", "--format", "agent"]).stdout);
+    assert!(before.len() >= 4, "{before:?}");
+    suppress_all(&project, path, &["fixture"; 8]);
+    let text = project.read(path);
+    // One comment before each tag; the attributes and the tags are unchanged.
+    let application = text.find("    <application\n").unwrap();
+    let above = &text[..application];
+    assert!(
+        above.ends_with("reason=\"fixture\" -->\n")
+            && above.contains("    <!-- tx0: ignore[tx0/xml:android-debuggable")
+            && above.contains("tx0/xml:android-cleartext-traffic"),
+        "{text}"
+    );
+    assert!(text.contains("-->\n        <activity\n            android:name"), "{text}");
+    assert!(
+        text.lines().filter(|l| l.contains("tx0:")).all(|l| l.trim_start().starts_with("<!-- tx0: ignore[")),
+        "{text}"
+    );
+    let without: String = text.lines().filter(|l| !l.contains("tx0:")).flat_map(|l| [l, "\n"]).collect();
+    assert_eq!(without, MANIFEST, "only comment lines are added");
+    let after = project.tx0(&["check"]);
+    assert_eq!(after.code, Some(0), "{after:?}");
+}
+
+#[test]
+fn a_suppression_before_a_tag_covers_its_attributes_and_not_its_children() {
+    let project = Project::new();
+    project.write("tx0.toml", "tier = \"all\"\n");
+    let rules = "tx0/xml:android-debuggable, tx0/xml:android-exported-without-permission";
+    let manifest = MANIFEST.replace(
+        "    <application\n",
+        &format!("    <!-- tx0: ignore[{rules}] reason=\"by hand\" -->\n    <application\n"),
+    );
+    project.write("AndroidManifest.xml", &manifest);
+    let agent = project.tx0(&["check", "--format", "agent"]).stdout;
+    assert!(!agent.contains("android-debuggable"), "{agent}");
+    // The exported activity is a child of the element, not part of its start tag.
+    assert!(agent.contains("android-exported-without-permission"), "{agent}");
+    assert!(!agent.contains("tx0/core:suppression"), "{agent}");
 }
 
 #[test]
@@ -1138,4 +1592,110 @@ fn the_checks_of_an_agent_show_the_same_security_hints_and_tx0_check_does_not() 
     project.write("tx0.toml", "profile = \"ci\"\n");
     let profile = project.tx0(&["hook", "app.py"]);
     assert!(profile.stdout.contains("request-value-in-command"), "ci runs it by itself: {}", profile.stdout);
+}
+
+#[test]
+fn templated_yaml_files_are_named_as_not_checked() {
+    let project = Project::new();
+    let manifest = "apiVersion: v1\nkind: Pod\nmetadata:\n  name: {{ .Release.Name }}\nspec:\n  hostNetwork: true\n  containers: [{name: a, image: a:1}]\n";
+    project.write("charts/a/templates/pod.yaml", manifest);
+    let agent = project.tx0(&["check", "--tier", "all", "--format", "agent"]);
+    assert!(
+        agent.stdout.contains(
+            "note: charts/a/templates/pod.yaml is a templated YAML file (Helm, Go or Jinja templates); the kubernetes rules and the other rules that read its structure did not check it\n"
+        ),
+        "{}",
+        agent.stdout
+    );
+    assert!(!agent.stdout.contains("has syntax errors"), "{}", agent.stdout);
+    let json = project.tx0(&["check", "--tier", "all", "--format", "json"]);
+    assert!(json.stdout.contains("\"path\":\"charts/a/templates/pod.yaml\""), "{}", json.stdout);
+    for i in 0..4 {
+        project.write(&format!("charts/a/templates/p{i}.yaml"), manifest);
+    }
+    let many = project.tx0(&["check", "--format", "agent"]);
+    assert!(
+        many.stdout.contains(
+            "note: 5 templated YAML files (Helm, Go or Jinja templates) were not checked by the kubernetes rules"
+        ),
+        "{}",
+        many.stdout
+    );
+    let named = project.tx0(&["check", "--format", "agent", "charts/a/templates/p0.yaml"]);
+    assert!(named.stdout.contains("p0.yaml is a templated YAML file"), "{}", named.stdout);
+
+    // The hook says so once per session.
+    let payload = format!(
+        r#"{{"session_id":"t","cwd":{},"hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{{"file_path":"charts/a/templates/pod.yaml"}}}}"#,
+        tx0_json::Value::String(project.root().display().to_string()).to_json()
+    );
+    let hook = project.tx0_with_input(&["hook"], payload.as_bytes());
+    assert_eq!(hook.code, Some(0), "{hook:?}");
+    assert!(hook.stdout.contains("pod.yaml is a templated YAML file"), "{hook:?}");
+    let again = project.tx0_with_input(&["hook"], payload.as_bytes());
+    assert!(!again.stdout.contains("templated"), "{again:?}");
+}
+
+#[test]
+fn the_ids_of_security_hints_work_with_explain_fix_and_suppress() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("app.py", "from flask import Flask\n\napp = Flask(__name__)\n");
+    committed(&project);
+    project.write("app.py", FLASK_SHELL);
+    let hook = project.tx0(&["hook", "app.py"]);
+    assert_eq!(hook.code, Some(0), "{hook:?}");
+    let line = hook
+        .stdout
+        .lines()
+        .find(|l| l.contains("tx0/python:request-value-in-command"))
+        .unwrap_or_else(|| panic!("{}", hook.stdout));
+    let id = line.split_whitespace().next().unwrap().to_owned();
+
+    let explain = project.tx0(&["explain", &id]);
+    assert_eq!(explain.code, Some(0), "{explain:?}");
+    assert!(explain.stdout.contains("tx0/python:request-value-in-command"), "{}", explain.stdout);
+
+    let fix = project.tx0(&["fix", "--finding", &id]);
+    assert!(
+        !fix.stderr.contains("no current finding") && !fix.stdout.contains("no current finding"),
+        "{fix:?}"
+    );
+    assert!(format!("{}{}", fix.stdout, fix.stderr).contains("no fix"), "{fix:?}");
+
+    let suppress = project.tx0(&["suppress", &id, "--reason", "the host is checked by the proxy"]);
+    assert_eq!(suppress.code, Some(0), "{suppress:?}");
+    assert!(suppress.stdout.starts_with(&format!("suppressed {id} at app.py:")), "{}", suppress.stdout);
+    let after = project.tx0(&["hook", "app.py"]);
+    assert!(!after.stdout.contains("request-value-in-command"), "{}", after.stdout);
+    assert!(!after.stdout.contains("matches no finding"), "{}", after.stdout);
+}
+
+#[test]
+fn the_ids_of_security_hints_in_rust_work_with_explain_and_suppress() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("Cargo.toml", "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n");
+    project.write("src/main.rs", "fn main() {}\n");
+    committed(&project);
+    let handler = "use axum::extract::Path;\n\nasync fn user(Path(name): Path<String>, db: Db) -> String {\n    db.execute(&format!(\"DELETE FROM users WHERE name = '{name}'\")).await;\n    name\n}\n\nfn main() {}\n";
+    project.write("src/main.rs", handler);
+    let hook = project.tx0(&["hook", "src/main.rs"]);
+    assert_eq!(hook.code, Some(0), "{hook:?}");
+    let line = hook
+        .stdout
+        .lines()
+        .find(|l| l.contains("tx0/rust:sql-built-with-format"))
+        .unwrap_or_else(|| panic!("{}", hook.stdout));
+    let id = line.split_whitespace().next().unwrap().to_owned();
+    let explain = project.tx0(&["explain", &id]);
+    assert_eq!(explain.code, Some(0), "{explain:?}");
+    let suppress = project.tx0(&["suppress", &id, "--reason", "names are checked against the user table"]);
+    assert_eq!(suppress.code, Some(0), "{suppress:?}");
+    let after = project.tx0(&["hook", "src/main.rs"]);
+    assert!(!after.stdout.contains("sql-built-with-format"), "{}", after.stdout);
 }

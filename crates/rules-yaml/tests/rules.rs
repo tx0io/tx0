@@ -26,6 +26,40 @@ fn yaml() {
         K,
         "a: 1\nb:\n  c: 2\n  c: 3 # want \"`c` is a key of this mapping already\"\nd: {x: 1, y: 2}\n",
     );
+    // Template syntax in a comment, as in the examples of a values.yaml, is a comment.
+    example(
+        "yaml:duplicate-key",
+        "charts/a/values.yaml",
+        "replicaCount: 1\n# name: {{ .Release.Name }}\nimage: a\nreplicaCount: 3 # want \"`replicaCount` is a key\"\n",
+    );
+    // A template is YAML only once it is rendered, and its conditions repeat keys.
+    example(
+        "yaml:duplicate-key",
+        "charts/a/templates/cm.yaml",
+        "{{- if .Values.a }}\nkey: 1\n{{- else }}\nkey: 2\n{{- end }}\n",
+    );
+}
+
+#[test]
+fn template_text_in_strings_and_block_scalars_is_text() {
+    let quoted = deployment("securityContext:\n  privileged: true # want \"is privileged\"", "").replacen(
+        "name: web",
+        "name: \"{{ .Release.Name }}\"",
+        1,
+    );
+    example("kubernetes:privileged-container", K, &quoted);
+    let alert = format!(
+        "{}---\napiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: alerts\ndata:\n  title.tmpl: |\n    {{{{ .CommonLabels.alertname }}}} on {{{{ .CommonLabels.instance }}}}\n",
+        deployment("securityContext:\n  privileged: true # want \"is privileged\"", "")
+    );
+    example("kubernetes:privileged-container", K, &alert);
+    // An expression outside a string is template syntax: the file is not checked.
+    let helm = deployment("securityContext:\n  privileged: true", "").replacen(
+        "name: web",
+        "name: {{ .Release.Name }}",
+        1,
+    );
+    example("kubernetes:privileged-container", K, &helm);
 }
 
 #[test]

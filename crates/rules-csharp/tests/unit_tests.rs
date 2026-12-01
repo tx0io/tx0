@@ -186,6 +186,36 @@ public class Client
 }
 "#,
     );
+    example(
+        "unawaited-throws-assertion",
+        r#"
+using System;
+using System.Threading.Tasks;
+using NUnit.Framework;
+using Shouldly;
+using FluentAssertions;
+
+[TestFixture]
+public class Colours
+{
+    [Test]
+    public async Task Rejects()
+    {
+        Assert.ThrowsAsync<ArgumentException>(async () => await Send(null));
+        Assert.CatchAsync(async () => await Send(null));
+        Should.ThrowAsync<ArgumentException>(() => Send(null)); // want "`ThrowAsync` is not awaited"
+        await Should.ThrowAsync<ArgumentException>(() => Send(null));
+        Func<Task> act = () => Send(null);
+        act.ShouldThrowAsync<ArgumentException>(); // want "`ShouldThrowAsync` is not awaited"
+        act.Should().ThrowAsync<ArgumentException>(); // want "`ThrowAsync` is not awaited"
+        await act.Should().ThrowAsync<ArgumentException>();
+        Assert.ThatAsync(() => Send(null), Throws.Exception); // want "`ThatAsync` is not awaited"
+    }
+
+    Task Send(string s) => Task.CompletedTask;
+}
+"#,
+    );
 }
 
 #[test]

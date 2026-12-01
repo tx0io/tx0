@@ -37,6 +37,10 @@ impl Rule for ElseAfterJump {
         let scopes = Scopes::of(cx);
         for stmt in cx.nodes_of(IF_STMT) {
             let Some(else_kw) = stmt.child_token(ELSE_KW) else { continue };
+            // In `if constexpr`, the `else` keeps the other branch from being instantiated.
+            if stmt.child_token(tx0_cpp::kind::CONSTEXPR_KW).is_some() {
+                continue;
+            }
             let parts: Vec<_> = stmt.children().collect();
             let [_, then, otherwise] = parts.as_slice() else { continue };
             if otherwise.kind() == IF_STMT || stmt.parent().is_some_and(|p| p.kind() == IF_STMT) {

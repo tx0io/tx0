@@ -35,7 +35,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         parse: tx0_yaml::parse,
         symbol,
         symbol_path: Some(SYMBOL),
-        comments: tx0_rule::comments::HASH,
+        comments: tx0_rule::comments::YAML,
         skips,
         tests: tx0_rule::in_test_directory,
         generated: |_| false,
@@ -43,6 +43,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         rules: rules.into(),
         summarize: None,
         recognizes: None,
+        templated: Some(syntax::template_syntax),
     }
 }
 
@@ -70,6 +71,7 @@ pub fn json_pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         rules: rules.into(),
         summarize: None,
         recognizes: None,
+        templated: None,
     }
 }
 

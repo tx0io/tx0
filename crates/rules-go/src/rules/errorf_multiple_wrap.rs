@@ -38,6 +38,10 @@ impl Rule for ErrorfMultipleWrap {
         &self.0
     }
 
+    fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
+        Some(crate::version::GO_MOD)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         if !scope::imports(cx.tree(), b"fmt") || !cx.text_has("%w") || !crate::version::before(cx, 20) {
             return;

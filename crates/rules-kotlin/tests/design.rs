@@ -83,8 +83,11 @@ fun build(): String {
 }
 "#,
     );
-    let (text, _) = fixed("var-could-be-val", "fun f(): Int {\n    var x = 1\n    return x\n}\n");
+    let (text, applicabilities) =
+        fixed("var-could-be-val", "fun f(): Int {\n    var x = 1\n    return x\n}\n");
     assert_eq!(text, "fun f(): Int {\n    val x = 1\n    return x\n}\n");
+    // an assignment under an annotation is not seen as a write yet, so the fix is not safe
+    assert_eq!(applicabilities, vec![tx0_diagnostics::Applicability::Unsafe]);
 }
 
 #[test]
@@ -97,6 +100,11 @@ class Formatter {
     fun public(value: Int, unusedHere: Int) = value
     private fun ignored(_unusedFlag: Boolean, unusedSize: Int) = 1
     override fun toString() = format(1, 2) + ignored(true, 1)
+}
+
+private fun Project.android(block: AndroidExtension.() -> Unit) {
+    val ext = extensions.getByType(AndroidExtension::class.java)
+    ext.block()
 }
 "#,
     );
@@ -143,6 +151,14 @@ fun count(): Int {
     val a = 1; // want "the `;` is not needed"
     val b = 2; val c = 3
     return a + b + c
+}
+
+// the `;` is the empty body of the loop: without it, the next statement would be the body
+fun spin(f: () -> Boolean) {
+    while (f());
+    for (i in 0..3);
+    if (f()) println("x");  // want "the `;` is not needed"
+    println("done")
 }
 
 enum class Color {

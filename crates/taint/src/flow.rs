@@ -54,6 +54,12 @@ pub trait Lang {
     fn static_key(&self, symbol: &str) -> String {
         symbol.to_owned()
     }
+    /// The declared result type of a function of the file that a call names by the symbol
+    /// the lowering gave it, as models name types, where no model gives one.
+    fn returns(&self, symbol: &str) -> Option<String> {
+        let _ = symbol;
+        None
+    }
     /// How the second phase can find the target of a call no model describes, or `None`
     /// if it cannot.
     fn target(&self, target: Target<'_>, arity: usize) -> Option<String>;
@@ -327,6 +333,14 @@ impl<'a, L: Lang> Analysis<'a, L> {
             Condition::Verbs(i, verbs) => constant(*i).is_none_or(|s| {
                 verbs.iter().any(|v| s.contains(&format!("%{v}")) || s.contains(&format!("%+{v}")))
             }),
+            Condition::Text(i) => {
+                let Some(&a) = args.get(usize::from(*i)) else { return false };
+                match self.body.def_inst(a) {
+                    Some(Inst::Alloc { .. }) => false,
+                    Some(Inst::Intrinsic { name, .. }) if self.body.symbol(*name) == "js.await" => false,
+                    _ => !self.awaited(a),
+                }
+            }
             Condition::Sql(i) => {
                 let Some(&a) = args.get(usize::from(*i)) else { return false };
                 match self.body.def_inst(a) {
@@ -338,6 +352,17 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 }
             }
         }
+    }
+
+    /// Whether the body notes that `v` is the result of an `await` (`js.awaited`).
+    fn awaited(&self, v: ValueId) -> bool {
+        let body = self.body;
+        self.sites().into_iter().any(|(id, _)| {
+            body.insts_of(id).iter().any(|inst| {
+                matches!(inst, Inst::Intrinsic { dst: None, name, args }
+                    if body.symbol(*name) == "js.awaited" && body.list(*args).first() == Some(&v))
+            })
+        })
     }
 
     /// Whether a string built with `+` has a constant piece, at any depth, that reads as
@@ -474,7 +499,11 @@ impl<'a, L: Lang> Analysis<'a, L> {
     fn tag_call(&mut self, call: &'a Call<Pooled>, dst: Option<ValueId>) -> bool {
         let Some(dst) = dst else { return false };
         let parts = self.parts(call);
-        let tag = parts.keys.iter().find_map(|k| self.models.returns(k, parts.args.len()).map(str::to_owned));
+        let tag = parts
+            .keys
+            .iter()
+            .find_map(|k| self.models.returns(k, parts.args.len()).map(str::to_owned))
+            .or_else(|| parts.static_symbol.and_then(|s| self.lang.returns(s)));
         let mut changed = self.set_tag(dst, tag);
         // A model that passes data on to the result: remembered for guards.
         if !self.derived.contains_key(&dst) {

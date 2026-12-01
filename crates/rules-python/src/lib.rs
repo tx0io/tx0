@@ -67,6 +67,7 @@ pub fn pack() -> LanguagePack {
         rules: tx0_rule::Rules::lazy(rules::all),
         summarize: Some(taint::summarize),
         recognizes: None,
+        templated: None,
     }
 }
 

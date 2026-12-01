@@ -320,7 +320,7 @@ pub(crate) fn run(
             progress.set_phase(Phase::Linking);
         }
         let print = project_print(family, &members);
-        let project = Project::new(family, members);
+        let project = Project::new(family, members).with_partial(request.partial);
         stats.files += project.files().len();
         stats.types += project.type_count();
         stats.bytes += project.heap_size();
@@ -377,6 +377,9 @@ fn print_key(
     let mut rules = RulesPrints::default();
     let mut h = PHASE_PRINT_DOMAIN.hasher();
     h.write(request.build);
+    if request.partial {
+        h.write("partial view");
+    }
     h.write(&tx0_project::ENCODING_VERSION);
     h.write(&wanted.len());
     for (n, &i) in wanted.iter().enumerate() {
@@ -498,6 +501,9 @@ fn phase_key(checker: &Checker, request: &Request<'_>, files: &[File<'_>], wante
     let mut rules = RulesPrints::default();
     let mut h = PHASE_DOMAIN.hasher();
     h.write(request.build);
+    if request.partial {
+        h.write("partial view");
+    }
     h.write(&tx0_project::ENCODING_VERSION);
     h.write(&wanted.len());
     for &i in wanted {
@@ -991,6 +997,9 @@ fn outcome_key(
 ) -> Fingerprint {
     let mut h = OUTCOME_DOMAIN.hasher();
     h.write(request.build);
+    if request.partial {
+        h.write("partial view");
+    }
     h.write(pack.language.name);
     h.write(&pack.language.version);
     h.write(file.path);

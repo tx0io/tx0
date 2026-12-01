@@ -210,6 +210,77 @@ func FindSafely(db *sql.DB, name string) *sql.Row {
 }
 
 #[test]
+fn sql_query_from_request_through_a_handle_from_another_package() {
+    project_example(
+        "sql-query-from-request",
+        &[
+            (
+                "articles/routers.go",
+                r#"package articles
+
+import (
+	"fmt"
+
+	"github.com/gin-gonic/gin"
+
+	"example.com/app/common"
+)
+
+func List(c *gin.Context) {
+	db := common.GetDB()
+	db.Raw(fmt.Sprintf("SELECT * FROM articles WHERE author = '%s'", c.Query("author"))) // want "input reaches the text of an SQL query through `gorm.DB.Raw`"
+	common.GetDB().Order(c.Query("sort")) // want "input reaches the text of an SQL query through `gorm.DB.Order`"
+	db.Where("author = ?", c.Query("author"))
+}
+"#,
+            ),
+            (
+                "tags/routers.go",
+                r#"package tags
+
+import (
+	"github.com/gin-gonic/gin"
+	"github.com/jinzhu/gorm"
+)
+
+var shared *gorm.DB
+
+// A getter of this file: its declared result types the handle.
+func conn() *gorm.DB {
+	return shared
+}
+
+func List(c *gin.Context) {
+	conn().Having("count > " + c.Query("min")) // want "input reaches the text of an SQL query through `gorm.DB.Having`"
+}
+"#,
+            ),
+            (
+                "common/database.go",
+                r#"package common
+
+import "github.com/jinzhu/gorm"
+
+var DB *gorm.DB
+
+func GetDB() *gorm.DB {
+	return DB
+}
+
+func ByName(name string) *gorm.DB {
+	return local().Where("name = '" + name + "'")
+}
+
+func local() *gorm.DB {
+	return DB
+}
+"#,
+            ),
+        ],
+    );
+}
+
+#[test]
 fn request_value_in_page() {
     project_example(
         "request-value-in-page",

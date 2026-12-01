@@ -706,9 +706,9 @@ pub(crate) fn type_query_names<'a>(cx: &tx0_rule::Context<'a>) -> Vec<&'a [u8]> 
     let mut names: Vec<&[u8]> = cx
         .nodes_of(tx0_ts::kind::TYPE_QUERY)
         .filter_map(|q| {
+            // The first name after `typeof`, which is a keyword and so a name token itself.
             q.tokens()
-                .find(|t| t.kind() == IDENT || is_name_token(*t))
-                .filter(|t| t.kind() != tx0_ts::kind::TYPEOF_KW)
+                .find(|t| t.kind() != tx0_ts::kind::TYPEOF_KW && (t.kind() == IDENT || is_name_token(*t)))
         })
         .map(tx0_syntax::SyntaxToken::text)
         .collect();

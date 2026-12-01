@@ -454,6 +454,9 @@ impl Server<'_> {
         for skipped in &checked.report.skipped {
             let _ = writeln!(text, "note: {}", skipped.note());
         }
+        for note in crate::report::templated_notes(&checked) {
+            let _ = writeln!(text, "note: {note}");
+        }
         Ok(Reply { text, structured: Some(structured) })
     }
 

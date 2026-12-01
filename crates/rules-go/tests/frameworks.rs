@@ -149,6 +149,35 @@ func list(db *sql.DB) gin.HandlerFunc {
 }
 
 #[test]
+fn request_value_in_sql_on_a_handle_from_get_db() {
+    // The gorm handle comes from `common.GetDB()` in another package; the file does not
+    // import gorm.
+    example(
+        "request-value-in-sql",
+        r#"package articles
+
+import (
+	"fmt"
+
+	"github.com/gin-gonic/gin"
+
+	"example.com/app/common"
+)
+
+func list(c *gin.Context) {
+	db := common.GetDB()
+	db.Raw(fmt.Sprintf("SELECT * FROM articles WHERE author = '%s'", c.Query("author"))) // want "the statement contains a value taken from the request"
+	common.GetDB().Order(c.Query("sort")) // want "the statement contains a value taken from the request"
+	db.Model(&Article{}).Where("slug = " + c.Param("slug")) // want "the statement contains a value taken from the request"
+	db.Where("slug = ?", c.Param("slug"))
+	other := c.Query("x")
+	cache.Order(other)
+}
+"#,
+    );
+}
+
+#[test]
 fn request_value_in_xpath() {
     example(
         "request-value-in-xpath",

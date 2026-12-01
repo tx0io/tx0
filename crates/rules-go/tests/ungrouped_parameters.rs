@@ -16,6 +16,9 @@ func move(x int, y int) {} // want "this parameter can share the type `int` with
 func scale(x, y int, f float64) {}
 
 func pair() (a string, b string) { return } // want "this parameter can share the type `string` with the next one"
+
+// a variadic parameter cannot share its type: `job, files ...string` does not parse
+func run(job string, files ...string) int { return len(job) + len(files) }
 "#,
     );
 }

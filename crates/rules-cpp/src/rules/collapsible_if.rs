@@ -55,6 +55,13 @@ impl Rule for CollapsibleIf {
             if !as_written(&scopes, outer) {
                 continue;
             }
+            // An `if constexpr` cannot be joined with a runtime `if`: the inner condition
+            // may only compile in the branch the outer one keeps.
+            let constexpr =
+                |s: tx0_syntax::SyntaxNode<'_>| s.child_token(tx0_cpp::kind::CONSTEXPR_KW).is_some();
+            if constexpr(outer) || constexpr(inner) {
+                continue;
+            }
             let Some(keyword) = inner.first_token() else { continue };
             let range = keyword.text_range();
             let symbol = crate::symbol(inner);

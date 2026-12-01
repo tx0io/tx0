@@ -68,6 +68,7 @@ pub fn pack(dialect: Option<Dialect>) -> LanguagePack {
         rules: tx0_rule::Rules::lazy(rules::all),
         summarize: None,
         recognizes: None,
+        templated: None,
         imports: None,
     }
 }
