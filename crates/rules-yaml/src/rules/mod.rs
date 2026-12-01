@@ -1,5 +1,5 @@
 //! The rules of the YAML pack, by family: YAML itself, Kubernetes objects, GitHub Actions
-//! workflows and actions, and Compose files.
+//! workflows and actions, Compose files and Spring Boot configuration.
 
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
@@ -10,6 +10,7 @@ mod actions;
 mod compose;
 mod json;
 mod kubernetes;
+mod spring;
 mod yaml;
 
 /// Every rule of the pack.
@@ -20,6 +21,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
     rules.extend(kubernetes::all());
     rules.extend(actions::all());
     rules.extend(compose::all());
+    rules.extend(spring::all());
     rules
 }
 
