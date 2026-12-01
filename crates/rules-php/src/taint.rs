@@ -227,7 +227,7 @@ fn fixes_value(literal: SyntaxNode<'_>) -> bool {
     if literal.kind() != LITERAL {
         return false;
     }
-    match literal.first_token().map(|t| t.kind()) {
+    match literal.first_token().map(tx0_syntax::SyntaxToken::kind) {
         Some(NULL_KW | TRUE_KW | FALSE_KW) | None => false,
         Some(STRING) => string_value(literal).is_some_and(|s| !s.is_empty()),
         Some(_) => true,
@@ -258,7 +258,9 @@ fn checked_values<'a>(condition: SyntaxNode<'a>, checked: &mut Checked<'a>) {
                 }
             }
             BINARY_EXPR => {
-                let Some(op) = node.child_tokens().next().map(|t| t.kind()) else { continue };
+                let Some(op) = node.child_tokens().next().map(tx0_syntax::SyntaxToken::kind) else {
+                    continue;
+                };
                 if !matches!(op, EQ2 | EQ3 | NEQ | NEQ2) {
                     continue;
                 }
