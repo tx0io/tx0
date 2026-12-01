@@ -39,7 +39,7 @@ impl MergeWithoutPrototypeGuard {
     pub(crate) fn new() -> Self {
         Self(info(
             "merge-without-prototype-guard",
-            Tier::Strict,
+            Tier::Recommended,
             Level::Warning,
             &["security", "cwe-1321"],
             "a recursive merge copies every key, `__proto__` included, so input can change `Object.prototype`",

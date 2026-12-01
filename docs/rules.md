@@ -60,6 +60,7 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 |---|---|---|---|---|---|
 | `tx0/ts:eval-like-call` | recommended | warning | fast | security, cwe-95 | a string is run as code with `eval`, `Function` or a timer |
 | `tx0/ts:legacy-browser-sql-store` | recommended | warning | fast | security | a Web SQL database is opened with `openDatabase`, an API that browsers have removed |
+| `tx0/ts:merge-without-prototype-guard` | recommended | warning | fast | security, cwe-1321 | a recursive merge copies every key, `__proto__` included, so input can change `Object.prototype` |
 | `tx0/ts:nosql-where-built-from-strings` | recommended | warning | fast | security, cwe-943 | the JavaScript of a MongoDB `$where` is built from strings |
 | `tx0/ts:request-value-evaluated` | recommended | warning | deep | security, cwe-94 | a value taken from an HTTP request is run as code or compiled as a template |
 | `tx0/ts:request-value-in-command` | recommended | warning | deep | security, cwe-78 | a process is started with a command taken from an HTTP request |
@@ -70,7 +71,6 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 | `tx0/ts:xml-external-entities` | recommended | warning | fast | security, cwe-611 | an XML parser is configured to expand external entities |
 | `tx0/ts:xpath-from-request` | recommended | warning | deep | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
 | `tx0/ts:bare-program-name` | strict | warning | fast | security | a program is started by its bare name, so whichever file of that name comes first on `PATH` runs |
-| `tx0/ts:merge-without-prototype-guard` | strict | warning | fast | security, cwe-1321 | a recursive merge copies every key, `__proto__` included, so input can change `Object.prototype` |
 | `tx0/ts:nosql-operator-from-request` | strict | warning | fast | security, cwe-943 | a database filter takes a request value as it is, which can carry query operators |
 | `tx0/ts:request-value-logged` | strict | warning | deep | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 
@@ -6105,6 +6105,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/ts:snapshot-in-wait-for` | default | warning | fast | bug | a snapshot is taken inside a callback of `waitFor`, which may write it several times |
 | `tx0/ts:test-table-without-rows` | default | warning | fast | bug | a table of test cases is empty, so the tests it defines never run |
 | `tx0/ts:unawaited-async-assertion` | default | warning | fast | bug | an assertion on a promise with `resolves` or `rejects` is neither awaited nor returned |
+| `tx0/ts:contradictory-range-test` | recommended | warning | fast | bug | two tests joined with `&&` exclude each other, so the condition is never true |
 | `tx0/ts:duplicate-test-table-row` | recommended | warning | fast | smell | a table of test cases lists the same row twice |
 | `tx0/ts:early-return-in-test` | recommended | warning | fast | smell | a test returns early without a value, so it passes without checking anything |
 | `tx0/ts:empty-test-title` | recommended | warning | fast | smell | a test or suite has an empty title |
@@ -6116,7 +6117,6 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/ts:test-sleeps-fixed-time` | recommended | warning | fast | smell | a test waits for a fixed time instead of for the condition it needs |
 | `tx0/ts:ui-test-debug-call` | recommended | warning | fast | smell | a UI test pauses or dumps state with a debugging call left in it |
 | `tx0/ts:combined-assertion` | strict | warning | fast | smell | one assertion checks several conditions joined with `&&`, so a failure does not say which one |
-| `tx0/ts:contradictory-range-test` | strict | warning | fast | bug | two tests joined with `&&` exclude each other, so the condition is never true |
 | `tx0/ts:skipped-test` | strict | warning | fast | smell | a test or suite is skipped, so it passes without running |
 | `tx0/ts:throw-assertion-without-error` | strict | warning | fast | smell | an assertion that code throws accepts any error, not the one expected |
 | `tx0/ts:angle-bracket-assertion` | all | warning | fast | style | a type assertion is written `<T>value` instead of `value as T` |

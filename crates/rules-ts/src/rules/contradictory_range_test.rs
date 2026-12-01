@@ -24,7 +24,7 @@ impl ContradictoryRangeTest {
     pub(crate) fn new() -> Self {
         Self(info(
             "contradictory-range-test",
-            Tier::Strict,
+            Tier::Recommended,
             Level::Warning,
             &["bug"],
             "two tests joined with `&&` exclude each other, so the condition is never true",
