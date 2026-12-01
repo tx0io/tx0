@@ -296,6 +296,17 @@ function verify($token, $expected)
     }
     return hash_equals($expected, $token);
 }
+
+function admin($request)
+{
+    if ($request->header('X-Token') === config('app.admin_token')) { // want "`X-Token` is compared in time that depends on the input"
+        return true;
+    }
+    if ($request->bearerToken() == env('API_KEY')) { // want "`bearerToken` is compared in time that depends on the input"
+        return true;
+    }
+    return $request->input('token_type') === config('auth.type');
+}
 "#,
     );
 }

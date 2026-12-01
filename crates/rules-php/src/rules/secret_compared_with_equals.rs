@@ -2,13 +2,16 @@ use tx0_php::kind::*;
 use tx0_rule::Context;
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{literal_keyword, operation, string_value, unparen, variable_name};
+use crate::syntax::{
+    Call, call_args, literal_keyword, method_name, operation, string_value, unparen, variable_name,
+};
 
 rule! {
     /// `if ($token === $_POST['token'])`: `==` and `===` stop at the first differing
     /// byte, so the time a comparison takes tells an attacker how much of a guessed token,
     /// signature or HMAC was right, and lets them guess it byte by byte. `hash_equals`
-    /// takes the same time whatever the input.
+    /// takes the same time whatever the input. Settings and request values count by their
+    /// key, as `$request->header('X-Token') === config('app.admin_token')`.
     SecretComparedWithEquals,
     "secret-compared-with-equals",
     Recommended,
@@ -17,7 +20,9 @@ rule! {
     "a token, signature or hash is compared with `==` or `===`",
 }
 
-/// The name a value is known by: a variable, a property or a string key.
+/// The name a value is known by: a variable, a property, a string key, the key of a
+/// setting read with `config`, `env` or `getenv`, or the name of a request header, field or
+/// cookie.
 fn name(node: SyntaxNode<'_>) -> Option<String> {
     let node = unparen(node);
     match node.kind() {
@@ -28,6 +33,22 @@ fn name(node: SyntaxNode<'_>) -> Option<String> {
             .last()
             .map(|t| String::from_utf8_lossy(t.text()).into_owned()),
         INDEX_EXPR => node.children().nth(1).and_then(string_value),
+        // `config('app.admin_token')`, `env('API_SECRET')`.
+        CALL_EXPR => Call::of(node)
+            .filter(|c| matches!(c.name(), "config" | "env" | "getenv"))
+            .and_then(|c| c.arg(0))
+            .and_then(string_value),
+        // `$request->header('X-Token')`, `$request->input('signature')`, `$request->bearerToken()`.
+        METHOD_CALL => {
+            let method = method_name(node)?;
+            match method.as_str() {
+                "header" | "input" | "get" | "cookie" | "query" | "post" | "server" => {
+                    call_args(node).next().and_then(string_value)
+                }
+                "bearertoken" => Some("bearerToken".to_owned()),
+                _ => None,
+            }
+        }
         _ => None,
     }
 }
