@@ -171,6 +171,36 @@ fn usage_errors_exit_with_two() {
         "{}",
         typo.stderr
     );
+    // Only options the command takes are suggested; one another command takes is named so.
+    let other = project.tx0(&["explain", "tx0/go:self-assignment", "--tier", "all"]);
+    assert!(
+        other.stderr.starts_with(
+            "tx0: unknown option `--tier`; `tx0 explain` does not take it, see `tx0 explain --help`\n"
+        ),
+        "{}",
+        other.stderr
+    );
+    let near = project.tx0(&["fix", "--dry-runn"]);
+    assert!(
+        near.stderr.starts_with("tx0: unknown option `--dry-runn`; did you mean `--dry-run`?\n"),
+        "{}",
+        near.stderr
+    );
+}
+
+/// `fix` takes --tier, --profile and --use as check does, to apply the fixes of rules the
+/// configuration does not run.
+#[test]
+fn fix_takes_the_tier_of_check() {
+    let project = Project::new();
+    let go =
+        "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
+    project.write("p.go", go);
+    let default = project.tx0(&["fix", "p.go", "--dry-run"]);
+    assert_eq!(default.stdout, "0 fixes would be applied in 0 files\n", "{default:?}");
+    let all = project.tx0(&["fix", "p.go", "--tier", "all"]);
+    assert_eq!(all.code, Some(0), "{all:?}");
+    assert!(!project.read("p.go").contains("break"), "{all:?}");
 }
 
 #[test]
@@ -350,6 +380,49 @@ fn suppressions_need_reasons_and_expire() {
     let off = project.tx0(&["check", "--format", "json"]);
     assert!(!off.stdout.contains("tx0/core:suppression"), "{}", off.stdout);
     std::fs::remove_file(project.root().join("tx0.toml")).unwrap();
+}
+
+/// The format changes how findings are shown, not which: `--changed` in the agent and the
+/// JSON format reports the same findings and the same gate, and the security hints of the
+/// hook come only with `--hints`. Every JSON line says what it is.
+#[test]
+fn every_format_of_changed_reports_the_same_findings() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("main.go", GO_GOOD);
+    project.write("app.py", "x = 1\n");
+    project.git(&["init", "-q"]);
+    project.git(&["config", "user.name", "Test"]);
+    project.git(&["config", "user.email", "test@example.com"]);
+    project.git(&["add", "."]);
+    project.git(&["commit", "-q", "-m", "first"]);
+    project.write("main.go", GO_BAD);
+    // A command built from a request: a security rule of the tier recommended, a hint.
+    project.write(
+        "app.py",
+        "import subprocess\nfrom flask import request\n\ndef run():\n    subprocess.call(request.args[\"cmd\"], shell=True)\n",
+    );
+    let agent = project.tx0(&["check", "--changed", "--format", "agent", "--max-findings", "0"]);
+    let json = project.tx0(&["check", "--changed", "--format", "json", "--max-findings", "0"]);
+    let lines: Vec<tx0_json::Value> = json.stdout.lines().map(json_line).collect();
+    let findings =
+        lines.iter().filter(|l| l.get("type").and_then(tx0_json::Value::as_str) == Some("finding")).count();
+    assert!(lines.iter().all(|l| l.get("type").is_some()), "{}", json.stdout);
+    assert!(
+        agent.stdout.starts_with(&format!("tx0: {findings} finding")),
+        "{}\n{}",
+        agent.stdout,
+        json.stdout
+    );
+    assert_eq!(agent.code, json.code, "the same gate");
+    let hints = project.tx0(&["check", "--changed", "--hints", "--format", "json", "--max-findings", "0"]);
+    assert!(hints.stdout.lines().count() >= findings, "{}", hints.stdout);
+}
+
+fn json_line(line: &str) -> tx0_json::Value {
+    tx0_json::parse(line).unwrap_or_else(|e| panic!("{e:?}: {line}"))
 }
 
 #[test]
@@ -699,6 +772,17 @@ fn init_writes_a_configuration_that_check_accepts() {
     assert!(run.stdout.contains("tx0 mcp"));
     assert!(project.tx0(&["init"]).stdout.contains("exists; nothing written"));
     assert_eq!(project.tx0(&["check"]).code, Some(0));
+    // The written file sets no tier, so a profile still chooses its own: --profile ci finds
+    // what it finds without tx0.toml.
+    project
+        .write("p.go", "package p\n\nfunc f(x int) int {\n\tif x == x {\n\t\treturn 1\n\t}\n\treturn 0\n}\n");
+    let with = project.tx0(&["check", "--profile", "ci", "--format", "json"]).stdout;
+    let config = project.read("tx0.toml");
+    std::fs::remove_file(project.root().join("tx0.toml")).unwrap();
+    let without = project.tx0(&["check", "--profile", "ci", "--format", "json"]).stdout;
+    project.write("tx0.toml", &config);
+    assert_eq!(with.lines().count(), without.lines().count(), "with:\n{with}\nwithout:\n{without}");
+    assert!(!config.lines().any(|l| l.trim_start().starts_with("tier")), "{config}");
 }
 
 #[cfg(target_os = "linux")]

@@ -142,7 +142,7 @@ fn less_certain_findings_are_hints_that_do_not_block() {
     assert_eq!(str_at(&output, "hookSpecificOutput.hookEventName"), "PostToolUse");
     let context = str_at(&output, "hookSpecificOutput.additionalContext");
     assert!(
-        context.starts_with("tx0: no new problems; 1 hint\nhints (less certain, not blocking):\np.go\n"),
+        context.starts_with("tx0: no new problems; 1 hint\nhints (less certain rules, not blocking, also at level error):\np.go\n"),
         "{context}"
     );
     assert!(context.contains("tx0/go:redundant-break"), "{context}");
@@ -343,7 +343,7 @@ fn a_budget_of_tokens_cuts_the_report_with_one_line_for_the_rest() {
     assert_eq!(
         rest,
         format!(
-            "+ {} not shown ({} warnings): tx0 check --changed --format agent --max-findings 0",
+            "+ {} not shown ({} warnings): tx0 check --changed --hints --format agent --max-findings 0",
             30 - shown,
             30 - shown
         ),
@@ -706,6 +706,30 @@ fn the_session_of_the_tool_server_starts_when_the_server_starts() {
     assert!(text.starts_with("tx0: 1 new problem (1 warning) in 1 file"), "{text}");
     assert!(text.contains("`w`") && !text.contains("`u`"), "{text}");
     server.finish();
+}
+
+#[test]
+fn a_server_started_again_takes_up_the_session() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("main.go", GO_OLD);
+    committed(&project);
+    let mut first = Server::start(&project);
+    first.send(r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#);
+    let (nothing, _) = text_of(&first.send(&call(1, "check_changed", "{}")));
+    assert!(nothing.starts_with("tx0: no files changed since the session started\n"), "{nothing}");
+    // Edited while the first server runs, which then ends, as on a reconnect.
+    project.write("zzm/before.go", "package zzm\n\nfunc f(n int) int {\n\tn = n\n\treturn n\n}\n");
+    first.finish();
+    let mut second = Server::start(&project);
+    second
+        .send(r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}"#);
+    let (text, error) = text_of(&second.send(&call(1, "check_changed", "{}")));
+    assert!(!error, "{text}");
+    assert!(text.starts_with("tx0: 1 new problem (1 warning) in 1 file\nzzm/before.go\n"), "{text}");
+    second.finish();
 }
 
 /// Sends one message per line to `tx0 mcp` and returns the replies.

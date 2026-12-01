@@ -291,7 +291,7 @@ pub(crate) struct Choice {
     /// `--profile` does not name one.
     pub(crate) hook: bool,
     /// For the checks of an agent's own changes (the hook, `check_changed` of the tool
-    /// server, `tx0 check --changed --format agent`), which add the security hints of
+    /// server, `tx0 check --hints`), which add the security hints of
     /// [`Config::add_agent_hints`] where the command line chooses nothing.
     pub(crate) agent: bool,
 }
