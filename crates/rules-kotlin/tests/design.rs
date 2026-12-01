@@ -98,6 +98,11 @@ class Formatter {
     private fun ignored(_unusedFlag: Boolean, unusedSize: Int) = 1
     override fun toString() = format(1, 2) + ignored(true, 1)
 }
+
+private fun Project.android(block: AndroidExtension.() -> Unit) {
+    val ext = extensions.getByType(AndroidExtension::class.java)
+    ext.block()
+}
 "#,
     );
 }
