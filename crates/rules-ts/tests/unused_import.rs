@@ -18,3 +18,21 @@ export function run(config: Config) {
 "#,
     );
 }
+
+#[test]
+fn unused_import_in_a_type_query_of_a_type_argument() {
+    example(
+        "unused-import",
+        r#"
+import type DialogBox from "./DialogBox.vue";
+import type MessageToaster from "./MessageToaster.vue";
+import { ref } from "vue";
+export const dialog = ref<InstanceType<typeof DialogBox>>();
+let toaster: InstanceType<typeof MessageToaster> | null = null;
+export function show() {
+  return toaster;
+}
+"#,
+    );
+}
+
