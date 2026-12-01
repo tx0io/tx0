@@ -332,6 +332,16 @@ class SongBookmarkTest extends TestCase
         $this->post('/api/bookmarks', ['position' => $position]);
     }
 }
+"#,
+    );
+}
+
+#[test]
+fn test_without_assertion_in_hooks_and_other_classes() {
+    example(
+        "test-without-assertion",
+        r"<?php
+use Tests\TestCase;
 
 class TearDownTest extends TestCase
 {
@@ -354,7 +364,7 @@ class Helper
         $this->client->ping();
     }
 }
-"#,
+",
     );
 }
 
@@ -435,13 +445,13 @@ class SongBookmarkTest extends TestCase
     );
     example(
         "dump-and-die",
-        r#"<?php
+        r"<?php
 function dd($value)
 {
     echo json_encode($value);
 }
 
 dd([1, 2]);
-"#,
+",
     );
 }

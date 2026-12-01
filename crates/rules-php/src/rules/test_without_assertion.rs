@@ -171,8 +171,7 @@ fn may_assert(body: SyntaxNode<'_>, methods: &[SyntaxNode<'_>], depth: u32) -> b
         });
         match helper.and_then(|h| h.child(BLOCK)) {
             Some(block) if depth > 0 => may_assert(block, methods, depth - 1),
-            Some(_) => true,
-            None => true,
+            _ => true,
         }
     })
 }

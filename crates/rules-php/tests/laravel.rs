@@ -97,7 +97,7 @@ function search()
 fn request_properties_need_laravel() {
     example(
         "sql-from-request",
-        r#"<?php
+        r"<?php
 namespace Acme\Api;
 
 class Client
@@ -107,7 +107,7 @@ class Client
         return $db->query('SELECT * FROM t WHERE a = ' . $request->name);
     }
 }
-"#,
+",
     );
 }
 

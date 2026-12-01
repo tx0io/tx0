@@ -87,7 +87,7 @@ fn flatten<'a>(url: SyntaxNode<'a>, out: &mut Vec<Part<'a>>) {
                 for element in node.elements() {
                     match element {
                         Element::Token(t) if t.kind() == STRING_FRAGMENT => {
-                            out.push(Part::Text(t.text().to_vec()))
+                            out.push(Part::Text(t.text().to_vec()));
                         }
                         Element::Node(n) => {
                             let inner = if n.kind() == INTERPOLATION { n.first_child() } else { Some(n) };

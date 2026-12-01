@@ -34,7 +34,7 @@ fn providers(method: SyntaxNode<'_>) -> Vec<String> {
                 short == b"DataProvider"
             })
         })
-        .filter_map(|a| a.first_child().and_then(|args| args.first_child()).and_then(string_value))
+        .filter_map(|a| a.first_child().and_then(SyntaxNode::first_child).and_then(string_value))
         .collect()
 }
 
