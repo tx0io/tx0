@@ -160,6 +160,16 @@ function back()
 {
     header('Location: ' . $_GET['next']); // want "request input from `$_GET` reaches the redirect"
     header('Location: /home');
+    header('Location: /' . $_GET['path']); // want "request input from `$_GET` reaches the redirect"
+    header("Location: http://{$_GET['host']}/"); // want "request input from `$_GET` reaches the redirect"
+    header('Location: /profile/' . $_GET['id']);
+    header("Location: /search?q={$_GET['q']}");
+    header('Location: https://example.com/' . $_GET['page']);
+    header('location:' . 'myapp://open/' . $_GET['id']);
+    $to = 'myapp://open/' . $_GET['id'];
+    header('Location: ' . $to);
+    $back = $_GET['back'];
+    header('Location: ' . $back); // want "request input from `$_GET` reaches the redirect"
     exit;
 }
 "#,
