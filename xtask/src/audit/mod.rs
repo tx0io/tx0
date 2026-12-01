@@ -100,6 +100,7 @@ pub(crate) fn specs() -> Vec<Spec> {
                 "example_except",
                 "example_as",
                 "example_at_start",
+                "example_from",
             ],
             fix_helpers: &["fixed", "fixes"],
             want: "# want \"",

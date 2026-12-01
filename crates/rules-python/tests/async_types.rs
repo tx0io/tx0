@@ -198,37 +198,6 @@ names: set = set()  # want "this generic annotation"
 }
 
 #[test]
-fn generic_base_class() {
-    example(
-        "generic-base-class",
-        r#"
-from typing import Generic, TypeVar
-
-T = TypeVar("T")
-
-class Box(Generic[T]):  # want "type parameters can be declared as `class Name[T]:`"
-    pass
-
-class New[T]:
-    pass
-"#,
-    );
-}
-
-#[test]
-fn type_alias_annotation() {
-    example(
-        "type-alias-annotation",
-        r#"
-from typing import TypeAlias
-
-Vector: TypeAlias = list[float]  # want "the `type` statement declares this alias directly"
-type Matrix = list[Vector]
-"#,
-    );
-}
-
-#[test]
 fn old_typevar_in_alias() {
     example(
         "old-typevar-in-alias",
@@ -239,24 +208,6 @@ T = TypeVar("T")
 
 type Pair = tuple[T, T]  # want "this `TypeVar` is not a parameter of the alias"
 type Good[U] = tuple[U, U]
-"#,
-    );
-}
-
-#[test]
-fn typevar_function_signature() {
-    example(
-        "typevar-function-signature",
-        r#"
-from typing import TypeVar
-
-T = TypeVar("T")
-
-def first(xs: list[T]) -> T:  # want "type parameters can be declared as `def name[T](...)`"
-    return xs[0]
-
-def last[U](xs: list[U]) -> U:
-    return xs[-1]
 "#,
     );
 }
@@ -313,33 +264,6 @@ def show(now):
     c = now.strftime("%I:%M %p")
     d = datetime.strptime("10:30", "%I:%M")  # want "`%I` counts hours"
     return a, b, c, d
-"#,
-    );
-}
-
-#[test]
-fn pytz_timezone_used() {
-    example(
-        "pytz-timezone-used",
-        r#"
-import pytz
-from zoneinfo import ZoneInfo
-
-a = pytz.timezone("Europe/Berlin")  # want "`zoneinfo.ZoneInfo` gives this time zone"
-b = ZoneInfo("Europe/Berlin")
-"#,
-    );
-}
-
-#[test]
-fn compression_module_location() {
-    example(
-        "compression-module-location",
-        r#"
-import zlib  # want "`zlib` lives under `compression` since Python 3.14"
-from lzma import compress  # want "`lzma` lives under `compression`"
-from compression import gzip
-import json
 "#,
     );
 }

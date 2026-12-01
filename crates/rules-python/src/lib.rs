@@ -24,6 +24,7 @@ mod syntax;
 mod taint;
 mod text;
 mod types;
+mod version;
 mod web;
 
 pub use rules::all as rules;
