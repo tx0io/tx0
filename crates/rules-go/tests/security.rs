@@ -320,8 +320,9 @@ fn bidi_control_character() {
 
 #[test]
 fn deprecated_standard_api() {
-    example(
+    common::example_on(
         "deprecated-standard-api",
+        "1.21",
         r#"package p
 
 import (
@@ -339,6 +340,12 @@ func f(path string, v reflect.Value) (string, error) {
 }
 "#,
     );
+    // `io` took over the functions of `ioutil` in Go 1.16; `os.SEEK_SET` is deprecated in
+    // every module.
+    let text = "package p\n\nimport (\n\t\"io/ioutil\"\n\t\"os\"\n)\n\nfunc f() { _, _ = ioutil.ReadFile(\"x\"); _ = os.SEEK_SET }\n";
+    assert_eq!(common::count_on("deprecated-standard-api", Some("1.15"), text), 1);
+    assert_eq!(common::count_on("deprecated-standard-api", None, text), 1);
+    assert_eq!(common::count_on("deprecated-standard-api", Some("1.16"), text), 2);
 }
 
 #[test]

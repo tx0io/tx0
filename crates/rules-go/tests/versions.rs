@@ -8,15 +8,19 @@ fn rule(name: &str) -> Box<dyn Rule> {
     rules().into_iter().find(|r| r.info().id == format!("tx0/go:{name}")).expect("rule exists")
 }
 
-/// Checks an annotated example and its variants under the `go` line `version`, and that
-/// the rule finds nothing from the version `fixed` on, without a version, and without a
-/// `go.mod`.
+/// Checks an annotated example and its variants under the `go` line `version`, that the
+/// rule finds nothing from the version `fixed` on, and that it finds the same without a
+/// version and without a `go.mod`, which stand for an old Go.
 fn example_before(name: &str, version: &str, fixed: &str, text: &str) {
     common::example_as(name, &Setup { path: "a.go", project: Some(version), ..Setup::default() }, &[], text);
     let rule = rule(name);
     let pack = pack_with(Vec::new());
-    for later in [Some(fixed), Some("1.24.1"), Some(""), None] {
+    for later in [Some(fixed), Some("1.24.1")] {
         assert!(run_in(&pack, rule.as_ref(), text, later).findings.is_empty(), "{name} under {later:?}");
+    }
+    let expected = run_in(&pack, rule.as_ref(), text, Some(version)).findings.len();
+    for unknown in [Some(""), None] {
+        assert_eq!(run_in(&pack, rule.as_ref(), text, unknown).findings.len(), expected, "{name} under {unknown:?}");
     }
 }
 
@@ -28,7 +32,10 @@ fn loop_variable_captured() {
         "1.22",
         r#"package p
 
-import "sync"
+import (
+	"sync"
+	"testing"
+)
 
 func start(jobs []string, wg *sync.WaitGroup) {
 	for _, job := range jobs {
@@ -50,6 +57,20 @@ func start(jobs []string, wg *sync.WaitGroup) {
 	}
 	for _, job := range jobs {
 		func() { run(job) }()
+	}
+}
+
+func TestJobs(t *testing.T, tests []struct{ name string }) {
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			run(tt.name) // want "`tt` is shared by all iterations"
+		})
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			run(tt.name)
+		})
 	}
 }
 

@@ -189,8 +189,9 @@ func clone(src []int, dst []int, out []int) []int {
 
 #[test]
 fn manual_map_clear() {
-    example(
+    common::example_on(
         "manual-map-clear",
+        "1.21",
         r#"package p
 
 func reset(m map[string]int, other map[string]int) {
@@ -203,6 +204,9 @@ func reset(m map[string]int, other map[string]int) {
 }
 "#,
     );
+    let text = "package p\n\nfunc reset(m map[string]int) {\n\tfor k := range m {\n\t\tdelete(m, k)\n\t}\n}\n";
+    assert_eq!(common::count_on("manual-map-clear", Some("1.20"), text), 0);
+    assert_eq!(common::count_on("manual-map-clear", None, text), 0);
 }
 
 #[test]

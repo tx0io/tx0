@@ -19,7 +19,9 @@ use crate::syntax::{arguments, method_call, unparen};
 /// `elliptic.Marshal`, `elliptic.Unmarshal`, `elliptic.GenerateKey`, a few of `syscall`,
 /// `go/importer` and `net/http/httputil`, and calls of a method `InterfaceData` without
 /// arguments in a file that imports `reflect`. Code that still supports old Go versions
-/// may need some of them, so the rule is strict.
+/// may need some of them, so the rule is strict, and a member deprecated after Go 1.11 is
+/// reported only where the `go.mod` names the version that deprecated it or a later one,
+/// since its replacement may not exist before.
 pub(crate) struct DeprecatedStandardApi(RuleInfo);
 
 impl DeprecatedStandardApi {
@@ -40,36 +42,40 @@ impl Default for DeprecatedStandardApi {
     }
 }
 
-/// The deprecated members with what replaces them. An empty member stands for every
-/// member of the package.
-const DEPRECATED: [(&[u8], &[u8], &str); 22] = [
-    (b"io/ioutil", b"", "the same functions of `io` and `os`"),
-    (b"strings", b"Title", "`cases.Title` of `golang.org/x/text/cases`"),
-    (b"bytes", b"Title", "`cases.Title` of `golang.org/x/text/cases`"),
-    (b"math/rand", b"Seed", "a generator made with `rand.New(rand.NewSource(seed))`"),
-    (b"math/rand", b"Read", "`crypto/rand.Read`"),
-    (b"crypto/x509", b"IsEncryptedPEMBlock", "an authenticated encryption of the key"),
-    (b"crypto/x509", b"DecryptPEMBlock", "an authenticated encryption of the key"),
-    (b"crypto/x509", b"EncryptPEMBlock", "an authenticated encryption of the key"),
-    (b"os", b"SEEK_SET", "`io.SeekStart`"),
-    (b"os", b"SEEK_CUR", "`io.SeekCurrent`"),
-    (b"os", b"SEEK_END", "`io.SeekEnd`"),
-    (b"reflect", b"SliceHeader", "`unsafe.Slice` or `unsafe.SliceData`"),
-    (b"reflect", b"StringHeader", "`unsafe.String` or `unsafe.StringData`"),
-    (b"net/http", b"ErrWriteAfterFlush", "nothing; it is no longer returned"),
-    (b"crypto/elliptic", b"Marshal", "`crypto/ecdh`"),
-    (b"crypto/elliptic", b"Unmarshal", "`crypto/ecdh`"),
-    (b"crypto/elliptic", b"GenerateKey", "`crypto/ecdh` or `crypto/ecdsa`"),
-    (b"syscall", b"StringByteSlice", "`syscall.ByteSliceFromString`"),
-    (b"syscall", b"StringBytePtr", "`syscall.BytePtrFromString`"),
-    (b"go/importer", b"For", "`importer.ForCompiler`"),
-    (b"net/http/httputil", b"NewClientConn", "`http.Client` or `http.Transport`"),
-    (b"net/http/httputil", b"NewServerConn", "`http.Server`"),
+/// The deprecated members with what replaces them and the minor version of Go 1 that
+/// deprecated them. An empty member stands for every member of the package.
+const DEPRECATED: [(&[u8], &[u8], &str, u32); 22] = [
+    (b"io/ioutil", b"", "the same functions of `io` and `os`", 16),
+    (b"strings", b"Title", "`cases.Title` of `golang.org/x/text/cases`", 18),
+    (b"bytes", b"Title", "`cases.Title` of `golang.org/x/text/cases`", 18),
+    (b"math/rand", b"Seed", "a generator made with `rand.New(rand.NewSource(seed))`", 20),
+    (b"math/rand", b"Read", "`crypto/rand.Read`", 20),
+    (b"crypto/x509", b"IsEncryptedPEMBlock", "an authenticated encryption of the key", 16),
+    (b"crypto/x509", b"DecryptPEMBlock", "an authenticated encryption of the key", 16),
+    (b"crypto/x509", b"EncryptPEMBlock", "an authenticated encryption of the key", 16),
+    (b"os", b"SEEK_SET", "`io.SeekStart`", 7),
+    (b"os", b"SEEK_CUR", "`io.SeekCurrent`", 7),
+    (b"os", b"SEEK_END", "`io.SeekEnd`", 7),
+    (b"reflect", b"SliceHeader", "`unsafe.Slice` or `unsafe.SliceData`", 21),
+    (b"reflect", b"StringHeader", "`unsafe.String` or `unsafe.StringData`", 21),
+    (b"net/http", b"ErrWriteAfterFlush", "nothing; it is no longer returned", 7),
+    (b"crypto/elliptic", b"Marshal", "`crypto/ecdh`", 21),
+    (b"crypto/elliptic", b"Unmarshal", "`crypto/ecdh`", 21),
+    (b"crypto/elliptic", b"GenerateKey", "`crypto/ecdh` or `crypto/ecdsa`", 21),
+    (b"syscall", b"StringByteSlice", "`syscall.ByteSliceFromString`", 7),
+    (b"syscall", b"StringBytePtr", "`syscall.BytePtrFromString`", 7),
+    (b"go/importer", b"For", "`importer.ForCompiler`", 12),
+    (b"net/http/httputil", b"NewClientConn", "`http.Client` or `http.Transport`", 7),
+    (b"net/http/httputil", b"NewServerConn", "`http.Server`", 7),
 ];
 
 impl Rule for DeprecatedStandardApi {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
+        Some(crate::version::GO_MOD)
     }
 
     fn check(&self, cx: &mut Context<'_>) {
@@ -83,8 +89,9 @@ impl Rule for DeprecatedStandardApi {
         let mut found = Vec::new();
         for selector in cx.nodes_of(SELECTOR_EXPR) {
             let Some((path, member)) = scopes.imported(unparen(selector)) else { continue };
-            let Some((_, _, instead)) =
-                DEPRECATED.iter().find(|(p, m, _)| *p == path && (m.is_empty() || *m == member))
+            let Some((_, _, instead, _)) = DEPRECATED
+                .iter()
+                .find(|(p, m, _, since)| *p == path && (m.is_empty() || *m == member) && deprecated(cx, *since))
             else {
                 continue;
             };
@@ -92,7 +99,9 @@ impl Rule for DeprecatedStandardApi {
         }
         for node in cx.nodes_of(tx0_go::kind::TYPE_NAME) {
             let Some((path, member)) = scopes.imported(node) else { continue };
-            if let Some((_, _, instead)) = DEPRECATED.iter().find(|(p, m, _)| *p == path && *m == member) {
+            if let Some((_, _, instead, _)) =
+                DEPRECATED.iter().find(|(p, m, _, since)| *p == path && *m == member && deprecated(cx, *since))
+            {
                 found.push((node, *instead));
             }
         }
@@ -109,4 +118,12 @@ impl Rule for DeprecatedStandardApi {
             cx.report(node, format!("`{shown}` is deprecated")).note(format!("use {instead}")).emit();
         }
     }
+}
+
+/// Whether a member deprecated in the given minor version of Go 1 is deprecated for the
+/// checked file: always for versions up to 1.11, which every module has, and for later
+/// ones when the `go.mod` names that version or a later one, since the replacement may not
+/// exist before.
+fn deprecated(cx: &Context<'_>, since: u32) -> bool {
+    since <= 11 || crate::version::at_least(cx, since)
 }

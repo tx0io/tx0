@@ -1,14 +1,13 @@
 mod common;
 mod fixes;
 
-use common::example;
-use fixes::fixed;
 use tx0_diagnostics::Applicability;
 
 #[test]
 fn legacy_octal_literal() {
-    example(
+    common::example_on(
         "legacy-octal-literal",
+        "1.13",
         r#"package p
 
 import "os"
@@ -27,5 +26,7 @@ func f(path string) error {
 fn fixes_write_the_prefix() {
     let text = "package p\n\nconst mode = 0644\n";
     let after = "package p\n\nconst mode = 0o644\n";
-    assert_eq!(fixed("legacy-octal-literal", text), (after.to_owned(), vec![Applicability::Safe]));
+    assert_eq!(fixes::fixed_on("legacy-octal-literal", "1.21", text), (after.to_owned(), vec![Applicability::Safe]));
+    assert_eq!(common::count_on("legacy-octal-literal", Some("1.12"), text), 0);
+    assert_eq!(common::count_on("legacy-octal-literal", None, text), 0);
 }
