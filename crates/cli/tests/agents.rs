@@ -874,10 +874,31 @@ fn files_of_no_language_get_the_comment_of_their_type_or_none() {
 }
 
 #[test]
+fn suppressions_in_c_files_and_headers_are_block_comments() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    let directive = "tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"a test fixture\"";
+    for path in ["z.c", "z.h"] {
+        let text = format!("static const char *key = \"{key}\";\n");
+        project.write(path, &text);
+        let id = ids(&project.tx0(&["check", "--format", "agent", path]).stdout).remove(0);
+        let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}");
+        let written = project.read(path);
+        assert_eq!(written, format!("/* {directive} */\n{text}"), "{path}");
+        assert!(!written.contains("//"), "{path}: {written}");
+        let after = project.tx0(&["check", "--format", "agent", path]).stdout;
+        assert!(ids(&after).is_empty(), "{path}: {after}");
+    }
+}
+
+#[test]
 fn a_suppression_before_a_define_covers_its_continued_lines() {
     let project = Project::new();
     let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
-    for path in ["a.cpp", "b.c"] {
+    let directive = "tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"a test fixture\"";
+    // C gets a block comment, which every C standard allows; C++ keeps `//`.
+    for (path, comment) in [("a.cpp", format!("// {directive}")), ("b.c", format!("/* {directive} */"))] {
         let text = format!(
             "#define CREDENTIALS \\\n    \"{key}\", \\\n    \"user\"\n\nint main(void) {{ return 0; }}\n"
         );
@@ -885,11 +906,7 @@ fn a_suppression_before_a_define_covers_its_continued_lines() {
         let id = ids(&project.tx0(&["check", "--format", "agent", path]).stdout).remove(0);
         let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
         assert_eq!(run.code, Some(0), "{path}: {run:?}");
-        assert_eq!(
-            project.read(path),
-            format!("// tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"a test fixture\"\n{text}"),
-            "{path}"
-        );
+        assert_eq!(project.read(path), format!("{comment}\n{text}"), "{path}");
     }
     let after = project.tx0(&["check"]);
     assert_eq!(after.code, Some(0), "{after:?}");
@@ -1585,7 +1602,7 @@ fn templated_yaml_files_are_named_as_not_checked() {
     let agent = project.tx0(&["check", "--tier", "all", "--format", "agent"]);
     assert!(
         agent.stdout.contains(
-            "note: charts/a/templates/pod.yaml is a templated YAML file (Helm or Go templates); the kubernetes rules and the other rules that read its structure did not check it\n"
+            "note: charts/a/templates/pod.yaml is a templated YAML file (Helm, Go or Jinja templates); the kubernetes rules and the other rules that read its structure did not check it\n"
         ),
         "{}",
         agent.stdout
@@ -1599,7 +1616,7 @@ fn templated_yaml_files_are_named_as_not_checked() {
     let many = project.tx0(&["check", "--format", "agent"]);
     assert!(
         many.stdout.contains(
-            "note: 5 templated YAML files (Helm or Go templates) were not checked by the kubernetes rules"
+            "note: 5 templated YAML files (Helm, Go or Jinja templates) were not checked by the kubernetes rules"
         ),
         "{}",
         many.stdout
