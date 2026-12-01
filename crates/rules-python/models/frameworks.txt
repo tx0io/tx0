@@ -110,3 +110,15 @@ sink         fastapi.responses.FileResponse arg0 path
 sink         starlette.responses.FileResponse arg0 path
 sanitize     fastapi.responses.JSONResponse html
 sanitize     starlette.responses.JSONResponse html
+
+# aiohttp: a handler's request, when its parameter is annotated with the request type.
+input-type   aiohttp.web.Request
+input-type   aiohttp.web.BaseRequest
+input-type   aiohttp.web_request.Request
+input-type   aiohttp.web_request.BaseRequest
+clean        aiohttp.web.Request.method
+clean        aiohttp.web.Request.app
+clean        aiohttp.web.BaseRequest.method
+clean        aiohttp.web_request.Request.method
+clean        aiohttp.web_request.Request.app
+clean        aiohttp.web_request.BaseRequest.method
