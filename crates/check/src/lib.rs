@@ -573,6 +573,9 @@ pub struct Request<'a> {
     /// tree; it pays only when the same run needs the measures, as when duplicated code is
     /// reported. Commands that need them later measure what the cache lacks.
     pub measures: bool,
+    /// Whether `files` are only some files of the tree, as in a check of changed files or of
+    /// a path: rules of the second phase that conclude from what no file does stay silent.
+    pub partial: bool,
 }
 
 /// The outcome of a check. Findings are sorted by path, position and rule.

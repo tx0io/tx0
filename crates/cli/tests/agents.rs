@@ -135,6 +135,48 @@ fn changed_reports_what_the_changes_introduced() {
 }
 
 #[test]
+fn changed_files_alone_do_not_make_exports_look_never_imported() {
+    if !have_git() {
+        return;
+    }
+    // `cn` is imported through the alias `@/lib/utils` by a file that is not changed.
+    let project = Project::new();
+    project
+        .write("tsconfig.json", r#"{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["./*"] } } }"#);
+    project.write(
+        "lib/utils.ts",
+        "export function cn(a: string): string {\n  return a;\n}\nexport const x = 1;\n",
+    );
+    project.write("components/a.tsx", "import { cn } from \"@/lib/utils\";\n\nexport const A = cn(\"a\");\n");
+    committed(&project);
+    project.write(
+        "lib/utils.ts",
+        "export function cn(a: string): string {\n  return a.trim();\n}\nexport const x = 1;\n",
+    );
+    project.write("lib/rel.ts", "export const y = 1;\nexport const z = 2;\n");
+    project.write(
+        "lib/other.ts",
+        "import { x } from \"./utils\";\nimport { y } from \"./rel\";\n\nexport const sum = x + y;\n",
+    );
+    let rule = "tx0/ts:export-never-imported";
+    let changed = project.tx0(&["check", "--changed", "--tier", "strict", "--format", "json"]);
+    assert!(
+        !changed.stdout.contains(rule),
+        "a check of the changed files does not see every import: {changed:?}"
+    );
+    // A check of the whole tree sees them all: the alias keeps `cn` quiet, and `z` is reported.
+    let full = project.tx0(&["check", "--tier", "strict", "--format", "json"]);
+    let reported: Vec<String> = full
+        .stdout
+        .lines()
+        .map(json)
+        .filter(|f| str_at(f, "rule") == rule)
+        .map(|f| str_at(&f, "message").to_owned())
+        .collect();
+    assert_eq!(reported, ["`z` is exported, but no module of the project imports it"], "{full:?}");
+}
+
+#[test]
 fn changed_in_a_repository_without_commits_reports_everything() {
     if !have_git() {
         return;

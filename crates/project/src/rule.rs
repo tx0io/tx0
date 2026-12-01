@@ -233,6 +233,14 @@ impl<'a> ProjectContext<'a> {
         self.file
     }
 
+    /// Whether the view holds every file of the project, so that what no file of it does,
+    /// such as importing a name, is done by no file. A check of some files, such as the
+    /// changed ones, sees only those.
+    #[must_use]
+    pub fn sees_whole_project(&self) -> bool {
+        !self.project.partial()
+    }
+
     #[must_use]
     pub fn path(&self) -> &'a str {
         self.project.path(self.file)

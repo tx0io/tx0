@@ -168,7 +168,7 @@ pub(crate) fn check(tree: &Tree<'_>, scope: &[String], options: &Options) -> Res
     timed(tree.context, "refresh changed", || index.refresh_paths(&mut walk, &paths))
         .map_err(|e| Error::Io(tree.root.clone(), e))?;
     drop(asking);
-    let mut checked = tree.check_index(&index, scope)?;
+    let mut checked = tree.check_index(&index, scope, true)?;
     let base = crate::progress::during(format!("checking the changed files as of {revision}"));
     checked.since = Some(timed(tree.context, "base", || changes::base(tree, changed)).map_err(usage)?);
     drop(base);

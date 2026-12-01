@@ -389,6 +389,7 @@ fn analyse(
         threads: 1,
         build: crate::BUILD,
         measures: false,
+        partial: true,
     };
     // No result: every rule is off for this document.
     let Some(report) = checker.check_text(&request, &job.path, &job.text) else { return Some(Vec::new()) };
