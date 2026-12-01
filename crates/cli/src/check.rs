@@ -848,6 +848,12 @@ impl<'a> Tree<'a> {
         self.checker.check_texts(&self.request(&[], true), texts)
     }
 
+    /// Checks `text` as the content of `path` as a check of that one file would, with the
+    /// second phase, so that findings that follow values across its functions are there.
+    pub(crate) fn check_text_whole(&self, path: &str, text: &str) -> Option<FileReport> {
+        self.check_texts(&[(path, text)]).pop().flatten()
+    }
+
     /// Writes what was added to the cache.
     pub(crate) fn sync(&self) {
         if let Some(Some(cache)) = self.cache.get() {

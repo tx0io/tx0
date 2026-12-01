@@ -39,9 +39,10 @@ returns      express.Response.vary         express.Response
 returns      express.Response.append       express.Response
 returns      express.Response.location     express.Response
 returns      express.Response.contentType  express.Response
-sink         express.Response.send         arg0 html
-sink         express.Response.write        arg0 html
-sink         express.Response.end          arg0 html
+# An object, an array or a value awaited from a call is sent as JSON, not as HTML.
+sink         express.Response.send         arg0 html  if:arg0:text
+sink         express.Response.write        arg0 html  if:arg0:text
+sink         express.Response.end          arg0 html  if:arg0:text
 sink         express.Response.redirect     args redirect
 sink         express.Response.location     arg0 redirect
 sink         express.Response.sendFile     arg0 path

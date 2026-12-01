@@ -1576,3 +1576,67 @@ fn the_checks_of_an_agent_show_the_same_security_hints_and_tx0_check_does_not() 
     let profile = project.tx0(&["hook", "app.py"]);
     assert!(profile.stdout.contains("request-value-in-command"), "ci runs it by itself: {}", profile.stdout);
 }
+
+#[test]
+fn the_ids_of_security_hints_work_with_explain_fix_and_suppress() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("app.py", "from flask import Flask\n\napp = Flask(__name__)\n");
+    committed(&project);
+    project.write("app.py", FLASK_SHELL);
+    let hook = project.tx0(&["hook", "app.py"]);
+    assert_eq!(hook.code, Some(0), "{hook:?}");
+    let line = hook
+        .stdout
+        .lines()
+        .find(|l| l.contains("tx0/python:request-value-in-command"))
+        .unwrap_or_else(|| panic!("{}", hook.stdout));
+    let id = line.split_whitespace().next().unwrap().to_owned();
+
+    let explain = project.tx0(&["explain", &id]);
+    assert_eq!(explain.code, Some(0), "{explain:?}");
+    assert!(explain.stdout.contains("tx0/python:request-value-in-command"), "{}", explain.stdout);
+
+    let fix = project.tx0(&["fix", "--finding", &id]);
+    assert!(
+        !fix.stderr.contains("no current finding") && !fix.stdout.contains("no current finding"),
+        "{fix:?}"
+    );
+    assert!(format!("{}{}", fix.stdout, fix.stderr).contains("no fix"), "{fix:?}");
+
+    let suppress = project.tx0(&["suppress", &id, "--reason", "the host is checked by the proxy"]);
+    assert_eq!(suppress.code, Some(0), "{suppress:?}");
+    assert!(suppress.stdout.starts_with(&format!("suppressed {id} at app.py:")), "{}", suppress.stdout);
+    let after = project.tx0(&["hook", "app.py"]);
+    assert!(!after.stdout.contains("request-value-in-command"), "{}", after.stdout);
+    assert!(!after.stdout.contains("matches no finding"), "{}", after.stdout);
+}
+
+#[test]
+fn the_ids_of_security_hints_in_rust_work_with_explain_and_suppress() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("Cargo.toml", "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2021\"\n");
+    project.write("src/main.rs", "fn main() {}\n");
+    committed(&project);
+    let handler = "use axum::extract::Path;\n\nasync fn user(Path(name): Path<String>, db: Db) -> String {\n    db.execute(&format!(\"DELETE FROM users WHERE name = '{name}'\")).await;\n    name\n}\n\nfn main() {}\n";
+    project.write("src/main.rs", handler);
+    let hook = project.tx0(&["hook", "src/main.rs"]);
+    assert_eq!(hook.code, Some(0), "{hook:?}");
+    let line = hook
+        .stdout
+        .lines()
+        .find(|l| l.contains("tx0/rust:sql-built-with-format"))
+        .unwrap_or_else(|| panic!("{}", hook.stdout));
+    let id = line.split_whitespace().next().unwrap().to_owned();
+    let explain = project.tx0(&["explain", &id]);
+    assert_eq!(explain.code, Some(0), "{explain:?}");
+    let suppress = project.tx0(&["suppress", &id, "--reason", "names are checked against the user table"]);
+    assert_eq!(suppress.code, Some(0), "{suppress:?}");
+    let after = project.tx0(&["hook", "src/main.rs"]);
+    assert!(!after.stdout.contains("sql-built-with-format"), "{}", after.stdout);
+}

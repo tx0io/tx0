@@ -122,8 +122,10 @@ pub(crate) fn suppress_in(
     let line = lines.position(&text, finding.span.start).line;
     let line_of = |f: &tx0_diagnostics::Finding| lines.position(&text, f.span.start).line;
 
+    // With the second phase: a finding that follows values must be there before and gone
+    // after, like any other.
     let before = tree
-        .check_text(&finding.path, &text)
+        .check_text_whole(&finding.path, &text)
         .ok_or_else(|| Error::Invalid("no rule runs on the file".into()))?;
     // The line a suppression for an earlier line also covers a finding from, such as the
     // first line of the start tag or raw string it is in (see `tx0_rule::covering_line`).
@@ -148,7 +150,7 @@ pub(crate) fn suppress_in(
     // with suppressions and no new syntax errors.
     let first_that_works = |candidates: Vec<(String, u32, String)>, expected: &[(String, Fingerprint)]| {
         candidates.into_iter().find(|(edited, _, _)| {
-            let Some(after) = tree.check_text(&finding.path, edited) else { return false };
+            let Some(after) = tree.check_text_whole(&finding.path, edited) else { return false };
             let mut remaining: Vec<_> = after.findings.iter().map(|f| (f.rule.clone(), f.identity)).collect();
             remaining.sort();
             remaining == expected

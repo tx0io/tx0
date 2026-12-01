@@ -32,7 +32,8 @@
 //! strings, `if:arg0:const-without=x` when it is a constant without `x`, and
 //! `if:arg0:verbs=s,v` when it is not a constant or a format string with one of the verbs,
 //! and `if:arg0:sql` when it is built from pieces of which a constant reads as SQL or, on a
-//! receiver of unknown type, any value other than such text.
+//! receiver of unknown type, any value other than such text, and `if:arg0:text` when it may
+//! be text: anything but a fresh object or array or the awaited result of a call.
 //!
 //! Positions are `arg0`, `arg1`, ..., `args` (every argument), `args1` (every argument from
 //! the second on), `receiver` and `return`. Kinds are listed in [`Kinds`].
@@ -212,6 +213,9 @@ pub enum Condition {
     /// `if:arg0:sql`: the argument is text built from pieces of which a constant reads as
     /// SQL, or, on a receiver of no known type, any value but other text.
     Sql(u16),
+    /// `if:arg0:text`: the argument may be text: anything but a fresh object or array, or
+    /// the awaited result of a call, which a response serializes as JSON.
+    Text(u16),
 }
 
 impl Condition {
@@ -219,6 +223,9 @@ impl Condition {
         let rest = text.strip_prefix("if:arg")?;
         if let Some(n) = rest.strip_suffix(":sql") {
             return Some(Self::Sql(n.parse().ok()?));
+        }
+        if let Some(n) = rest.strip_suffix(":text") {
+            return Some(Self::Text(n.parse().ok()?));
         }
         if let Some((n, list)) = rest.split_once(":const=") {
             return Some(Self::Const(n.parse().ok()?, list.split(',').map(str::to_owned).collect()));
@@ -385,6 +392,7 @@ impl fmt::Display for Condition {
             Self::ConstWithout(n, text) => write!(f, "if:arg{n}:const-without={text}"),
             Self::Verbs(n, list) => write!(f, "if:arg{n}:verbs={}", list.join(",")),
             Self::Sql(n) => write!(f, "if:arg{n}:sql"),
+            Self::Text(n) => write!(f, "if:arg{n}:text"),
         }
     }
 }

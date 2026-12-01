@@ -315,7 +315,7 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
         // The changed files are checked again from memory for the next round.
         findings.clear();
         for (path, new_text) in changed {
-            let report = tree.check_text(&path, &new_text);
+            let report = tree.check_text_whole(&path, &new_text);
             if let Some(report) = report {
                 let mut list = report.findings;
                 list.extend(report.problems);
