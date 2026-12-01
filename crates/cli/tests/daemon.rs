@@ -309,3 +309,57 @@ fn connections_that_send_nothing_hold_a_bounded_number_of_children() {
         assert!(Instant::now() < deadline, "{}", run.stderr);
     }
 }
+
+/// An Express handler that sends request input as HTML, and one that sends an object.
+const EXPRESS: &str = "const express = require(\"express\");\nconst app = express();\n\napp.get(\"/hello\", (req, res) => {\n  res.send(`<h1>Hello ${req.query.name}</h1>`);\n});\n\napp.get(\"/user\", async (req, res) => {\n  const user = await load(req.query.id);\n  res.send(user);\n});\n";
+
+#[test]
+fn the_ids_of_security_hints_from_a_hook_the_daemon_answers_work() {
+    if !common::have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("app.js", "const express = require(\"express\");\n");
+    for args in [
+        &["init", "-q"][..],
+        &["config", "user.name", "T"],
+        &["config", "user.email", "t@e.x"],
+        &["add", "."],
+        &["commit", "-q", "-m", "a"],
+    ] {
+        project.git(args);
+    }
+    let _daemon = start(&project, "5m");
+    let payload = format!(
+        r#"{{"session_id":"s","cwd":"{}","hook_event_name":"PostToolUse","tool_name":"Edit","tool_input":{{"file_path":"app.js","old_string":"a","new_string":"b"}}}}"#,
+        project.root().display().to_string().replace('\\', "\\\\")
+    );
+    let before = project.tx0_with_input(&["hook", "--before"], payload.as_bytes());
+    assert_eq!(before.code, Some(0), "{before:?}");
+    project.write("app.js", EXPRESS);
+    let hook = project.tx0_with_input(&["hook"], payload.as_bytes());
+    // Hints reach a client as additionalContext of the hook's JSON.
+    let text = if hook.stdout.starts_with('{') {
+        let reply = common::json(hook.stdout.trim());
+        common::str_at(&reply, "hookSpecificOutput.additionalContext").to_owned()
+    } else {
+        format!("{}{}", hook.stdout, hook.stderr)
+    };
+    let line = text
+        .lines()
+        .find(|l| l.contains("tx0/ts:request-value-in-page"))
+        .unwrap_or_else(|| panic!("{hook:?}"));
+    assert_eq!(
+        text.matches("tx0/ts:request-value-in-page").count(),
+        1,
+        "an awaited object is sent as JSON: {text}"
+    );
+    let id = line.split_whitespace().next().unwrap().to_owned();
+    let explain = project.tx0(&["explain", &id]);
+    assert_eq!(explain.code, Some(0), "{explain:?}");
+    assert!(explain.stdout.contains("request-value-in-page"), "{}", explain.stdout);
+    let suppress = project.tx0(&["suppress", &id, "--reason", "the name is escaped by the template layer"]);
+    assert_eq!(suppress.code, Some(0), "{suppress:?}");
+    let explain = alone(&project, &["explain", &id]);
+    assert!(explain.code != Some(0) || !explain.stdout.contains("finding "), "suppressed now: {explain:?}");
+}
