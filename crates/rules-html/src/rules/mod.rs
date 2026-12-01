@@ -167,6 +167,8 @@ mod stray_end_tag;
 mod string_evaluated_as_code;
 mod svg_image_without_name;
 mod table_without_headers;
+mod template_autoescape_off;
+mod template_request_value_safe;
 mod term_outside_description_list;
 mod timed_refresh;
 mod todo_comment;
@@ -306,6 +308,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(string_evaluated_as_code::StringEvaluatedAsCode::new()),
         Box::new(svg_image_without_name::SvgImageWithoutName::new()),
         Box::new(table_without_headers::TableWithoutHeaders::new()),
+        Box::new(template_autoescape_off::TemplateAutoescapeOff::new()),
+        Box::new(template_request_value_safe::TemplateRequestValueSafe::new()),
         Box::new(term_outside_description_list::TermOutsideDescriptionList::new()),
         Box::new(timed_refresh::TimedRefresh::new()),
         Box::new(todo_comment::TodoComment::new()),
