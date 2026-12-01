@@ -182,6 +182,7 @@ fn request_value_in_page() {
             r#"
 const express = require("express");
 const escapeHtml = require("escape-html");
+const users = require("./users");
 const app = express();
 
 app.get("/hello", (req, res) => {
@@ -192,6 +193,16 @@ app.get("/hello", (req, res) => {
 
 app.get("/text", (req, res) => {
   res.type("text/plain").send(req.query.name);
+});
+
+// Objects, arrays and values awaited from a call are sent as JSON.
+app.get("/users/:id", async (req, res) => {
+  const user = await users.findById(req.params.id);
+  res.send(user);
+  res.send({ id: req.params.id, found: true });
+  res.send([req.params.id]);
+  res.send(`<p>${req.params.id}</p>`); // want "input reaches an HTML response through `express.Response.send`"
+  res.send(req.params.id); // want "input reaches an HTML response through `express.Response.send`"
 });
 "#,
         )],

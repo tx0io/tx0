@@ -10,8 +10,8 @@ use crate::syntax::{arguments, is_builtin_call, statement_call, statements, unpa
 /// `clear(m)` of Go 1.21 does in one call.
 ///
 /// Reported is a `range` loop over a variable with only a key, whose body is the single
-/// statement `delete(m, k)` of the same map and key, in a module for Go 1.21 or later or
-/// of unknown version.
+/// statement `delete(m, k)` of the same map and key, in a module whose `go.mod` names Go
+/// 1.21 or later.
 pub(crate) struct ManualMapClear(RuleInfo);
 
 impl ManualMapClear {
@@ -37,8 +37,12 @@ impl Rule for ManualMapClear {
         &self.0
     }
 
+    fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
+        Some(crate::version::GO_MOD)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
-        if !cx.text_has("delete(") || crate::version::before(cx, 21) {
+        if !cx.text_has("delete(") || !crate::version::at_least(cx, 21) {
             return;
         }
         let scopes = Scopes::of(cx);

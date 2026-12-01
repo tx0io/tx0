@@ -422,6 +422,27 @@ class Box(private val items: List<Int>) {
 
     fun find(x: Int): Int = find(x + 1)
 }
+
+inline fun <T : Any> adapter(crossinline decode: (String) -> T, crossinline encode: (T) -> String) =
+    object : ColumnAdapter<T, String> {
+        override fun decode(databaseValue: String): T = decode(databaseValue)
+        override fun encode(value: T): String = encode(value)
+    }
+
+fun newAsyncListener(onComplete: (AsyncEvent) -> Unit) = object : AsyncListener {
+    override fun onComplete(event: AsyncEvent) = onComplete(event)
+}
+
+fun run(block: () -> Unit) {
+    val handle = { e: Int -> println(e) }
+    val task = object : Task {
+        override fun handle(e: Int) = handle(e)
+    }
+    task.handle(1)
+    block()
+}
+
+fun twice(twice: () -> Unit) = twice()
 "#,
     );
 }

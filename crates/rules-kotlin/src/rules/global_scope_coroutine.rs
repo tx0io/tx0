@@ -12,7 +12,8 @@ use crate::syntax::*;
 /// tied to the lifetime of the work.
 ///
 /// Reported for a call on `GlobalScope` when the file can see `kotlinx.coroutines.GlobalScope`
-/// and declares no `GlobalScope` of its own.
+/// and declares no `GlobalScope` of its own. A call under `@OptIn(DelicateCoroutinesApi::class)`,
+/// the opt-in the library asks for, is left alone.
 pub(crate) struct GlobalScopeCoroutine(RuleInfo);
 
 impl GlobalScopeCoroutine {
@@ -53,10 +54,25 @@ impl Rule for GlobalScopeCoroutine {
             if !names(receiver, "GlobalScope") || call.lambdas().is_empty() {
                 continue;
             }
+            if opted_in(node) {
+                continue;
+            }
             let name = call.name().unwrap_or("launch");
             cx.report(call.callee, format!("`GlobalScope.{name}` starts a coroutine that nothing cancels or waits for"))
                 .note("start it in a scope tied to the lifetime of the work, such as one passed in or `coroutineScope`")
                 .emit();
         }
     }
+}
+
+/// Whether the call is under `@OptIn(DelicateCoroutinesApi::class)`, on the file, on a
+/// declaration around it or on the expression, which says the use of `GlobalScope` is meant.
+fn opted_in(call: tx0_syntax::SyntaxNode<'_>) -> bool {
+    let marked = |n: tx0_syntax::SyntaxNode<'_>| {
+        n.children().filter(|c| c.kind() == MODIFIERS || c.kind() == ANNOTATION).any(|m| {
+            let text = m.text();
+            text.windows(5).any(|w| w == b"OptIn") && text.windows(21).any(|w| w == b"DelicateCoroutinesApi")
+        })
+    };
+    call.ancestors().any(marked)
 }

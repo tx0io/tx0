@@ -29,10 +29,28 @@ fn bool_literal_comparison_fixes() {
 }
 
 #[test]
-fn bool_literal_comparison_fix_is_unsafe_without_a_known_bool() {
-    use tx0_diagnostics::Applicability;
+fn bool_literal_comparison_leaves_values_of_unknown_type_alone() {
     // `serde_json::Value` compares with `bool`, and neither `v` nor `!v["x"]` compiles.
-    let text = "fn g(v: &serde_json::Value, done: bool, n: u8) -> bool {\n    let a = *v == true;\n    let b = v[\"x\"] == false;\n    let c = done == true;\n    let d = !n == 0 || (!n) == false;\n    a && b && c && d\n}\n";
-    let (_, applicabilities) = crate::common::fixed("bool-literal-comparison", text);
-    assert_eq!(applicabilities, [Applicability::Unsafe; 4]);
+    crate::common::example(
+        "bool-literal-comparison",
+        r#"
+fn g(v: &serde_json::Value, items: &[serde_json::Value], done: bool, n: u8) -> bool {
+    let a = *v == true;
+    let b = v["x"] == false;
+    let found = items.iter().find(|t| t["outside"] == true);
+    let flag = v.get("f").is_some();
+    let c = flag == true; // want "compares a boolean"
+    let mut ok = false;
+    ok = ok || n > 1;
+    let d = ok != false; // want "compares a boolean"
+    let shadowed = 1;
+    let shadowed = shadowed > 0;
+    let e = shadowed == true;
+    let unknown = v.as_bool();
+    let f = unknown == Some(true);
+    let g = done == false; // want "compares a boolean"
+    a && b && found.is_some() && c && d && e && f && g
+}
+"#,
+    );
 }

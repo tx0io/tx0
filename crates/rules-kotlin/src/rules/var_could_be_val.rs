@@ -56,8 +56,10 @@ impl Rule for VarCouldBeVal {
                 decl.child(NAME).unwrap_or(decl),
                 format!("`{}` is never assigned again and can be a `val`", var.name),
             )
+            // not safe: an assignment under an annotation (`@Suppress(..) x = 2`) is not seen
+            // as a write yet, and `val` would then not compile
             .fix(
-                Applicability::Safe,
+                Applicability::Unsafe,
                 "declare it with `val`",
                 vec![Edit { span: Span::new(range.start, range.end), replacement: "val".to_owned() }],
             )

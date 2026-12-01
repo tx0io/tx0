@@ -43,6 +43,10 @@ int whole(double d, int *p) {
   (void)p;
   return (int)d; // want "this C-style cast converts to `int`"
 }
+
+template <typename T> int pick(T a, T b) {
+  return (std::max<T>)(a, b) + (detail::sum<T>)(a, b);
+}
 "#,
     );
 }

@@ -33,6 +33,7 @@ fn run(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
         threads: 3,
         build: "test",
         measures: true,
+        partial: false,
     };
     checker.check(&request).unwrap()
 }
@@ -180,6 +181,7 @@ fn run_all(checker: &Checker, root: &Path, cache: Option<&Cache>) -> Report {
         threads: 3,
         build: "test",
         measures: false,
+        partial: false,
     };
     checker.check(&request).unwrap()
 }
@@ -265,6 +267,7 @@ fn taint_summaries_shared_by_files_give_the_same_flows_in_any_order() {
             threads,
             build: "test",
             measures: false,
+            partial: false,
         };
         checker.check(&request).unwrap().findings
     };
@@ -305,6 +308,7 @@ fn check_go(checker: &Checker, root: &Path, cache: Option<&Cache>, threads: usiz
         threads,
         build: "test",
         measures: false,
+        partial: false,
     };
     checker.check(&request).unwrap()
 }

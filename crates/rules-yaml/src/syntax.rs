@@ -168,6 +168,35 @@ fn block(text: &str) -> String {
     if header.starts_with('>') { stripped.join(" ") } else { stripped.join("\n") }
 }
 
+/// Whether a file holds the syntax of a template language: `{{` (but not `${{`, the
+/// expressions of workflows) or `{%`, outside comments, quoted strings and block scalars,
+/// where it is text like any other, as in an example in a comment of a `values.yaml` or the
+/// template of an alert in a `ConfigMap`. Such a file is YAML only after it is rendered.
+pub(crate) fn template_syntax(tree: &SyntaxTree) -> bool {
+    let text = tree.text();
+    let opens = |i: usize, w: &[u8]| (w == b"{{" && (i == 0 || text[i - 1] != b'$')) || w == b"{%";
+    if !text.windows(2).enumerate().any(|(i, w)| opens(i, w)) {
+        return false;
+    }
+    // The pieces of the file in order, each up to the start of the next: tokens, and the
+    // whitespace and comments between them; whether each is text.
+    let mut pieces: Vec<(u32, bool)> = tree
+        .tokens()
+        .iter()
+        .map(|t| (t.start, matches!(t.kind, SINGLE_QUOTED | DOUBLE_QUOTED | BLOCK_SCALAR)))
+        .chain(tree.trivia().iter().map(|t| (t.start, t.kind == COMMENT)))
+        .collect();
+    pieces.sort_unstable_by_key(|(start, _)| *start);
+    text.windows(2).enumerate().any(|(i, w)| {
+        if !opens(i, w) {
+            return false;
+        }
+        let at = u32::try_from(i).unwrap_or(u32::MAX);
+        let piece = pieces.partition_point(|(start, _)| *start <= at).checked_sub(1);
+        !piece.is_some_and(|p| pieces[p].1)
+    })
+}
+
 /// What a document of a file is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Kind {
@@ -188,11 +217,7 @@ pub(crate) struct Documents {
 
 impl Documents {
     pub(crate) fn new(tree: &SyntaxTree, path: &str) -> Self {
-        let text = tree.text();
-        let templated = text
-            .windows(2)
-            .enumerate()
-            .any(|(i, w)| (w == b"{{" && (i == 0 || text[i - 1] != b'$')) || w == b"{%");
+        let templated = template_syntax(tree);
         let name = path.rsplit('/').next().unwrap_or(path).to_ascii_lowercase();
         let workflow_path = path.contains(".github/workflows/");
         let compose_name = name.starts_with("docker-compose")
@@ -239,4 +264,24 @@ fn compose_like(top: Node<'_>) -> bool {
         entries.peek().is_some()
             && entries.all(|e| e.value.is_some_and(|v| v.get("image").is_some() || v.get("build").is_some()))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::template_syntax;
+
+    #[test]
+    fn template_syntax_outside_comments_strings_and_block_scalars() {
+        let templated = |text: &str| template_syntax(&tx0_yaml::parse(text.as_bytes()));
+        assert!(templated("name: {{ .Release.Name }}\n"));
+        assert!(templated("{{- if .Values.enabled }}\na: 1\n{{- end }}\n"));
+        assert!(templated("{{/* a comment of the template */}}\na: 1\n"));
+        assert!(templated("a: {% if x %}1{% endif %}\n"));
+        assert!(templated("a: x-{{ .Values.y }}\n"));
+        assert!(!templated("a: 1\n# example: {{ .Release.Name }}\n"));
+        assert!(!templated("name: \"{{ .Release.Name }}\"\nother: '{{ x }}'\n"));
+        assert!(!templated("data:\n  t: |\n    {{ .CommonLabels.alertname }}\n  u: >\n    {{ x }}\nb: 2\n"));
+        assert!(!templated("run: echo ${{ github.sha }}\n"));
+        assert!(!templated("a: 1\n"));
+    }
 }

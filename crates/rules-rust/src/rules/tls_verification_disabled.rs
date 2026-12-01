@@ -21,6 +21,9 @@ impl TlsVerificationDisabled {
             let disabled = match name {
                 "danger_accept_invalid_certs"
                 | "danger_accept_invalid_hostnames"
+                // the names reqwest 0.13 recommends
+                | "tls_danger_accept_invalid_certs"
+                | "tls_danger_accept_invalid_hostnames"
                 | "accept_invalid_certs"
                 | "accept_invalid_hostnames" => bool_literal(arg) == Some(true),
                 "set_verify" | "verify" => ends_with(&path_text(arg), &["SslVerifyMode", "NONE"]),

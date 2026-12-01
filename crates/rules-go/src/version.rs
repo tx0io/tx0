@@ -3,8 +3,10 @@
 //! Some rules depend on it: before Go 1.22, the variables of a `for` loop are shared by all
 //! iterations, so closures and pointers that outlive an iteration see later values. Rules
 //! ask for the version through [`GO_MOD`], which the checker reads and keys into the cache,
-//! so a change of the `go` line checks the files again. A file without a `go.mod` above it
-//! has no known version, and rules then assume a current one.
+//! so a change of the `go` line checks the files again. A file without a `go.mod` above it,
+//! or with one without a `go` line, has no known version: it is not a module, and modules
+//! came with Go 1.11, so rules take it for an old Go. Rules that suggest a newer feature
+//! stay silent there, and rules about the semantics of old versions apply.
 
 use tx0_rule::{Context, ProjectFile};
 
@@ -33,9 +35,15 @@ pub(crate) fn version(cx: &Context<'_>) -> Option<(u32, u32)> {
 }
 
 /// Whether the checked file is written for a Go version before the given minor version of
-/// Go 1. Unknown versions are taken to be current.
+/// Go 1. Unknown versions are taken to be old.
 pub(crate) fn before(cx: &Context<'_>, minor: u32) -> bool {
-    version(cx).is_some_and(|(major, m)| major == 1 && m < minor)
+    !at_least(cx, minor)
+}
+
+/// Whether the checked file is known to be written for the given minor version of Go 1 or a
+/// later one. The rules that call it must declare [`GO_MOD`] as their project file.
+pub(crate) fn at_least(cx: &Context<'_>, minor: u32) -> bool {
+    version(cx).is_some_and(|(major, m)| major > 1 || m >= minor)
 }
 
 #[cfg(test)]

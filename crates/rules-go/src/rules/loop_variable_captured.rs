@@ -27,8 +27,11 @@ use crate::version::{GO_MOD, before};
 /// The rule applies to files whose nearest `go.mod` names a version before 1.22. Reported
 /// are uses of a loop variable inside a function literal that the last statement of the
 /// loop body starts with `go` or `defer`, or passes to a method `Go`, as of an errgroup;
-/// the last statement of an `if` at the end counts as well. Literals that run before the
-/// iteration ends are not reported, since the loop waits for nothing else there.
+/// the last statement of an `if` at the end counts as well. So does a subtest passed to
+/// `t.Run` that calls `t.Parallel()`: it pauses there until the loop has finished, so the
+/// uses after that call see the last value. Literals that run before the iteration ends
+/// are not reported, since the loop waits for nothing else there. A file without a
+/// `go.mod` above it is taken to be for an old Go, as it is not a module.
 pub(crate) struct LoopVariableCaptured(RuleInfo);
 
 impl LoopVariableCaptured {
@@ -74,10 +77,12 @@ impl Rule for LoopVariableCaptured {
                 continue;
             }
             let Some(body) = stmt.child(BLOCK) else { continue };
-            for literal in last_literals(body) {
-                let used = literal
-                    .descendants()
-                    .find(|n| n.kind() == NAME && variables.contains(&scopes.resolve(*n)));
+            for (literal, from) in last_literals(body) {
+                let used = literal.descendants().find(|n| {
+                    n.kind() == NAME
+                        && n.text_range().start >= from
+                        && variables.contains(&scopes.resolve(*n))
+                });
                 if let Some(used) = used {
                     found.push(used);
                 }
@@ -123,8 +128,9 @@ fn loop_variables<'a>(scopes: &Scopes<'a>, stmt: SyntaxNode<'_>) -> Vec<Target<'
 }
 
 /// The function literals that the last statement of a block, or of an `if` that ends it,
-/// starts with `go` or `defer` or passes to a method `Go`.
-fn last_literals(block: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
+/// starts with `go` or `defer` or passes to a method `Go`, or passes to a method `Run`
+/// when they call `Parallel()`, each with the offset from which their code runs late.
+fn last_literals(block: SyntaxNode<'_>) -> Vec<(SyntaxNode<'_>, u32)> {
     let mut out = Vec::new();
     let Some(last) = statements(block).last().copied() else { return out };
     if last.kind() == IF_STMT {
@@ -140,7 +146,7 @@ fn last_literals(block: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
     let callee = call.first_child().map(unparen);
     if last.kind() == GO_STMT || last.kind() == DEFER_STMT {
         if let Some(literal) = callee.filter(|c| c.kind() == FUNC_LIT) {
-            out.push(literal);
+            out.push((literal, literal.text_range().start));
         }
     } else if matches!(method_call(call), Some((_, b"Go"))) {
         out.extend(
@@ -148,8 +154,26 @@ fn last_literals(block: SyntaxNode<'_>) -> Vec<SyntaxNode<'_>> {
                 .into_iter()
                 .flat_map(tx0_syntax::SyntaxNode::children)
                 .map(unparen)
-                .filter(|a| a.kind() == FUNC_LIT),
+                .filter(|a| a.kind() == FUNC_LIT)
+                .map(|a| (a, a.text_range().start)),
         );
+    } else if matches!(method_call(call), Some((_, b"Run"))) {
+        for literal in call
+            .child(tx0_go::kind::ARG_LIST)
+            .into_iter()
+            .flat_map(tx0_syntax::SyntaxNode::children)
+            .map(unparen)
+            .filter(|a| a.kind() == FUNC_LIT)
+        {
+            let parallel = literal.descendants().find(|n| {
+                n.kind() == tx0_go::kind::CALL_EXPR
+                    && matches!(method_call(*n), Some((_, b"Parallel")))
+                    && n.ancestors().find(|a| a.kind() == FUNC_LIT) == Some(literal)
+            });
+            if let Some(parallel) = parallel {
+                out.push((literal, parallel.text_range().end));
+            }
+        }
     }
     out
 }

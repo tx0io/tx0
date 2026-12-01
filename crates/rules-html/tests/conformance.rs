@@ -72,6 +72,9 @@ fn self_closing_non_void() {
 </div>
 "#,
     );
+    // Thymeleaf writes these with an end tag.
+    let template = "<table xmlns:th=\"http://www.thymeleaf.org\"><tr><td th:text=\"${owner.city}\"/><td th:replace=\"~{x :: y}\"/></tr></table>\n";
+    assert_eq!(count("self-closing-non-void", template), 0);
 }
 
 #[test]

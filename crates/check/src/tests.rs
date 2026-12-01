@@ -80,6 +80,7 @@ fn analysis(g: &mut Gen) -> Analysis {
         }),
         unparsable: g.ratio(1, 3).then(|| g.int_in(0..=100)),
         minified: g.ratio(1, 4),
+        templated: g.ratio(1, 4),
     }
 }
 
@@ -143,6 +144,7 @@ fn entries_of_another_format_are_rejected() {
         positions: Vec::new(),
         unparsable: None,
         minified: false,
+        templated: false,
     });
     assert!(encode::decode(&good).is_some());
     let mut other_version = good.clone();
@@ -244,6 +246,7 @@ fn key(inputs: &Inputs) -> Fingerprint {
         threads: 1,
         build: inputs.build,
         measures: true,
+        partial: false,
     };
     let facts: Vec<Option<String>> = inputs.facts.iter().map(|f| f.map(str::to_owned)).collect();
     cache_key(
@@ -332,6 +335,7 @@ fn a_text_is_checked_as_the_file_would_be() {
         threads: 1,
         build: "test",
         measures: true,
+        partial: false,
     };
     let checker = crate::Checker::with_memory(vec![tx0_go_rules::pack()], 1 << 20);
     let from_text = checker.check_text(&request, "main.go", text).unwrap();
@@ -370,6 +374,7 @@ fn an_analysis_is_cached_under_the_content_it_was_made_from() {
         threads: 1,
         build: "test",
         measures: true,
+        partial: false,
     };
     let checker = crate::Checker::new(vec![tx0_go_rules::pack()]);
     // The file changes after the index was refreshed and before it is read.
@@ -416,6 +421,7 @@ fn a_panic_while_analysing_a_file_is_reported_and_the_check_goes_on() {
         threads: 2,
         build: "test",
         measures: true,
+        partial: false,
     };
     let report = crate::Checker::new(vec![pack]).check(&request).unwrap();
     let rules: Vec<(&str, &str)> =
@@ -547,6 +553,7 @@ fn a_shared_extension_goes_to_the_pack_that_recognizes_the_text() {
         extensions: &["b", "h"],
         rules: Vec::new().into(),
         recognizes: Some(|text: &[u8]| text.starts_with(b"b:")),
+        templated: None,
         ..go()
     };
     let checker = crate::Checker::new(vec![first, second]);
@@ -608,6 +615,7 @@ fn an_editor_changing_one_file_keeps_one_analysis_of_it_in_memory() {
         threads: 1,
         build: "test",
         measures: false,
+        partial: false,
     };
     let checker = crate::Checker::with_memory(vec![tx0_go_rules::pack()], 64 << 20);
     let sizes = || {

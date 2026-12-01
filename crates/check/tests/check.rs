@@ -34,6 +34,7 @@ fn run(root: &Path, config: &Config, cache: Option<&Cache>, today: Date) -> Repo
         threads: 3,
         build: "test",
         measures: true,
+        partial: false,
     };
     checker().check(&request).unwrap()
 }
@@ -145,6 +146,7 @@ fn request<'a>(root: &'a Path, index: &'a Index, config: &'a Config) -> Request<
         threads: 2,
         build: "test",
         measures: true,
+        partial: false,
     }
 }
 
@@ -275,6 +277,7 @@ fn many_files_finish_alike_on_one_thread_and_on_many() {
             threads,
             build: "test",
             measures: false,
+            partial: false,
         };
         checker().check(&request).unwrap()
     };

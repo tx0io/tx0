@@ -72,12 +72,15 @@ EXPECTED = {
     ("tx0/ts:self-assignment", "src/util.js", 4),
     ("tx0/python:self-assignment", ODD, 2),
 }
-# After `tx0 fix`: the break and the var are gone, and main.go is a line shorter.
-AFTER_FIX = (EXPECTED - {
+# After `tx0 fix`: the break, the var and the self-assignments in Go and TypeScript are gone
+# (their safe fixes remove the statement); Java and Python have no fix for them.
+AFTER_FIX = EXPECTED - {
     ("tx0/go:redundant-break", "src/main.go", 7),
     ("tx0/go:self-assignment", "src/main.go", 14),
     ("tx0/ts:no-var", "src/util.js", 3),
-}) | {("tx0/go:self-assignment", "src/main.go", 13)}
+    ("tx0/ts:self-assignment", "src/g.ts", 3),
+    ("tx0/ts:self-assignment", "src/util.js", 4),
+}
 
 # Tools every version since the first has; later versions may add more.
 MCP_TOOLS = {"check", "check_text", "coverage", "explain", "fix", "gate", "metrics", "rules", "status",
@@ -309,7 +312,7 @@ def use_suite(t, full=True):
         expect("-\t\tbreak\n" in out and "+  let b = a;\n" in out, out)
         expect(all((project / rel).read_bytes() == text for rel, text in before.items()), "a dry run wrote")
         code, out, err = t(["fix"], cwd=project)
-        expect(code == 0 and "2 fixes applied in 2 files" in out, f"exit {code}: {out} {err}")
+        expect(code == 0 and "5 fixes applied in 3 files" in out, f"exit {code}: {out} {err}")
         code, out, _ = t(["check", "--format", "json"], cwd=project)
         expect(code == 1 and findings_of(out)[1] == AFTER_FIX, f"after fix: {sorted(findings_of(out)[1])}")
         code, out, err = t(["fix"], cwd=project)
@@ -415,7 +418,8 @@ def use_suite(t, full=True):
     @check(f"{name}: tx0 doctor without a setup")
     def _():
         code, out, err = t(["doctor"], cwd=sb.project(f"{name}-doctor"))
-        expect(code == 0 and "everything works" in out, f"exit {code}: {out} {err}")
+        # "tx0 works; see the N warnings above" when a client on the machine is not set up
+        expect(code == 0 and ("everything works" in out or "tx0 works" in out), f"exit {code}: {out} {err}")
 
     @check(f"{name}: the notice of a newer version shows in a terminal, never in hooks or CI")
     def _():

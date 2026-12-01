@@ -470,6 +470,8 @@ fun login(user: String, password: String, accessToken: String, tokenType: String
     logger.info("token: {}", accessToken) // want "`accessToken` is written to the log"
     logger.info("type: {}", tokenType)
     Log.d("auth", "login $user")
+    Log.d("auth", "token length ${accessToken.length}")
+    Log.d("auth", "token missing: ${accessToken == null}, blank: ${password.isBlank()}")
 }
 "#,
     );

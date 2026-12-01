@@ -40,7 +40,15 @@ impl Rule for LegacyOctalLiteral {
         Triggers::nodes(&[LITERAL])
     }
 
+    fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
+        Some(crate::version::GO_MOD)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        // The `0o` prefix came with Go 1.13.
+        if !crate::version::at_least(cx, 13) {
+            return;
+        }
         for literal in cx.nodes_of(LITERAL) {
             let Some(token) = literal.first_token().filter(|t| t.kind() == INT) else { continue };
             let text = token.text();

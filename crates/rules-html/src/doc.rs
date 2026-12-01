@@ -184,6 +184,20 @@ pub struct DocData {
     pub ids: BTreeMap<String, Vec<usize>>,
 }
 
+/// Thymeleaf attributes that put a fragment in place of the element or of its content, so
+/// that what the markup shows is not what the page gets.
+const REPLACED: [&str; 9] = [
+    "th:replace",
+    "th:insert",
+    "th:include",
+    "th:substituteby",
+    "data-th-replace",
+    "data-th-insert",
+    "data-th-include",
+    "layout:decorate",
+    "layout:decorator",
+];
+
 /// Markers of template languages: Mustache, Handlebars, Jinja, Liquid, Twig, Go templates,
 /// ERB, EJS, JSP, ASP, PHP, Razor, server side includes and JavaScript template literals.
 const TEMPLATE_MARKERS: &[&str] =
@@ -429,6 +443,7 @@ impl DocData {
                 a.raw_name.contains(['{', '}', '%', '<', '$'])
                     || a.raw_name.starts_with("...")
                     || matches!(a.name.as_str(), "v-bind" | "x-bind" | "th:attr" | "v-bind.prop")
+                    || REPLACED.contains(&a.name.as_str())
             });
             let self_closed = start_tag.child_token(SLASH_R_ANGLE).is_some();
             let has_end_tag = element.child(END_TAG).is_some();

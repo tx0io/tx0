@@ -42,3 +42,18 @@ console.log(add(PI, 1), strings.pad("x"));
         ],
     );
 }
+
+#[test]
+fn an_alias_with_an_extension_may_name_the_module() {
+    project_example(
+        "export-never-imported",
+        &[
+            ("env.mjs", "export const env = {};\nexport const other = 1;\n"),
+            ("lib/config.ts", "import { other } from \"../env.mjs\";\n\nexport const c = other;\n"),
+            (
+                "app.tsx",
+                "import { env } from \"@/env.mjs\";\nimport { c } from \"./lib/config\";\n\nconsole.log(env, c);\n",
+            ),
+        ],
+    );
+}
