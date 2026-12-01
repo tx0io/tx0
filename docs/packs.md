@@ -11,8 +11,8 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
 | `security/injection` | SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lines built from input | 12 | 12 | 15 | 12 | 3 | 4 | 30 | 2 | 12 | 3 | | 3 | | 1 | | 5 | 1 | | 1 | 116 | 13/78/25/0 | 83/0/33 |
 | `security/path-traversal` | file paths from input that leave the directory meant for them | 2 | 2 | 1 | 1 | 2 | | 2 | 2 | 2 | | | | | | | | | | | 14 | 0/11/3/0 | 8/0/6 |
-| `security/ssrf` | servers that send requests to addresses from input | 1 | 1 | 1 | 1 | 1 | | 2 | | 1 | | | | | 2 | | | | | | 10 | 1/6/3/0 | 4/0/6 |
-| `security/xss` | input written into pages without the encoding of its place | 3 | 3 | 7 | 3 | 1 | | 3 | | 3 | | | | | | | | 5 | 2 | 3 | 33 | 3/25/5/0 | 27/0/6 |
+| `security/ssrf` | servers that send requests to addresses from input | 1 | 1 | 2 | 1 | 1 | | 2 | | 1 | | | | | 2 | | | | | | 11 | 1/6/4/0 | 5/0/6 |
+| `security/xss` | input written into pages without the encoding of its place | 3 | 3 | 8 | 3 | 1 | | 3 | | 3 | | | | | | | | 5 | 2 | 3 | 34 | 3/25/6/0 | 28/0/6 |
 | `security/deserialization` | objects read from untrusted data with formats that run code | 1 | 4 | 1 | 6 | 1 | | 3 | | 4 | | | | | | | | | | | 20 | 5/12/3/0 | 15/0/5 |
 | `security/open-redirect` | redirects to locations from input | 1 | 1 | 2 | 1 | 1 | | 2 | | 1 | | | | | | | | | | | 9 | 0/7/2/0 | 3/0/6 |
 | `security/crypto` | weak algorithms, keys and randomness, and TLS without verification | 20 | 14 | 15 | 12 | 16 | 6 | 16 | 9 | 18 | 5 | 2 | 1 | | 28 | | 2 | 3 | 1 | 3 | 171 | 22/114/35/0 | 171/0/0 |
@@ -61,7 +61,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `frameworks/data-science` | NumPy, pandas, PyTorch and TensorFlow | | 12 | | | | | | | | | | | | | | | | | | 12 | 3/4/5/0 | 12/0/0 |
 | `frameworks/spring` | Spring applications and callbacks | | | | 2 | | | | | | | | | | | | | | | | 2 | 2/0/0/0 | 2/0/0 |
 | `frameworks/unity` | Unity scripts and their per-frame work | | | | | | | | | 7 | | | | | | | | | | | 7 | 2/3/2/0 | 7/0/0 |
-| All | | 310 | 440 | 578 | 696 | 281 | 373 | 326 | 233 | 345 | 291 | 43 | 81 | 1 | 90 | 313 | 201 | 132 | 83 | 61 | 4878 | | |
+| All | | 310 | 440 | 580 | 696 | 281 | 373 | 326 | 233 | 345 | 291 | 43 | 81 | 1 | 90 | 313 | 201 | 132 | 83 | 61 | 4880 | | |
 
 By tier counts default/recommended/strict/all; by depth fast/project/deep. Themes:
 
