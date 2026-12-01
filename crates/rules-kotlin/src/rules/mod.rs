@@ -133,6 +133,7 @@ mod inflate_without_parent;
 mod inline_without_lambda;
 mod insecure_repository;
 mod insecure_temp_file;
+mod intent_url_in_webview;
 mod interrupt_status_lost;
 mod javascript_interface;
 mod jdbc_index_zero;
@@ -477,6 +478,7 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(webview_file_access::WebviewFileAccess::new()),
         Box::new(webview_debugging::WebviewDebugging::new()),
         Box::new(debuggable_release_build::DebuggableReleaseBuild::new()),
+        Box::new(intent_url_in_webview::IntentUrlInWebview::new()),
         Box::new(javascript_interface::JavascriptInterface::new()),
         Box::new(mutable_pending_intent::MutablePendingIntent::new()),
         Box::new(object_deserialization::ObjectDeserialization::new()),

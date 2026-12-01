@@ -859,3 +859,33 @@ class Session(private val prefs: SharedPreferences) {
 "#,
     );
 }
+
+#[test]
+fn intent_url_in_webview() {
+    example(
+        "intent-url-in-webview",
+        r#"
+class WebActivity : AppCompatActivity() {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val web = WebView(this)
+        web.loadUrl(intent.getStringExtra("url")!!) // want "the web view loads an address from the intent"
+        val link = intent.dataString ?: "about:blank"
+        web.loadUrl(link) // want "the web view loads an address from the intent"
+        val page = getIntent().extras?.getString("page")
+        web.loadUrl("$page") // want "the web view loads an address from the intent"
+        web.loadUrl("https://help.example.org/${intent.getStringExtra("topic")}")
+        val checked = intent.getStringExtra("next") ?: return
+        if (!checked.startsWith("https://example.org/")) return
+        web.loadUrl(checked)
+        val fixed = "https://example.org/"
+        web.loadUrl(fixed)
+        val nullable = intent.getStringExtra("maybe")
+        if (nullable != null) {
+            web.loadUrl(nullable) // want "the web view loads an address from the intent"
+        }
+    }
+}
+"#,
+    );
+}

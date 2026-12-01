@@ -1749,6 +1749,7 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | `tx0/kotlin:webview-debugging-enabled` | recommended | warning | fast | security, android, cwe-489 | remote debugging of web views is turned on unconditionally |
 | `tx0/kotlin:debuggable-release-build` | strict | warning | fast | security, android, cwe-489 | the release build type of an Android app is made debuggable |
 | `tx0/kotlin:hardcoded-ip-address` | strict | warning | fast | security, cwe-1051 | a string literal holds a public network address |
+| `tx0/kotlin:intent-url-in-webview` | strict | warning | fast | security, android, cwe-939 | a web view loads an address taken from the intent that started the activity |
 
 #### C
 
