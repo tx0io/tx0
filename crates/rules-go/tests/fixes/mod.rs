@@ -20,6 +20,7 @@ pub(crate) fn fixed(name: &str, text: &str) -> (String, Vec<Applicability>) {
 #[allow(dead_code)]
 pub(crate) fn fixed_on(name: &str, go: &str, text: &str) -> (String, Vec<Applicability>) {
     let rule = rules().into_iter().find(|r| r.info().id == format!("tx0/go:{name}")).expect("rule exists");
-    let setup = tx0_rule::testing::Setup { path: "a.go", project: Some(go), ..tx0_rule::testing::Setup::default() };
+    let setup =
+        tx0_rule::testing::Setup { path: "a.go", project: Some(go), ..tx0_rule::testing::Setup::default() };
     tx0_rule::testing::fixed_as(&pack_with(Vec::new()), rule.as_ref(), text, &setup)
 }

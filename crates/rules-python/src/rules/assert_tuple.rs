@@ -61,8 +61,9 @@ impl Rule for AssertTuple {
             } else {
                 "without the parentheses, the second element would be the message; to compare, write `==`"
             };
-            let mut report =
-                cx.report(test, "this assertion never fails, since a tuple that is not empty is true").note(note);
+            let mut report = cx
+                .report(test, "this assertion never fails, since a tuple that is not empty is true")
+                .note(note);
             if let Some(fixed) = fixed {
                 report =
                     report.fix(Applicability::Unsafe, "remove the parentheses", vec![replace(test, fixed)]);

@@ -89,18 +89,18 @@ impl Rule for DeprecatedStandardApi {
         let mut found = Vec::new();
         for selector in cx.nodes_of(SELECTOR_EXPR) {
             let Some((path, member)) = scopes.imported(unparen(selector)) else { continue };
-            let Some((_, _, instead, _)) = DEPRECATED
-                .iter()
-                .find(|(p, m, _, since)| *p == path && (m.is_empty() || *m == member) && deprecated(cx, *since))
-            else {
+            let Some((_, _, instead, _)) = DEPRECATED.iter().find(|(p, m, _, since)| {
+                *p == path && (m.is_empty() || *m == member) && deprecated(cx, *since)
+            }) else {
                 continue;
             };
             found.push((selector, *instead));
         }
         for node in cx.nodes_of(tx0_go::kind::TYPE_NAME) {
             let Some((path, member)) = scopes.imported(node) else { continue };
-            if let Some((_, _, instead, _)) =
-                DEPRECATED.iter().find(|(p, m, _, since)| *p == path && *m == member && deprecated(cx, *since))
+            if let Some((_, _, instead, _)) = DEPRECATED
+                .iter()
+                .find(|(p, m, _, since)| *p == path && *m == member && deprecated(cx, *since))
             {
                 found.push((node, *instead));
             }

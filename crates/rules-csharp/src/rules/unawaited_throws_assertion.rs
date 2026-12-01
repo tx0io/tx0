@@ -10,13 +10,13 @@ use super::info;
 /// exception is not thrown. Without `await`, the test returns at once and passes whatever the
 /// code does.
 ///
-/// Reported are the assertions of xUnit and MSTest (`Assert.ThrowsAsync`,
+/// Reported are the assertions of `xUnit` and `MSTest` (`Assert.ThrowsAsync`,
 /// `Assert.ThrowsAnyAsync`, `Assert.ThrowsExceptionAsync`, `Record.ExceptionAsync`), of
-/// Shouldly (`Should.ThrowAsync`, `ShouldThrowAsync`, `ShouldNotThrowAsync`) and of
-/// FluentAssertions (`.Should().ThrowAsync()` and its relatives), and `Assert.ThatAsync`.
-/// In NUnit, `Assert.ThrowsAsync` and `Assert.CatchAsync` wait for the task themselves and
-/// return the exception, so they are left alone in files that use NUnit and not xUnit or
-/// MSTest.
+/// `Shouldly` (`Should.ThrowAsync`, `ShouldThrowAsync`, `ShouldNotThrowAsync`) and of
+/// `FluentAssertions` (`.Should().ThrowAsync()` and its relatives), and `Assert.ThatAsync`.
+/// In `NUnit`, `Assert.ThrowsAsync` and `Assert.CatchAsync` wait for the task themselves and
+/// return the exception, so they are left alone in files that use `NUnit` and not `xUnit` or
+/// `MSTest`.
 pub(crate) struct UnawaitedThrowsAssertion(RuleInfo);
 
 impl UnawaitedThrowsAssertion {
@@ -50,7 +50,7 @@ impl Rule for UnawaitedThrowsAssertion {
         for stmt in cx.nodes_of(EXPR_STMT) {
             let Some(call) = stmt.first_child().and_then(Call::of) else { continue };
             let name = call.name.text();
-            let receiver = call.receiver.map(|r| r.text()).unwrap_or_default();
+            let receiver = call.receiver.map(tx0_syntax::SyntaxNode::text).unwrap_or_default();
             let assert = receiver.ends_with(b"Assert");
             let assertion = match name {
                 b"ThrowsAsync" | b"CatchAsync" if assert => !nunit,
@@ -60,7 +60,10 @@ impl Rule for UnawaitedThrowsAssertion {
                 b"ThrowAsync" if receiver == b"Should" => true,
                 b"ShouldThrowAsync" | b"ShouldNotThrowAsync" => true,
                 // FluentAssertions.
-                b"ThrowAsync" | b"ThrowExactlyAsync" | b"NotThrowAsync" | b"NotThrowAfterAsync"
+                b"ThrowAsync"
+                | b"ThrowExactlyAsync"
+                | b"NotThrowAsync"
+                | b"NotThrowAfterAsync"
                 | b"CompleteWithinAsync" => receiver.ends_with(b"Should()"),
                 _ => false,
             };
@@ -72,7 +75,7 @@ impl Rule for UnawaitedThrowsAssertion {
     }
 }
 
-/// Whether a file uses NUnit, by its `using` or its test attributes, and not xUnit or MSTest.
+/// Whether a file uses `NUnit`, by its `using` or its test attributes, and not `xUnit` or `MSTest`.
 fn nunit(text: &str) -> bool {
     let other = ["using Xunit", "Microsoft.VisualStudio.TestTools", "[Fact", "[Theory", "[TestMethod"];
     let ours = ["using NUnit", "[TestFixture", "[Test]", "[TestCase", "[Test,"];

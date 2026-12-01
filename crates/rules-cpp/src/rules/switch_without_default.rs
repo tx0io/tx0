@@ -65,7 +65,11 @@ impl Rule for SwitchWithoutDefault {
 
 /// Whether every case of a `switch` names an enumerator of one scoped enum, and that enum is
 /// not declared in the file or its every enumerator has a case.
-fn over_whole_enum(cx: &Context<'_>, stmt: tx0_syntax::SyntaxNode<'_>, body: tx0_syntax::SyntaxNode<'_>) -> bool {
+fn over_whole_enum(
+    cx: &Context<'_>,
+    stmt: tx0_syntax::SyntaxNode<'_>,
+    body: tx0_syntax::SyntaxNode<'_>,
+) -> bool {
     let labels: Vec<_> = body
         .descendants()
         .filter(|n| n.kind() == CASE_LABEL)
@@ -85,7 +89,8 @@ fn over_whole_enum(cx: &Context<'_>, stmt: tx0_syntax::SyntaxNode<'_>, body: tx0
         covered.push(value.to_vec());
     }
     let Some(owner) = owner else { return false };
-    let declared = cx.nodes_of(ENUM_SPEC).find(|e| e.child(NAME).is_some_and(|n| n.text() == owner.as_slice()));
+    let declared =
+        cx.nodes_of(ENUM_SPEC).find(|e| e.child(NAME).is_some_and(|n| n.text() == owner.as_slice()));
     let Some(declared) = declared else { return true };
     let Some(list) = declared.child(ENUMERATOR_LIST) else { return true };
     list.children()

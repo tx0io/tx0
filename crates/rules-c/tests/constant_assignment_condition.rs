@@ -58,4 +58,3 @@ fn constant_assignment_condition_after_a_macro() {
     let report = tx0_rule::testing::run(&tx0_c_rules::pack_with(Vec::new()), rule.as_ref(), text);
     assert!(report.findings.is_empty(), "{:?}", report.findings);
 }
-

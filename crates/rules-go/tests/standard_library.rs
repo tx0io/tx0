@@ -30,7 +30,10 @@ func f(path string, data []byte) error {
     );
     let text = "package p\n\nimport \"os\"\n\nvar m = os.FileMode(755)\n";
     let after = "package p\n\nimport \"os\"\n\nvar m = os.FileMode(0o755)\n";
-    assert_eq!(fixes::fixed_on("decimal-file-mode", "1.21", text), (after.to_owned(), vec![Applicability::Unsafe]));
+    assert_eq!(
+        fixes::fixed_on("decimal-file-mode", "1.21", text),
+        (after.to_owned(), vec![Applicability::Unsafe])
+    );
     // Before Go 1.13, and without a `go.mod`, the octal number gets a leading 0.
     let old = "package p\n\nimport \"os\"\n\nvar m = os.FileMode(0755)\n";
     assert_eq!(fixed("decimal-file-mode", text), (old.to_owned(), vec![Applicability::Unsafe]));

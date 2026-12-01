@@ -20,7 +20,11 @@ fn example_before(name: &str, version: &str, fixed: &str, text: &str) {
     }
     let expected = run_in(&pack, rule.as_ref(), text, Some(version)).findings.len();
     for unknown in [Some(""), None] {
-        assert_eq!(run_in(&pack, rule.as_ref(), text, unknown).findings.len(), expected, "{name} under {unknown:?}");
+        assert_eq!(
+            run_in(&pack, rule.as_ref(), text, unknown).findings.len(),
+            expected,
+            "{name} under {unknown:?}"
+        );
     }
 }
 

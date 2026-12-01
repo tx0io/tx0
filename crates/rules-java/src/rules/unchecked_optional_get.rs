@@ -14,7 +14,7 @@ use crate::types::is_class;
 ///
 /// Reported are `get()` calls on variables declared as `Optional` in a method or lambda
 /// that never calls `isPresent` or `isEmpty` on the same variable, and never asserts that
-/// it holds a value, as `assertThat(result).isPresent()` does in AssertJ and Truth.
+/// it holds a value, as `assertThat(result).isPresent()` does in `AssertJ` and `Truth`.
 pub(crate) struct UncheckedOptionalGet(RuleInfo);
 
 impl UncheckedOptionalGet {
@@ -58,9 +58,10 @@ impl Rule for UncheckedOptionalGet {
                     return true;
                 }
                 // `assertThat(result).isPresent()` and the like.
-                let asserted = ["isPresent", "isNotEmpty", "hasValue", "contains", "hasValueSatisfying", "get"]
-                    .iter()
-                    .any(|n| c.named(n));
+                let asserted =
+                    ["isPresent", "isNotEmpty", "hasValue", "contains", "hasValueSatisfying", "get"]
+                        .iter()
+                        .any(|n| c.named(n));
                 asserted
                     && c.receiver.map(unparen).and_then(Call::of).is_some_and(|a| {
                         a.named("assertThat") && a.arg_count() == 1 && a.arguments().next().is_some_and(same)

@@ -32,8 +32,16 @@ fn fixes_remove_the_parentheses() {
 #[test]
 fn no_fix_guesses_a_comparison() {
     let rule = common::rule("assert-tuple");
-    let report = tx0_rule::testing::run(&tx0_python_rules::pack_with(Vec::new()), rule.as_ref(), "assert (status, 422)\n");
+    let report = tx0_rule::testing::run(
+        &tx0_python_rules::pack_with(Vec::new()),
+        rule.as_ref(),
+        "assert (status, 422)\n",
+    );
     assert_eq!(report.findings.len(), 1);
     assert!(report.findings[0].fix.is_none());
-    assert!(report.findings[0].notes[0].ends_with("to compare, write `==`"), "{:?}", report.findings[0].notes);
+    assert!(
+        report.findings[0].notes[0].ends_with("to compare, write `==`"),
+        "{:?}",
+        report.findings[0].notes
+    );
 }

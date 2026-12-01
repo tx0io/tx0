@@ -79,7 +79,9 @@ impl Rule for LoopVariableCaptured {
             let Some(body) = stmt.child(BLOCK) else { continue };
             for (literal, from) in last_literals(body) {
                 let used = literal.descendants().find(|n| {
-                    n.kind() == NAME && n.text_range().start >= from && variables.contains(&scopes.resolve(*n))
+                    n.kind() == NAME
+                        && n.text_range().start >= from
+                        && variables.contains(&scopes.resolve(*n))
                 });
                 if let Some(used) = used {
                     found.push(used);

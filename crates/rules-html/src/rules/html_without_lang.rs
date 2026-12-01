@@ -22,7 +22,8 @@ fn check(cx: &mut Context<'_>) {
     let doc = Doc::of(cx);
     // A file of Thymeleaf fragments is never a page itself: its `html` element only wraps
     // the fragments that other pages take.
-    let fragments = doc.elements.iter().any(|e| e.name != "html" && (e.has("th:fragment") || e.has("data-th-fragment")));
+    let fragments =
+        doc.elements.iter().any(|e| e.name != "html" && (e.has("th:fragment") || e.has("data-th-fragment")));
     for (_, html) in doc.named("html") {
         if fragments && !html.has("th:fragment") && !html.has("data-th-fragment") {
             continue;
