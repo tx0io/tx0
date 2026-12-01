@@ -21,7 +21,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `security/sensitive-data` | secrets and personal data in logs, responses and shared storage | 1 | 2 | 2 | 4 | 4 | 1 | 2 | 2 | 1 | 1 | | 3 | | 2 | | | 2 | | 3 | 30 | 2/21/7/0 | 30/0/0 |
 | `security/files` | file permissions, temporary files and checks raced by changes | 4 | 3 | 2 | 3 | 2 | 6 | 4 | 3 | 2 | 4 | 1 | | | | | 2 | | | | 36 | 4/27/5/0 | 36/0/0 |
 | `security/denial-of-service` | requests, archives and allocations without limits | 3 | 2 | 3 | 3 | | 3 | 3 | | 3 | 2 | | | | | | | | | | 22 | 2/14/2/4 | 22/0/0 |
-| `security/configuration` | debug modes, CORS, security headers, listening addresses, hidden characters, and the supply chain: dependency versions, repositories and the integrity of included code | 5 | 7 | 6 | 3 | 5 | 1 | 10 | 3 | 5 | | 2 | 10 | | 1 | | | 3 | | 7 | 68 | 6/37/25/0 | 68/0/0 |
+| `security/configuration` | debug modes, CORS, security headers, listening addresses, hidden characters, and the supply chain: dependency versions, repositories and the integrity of included code | 5 | 7 | 6 | 3 | 6 | 1 | 10 | 3 | 5 | | 2 | 10 | | 1 | | | 3 | | 7 | 69 | 6/37/26/0 | 69/0/0 |
 | `security/iac` | infrastructure written as code: public buckets, open policies, privileged containers, unencrypted storage | | 11 | 10 | | | | | | | | 3 | 27 | | 31 | | | | | | 82 | 4/49/29/0 | 82/0/0 |
 | `reliability/null-safety` | values that are null or nil where they are used | 10 | 3 | 5 | 11 | 4 | 7 | 2 | | 7 | 6 | | | | | | 11 | | | | 66 | 26/26/10/4 | 65/1/0 |
 | `reliability/resources` | files, connections, cancel functions and other resources that are not released | 15 | 1 | | 5 | 1 | 7 | | 1 | 4 | 6 | | | | | | 5 | 2 | | | 47 | 11/32/3/1 | 46/0/1 |
@@ -61,7 +61,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `frameworks/data-science` | NumPy, pandas, PyTorch and TensorFlow | | 12 | | | | | | | | | | | | | | | | | | 12 | 3/4/5/0 | 12/0/0 |
 | `frameworks/spring` | Spring applications and callbacks | | | | 2 | | | | | | | | | | | | | | | | 2 | 2/0/0/0 | 2/0/0 |
 | `frameworks/unity` | Unity scripts and their per-frame work | | | | | | | | | 7 | | | | | | | | | | | 7 | 2/3/2/0 | 7/0/0 |
-| All | | 310 | 440 | 563 | 696 | 281 | 373 | 323 | 233 | 345 | 291 | 43 | 81 | 1 | 90 | 313 | 201 | 132 | 83 | 61 | 4860 | | |
+| All | | 310 | 440 | 563 | 696 | 282 | 373 | 323 | 233 | 345 | 291 | 43 | 81 | 1 | 90 | 313 | 201 | 132 | 83 | 61 | 4861 | | |
 
 By tier counts default/recommended/strict/all; by depth fast/project/deep. Themes:
 
