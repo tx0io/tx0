@@ -488,3 +488,23 @@ impl Symbols {
         base
     }
 }
+
+/// The value of the last plain assignment to a variable before `use_`, in the same
+/// function, when it is the only assignment to it there.
+pub(crate) fn only_assignment(use_: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    let name = variable_name(use_)?;
+    let scope = use_.ancestors().find(|a| FUNCTIONS.contains(&a.kind()))?;
+    let mut found = None;
+    for node in scope.descendants().filter(|d| d.kind() == ASSIGN_EXPR) {
+        let target = node.first_child()?;
+        if variable_name(target) != Some(name) {
+            continue;
+        }
+        let plain = node.child_tokens().next().is_some_and(|t| t.kind() == EQ);
+        if found.is_some() || !plain || node.text_range().end > use_.text_range().start {
+            return None;
+        }
+        found = node.children().nth(1);
+    }
+    found
+}

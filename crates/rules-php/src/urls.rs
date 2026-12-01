@@ -6,7 +6,7 @@
 use tx0_php::kind::*;
 use tx0_syntax::{Element, SyntaxNode};
 
-use crate::syntax::{FUNCTIONS, string_value, unparen, variable_name};
+use crate::syntax::{string_value, unparen};
 
 /// A part of a URL: text the code writes, or a value it puts in.
 pub(crate) enum Part<'a> {
@@ -70,7 +70,7 @@ fn deciding_target_at<'a>(url: SyntaxNode<'a>, prefix: &[u8], depth: u32) -> Opt
                 // `$url = 'myapp://open/' . $id; redirect()->away($url);`
                 if written.is_empty()
                     && depth > 0
-                    && let Some(value) = assigned(node)
+                    && let Some(value) = crate::syntax::only_assignment(node)
                 {
                     return deciding_target_at(value, prefix, depth - 1);
                 }
@@ -79,26 +79,6 @@ fn deciding_target_at<'a>(url: SyntaxNode<'a>, prefix: &[u8], depth: u32) -> Opt
         }
     }
     None
-}
-
-/// The value of the last plain assignment to a variable before `use_`, in the same
-/// function, when it is the only assignment to it there.
-fn assigned(use_: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    let name = variable_name(use_)?;
-    let scope = use_.ancestors().find(|a| FUNCTIONS.contains(&a.kind()))?;
-    let mut found = None;
-    for node in scope.descendants().filter(|d| d.kind() == ASSIGN_EXPR) {
-        let target = node.first_child()?;
-        if variable_name(target) != Some(name) {
-            continue;
-        }
-        let plain = node.child_tokens().next().is_some_and(|t| t.kind() == EQ);
-        if found.is_some() || !plain || node.text_range().end > use_.text_range().start {
-            return None;
-        }
-        found = node.children().nth(1);
-    }
-    found
 }
 
 /// Whether the start of a redirect target, as written, fixes the site it goes to.
