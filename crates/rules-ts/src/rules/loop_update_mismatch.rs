@@ -38,7 +38,7 @@ impl Default for LoopUpdateMismatch {
 
 /// The condition and update of a `for` statement: the nodes after its first and second
 /// semicolons.
-fn head(stmt: SyntaxNode<'_>) -> (Option<SyntaxNode<'_>>, Option<SyntaxNode<'_>>) {
+pub(super) fn head(stmt: SyntaxNode<'_>) -> (Option<SyntaxNode<'_>>, Option<SyntaxNode<'_>>) {
     let mut semicolons = 0;
     let (mut condition, mut update) = (None, None);
     for element in stmt.elements() {
@@ -54,7 +54,7 @@ fn head(stmt: SyntaxNode<'_>) -> (Option<SyntaxNode<'_>>, Option<SyntaxNode<'_>>
 }
 
 /// The name a simple update changes.
-fn updated(update: SyntaxNode<'_>) -> Option<&[u8]> {
+pub(super) fn updated(update: SyntaxNode<'_>) -> Option<&[u8]> {
     let kind = update.kind();
     let step =
         update.child_tokens().any(|t| t.kind() == tx0_ts::kind::PLUS2 || t.kind() == tx0_ts::kind::MINUS2);

@@ -606,7 +606,16 @@ export async function login(req: { body: any; query: any; params: any }) {
   const d = await User.findOne({ email: { $eq: req.body.email } });
   const e = await User.findOne({ _id: req.params.id });
   const f = [1, 2].find((x) => x === req.body.n);
-  return [a, b, c, d, e, f];
+  const { email, password, ...rest } = req.body;
+  const g = await User.findOne({
+    email, // want "this request value goes into the filter as it is"
+    password: password, // want "this request value goes into the filter as it is"
+  });
+  const name = req.query.name;
+  const h = await User.find({ name }); // want "this request value goes into the filter as it is"
+  const { profile: { city } } = req.body;
+  const i = await User.find({ city, rest, id: String(email) });
+  return [a, b, c, d, e, f, g, h, i];
 }
 "#,
     );
@@ -627,5 +636,412 @@ export function find(db: any, name: string, age: number) {
   return db.collection("users").find({ $where: "this.a" + " > 1" });
 }
 "#,
+    );
+}
+
+#[test]
+fn session_cookie_without_secure() {
+    example(
+        "session-cookie-without-secure",
+        r#"
+import express from "express";
+import session from "express-session";
+const app = express();
+const secret = process.env.SESSION_SECRET as string;
+app.use(session({ secret, resave: false, saveUninitialized: false })); // want "these session options set no `cookie`"
+app.use(session({ secret, cookie: { httpOnly: true, maxAge: 60000 } })); // want "this session cookie does not set `secure`"
+app.use(session({ secret, cookie: { secure: false } })); // want "`secure: false` lets the session cookie travel"
+app.use(session({ secret, cookie: { secure: true } }));
+app.use(session({ secret, cookie: { secure: "auto" } }));
+app.use(session({ secret, cookie: { secure: process.env.NODE_ENV === "production" } }));
+const options = { secret, cookie: {} };
+app.use(session(options));
+app.use(session({ ...options }));
+app.use(session({ secret, cookie: { ...options.cookie } }));
+export function local(session: (o: object) => void) {
+  session({ secret });
+}
+"#,
+    );
+}
+
+#[test]
+fn session_cookie_without_secure_with_require() {
+    example(
+        "session-cookie-without-secure",
+        r#"
+const session = require("express-session");
+export const middleware = session({ secret: process.env.S, name: "sid" }); // want "these session options set no `cookie`"
+"#,
+    );
+}
+
+#[test]
+fn jwt_decoded_without_verify() {
+    example(
+        "jwt-decoded-without-verify",
+        r#"
+import jwt from "jsonwebtoken";
+export function currentUser(req: any) {
+  const header = req.headers.authorization || "";
+  const token = header.replace("Bearer ", "");
+  const payload = jwt.decode(token) as { sub: string }; // want "decoded without checking its signature"
+  return payload.sub;
+}
+export function fromCookie(req: any) {
+  return jwt.decode(req.cookies.session); // want "decoded without checking its signature"
+}
+export function expiry(token: string) {
+  return (jwt.decode(token) as { exp: number }).exp;
+}
+"#,
+    );
+}
+
+#[test]
+fn jwt_decoded_without_verify_leaves_verifying_files_alone() {
+    example(
+        "jwt-decoded-without-verify",
+        r#"
+import { decode, verify } from "jsonwebtoken";
+export function user(req: any, keys: Record<string, string>) {
+  const token = req.headers.authorization.split(" ")[1];
+  const head = decode(token, { complete: true });
+  return verify(token, keys[(head as any).header.kid]);
+}
+"#,
+    );
+}
+
+#[test]
+fn secret_in_public_env_variable() {
+    example(
+        "secret-in-public-env-variable",
+        r#"
+export const stripe = process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY; // want "`NEXT_PUBLIC_STRIPE_SECRET_KEY` is built into the code"
+export const again = process.env.NEXT_PUBLIC_STRIPE_SECRET_KEY;
+export const db = import.meta.env.VITE_DB_PASSWORD; // want "`VITE_DB_PASSWORD` is built into the code"
+export const role = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY; // want "`NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY` is built"
+export const key = process.env.REACT_APP_PRIVATE_KEY; // want "`REACT_APP_PRIVATE_KEY` is built"
+export const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+export const publishable = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
+export const server = process.env.STRIPE_SECRET_KEY;
+export const vite = process.env.VITE_SECRET;
+export const name = import.meta.env.VITE_SECRETARY_NAME;
+"#,
+    );
+}
+
+#[test]
+fn redirect_to_page_url_value() {
+    example(
+        "redirect-to-page-url-value",
+        r#"
+export function afterLogin() {
+  const params = new URLSearchParams(window.location.search);
+  const next = params.get("next");
+  if (next) {
+    window.location.href = next; // want "an address taken from the page's URL"
+  }
+  location.assign(decodeURIComponent(params.get("to") || "/")); // want "an address taken from the page's URL"
+  window.location = new URL(location.href).searchParams.get("r") ?? "/"; // want "an address taken from the page's URL"
+  location.replace(location.hash.slice(1)); // want "an address taken from the page's URL"
+}
+export function checked() {
+  const params = new URLSearchParams(location.search);
+  const next = params.get("next") || "/";
+  if (next.startsWith("/") && !next.startsWith("//")) {
+    location.href = next;
+  }
+  const back = params.get("back");
+  if (isSafe(back)) {
+    location.href = back;
+  }
+  const other = params.get("other");
+  location.href = "/app/" + other;
+  location.href = `/app/${other}`;
+  const fixed = "/home";
+  location.href = fixed;
+}
+declare function isSafe(v: string | null): v is string;
+"#,
+    );
+}
+
+#[test]
+fn redirect_to_page_url_value_in_components() {
+    tsx_example(
+        "redirect-to-page-url-value",
+        r#"
+import { useSearchParams } from "next/navigation";
+import { useRouter } from "next/router";
+export function Done() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const go = () => {
+    window.location.href = searchParams.get("callbackUrl") as string; // want "an address taken from the page's URL"
+  };
+  const back = () => {
+    window.location.href = router.query.returnTo as string; // want "an address taken from the page's URL"
+  };
+  return <button onClick={go} onDoubleClick={back}>go</button>;
+}
+"#,
+    );
+}
+
+#[test]
+fn merge_without_prototype_guard() {
+    example(
+        "merge-without-prototype-guard",
+        r#"
+type Obj = Record<string, any>;
+export function merge(target: Obj, source: Obj): Obj {
+  for (const key in source) {
+    if (typeof source[key] === "object" && source[key] !== null) {
+      if (!target[key]) target[key] = {};
+      merge(target[key], source[key]); // want "this merge copies every key into the target"
+    } else {
+      target[key] = source[key];
+    }
+  }
+  return target;
+}
+export const deep = (a: Obj, b: Obj): Obj => {
+  Object.keys(b).forEach((k) => {
+    a[k] = isObject(b[k]) ? deep(a[k] ?? {}, b[k]) : b[k]; // want "this merge copies every key"
+  });
+  return a;
+};
+export function guarded(target: Obj, source: Obj): Obj {
+  for (const [key, value] of Object.entries(source)) {
+    if (key === "constructor" || key === "prototype") continue;
+    target[key] = isObject(value) ? guarded(target[key] ?? {}, value) : value;
+  }
+  return target;
+}
+export function shallow(target: Obj, source: Obj): Obj {
+  for (const key in source) {
+    target[key] = source[key];
+  }
+  return target;
+}
+export function clone(value: Obj): Obj {
+  const out: Obj = {};
+  for (const key in value) {
+    out[key] = isObject(value[key]) ? clone(value[key]) : value[key];
+  }
+  return out;
+}
+declare function isObject(v: unknown): v is Obj;
+"#,
+    );
+}
+
+#[test]
+fn merge_without_prototype_guard_leaves_files_naming_proto_alone() {
+    example(
+        "merge-without-prototype-guard",
+        r#"
+const BLOCKED = new Set(["__proto__"]);
+export function merge(target: any, source: any) {
+  for (const key in source) {
+    if (BLOCKED.has(key)) continue;
+    target[key] = typeof source[key] === "object" ? merge(target[key] || {}, source[key]) : source[key];
+  }
+  return target;
+}
+"#,
+    );
+}
+
+#[test]
+fn merge_without_prototype_guard_leaves_rewrites_in_place_alone() {
+    example(
+        "merge-without-prototype-guard",
+        r"
+export function sanitize(schema: any): any {
+  const copy = { ...schema };
+  for (const key of Object.keys(copy.properties)) {
+    copy.properties[key] = sanitize(copy.properties[key]);
+  }
+  return copy;
+}
+",
+    );
+}
+
+#[test]
+fn electron_unsafe_web_preferences() {
+    example(
+        "electron-unsafe-web-preferences",
+        r#"
+import { BrowserWindow } from "electron";
+export const unsafe = new BrowserWindow({
+  webPreferences: {
+    nodeIntegration: true, // want "`nodeIntegration: true` gives the page's scripts Node"
+    contextIsolation: false, // want "`contextIsolation: false` lets the page's scripts reach"
+    webSecurity: false, // want "`webSecurity: false` turns off the same-origin policy"
+  },
+});
+export const safe = new BrowserWindow({
+  webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, preload: "p.js" },
+});
+export const other = { nodeIntegration: true };
+"#,
+    );
+}
+
+#[test]
+fn cors_reflects_origin_with_credentials() {
+    example(
+        "cors-reflects-origin-with-credentials",
+        r#"
+import cors from "cors";
+import express from "express";
+const app = express();
+app.use(cors({ origin: true, credentials: true })); // want "this `origin` accepts every site"
+app.use(cors({ origin: (origin, cb) => cb(null, true), credentials: true })); // want "this `origin` accepts every site"
+app.use(cors({ origin: true }));
+app.use(cors({ origin: ["https://a.example"], credentials: true }));
+app.use(cors({ origin: (o: string, cb: any) => cb(null, o === "https://a.example"), credentials: true }));
+app.use((req: any, res: any, next: any) => {
+  res.setHeader("Access-Control-Allow-Origin", req.headers.origin); // want "the request's own origin is allowed back"
+  res.setHeader("Access-Control-Allow-Credentials", "true");
+  next();
+});
+const allowed = ["https://a.example"];
+app.use((req: any, res: any, next: any) => {
+  if (allowed.includes(req.headers.origin)) {
+    res.setHeader("Access-Control-Allow-Origin", req.headers.origin);
+    res.setHeader("Access-Control-Allow-Credentials", "true");
+  }
+  next();
+});
+app.use((req: any, res: any, next: any) => {
+  res.header("Access-Control-Allow-Origin", req.get("origin"));
+  next();
+});
+"#,
+    );
+}
+
+#[test]
+fn weak_password_hash_cost() {
+    example(
+        "weak-password-hash-cost",
+        r#"
+import bcrypt from "bcryptjs";
+import { pbkdf2Sync } from "node:crypto";
+const ROUNDS = 6;
+export async function store(password: string, salt: Buffer) {
+  const a = await bcrypt.hash(password, 4); // want "4 rounds make this password hash cheap to guess"
+  const b = bcrypt.genSaltSync(ROUNDS); // want "6 rounds make this password hash"
+  const c = pbkdf2Sync(password, salt, 1000, 32, "sha256"); // want "1000 iterations make this password hash"
+  const d = await bcrypt.hash(password, 12);
+  const e = pbkdf2Sync(password, salt, 600000, 32, "sha256");
+  const f = await bcrypt.hash(password, await bcrypt.genSalt());
+  return [a, b, c, d, e, f];
+}
+export function other(hash: (a: string, b: number) => string) {
+  return hash("x", 1);
+}
+"#,
+    );
+}
+
+#[test]
+fn regexp_from_request() {
+    example(
+        "regexp-from-request",
+        r#"
+export function search(req: any, items: string[]) {
+  const pattern = new RegExp(req.query.search, "i"); // want "this pattern comes from the request"
+  const { q } = req.query;
+  const again = RegExp(q); // want "this pattern comes from the request"
+  const safe = new RegExp(escapeRegExp(req.query.search));
+  const fixed = new RegExp("^[a-z]+$");
+  return items.filter((i) => pattern.test(i) || again.test(i) || safe.test(i) || fixed.test(i));
+}
+declare function escapeRegExp(s: string): string;
+"#,
+    );
+}
+
+#[test]
+fn password_in_token_payload() {
+    example(
+        "password-in-token-payload",
+        r#"
+import jwt from "jsonwebtoken";
+export function issue(user: { id: string; email: string; password: string }, key: string) {
+  const password = user.password;
+  const a = jwt.sign({ id: user.id, password: user.password }, key); // want "this password is exposed"
+  const b = jwt.sign({ sub: user.id, password }, key); // want "this password is exposed"
+  const c = jwt.sign({ sub: user.id, email: user.email }, key, { expiresIn: "1h" });
+  return [a, b, c];
+}
+"#,
+    );
+}
+
+#[test]
+fn stack_trace_in_response() {
+    example(
+        "stack-trace-in-response",
+        r#"
+import express from "express";
+const app = express();
+app.get("/", async (req: any, res: any) => {
+  try {
+    await work();
+  } catch (err: any) {
+    res.status(500).json({ error: err.message, stack: err.stack }); // want "this stack trace goes to the client"
+  }
+});
+app.use((err: any, req: any, res: any, next: any) => {
+  res.status(500).send(err.stack); // want "this stack trace goes to the client"
+});
+app.use((err: any, req: any, res: any, next: any) => {
+  console.error(err.stack);
+  res.status(500).json({ error: "internal error", stack: process.env.NODE_ENV === "development" ? err.stack : undefined });
+  if (app.get("env") === "development") {
+    res.send(err.stack);
+  }
+});
+declare function work(): Promise<void>;
+"#,
+    );
+}
+
+#[test]
+fn mass_assignment_from_request_body() {
+    example(
+        "mass-assignment-from-request-body",
+        r#"
+import mongoose from "mongoose";
+const User = mongoose.model("User", new mongoose.Schema({ name: String, role: String }));
+export async function handlers(req: any, prisma: any) {
+  const a = await User.create(req.body); // want "the whole request body goes into the record"
+  const b = await User.findByIdAndUpdate(req.params.id, { ...req.body }); // want "the whole request body"
+  const c = new User(req.body); // want "the whole request body"
+  const d = await prisma.user.update({ where: { id: 1 }, data: req.body }); // want "the whole request body"
+  const { name } = req.body;
+  const e = await User.create({ name });
+  const f = await User.findByIdAndUpdate(req.params.id, { name: req.body.name });
+  const g = await User.find(req.body.filter);
+  return [a, b, c, d, e, f, g];
+}
+"#,
+    );
+}
+
+#[test]
+fn electron_unsafe_web_preferences_needs_electron() {
+    example(
+        "electron-unsafe-web-preferences",
+        r"
+export const options = { webPreferences: { nodeIntegration: true } };
+",
     );
 }
