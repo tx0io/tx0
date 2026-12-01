@@ -20,7 +20,9 @@ fn location(header: tx0_syntax::SyntaxNode<'_>) -> bool {
 /// sends users wherever a crafted link says, such as a look-alike login page. `Location`
 /// headers, `wp_redirect`, `redirect`, Laravel's `redirect()->to/away` and `Redirect::to`,
 /// Symfony's `new RedirectResponse(...)` and `$this->redirect(...)` in a file that uses
-/// Symfony are checked; allow only known paths or hosts.
+/// Symfony are checked; allow only known paths or hosts. Input after a path, a host or an
+/// app scheme the code writes, as `'/profile/' . $id`, `'?page=' . $p` or
+/// `'myapp://open/' . $id`, cannot send the browser to another site and is left alone.
 pub(crate) struct RedirectFromRequest(RuleInfo);
 
 impl RedirectFromRequest {
@@ -76,6 +78,9 @@ impl Rule for RedirectFromRequest {
             }
         }
         for (call, arg) in sinks {
+            let header = Call::of(call).is_some_and(|c| c.name() == "header");
+            let prefix: &[u8] = if header { b"location:" } else { b"" };
+            let Some(arg) = crate::urls::deciding_target(arg, prefix) else { continue };
             report_input(cx, call, arg, "the redirect", "allow only known paths or hosts");
         }
     }

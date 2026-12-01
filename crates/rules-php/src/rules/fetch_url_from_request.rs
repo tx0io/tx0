@@ -1,12 +1,9 @@
-use tx0_php::kind::{
-    BINARY_EXPR, DOT, HEREDOC, INTERPOLATED_STRING, INTERPOLATION, LITERAL, METHOD_CALL, STATIC_CALL,
-    STRING_FRAGMENT,
-};
+use tx0_php::kind::{METHOD_CALL, STATIC_CALL};
 use tx0_rule::Context;
-use tx0_syntax::{Element, SyntaxNode};
+use tx0_syntax::SyntaxNode;
 
 use super::report_input;
-use crate::syntax::{call_args, calls, method_name, plain_name, string_value, unparen};
+use crate::syntax::{call_args, calls, method_name, plain_name};
 
 rule! {
     /// `curl_setopt($ch, CURLOPT_URL, $_GET['url'])` or `wp_remote_get($_POST['feed'])`: a
@@ -45,64 +42,6 @@ fn on_http(call: SyntaxNode<'_>) -> bool {
     }
 }
 
-/// The part of a URL built by concatenation or interpolation that decides its host: the
-/// first part, or the one after a literal scheme such as `'https://'`. `None` when the
-/// code writes the host as text, as in `"https://api.example.com/items/$id"`, where input
-/// only reaches the path.
-fn leading(url: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    let mut parts = Vec::new();
-    flatten(url, &mut parts);
-    for part in parts {
-        match part {
-            Part::Text(text) => {
-                let host_written =
-                    text.windows(3).position(|w| w == b"://").is_none_or(|i| text[i + 3..].contains(&b'/'));
-                if host_written {
-                    return None;
-                }
-            }
-            Part::Value(node) => return Some(node),
-        }
-    }
-    None
-}
-
-enum Part<'a> {
-    Text(Vec<u8>),
-    Value(SyntaxNode<'a>),
-}
-
-/// The parts of a URL in text order, without recursion, since a long chain of `.` is a
-/// deep tree.
-fn flatten<'a>(url: SyntaxNode<'a>, out: &mut Vec<Part<'a>>) {
-    let mut stack = vec![url];
-    while let Some(node) = stack.pop() {
-        let node = unparen(node);
-        match node.kind() {
-            BINARY_EXPR if node.child_tokens().next().is_some_and(|t| t.kind() == DOT) => {
-                let children: Vec<_> = node.children().collect();
-                stack.extend(children.into_iter().rev());
-            }
-            INTERPOLATED_STRING | HEREDOC => {
-                for element in node.elements() {
-                    match element {
-                        Element::Token(t) if t.kind() == STRING_FRAGMENT => {
-                            out.push(Part::Text(t.text().to_vec()));
-                        }
-                        Element::Node(n) => {
-                            let inner = if n.kind() == INTERPOLATION { n.first_child() } else { Some(n) };
-                            out.extend(inner.map(Part::Value));
-                        }
-                        Element::Token(_) => {}
-                    }
-                }
-            }
-            LITERAL => out.push(Part::Text(string_value(node).unwrap_or_default().into_bytes())),
-            _ => out.push(Part::Value(node)),
-        }
-    }
-}
-
 fn check(cx: &mut Context<'_>) {
     if !cx.text_has("CURLOPT_URL") && !cx.text_has("wp_remote_") && !cx.text_has("Http::") {
         return;
@@ -128,7 +67,7 @@ fn check(cx: &mut Context<'_>) {
         }
     }
     for (call, arg) in sinks {
-        let Some(arg) = leading(arg) else { continue };
+        let Some(arg) = crate::urls::deciding_host(arg) else { continue };
         report_input(cx, call, arg, "the URL the server fetches", "allow only known hosts");
     }
 }

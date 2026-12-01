@@ -23,6 +23,7 @@ mod rules;
 pub mod scope;
 mod syntax;
 pub mod taint;
+mod urls;
 
 pub use rules::all as rules;
 
