@@ -5,9 +5,9 @@
 //! tracked files and the remote. Clients and editors are found by their configuration
 //! directories and by their programs on `PATH`.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::collections::HashMap;
 use std::process::Command;
 
 use crate::clients::{self, Client, Probe};
@@ -290,7 +290,8 @@ mod tests {
     #[test]
     fn languages_are_ordered_by_files() {
         let checker = crate::check::checker();
-        let files = ["a.py", "b.py", "c.go", "d.tsx", "e.rs", "f", "g.json", "h.json", "i.json"].map(str::to_owned);
+        let files =
+            ["a.py", "b.py", "c.go", "d.tsx", "e.rs", "f", "g.json", "h.json", "i.json"].map(str::to_owned);
         assert_eq!(languages(&files, &checker), ["Python", "Go", "Rust", "TypeScript"]);
     }
 
