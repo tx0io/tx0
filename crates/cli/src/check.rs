@@ -443,6 +443,12 @@ impl<'a> Tree<'a> {
         crate::last::Source::new(&self.config_digest, &self.selection)
     }
 
+    /// Whether its checks run a rule on a path, for the record of the last check.
+    pub(crate) fn runs(&self) -> impl Fn(&str, &str) -> bool + Sync + '_ {
+        let catalog = self.checker.catalog();
+        move |path, rule| resolve_rule(catalog, &self.config, path, rule).is_some_and(|e| e.enabled())
+    }
+
     /// Reads `tx0.toml` of `root`, changed as `choice` says.
     pub(crate) fn open(
         root: &Path,
@@ -780,6 +786,10 @@ impl<'a> Tree<'a> {
         let mut checked = self.checked(report, all, scope.to_vec());
         checked.tree = tree.map(|root| (root, entries.len()));
         checked.hashed = hashed;
+        if !scope.is_empty() {
+            let state = State::for_root(&self.root, self.context);
+            timed(self.context, "recorded copies", || checked.regard_copies(&state.last));
+        }
         Ok(checked)
     }
 
@@ -804,6 +814,7 @@ impl<'a> Tree<'a> {
             since: None,
             tree: None,
             hashed: BTreeMap::new(),
+            copies: Vec::new(),
         }
     }
 
@@ -1054,6 +1065,10 @@ pub(crate) struct Checked {
     /// The contents of the files the index left unhashed, as the check recorded them in the
     /// index (see `tx0_index::Options::hash_later`).
     pub(crate) hashed: BTreeMap<String, tx0_fingerprint::Fingerprint>,
+    /// For a check of part of the tree: the recorded copies of its findings in files it did
+    /// not look at, with their ids. The ids of `all` are those of a report with them, and an
+    /// id that names one of them names nothing here.
+    pub(crate) copies: Vec<(crate::last::Copy, String)>,
 }
 
 impl Checked {
@@ -1097,20 +1112,68 @@ impl Checked {
         }
     }
 
-    /// The finding with an id given on the command line or in a tool call.
+    /// For a check of part of the tree, takes in the copies of its findings that the record
+    /// at `record` holds in files the check did not look at (see [`Checked::copies`]), and
+    /// gives the findings the ids a check with those files gives them: a finding that has a
+    /// copy elsewhere is shown with its longer id, which names it alone.
+    pub(crate) fn regard_copies(&mut self, record: &Path) {
+        self.copies.clear();
+        if !self.is_partial() || self.all.is_empty() {
+            return;
+        }
+        // A copy in a file that is gone since it was recorded is no copy.
+        let copies: Vec<crate::last::Copy> =
+            crate::last::copies_outside(record, &self.all, |path| self.contains_path(path))
+                .into_iter()
+                .filter(|copy| self.root.join(&copy.path).is_file())
+                .collect();
+        if copies.is_empty() {
+            self.ids = ids_of(&self.all);
+            return;
+        }
+        let mut hashes: Vec<Fingerprint> =
+            self.all.iter().map(|f| tx0_diagnostics::id_hash(f.identity)).collect();
+        let mut paths: Vec<&str> = self.all.iter().map(|f| f.path.as_str()).collect();
+        hashes.extend(copies.iter().map(|c| tx0_diagnostics::id_hash(c.identity)));
+        paths.extend(copies.iter().map(|c| c.path.as_str()));
+        let mut ids = tx0_diagnostics::ids_of_hashes(&hashes, &paths);
+        let theirs = ids.split_off(self.all.len());
+        self.ids = ids;
+        self.copies = copies.into_iter().zip(theirs).collect();
+    }
+
+    /// The finding with an id given on the command line or in a tool call. The copies of a
+    /// partial check count: an id that names one of them, or a finding and one of them, names
+    /// no finding of the check.
     pub(crate) fn find(&self, id: &str) -> Result<usize, Error> {
-        let finding = |i: usize| (self.all[i].identity, self.all[i].path.as_str());
-        tx0_diagnostics::resolve_id_in(id, &self.ids, finding).map_err(|e| match e {
-            IdError::Ambiguous(input, ids) => {
-                let candidates: Vec<String> = ids
-                    .iter()
-                    .filter_map(|id| self.ids.iter().position(|i| i == id))
-                    .map(|i| format!("{} ({} in {})", self.ids[i], self.all[i].rule, self.all[i].path))
-                    .collect();
-                Error::Invalid(format!("`{input}` matches several findings: {}", candidates.join(", ")))
+        let n = self.all.len();
+        let ids: Vec<String> =
+            self.ids.iter().cloned().chain(self.copies.iter().map(|(_, id)| id.clone())).collect();
+        let finding = |i: usize| match i.checked_sub(n) {
+            None => (self.all[i].identity, self.all[i].path.as_str()),
+            Some(k) => (self.copies[k].0.identity, self.copies[k].0.path.as_str()),
+        };
+        let describe = |i: usize| match i.checked_sub(n) {
+            None => format!("{} ({} in {})", ids[i], self.all[i].rule, self.all[i].path),
+            Some(k) => format!("{} ({} in {})", ids[i], self.copies[k].0.rule, self.copies[k].0.path),
+        };
+        match tx0_diagnostics::resolve_id_in(id, &ids, finding) {
+            Ok(i) if i < n => Ok(i),
+            Ok(i) => Err(Error::Invalid(format!(
+                "`{}` names a finding in {}, which this check did not look at",
+                id.trim(),
+                self.copies[i - n].0.path
+            ))),
+            Err(IdError::Ambiguous(input, several)) => {
+                let candidates: Vec<String> =
+                    several.iter().filter_map(|id| ids.iter().position(|i| i == id)).map(describe).collect();
+                Err(Error::Invalid(format!(
+                    "`{input}` matches several findings: {}; give the id of the one you mean",
+                    candidates.join(", ")
+                )))
             }
-            e => Error::Invalid(e.to_string()),
-        })
+            Err(e) => Err(Error::Invalid(e.to_string())),
+        }
     }
 }
 
@@ -1205,6 +1268,7 @@ pub(crate) fn run(
     let source = tree.source();
     let digest = &source;
     let last = &state.last;
+    let runs = tree.runs();
     let checked = &checked;
     let outcome = timed(context, "select", || {
         if options.delta {
@@ -1217,7 +1281,7 @@ pub(crate) fn run(
         Ok(outcome) => outcome,
         Err(error) => {
             if !options.delta && !context.no_cache {
-                crate::last::save(last, checked, digest, None);
+                crate::last::save(last, checked, digest, None, &runs);
             }
             return Err(error);
         }
@@ -1242,7 +1306,7 @@ pub(crate) fn run(
         let recording = (!options.delta && !context.no_cache).then(|| {
             scope.spawn(move || {
                 let started = Instant::now();
-                crate::last::save(last, checked, digest, json_body);
+                crate::last::save(last, checked, digest, json_body, &runs);
                 started.elapsed()
             })
         });

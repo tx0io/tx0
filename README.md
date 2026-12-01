@@ -237,9 +237,11 @@ check symbol: an id with one wrong or two swapped symbols is rejected rather tha
 another finding. A prefix of 4 to 8 symbols works too, as long as it names one finding. The
 same finding in several files gets a longer id that includes the file, such as
 `MB6FV575A4C5` (in rare cases a few symbols more), and that longer id changes when the file
-is renamed. It starts like the shared id and names the finding in every report, also where
-the report shows the shared id. The shared id names all copies, so commands refuse it and
-list them.
+is renamed. It starts with the first 8 symbols of the shared id (the 9th of the shared id is
+its check symbol) and names the finding in every report, also where the report shows the
+shared id. A check of some files, such as a hook after an edit, shows the longer id when the
+last check of the tree found a copy elsewhere. The shared id names all copies, so commands
+refuse it and list them.
 
 The JSON output and the reports `tx0 push` sends give each finding's full identity with
 `identity_version`, now 1. Flagged code longer than 4 KiB counts by its first and last 2 KiB
