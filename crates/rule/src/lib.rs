@@ -1132,7 +1132,7 @@ fn analyze_tree(
 
     let index = LineIndex::new(text);
     let token_count = u32::try_from(tree.tokens().len()).unwrap_or(u32::MAX);
-    let comments: Vec<Comment<'_>> = (0..token_count)
+    let mut comments: Vec<Comment<'_>> = (0..token_count)
         .flat_map(|i| tree.token(tx0_syntax::TokenId(i)).leading_trivia())
         .filter(|piece| matches!(piece.class(), TriviaClass::Comment | TriviaClass::Directive))
         .filter_map(|piece| {
@@ -1141,6 +1141,9 @@ fn analyze_tree(
             Some(Comment { span: Span::new(range.start, range.end), text: pack.comments.body(raw) })
         })
         .collect();
+    if template_comments(pack, text, &mut comments) {
+        comments.sort_by_key(|c| c.span.start);
+    }
     let (directives, problems) = suppress::directives(&comments, text, &index);
     let lines: Vec<u32> = findings.iter().map(|f| index.line_column(f.span.start).0).collect();
     let starts = starts(pack, tree, &index, &findings, &lines);
@@ -1160,6 +1163,32 @@ fn analyze_tree(
         },
         summary,
     )
+}
+
+/// Adds the comments of a template language on lines of their own, such as `{{/* ... */}}`
+/// in a Helm chart, which the language itself does not see; whether there were any.
+fn template_comments<'t>(pack: &LanguagePack, text: &'t str, comments: &mut Vec<Comment<'t>>) -> bool {
+    let templates = pack.comments.templates;
+    if templates.is_empty() || !templates.iter().any(|(open, _)| text.contains(open)) {
+        return false;
+    }
+    let mut added = false;
+    let mut at = 0;
+    for line in text.split_inclusive('\n') {
+        let content = line.trim();
+        if templates.iter().any(|(open, close)| content.starts_with(open) && content.ends_with(close)) {
+            let start = at + (line.len() - line.trim_start().len());
+            let span = Span::new(index_u32(start), index_u32(start + content.len()));
+            comments.push(Comment { span, text: pack.comments.body(content) });
+            added = true;
+        }
+        at += line.len();
+    }
+    added
+}
+
+fn index_u32(i: usize) -> u32 {
+    u32::try_from(i).unwrap_or(u32::MAX)
 }
 
 /// For the findings that a suppression of an earlier line also covers (see

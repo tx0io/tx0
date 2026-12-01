@@ -45,11 +45,16 @@ pub(crate) fn run(
         .map_err(Error::output)
 }
 
-/// How a file writes comments: the syntax of its language pack, or for a file no pack
-/// parses, the syntax tx0 knows for its name, and none for the rest, into which nothing is
-/// written.
-pub(crate) fn syntax(tree: &Tree<'_>, path: &str) -> CommentSyntax {
-    match tree.checker.reader(path) {
+/// How a file with the content `text` writes comments: Go template comments in a Helm
+/// template, the syntax of its language pack, or for a file no pack parses, the syntax tx0
+/// knows for its name, and none for the rest, into which nothing is written.
+pub(crate) fn syntax(tree: &Tree<'_>, path: &str, text: &str) -> CommentSyntax {
+    let pack = tree.checker.reader(path);
+    let templates = pack.is_none_or(|p| p.language.name == "text" || !p.comments.templates.is_empty());
+    if templates && let Some(template) = tx0_rule::comments::go_template(path, text) {
+        return template;
+    }
+    match pack {
         Some(pack) if pack.language.name != "text" => pack.comments,
         _ => tx0_rule::comments::of_text_file(path),
     }
@@ -104,10 +109,15 @@ pub(crate) fn suppress_in(
             finding.path
         )));
     };
-    let syntax = syntax(tree, &finding.path);
+
     let until = until.map_or(String::new(), |d| format!(" until={d}"));
     let rest = format!(" reason=\"{reason}\"{until}");
 
+    let syntax = syntax(tree, &finding.path, &text);
+    // Comments of a template language are not the file's own: its parser may see syntax
+    // errors in them, which change nothing.
+    let template =
+        tree.checker.reader(&finding.path).is_some_and(|p| p.language.name != "text" && syntax != p.comments);
     let lines = LineIndex::new(&text);
     let line = lines.position(&text, finding.span.start).line;
     let line_of = |f: &tx0_diagnostics::Finding| lines.position(&text, f.span.start).line;
@@ -143,7 +153,7 @@ pub(crate) fn suppress_in(
             remaining.sort();
             remaining == expected
                 && after.problems.len() <= before.problems.len()
-                && after.syntax_errors <= before.syntax_errors
+                && (template || after.syntax_errors <= before.syntax_errors)
         })
     };
 

@@ -677,6 +677,62 @@ fn a_suppression_before_a_define_covers_its_continued_lines() {
 }
 
 #[test]
+fn helm_and_twig_templates_get_template_comments() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    let directive = "tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"a test fixture\"";
+    let cases = [
+        (
+            "charts/x/templates/_helpers.tpl",
+            format!(
+                "{{{{- define \"x.token\" -}}}}\n{{{{- .Values.apiToken | default \"{key}\" -}}}}\n{{{{- end -}}}}\n"
+            ),
+            format!("{{{{- /* {directive} */}}}}\n"),
+        ),
+        (
+            "charts/x/templates/secret.yaml",
+            format!(
+                "apiVersion: v1\nkind: Secret\nmetadata:\n  name: {{{{ .Release.Name }}}}\nstringData:\n  token: {key}\n"
+            ),
+            format!("  {{{{- /* {directive} */}}}}\n"),
+        ),
+        (
+            "templates/list.html.twig",
+            format!("{{% extends 'base.html.twig' %}}\n{{% set key = '{key}' %}}\n"),
+            format!("{{# {directive} #}}\n"),
+        ),
+    ];
+    for (path, text, comment) in &cases {
+        project.write(path, text);
+        let agent = project.tx0(&["check", "--format", "agent", path]).stdout;
+        let id = ids(&agent).remove(0);
+        let run = project.tx0(&["suppress", &id, "--reason", "a test fixture"]);
+        assert_eq!(run.code, Some(0), "{path}: {run:?}");
+        let written = project.read(path);
+        // Only the comment line is added, before the line with the key.
+        let at = text.find(&key).map(|i| text[..i].rfind('\n').map_or(0, |n| n + 1)).unwrap();
+        assert_eq!(written, format!("{}{comment}{}", &text[..at], &text[at..]), "{path}");
+        let after = project.tx0(&["check", "--format", "agent", path]).stdout;
+        assert!(ids(&after).is_empty(), "{path}: {after}");
+    }
+}
+
+#[test]
+fn explain_gives_the_comment_syntax_of_yaml() {
+    let project = Project::new();
+    let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
+    project.write("config.yaml", format!("aws:\n  key: {key}\n"));
+    let id = ids(&project.tx0(&["check", "--format", "agent"]).stdout).remove(0);
+    let card = project.tx0(&["explain", &id]);
+    assert!(
+        card.stdout.contains("`# tx0: ignore[tx0/secrets:aws-access-key-id] reason=\"...\"`"),
+        "{}",
+        card.stdout
+    );
+    assert!(!card.stdout.contains("// tx0:"), "{}", card.stdout);
+}
+
+#[test]
 fn markdown_code_blocks_get_no_comment() {
     let project = Project::new();
     let key = format!("AKIA{}", "NVR4HQ7UBRGEP7OW");
