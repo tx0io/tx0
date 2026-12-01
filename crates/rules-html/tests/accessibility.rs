@@ -121,6 +121,13 @@ fn html_without_lang() {
     );
     assert_eq!(count("html-without-lang", "<!DOCTYPE html><html lang=\"de\"></html>"), 0);
     assert_eq!(count("html-without-lang", "<html lang=\"{{ site.lang }}\"></html>"), 0);
+    // Thymeleaf: a page that takes its `html` from a layout, and a file of fragments.
+    let page = "<!DOCTYPE html>\n<html xmlns:th=\"http://www.thymeleaf.org\" th:replace=\"~{fragments/layout :: layout (~{::body},'owners')}\">\n<body></body></html>\n";
+    assert_eq!(count("html-without-lang", page), 0);
+    let fragments = "<!DOCTYPE html>\n<html xmlns:th=\"http://www.thymeleaf.org\">\n<body><div th:fragment=\"input (label, name)\"></div></body></html>\n";
+    assert_eq!(count("html-without-lang", fragments), 0);
+    let layout = "<!DOCTYPE html>\n<html xmlns:th=\"http://www.thymeleaf.org\" th:fragment=\"layout (template, menu)\">\n<body></body></html>\n";
+    assert_eq!(count("html-without-lang", layout), 1);
 }
 
 #[test]
@@ -208,6 +215,7 @@ fn control_without_label() {
   <input type="submit" value="Send">
   <select name="size"><option>S</option></select> <!-- want "the select field has no label" -->
   <textarea placeholder="Your message"></textarea>
+  <input th:replace="~{fragments/inputField :: input ('Name', 'name', 'text')}" type="text">
 </form>
 </body></html>
 "#,

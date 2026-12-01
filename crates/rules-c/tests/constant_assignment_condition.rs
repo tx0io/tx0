@@ -31,6 +31,7 @@ int f(int x, int *p)
     r++;
   return r;
 }
+
 "#,
     );
 }
@@ -44,4 +45,16 @@ fn constant_assignment_condition_fix() {
     let (out, applicabilities) = fixes::fixed("constant-assignment-condition", text);
     assert_eq!(out, "int f(int x)\n{\n  if (x == 1)\n    return 1;\n  return 0;\n}\n");
     assert_eq!(applicabilities, [Unsafe]);
+}
+
+#[test]
+fn constant_assignment_condition_after_a_macro() {
+    // A macro between `if` and `(` makes the body look like part of the condition.
+    let text = "void g(int ok, char *out)\n{\n  if LIKELY (ok)\n    *out++ = '\"';\n}\n";
+    let rule = tx0_c_rules::rules()
+        .into_iter()
+        .find(|r| r.info().id == "tx0/c:constant-assignment-condition")
+        .expect("rule exists");
+    let report = tx0_rule::testing::run(&tx0_c_rules::pack_with(Vec::new()), rule.as_ref(), text);
+    assert!(report.findings.is_empty(), "{:?}", report.findings);
 }
