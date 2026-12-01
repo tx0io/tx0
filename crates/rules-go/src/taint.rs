@@ -18,8 +18,8 @@ use std::sync::OnceLock;
 
 use tx0_go::kind::{
     ARG_LIST, CALL_EXPR, EXPR_LIST, FIELD_DECL, FUNC_DECL, FUNC_LIT, IDENT, IMPORT_DECL, IMPORT_SPEC, NAME,
-    PACKAGE_CLAUSE, PARAM_DECL, PARAM_LIST, POINTER_TYPE, RECEIVER, SELECTOR_EXPR, STRING, STRUCT_TYPE,
-    TYPE_DECL, TYPE_NAME, TYPE_SPEC, VAR_DECL, VAR_SPEC,
+    PACKAGE_CLAUSE, PARAM_DECL, PARAM_LIST, POINTER_TYPE, RECEIVER, RESULT, SELECTOR_EXPR, STRING,
+    STRUCT_TYPE, TYPE_DECL, TYPE_NAME, TYPE_SPEC, VAR_DECL, VAR_SPEC,
 };
 use tx0_ir::{BodyFlags, Span};
 use tx0_project::summary::flag;
@@ -74,6 +74,8 @@ struct FileFacts {
     fields: HashMap<(String, String), String>,
     /// Package variables declared with a type.
     globals: HashMap<String, String>,
+    /// Functions declared in the file, to the type of their first result.
+    results: HashMap<String, String>,
 }
 
 impl FileFacts {
@@ -84,8 +86,13 @@ impl FileFacts {
             .and_then(|p| p.child_token(IDENT))
             .map(|t| String::from_utf8_lossy(t.text()).into_owned())
             .unwrap_or_default();
-        let mut facts =
-            Self { package, imports: HashMap::new(), fields: HashMap::new(), globals: HashMap::new() };
+        let mut facts = Self {
+            package,
+            imports: HashMap::new(),
+            fields: HashMap::new(),
+            globals: HashMap::new(),
+            results: HashMap::new(),
+        };
         for spec in root.children().filter(|n| n.kind() == IMPORT_DECL).flat_map(SyntaxNode::children) {
             if spec.kind() != IMPORT_SPEC {
                 continue;
@@ -116,6 +123,19 @@ impl FileFacts {
                             );
                         }
                     }
+                }
+            } else if decl.kind() == FUNC_DECL && decl.child(RECEIVER).is_none() {
+                // `func GetDB() *gorm.DB`: callers in the file get a handle of that type.
+                let Some(name) = decl.child_token(IDENT) else { continue };
+                let Some(result) = decl.child(RESULT) else { continue };
+                let first = match result.children().find(|c| is_type(*c)) {
+                    Some(ty) => Some(ty),
+                    None => {
+                        result.children().find(|c| c.kind() == PARAM_DECL).and_then(|d| d.children().last())
+                    }
+                };
+                if let Some(ty) = first.and_then(|t| facts.type_of(t)) {
+                    facts.results.insert(String::from_utf8_lossy(name.text()).into_owned(), ty);
                 }
             } else if decl.kind() == VAR_DECL {
                 for spec in decl.descendants().filter(|s| s.kind() == VAR_SPEC) {
@@ -256,6 +276,11 @@ impl Lang for GoLang<'_> {
 
     fn type_named(&self, written: &str) -> Option<String> {
         self.facts.type_written(written)
+    }
+
+    fn returns(&self, symbol: &str) -> Option<String> {
+        let name = symbol.strip_prefix(&format!("{}.", self.facts.package)).unwrap_or(symbol);
+        self.facts.results.get(name).cloned()
     }
 
     fn static_key(&self, symbol: &str) -> String {

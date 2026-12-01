@@ -89,6 +89,23 @@ sink         gorm.io/gorm.DB.Joins                           arg0 sql
 sink         gorm.io/gorm.DB.Select                          arg0 sql
 returns      gorm.io/gorm.DB.*                               gorm.io/gorm.DB
 returns      gorm.io/gorm.Open                               gorm.io/gorm.DB
+# gorm before v2, under its old import path: the same methods.
+sink         github.com/jinzhu/gorm.DB.Raw                   arg0 sql
+sink         github.com/jinzhu/gorm.DB.Exec                  arg0 sql
+sink         github.com/jinzhu/gorm.DB.Where                 arg0 sql
+sink         github.com/jinzhu/gorm.DB.Or                    arg0 sql
+sink         github.com/jinzhu/gorm.DB.Not                   arg0 sql
+sink         github.com/jinzhu/gorm.DB.Order                 arg0 sql
+sink         github.com/jinzhu/gorm.DB.Group                 arg0 sql
+sink         github.com/jinzhu/gorm.DB.Having                arg0 sql
+sink         github.com/jinzhu/gorm.DB.Joins                 arg0 sql
+sink         github.com/jinzhu/gorm.DB.Select                arg0 sql
+returns      github.com/jinzhu/gorm.DB.*                     github.com/jinzhu/gorm.DB
+returns      github.com/jinzhu/gorm.Open                     github.com/jinzhu/gorm.DB
+# The getter of the shared handle that gin and echo apps keep in a package of their own,
+# `common.GetDB()`: its declaration is in another file, which a file's analysis does not
+# read, so its name stands for its type.
+returns      *.GetDB/0                                       gorm.io/gorm.DB
 
 # sqlx
 sink         github.com/jmoiron/sqlx.DB.Select               arg1 sql
