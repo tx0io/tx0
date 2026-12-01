@@ -606,7 +606,16 @@ export async function login(req: { body: any; query: any; params: any }) {
   const d = await User.findOne({ email: { $eq: req.body.email } });
   const e = await User.findOne({ _id: req.params.id });
   const f = [1, 2].find((x) => x === req.body.n);
-  return [a, b, c, d, e, f];
+  const { email, password, ...rest } = req.body;
+  const g = await User.findOne({
+    email, // want "this request value goes into the filter as it is"
+    password: password, // want "this request value goes into the filter as it is"
+  });
+  const name = req.query.name;
+  const h = await User.find({ name }); // want "this request value goes into the filter as it is"
+  const { profile: { city } } = req.body;
+  const i = await User.find({ city, rest, id: String(email) });
+  return [a, b, c, d, e, f, g, h, i];
 }
 "#,
     );
