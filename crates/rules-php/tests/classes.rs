@@ -454,6 +454,16 @@ class Child extends Base
         parent::boot();
         $this->ready = true;
     }
+
+    public function __construct(private readonly Album $album)
+    {
+        parent::__construct($album);
+    }
+
+    public function message($text = 'Koel Plus is required')
+    {
+        return parent::message($text);
+    }
 }
 "#,
     );

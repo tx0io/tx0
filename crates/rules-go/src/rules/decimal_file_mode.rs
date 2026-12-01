@@ -62,6 +62,10 @@ impl Rule for DecimalFileMode {
         Triggers::nodes(&[CALL_EXPR]).imports(&["os", "io/ioutil", "io/fs"])
     }
 
+    fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
+        Some(crate::version::GO_MOD)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let tree = cx.tree();
         if !scope::imports(tree, b"os")
@@ -71,6 +75,8 @@ impl Rule for DecimalFileMode {
             return;
         }
         let scopes = Scopes::of(cx);
+        // The `0o` prefix came with Go 1.13; before, a leading `0` makes a number octal.
+        let prefix = if crate::version::at_least(cx, 13) { "0o" } else { "0" };
         for call in cx.nodes_of(CALL_EXPR) {
             let Some((package, function)) = called(&scopes, call) else { continue };
             let Some(&(_, _, at)) = MODES.iter().find(|(p, f, _)| *p == package && *f == function) else {
@@ -81,11 +87,11 @@ impl Rule for DecimalFileMode {
             let Some(digits) = decimal(mode) else { continue };
             let shown = String::from_utf8_lossy(digits).into_owned();
             cx.report(mode, format!("the mode `{shown}` is decimal, which is {:#o} in octal", parse(digits)))
-                .note(format!("write `0o{shown}` for the octal mode"))
+                .note(format!("write `{prefix}{shown}` for the octal mode"))
                 .fix(
                     Applicability::Unsafe,
                     "read the digits as octal",
-                    vec![replace(mode, format!("0o{shown}"))],
+                    vec![replace(mode, format!("{prefix}{shown}"))],
                 )
                 .emit();
         }

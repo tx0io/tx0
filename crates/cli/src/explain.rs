@@ -96,7 +96,8 @@ pub(crate) fn short_card(tree: &Tree<'_>, id: &str) -> Result<String, Error> {
         None => out.push_str("no automatic fix: change the code so that the why no longer holds\n"),
     }
     let directive = format!("tx0: ignore[{}] reason=\"...\"", finding.rule);
-    let syntax = crate::suppress::syntax(tree, &finding.path);
+    let text = std::fs::read_to_string(tree.root.join(&finding.path)).unwrap_or_default();
+    let syntax = crate::suppress::syntax(tree, &finding.path, &text);
     let how = if syntax.has_comments() {
         format!("`suppress` with a reason writes {}", syntax.advice(&directive))
     } else {

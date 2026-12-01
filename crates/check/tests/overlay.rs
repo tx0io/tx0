@@ -80,6 +80,7 @@ fn run(checker: &Checker, root: &Path, config: &Config, cache: Option<&Cache>) -
         threads: 3,
         build: "test",
         measures: false,
+        partial: false,
     };
     checker.check(&request).unwrap()
 }
@@ -173,6 +174,7 @@ fn texts_are_checked_like_files() {
         threads: 1,
         build: "test",
         measures: false,
+        partial: false,
     };
     for path in ["main.go", ".env", "lib.go"] {
         let text = fs::read_to_string(root.join(path)).unwrap();

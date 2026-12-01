@@ -237,9 +237,11 @@ check symbol: an id with one wrong or two swapped symbols is rejected rather tha
 another finding. A prefix of 4 to 8 symbols works too, as long as it names one finding. The
 same finding in several files gets a longer id that includes the file, such as
 `MB6FV575A4C5` (in rare cases a few symbols more), and that longer id changes when the file
-is renamed. It starts like the shared id and names the finding in every report, also where
-the report shows the shared id. The shared id names all copies, so commands refuse it and
-list them.
+is renamed. It starts with the first 8 symbols of the shared id (the 9th of the shared id is
+its check symbol) and names the finding in every report, also where the report shows the
+shared id. A check of some files, such as a hook after an edit, shows the longer id when the
+last check of the tree found a copy elsewhere. The shared id names all copies, so commands
+refuse it and list them.
 
 The JSON output and the reports `tx0 push` sends give each finding's full identity with
 `identity_version`, now 1. Flagged code longer than 4 KiB counts by its first and last 2 KiB
@@ -280,6 +282,14 @@ error and 3 when tx0 could not run. Without a gate, any finding fails it.
   the gate first, then findings grouped by file, each with its id, the source line and its
   fix as a diff. It shows at most 50 findings unless told otherwise, and says how many it
   left out.
+- `tx0 check --format json` writes JSON lines (NDJSON): one object per line, each with a
+  `type`. `finding` lines have `id`, `rule`, `severity`, `path`, `message`, `identity`,
+  `identity_version`, `range` (`start_offset`, `end_offset`, `start_line`, `start_column`,
+  `end_line`, `end_column`; lines and columns from 1, columns in bytes), `labels`,
+  `notes`, `fix` (null or `description`, `applicability` and `edits`) and, with `--delta`,
+  `status`. With `--delta`, `fixed` lines name the findings that went away (`id`, `rule`,
+  `path`, `message`, `line`, `column`). `note` lines say why a file was left out (`note`,
+  and `path` when it is about one file). Every format reports the same findings.
 - `tx0 watch` keeps the findings of a tree current from change notifications (Linux for
   now). In a terminal it adds a line for each change with the findings that came (`+`) and
   went (`-`), above a status line with the keys: `r` checks everything again, `f` applies
@@ -511,7 +521,11 @@ rules it names. `tx0 suppress ID --reason "..."` writes the comment for a findin
 Attributes and comments of other tools, such as `#[allow(...)]` in Rust or `# noqa` in
 Python, do not apply to tx0 rules; write `// tx0: ignore[...]` or `# tx0: ignore[...]`.
 A finding inside a string over several lines, such as a raw string, is suppressed by a
-comment for the line the string starts on.
+comment for the line the string starts on, one in a start tag over several lines or a
+`#define` with continued lines by a comment before it. Helm templates take
+`{{- /* tx0: ... */}}` and Twig `{# tx0: ... #}`. In files whose comment syntax tx0
+does not know, such as JSON, CSV, plain text or MDX, `tx0 suppress` writes nothing and
+names an `[[overrides]]` entry for `tx0.toml` instead.
 
 ## Metrics
 

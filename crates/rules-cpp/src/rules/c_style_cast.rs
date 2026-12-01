@@ -39,7 +39,7 @@ impl Rule for CStyleCast {
             let Some(ty) = cast.child(TYPE_NAME) else { continue };
             let to_void =
                 ty.tokens().filter(|t| !t.text().is_empty()).map(tx0_syntax::SyntaxToken::kind).eq([VOID_KW]);
-            if to_void {
+            if to_void || call_through_name(cast, ty) {
                 continue;
             }
             let written = text(cx, ty);
@@ -48,4 +48,30 @@ impl Rule for CStyleCast {
                 .emit();
         }
     }
+}
+
+/// Whether `(name<T>)(a, b)` is a call through a parenthesized function name, which turns
+/// off argument-dependent lookup and macro expansion, rather than a cast: the type is a
+/// template and the parentheses after it hold several arguments or a pack expansion.
+fn call_through_name(cast: tx0_syntax::SyntaxNode<'_>, ty: tx0_syntax::SyntaxNode<'_>) -> bool {
+    if !ty.text().contains(&b'<') {
+        return false;
+    }
+    let Some(operand) = cast.children().find(|c| *c != ty) else { return false };
+    let text = operand.text();
+    if text.first() != Some(&b'(') || text.last() != Some(&b')') {
+        return false;
+    }
+    let inner = &text[1..text.len() - 1];
+    let mut depth = 0i32;
+    let mut several = false;
+    for &b in inner {
+        match b {
+            b'(' | b'[' | b'{' | b'<' => depth += 1,
+            b')' | b']' | b'}' | b'>' => depth -= 1,
+            b',' if depth == 0 => several = true,
+            _ => {}
+        }
+    }
+    several || inner.windows(3).any(|w| w == b"...")
 }

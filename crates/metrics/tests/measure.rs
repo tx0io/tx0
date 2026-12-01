@@ -141,6 +141,35 @@ fn java_counts_cases_without_default_and_lambdas_inside_methods() {
     assert_eq!((functions[1].0, functions[1].3, functions[1].4), ("A.f", 2, 8));
 }
 
+/// A chain of calls is no nesting, however long; inside a loop and a condition it adds
+/// nothing either. What makes a function score high is decisions inside decisions and the
+/// short circuit operators, each of which counts one.
+#[test]
+fn chains_of_calls_add_no_nesting() {
+    let m = java(
+        "class A {
+  void f(StringBuilder r, java.util.List<String> lines) {
+    r.append(1)
+      .append(2)
+      .append(3)
+      .append(4)
+      .append(5)
+      .append(6);
+  }
+  void g(StringBuilder r, java.util.List<String> lines) {
+    for (String line : lines) {
+      if (line.isEmpty()) {
+        r.append(1).append(2).append(3).append(4).append(5).append(6);
+      }
+    }
+  }
+}",
+    );
+    let functions: Vec<_> = m.metrics.functions.iter().map(|f| (f.name.as_str(), f.nesting)).collect();
+    // for 1, the if inside it 1 + 1.
+    assert_eq!(functions, [("A.f", 0), ("A.g", 3)]);
+}
+
 #[test]
 fn typescript_names_bound_arrow_functions_and_folds_callbacks() {
     let m = typescript(

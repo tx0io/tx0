@@ -113,6 +113,9 @@ pub struct Project {
     shared: std::sync::Mutex<HashMap<String, Arc<dyn std::any::Any + Send + Sync>>>,
     /// Work done once for all files of the view, see [`Project::shared_work`].
     shared_work: std::sync::atomic::AtomicU64,
+    /// Whether the view holds only some files of the project, as for a check of changed
+    /// files: what no file of the view does may still be done by a file outside it.
+    partial: bool,
 }
 
 /// Public types of `java.lang`, which every Java file sees without an import.
@@ -272,6 +275,7 @@ impl Project {
             calls: std::sync::OnceLock::new(),
             shared: std::sync::Mutex::default(),
             shared_work: std::sync::atomic::AtomicU64::new(0),
+            partial: false,
         };
         for (file, f) in (0u32..).zip(&project.files) {
             for (i, flow) in (0u32..).zip(&f.summary.flows) {
@@ -321,6 +325,19 @@ impl Project {
     #[must_use]
     pub fn family(&self) -> Family {
         self.family
+    }
+
+    /// Marks the view as holding only some files of the project.
+    #[must_use]
+    pub fn with_partial(mut self, partial: bool) -> Self {
+        self.partial = partial;
+        self
+    }
+
+    /// Whether the view holds only some files of the project.
+    #[must_use]
+    pub fn partial(&self) -> bool {
+        self.partial
     }
 
     #[must_use]

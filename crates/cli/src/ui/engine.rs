@@ -542,8 +542,14 @@ impl Engine<'_> {
             };
             let batch = &files[done..(done + size).min(files.len())];
             done += batch.len();
-            let report =
-                self.tree.checker.check_with(&self.tree.request(batch), progress.as_deref()).map_err(io)?;
+            let report = self
+                .tree
+                .checker
+                .check_with(
+                    &self.tree.request(batch, size < files.len() || !self.target.scope.is_empty()),
+                    progress.as_deref(),
+                )
+                .map_err(io)?;
             let mut found = report.findings;
             found.extend(report.problems);
             tx0_diagnostics::sort_findings(&mut found);
@@ -624,8 +630,11 @@ impl Engine<'_> {
         self.unsaved |= !changes.is_empty();
         let entries: Vec<tx0_index::Entry> =
             touched.iter().filter_map(|p| self.index.get(p).cloned()).collect();
-        let report =
-            self.tree.checker.check_with(&self.tree.request(&entries), progress.as_deref()).map_err(io)?;
+        let report = self
+            .tree
+            .checker
+            .check_with(&self.tree.request(&entries, true), progress.as_deref())
+            .map_err(io)?;
         let mut found = report.findings;
         found.extend(report.problems);
         tx0_diagnostics::sort_findings(&mut found);

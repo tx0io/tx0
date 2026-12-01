@@ -130,6 +130,9 @@ impl Modules {
                         modules.importers[t as usize].push((file, i));
                     }
                 } else {
+                    // Compared with the paths of files without their extension, so that
+                    // `@/env.mjs` may name `env.mjs` as `@/env` would.
+                    let spec = SOURCE_EXTENSIONS.iter().find_map(|e| spec.strip_suffix(e)).unwrap_or(spec);
                     let parts: Vec<&str> = spec.split('/').filter(|p| !p.is_empty()).collect();
                     if let Some(last) = parts.last() {
                         tails.insert((*last).to_owned());

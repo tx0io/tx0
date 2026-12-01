@@ -6,10 +6,11 @@
 //! `$request->query->get(...)`), from Laravel's `request('q')` helper and `Request`
 //! facade, and from the fields Laravel's request reads as properties (`$request->q`, see
 //! [`request_property`]). An expression carries input when input reaches it through
-//! concatenation, interpolation, indexing, `??`, the conditional operator, a few string
-//! functions that pass their argument on, Laravel's path helpers such as `storage_path`, or a local variable whose last assignment
-//! before the expression, in the same function, carries input. Any other call, and casts
-//! to numbers and booleans, end the flow: the call may well escape or check the value,
+//! concatenation, interpolation, indexing (but not `['tmp_name']`, the path PHP chose for an
+//! uploaded file), `??`, the conditional operator, a few string functions that pass their
+//! argument on, Laravel's path helpers such as `storage_path`, or a local variable whose
+//! last assignment before the expression, in the same function, carries input. Any other
+//! call, and casts to numbers and booleans, end the flow: the call may well escape or check the value,
 //! and a rule that knew nothing better would report every use of every function. In
 //! `sprintf`, only the arguments that `%s` takes pass on; `%d` and the other numeric
 //! conversions turn the value into a number.
@@ -150,17 +151,25 @@ impl Guards {
         for node in conditions {
             let mut children = node.children();
             let Some(condition) = children.next() else { continue };
-            let mut subjects = Vec::new();
-            checked_values(condition, &mut subjects);
-            if subjects.is_empty() {
+            let mut checked = Checked::default();
+            checked_values(condition, &mut checked);
+            if checked.both.is_empty() && checked.inside.is_empty() && checked.after.is_empty() {
                 continue;
             }
-            let mut ranges = Vec::new();
             let then = children.next();
             let short = node.kind() == CONDITIONAL_EXPR && node.children().count() == 2;
+            let ids = |a: &[SyntaxNode<'_>], b: &[SyntaxNode<'_>]| -> Vec<NodeId> {
+                a.iter().chain(b).map(|n| n.id()).collect()
+            };
             if let Some(then) = then.filter(|_| !short) {
                 let r = then.text_range();
-                ranges.push((r.start, r.end));
+                let subjects = ids(&checked.both, &checked.inside);
+                if !subjects.is_empty() {
+                    by_scope
+                        .entry(scope_of(node))
+                        .or_default()
+                        .push(Guard { subjects, ranges: vec![(r.start, r.end)] });
+                }
             }
             if node.kind() != CONDITIONAL_EXPR && then.is_some_and(leaves) {
                 let statement =
@@ -169,10 +178,14 @@ impl Guards {
                     .ancestors()
                     .find(|a| FUNCTIONS.contains(&a.kind()) && a.kind() != ARROW_FN)
                     .map_or(u32::MAX, |f| f.text_range().end);
-                ranges.push((statement.text_range().end, scope_end));
+                let subjects = ids(&checked.both, &checked.after);
+                if !subjects.is_empty() {
+                    by_scope
+                        .entry(scope_of(node))
+                        .or_default()
+                        .push(Guard { subjects, ranges: vec![(statement.text_range().end, scope_end)] });
+                }
             }
-            let subjects = subjects.into_iter().map(tx0_syntax::SyntaxNode::id).collect();
-            by_scope.entry(scope_of(node)).or_default().push(Guard { subjects, ranges });
         }
         Self { by_scope }
     }
@@ -199,8 +212,37 @@ fn leaves(body: SyntaxNode<'_>) -> bool {
             && last.first_child().and_then(Call::of).is_some_and(|c| matches!(c.name(), "wp_die" | "abort"))
 }
 
+/// The values a condition checks, by where the check holds: `both` in the branch it guards
+/// and after an `if` whose branch leaves; `inside` only in the branch, as `$mode` after
+/// `$mode === 'fast'`; `after` only after a branch that leaves, as `$mode` after
+/// `if ($mode !== 'fast') { return; }`.
+#[derive(Default)]
+struct Checked<'a> {
+    both: Vec<SyntaxNode<'a>>,
+    inside: Vec<SyntaxNode<'a>>,
+    after: Vec<SyntaxNode<'a>>,
+}
+
+/// Whether a literal fixes what a value equal to it holds. A comparison with `''`, `null`,
+/// `false` or `true` only tells whether the value is empty, or with loose comparison not
+/// even that, and checks nothing about what it holds.
+fn fixes_value(literal: SyntaxNode<'_>) -> bool {
+    if literal.kind() == CLASS_CONST {
+        return true;
+    }
+    if literal.kind() != LITERAL {
+        return false;
+    }
+    match literal.first_token().map(|t| t.kind()) {
+        Some(NULL_KW | TRUE_KW | FALSE_KW) | None => false,
+        Some(STRING) => string_value(literal).is_some_and(|s| !s.is_empty()),
+        Some(_) => true,
+    }
+}
+
 /// Collects the values a condition checks.
-fn checked_values<'a>(condition: SyntaxNode<'a>, out: &mut Vec<SyntaxNode<'a>>) {
+fn checked_values<'a>(condition: SyntaxNode<'a>, checked: &mut Checked<'a>) {
+    let out = &mut checked.both;
     for node in std::iter::once(condition).chain(condition.descendants()) {
         match node.kind() {
             CALL_EXPR | METHOD_CALL | STATIC_CALL => {
@@ -222,12 +264,16 @@ fn checked_values<'a>(condition: SyntaxNode<'a>, out: &mut Vec<SyntaxNode<'a>>) 
                 }
             }
             BINARY_EXPR => {
-                if !node.child_tokens().next().is_some_and(|op| matches!(op.kind(), EQ2 | EQ3 | NEQ | NEQ2)) {
+                let Some(op) = node.child_tokens().next().map(|t| t.kind()) else { continue };
+                if !matches!(op, EQ2 | EQ3 | NEQ | NEQ2) {
                     continue;
                 }
+                // Equal to a fixed value inside the branch; different from it only after a
+                // branch that leaves.
+                let out = if matches!(op, EQ2 | EQ3) { &mut checked.inside } else { &mut checked.after };
                 let mut operands = node.children().map(unparen);
                 let (Some(left), Some(right)) = (operands.next(), operands.next()) else { continue };
-                let fixed = |n: SyntaxNode<'_>| matches!(n.kind(), LITERAL | CLASS_CONST);
+                let fixed = |n: SyntaxNode<'_>| fixes_value(n);
                 // `$page !== sanitize_key($page)`: a value compared with a cleaned copy.
                 let cleaned = |call: SyntaxNode<'_>, value: SyntaxNode<'_>| {
                     call.kind() == CALL_EXPR
@@ -310,6 +356,10 @@ fn find<'a>(facts: &Search<'_>, expr: SyntaxNode<'a>, at: u32, depth: u32) -> Op
                         "REQUEST_URI" | "QUERY_STRING" | "PHP_SELF" | "PATH_INFO" | "PATH_TRANSLATED"
                     );
                 return sent.then_some(expr);
+            }
+            // The path of an uploaded file in the temporary directory, which PHP chose.
+            if expr.children().nth(1).and_then(string_value).is_some_and(|k| k == "tmp_name") {
+                return None;
             }
             find(facts, base, at, depth)
         }

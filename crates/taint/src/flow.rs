@@ -327,6 +327,14 @@ impl<'a, L: Lang> Analysis<'a, L> {
             Condition::Verbs(i, verbs) => constant(*i).is_none_or(|s| {
                 verbs.iter().any(|v| s.contains(&format!("%{v}")) || s.contains(&format!("%+{v}")))
             }),
+            Condition::Text(i) => {
+                let Some(&a) = args.get(usize::from(*i)) else { return false };
+                match self.body.def_inst(a) {
+                    Some(Inst::Alloc { .. }) => false,
+                    Some(Inst::Intrinsic { name, .. }) if self.body.symbol(*name) == "js.await" => false,
+                    _ => !self.awaited(a),
+                }
+            }
             Condition::Sql(i) => {
                 let Some(&a) = args.get(usize::from(*i)) else { return false };
                 match self.body.def_inst(a) {
@@ -338,6 +346,17 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 }
             }
         }
+    }
+
+    /// Whether the body notes that `v` is the result of an `await` (`js.awaited`).
+    fn awaited(&self, v: ValueId) -> bool {
+        let body = self.body;
+        self.sites().into_iter().any(|(id, _)| {
+            body.insts_of(id).iter().any(|inst| {
+                matches!(inst, Inst::Intrinsic { dst: None, name, args }
+                    if body.symbol(*name) == "js.awaited" && body.list(*args).first() == Some(&v))
+            })
+        })
     }
 
     /// Whether a string built with `+` has a constant piece, at any depth, that reads as
