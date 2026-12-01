@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_python::kind::{ASSIGN_STMT, ATTRIBUTE_EXPR, DICT_ENTRY, IDENT, KEYWORD_ARG, NAME};
+use tx0_python::kind::{ANN_ASSIGN_STMT, ASSIGN_STMT, ATTRIBUTE_EXPR, DICT_ENTRY, IDENT, KEYWORD_ARG, NAME};
 use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
@@ -10,7 +10,8 @@ use crate::syntax::{string_value, unparen};
 /// everyone who can read the repository, its history and every copy of it, and changing
 /// it means changing the code (CWE-798). Read it from the environment or a secret store.
 ///
-/// Reported are string literals assigned to a variable or attribute, passed as a keyword
+/// Reported are string literals assigned to a variable or attribute, with or without an
+/// annotation as in the fields of a settings class, passed as a keyword
 /// argument or given as the value of a dict key, whose name ends in `password`, `passwd`,
 /// `secret_key`, `api_key`, `private_key` or `access_token`. Values that look like
 /// placeholders or field names are left alone: passwords shorter than eight characters or
@@ -21,13 +22,15 @@ pub(crate) struct HardcodedCredential(RuleInfo);
 
 impl HardcodedCredential {
     pub(crate) fn new() -> Self {
-        Self(info(
+        let mut info = info(
             "hardcoded-credential",
             Tier::Recommended,
             Level::Warning,
             &["security", "cwe-798"],
             "a password or secret key is written in the source",
-        ))
+        );
+        info.version = 2;
+        Self(info)
     }
 }
 
@@ -46,12 +49,21 @@ impl Rule for HardcodedCredential {
     }
 
     fn triggers(&self) -> Triggers {
-        Triggers::nodes(&[ASSIGN_STMT, KEYWORD_ARG, DICT_ENTRY])
+        Triggers::nodes(&[ASSIGN_STMT, ANN_ASSIGN_STMT, KEYWORD_ARG, DICT_ENTRY])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        for stmt in cx.nodes_of(ASSIGN_STMT) {
-            let Some((target, value)) = crate::syntax::two_children(stmt) else { continue };
+        let assigned = cx.nodes_of(ASSIGN_STMT).filter_map(crate::syntax::two_children);
+        // `SECRET_KEY: str = "..."`, as in the fields of a settings class: target, annotation, value.
+        let annotated = cx.nodes_of(ANN_ASSIGN_STMT).filter_map(|stmt| {
+            let parts: Vec<SyntaxNode<'_>> = stmt.children().collect();
+            match parts.as_slice() {
+                [target, _, value] => Some((*target, *value)),
+                _ => None,
+            }
+        });
+        let pairs: Vec<_> = assigned.chain(annotated).collect();
+        for (target, value) in pairs {
             let name = match target.kind() {
                 k if k == NAME => target.first_token(),
                 k if k == ATTRIBUTE_EXPR => target.child_token(IDENT),

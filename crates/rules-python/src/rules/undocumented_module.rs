@@ -10,6 +10,8 @@ use super::info;
 /// editors show it. Empty files, `__init__.py`, `__main__.py`, stubs and test files are not
 /// checked. The finding is placed at the start of the file, so that code added above the first
 /// line does not move it.
+///
+/// Migrations that Django wrote are left alone.
 pub(crate) struct UndocumentedModule(RuleInfo);
 
 impl UndocumentedModule {
@@ -30,6 +32,9 @@ impl Rule for UndocumentedModule {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::django_migration(cx) {
+            return;
+        }
         let path = cx.path();
         let file = path.rsplit('/').next().unwrap_or("");
         if matches!(file, "__init__.py" | "__main__.py") || crate::naming::is_stub(path) || cx.in_test_file()

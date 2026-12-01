@@ -7,7 +7,7 @@ use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
-use super::sql_built_from_strings::{formatted, starts_with_sql};
+use super::sql_built_from_strings::{TEXT_CONSTRUCTORS, formatted, starts_with_sql};
 use crate::api::{Args, callee, callee_last, sole_value};
 use crate::scope::Scopes;
 use crate::syntax::unparen;
@@ -21,8 +21,9 @@ use crate::syntax::unparen;
 ///
 /// Reported are the first arguments of `execute`, `executemany`, `executescript`, `raw`
 /// and `extra` that are a variable bound once to such a string, and the query given to
-/// `sqlalchemy.text`, `django.db.models.RawSQL`, `pandas.read_sql` or
-/// `pandas.read_sql_query`, directly or through such a variable. The string must start
+/// `sqlalchemy.text` through such a variable, or to `django.db.models.RawSQL`,
+/// `pandas.read_sql` or `pandas.read_sql_query`, directly or through such a variable
+/// (`sql-built-from-strings` reports a formatted string given to `text` directly). The string must start
 /// with an SQL keyword and be an f-string with replacement fields, a `%` format or
 /// `.format` call with values, or a concatenation with something that is not a literal.
 /// Parameters (`:name` with `text`, `params=` with `read_sql`) keep the values apart from
@@ -39,13 +40,15 @@ pub(crate) struct SqlFormattedBeforeExecution(RuleInfo);
 
 impl SqlFormattedBeforeExecution {
     pub(crate) fn new() -> Self {
-        Self(info(
+        let mut info = info(
             "sql-formatted-before-execution",
             Tier::Strict,
             Level::Warning,
             &["security", "cwe-89"],
             "a query formatted from values reaches the database through a variable or a raw query wrapper",
-        ))
+        );
+        info.version = 2;
+        Self(info)
     }
 }
 
@@ -60,6 +63,7 @@ const RUNNERS: &[&str] = &[
     "sqlalchemy.text",
     "sqlalchemy.sql.text",
     "sqlalchemy.sql.expression.text",
+    "sqlmodel.text",
     "pandas.read_sql",
     "pandas.read_sql_query",
     "django.db.models.RawSQL",
@@ -100,7 +104,14 @@ impl Rule for SqlFormattedBeforeExecution {
                 continue;
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            if !method && !callee(scopes, call).is_some_and(|q| RUNNERS.contains(&q.as_str())) {
+            let Some(runner) = (if method { Some(String::new()) } else { callee(scopes, call) }) else {
+                continue;
+            };
+            if !method && !RUNNERS.contains(&runner.as_str()) {
+                continue;
+            }
+            // So is a direct formatted argument of SQLAlchemy's `text`.
+            if TEXT_CONSTRUCTORS.contains(&runner.as_str()) && query.kind() != NAME {
                 continue;
             }
             let built =
@@ -130,7 +141,7 @@ fn in_migration(path: &str) -> bool {
 
 /// Whether an f-string puts at least one value into the query, rather than only names of
 /// tables or columns, constants and numbers.
-fn formats_value(string: SyntaxNode<'_>) -> bool {
+pub(super) fn formats_value(string: SyntaxNode<'_>) -> bool {
     let mut before = String::new();
     for part in string.elements() {
         match part {

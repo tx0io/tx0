@@ -9,6 +9,8 @@ use super::info;
 /// PEP 8 names modules in short `snake_case`, and a file whose name has a dash, a space or a
 /// dot in it cannot be imported at all. The finding is placed on the first token of the file;
 /// `__init__.py`, `__main__.py` and empty files are not checked.
+///
+/// Migrations that Django wrote are left alone.
 pub(crate) struct ModuleNaming(RuleInfo);
 
 impl ModuleNaming {
@@ -35,6 +37,9 @@ impl Rule for ModuleNaming {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::django_migration(cx) {
+            return;
+        }
         let file = cx.path().rsplit('/').next().unwrap_or("");
         let Some(stem) = file.strip_suffix(".py") else { return };
         if stem == "__init__" || stem == "__main__" {

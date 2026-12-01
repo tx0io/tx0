@@ -1,8 +1,12 @@
 use std::collections::BTreeSet;
 
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_python::kind::{CALL_EXPR, FROM_KW, IMPORT_FROM_STMT, IMPORT_KW, NAME, STAR};
+use tx0_python::kind::{
+    ANN_ASSIGN_STMT, ARROW, BLOCK, CALL_EXPR, COLON, DOUBLE_STAR_PARAM, EQ, FROM_KW, FUNCTION_DEF, IF_STMT,
+    IMPORT_FROM_STMT, IMPORT_KW, NAME, PARAM, STAR, STAR_PARAM,
+};
 use tx0_rule::{Context, Rule};
+use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::Scopes;
@@ -18,17 +22,26 @@ use crate::scope::Scopes;
 /// `unicode` or `WindowsError`, which code uses behind checks of the version, and the
 /// builtins newer versions add, such as `frozendict`. Files with `lazy import`
 /// statements are left alone too.
+///
+/// Names in annotations of parameters, return values and variables are left alone:
+/// `from __future__ import annotations` and, from Python 3.14, the language itself defer
+/// them, so they raise only when something reads the annotations. So are names in the body
+/// of `if TYPE_CHECKING:`, which only type checkers read, and names on a line
+/// whose `noqa` comment covers `F821`, the code other tools give this check, which marks
+/// a name left undefined on purpose, as in templates that a tool turns into modules.
 pub(crate) struct UndefinedName(RuleInfo);
 
 impl UndefinedName {
     pub(crate) fn new() -> Self {
-        Self(info(
+        let mut info = info(
             "undefined-name",
             Tier::Recommended,
             Level::Warning,
             &["bug"],
             "a name is used that the file never binds and that is not a builtin",
-        ))
+        );
+        info.version = 2;
+        Self(info)
     }
 }
 
@@ -112,7 +125,14 @@ impl Rule for UndefinedName {
         for token in unknown {
             let name = token.parent();
             let text = token.text();
-            if IMPLICIT.contains(&text) || !reported.insert(text) {
+            if IMPLICIT.contains(&text)
+                || in_annotation(name)
+                || type_checking_only(name)
+                || excused(cx.text(), token.text_range().start)
+            {
+                continue;
+            }
+            if !reported.insert(text) {
                 continue;
             }
             let shown = String::from_utf8_lossy(text).into_owned();
@@ -123,4 +143,50 @@ impl Rule for UndefinedName {
             .emit();
         }
     }
+}
+
+/// Whether a name is part of the annotation of a parameter, a return value or a variable.
+fn in_annotation(name: SyntaxNode<'_>) -> bool {
+    let mut node = name;
+    while let Some(parent) = node.parent() {
+        let start = node.text_range().start;
+        let after = |kind| parent.child_tokens().find(|t| t.kind() == kind).map(|t| t.text_range().start);
+        match parent.kind() {
+            k if k == PARAM || k == STAR_PARAM || k == DOUBLE_STAR_PARAM => {
+                let colon = after(COLON);
+                let eq = after(EQ);
+                return colon.is_some_and(|c| start > c) && eq.is_none_or(|e| start < e);
+            }
+            k if k == FUNCTION_DEF => {
+                return node.kind() != BLOCK && after(ARROW).is_some_and(|a| start > a);
+            }
+            k if k == ANN_ASSIGN_STMT => return parent.children().nth(1) == Some(node),
+            k if k == BLOCK => return false,
+            _ => node = parent,
+        }
+    }
+    false
+}
+
+/// Whether a name is in the body of `if TYPE_CHECKING:`, which runs only for type checkers.
+fn type_checking_only(name: SyntaxNode<'_>) -> bool {
+    name.ancestors().filter(|a| a.kind() == IF_STMT).any(|stmt| {
+        let mut parts = stmt.children();
+        let condition = parts.next();
+        let then = parts.next();
+        condition.is_some_and(|c| c.text() == b"TYPE_CHECKING" || c.text() == b"typing.TYPE_CHECKING")
+            && then.is_some_and(|b| b.kind() == BLOCK && name.ancestors().any(|a| a == b))
+    })
+}
+
+/// Whether the line at `offset` has a `noqa` comment that covers `F821`, or every code.
+fn excused(text: &str, offset: u32) -> bool {
+    let at = usize::try_from(offset).unwrap_or(0).min(text.len());
+    let end = text[at..].find('\n').map_or(text.len(), |p| at + p);
+    let line = &text[at..end];
+    let Some(comment) = line.find('#').map(|p| &line[p..]) else { return false };
+    let lower = comment.to_ascii_lowercase();
+    let Some(noqa) = lower.find("noqa") else { return false };
+    let rest = lower[noqa + 4..].trim_start();
+    !rest.starts_with(':') || rest.contains("f821")
 }

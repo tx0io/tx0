@@ -36,3 +36,23 @@ def fixed(cursor, connection, ids, page, name):
 "#,
     );
 }
+
+#[test]
+fn sql_built_from_strings_in_text() {
+    example(
+        "sql-built-from-strings",
+        r#"
+from sqlalchemy import text
+from sqlmodel import text as sqlmodel_text
+
+
+async def find(session, name, table):
+    rows = await session.execute(text(f"SELECT * FROM users WHERE name = '{name}'"))  # want "this query is built with an f-string"
+    session.exec(sqlmodel_text("DELETE FROM users WHERE name = '" + name + "'"))  # want "this query is built with concatenation"
+    session.execute(text("SELECT * FROM users WHERE name = :name"), {"name": name})
+    session.execute(text(f"SELECT count(*) FROM {table}"))
+    other.text(f"SELECT * FROM users WHERE name = '{name}'")
+    return rows
+"#,
+    );
+}

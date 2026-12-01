@@ -10,6 +10,8 @@ use super::info;
 /// bug where another name is used instead. Methods are left alone because they often keep a
 /// signature for an override or a callback, as are parameters named with a leading
 /// underscore, `*args`, `**kwargs`, decorated functions and bodies that are only a stub.
+///
+/// Migrations that Django wrote are left alone.
 pub(crate) struct UnusedParameter(RuleInfo);
 
 impl UnusedParameter {
@@ -36,6 +38,9 @@ impl Rule for UnusedParameter {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::django_migration(cx) {
+            return;
+        }
         for def in cx.nodes_of(tx0_python::kind::FUNCTION_DEF) {
             if class_of(def).is_some() || def.children().any(|c| c.kind() == tx0_python::kind::DECORATOR) {
                 continue;

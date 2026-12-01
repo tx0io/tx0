@@ -10,6 +10,8 @@ use super::info;
 /// for "no value", and queries have to test for both. Django's convention is to store the
 /// empty string and leave `null` off. Fields with `unique=True`, where several empty strings
 /// would clash, are left alone.
+///
+/// Migrations that Django wrote are left alone.
 pub(crate) struct DjangoNullableTextField(RuleInfo);
 
 impl DjangoNullableTextField {
@@ -40,6 +42,9 @@ impl Rule for DjangoNullableTextField {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::django_migration(cx) {
+            return;
+        }
         if !crate::api::imports_package(cx, "django") {
             return;
         }
