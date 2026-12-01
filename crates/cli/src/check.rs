@@ -1231,7 +1231,11 @@ pub(crate) fn run(
         && outcome.gone.is_empty()
         && outcome.shown.len() == checked.all.len();
     // Notes about skipped files end the report but are no lines of the record.
-    let note_lines = if all_lines { report::skipped_lines(&checked.report.skipped) } else { String::new() };
+    let note_lines = if all_lines {
+        report::skipped_lines(&checked.report.skipped) + &report::templated_lines(&checked.report.templated)
+    } else {
+        String::new()
+    };
     let note_lines = note_lines.as_str();
     // Without a record to write, the lines are written batch by batch as they are formatted
     // instead, so that millions of findings are not held twice.

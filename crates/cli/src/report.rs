@@ -314,7 +314,7 @@ pub(crate) fn render_to(
                     writeln!(out, "note: {}", incomplete(path))?;
                 }
             }
-            for note in skip_notes(checked) {
+            for note in skip_notes(checked).into_iter().chain(templated_notes(checked)) {
                 writeln!(out, "note: {note}")?;
             }
             Ok(())
@@ -325,7 +325,8 @@ pub(crate) fn render_to(
                 out.write_str(&gone_json(gone))?;
                 out.write_char('\n')?;
             }
-            out.write_str(&skipped_lines(&checked.report.skipped))
+            out.write_str(&skipped_lines(&checked.report.skipped))?;
+            out.write_str(&templated_lines(&checked.report.templated))
         }
         Format::Sarif => {
             let rules: Vec<RuleMeta<'_>> = tree
@@ -340,7 +341,13 @@ pub(crate) fn render_to(
                     tags: &r.tags,
                 })
                 .collect();
-            let notes: Vec<String> = checked.report.skipped.iter().map(tx0_check::Skipped::note).collect();
+            let notes: Vec<String> = checked
+                .report
+                .skipped
+                .iter()
+                .map(tx0_check::Skipped::note)
+                .chain(checked.report.templated.iter().map(|p| templated(p)))
+                .collect();
             tx0_diagnostics::write_sarif_noting(
                 out,
                 &findings,
@@ -407,6 +414,9 @@ fn human(
     }
     for path in &report.unreadable {
         writeln!(out, "note: {}", unreadable(path))?;
+    }
+    for text in templated_notes(checked) {
+        writeln!(out, "note: {text}")?;
     }
     // Without a [gate] table the verdict is the number of findings, said above.
     if tree.config.gate.at.is_some() {
@@ -503,7 +513,7 @@ pub(crate) fn terminal(
     for path in &report.unreadable {
         note(out, look, &unreadable(path))?;
     }
-    for text in skip_notes(checked) {
+    for text in skip_notes(checked).into_iter().chain(templated_notes(checked)) {
         note(out, look, &text)?;
     }
     if tree.config.gate.at.is_some() {
@@ -643,6 +653,43 @@ pub(crate) fn skip_notes(checked: &Checked) -> Vec<String> {
         ));
     }
     notes
+}
+
+/// The note on a file with template syntax, in every format.
+pub(crate) fn templated(path: &str) -> String {
+    format!(
+        "{path} is a templated YAML file (Helm or Go templates); the kubernetes rules and the other rules that read its structure did not check it"
+    )
+}
+
+/// The notes on files with template syntax for people and agents: one per file for files
+/// the check was asked for by name and when there are few, else one line that counts them.
+pub(crate) fn templated_notes(checked: &Checked) -> Vec<String> {
+    let all = &checked.report.templated;
+    let (named, others): (Vec<&String>, Vec<&String>) = all.iter().partition(|p| checked.scope.contains(p));
+    let mut notes: Vec<String> = named.iter().map(|p| templated(p)).collect();
+    if others.len() > MINIFIED_NAMED {
+        notes.push(format!(
+            "{} templated YAML files (Helm or Go templates) were not checked by the kubernetes rules and the other rules that read their structure, such as {}",
+            others.len(),
+            others[0]
+        ));
+    } else {
+        notes.extend(others.iter().map(|p| templated(p)));
+    }
+    notes
+}
+
+/// The JSON lines of the notes on files with template syntax, one each.
+pub(crate) fn templated_lines(paths: &[String]) -> String {
+    let mut out = String::new();
+    for path in paths {
+        let mut w = Writer::new();
+        w.begin_object().field("note", &templated(path)).field("path", path).end_object();
+        out.push_str(&w.finish());
+        out.push('\n');
+    }
+    out
 }
 
 /// The JSON lines of the notes on skipped files, one each, which end a JSON report.

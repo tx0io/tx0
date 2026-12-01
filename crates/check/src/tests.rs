@@ -80,6 +80,7 @@ fn analysis(g: &mut Gen) -> Analysis {
         }),
         unparsable: g.ratio(1, 3).then(|| g.int_in(0..=100)),
         minified: g.ratio(1, 4),
+        templated: g.ratio(1, 4),
     }
 }
 
@@ -143,6 +144,7 @@ fn entries_of_another_format_are_rejected() {
         positions: Vec::new(),
         unparsable: None,
         minified: false,
+        templated: false,
     });
     assert!(encode::decode(&good).is_some());
     let mut other_version = good.clone();
@@ -547,6 +549,7 @@ fn a_shared_extension_goes_to_the_pack_that_recognizes_the_text() {
         extensions: &["b", "h"],
         rules: Vec::new().into(),
         recognizes: Some(|text: &[u8]| text.starts_with(b"b:")),
+        templated: None,
         ..go()
     };
     let checker = crate::Checker::new(vec![first, second]);
