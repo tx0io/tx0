@@ -363,3 +363,35 @@ fn the_ids_of_security_hints_from_a_hook_the_daemon_answers_work() {
     let explain = alone(&project, &["explain", &id]);
     assert!(explain.code != Some(0) || !explain.stdout.contains("finding "), "suppressed now: {explain:?}");
 }
+
+#[test]
+fn the_ids_of_hints_from_check_changed_the_daemon_answers_work() {
+    if !common::have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("app.js", "const express = require(\"express\");\n");
+    for args in [
+        &["init", "-q"][..],
+        &["config", "user.name", "T"],
+        &["config", "user.email", "t@e.x"],
+        &["add", "."],
+        &["commit", "-q", "-m", "a"],
+    ] {
+        project.git(args);
+    }
+    let _daemon = start(&project, "5m");
+    project.write("app.js", EXPRESS);
+    let changed = project.tx0(&["check", "--changed", "--hints", "--format", "agent", "--timings"]);
+    assert!(answered(&changed), "{changed:?}");
+    let line = changed
+        .stdout
+        .lines()
+        .find(|l| l.contains("tx0/ts:request-value-in-page"))
+        .unwrap_or_else(|| panic!("{changed:?}"));
+    let id = line.split_whitespace().next().unwrap().to_owned();
+    let explain = project.tx0(&["explain", &id]);
+    assert_eq!(explain.code, Some(0), "{explain:?}");
+    let suppress = project.tx0(&["suppress", &id, "--reason", "the name is escaped by the template layer"]);
+    assert_eq!(suppress.code, Some(0), "{suppress:?}");
+}
