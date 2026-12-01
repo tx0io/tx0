@@ -86,6 +86,13 @@ public class Sums
     public void Works()
     {
     }
+
+    [Fact]
+    [Theory]
+    [InlineData(42, "Hello world")]
+    public void Both(int value, string text)
+    {
+    }
 }
 "#,
     );
@@ -110,6 +117,13 @@ public class Ranges
     [Theory]
     [InlineData(1, 2, 3)]
     public void Many(params int[] values)
+    {
+    }
+
+    [Theory]
+    [InlineData()]
+    [InlineData(5)]
+    public void Defaults([Optional] int low, [Optional, DefaultParameterValue(9)] int high)
     {
     }
 }

@@ -8,7 +8,8 @@ use super::info;
 
 /// A fact runs once without arguments; xUnit fails a `[Fact]` with parameters before it
 /// starts, and `MSTest` does the same for a `[TestMethod]` without data rows. Parameterized
-/// tests are `[Theory]` with data, or `[DataTestMethod]` with `[DataRow]`.
+/// tests are `[Theory]` with data, or `[DataTestMethod]` with `[DataRow]`. A method that
+/// also has `[Theory]` or a data attribute gets its parameters from there and is left alone.
 pub(crate) struct FactWithParameters(RuleInfo);
 
 impl FactWithParameters {
@@ -40,9 +41,12 @@ impl Rule for FactWithParameters {
         }
         for method in cx.nodes_of(METHOD_DECL) {
             let attrs = attributes(method);
-            let fact = attrs.iter().any(|a| a == "Fact")
-                || (attrs.iter().any(|a| a == "TestMethod")
-                    && !attrs.iter().any(|a| a.ends_with("Data") || a == "DataRow" || a.ends_with("Source")));
+            // Data attributes, or `[Theory]` beside `[Fact]`, supply the parameters.
+            let supplied = attrs
+                .iter()
+                .any(|a| a == "Theory" || a.ends_with("Data") || a == "DataRow" || a.ends_with("Source"));
+            let fact =
+                (attrs.iter().any(|a| a == "Fact") || attrs.iter().any(|a| a == "TestMethod")) && !supplied;
             if !fact {
                 continue;
             }
