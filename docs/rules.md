@@ -290,6 +290,7 @@ Servers that send requests to addresses from input.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/ts:request-url-fetched` | recommended | warning | deep | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
+| `tx0/ts:next-image-any-host` | strict | warning | fast | security, cwe-918 | the Next.js image optimizer may fetch images from any host |
 
 #### Java
 
@@ -354,6 +355,7 @@ Input written into pages without the encoding of its place.
 | `tx0/ts:script-url` | recommended | warning | fast | security, cwe-79 | a `javascript:` URL runs its text as code when it is followed |
 | `tx0/ts:template-autoescape-off` | recommended | warning | fast | security | a template engine is configured not to escape HTML, so values inserted into pages can inject markup |
 | `tx0/ts:link-target-blank` | strict | warning | fast | security, cwe-1022 | a link opens a new tab without `rel="noopener"` |
+| `tx0/ts:next-image-svg-without-csp` | strict | warning | fast | security, cwe-79 | the Next.js image optimizer serves SVG files without a content security policy |
 
 #### Java
 

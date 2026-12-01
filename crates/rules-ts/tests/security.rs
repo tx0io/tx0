@@ -1045,3 +1045,48 @@ export const options = { webPreferences: { nodeIntegration: true } };
 ",
     );
 }
+
+#[test]
+fn next_image_any_host() {
+    common::example_at(
+        "next-image-any-host",
+        "next.config.ts",
+        r#"
+const config = {
+  images: {
+    remotePatterns: [
+      { protocol: "https", hostname: "**" }, // want "this pattern lets the image optimizer fetch from any host"
+      { protocol: "https", hostname: "cdn.example.com" },
+      { protocol: "https", hostname: "**.example.com" },
+      { protocol: "https", pathname: "/img/**" }, // want "fetch from any host"
+    ],
+  },
+};
+export default config;
+"#,
+    );
+}
+
+#[test]
+fn next_image_any_host_only_in_next_config() {
+    common::example_at(
+        "next-image-any-host",
+        "src/config.ts",
+        r#"
+export const config = { images: { remotePatterns: [{ hostname: "**" }] } };
+"#,
+    );
+}
+
+#[test]
+fn next_image_svg_without_csp() {
+    common::example_at(
+        "next-image-svg-without-csp",
+        "next.config.mjs",
+        r#"
+export const a = { images: { dangerouslyAllowSVG: true } }; // want "SVG files are served from the site's origin"
+export const b = { images: { dangerouslyAllowSVG: true, contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;" } };
+export const c = { images: { dangerouslyAllowSVG: false } };
+"#,
+    );
+}
