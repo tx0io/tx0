@@ -391,6 +391,8 @@ Input written into pages without the encoding of its place.
 | `tx0/html:javascript-url` | recommended | warning | fast | security | a URL attribute runs script through a javascript: URL |
 | `tx0/html:sandbox-escape` | recommended | warning | fast | security | an iframe sandbox allows scripts and the same origin together |
 | `tx0/html:inline-event-handler` | strict | warning | fast | security, maintainability | an event handler is written inline in an attribute |
+| `tx0/html:template-autoescape-off` | strict | warning | fast | security, cwe-79 | a template turns off the escaping of HTML for a block |
+| `tx0/html:template-request-value-safe` | strict | warning | fast | security, cwe-79 | a template marks a value from the request as safe, so it is inserted without escaping |
 
 #### CSS, SCSS and Less
 
@@ -425,6 +427,7 @@ Objects read from untrusted data with formats that run code.
 | `tx0/python:torch-load-unrestricted` | recommended | warning | fast | security, cwe-502 | `torch.load` may unpickle code from the file |
 | `tx0/python:unsafe-deserialization` | recommended | warning | fast | security, cwe-502 | data is read with `pickle` or a format that can run code |
 | `tx0/python:yaml-unsafe-load` | recommended | warning | fast | security, cwe-502 | YAML is read with a loader that can build any object |
+| `tx0/python:django-pickle-sessions` | strict | warning | fast | security, cwe-502 | sessions of Django are stored as pickles, which run code when a forged session is loaded |
 
 #### JavaScript and TypeScript
 
@@ -558,6 +561,7 @@ Weak algorithms, keys and randomness, and TLS without verification.
 | `tx0/python:weak-password-hasher` | recommended | warning | fast | security, cwe-916 | new passwords are hashed with a fast or unsalted scheme such as MD5, or kept as they are |
 | `tx0/python:weak-tls-version` | recommended | warning | fast | security, cwe-326 | an SSL or early TLS version with known attacks is used |
 | `tx0/python:digest-compared-with-equals` | strict | warning | fast | security, cwe-208 | an HMAC signature is compared with `==`, whose time depends on how many leading bytes match |
+| `tx0/python:jwt-none-algorithm` | strict | warning | fast | security, cwe-347 | a JSON Web Token is accepted or issued with the algorithm `none`, which has no signature |
 | `tx0/python:password-hashed-with-digest` | strict | warning | fast | security, cwe-916 | a password goes into a fast general-purpose hash such as SHA-256 instead of a password hash |
 | `tx0/python:unencrypted-connection` | strict | warning | fast | security, cwe-319 | a connection is opened with FTP or Telnet, which encrypt nothing |
 
@@ -1681,6 +1685,7 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 |---|---|---|---|---|---|
 | `tx0/go:bidi-control-character` | default | warning | fast | security, cwe-451 | the source contains a character that reorders how text is displayed, so code reads differently than it runs |
 | `tx0/go:cors-any-origin` | recommended | warning | fast | security, cwe-942 | a response allows every origin, or the origin the request names, to read it |
+| `tx0/go:echo-debug-mode` | strict | warning | fast | security, cwe-489 | an echo server is switched to debug mode, which sends error details to clients |
 | `tx0/go:hardcoded-ip-address` | strict | warning | fast | security, cwe-547 | an IP address is written into the source as a string literal |
 | `tx0/go:listen-all-interfaces` | strict | warning | fast | security, cwe-1327 | a server listens on the unspecified address, which accepts connections on every interface |
 | `tx0/go:profiling-endpoint-import` | strict | warning | fast | security, cwe-489 | `net/http/pprof` is imported for its side effect, which adds profiling endpoints to the default server |
@@ -2934,6 +2939,8 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/go:break-in-select-loop` | recommended | warning | fast | bug | a `break` in a `select` inside a loop leaves only the `select`, not the loop |
 | `tx0/go:constant-condition` | recommended | warning | fast | bug | an `if` tests the constant `true` or `false`, so one of its branches never runs |
 | `tx0/go:loop-runs-once` | recommended | warning | fast | bug | a counting or conditional loop always leaves at the end of its first iteration |
+| `tx0/go:condition-covered-by-earlier` | strict | warning | fast | bug | an `else if` requires a test that an earlier branch of the chain already took, so it never runs |
+| `tx0/go:gin-abort-without-return` | strict | warning | fast | bug | a gin handler aborts with an error response and then carries on |
 | `tx0/go:loop-variable-address` | strict | warning | fast | bug | the address of a range variable is kept beyond its iteration, before Go 1.22, so all copies point to one variable |
 | `tx0/go:unconditional-recursion` | strict | warning | fast | bug | a function calls itself before anything could stop it, so it recurses until the stack overflows |
 | `tx0/go:unreachable-code` | strict | warning | fast | bug | code that can never run |
@@ -2955,6 +2962,7 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/python:loop-runs-once` | recommended | warning | fast | bug | a loop's body always leaves the loop, so it runs at most once |
 | `tx0/python:loop-variable-closure` | recommended | warning | fast | bug | a lambda stored in a loop reads the loop variable when called, not when made |
 | `tx0/python:nested-loop-reuses-variable` | recommended | warning | fast | bug | an inner `for` loop assigns the variable of an outer one |
+| `tx0/python:condition-covered-by-earlier` | strict | warning | fast | bug | an `elif` requires a test that an earlier branch of the chain already took, so it never runs |
 | `tx0/python:unreachable-code` | strict | warning | fast | bug | code that can never run |
 
 #### JavaScript and TypeScript
@@ -3220,8 +3228,13 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/python:strip-with-word` | recommended | warning | fast | bug | `lstrip`, `rstrip` or `strip` is given a word, but removes any of its characters |
 | `tx0/python:task-reference-dropped` | recommended | warning | fast | bug | the task `asyncio.create_task` returns is not kept anywhere |
 | `tx0/python:warns-broad-warning` | recommended | warning | fast | bug | a test expects the base class `Warning`, which any warning satisfies |
+| `tx0/python:comparison-or-literal` | strict | warning | fast | bug | a condition joins a comparison and a literal with `or`, so it is always true |
 | `tx0/python:empty-membership` | strict | warning | fast | bug | a value is looked up with `in` in an empty display |
+| `tx0/python:file-used-after-with` | strict | warning | fast | bug | a file opened by a `with` statement is read or written after the statement closed it |
+| `tx0/python:get-default-mutated` | strict | warning | fast | bug | the default that `.get` returns for a missing key is changed and then thrown away |
 | `tx0/python:incomplete-ordering` | strict | warning | fast | bug | a class defines some of `__lt__`, `__le__`, `__gt__` and `__ge__` but not all, and is not marked `total_ordering` |
+| `tx0/python:isinstance-joined-types` | strict | warning | fast | bug | the classes given to `isinstance` or `issubclass` are joined with `or` or `and`, so one class is checked |
+| `tx0/python:main-guard-misspelled` | strict | warning | fast | bug | `__name__` is compared with a misspelling of `"__main__"`, so the program's entry block never runs |
 | `tx0/python:print-redirect` | strict | warning | fast | bug | `print >> file` is written as in Python 2 |
 | `tx0/python:redefined-function` | strict | warning | fast | bug | a function or class is defined again before the first definition is used |
 | `tx0/python:self-assignment` | strict | warning | fast | bug | an assignment stores a name's value back into the same name |
@@ -3666,6 +3679,8 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/python:removed-stdlib-api` | recommended | warning | fast | bug | a module or function that the standard library removed in Python 3.11 to 3.13 is used |
 | `tx0/python:undefined-name` | recommended | warning | fast | bug | a name is used that the file never binds and that is not a builtin |
 | `tx0/python:discarded-result` | strict | warning | fast | bug | the result of a call that has no other effect is dropped |
+| `tx0/python:method-tested-as-value` | strict | warning | fast | bug | a method is tested as a condition without being called, so the test is always true |
+| `tx0/python:parametrize-argument-repeated` | strict | warning | fast | bug | a test is parametrized twice by the same argument, which pytest refuses to collect |
 | `tx0/python:request-header-subscript` | strict | note | fast | bug | a request header is read with `[...]`, which fails the request when the client did not send it |
 | `tx0/python:special-method-arity` | strict | warning | fast | bug | a special method takes a different number of arguments than Python passes it |
 | `tx0/python:subprocess-run-unchecked` | strict | warning | fast | bug | `subprocess.run` is called without `check`, so a failing command goes unnoticed |
@@ -4053,6 +4068,9 @@ Indexes, iteration, keys and the contents of collections.
 | `tx0/go:random-range-one` | default | warning | fast | bug | a random number is drawn below 1, which always gives 0 |
 | `tx0/go:append-after-make-length` | recommended | warning | fast | bug | a slice made with a length is appended to, so the values follow that many zero elements |
 | `tx0/go:context-key-basic-type` | recommended | warning | fast | bug | a context value is stored under a key of a predeclared type, which other packages can collide with |
+| `tx0/go:range-value-field-write` | recommended | warning | fast | bug | a field of the copy that a `range` loop gives is changed, which leaves the element as it was |
+| `tx0/go:copy-into-empty-slice` | strict | warning | fast | bug | `copy` writes into a slice of length zero, so it copies nothing |
+| `tx0/go:index-into-empty-slice` | strict | warning | fast | bug | an element of a slice of length zero is assigned, which panics |
 
 #### Python
 
@@ -4067,6 +4085,7 @@ Indexes, iteration, keys and the contents of collections.
 | `tx0/python:estimator-init-sets-fitted-attribute` | recommended | warning | fast | bug | a scikit-learn estimator's `__init__` sets an attribute ending in `_`, which marks fitted state |
 | `tx0/python:modified-while-iterating` | recommended | warning | fast | bug | a loop adds to or removes from the collection it is walking |
 | `tx0/python:comprehension-key-never-varies` | strict | warning | fast | bug | a dict comprehension uses the same literal key for every element |
+| `tx0/python:dict-unpacked-as-pairs` | strict | warning | fast | bug | a loop unpacks the keys of a dict as if they were pairs of keys and values |
 | `tx0/python:duplicate-key` | strict | warning | fast | bug | a dict display gives the same key twice |
 | `tx0/python:list-call-without-pagination` | strict | note | fast | bug | a boto3 listing call reads one page of results and passes no continuation token, so later pages are missed |
 | `tx0/python:returned-tuple-lengths-differ` | strict | warning | fast | bug | a function returns tuples of different lengths on different paths, so unpacking its result fails on some of them |
@@ -4408,6 +4427,7 @@ Dates, durations, time zones, locales and character sets.
 | `tx0/go:sleep-without-unit` | default | warning | fast | bug | `time.Sleep` is given a small number without a unit, which counts nanoseconds |
 | `tx0/go:duration-times-duration` | recommended | warning | fast | bug | a `time.Duration` is multiplied by a unit of time, which scales it a second time |
 | `tx0/go:zero-time-comparison` | recommended | warning | fast | bug | a time is compared with `time.Time{}` instead of asking `IsZero` |
+| `tx0/go:duration-without-unit` | strict | warning | fast | bug | a timeout or interval is given as a small number without a unit, which counts nanoseconds |
 
 #### Python
 
@@ -6055,6 +6075,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/python:mark-on-fixture` | default | warning | fast | bug | a pytest mark is applied to a fixture, where marks have no effect |
 | `tx0/python:mock-check-without-assert` | default | warning | fast | bug | a mock check such as `called_once_with` is written without `assert_`, so it checks nothing |
 | `tx0/python:removed-unittest-alias` | default | warning | fast | bug | a test calls an old alias of a `unittest` assertion, such as `assertEquals`, which Python 3.12 removed |
+| `tx0/python:assert-true-with-expected` | recommended | warning | fast | bug | `assertTrue` or `assertFalse` is given an expected value as its message, so it compares nothing |
 | `tx0/python:autouse-fixture-with-params` | recommended | warning | fast | maintainability | a pytest fixture is both `autouse` and parametrized, so every test in its scope runs once per parameter without saying so |
 | `tx0/python:exact-type-test` | recommended | warning | fast | smell | the type of a value is compared with `==` or `!=` |
 | `tx0/python:pytest-yield-fixture` | recommended | warning | fast | smell | a fixture is declared with `pytest.yield_fixture`, an alias that pytest deprecated and removed |
@@ -6063,6 +6084,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/python:test-parameter-default` | recommended | warning | fast | bug | a test function gives a parameter a default value, so pytest neither injects a fixture for it nor parametrizes it |
 | `tx0/python:assert-false-in-test` | strict | note | fast | maintainability | a test fails on purpose with `assert False`, where `pytest.fail` or `self.fail` says so with a reason |
 | `tx0/python:assert-joined-conditions` | strict | note | fast | maintainability | a test asserts several conditions joined with `and`, so a failure does not say which one was false |
+| `tx0/python:assert-none-on-comparison` | strict | warning | fast | bug | `assertIsNone` or `assertIsNotNone` is given a comparison, which is never `None` |
 | `tx0/python:environ-changed-in-test` | strict | note | fast | maintainability | a test changes `os.environ` directly, so the change leaks into the tests that run after it |
 | `tx0/python:fixture-addfinalizer` | strict | note | fast | maintainability | a pytest fixture registers its teardown with `request.addfinalizer`, where code after `yield` reads in order |
 | `tx0/python:patch-with-constant-lambda` | strict | note | fast | maintainability | `mock.patch` replaces a function with a lambda that returns a fixed value, where `return_value=` says the same |
@@ -7176,6 +7198,7 @@ Missing and malformed documentation, license headers and task comments.
 | `tx0/go:todo-comment` | strict | note | fast | maintainability | a comment marks work still to be done with `TODO`, `FIXME`, `XXX` or `HACK` |
 | `tx0/go:undocumented-blank-import` | strict | warning | fast | maintainability | a package is imported only for its side effects without a comment that says why |
 | `tx0/go:undocumented-exported` | strict | warning | fast | maintainability | an exported function, method or type has no doc comment |
+| `tx0/go:context-todo-left` | all | note | fast | smell | `context.TODO()` is left in library code, where the caller's context belongs |
 | `tx0/go:empty-comment` | all | warning | fast | style | a block comment has no text |
 | `tx0/go:missing-license-header` | all | note | fast | maintainability | a file has no copyright or license notice before its package clause |
 
@@ -7491,6 +7514,7 @@ Django models, forms and views.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/python:django-field-mutable-default` | strict | warning | fast | bug | a Django model field has a list, dict or set as its default, which every instance shares |
 | `tx0/python:django-nullable-text-field` | strict | note | fast | smell | a Django text field allows `NULL`, so an empty value can be stored in two ways |
 | `tx0/python:django-model-without-str` | all | note | fast | style | a Django model defines no `__str__`, so the admin and shell show it as `Model object (1)` |
 
