@@ -52,7 +52,16 @@ impl Rule for AssertTuple {
             }
             let fixed = match elements.as_slice() {
                 [condition, message] if stmt.children().count() == 1 && message.kind() == STRING_LIT => {
-                    Some(format!("{}, {}", cx.text_of(*condition), cx.text_of(*message)))
+                    // Without the parentheses, a part that spans lines needs its own, and
+                    // `assert(` needs a space so that `assert` stays a keyword.
+                    let part = |n: SyntaxNode<'_>| {
+                        let written = cx.text_of(n);
+                        if written.contains('\n') { format!("({written})") } else { written.to_owned() }
+                    };
+                    let start = test.text_range().start as usize;
+                    let spaced = cx.text()[..start].ends_with(|c: char| c.is_whitespace());
+                    let space = if spaced { "" } else { " " };
+                    Some(format!("{space}{}, {}", part(*condition), part(*message)))
                 }
                 _ => None,
             };
