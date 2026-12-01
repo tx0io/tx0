@@ -287,6 +287,8 @@ mod long_line;
 mod mass_assignment_from_request_body;
 mod merge_without_prototype_guard;
 mod nested_switch;
+mod next_image_any_host;
+mod next_image_svg_without_csp;
 mod password_in_token_payload;
 mod react;
 mod redirect_to_page_url_value;
@@ -845,6 +847,8 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(password_in_token_payload::PasswordInTokenPayload::new()),
         Box::new(stack_trace_in_response::StackTraceInResponse::new()),
         Box::new(mass_assignment_from_request_body::MassAssignmentFromRequestBody::new()),
+        Box::new(next_image_any_host::NextImageAnyHost::new()),
+        Box::new(next_image_svg_without_csp::NextImageSvgWithoutCsp::new()),
         Box::new(hardcoded_ip_address::HardcodedIpAddress::new()),
     ]
 }
