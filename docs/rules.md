@@ -70,6 +70,7 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 | `tx0/ts:xml-external-entities` | recommended | warning | fast | security, cwe-611 | an XML parser is configured to expand external entities |
 | `tx0/ts:xpath-from-request` | recommended | warning | deep | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
 | `tx0/ts:bare-program-name` | strict | warning | fast | security | a program is started by its bare name, so whichever file of that name comes first on `PATH` runs |
+| `tx0/ts:merge-without-prototype-guard` | strict | warning | fast | security, cwe-1321 | a recursive merge copies every key, `__proto__` included, so input can change `Object.prototype` |
 | `tx0/ts:nosql-operator-from-request` | strict | warning | fast | security, cwe-943 | a database filter takes a request value as it is, which can carry query operators |
 | `tx0/ts:request-value-logged` | strict | warning | deep | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 
@@ -487,6 +488,7 @@ Redirects to locations from input.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/ts:open-redirect` | recommended | warning | deep | security, cwe-601 | a handler redirects to a location taken from the request without a check |
+| `tx0/ts:redirect-to-page-url-value` | strict | warning | fast | security, cwe-601 | the page navigates to an address read from its own URL without a check |
 
 #### Java
 
@@ -577,7 +579,9 @@ Weak algorithms, keys and randomness, and TLS without verification.
 | `tx0/ts:tls-verification-disabled` | recommended | warning | fast | security, cwe-295 | certificate verification of a TLS connection is turned off |
 | `tx0/ts:weak-key-size` | recommended | warning | fast | security, cwe-326 | an RSA or DSA key pair is generated with fewer than 2048 bits |
 | `tx0/ts:weak-tls-version` | recommended | warning | fast | security, cwe-326 | a TLS connection allows SSL 3.0, TLS 1.0 or TLS 1.1 |
+| `tx0/ts:jwt-decoded-without-verify` | strict | warning | fast | security, cwe-347 | a JSON web token from a request is decoded without verifying its signature |
 | `tx0/ts:password-hashed-with-digest` | strict | warning | fast | security, cwe-916 | a password goes into a fast general-purpose hash such as SHA-256 instead of a password hash |
+| `tx0/ts:weak-password-hash-cost` | strict | warning | fast | security, cwe-916 | passwords are hashed with a work factor low enough to make guessing cheap |
 
 #### Java
 
@@ -804,6 +808,8 @@ Authentication, sessions, cookies, CSRF, permissions and privileges.
 | `tx0/ts:message-origin-unchecked` | recommended | warning | fast | security, cwe-346 | a window `message` handler never reads where the event came from |
 | `tx0/ts:post-message-any-origin` | recommended | warning | fast | security, cwe-345 | `postMessage` sends data to whatever origin the target window has, with `"*"` |
 | `tx0/ts:asks-device-permission` | strict | warning | fast | security | the page asks for the user's location, camera, microphone or permission to notify |
+| `tx0/ts:mass-assignment-from-request-body` | strict | warning | fast | security, cwe-915 | a database record is created or updated from the whole body of a request |
+| `tx0/ts:session-cookie-without-secure` | strict | warning | fast | security, cwe-614 | the session cookie of `express-session` is left without `secure`, so it also travels over plain HTTP |
 | `tx0/ts:token-expiry-ignored` | strict | warning | fast | security, cwe-613 | a JSON web token is verified without checking its expiry |
 | `tx0/ts:token-without-expiry` | strict | warning | fast | security, cwe-613 | a JSON web token is signed without an expiry, so it stays valid for good |
 
@@ -1426,6 +1432,9 @@ Secrets and personal data in logs, responses and shared storage.
 |---|---|---|---|---|---|
 | `tx0/ts:unsafe-referrer-policy` | default | warning | fast | security, cwe-200 | the referrer policy sends the full URL of pages to other sites, also over plain HTTP |
 | `tx0/ts:dotfiles-served` | recommended | warning | fast | security, cwe-538 | a static file server is told to serve files whose names start with a dot |
+| `tx0/ts:password-in-token-payload` | strict | warning | fast | security, cwe-200 | a password or password hash is put into the readable payload of a JSON web token |
+| `tx0/ts:secret-in-public-env-variable` | strict | warning | fast | security, cwe-200 | a secret is read from an environment variable that the build copies into the code sent to browsers |
+| `tx0/ts:stack-trace-in-response` | strict | warning | fast | security, cwe-209 | the stack trace of an error is sent to the client |
 
 #### Java
 
@@ -1631,6 +1640,7 @@ Requests, archives and allocations without limits.
 | `tx0/ts:regex-backtracking-on-input` | default | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 | `tx0/ts:large-request-body-limit` | recommended | warning | fast | security | a body parser accepts request bodies larger than 10 MB, which lets clients exhaust memory |
 | `tx0/ts:upload-without-size-limit` | recommended | warning | fast | security | a file upload handler is created without a limit on the size of files |
+| `tx0/ts:regexp-from-request` | strict | warning | fast | security, cwe-400, cwe-1333 | a regular expression is compiled from a value of an HTTP request |
 
 #### Java
 
@@ -1706,6 +1716,8 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | `tx0/ts:debug-error-handler` | recommended | warning | fast | security | an Express app installs the development error handler, which sends stack traces to clients |
 | `tx0/ts:proxy-forwards-client-ip` | recommended | warning | fast | security | a proxy is configured to forward the client's IP address to the server behind it |
 | `tx0/ts:security-header-disabled` | recommended | warning | fast | security, cwe-693 | a protective response header of helmet is turned off |
+| `tx0/ts:cors-reflects-origin-with-credentials` | strict | warning | fast | security, cwe-942 | CORS allows credentials for whatever origin asks, so any site can act with the user's cookies |
+| `tx0/ts:electron-unsafe-web-preferences` | strict | warning | fast | security, cwe-693 | an Electron window gives its pages Node or turns off a protection between page and system |
 | `tx0/ts:hardcoded-ip-address` | strict | warning | fast | security, cwe-547 | an IP address is written into the source as a string literal |
 
 #### Java
@@ -2979,6 +2991,7 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/ts:unindented-conditional-body` | recommended | warning | fast | bug | the braceless body of an `if` or loop is on the next line but not indented, so it reads as the next statement |
 | `tx0/ts:duplicate-condition` | strict | warning | fast | bug | a condition of an if-else chain repeats an earlier one |
 | `tx0/ts:inconsistent-return` | strict | warning | fast | bug | a function returns a value on some paths and nothing on others |
+| `tx0/ts:inequality-or-always-true` | strict | warning | fast | bug | a value is tested to differ from one value or from another, which every value does |
 | `tx0/ts:instance-replaced-by-return` | strict | warning | fast | bug | a `return` with a value in a constructor replaces or drops the new instance |
 | `tx0/ts:unreachable-code` | strict | warning | fast | bug | code that can never run |
 | `tx0/ts:wrong-loop-direction` | strict | warning | fast | bug | a loop steps its counter away from the bound of its condition |
@@ -4094,6 +4107,7 @@ Indexes, iteration, keys and the contents of collections.
 | `tx0/ts:sparse-array` | recommended | warning | fast | bug | an array literal has a hole between two elements |
 | `tx0/ts:click-without-key-handler` | strict | warning | fast | bug | an element that is not a control reacts to clicks but not to the keyboard |
 | `tx0/ts:element-content-conflict` | strict | error | fast | bug | a JSX element has children together with `dangerouslySetInnerHTML`, or is a void element with children |
+| `tx0/ts:loop-index-past-end` | strict | warning | fast | bug | a loop runs while its index is `<=` the `length` and reads the element one past the end |
 | `tx0/ts:set-state-reads-state` | strict | warning | fast | bug | `this.setState` computes the new state from `this.state`, which may be outdated |
 
 #### Java
@@ -6102,6 +6116,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/ts:test-sleeps-fixed-time` | recommended | warning | fast | smell | a test waits for a fixed time instead of for the condition it needs |
 | `tx0/ts:ui-test-debug-call` | recommended | warning | fast | smell | a UI test pauses or dumps state with a debugging call left in it |
 | `tx0/ts:combined-assertion` | strict | warning | fast | smell | one assertion checks several conditions joined with `&&`, so a failure does not say which one |
+| `tx0/ts:contradictory-range-test` | strict | warning | fast | bug | two tests joined with `&&` exclude each other, so the condition is never true |
 | `tx0/ts:skipped-test` | strict | warning | fast | smell | a test or suite is skipped, so it passes without running |
 | `tx0/ts:throw-assertion-without-error` | strict | warning | fast | smell | an assertion that code throws accepts any error, not the one expected |
 | `tx0/ts:angle-bracket-assertion` | all | warning | fast | style | a type assertion is written `<T>value` instead of `value as T` |

@@ -134,3 +134,104 @@ pub(super) fn ends_with(path: &[&[u8]], names: &[&str]) -> bool {
     path.len() >= names.len()
         && path[path.len() - names.len()..].iter().zip(names).all(|(a, b)| *a == b.as_bytes())
 }
+
+/// What an expression names through the imports of the file: `jsonwebtoken.decode` for
+/// `jwt.decode` after `import jwt from "jsonwebtoken"`, or for `decode` after
+/// `const { decode } = require("jsonwebtoken")`. `None` for names declared otherwise.
+pub(super) fn qualified(scopes: &crate::scope::Scopes<'_>, expr: SyntaxNode<'_>) -> Option<String> {
+    let expr = unparen(expr);
+    if expr.kind() == NAME_REF {
+        let crate::scope::Target::Variable(var) = scopes.resolve(expr) else { return None };
+        let mut bindings = scopes.bindings(var);
+        let (Some(binding), None) = (bindings.next(), bindings.next()) else { return None };
+        return crate::lower::import_qual(binding.kind, binding.node, binding.name);
+    }
+    if expr.kind() == MEMBER_EXPR {
+        let mut out = qualified(scopes, expr.first_child()?)?;
+        out.push('.');
+        out.push_str(std::str::from_utf8(expr.last_token()?.text()).ok()?);
+        return Some(out);
+    }
+    None
+}
+
+/// The initializer of the variable a name refers to, when it is declared once as a plain
+/// name with an initializer and never assigned again: a `const`, or a `let` or `var`
+/// without other writes.
+pub(super) fn single_value<'a>(
+    scopes: &crate::scope::Scopes<'a>,
+    name: SyntaxNode<'_>,
+) -> Option<SyntaxNode<'a>> {
+    use crate::scope::{BindingKind, Target};
+    let Target::Variable(var) = scopes.resolve(unparen(name)) else { return None };
+    let mut bindings = scopes.bindings(var);
+    let (Some(binding), None) = (bindings.next(), bindings.next()) else { return None };
+    match binding.kind {
+        BindingKind::Const => {}
+        BindingKind::Let | BindingKind::Var => {
+            if scopes.references(var).any(|r| r.access.writes() && r.token != binding.name) {
+                return None;
+            }
+        }
+        _ => return None,
+    }
+    if binding.node.kind() != tx0_ts::kind::DECLARATOR {
+        return None;
+    }
+    let mut parts = binding.node.children();
+    parts.next().filter(|n| n.kind() == tx0_ts::kind::NAME)?;
+    parts.last().filter(|n| n.kind() != tx0_ts::kind::TYPE_ANNOTATION && n.kind() != tx0_ts::kind::NAME)
+}
+
+/// The part of an HTTP request an expression reads as it is, such as `body` for
+/// `req.body.role` or `query` for `request.query`: a member path from `req` or `request`
+/// (or `ctx.request`) through `body`, `query`, `params`, `headers` or `cookies`, directly
+/// or through a `const` that holds one, including a field destructured from it as in
+/// `const { q } = req.query`. `members` is the least number of names after the part.
+pub(super) fn request_part(
+    scopes: &crate::scope::Scopes<'_>,
+    expr: SyntaxNode<'_>,
+    members: usize,
+) -> Option<&'static str> {
+    use crate::scope::{BindingKind, Target};
+    let expr = unparen(expr);
+    let names = path(expr)?;
+    let rest: Vec<&[u8]> = match names.as_slice() {
+        [b"ctx", b"request", rest @ ..] | [b"req" | b"request", rest @ ..] => rest.to_vec(),
+        [_] if expr.kind() == NAME_REF => {
+            let Target::Variable(var) = scopes.resolve(expr) else { return None };
+            let mut bindings = scopes.bindings(var);
+            let (Some(binding), None) = (bindings.next(), bindings.next()) else { return None };
+            if binding.kind != BindingKind::Const || binding.node.kind() != tx0_ts::kind::DECLARATOR {
+                return None;
+            }
+            let pattern = binding.node.first_child()?;
+            let init = binding.node.children().last().map(unparen)?;
+            if pattern.kind() == tx0_ts::kind::NAME {
+                return request_part(scopes, init, members);
+            }
+            let element =
+                binding.name.parent().ancestors().find(|a| a.kind() == tx0_ts::kind::BINDING_ELEMENT)?;
+            if pattern.kind() != tx0_ts::kind::OBJECT_PATTERN
+                || element.parent() != Some(pattern)
+                || element.text().starts_with(b"...")
+            {
+                return None;
+            }
+            return request_part(scopes, init, members.saturating_sub(1));
+        }
+        _ => return None,
+    };
+    let (part, after) = rest.split_first()?;
+    if after.len() < members {
+        return None;
+    }
+    match *part {
+        b"body" => Some("body"),
+        b"query" => Some("query"),
+        b"params" => Some("params"),
+        b"headers" => Some("headers"),
+        b"cookies" => Some("cookies"),
+        _ => None,
+    }
+}
