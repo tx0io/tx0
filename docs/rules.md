@@ -86,6 +86,7 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 | `tx0/java:xpath-from-request` | recommended | warning | deep | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
 | `tx0/java:command-path-lookup` | strict | warning | fast | security, cwe-426 | an operating system command is started by a bare name, found through the PATH |
 | `tx0/java:reflective-class-load` | strict | warning | fast | security, cwe-470 | a class is loaded by a name computed at run time |
+| `tx0/java:request-value-evaluated` | strict | warning | deep | security, cwe-94 | a value taken from an HTTP request is run as code: an expression, a script or a template |
 | `tx0/java:request-value-in-header` | strict | warning | deep | security, cwe-113 | a response header is set from a value taken from an HTTP request |
 | `tx0/java:request-value-logged` | strict | warning | deep | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 
@@ -391,6 +392,7 @@ Input written into pages without the encoding of its place.
 | `tx0/html:javascript-url` | recommended | warning | fast | security | a URL attribute runs script through a javascript: URL |
 | `tx0/html:sandbox-escape` | recommended | warning | fast | security | an iframe sandbox allows scripts and the same origin together |
 | `tx0/html:inline-event-handler` | strict | warning | fast | security, maintainability | an event handler is written inline in an attribute |
+| `tx0/html:unescaped-request-value-in-template` | strict | warning | fast | security, cwe-79 | a Thymeleaf template writes a value from the request into the page without escaping it |
 
 #### CSS, SCSS and Less
 
@@ -1001,6 +1003,7 @@ Credentials and keys written into code and files.
 | `tx0/java:hardcoded-database-key` | default | warning | fast | security, cwe-321 | an encrypted mobile database is opened with a key written into the code, which anyone with the app can read |
 | `tx0/java:hardcoded-credential` | recommended | warning | fast | security, cwe-798 | a password or secret is written in the source as a string literal |
 | `tx0/java:static-aws-key-pair` | recommended | warning | fast | security, cwe-798 | AWS credentials are built from a fixed access key and secret, which stay valid until someone revokes them |
+| `tx0/java:sample-user-in-code` | strict | warning | fast | security, cwe-798 | a user with a password written in the code is made with `User.withDefaultPasswordEncoder()` |
 
 #### Kotlin
 
@@ -1482,6 +1485,8 @@ Secrets and personal data in logs, responses and shared storage.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/actions:secret-printed` | recommended | warning | fast | security, cwe-532 | A script prints a secret to the log |
+| `tx0/spring:actuator-exposes-all` | recommended | warning | fast | security, cwe-200 | Every Spring Boot actuator endpoint is exposed over the web, heap dumps and configuration included |
+| `tx0/spring:stack-trace-in-errors` | strict | warning | fast | security, cwe-209 | Error responses always include the stack trace of the exception |
 
 #### Terraform
 
@@ -1723,6 +1728,7 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | `tx0/kotlin:cors-allows-any-origin` | recommended | warning | fast | security, cwe-942 | cross-origin requests are allowed from every origin |
 | `tx0/kotlin:insecure-build-repository` | recommended | warning | fast | security, cwe-494, cwe-319 | a build repository or cache is reached over plain HTTP, so what it hands out can be replaced on the way |
 | `tx0/kotlin:webview-debugging-enabled` | recommended | warning | fast | security, android, cwe-489 | remote debugging of web views is turned on unconditionally |
+| `tx0/kotlin:debuggable-release-build` | strict | warning | fast | security, android, cwe-489 | the release build type of an Android app is made debuggable |
 | `tx0/kotlin:hardcoded-ip-address` | strict | warning | fast | security, cwe-1051 | a string literal holds a public network address |
 
 #### C
@@ -1784,6 +1790,7 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | `tx0/actions:checkout-persists-credentials` | strict | note | fast | security | actions/checkout leaves the job's token in the repository's git configuration |
 | `tx0/actions:missing-permissions` | strict | note | fast | security | A workflow does not set the permissions of its token, so it gets the repository's default |
 | `tx0/actions:secrets-inherit` | strict | note | fast | security | A job passes every secret of the repository to a reusable workflow |
+| `tx0/spring:h2-console-enabled` | strict | warning | fast | security, cwe-489 | The H2 database console is switched on in a configuration that is not for development |
 
 #### Terraform
 
@@ -2082,6 +2089,8 @@ Files, connections, cancel functions and other resources that are not released.
 |---|---|---|---|---|---|
 | `tx0/java:unclosed-resource` | default | warning | fast | bug, cwe-772 | a file, socket or archive is opened into a local variable and never closed nor handed on |
 | `tx0/java:resource-open-on-return` | recommended | warning | fast | bug, cwe-772 | a resource the method closes on some paths is still open on a path that returns |
+| `tx0/java:unclosed-jdbc-resource` | recommended | warning | fast | bug, resources, cwe-772 | a JDBC statement or connection is opened and never closed nor handed on |
+| `tx0/java:unclosed-stream-in-chain` | recommended | warning | fast | bug, resources, cwe-775 | a stream or reader is opened and used in one expression, so nothing ever closes it |
 | `tx0/java:session-attributes-never-cleared` | strict | warning | fast | bug, resources | a Spring controller keeps model attributes in the session but never calls `setComplete()` to remove them |
 
 #### Kotlin
@@ -2529,6 +2538,7 @@ Races, locks, threads, goroutines, coroutines and async code.
 | `tx0/csharp:volatile-compound` | recommended | warning | fast | bug | a `volatile` field is updated with `++`, `--` or a compound assignment, which is not atomic |
 | `tx0/csharp:double-checked-lock-not-volatile` | strict | warning | fast | bug, cwe-609 | a field is initialized with double-checked locking but is not `volatile`, so another thread can see it half built |
 | `tx0/csharp:mismatched-unlock` | strict | warning | fast | bug, concurrency | a reader-writer lock is released in another mode than the one the method took it in |
+| `tx0/csharp:value-task-consumed-twice` | strict | error | fast | bug, async | a `ValueTask` is awaited or read more than once, which its contract forbids |
 
 #### C++
 
@@ -2797,6 +2807,7 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | `tx0/java:odd-remainder` | recommended | warning | fast | bug | an odd check compares `% 2` with 1, which fails for negative numbers |
 | `tx0/java:repeated-alternation-overflow` | recommended | warning | fast | bug | a regular expression repeats a group of single-character alternatives without bound, which recurses once per character and overflows the stack on long input |
 | `tx0/java:sign-extended-byte` | recommended | warning | fast | bug | a signed byte is combined with shifted bits without a mask, so its sign bits overwrite them |
+| `tx0/java:compared-with-nan` | strict | error | fast | bug | a value is compared with `NaN`, which equals nothing, itself included |
 | `tx0/java:division-by-zero-across-calls` | all | warning | deep | bug, cwe-369 | an integer divisor is zero through a call: 0 passed to a parameter that divides on every path |
 
 #### Kotlin
@@ -3725,6 +3736,7 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/java:duplicate-lifecycle-method` | recommended | warning | fast | bug | a test class has two setup or teardown methods of the same kind, which run in no fixed order |
 | `tx0/java:exposed-static-state` | recommended | warning | fast | smell, security, cwe-500, cwe-582 | a `public static` field can be reassigned, or holds an array whose elements anyone can change |
 | `tx0/java:format-arguments` | recommended | warning | fast | bug | a format string and its arguments do not match |
+| `tx0/java:format-conversion-mismatch` | recommended | error | fast | bug | a format conversion gets an argument of a type it does not take, so the call throws |
 | `tx0/java:ignored-status-result` | recommended | warning | fast | bug | a method that reports failure through its result is called and the result is dropped |
 | `tx0/java:self-call-skips-proxy` | recommended | warning | fast | bug | a method calls a transactional, async, cached or retried method of its own class, so the Spring proxy and its annotation are skipped |
 | `tx0/java:unknown-group-name` | recommended | warning | fast | bug | a matcher asks for a named group that none of the regular expressions of its method defines, which throws at run time |
@@ -6137,6 +6149,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/java:clock-in-test` | strict | warning | fast | smell | a test reads the system clock, so its outcome can depend on when it runs |
 | `tx0/java:disabled-test-without-reason` | strict | warning | fast | maintainability | a test is switched off with `@Disabled` or `@Ignore` without a reason |
 | `tx0/java:fixed-wait-in-test` | strict | warning | fast | smell | a test waits with `Thread.sleep`, which makes it slow and still fails when the machine is slower than expected |
+| `tx0/java:float-assertion-without-delta` | strict | error | fast | bug, test | a JUnit 4 `assertEquals` of floating-point numbers has no delta, so it always fails |
 | `tx0/java:generic-assertion-for-specific` | strict | warning | fast | style | `assertTrue` or `assertFalse` checks an equality, nullness or identity that a dedicated assertion reports with both values |
 | `tx0/java:javadoc-test-tag` | strict | warning | fast | maintainability | a test is configured through `@testng.` tags in a comment, which current TestNG no longer reads |
 | `tx0/java:junit4-test-import` | strict | warning | fast | maintainability | a test uses the annotations of JUnit 4, whose successor JUnit 5 runs tests with more features and no longer develops the old ones |
