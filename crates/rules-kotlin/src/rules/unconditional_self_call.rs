@@ -3,13 +3,16 @@ use tx0_kotlin::kind::*;
 use tx0_rule::{Context, Rule};
 
 use super::info;
+use crate::scope::{Scopes, VarKind};
 use crate::syntax::*;
 
 /// `fun size(): Int = size()` and a function whose first statement is a call to itself with
 /// the same arguments recurse until the stack overflows. This is often a member that meant
 /// to delegate to a field or to `super`. Functions with annotations, `expect` and `actual`
 /// functions, and names that the file also imports are left out, as the call may pick
-/// another function of the same name.
+/// another function of the same name. So are calls whose name is a parameter or local
+/// variable in scope, as `override fun decode(v) = decode(v)` inside a function
+/// that takes a lambda `decode`: in Kotlin the nearer name wins, and that is no recursion.
 pub(crate) struct UnconditionalSelfCall(RuleInfo);
 
 impl UnconditionalSelfCall {
@@ -37,6 +40,7 @@ impl Rule for UnconditionalSelfCall {
 
     fn check(&self, cx: &mut Context<'_>) {
         let imports = Imports::of(cx);
+        let scopes = Scopes::of(cx);
         let mut counts = std::collections::BTreeMap::new();
         for decl in cx.nodes_of(FUN_DECL) {
             if let Some(name) = name_of(decl) {
@@ -65,6 +69,11 @@ impl Rule for UnconditionalSelfCall {
             if call.callee.kind() != NAME_REF || call.name() != Some(name) || !call.lambdas().is_empty() {
                 continue;
             }
+            if scopes.var_of(call.callee).is_some_and(|v| v.kind != VarKind::Function)
+                || shadowed(decl, call.node, name)
+            {
+                continue;
+            }
             let params: Vec<_> = params(decl).iter().filter_map(|p| name_of(*p)).collect();
             let args = call.args();
             let same = args.len() == params.len()
@@ -78,4 +87,21 @@ impl Rule for UnconditionalSelfCall {
                 .emit();
         }
     }
+}
+
+/// Whether a parameter of a function or lambda around the call, or a local variable declared
+/// in a block around it, has the name, so that the call reaches that and
+/// not the function.
+fn shadowed(decl: tx0_syntax::SyntaxNode<'_>, call: tx0_syntax::SyntaxNode<'_>, name: &str) -> bool {
+    let named = |n: tx0_syntax::SyntaxNode<'_>| name_of(n) == Some(name);
+    call.ancestors().any(|a| {
+        let kind = a.kind();
+        if kind == FUN_DECL || kind == LAMBDA_EXPR {
+            return a.descendants().filter(|p| p.kind() == PARAM).any(|p| {
+                named(p) && p.ancestors().find(|o| o.kind() == FUN_DECL || o.kind() == LAMBDA_EXPR) == Some(a)
+            });
+        }
+        // Local variables; the properties of a class do not hide its functions.
+        a != decl && kind == BLOCK && a.children().any(|c| c.kind() == PROPERTY_DECL && named(c))
+    })
 }
