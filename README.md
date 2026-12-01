@@ -512,7 +512,8 @@ Attributes and comments of other tools, such as `#[allow(...)]` in Rust or `# no
 Python, do not apply to tx0 rules; write `// tx0: ignore[...]` or `# tx0: ignore[...]`.
 A finding inside a string over several lines, such as a raw string, is suppressed by a
 comment for the line the string starts on, one in a start tag over several lines or a
-`#define` with continued lines by a comment before it. In files whose comment syntax tx0
+`#define` with continued lines by a comment before it. Helm templates take
+`{{- /* tx0: ... */}}` and Twig `{# tx0: ... #}`. In files whose comment syntax tx0
 does not know, such as JSON, CSV, plain text or MDX, `tx0 suppress` writes nothing and
 names an `[[overrides]]` entry for `tx0.toml` instead.
 
