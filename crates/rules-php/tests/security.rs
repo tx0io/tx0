@@ -167,6 +167,77 @@ function back()
 }
 
 #[test]
+fn checks_for_emptiness_do_not_clean_input() {
+    example(
+        "redirect-from-request",
+        r#"<?php
+if (array_key_exists('redirect', $_GET) && $_GET['redirect'] != "") {
+    header('location: ' . $_GET['redirect']); // want "request input from `$_GET` reaches the redirect"
+}
+if ($_GET['next'] !== '' && $_GET['next'] !== null) {
+    header('Location: ' . $_GET['next']); // want "request input from `$_GET` reaches the redirect"
+}
+$to = $_GET['to'];
+if ($to == '' || $to == false) {
+    exit;
+}
+header('Location: ' . $to); // want "request input from `$_GET` reaches the redirect"
+$page = $_GET['page'];
+if ($page !== 'home') {
+    exit;
+}
+header('Location: /' . $page);
+if ($_GET['back'] === 'home') {
+    header('Location: /' . $_GET['back']);
+}
+if ($_GET['back'] != 'home') {
+    header('Location: /' . $_GET['back']); // want "request input from `$_GET` reaches the redirect"
+}
+"#,
+    );
+    example(
+        "echo-request-input",
+        r#"<?php
+if ($_GET['q'] != NULL) {
+    echo 'Hello ' . $_GET['q']; // want "request input from `$_GET` reaches the page"
+}
+if (ctype_alnum($_GET['q'])) {
+    echo 'Hello ' . $_GET['q'];
+}
+"#,
+    );
+    example(
+        "command-from-request",
+        r#"<?php
+if ($_GET['c'] !== "") {
+    system('ping ' . $_GET['c']); // want "request input from `$_GET` reaches the shell command"
+}
+if (filter_var($_GET['c'], FILTER_VALIDATE_IP)) {
+    system('ping ' . $_GET['c']);
+}
+"#,
+    );
+    example(
+        "sql-from-request",
+        r#"<?php
+function find($db)
+{
+    $id = $_GET['id'];
+    if ($id != "") {
+        mysqli_query($db, "SELECT * FROM users WHERE id = " . $id); // want "request input from `$_GET` reaches the SQL query"
+    }
+    if (is_numeric($id)) {
+        mysqli_query($db, "SELECT * FROM users WHERE id = " . $id);
+    }
+    if ($id === '0') {
+        mysqli_query($db, "SELECT * FROM users WHERE id = " . $id);
+    }
+}
+"#,
+    );
+}
+
+#[test]
 fn path_from_request() {
     example(
         "path-from-request",
