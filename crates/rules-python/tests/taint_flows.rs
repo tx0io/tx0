@@ -356,3 +356,47 @@ async def restore(request: web.Request) -> web.Response:
         )],
     );
 }
+
+#[test]
+fn starlette_and_pyramid_requests() {
+    project_example(
+        "request-value-in-command",
+        &[(
+            "asgi.py",
+            r#"
+import subprocess
+
+from starlette.requests import Request
+
+
+async def app(scope, receive, send):
+    request = Request(scope, receive)
+    host = request.query_params["host"]
+    subprocess.run(f"ping -c 1 {host}", shell=True)  # want "input reaches a command through `subprocess.run`"
+    subprocess.run(["ping", "-c", "1", request.method])
+"#,
+        )],
+    );
+    project_example(
+        "request-value-in-command",
+        &[(
+            "views.py",
+            r#"
+import os
+
+from pyramid.view import view_config
+
+
+@view_config(route_name="ping", renderer="json")
+def ping(request):
+    os.system("ping -c 1 " + request.params["host"])  # want "input reaches a command through `os.system`"
+    os.system("ping -c 1 " + request.matchdict["host"])  # want "input reaches a command through `os.system`"
+    return {}
+
+
+def helper(request):
+    os.system("ping -c 1 " + request.params["host"])
+"#,
+        )],
+    );
+}
