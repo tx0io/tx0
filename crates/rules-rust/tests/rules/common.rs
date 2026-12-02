@@ -4,7 +4,7 @@
 use std::fmt::Write as _;
 
 use tx0_rule::Rule;
-use tx0_rule::testing::{Variant, check_example, check_variants};
+use tx0_rule::testing::{Setup, Variant, check_example, check_example_as, check_variants, check_variants_as};
 use tx0_rust_rules::{pack_with, rules};
 
 pub(crate) fn rule(name: &str) -> Box<dyn Rule> {
@@ -39,6 +39,18 @@ pub(crate) fn example_where_lines_matter(name: &str, text: &str) {
 /// variants.
 pub(crate) fn example_exact(name: &str, text: &str) {
     example_with(name, text, &[]);
+}
+
+/// Checks a rule on an annotated example, with its variants, for a crate whose oldest Rust
+/// is 1.`minor`, as the project fact of `Cargo.toml` gives it.
+pub(crate) fn example_from(name: &str, minor: &str, text: &str) {
+    let tree = tx0_rust::parse(text.as_bytes());
+    assert!(tree.errors().is_empty(), "the example is not valid Rust: {:?}", tree.errors());
+    let rule = rule(name);
+    let pack = pack_with(Vec::new());
+    let setup = Setup { path: "a.rs", project: Some(minor), ..Setup::default() };
+    check_example_as(&pack, rule.as_ref(), text, &setup);
+    check_variants_as(&pack, rule.as_ref(), text, VARIANTS, &setup);
 }
 
 fn example_with(name: &str, text: &str, variants: &[Variant]) {
