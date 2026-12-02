@@ -16,11 +16,11 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `security/deserialization` | objects read from untrusted data with formats that run code | 1 | 5 | 1 | 6 | 1 | | 3 | | 4 | | | | | | | | | | | 21 | 5/12/4/0 | 16/0/5 |
 | `security/open-redirect` | redirects to locations from input | 1 | 1 | 2 | 1 | 1 | | 2 | | 1 | | | | | | | | | | | 9 | 0/7/2/0 | 3/0/6 |
 | `security/crypto` | weak algorithms, keys and randomness, and TLS without verification | 20 | 15 | 15 | 13 | 16 | 6 | 17 | 9 | 18 | 5 | 2 | 1 | | 28 | | 2 | 3 | 1 | 3 | 174 | 22/114/38/0 | 174/0/0 |
-| `security/authn-authz` | authentication, sessions, cookies, CSRF, permissions and privileges | 1 | 8 | 10 | 20 | 9 | 6 | 13 | 1 | 5 | 2 | 2 | 9 | | 15 | | 3 | | | 11 | 115 | 12/73/30/0 | 115/0/0 |
+| `security/authn-authz` | authentication, sessions, cookies, CSRF, permissions and privileges | 1 | 8 | 10 | 21 | 9 | 6 | 13 | 1 | 5 | 2 | 2 | 9 | | 15 | | 3 | | | 11 | 116 | 12/73/31/0 | 116/0/0 |
 | `security/secrets` | credentials and keys written into code and files | 5 | 4 | 6 | 5 | 3 | 2 | 3 | 1 | 2 | 1 | 1 | 2 | | 2 | 313 | 2 | 2 | | 2 | 356 | 144/199/13/0 | 356/0/0 |
 | `security/sensitive-data` | secrets and personal data in logs, responses and shared storage | 1 | 2 | 5 | 4 | 4 | 1 | 2 | 2 | 1 | 1 | | 3 | | 2 | | | 2 | | 3 | 33 | 2/21/10/0 | 33/0/0 |
 | `security/files` | file permissions, temporary files and checks raced by changes | 4 | 3 | 2 | 3 | 2 | 6 | 4 | 3 | 2 | 4 | 1 | | | | | 2 | | | | 36 | 4/27/5/0 | 36/0/0 |
-| `security/denial-of-service` | requests, archives and allocations without limits | 3 | 3 | 4 | 3 | | 3 | 3 | | 3 | 2 | | | | | | | | | | 24 | 2/14/4/4 | 24/0/0 |
+| `security/denial-of-service` | requests, archives and allocations without limits | 3 | 3 | 4 | 4 | | 3 | 3 | | 3 | 2 | | | | | | | | | | 25 | 2/14/5/4 | 25/0/0 |
 | `security/configuration` | debug modes, CORS, security headers, listening addresses, hidden characters, and the supply chain: dependency versions, repositories and the integrity of included code | 6 | 7 | 8 | 3 | 5 | 1 | 10 | 3 | 5 | | 2 | 10 | | 1 | | | 3 | | 7 | 71 | 6/37/28/0 | 71/0/0 |
 | `security/iac` | infrastructure written as code: public buckets, open policies, privileged containers, unencrypted storage | | 12 | 10 | | | | | | | | 3 | 27 | | 31 | | | | | | 83 | 4/49/30/0 | 83/0/0 |
 | `reliability/null-safety` | values that are null or nil where they are used | 10 | 3 | 5 | 11 | 4 | 7 | 2 | | 7 | 6 | | | | | | 11 | | | | 66 | 26/26/10/4 | 65/1/0 |
@@ -61,7 +61,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `frameworks/data-science` | NumPy, pandas, PyTorch and TensorFlow | | 12 | | | | | | | | | | | | | | | | | | 12 | 3/4/5/0 | 12/0/0 |
 | `frameworks/spring` | Spring applications and callbacks | | | | 2 | | | | | | | | | | | | | | | | 2 | 2/0/0/0 | 2/0/0 |
 | `frameworks/unity` | Unity scripts and their per-frame work | | | | | | | | | 7 | | | | | | | | | | | 7 | 2/3/2/0 | 7/0/0 |
-| All | | 322 | 458 | 580 | 699 | 282 | 373 | 329 | 233 | 345 | 291 | 43 | 81 | 1 | 90 | 313 | 201 | 134 | 83 | 61 | 4919 | | |
+| All | | 322 | 458 | 580 | 701 | 282 | 373 | 329 | 233 | 345 | 291 | 43 | 81 | 1 | 90 | 313 | 201 | 134 | 83 | 61 | 4921 | | |
 
 By tier counts default/recommended/strict/all; by depth fast/project/deep. Themes:
 
