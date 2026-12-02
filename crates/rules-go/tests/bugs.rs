@@ -210,6 +210,57 @@ func count(words []string) map[string]int {
 }
 
 #[test]
+fn nil_map_write_in_branches_and_fields() {
+    example(
+        "nil-map-write",
+        r#"package p
+
+type registry struct {
+	clients map[string]int
+	name    string
+}
+
+func branch(c bool, words []string) map[string]int {
+	var out map[string]int
+	if c {
+		out["k"] = 1 // want "`out` is nil here; writing to it panics"
+	}
+	var all map[string]int
+	for _, w := range words {
+		all[w]++ // want "`all` is nil here; writing to it panics"
+	}
+	var made map[string]int
+	if c {
+		made = map[string]int{}
+		made["k"] = 1
+	}
+	var checked map[string]int
+	if checked == nil {
+		checked = map[string]int{}
+	}
+	checked["k"] = 1
+	return out
+}
+
+func fields(u string) *registry {
+	var x registry
+	x.clients["a"] = 1 // want "`x.clients` is nil here; writing to it panics"
+	r := &registry{name: "main"}
+	r.clients[u] = 2 // want "`r.clients` is nil here; writing to it panics"
+	full := &registry{clients: map[string]int{}}
+	full.clients[u] = 3
+	other := &registry{}
+	other.init()
+	other.clients[u] = 4
+	return r
+}
+
+func (r *registry) init() { r.clients = map[string]int{} }
+"#,
+    );
+}
+
+#[test]
 fn untyped_constant_in_group() {
     example(
         "untyped-constant-in-group",

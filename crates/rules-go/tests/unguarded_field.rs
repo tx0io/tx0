@@ -86,3 +86,39 @@ func (c *Cache) Async() {
 "#,
     );
 }
+
+#[test]
+fn unguarded_field_after_a_locking_call() {
+    example(
+        "unguarded-field",
+        r#"package p
+
+import "sync"
+
+type Client struct {
+	mu      sync.Mutex
+	version int
+	address string
+}
+
+func (c *Client) Start() error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.version = 2
+	c.address = "localhost"
+	return nil
+}
+
+func (c *Client) Version() int {
+	if err := c.Start(); err != nil {
+		return 0
+	}
+	return c.version
+}
+
+func (c *Client) Address() string {
+	return c.address // want "`address` is read here without the mutex, but `Start` writes it while holding it"
+}
+"#,
+    );
+}

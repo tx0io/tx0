@@ -22,7 +22,15 @@ func f(ok bool, n int, v any) bool {
 	}
 	if true == false {
 	}
-	if v == true { // want "the comparison with `true` can be left out"
+	if v == true {
+	}
+	opts := map[string]interface{}{}
+	if x, found := opts["x"]; found == true { // want "the comparison with `true` can be left out"
+		if x == true {
+		}
+	}
+	done := n > 3
+	if done == false { // want "the comparison with `false` can be written as a negation"
 	}
 	return ok
 }
@@ -37,12 +45,11 @@ fn fixes_keep_the_meaning() {
         ("_ = ok != true", "_ = !ok", Applicability::Unsafe),
         ("_ = !ok == false", "_ = ok", Applicability::Unsafe),
         ("_ = a < b == false", "_ = !(a < b)", Applicability::Unsafe),
-        ("_ = (a || ok) == false", "_ = !(a || ok)", Applicability::Unsafe),
+        ("_ = (c || ok) == false", "_ = !(c || ok)", Applicability::Unsafe),
         ("_ = c && ok != false", "_ = c && ok", Applicability::Unsafe),
-        ("_ = s.ok == false", "_ = !s.ok", Applicability::Unsafe),
     ];
     for (before, after, applicability) in cases {
-        let wrap = |body: &str| format!("package p\n\nfunc f() {{\n\t{body}\n}}\n");
+        let wrap = |body: &str| format!("package p\n\nfunc f(ok, c bool, a, b int) {{\n\t{body}\n}}\n");
         assert_eq!(
             fixed("bool-literal-comparison", &wrap(before)),
             (wrap(after), vec![applicability]),

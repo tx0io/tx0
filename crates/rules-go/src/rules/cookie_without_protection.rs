@@ -14,7 +14,9 @@ use crate::syntax::unparen;
 ///
 /// A composite literal of `http.Cookie`, or of the session cookie `sessions.Options` of
 /// gorilla/sessions, resolved through the imports, is reported when it does not set
-/// `Secure`, or `HttpOnly`, to an expression other than `false`.
+/// `Secure`, or `HttpOnly`, to an expression other than `false`. A cookie that a client
+/// adds to a request with `AddCookie`, directly or through a variable, is left alone:
+/// `Secure` and `HttpOnly` mean something only in a response.
 pub(crate) struct CookieWithoutProtection(RuleInfo);
 
 impl CookieWithoutProtection {
@@ -26,7 +28,7 @@ impl CookieWithoutProtection {
             &["security", "cwe-614", "cwe-1004"],
             "a cookie is made without `Secure` or without `HttpOnly`",
         );
-        info.version = 2;
+        info.version = 3;
         Self(info)
     }
 }
@@ -61,6 +63,9 @@ impl Rule for CookieWithoutProtection {
             {
                 continue;
             }
+            if sent_by_client(literal) {
+                continue;
+            }
             let set = |field: &[u8]| {
                 literal
                     .child(LITERAL_VALUE)
@@ -86,4 +91,37 @@ impl Rule for CookieWithoutProtection {
                 .emit();
         }
     }
+}
+
+/// Whether a cookie literal is given to `AddCookie`, directly, through `&`, or through the
+/// variable it is declared as, which a client does to send it with a request.
+fn sent_by_client(literal: tx0_syntax::SyntaxNode<'_>) -> bool {
+    use tx0_go::kind::{AMP, ARG_LIST, CALL_EXPR, EXPR_LIST, NAME, SHORT_VAR_DECL, UNARY_EXPR};
+    let mut node = literal;
+    if let Some(parent) = node.parent().filter(|p| p.kind() == UNARY_EXPR && p.child_token(AMP).is_some()) {
+        node = parent;
+    }
+    let added = |call: tx0_syntax::SyntaxNode<'_>| {
+        crate::syntax::method_call(call).is_some_and(|(_, m)| m == b"AddCookie")
+    };
+    let parent = node.parent();
+    if parent.is_some_and(|p| p.kind() == ARG_LIST)
+        && parent.and_then(tx0_syntax::SyntaxNode::parent).is_some_and(added)
+    {
+        return true;
+    }
+    // `c := &http.Cookie{...}` then `req.AddCookie(c)` in the same function.
+    let Some(values) = parent.filter(|p| p.kind() == EXPR_LIST) else { return false };
+    let Some(decl) = values.parent().filter(|d| d.kind() == SHORT_VAR_DECL) else { return false };
+    let Some(name) =
+        decl.first_child().and_then(tx0_syntax::SyntaxNode::first_child).filter(|n| n.kind() == NAME)
+    else {
+        return false;
+    };
+    let Some(function) = crate::syntax::enclosing_function(decl) else { return false };
+    function.descendants().filter(|c| c.kind() == CALL_EXPR && added(*c)).any(|call| {
+        crate::syntax::arguments(call)
+            .iter()
+            .any(|a| crate::syntax::unparen(*a).kind() == NAME && a.text() == name.text())
+    })
 }
