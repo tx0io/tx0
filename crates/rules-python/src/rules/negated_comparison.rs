@@ -51,6 +51,11 @@ impl Rule for NegatedComparison {
             let Some(compare) = unary.first_child().map(unparen).filter(|c| c.kind() == COMPARE_EXPR) else {
                 continue;
             };
+            // `def __ne__(self, o): return not (self == o)`: the opposite operator would call the
+            // method itself, so `self != o` recurses forever
+            if in_comparison_method(unary) {
+                continue;
+            }
             let elements: Vec<Element<'_>> = compare.elements().collect();
             let ops: Vec<_> = elements
                 .iter()
@@ -75,4 +80,16 @@ impl Rule for NegatedComparison {
                 .emit();
         }
     }
+}
+
+/// The node is inside one of the methods that define a comparison operator.
+fn in_comparison_method(node: tx0_syntax::SyntaxNode<'_>) -> bool {
+    crate::api::enclosing_function(node)
+        .and_then(|def| def.child_token(tx0_python::kind::IDENT))
+        .is_some_and(|name| {
+            matches!(
+                name.text(),
+                b"__eq__" | b"__ne__" | b"__lt__" | b"__le__" | b"__gt__" | b"__ge__" | b"__contains__"
+            )
+        })
 }

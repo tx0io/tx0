@@ -137,6 +137,15 @@ def check(a, b, items):
     if not a is None:  # want "`is not` tests the opposite directly"
         return 3
     return not a < b or not a == b == 1 or a not in items
+
+
+class P:
+    # `self != o` here would call __ne__ again and recurse forever
+    def __ne__(self, o):
+        return not (self == o)
+
+    def __ge__(self, o):
+        return not (self < o)
 "#,
     );
     fixes(
