@@ -6,7 +6,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::{self, Scopes};
-use crate::syntax::{called, int_value, operator, unparen};
+use crate::syntax::{arguments, called, int_value, operator, unparen};
 
 /// `strings.Index(s, sub) != -1` asks for a position and throws it away; `strings.Contains(s,
 /// sub)` says what is meant. The same holds for `IndexByte`, `IndexRune` and `IndexAny`,
@@ -14,19 +14,22 @@ use crate::syntax::{called, int_value, operator, unparen};
 ///
 /// The call must be one of those functions of `strings` or `bytes`, resolved through the
 /// imports, compared as `!= -1`, `>= 0`, `== -1` or `< 0`. The fix writes the matching
-/// `Contains` call, negated where needed, and is safe; for `IndexByte`, whose argument is a
-/// byte where `Contains` takes a string, no fix is offered.
+/// `Contains` call, negated where needed, and is safe. `IndexByte` becomes `ContainsRune`,
+/// which looks for a rune: the two agree only for an ASCII byte, so only an `IndexByte`
+/// whose byte is an integer or rune literal below 0x80 is reported.
 pub(crate) struct IndexForContains(RuleInfo);
 
 impl IndexForContains {
     pub(crate) fn new() -> Self {
-        Self(info(
+        let mut info = info(
             "index-for-contains",
             Tier::All,
             Level::Warning,
             &["style"],
             "the result of `Index` is compared with -1 or 0 only to learn whether a text contains another",
-        ))
+        );
+        info.version = 2;
+        Self(info)
     }
 }
 
@@ -63,9 +66,16 @@ impl Rule for IndexForContains {
                 _ => continue,
             };
             let Some((b"strings" | b"bytes", function)) = called(&scopes, *call) else { continue };
+            // `IndexByte` finds a byte where `ContainsRune` looks for a rune; they agree for an
+            // ASCII byte given as a constant, which converts to either type.
+            if function == b"IndexByte"
+                && !arguments(*call).get(1).is_some_and(|b| ascii_constant(unparen(*b)))
+            {
+                continue;
+            }
             let replacement = match function {
-                b"Index" | b"IndexByte" => "Contains",
-                b"IndexRune" => "ContainsRune",
+                b"Index" => "Contains",
+                b"IndexByte" | b"IndexRune" => "ContainsRune",
                 b"IndexAny" => "ContainsAny",
                 _ => continue,
             };
@@ -77,15 +87,13 @@ impl Rule for IndexForContains {
                 cx.text_of(qualifier),
                 cx.text_of(args)
             );
-            let mut report = cx.report(compare, format!("this can be written as `{rewritten}`"));
-            if function != b"IndexByte" {
-                report = report.fix(
+            cx.report(compare, format!("this can be written as `{rewritten}`"))
+                .fix(
                     Applicability::Safe,
                     format!("call `{replacement}`"),
                     vec![replace(compare, rewritten.as_str())],
-                );
-            }
-            report.emit();
+                )
+                .emit();
         }
     }
 }
@@ -95,4 +103,23 @@ fn minus_one(expr: SyntaxNode<'_>) -> bool {
     expr.kind() == UNARY_EXPR
         && expr.child_token(MINUS).is_some()
         && expr.first_child().and_then(int_value) == Some(1)
+}
+
+/// Whether an expression is an integer or rune literal of an ASCII character.
+fn ascii_constant(expr: SyntaxNode<'_>) -> bool {
+    if let Some(value) = int_value(expr) {
+        return value < 0x80;
+    }
+    let Some(token) =
+        expr.first_token().filter(|t| expr.kind() == tx0_go::kind::LITERAL && t.kind() == tx0_go::kind::RUNE)
+    else {
+        return false;
+    };
+    let text = token.text();
+    let inner = text.strip_prefix(b"'").and_then(|t| t.strip_suffix(b"'")).unwrap_or_default();
+    match inner {
+        [c] => c.is_ascii(),
+        [b'\\', c] => b"abfnrtv\\'\"".contains(c) || *c == b'0',
+        _ => false,
+    }
 }
