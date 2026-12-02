@@ -14,6 +14,12 @@ impl CmpWithOrdering {
     fn run(cx: &mut Context<'_>) {
         for expr in cx.nodes_of(BIN_EXPR) {
             let Some(op) = operation(expr) else { continue };
+            // inside the comparison methods the suggested form would call the function itself
+            if expr.ancestors().find(|a| a.kind() == FN).is_some_and(|f| {
+                matches!(item_name(f), Some("eq" | "ne" | "partial_cmp" | "cmp" | "lt" | "le" | "gt" | "ge"))
+            }) {
+                continue;
+            }
             if op.operator != "==" && op.operator != "!=" {
                 continue;
             }
