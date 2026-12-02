@@ -422,3 +422,27 @@ def run():
         )],
     );
 }
+
+#[test]
+fn pillow_image_open() {
+    project_example(
+        "request-path-in-file-access",
+        &[(
+            "thumbs.py",
+            r#"
+import os
+
+from flask import request
+from PIL import Image
+
+UPLOAD_DIR = "/srv/uploads"
+
+
+def thumb():
+    image = Image.open(os.path.join(UPLOAD_DIR, request.args["file"]))  # want "input reaches a file path through `PIL.Image.open`"
+    image.thumbnail((128, 128))
+    return Image.open(os.path.join(UPLOAD_DIR, "default.png"))
+"#,
+        )],
+    );
+}

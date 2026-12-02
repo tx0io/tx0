@@ -204,6 +204,7 @@ sink         *.write_bytes                 receiver path
 sink         builtins.open                 arg0 path
 sink         io.open                       arg0 path
 sink         codecs.open                   arg0 path
+sink         PIL.Image.open                arg0 path
 sink         os.open                       arg0 path
 sink         os.remove                     arg0 path
 sink         os.unlink                     arg0 path
