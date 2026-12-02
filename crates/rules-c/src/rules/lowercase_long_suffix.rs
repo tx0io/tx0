@@ -49,6 +49,11 @@ impl Rule for LowercaseLongSuffix {
             if !suffix.contains(&b'l') || token.parent().kind() == tx0_syntax::SyntaxKind::ERROR {
                 continue;
             }
+            // `in##71l` pastes an identifier; `71l` is no number there.
+            let before = cx.text()[..token.text_range().start as usize].trim_end();
+            if before.ends_with("##") {
+                continue;
+            }
             let fixed: String = suffix.iter().map(|&b| if b == b'l' { 'L' } else { char::from(b) }).collect();
             let literal = String::from_utf8_lossy(text).into_owned();
             let start = token.text_range().start + u32::try_from(digits).unwrap_or(0);

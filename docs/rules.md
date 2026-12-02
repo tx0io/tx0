@@ -6865,7 +6865,7 @@ Idioms of the language and shorter ways to write the same.
 | `tx0/c:for-without-init-or-step` | strict | warning | fast | style | a `for` loop has a condition but neither an initialization nor a step, which a `while` says more plainly |
 | `tx0/c:include-after-code` | strict | warning | fast | style | an `#include` comes after the first function definition of the file |
 | `tx0/c:label-address` | strict | warning | fast | style | the address of a label is taken with `&&`, for a computed `goto`, an extension of GNU C |
-| `tx0/c:macro-defined-in-function` | strict | warning | fast | style | a macro is defined or removed inside the body of a function |
+| `tx0/c:macro-defined-in-function` | strict | warning | fast | style | a macro is defined inside the body of a function and not removed before it ends |
 | `tx0/c:mixed-logical-operators` | strict | warning | fast | style | `&&` and `\|\|` are mixed without parentheses |
 | `tx0/c:nested-function` | strict | warning | fast | style | a function is defined inside another function, an extension of GNU C |
 | `tx0/c:range-designator` | strict | warning | fast | style | an initializer names a range of array elements with `[a ... b]`, an extension of GNU C |

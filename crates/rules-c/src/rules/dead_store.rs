@@ -6,6 +6,7 @@ use tx0_rule::{Context, Rule};
 
 use super::info;
 use crate::flow::Flow;
+use crate::macros::MacroWords;
 
 /// `status = parse(buf); status = check(buf);`: a value is assigned to a local variable and
 /// no path reads it before the variable is assigned again or the function ends. Either
@@ -25,6 +26,9 @@ use crate::flow::Flow;
 /// something that may be a macro counts as read. Dead stores are often deliberate, as a
 /// result kept for a debugger or a value reset out of habit, so the rule is in the strict
 /// tier.
+///
+/// Left alone are variables that the body of a macro the function uses names, which may
+/// read them where it expands, and values cast to a vector type.
 pub(crate) struct DeadStore(RuleInfo);
 
 impl DeadStore {
@@ -52,6 +56,7 @@ impl Rule for DeadStore {
 
     fn check(&self, cx: &mut Context<'_>) {
         let flow = Flow::of(cx);
+        let macros = MacroWords::of(cx);
         let mut found = Vec::new();
         for body in flow.bodies() {
             let needed = needed_values(body);
@@ -63,6 +68,7 @@ impl Rule for DeadStore {
                 let Some(name) = info.name.map(|s| body.symbol(s)).filter(|n| !n.is_empty()) else {
                     continue;
                 };
+
                 if !matches!(info.def, Def::Inst { .. }) {
                     continue;
                 }
@@ -85,7 +91,14 @@ impl Rule for DeadStore {
                 let target = assign.first_child().map(crate::syntax::unparen);
                 let assigns_name =
                     target.is_some_and(|t| t.kind() == NAME_REF && t.text() == name.as_bytes());
-                if assigns_name && assign.children().nth(1) == Some(up) {
+                // A cast to a vector type, such as `(__vector unsigned short)`, is not
+                // read reliably, and neither are the uses after it.
+                let vector = cx.text_of(up).contains("vector ");
+                let in_macro = assign
+                    .ancestors()
+                    .find(|a| a.kind() == tx0_c::kind::FUNCTION_DEF)
+                    .is_some_and(|function| macros.mention_in(name.as_bytes(), function));
+                if assigns_name && assign.children().nth(1) == Some(up) && !vector && !in_macro {
                     let range = assign.text_range();
                     found.push((tx0_ir::Span::new(range.start, range.end), name.to_owned()));
                 }

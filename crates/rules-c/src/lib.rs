@@ -27,6 +27,7 @@ mod directives;
 mod facts;
 mod flow;
 pub mod lower;
+mod macros;
 pub mod paths;
 mod rules;
 pub mod scope;

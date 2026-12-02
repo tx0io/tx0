@@ -16,7 +16,8 @@ use crate::syntax::{Call, is_directive, is_statement};
 /// The statement must follow a `return`, `break`, `continue`, `goto`, or a call of the C
 /// library's `exit` or `abort`, in the same block, with no directive between, and hold no
 /// label anywhere inside, which a `switch` could jump to. Declarations, empty statements
-/// and a `break` after a `return`, which some write out of habit, are left alone.
+/// and a `break` after a `return`, which some write out of habit, are left alone, and so
+/// is code after a macro used as a statement without `;`, which may expand to `case` labels.
 pub(crate) struct UnreachableCode(RuleInfo);
 
 impl UnreachableCode {
@@ -51,7 +52,9 @@ impl Rule for UnreachableCode {
         for block in cx.nodes_of(COMPOUND_STMT) {
             let mut after_jump: Option<SyntaxNode<'_>> = None;
             for child in block.children() {
-                if is_directive(child.kind()) {
+                // A macro used as a statement without `;`, such as `INVALID_CASES(ptr, end)`,
+                // may expand to `case` labels, which control reaches.
+                if is_directive(child.kind()) || child.kind() == tx0_c::kind::MACRO_STMT {
                     after_jump = None;
                     continue;
                 }
