@@ -400,3 +400,25 @@ def helper(request):
         )],
     );
 }
+
+#[test]
+fn paramiko_command() {
+    project_example(
+        "request-value-in-command",
+        &[(
+            "remote.py",
+            r#"
+import paramiko
+from flask import request
+
+
+def run():
+    client = paramiko.SSHClient()
+    client.load_system_host_keys()
+    client.connect("build.example.org")
+    client.exec_command("ls " + request.args["dir"])  # want "input reaches a command through `paramiko.SSHClient.exec_command`"
+    client.exec_command("uptime")
+"#,
+        )],
+    );
+}
