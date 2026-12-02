@@ -247,6 +247,9 @@ sink         subprocess.run                arg0 command
 sink         subprocess.call               arg0 command
 sink         subprocess.check_call         arg0 command
 sink         subprocess.check_output       arg0 command
+returns      paramiko.SSHClient            paramiko.SSHClient
+returns      paramiko.client.SSHClient     paramiko.SSHClient
+sink         paramiko.SSHClient.exec_command arg0 command
 sink         subprocess.Popen              arg0 command
 sink         subprocess.getoutput          arg0 command
 sink         subprocess.getstatusoutput    arg0 command

@@ -987,6 +987,7 @@ Credentials and keys written into code and files.
 | `tx0/go:constant-cipher-key` | recommended | warning | fast | security, cwe-321 | a cipher or MAC is keyed with bytes written in the program |
 | `tx0/go:secret-in-literal` | recommended | warning | fast | security, cwe-798 | a private key or a service token is written into a string literal |
 | `tx0/go:hardcoded-credential` | strict | warning | fast | security, cwe-798 | a password, secret or token is written into the source as a string literal |
+| `tx0/go:hardcoded-session-key` | strict | warning | fast | security, cwe-798 | the key that signs or encrypts session cookies is written in the source |
 
 #### Python
 

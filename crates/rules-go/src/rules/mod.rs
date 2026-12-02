@@ -118,6 +118,7 @@ mod goto_statement;
 mod guarded_delete;
 mod hardcoded_credential;
 mod hardcoded_ip_address;
+mod hardcoded_session_key;
 mod header_set_after_write;
 mod host_port_sprintf;
 mod http_error_without_return;
@@ -328,6 +329,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(duration_without_unit::DurationWithoutUnit::new()),
         Box::new(echo_debug_mode::EchoDebugMode::new()),
         Box::new(gin_abort_without_return::GinAbortWithoutReturn::new()),
+        Box::new(hardcoded_session_key::HardcodedSessionKey::new()),
         Box::new(index_into_empty_slice::IndexIntoEmptySlice::new()),
         Box::new(range_value_field_write::RangeValueFieldWrite::new()),
         Box::new(self_assignment::SelfAssignment::new()),
