@@ -345,7 +345,13 @@ mod tests {
     fn handle_for_times(path: &Path) -> File {
         use std::os::windows::fs::OpenOptionsExt;
         const FILE_WRITE_ATTRIBUTES: u32 = 0x100;
-        fs::OpenOptions::new().access_mode(FILE_WRITE_ATTRIBUTES).open(path).unwrap()
+        // needed to open a directory at all, and harmless for a file
+        const FILE_FLAG_BACKUP_SEMANTICS: u32 = 0x0200_0000;
+        fs::OpenOptions::new()
+            .access_mode(FILE_WRITE_ATTRIBUTES)
+            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
+            .open(path)
+            .unwrap()
     }
 
     #[cfg(not(windows))]
