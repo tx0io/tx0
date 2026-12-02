@@ -392,6 +392,29 @@ func (u *User) GetName() string { // want "a getter is named after what it retur
 func (u *User) GetOrCreate(id int) *User {
 	return u
 }
+
+type Provider interface {
+	GetRules() []string
+}
+
+type Settings struct {
+	Rules []string
+	Shell []string
+}
+
+func (s *Settings) GetRules() []string {
+	return s.Rules
+}
+
+func (s *Settings) GetShell() []string {
+	return s.Shell
+}
+
+func (s Settings) Theme() string { return "" }
+
+func (s Settings) GetTheme() string {
+	return s.Theme()
+}
 "#,
     );
 }
