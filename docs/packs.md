@@ -10,14 +10,14 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | Pack | Finds | Go | Python | JS/TS | Java | Kotlin | C | PHP | Rust | C# | C++ | Dockerfile | YAML | JSON | Terraform | Secrets | SQL | HTML | CSS | XML | All | By tier | By depth |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
 | `security/injection` | SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lines built from input | 12 | 12 | 14 | 12 | 3 | 4 | 30 | 2 | 12 | 3 | | 3 | | 1 | | 5 | 1 | | 1 | 115 | 13/77/25/0 | 82/0/33 |
-| `security/path-traversal` | file paths from input that leave the directory meant for them | 2 | 2 | 1 | 1 | 2 | | 2 | 2 | 2 | | | | | | | | | | | 14 | 0/11/3/0 | 8/0/6 |
+| `security/path-traversal` | file paths from input that leave the directory meant for them | 2 | 2 | 1 | 2 | 2 | | 2 | 2 | 2 | | | | | | | | | | | 15 | 0/12/3/0 | 9/0/6 |
 | `security/ssrf` | servers that send requests to addresses from input | 1 | 1 | 1 | 1 | 1 | | 2 | | 1 | | | | | 2 | | | | | | 10 | 1/6/3/0 | 4/0/6 |
 | `security/xss` | input written into pages without the encoding of its place | 3 | 3 | 7 | 3 | 1 | | 3 | | 3 | | | | | | | | 5 | 2 | 3 | 33 | 3/25/5/0 | 27/0/6 |
 | `security/deserialization` | objects read from untrusted data with formats that run code | 1 | 4 | 1 | 6 | 1 | | 3 | | 4 | | | | | | | | | | | 20 | 5/12/3/0 | 15/0/5 |
 | `security/open-redirect` | redirects to locations from input | 1 | 1 | 1 | 1 | 1 | | 2 | | 1 | | | | | | | | | | | 8 | 0/7/1/0 | 2/0/6 |
-| `security/crypto` | weak algorithms, keys and randomness, and TLS without verification | 20 | 14 | 13 | 12 | 16 | 6 | 16 | 9 | 18 | 5 | 2 | 1 | | 28 | | 2 | 3 | 1 | 3 | 169 | 22/114/33/0 | 169/0/0 |
+| `security/crypto` | weak algorithms, keys and randomness, and TLS without verification | 20 | 14 | 13 | 13 | 16 | 6 | 16 | 9 | 18 | 5 | 2 | 1 | | 28 | | 2 | 3 | 1 | 3 | 170 | 22/114/34/0 | 170/0/0 |
 | `security/authn-authz` | authentication, sessions, cookies, CSRF, permissions and privileges | 1 | 8 | 8 | 20 | 8 | 6 | 13 | 1 | 5 | 2 | 2 | 9 | | 15 | | 3 | | | 11 | 112 | 12/73/27/0 | 112/0/0 |
-| `security/secrets` | credentials and keys written into code and files | 3 | 4 | 6 | 4 | 3 | 2 | 3 | 1 | 2 | 1 | 1 | 2 | | 2 | 313 | 2 | 2 | | 2 | 353 | 144/199/10/0 | 353/0/0 |
+| `security/secrets` | credentials and keys written into code and files | 3 | 4 | 6 | 5 | 3 | 2 | 3 | 1 | 2 | 1 | 1 | 2 | | 2 | 313 | 2 | 2 | | 2 | 354 | 144/199/11/0 | 354/0/0 |
 | `security/sensitive-data` | secrets and personal data in logs, responses and shared storage | 1 | 2 | 2 | 4 | 4 | 1 | 2 | 2 | 1 | 1 | | 3 | | 2 | | | 2 | | 3 | 30 | 2/21/7/0 | 30/0/0 |
 | `security/files` | file permissions, temporary files and checks raced by changes | 4 | 3 | 2 | 3 | 2 | 6 | 4 | 3 | 2 | 4 | 1 | | | | | 2 | | | | 36 | 4/27/5/0 | 36/0/0 |
 | `security/denial-of-service` | requests, archives and allocations without limits | 3 | 2 | 3 | 3 | | 3 | 3 | | 3 | 2 | | | | | | | | | | 22 | 2/14/2/4 | 22/0/0 |
@@ -61,7 +61,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `frameworks/data-science` | NumPy, pandas, PyTorch and TensorFlow | | 12 | | | | | | | | | | | | | | | | | | 12 | 3/4/5/0 | 12/0/0 |
 | `frameworks/spring` | Spring applications and callbacks | | | | 2 | | | | | | | | | | | | | | | | 2 | 2/0/0/0 | 2/0/0 |
 | `frameworks/unity` | Unity scripts and their per-frame work | | | | | | | | | 7 | | | | | | | | | | | 7 | 2/3/2/0 | 7/0/0 |
-| All | | 310 | 440 | 563 | 696 | 282 | 373 | 323 | 233 | 345 | 291 | 43 | 81 | 1 | 90 | 313 | 201 | 132 | 83 | 61 | 4861 | | |
+| All | | 310 | 440 | 563 | 699 | 282 | 373 | 323 | 233 | 345 | 291 | 43 | 81 | 1 | 90 | 313 | 201 | 132 | 83 | 61 | 4864 | | |
 
 By tier counts default/recommended/strict/all; by depth fast/project/deep. Themes:
 
