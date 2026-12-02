@@ -293,7 +293,17 @@ fn the_checks_of_an_agent_add_security_hints_only_where_they_add_rules() {
     // The narrow rules of tier strict come as exact rule entries before those of tx0.toml,
     // which keeps the last word, and are not added where tx0.toml names them.
     let ids: Vec<&str> = hinted.rules.iter().map(|r| r.pattern.as_str()).collect();
-    assert_eq!(ids, tx0_config::AGENT_HINT_RULES);
+    let listed: Vec<&str> = tx0_config::AGENT_HINT_RULES.iter().map(|(id, _)| *id).collect();
+    assert_eq!(ids, listed);
+    // A pack that tx0.toml turns off keeps its rules off, and so does a theme; a more specific
+    // entry that turns the pack on again wins.
+    let off = with_hints("[packs]\n\"reliability/memory-safety\" = \"off\"\n");
+    assert!(!off.rules.iter().any(|r| r.pattern.starts_with("tx0/c:")), "{:?}", off.rules);
+    assert!(off.rules.iter().any(|r| r.pattern == "tx0/python:jwt-none-algorithm"));
+    let theme = with_hints("[packs]\nsecurity = \"off\"\n");
+    assert!(theme.rules.iter().all(|r| r.pattern.starts_with("tx0/c:")), "{:?}", theme.rules);
+    let again = with_hints("[packs]\nsecurity = \"off\"\n\"security/crypto\" = \"recommended\"\n");
+    assert!(again.rules.iter().any(|r| r.pattern == "tx0/python:jwt-none-algorithm"));
     let own = with_hints("[rules]\n\"tx0/c:use-after-free\" = \"off\"\n");
     let last = own.rules.last().unwrap();
     assert_eq!((last.pattern.as_str(), last.setting.level), ("tx0/c:use-after-free", Some(Level::Off)));
