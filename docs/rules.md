@@ -379,6 +379,7 @@ Input written into pages without the encoding of its place.
 | `tx0/php:response-from-request` | default | error | fast | security, cwe-79 | a response body is built from request input without escaping |
 | `tx0/php:echo-request-input` | recommended | error | fast | security, cwe-79 | request input is printed into the page without escaping |
 | `tx0/php:request-value-in-page` | recommended | warning | deep | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
+| `tx0/php:blade-raw-echo-of-request` | strict | error | fast | security, cwe-79 | a Blade template prints request input with `{!! !!}`, without escaping |
 
 #### C#
 
@@ -661,6 +662,7 @@ Weak algorithms, keys and randomness, and TLS without verification.
 | `tx0/php:rsa-without-oaep` | recommended | warning | fast | security, cwe-780 | RSA encryption is used without OAEP padding |
 | `tx0/php:secret-compared-with-equals` | recommended | warning | fast | security, cwe-208 | a token, signature or hash is compared with `==` or `===` |
 | `tx0/php:weak-password-hash` | recommended | error | fast | security, cwe-916 | a password is hashed with a fast general-purpose hash |
+| `tx0/php:password-compared-as-text` | strict | warning | fast | security, cwe-256 | a password from the request is compared as text with a stored one |
 | `tx0/php:weak-hash-function` | strict | warning | fast | security, cwe-328 | data is hashed with MD5 or SHA-1 |
 
 #### Rust
@@ -859,6 +861,7 @@ Authentication, sessions, cookies, CSRF, permissions and privileges.
 | `tx0/kotlin:biometric-without-crypto-object` | strict | warning | fast | security, android, cwe-287 | biometric authentication is requested without a `CryptoObject`, so its success protects no key |
 | `tx0/kotlin:broadcast-without-permission` | strict | warning | fast | security, android, cwe-927 | an implicit intent is broadcast without a receiver permission, so any app can receive it |
 | `tx0/kotlin:csrf-protection-disabled` | strict | warning | fast | security, cwe-352, owasp-a01 | protection against cross-site request forgery is turned off |
+| `tx0/kotlin:intent-url-in-webview` | strict | warning | fast | security, android, cwe-939 | a web view loads an address taken from the intent that started the activity |
 | `tx0/kotlin:webview-javascript-interface` | strict | warning | fast | security, android, cwe-749 | an object is exposed to the scripts of a `WebView` |
 
 #### C
@@ -1647,6 +1650,7 @@ Requests, archives and allocations without limits.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/python:request-without-timeout` | recommended | warning | fast | bug, cwe-400 | an HTTP request with `requests` has no timeout |
+| `tx0/python:image-size-limit-off` | strict | warning | fast | security, cwe-400 | Pillow's limit on the number of pixels of an image is turned off |
 | `tx0/python:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 
 #### JavaScript and TypeScript
@@ -1754,7 +1758,6 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | `tx0/kotlin:webview-debugging-enabled` | recommended | warning | fast | security, android, cwe-489 | remote debugging of web views is turned on unconditionally |
 | `tx0/kotlin:debuggable-release-build` | strict | warning | fast | security, android, cwe-489 | the release build type of an Android app is made debuggable |
 | `tx0/kotlin:hardcoded-ip-address` | strict | warning | fast | security, cwe-1051 | a string literal holds a public network address |
-| `tx0/kotlin:intent-url-in-webview` | strict | warning | fast | security, android, cwe-939 | a web view loads an address taken from the intent that started the activity |
 
 #### C
 
@@ -2998,6 +3001,7 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/python:loop-variable-closure` | recommended | warning | fast | bug | a lambda stored in a loop reads the loop variable when called, not when made |
 | `tx0/python:nested-loop-reuses-variable` | recommended | warning | fast | bug | an inner `for` loop assigns the variable of an outer one |
 | `tx0/python:condition-covered-by-earlier` | strict | warning | fast | bug | an `elif` requires a test that an earlier branch of the chain already took, so it never runs |
+| `tx0/python:condition-short-circuited` | strict | warning | fast | bug | a condition joins a test with `True` by `or` or with `False` by `and`, so the test decides nothing |
 | `tx0/python:unreachable-code` | strict | warning | fast | bug | code that can never run |
 
 #### JavaScript and TypeScript

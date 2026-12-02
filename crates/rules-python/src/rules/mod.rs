@@ -64,6 +64,7 @@ mod complex_class;
 mod complex_condition;
 mod comprehension_key_never_varies;
 mod condition_covered_by_earlier;
+mod condition_short_circuited;
 mod conditional_inside_conditional;
 mod conditional_max_min;
 mod consecutive_appends;
@@ -171,6 +172,7 @@ mod hardcoded_jwt_secret;
 mod identical_branches;
 mod identical_functions;
 mod identical_operands;
+mod image_size_limit_off;
 mod implicit_concatenation;
 mod incompatible_literal_operands;
 mod incomplete_ordering;
@@ -512,6 +514,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(complex_class::ComplexClass::new()),
         Box::new(comprehension_key_never_varies::ComprehensionKeyNeverVaries::new()),
         Box::new(condition_covered_by_earlier::ConditionCoveredByEarlier::new()),
+        Box::new(condition_short_circuited::ConditionShortCircuited::new()),
         Box::new(conditional_inside_conditional::ConditionalInsideConditional::new()),
         Box::new(conditional_max_min::ConditionalMaxMin::new()),
         Box::new(consecutive_appends::ConsecutiveAppends::new()),
@@ -561,6 +564,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(duplicate_import::DuplicateImport::new()),
         Box::new(duplicate_parametrize_case::DuplicateParametrizeCase::new()),
         Box::new(duplicate_set_item::DuplicateSetItem::new()),
+        Box::new(image_size_limit_off::ImageSizeLimitOff::new()),
         Box::new(isinstance_joined_types::IsinstanceJoinedTypes::new()),
         Box::new(jwt_none_algorithm::JwtNoneAlgorithm::new()),
         Box::new(main_guard_misspelled::MainGuardMisspelled::new()),
