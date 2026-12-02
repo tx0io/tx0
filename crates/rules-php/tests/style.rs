@@ -256,29 +256,6 @@ function sum()
 }
 
 #[test]
-fn list_syntax() {
-    example(
-        "list-syntax",
-        r#"<?php
-list($a, $b) = $pair; // want "`list()` is the long form of `[...]`"
-[$c, $d] = $pair;
-"#,
-    );
-}
-
-#[test]
-fn position_check_for_contains() {
-    example(
-        "position-check-for-contains",
-        r#"<?php
-$a = strpos($s, 'x') !== false; // want "this is `str_contains` written with `strpos`"
-$b = strpos($s, 'x') === 0; // want "this is `str_starts_with` written with `strpos`"
-$c = strpos($s, 'x');
-"#,
-    );
-}
-
-#[test]
 fn globals_array_access() {
     example(
         "globals-array-access",
@@ -325,7 +302,6 @@ fn types() {
     let text = "<?php\nfunction total($a)\n{\n    return $a;\n}\nfunction name(int $n): string\n{\n    return '';\n}\nclass Cart\n{\n    private $items;\n    private array $lines;\n}\n";
     assert_eq!(count("missing-return-type", text), 1);
     assert_eq!(count("missing-parameter-type", text), 1);
-    assert_eq!(count("missing-property-type", text), 1);
 }
 
 #[test]

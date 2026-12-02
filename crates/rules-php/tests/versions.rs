@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{example, fixed};
+use common::{example, example_from, fixed};
 use tx0_diagnostics::Applicability;
 
 #[test]
@@ -207,19 +207,6 @@ class Repository
 }
 
 #[test]
-fn legacy_octal_literal() {
-    example(
-        "legacy-octal-literal",
-        r#"<?php
-chmod($file, 0755); // want "`0755` is octal"
-chmod($file, 0o755);
-$zero = 0;
-$ten = 10;
-"#,
-    );
-}
-
-#[test]
 fn continue_targets_switch() {
     example(
         "continue-targets-switch",
@@ -348,6 +335,82 @@ class Report
     {
         return new static();
     }
+}
+"#,
+    );
+}
+
+#[test]
+fn legacy_octal_literal() {
+    example_from(
+        "legacy-octal-literal",
+        "8.1",
+        "8.0",
+        r#"<?php
+chmod($file, 0755); // want "`0755` is octal"
+chmod($file, 0o755);
+$zero = 0;
+$ten = 10;
+"#,
+    );
+}
+
+#[test]
+fn unused_catch_variable() {
+    example_from(
+        "unused-catch-variable",
+        "8.0",
+        "7.4",
+        r#"<?php
+try {
+    load();
+} catch (NotFound $e) { // want "`$e` is never used"
+    $value = null;
+} catch (Failed $f) {
+    report($f);
+}
+"#,
+    );
+}
+
+#[test]
+fn list_syntax() {
+    example_from(
+        "list-syntax",
+        "7.1",
+        "7.0",
+        r#"<?php
+list($a, $b) = $pair; // want "`list()` is the long form of `[...]`"
+[$c, $d] = $pair;
+"#,
+    );
+}
+
+#[test]
+fn position_check_for_contains() {
+    example_from(
+        "position-check-for-contains",
+        "8.0",
+        "7.4",
+        r#"<?php
+$a = strpos($s, 'x') !== false; // want "this is `str_contains` written with `strpos`"
+$b = strpos($s, 'x') === 0; // want "this is `str_starts_with` written with `strpos`"
+$c = strpos($s, 'x');
+"#,
+    );
+}
+
+#[test]
+fn missing_property_type() {
+    example_from(
+        "missing-property-type",
+        "7.4",
+        "7.3",
+        r#"<?php
+class Cart
+{
+    private $items; // want "the property `$items` has no type"
+    private array $lines;
 }
 "#,
     );

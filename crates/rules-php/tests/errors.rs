@@ -75,22 +75,6 @@ function check($x)
 }
 
 #[test]
-fn unused_catch_variable() {
-    example(
-        "unused-catch-variable",
-        r#"<?php
-try {
-    load();
-} catch (NotFound $e) { // want "`$e` is never used"
-    $value = null;
-} catch (Failed $f) {
-    report($f);
-}
-"#,
-    );
-}
-
-#[test]
 fn unqualified_catch_in_namespace() {
     example(
         "unqualified-catch-in-namespace",

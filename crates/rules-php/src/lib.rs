@@ -24,6 +24,7 @@ pub mod scope;
 mod syntax;
 pub mod taint;
 mod urls;
+mod version;
 
 pub use rules::all as rules;
 

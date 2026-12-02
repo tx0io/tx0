@@ -7,12 +7,15 @@ rule! {
     /// `private $items;`: since PHP 7.4 properties can declare a type, which PHP then
     /// checks on every write, so a wrong value fails where it is assigned instead of where
     /// it is used.
+    ///
+    /// Reported only where `composer.json` requires PHP 7.4 or later.
     MissingPropertyType,
     "missing-property-type",
     All,
     Note,
     ["maintainability"],
     "a property has no type",
+    php: (7, 4),
 }
 
 fn check(cx: &mut Context<'_>) {

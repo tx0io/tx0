@@ -16,6 +16,32 @@ use crate::syntax::snippet;
 /// its constructor, and the `Rule` implementation that hands the file to the module's
 /// `check` function.
 macro_rules! rule {
+    ($(#[$doc:meta])* $name:ident, $id:literal, $tier:ident, $level:ident, [$($tag:literal),* $(,)?], $summary:literal, php: ($major:literal, $minor:literal) $(,)?) => {
+        $(#[$doc])*
+        pub(crate) struct $name(tx0_config::RuleInfo);
+
+        impl $name {
+            pub(crate) fn new() -> Self {
+                Self(super::info($id, tx0_config::Tier::$tier, tx0_config::Level::$level, &[$($tag),*], $summary))
+            }
+        }
+
+        impl tx0_rule::Rule for $name {
+            fn info(&self) -> &tx0_config::RuleInfo {
+                &self.0
+            }
+
+            fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
+                Some(crate::version::COMPOSER)
+            }
+
+            fn check(&self, cx: &mut tx0_rule::Context<'_>) {
+                if crate::version::at_least(cx, ($major, $minor)) {
+                    check(cx);
+                }
+            }
+        }
+    };
     ($(#[$doc:meta])* $name:ident, $id:literal, $tier:ident, $level:ident, [$($tag:literal),* $(,)?], $summary:literal $(,)?) => {
         $(#[$doc])*
         pub(crate) struct $name(tx0_config::RuleInfo);
