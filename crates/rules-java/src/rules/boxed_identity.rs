@@ -7,7 +7,7 @@ use crate::scope::Scopes;
 use crate::syntax::{asserted, operation, recovered, unparen};
 use crate::types::Type;
 use crate::types::type_of;
-use tx0_java::kind::{BINARY_EXPR, CLASS_DECL, FIELD_ACCESS};
+use tx0_java::kind::{BINARY_EXPR, CLASS_DECL, FIELD_ACCESS, METHOD_CALL, METHOD_DECL};
 use tx0_syntax::SyntaxNode;
 
 /// `count == limit` with two `Integer` variables compares references: it is true for small
@@ -18,7 +18,8 @@ use tx0_syntax::SyntaxNode;
 /// `Byte`, `Character`, `Float` and `Double`; `Boolean` has only two values that are
 /// usually shared. A comparison that is only a shortcut before `equals` on the same
 /// operands is left alone, and so are comparisons in assertions. A field of another object
-/// of a class this file declares counts with its declared type, as in `id == other.id`. Code sometimes compares
+/// of a class this file declares counts with its declared type, as in `id == other.id`, and
+/// so does a getter of such a class, as in `getId() == other.getId()`. Code sometimes compares
 /// boxes by reference on purpose, as with a sentinel object, so the rule is not in the
 /// default tier.
 pub(crate) struct BoxedIdentity(RuleInfo);
@@ -90,7 +91,8 @@ fn field_comparisons<'a>(
             continue;
         }
         let (left, right) = (unparen(op.left), unparen(op.right));
-        if left.kind() != FIELD_ACCESS && right.kind() != FIELD_ACCESS {
+        let member = |e: SyntaxNode<'_>| e.kind() == FIELD_ACCESS || e.kind() == METHOD_CALL;
+        if !member(left) && !member(right) {
             continue;
         }
         let ty = |e: SyntaxNode<'a>| other_field_type(scopes, &classes, e).or_else(|| type_of(scopes, e));
@@ -111,8 +113,12 @@ fn field_comparisons<'a>(
 }
 
 /// The type of `other.field`, where `other` is a variable declared with a class of this file
-/// that declares `field`.
+/// that declares `field`, or of `getter()` and `other.getter()`, a method without parameters
+/// of such a class (or of the class around the call) declared to return a box.
 fn other_field_type(scopes: &Scopes<'_>, classes: &[SyntaxNode<'_>], expr: SyntaxNode<'_>) -> Option<Type> {
+    if expr.kind() == METHOD_CALL {
+        return getter_type(scopes, classes, expr);
+    }
     if expr.kind() != FIELD_ACCESS {
         return None;
     }
@@ -125,3 +131,44 @@ fn other_field_type(scopes: &Scopes<'_>, classes: &[SyntaxNode<'_>], expr: Synta
     let member = scopes.member(*class, field.text())?;
     crate::types::variable_type(scopes, member)
 }
+
+/// The boxed return type of a call without arguments of a method declared in a class of this
+/// file: the class of the receiver variable, or the class around a call without receiver.
+fn getter_type(scopes: &Scopes<'_>, classes: &[SyntaxNode<'_>], expr: SyntaxNode<'_>) -> Option<Type> {
+    let call = crate::syntax::Call::of(expr)?;
+    if call.arg_count() != 0 {
+        return None;
+    }
+    let class = match call.receiver.map(unparen) {
+        None => crate::scope::this_class(expr).filter(|c| c.kind() == CLASS_DECL)?,
+        Some(r) if r.kind() == tx0_java::kind::THIS_EXPR => {
+            crate::scope::this_class(expr).filter(|c| c.kind() == CLASS_DECL)?
+        }
+        Some(r) => {
+            let var = scopes.variable_of(r)?;
+            let name = var
+                .ty
+                .filter(|t| t.kind() == tx0_java::kind::CLASS_TYPE)
+                .and_then(crate::decl::simple_name)?;
+            *classes.iter().find(|c| crate::decl::name(**c) == Some(name))?
+        }
+    };
+    let method = crate::decl::members(class).find(|m| {
+        m.kind() == METHOD_DECL
+            && crate::decl::name(*m) == Some(call.name.text())
+            && crate::decl::parameters(*m).is_empty()
+    })?;
+    let ret = crate::decl::return_type(method).filter(|t| t.kind() == tx0_java::kind::CLASS_TYPE)?;
+    BOXES.iter().find(|q| crate::decl::names_type(scopes, ret, q)).map(|q| Type::Class(q))
+}
+
+/// The boxes of numbers whose identity the rule reports.
+const BOXES: [&str; 7] = [
+    "java.lang.Byte",
+    "java.lang.Character",
+    "java.lang.Double",
+    "java.lang.Float",
+    "java.lang.Integer",
+    "java.lang.Long",
+    "java.lang.Short",
+];
