@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule, Triggers};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::{BLOCK, CATCH_CLAUSE, PARAM, TRY_STMT};
@@ -12,6 +12,8 @@ use crate::syntax::same_tokens;
 ///
 /// Reported is a `catch` clause whose block is the same as that of an earlier clause of the
 /// same `try`.
+///
+/// Not reported where the build file names a Java before 7.
 pub(crate) struct MergeableCatches(RuleInfo);
 
 impl MergeableCatches {
@@ -37,11 +39,18 @@ impl Rule for MergeableCatches {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn triggers(&self) -> Triggers {
         Triggers::nodes(&[TRY_STMT])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::before(cx, 7) {
+            return;
+        }
         let mut found = Vec::new();
         for stmt in cx.nodes_of(TRY_STMT) {
             let clauses: Vec<_> = stmt.children().filter(|c| c.kind() == CATCH_CLAUSE).collect();

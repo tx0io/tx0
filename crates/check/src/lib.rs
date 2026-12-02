@@ -2234,13 +2234,24 @@ struct ProjectFiles {
     files: Mutex<HashMap<String, Option<Arc<str>>>>,
     /// The facts already read, by directory and project file.
     facts: Mutex<HashMap<FactKey, Option<String>>>,
+    /// The facts of project files that inherit and the texts they were read from.
+    chains: Mutex<HashMap<FactKey, Option<Chain>>>,
 }
+
+/// How many files of a directory named as a project file are read.
+const TREE_FILES: usize = 64;
+
+/// The extensions of the files read from a directory named as a project file.
+const TREE_EXTENSIONS: &[&str] = &[".kt", ".kts", ".gradle", ".groovy", ".java"];
 
 /// A directory relative to the root, and the names of a project file.
 type ProjectKey = (String, &'static [&'static str]);
 
 /// A directory relative to the root, the names of a project file and its reader.
 type FactKey = (String, &'static [&'static str], usize);
+
+/// A fact and the text of the project files it was read from.
+type Chain = (String, Arc<str>);
 
 impl ProjectFiles {
     fn facts(&self, root: &Path, path: &str, rules: &[(&dyn Rule, &Effective)]) -> Vec<Option<String>> {
@@ -2265,26 +2276,139 @@ impl ProjectFiles {
         fact
     }
 
-    /// The first fact that is not empty among the files `file.names` in `directory` and the
-    /// directories above it, in that order; an empty one if all the files there have an
-    /// empty fact.
+    /// The fact of the files `file.names` in `directory` read together. If it is empty, the
+    /// fact of those files followed by the ones of the directory above, and so on, so that a
+    /// module's build file that only names a property set in its parent's finds it, and its
+    /// own settings come first. An empty fact if no text has one, `None` without any file.
     fn inherited(&self, root: &Path, directory: &str, file: &tx0_rule::ProjectFile) -> Option<String> {
-        let mut found = None;
-        for name in file.names {
-            let path = if directory.is_empty() { (*name).to_owned() } else { format!("{directory}/{name}") };
-            if let Some(content) = self.file(root, path) {
-                let fact = (file.fact)(&content);
-                if !fact.is_empty() {
-                    return Some(fact);
+        self.chain(root, directory, file).map(|(fact, _)| fact)
+    }
+
+    /// The fact of [`ProjectFiles::inherited`] and the text it was read from.
+    fn chain(&self, root: &Path, directory: &str, file: &tx0_rule::ProjectFile) -> Option<Chain> {
+        let key = (directory.to_owned(), file.names, file.fact as usize);
+        if let Some(known) = self.chains.lock().expect("project chains lock").get(&key) {
+            return known.clone();
+        }
+        let own: Vec<Arc<str>> = file
+            .names
+            .iter()
+            .filter_map(|name| {
+                let path =
+                    if directory.is_empty() { (*name).to_owned() } else { format!("{directory}/{name}") };
+                if let Some(tree) = path.strip_suffix('/') {
+                    self.tree(root, tree)
+                } else if let Some(extension) = name.strip_prefix('*') {
+                    self.matching(root, directory, extension)
+                } else {
+                    self.file(root, path)
                 }
-                found = Some(String::new());
+            })
+            .collect();
+        let above = || {
+            let parent = directory.rsplit_once('/').map_or("", |(parent, _)| parent);
+            (!directory.is_empty()).then(|| self.chain(root, parent, file)).flatten()
+        };
+        let found = if own.is_empty() {
+            above()
+        } else {
+            let mut text = own.join("\n");
+            let fact = (file.fact)(&text);
+            if fact.is_empty() {
+                match above() {
+                    Some((_, upper)) if (text.len() + upper.len()) as u64 <= MAX_FILE_BYTES => {
+                        text.push('\n');
+                        text.push_str(&upper);
+                        Some(((file.fact)(&text), Arc::from(text)))
+                    }
+                    Some(upper) => Some(upper),
+                    None => Some((fact, Arc::from(text))),
+                }
+            } else {
+                Some((fact, Arc::from(text)))
+            }
+        };
+        self.chains.lock().expect("project chains lock").insert(key, found.clone());
+        found
+    }
+
+    /// The files of `directory` whose names end in `extension`, read together in the order
+    /// of their names, for a project file named as a pattern such as `*.csproj`.
+    fn matching(&self, root: &Path, directory: &str, extension: &str) -> Option<Arc<str>> {
+        let key = format!("{directory}/*{extension}");
+        if let Some(known) = self.files.lock().expect("project files lock").get(&key) {
+            return known.clone();
+        }
+        let mut names: Vec<String> = fs::read_dir(root.join(directory))
+            .into_iter()
+            .flatten()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_type().is_ok_and(|t| t.is_file()))
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(extension) && name.len() > extension.len())
+            .collect();
+        names.sort();
+        let mut text = String::new();
+        for name in names.iter().take(TREE_FILES) {
+            let path = if directory.is_empty() { name.clone() } else { format!("{directory}/{name}") };
+            if let Some(content) = self.file(root, path) {
+                if (text.len() + content.len()) as u64 > MAX_FILE_BYTES {
+                    break;
+                }
+                text.push_str(&content);
+                text.push('\n');
             }
         }
-        if directory.is_empty() {
-            return found;
+        let content = (!names.is_empty()).then(|| Arc::from(text));
+        self.files.lock().expect("project files lock").insert(key, content.clone());
+        content
+    }
+
+    /// The source files below the directory `path` relative to the root, read together, for
+    /// a project file named as a directory, such as the build logic of Gradle. At most
+    /// [`TREE_FILES`] files with the extensions [`TREE_EXTENSIONS`], in a fixed order, without
+    /// build and settings scripts and without directories of output and tests.
+    fn tree(&self, root: &Path, path: &str) -> Option<Arc<str>> {
+        let key = format!("{path}/");
+        if let Some(known) = self.files.lock().expect("project files lock").get(&key) {
+            return known.clone();
         }
-        let parent = directory.rsplit_once('/').map_or("", |(parent, _)| parent);
-        self.fact(root, parent, file).or(found)
+        let mut text = String::new();
+        let mut pending = vec![root.join(path)];
+        let mut taken = 0;
+        let mut found = false;
+        while let Some(dir) = pending.pop() {
+            let Ok(entries) = fs::read_dir(&dir) else { continue };
+            found = true;
+            let mut entries: Vec<_> = entries.filter_map(Result::ok).collect();
+            entries.sort_by_key(std::fs::DirEntry::file_name);
+            for entry in entries.into_iter().rev() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                let Ok(kind) = entry.file_type() else { continue };
+                if kind.is_dir() {
+                    if !matches!(name.as_str(), "build" | "out" | "test" | "tests" | ".gradle" | ".git") {
+                        pending.push(entry.path());
+                    }
+                } else if kind.is_file()
+                    && taken < TREE_FILES
+                    && TREE_EXTENSIONS.iter().any(|e| name.ends_with(e))
+                    && !name.starts_with("build.gradle")
+                    && !name.starts_with("settings.gradle")
+                {
+                    let Ok(bytes) = read_capped(&entry.path()) else { continue };
+                    let Ok(content) = String::from_utf8(bytes) else { continue };
+                    if (text.len() + content.len()) as u64 > MAX_FILE_BYTES {
+                        break;
+                    }
+                    taken += 1;
+                    text.push_str(&content);
+                    text.push('\n');
+                }
+            }
+        }
+        let content = found.then(|| Arc::from(text));
+        self.files.lock().expect("project files lock").insert(key, content.clone());
+        content
     }
 
     /// The content of the file at `path` relative to the root, if it is there, readable and

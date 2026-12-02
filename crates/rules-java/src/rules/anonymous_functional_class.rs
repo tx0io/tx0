@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_java::kind::{CLASS_BODY, METHOD_CALL, METHOD_DECL, SUPER_EXPR, THIS_EXPR};
@@ -15,6 +15,8 @@ use crate::syntax::Call;
 /// `Consumer`, `BiConsumer`, `Function`, `BiFunction`, `Predicate`, `BiPredicate`,
 /// `UnaryOperator`, `BinaryOperator`, `ThreadFactory`, `FileFilter` or `FilenameFilter`
 /// whose only member is one method, which neither uses `this` nor `super` nor calls itself.
+///
+/// Not reported where the build file names a Java before 8.
 pub(crate) struct AnonymousFunctionalClass(RuleInfo);
 
 impl AnonymousFunctionalClass {
@@ -40,7 +42,14 @@ impl Rule for AnonymousFunctionalClass {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::before(cx, 8) {
+            return;
+        }
         let interfaces = [
             "Runnable",
             "Callable",

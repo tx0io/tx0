@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_java::kind::{
@@ -18,6 +18,8 @@ use crate::decl;
 /// instance field, all of them `private final` without initializer, one constructor that
 /// takes as many parameters as there are fields, and no methods other than getters without
 /// parameters and `equals`, `hashCode` and `toString`.
+///
+/// Not reported where the build file names a Java before 16.
 pub(crate) struct DataClassAsRecord(RuleInfo);
 
 impl DataClassAsRecord {
@@ -43,7 +45,14 @@ impl Rule for DataClassAsRecord {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::before(cx, 16) {
+            return;
+        }
         let mut found = Vec::new();
         for class in cx.nodes_of(CLASS_DECL) {
             if !decl::has_modifier(class, FINAL_KW) || decl::annotations(class).next().is_some() {
