@@ -80,7 +80,11 @@ impl Rule for RedirectFromRequest {
         for (call, arg) in sinks {
             let header = Call::of(call).is_some_and(|c| c.name() == "header");
             let prefix: &[u8] = if header { b"location:" } else { b"" };
-            let Some(arg) = crate::urls::deciding_target(arg, prefix) else { continue };
+            let Some(arg) =
+                crate::urls::deciding_target(arg, prefix, &|n| crate::taint::input(cx, n).is_some())
+            else {
+                continue;
+            };
             report_input(cx, call, arg, "the redirect", "allow only known paths or hosts");
         }
     }

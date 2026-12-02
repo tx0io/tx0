@@ -67,7 +67,9 @@ fn check(cx: &mut Context<'_>) {
         }
     }
     for (call, arg) in sinks {
-        let Some(arg) = crate::urls::deciding_host(arg) else { continue };
+        let Some(arg) = crate::urls::deciding_host(arg, &|n| crate::taint::input(cx, n).is_some()) else {
+            continue;
+        };
         report_input(cx, call, arg, "the URL the server fetches", "allow only known hosts");
     }
 }

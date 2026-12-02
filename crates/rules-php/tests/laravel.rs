@@ -148,6 +148,7 @@ function preview(Request $request)
     $c = Http::withToken('t')->get('https://api.example.com/items', ['q' => $request->q]);
     $d = Http::get("https://api.example.com/items/{$request->id}");
     $e = Http::get(config('services.api') . '/items/' . $request->id);
+    $h = Http::get(config('services.api') . $request->path); // want "request input from `$request->path` reaches the URL the server fetches"
     $f = Http::get('https://' . $request->host . '/status'); // want "request input from `$request->host` reaches the URL the server fetches"
     $g = Http::post("http://{$request->input('host')}/hook"); // want "request input from `$request->input('host')` reaches the URL the server fetches"
     return [$a, $b, $c, $d, $e, $f, $g];
@@ -263,4 +264,33 @@ fn blade_raw_echo_of_request() {
     );
     let plain = "<p>{!! request('name') !!}</p>\n";
     assert!(tx0_rule::testing::run(&pack, rule.as_ref(), plain).findings.is_empty(), "only Blade files");
+}
+
+#[test]
+fn redirects_after_a_url_of_the_application() {
+    example(
+        "redirect-from-request",
+        r#"<?php
+use Illuminate\Http\Request;
+
+function back(Request $request)
+{
+    if ($request->has('a')) {
+        // `route('index')` ends without a slash: `@evil.example` changes the host.
+        return redirect(route('index') . $request->input('_from')); // want "request input from `$request->input('_from')` reaches the redirect"
+    }
+    $from = $request->input('_from');
+    if ($request->has('b')) {
+        return redirect(route('index') . $from); // want "request input from `$request->input('_from')` reaches the redirect"
+    }
+    if ($request->has('c')) {
+        return redirect(route('index') . '/' . $from);
+    }
+    if ($request->has('d')) {
+        return redirect(url('/') . '?return=' . $from);
+    }
+    return redirect('/' . $from); // want "request input from `$request->input('_from')` reaches the redirect"
+}
+"#,
+    );
 }

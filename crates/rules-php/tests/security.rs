@@ -179,6 +179,7 @@ function back()
     header("Location: /search?q={$_GET['q']}");
     header('Location: https://example.com/' . $_GET['page']);
     header('location:' . 'myapp://open/' . $_GET['id']);
+    header('Location: ' . shop_domain() . $_SERVER['REQUEST_URI']);
     $to = 'myapp://open/' . $_GET['id'];
     header('Location: ' . $to);
     $back = $_GET['back'];
