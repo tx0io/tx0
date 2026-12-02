@@ -8,7 +8,8 @@ rule! {
     /// `$total = $total + $price;` or `$name = $name ?? 'x';`: the compound forms `+=`,
     /// `.=`, `??=` and the like say the same without writing the target twice. The fix
     /// rewrites the assignment; targets with calls in them, which would be evaluated once
-    /// instead of twice, are left alone.
+    /// instead of twice, are left alone, and so are elements combined with `|`, `&` or `^`,
+    /// which may be bytes of a string, where PHP refuses the compound forms.
     CompoundAssignment,
     "compound-assignment",
     All,
@@ -33,6 +34,11 @@ fn check(cx: &mut Context<'_>) {
             op.as_str(),
             "+" | "-" | "*" | "/" | "." | "%" | "**" | "??" | "|" | "&" | "^" | "<<" | ">>"
         ) {
+            continue;
+        }
+        // `$s[$i] = $s[$i] | chr(0x80)`: on a string offset the compound forms are a fatal
+        // error, and the bitwise operators are what code does to bytes of a string.
+        if outer.left.kind() == INDEX_EXPR && matches!(op.as_str(), "|" | "&" | "^") {
             continue;
         }
         let rewrite = format!("{} {op}= {}", cx.text_of(outer.left).trim(), cx.text_of(inner.right).trim());

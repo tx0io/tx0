@@ -362,6 +362,9 @@ fn hardcoded_ip_address() {
 $db = '10.0.4.17'; // want "the address `10.0.4.17` is written in the code"
 $local = '127.0.0.1';
 $version = '1.2.3.4.5';
+$dns = '1.1.1.1'; // want "the address `1.1.1.1` is written in the code"
+$keyUsage = '2.5.29.15';
+$ed25519 = '1.3.101.112';
 "#,
     );
 }
