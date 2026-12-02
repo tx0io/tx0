@@ -32,7 +32,28 @@ func f(ok bool, n int, v any) bool {
 	done := n > 3
 	if done == false { // want "the comparison with `false` can be written as a negation"
 	}
+	y := opts["y"]
+	if y == true {
+	}
 	return ok
+}
+
+type tree struct{ tsr bool }
+
+func (t *tree) find(p string) bool { return p == "" }
+
+// the tester's cases: a call result, a field and a dereference are bools in real code
+func g[T comparable](t *tree, flag *bool, w T, any2 interface{ M() }) {
+	if t.find("/pages*") != false { // want "the comparison with `false` can be left out"
+	}
+	if t.tsr != true { // want "the comparison with `true` can be written as a negation"
+	}
+	if *flag != true { // want "the comparison with `true` can be written as a negation"
+	}
+	if any2 == true {
+	}
+	if w == true {
+	}
 }
 "#,
     );
@@ -56,4 +77,13 @@ fn fixes_keep_the_meaning() {
             "{before}"
         );
     }
+}
+
+#[test]
+fn fixes_of_values_of_unknown_type_are_unsafe() {
+    let wrap = |body: &str| format!("package p\n\nfunc f(t *T) {{\n\t{body}\n}}\n");
+    assert_eq!(
+        fixed("bool-literal-comparison", &wrap("_ = t.ok == true")),
+        (wrap("_ = t.ok"), vec![Applicability::Unsafe])
+    );
 }
