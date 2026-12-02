@@ -304,6 +304,28 @@ const GATE_KEYS: [&str; 6] = ["errors", "warnings", "notes", "findings", "new", 
 const OVERRIDE_KEYS: [&str; 2] = ["paths", "rules"];
 const HOOK_KEYS: [&str; 2] = ["profile", "security-hints"];
 
+/// The rules of tier strict that the checks of an agent's own changes add to the security
+/// packs (see [`Config::add_agent_hints`]): each finds a narrow pattern, had no finding in
+/// code on the calibration corpus, and added no hint in a replay of ordinary functions.
+pub const AGENT_HINT_RULES: &[&str] = &[
+    "tx0/ts:nosql-operator-from-request",
+    "tx0/ts:mass-assignment-from-request-body",
+    "tx0/ts:jwt-decoded-without-verify",
+    "tx0/ts:redirect-to-page-url-value",
+    "tx0/ts:token-expiry-ignored",
+    "tx0/ts:password-in-token-payload",
+    "tx0/ts:cors-reflects-origin-with-credentials",
+    "tx0/ts:electron-unsafe-web-preferences",
+    "tx0/python:jwt-none-algorithm",
+    "tx0/python:token-expiry-ignored",
+    "tx0/python:django-pickle-sessions",
+    "tx0/python:digest-compared-with-equals",
+    "tx0/c:use-after-free",
+    "tx0/c:double-free",
+    "tx0/c:loop-past-array-end",
+    "tx0/rust:zip-entry-path-traversal",
+];
+
 impl Config {
     /// Reads `tx0.toml`. Every problem is reported, not only the first.
     ///
@@ -701,6 +723,18 @@ impl Config {
                 origin: Origin::Agent,
             });
         }
+        // Rules of a higher tier whose findings are narrow enough to show, measured to add no
+        // hint on ordinary code. A line of `[rules]` for one of them has the last word.
+        let narrow: Vec<RuleSetting> = AGENT_HINT_RULES
+            .iter()
+            .filter(|id| !self.rules.iter().any(|s| s.matches(id)))
+            .map(|id| RuleSetting {
+                pattern: (*id).to_owned(),
+                setting: Setting { level: Some(Level::Warning), params: BTreeMap::new() },
+                at: Position { line: 0, column: 0 },
+            })
+            .collect();
+        self.rules.splice(0..0, narrow);
     }
 
     /// Takes the profile in force away, with its packs, depth and tier.

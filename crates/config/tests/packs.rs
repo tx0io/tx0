@@ -290,6 +290,15 @@ fn the_checks_of_an_agent_add_security_hints_only_where_they_add_rules() {
     // An entry of tx0.toml wins over them.
     let kept = with_hints("[packs]\n\"security/injection\" = \"default\"\n");
     assert!(!running(&kept).contains(&"sql-query-from-request".to_owned()));
+    // The narrow rules of tier strict come as exact rule entries before those of tx0.toml,
+    // which keeps the last word, and are not added where tx0.toml names them.
+    let ids: Vec<&str> = hinted.rules.iter().map(|r| r.pattern.as_str()).collect();
+    assert_eq!(ids, tx0_config::AGENT_HINT_RULES);
+    let own = with_hints("[rules]\n\"tx0/c:use-after-free\" = \"off\"\n");
+    let last = own.rules.last().unwrap();
+    assert_eq!((last.pattern.as_str(), last.setting.level), ("tx0/c:use-after-free", Some(Level::Off)));
+    assert_eq!(own.rules.iter().filter(|r| r.pattern == "tx0/c:use-after-free").count(), 1);
+    assert!(with_hints("tier = \"recommended\"\n").rules.is_empty());
     let errors = Config::parse("[hook]\nsecurity-hints = \"no\"\n").unwrap_err();
     assert_eq!(errors.len(), 1, "{errors:?}");
 }
