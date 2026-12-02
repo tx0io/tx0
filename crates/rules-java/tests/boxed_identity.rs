@@ -43,6 +43,14 @@ class Visit {
   public int hashCode() {
     return count;
   }
+
+  public Integer getOwner() {
+    return owner;
+  }
+
+  boolean sameOwner(Visit other) {
+    return getOwner() == other.getOwner(); // want "`getOwner() == other.getOwner()` compares the references of two boxed numbers"
+  }
 }
 "#,
     );

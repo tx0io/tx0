@@ -23,6 +23,20 @@ class Names {
   static boolean same(String a, String b) {
     return a == b || a != null && a.equals(b);
   }
+
+  boolean calls(java.util.Map<String, Object> claims, String password) {
+    boolean r = claims.get("role") == "admin"; // want "compares the references of two strings"
+    r = "5f4dcc3b" != hash(password); // want "compares the references of two strings"
+    r = getClass().getName() == "Names"; // want "compares the references of two strings"
+    r = claims.get("role") == null;
+    return r;
+  }
+
+  boolean careful(java.util.Map<String, Object> claims) {
+    return "admin".equals(claims.get("role"));
+  }
+
+  native String hash(String text);
 }
 "#,
     );
