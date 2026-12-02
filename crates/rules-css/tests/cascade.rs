@@ -520,6 +520,9 @@ fn zero_with_unit() {
         r#"
 .a { margin: 0px auto; } /* want "a zero length needs no `px`" */
 .b { margin: 0 auto; transition-delay: 0s; width: calc(0px + 1rem); }
+/* jenkins: `calc(100% - var(--inset))` would get `calc(100% - 0)`, which is invalid */
+:root { --inset: 0px; }
+.c { width: calc(100% - var(--inset)); }
 "#,
     );
 }
