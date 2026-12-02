@@ -84,12 +84,12 @@ impl Rule for NegatedComparison {
 
 /// The node is inside one of the methods that define a comparison operator.
 fn in_comparison_method(node: tx0_syntax::SyntaxNode<'_>) -> bool {
-    crate::api::enclosing_function(node)
-        .and_then(|def| def.child_token(tx0_python::kind::IDENT))
-        .is_some_and(|name| {
+    crate::api::enclosing_function(node).and_then(|def| def.child_token(tx0_python::kind::IDENT)).is_some_and(
+        |name| {
             matches!(
                 name.text(),
                 b"__eq__" | b"__ne__" | b"__lt__" | b"__le__" | b"__gt__" | b"__ge__" | b"__contains__"
             )
-        })
+        },
+    )
 }
