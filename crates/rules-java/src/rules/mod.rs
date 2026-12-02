@@ -700,6 +700,7 @@ mod xml_comments_kept;
 mod xml_rpc_extensions;
 mod zero_core_threads;
 mod zero_divisor;
+mod zip_entry_path_traversal;
 
 /// Every rule of the pack.
 #[must_use]
@@ -1212,6 +1213,7 @@ fn data_flow() -> Vec<Box<dyn Rule>> {
         Box::new(format_conversion_mismatch::FormatConversionMismatch::new()),
         Box::new(default_password_encoder_user::DefaultPasswordEncoderUser::new()),
         Box::new(float_assertion_without_delta::FloatAssertionWithoutDelta::new()),
+        Box::new(zip_entry_path_traversal::ZipEntryPathTraversal::new()),
     ]
 }
 
