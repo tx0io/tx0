@@ -2076,6 +2076,7 @@ Files, connections, cancel functions and other resources that are not released.
 | `tx0/go:unchecked-close-write` | recommended | warning | fast | bug, resources | the error of closing a file that was written is lost in a `defer` |
 | `tx0/go:writer-not-flushed` | recommended | warning | fast | bug, resources | a buffering or compressing writer is never flushed or closed, so its last bytes are lost |
 | `tx0/go:lost-cancel` | strict | warning | fast | bug, resources | the cancel function of a derived context is discarded |
+| `tx0/go:run-or-flush-error-dropped` | strict | warning | fast | bug | the error of running a command or of flushing a buffered writer is dropped |
 
 #### Python
 
@@ -2176,6 +2177,7 @@ Errors and exceptions that are ignored, swallowed, too broad or lost.
 | `tx0/go:empty-error-check` | strict | warning | fast | bug | an error is checked but not handled |
 | `tx0/go:error-not-wrapped` | strict | warning | fast | maintainability | `fmt.Errorf` prints an error with `%v` or `%s`, so callers cannot unwrap it |
 | `tx0/go:error-type-asserted` | strict | warning | fast | smell | an error is inspected with a type assertion, which misses wrapped errors |
+| `tx0/go:result-used-with-error-dropped` | strict | warning | fast | bug | the error of an HTTP call is dropped and its result used, which is nil when the call fails |
 
 #### Python
 

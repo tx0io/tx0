@@ -229,10 +229,12 @@ mod request_value_parsed_as_template;
 mod request_without_context;
 mod resource_open_on_return;
 mod response_body_not_closed;
+mod result_used_with_error_dropped;
 mod return_nil_error;
 mod rows_error_unchecked;
 mod rows_not_closed;
 mod rsa_pkcs1v15_encryption;
+mod run_or_flush_error_dropped;
 mod scattered_imports;
 mod secret_in_literal;
 mod seek_arguments_swapped;
@@ -332,6 +334,8 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(hardcoded_session_key::HardcodedSessionKey::new()),
         Box::new(index_into_empty_slice::IndexIntoEmptySlice::new()),
         Box::new(range_value_field_write::RangeValueFieldWrite::new()),
+        Box::new(result_used_with_error_dropped::ResultUsedWithErrorDropped::new()),
+        Box::new(run_or_flush_error_dropped::RunOrFlushErrorDropped::new()),
         Box::new(self_assignment::SelfAssignment::new()),
         Box::new(identical_operands::IdenticalOperands::new()),
         Box::new(unreachable_code::UnreachableCode::new()),
