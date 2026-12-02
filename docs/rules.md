@@ -835,6 +835,7 @@ Authentication, sessions, cookies, CSRF, permissions and privileges.
 | `tx0/java:accessibility-override` | strict | warning | fast | security, cwe-284 | reflection switches off the access checks of a member |
 | `tx0/java:any-http-method-mapping` | strict | warning | fast | security, cwe-352 | a request handler is mapped without naming its HTTP methods, so it answers all of them |
 | `tx0/java:ignored-read-count` | strict | warning | fast | bug, cwe-252 | the count returned by reading into an array is dropped, so partial reads go unnoticed |
+| `tx0/java:request-parameters-populate-bean` | strict | warning | fast | security, cwe-915 | all parameters of a request are copied into a bean, whichever properties they name |
 
 #### Kotlin
 
@@ -1646,6 +1647,7 @@ Requests, archives and allocations without limits.
 |---|---|---|---|---|---|
 | `tx0/java:unlimited-upload-size` | recommended | warning | fast | security, cwe-770 | the size of uploaded files or request bodies is left unlimited, so one request can fill memory or disk |
 | `tx0/java:unbounded-archive-entries` | strict | warning | fast | security, cwe-409 | archive entries are read without any check of their size or count, so a small archive can expand to fill memory or disk |
+| `tx0/java:upload-without-limits` | strict | warning | fast | security, cwe-770 | a multipart upload is parsed without a limit on the number of parts or on their size |
 | `tx0/java:regex-backtracking-on-input` | all | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 
 #### C
