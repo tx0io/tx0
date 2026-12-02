@@ -14,7 +14,8 @@ rule! {
     ///
     /// Besides assignments, a variable counts as changed by `unset` of it or of one of its
     /// elements, by an assignment to one of its elements, and by being passed to a call,
-    /// which can take it by reference, as `array_pop($queue)` does.
+    /// which can take it by reference, as `array_pop($queue)` does, and by a method call on
+    /// it, which can change the object, as `$day->modify('+1 day')` does.
     LoopConditionNeverChanges,
     "loop-condition-never-changes",
     Default,
@@ -92,13 +93,15 @@ fn check(cx: &mut Context<'_>) {
 }
 
 /// Whether a use of a variable changes it or its elements without an assignment to the
-/// variable itself: inside `unset(...)`, as the array of an assigned element, or as an
-/// argument of a call.
+/// variable itself: inside `unset(...)`, as the array of an assigned element, as an
+/// argument of a call, or as the object a method is called on.
 fn changed_in_place(variable: SyntaxNode<'_>) -> bool {
     let mut node = variable;
     while let Some(parent) = node.parent() {
         match parent.kind() {
             UNSET_STMT | ARG_LIST => return true,
+            // `$day->modify('+1 day')`: a method can change the object it is called on.
+            METHOD_CALL => return parent.first_child() == Some(node),
             INDEX_EXPR if parent.first_child() == Some(node) => node = parent,
             ASSIGN_EXPR => return parent.first_child() == Some(node) && node != variable,
             _ => return false,

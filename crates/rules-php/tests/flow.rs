@@ -109,6 +109,11 @@ function drain(array $processes, array $queue, array $seen)
     while ($seen) { // want "the loop body never changes what its condition reads"
         echo $seen[0];
     }
+    $day = new DateTime('2026-01-01');
+    $end = new DateTime('2026-02-01');
+    while ($day < $end) {
+        $day->modify('+1 day');
+    }
 }
 "#,
     );
