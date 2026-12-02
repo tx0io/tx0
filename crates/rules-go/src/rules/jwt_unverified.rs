@@ -36,7 +36,7 @@ impl Default for JwtUnverified {
 }
 
 /// Whether an import path is one of the JWT packages.
-fn jwt(path: &[u8]) -> bool {
+pub(super) fn jwt(path: &[u8]) -> bool {
     path == b"github.com/dgrijalva/jwt-go"
         || path == b"github.com/golang-jwt/jwt"
         || path.strip_prefix(b"github.com/golang-jwt/jwt/v").is_some_and(|v| v.iter().all(u8::is_ascii_digit))

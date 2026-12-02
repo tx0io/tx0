@@ -41,18 +41,22 @@ use crate::syntax::{arguments, method_call, statement_call, unparen};
 /// held. Methods named `init...`, `setup...` or `reset`, which set an object up or reset it
 /// for reuse before it is shared, are left out. Fields of `sync/atomic` types, channels and
 /// mutexes are left out, and so are function literals, which may run on another goroutine
-/// with locks of their own.
+/// with locks of their own. An access that comes after a call on the receiver of a method
+/// that locks the mutex, as a read of a field after `c.Start()`, is ordered after that
+/// method's writes and is left alone.
 pub(crate) struct UnguardedField(RuleInfo);
 
 impl UnguardedField {
     pub(crate) fn new() -> Self {
-        Self(info(
+        let mut info = info(
             "unguarded-field",
             Tier::All,
             Level::Warning,
             &["bug", "concurrency"],
             "a struct field that is written under the struct's mutex is accessed elsewhere without it",
-        ))
+        );
+        info.version = 2;
+        Self(info)
     }
 }
 
@@ -71,6 +75,8 @@ struct Access {
     node: NodeId,
     guarded: bool,
     write: bool,
+    /// Where the access starts in the text.
+    start: u32,
 }
 
 fn text(node: SyntaxNode<'_>) -> String {
@@ -151,8 +157,11 @@ struct Walk<'s> {
     method: String,
     shape: &'s Shape,
     accesses: Vec<Access>,
-    /// Calls of methods on the receiver: the method and whether a mutex is held.
-    calls: Vec<(String, bool)>,
+    /// Calls of methods on the receiver: the method, whether a mutex is held, and where the
+    /// call starts in the text.
+    calls: Vec<(String, bool, u32)>,
+    /// Whether the method locks one of the struct's mutexes.
+    locks: bool,
 }
 
 impl Walk<'_> {
@@ -166,6 +175,7 @@ impl Walk<'_> {
             if let Some((name, lock)) = lock_op(stmt, &self.receiver, self.shape) {
                 if stmt.kind() == EXPR_STMT {
                     if lock {
+                        self.locks = true;
                         held.insert(name);
                     } else {
                         held.remove(&name);
@@ -201,6 +211,7 @@ impl Walk<'_> {
                     node: node.id(),
                     guarded: !held.is_empty(),
                     write: written(node),
+                    start: node.text_range().start,
                 });
             }
         }
@@ -208,7 +219,11 @@ impl Walk<'_> {
             && unparen(target).kind() == NAME
             && text(unparen(target)) == self.receiver
         {
-            self.calls.push((String::from_utf8_lossy(method).into_owned(), !held.is_empty()));
+            self.calls.push((
+                String::from_utf8_lossy(method).into_owned(),
+                !held.is_empty(),
+                node.text_range().start,
+            ));
         }
         for child in node.children() {
             self.node(child, held);
@@ -256,6 +271,10 @@ impl Rule for UnguardedField {
         // Methods whose comment says that the caller holds a lock.
         let mut assumes_lock: BTreeSet<String> = BTreeSet::new();
         let mut calls: BTreeMap<String, Vec<(String, bool)>> = BTreeMap::new();
+        // Per type: methods that lock a mutex, and the calls each method makes on its
+        // receiver, with where they start.
+        let mut locking: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+        let mut calls_in: BTreeMap<(String, String), Vec<(String, u32)>> = BTreeMap::new();
         for func in cx.nodes_of(FUNC_DECL) {
             let Some(receiver) =
                 func.child(RECEIVER).and_then(|r| r.descendants().find(|d| d.kind() == PARAM_DECL))
@@ -270,13 +289,7 @@ impl Rule for UnguardedField {
                 .child_token(IDENT)
                 .map(|t| String::from_utf8_lossy(t.text()).into_owned())
                 .unwrap_or_default();
-            let doc: String = func
-                .first_token()
-                .into_iter()
-                .flat_map(tx0_syntax::SyntaxToken::leading_trivia)
-                .map(|p| String::from_utf8_lossy(p.text()).to_ascii_lowercase())
-                .collect();
-            if ["lock", "held", "hold", "mutex"].iter().any(|w| doc.contains(w)) {
+            if doc_assumes_lock(func) {
                 assumes_lock.insert(format!("{ty}.{method}"));
             }
             let mut w = Walk {
@@ -285,10 +298,18 @@ impl Rule for UnguardedField {
                 shape,
                 accesses: Vec::new(),
                 calls: Vec::new(),
+                locks: false,
             };
             w.block(body, &BTreeSet::new());
+            if w.locks {
+                locking.entry(ty.clone()).or_default().insert(w.method.clone());
+            }
+            calls_in
+                .entry((ty.clone(), w.method.clone()))
+                .or_default()
+                .extend(w.calls.iter().map(|(m, _, at)| (m.clone(), *at)));
             accesses.entry(ty.clone()).or_default().extend(w.accesses);
-            calls.entry(ty).or_default().extend(w.calls);
+            calls.entry(ty).or_default().extend(w.calls.into_iter().map(|(m, held, _)| (m, held)));
         }
         let tree = cx.tree();
         let mut found = Vec::new();
@@ -313,7 +334,14 @@ impl Rule for UnguardedField {
                 let m = m.to_ascii_lowercase();
                 m.starts_with("init") || m.starts_with("setup") || m == "reset"
             };
-            let guarded = |a: &Access| a.guarded || locked.contains(a.method.as_str()) || setup(&a.method);
+            // An access after a call of a method that takes the mutex, such as `Start`, sees what
+            // that method wrote: the lock and unlock order the two.
+            let guarded = |a: &Access| {
+                a.guarded
+                    || locked.contains(a.method.as_str())
+                    || setup(&a.method)
+                    || after_locking_call(&calls_in, locking.get(ty), ty, a)
+            };
             let mut seen = BTreeSet::new();
             for a in list {
                 if guarded(a) || !seen.insert((a.field.clone(), a.method.clone())) {
@@ -347,4 +375,29 @@ fn receiver_type(param: SyntaxNode<'_>) -> Option<String> {
     let ty = param.children().last()?;
     let t = ty.tokens().find(|t| t.kind() == IDENT)?;
     Some(String::from_utf8_lossy(t.text()).into_owned())
+}
+
+/// Whether the comment of a method says that the caller holds a lock.
+fn doc_assumes_lock(func: SyntaxNode<'_>) -> bool {
+    let doc: String = func
+        .first_token()
+        .into_iter()
+        .flat_map(tx0_syntax::SyntaxToken::leading_trivia)
+        .map(|p| String::from_utf8_lossy(p.text()).to_ascii_lowercase())
+        .collect();
+    ["lock", "held", "hold", "mutex"].iter().any(|w| doc.contains(w))
+}
+
+/// Whether an access comes after a call, in the same method, of a method of the type that
+/// locks one of its mutexes.
+fn after_locking_call(
+    calls_in: &BTreeMap<(String, String), Vec<(String, u32)>>,
+    locking: Option<&BTreeSet<String>>,
+    ty: &str,
+    access: &Access,
+) -> bool {
+    let Some(locking) = locking else { return false };
+    calls_in
+        .get(&(ty.to_owned(), access.method.clone()))
+        .is_some_and(|list| list.iter().any(|(m, at)| *at < access.start && locking.contains(m)))
 }

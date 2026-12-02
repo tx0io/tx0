@@ -1727,6 +1727,46 @@ fn the_ids_of_hints_from_check_changed_in_c_work_with_explain_and_suppress() {
 }
 
 #[test]
+fn narrow_strict_security_rules_come_as_hints_in_the_checks_of_an_agent() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("tokens.py", "import jwt\n");
+    project.write("buf.c", "#include <stdlib.h>\n#include <string.h>\n");
+    committed(&project);
+    project.write(
+        "tokens.py",
+        "import jwt\n\n\ndef read(token, key):\n    return jwt.decode(token, key, algorithms=[\"none\", \"HS256\"])\n",
+    );
+    project.write(
+        "buf.c",
+        "#include <stdlib.h>\n#include <string.h>\n\nsize_t f(char *b) {\n    free(b);\n    size_t n = strlen(b);\n    free(b);\n    return n;\n}\n",
+    );
+    let rules = ["tx0/python:jwt-none-algorithm", "tx0/c:use-after-free", "tx0/c:double-free"];
+    let hook = project.tx0(&["hook", "tokens.py", "buf.c"]);
+    assert_eq!(hook.code, Some(0), "hints do not block: {hook:?}");
+    let changed = project.tx0(&["check", "--changed", "--hints", "--format", "agent"]);
+    let call = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"check_changed","arguments":{"since":"HEAD"}}}"#;
+    let mcp = project.tx0_with_input(&["mcp"], format!("{call}\n").as_bytes());
+    for rule in rules {
+        assert!(hook.stdout.contains(rule), "hook, {rule}: {}", hook.stdout);
+        assert!(changed.stdout.contains(rule), "check --changed --hints, {rule}: {}", changed.stdout);
+        assert!(mcp.stdout.contains(rule), "check_changed, {rule}: {}", mcp.stdout);
+    }
+    let check = project.tx0(&["check", "--format", "agent"]);
+    for rule in rules {
+        assert!(!check.stdout.contains(rule), "tx0 check runs the configured tier: {}", check.stdout);
+    }
+    project.write("tx0.toml", "[hook]\nsecurity-hints = false\n");
+    let off = project.tx0(&["hook", "tokens.py", "buf.c"]);
+    assert!(!off.stdout.contains("jwt-none-algorithm"), "{}", off.stdout);
+    project.write("tx0.toml", "[rules]\n\"tx0/c:use-after-free\" = \"off\"\n");
+    let own = project.tx0(&["hook", "tokens.py", "buf.c"]);
+    assert!(!own.stdout.contains("use-after-free") && own.stdout.contains("double-free"), "{}", own.stdout);
+}
+
+#[test]
 fn the_ids_of_security_hints_in_rust_work_with_explain_and_suppress() {
     if !have_git() {
         return;

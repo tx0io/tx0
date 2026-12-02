@@ -35,3 +35,21 @@ func configure(store *sessions.CookieStore) {
 "#,
     );
 }
+
+#[test]
+fn cookie_without_protection_client_side() {
+    example(
+        "cookie-without-protection",
+        r#"package p
+
+import "net/http"
+
+func send(req *http.Request, w http.ResponseWriter) {
+	req.AddCookie(&http.Cookie{Name: "session", Value: "abc"})
+	c := &http.Cookie{Name: "token", Value: "xyz"}
+	req.AddCookie(c)
+	http.SetCookie(w, &http.Cookie{Name: "session", Value: "abc"}) // want "this cookie is made without `Secure` and `HttpOnly`"
+}
+"#,
+    );
+}

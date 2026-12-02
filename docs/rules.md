@@ -240,6 +240,7 @@ File paths from input that leave the directory meant for them.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/java:request-path-in-file-access` | recommended | warning | deep | security, cwe-22 | a file is opened, written or resolved at a path taken from an HTTP request without a check |
+| `tx0/java:zip-entry-path-traversal` | recommended | warning | fast | security, cwe-22 | a file is created from the name of an archive entry without checking that it stays in the target directory |
 
 #### Kotlin
 
@@ -605,6 +606,7 @@ Weak algorithms, keys and randomness, and TLS without verification.
 | `tx0/java:short-crypto-key` | recommended | warning | fast | security, cwe-326 | a key generator is set to a key size that can be broken |
 | `tx0/java:trust-all-certificates` | recommended | warning | fast | security, cwe-295 | a certificate or host name check accepts everything |
 | `tx0/java:weak-crypto-algorithm` | recommended | warning | fast | security, cwe-327, cwe-328 | a digest, cipher or protocol known to be broken is requested by name |
+| `tx0/java:jwt-without-verification` | strict | warning | fast | security, cwe-347 | the claims of a JSON Web Token are read without checking its signature |
 | `tx0/java:seeded-secure-random` | strict | warning | fast | security, cwe-336 | a `SecureRandom` gets a seed written in the source |
 | `tx0/java:unencrypted-url` | strict | warning | fast | security, cwe-319 | a connection address uses a protocol without encryption |
 
@@ -987,6 +989,7 @@ Credentials and keys written into code and files.
 | `tx0/go:constant-cipher-key` | recommended | warning | fast | security, cwe-321 | a cipher or MAC is keyed with bytes written in the program |
 | `tx0/go:secret-in-literal` | recommended | warning | fast | security, cwe-798 | a private key or a service token is written into a string literal |
 | `tx0/go:hardcoded-credential` | strict | warning | fast | security, cwe-798 | a password, secret or token is written into the source as a string literal |
+| `tx0/go:hardcoded-jwt-key` | strict | warning | fast | security, cwe-798 | a JSON Web Token is signed or checked with a key written in the source |
 | `tx0/go:hardcoded-session-key` | strict | warning | fast | security, cwe-798 | the key that signs or encrypts session cookies is written in the source |
 
 #### Python
@@ -1016,6 +1019,7 @@ Credentials and keys written into code and files.
 | `tx0/java:hardcoded-database-key` | default | warning | fast | security, cwe-321 | an encrypted mobile database is opened with a key written into the code, which anyone with the app can read |
 | `tx0/java:hardcoded-credential` | recommended | warning | fast | security, cwe-798 | a password or secret is written in the source as a string literal |
 | `tx0/java:static-aws-key-pair` | recommended | warning | fast | security, cwe-798 | AWS credentials are built from a fixed access key and secret, which stay valid until someone revokes them |
+| `tx0/java:jwt-secret-in-code` | strict | warning | fast | security, cwe-798 | a JSON Web Token is signed or checked with a secret written in the code |
 | `tx0/java:sample-user-in-code` | strict | warning | fast | security, cwe-798 | a user with a password written in the code is made with `User.withDefaultPasswordEncoder()` |
 
 #### Kotlin
@@ -6244,6 +6248,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/php:assertion-compares-value-to-itself` | recommended | warning | fast | bug | an assertion compares a value with itself, so it always passes or always fails |
 | `tx0/php:test-without-assertion` | recommended | warning | fast | bug, test | a test makes no assertion, so it passes whatever the code does |
 | `tx0/php:assertion-arguments-swapped` | strict | warning | fast | maintainability | an assertion passes the actual value first and the expected literal second, so failures read backwards |
+| `tx0/php:code-after-test-skipped` | strict | warning | fast | bug, test | code follows `markTestSkipped`, `markTestIncomplete` or `fail`, so it never runs |
 | `tx0/php:data-provider-not-static` | strict | warning | fast | bug, test | a data provider named by a `DataProvider` attribute is not static |
 | `tx0/php:test-method-not-public` | strict | warning | fast | bug | a method named like a test is not public, so PHPUnit never runs it |
 

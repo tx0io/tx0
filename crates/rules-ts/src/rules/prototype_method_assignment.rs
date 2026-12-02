@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 use tx0_ts::kind::{ASSIGN_EXPR, NAME_REF};
 
 use super::info;
@@ -12,6 +12,9 @@ use crate::syntax::{member, operation, unparen};
 ///
 /// Reported are assignments of function expressions to `X.prototype.name` where `X` is a
 /// name declared in the file.
+///
+/// Not reported in a JavaScript file whose `package.json` names an older Node in
+/// `engines.node`: classes came with Node 6.
 pub(crate) struct PrototypeMethodAssignment(RuleInfo);
 
 impl PrototypeMethodAssignment {
@@ -37,7 +40,14 @@ impl Rule for PrototypeMethodAssignment {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PACKAGE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::syntax_before(cx, (6, 0)) {
+            return;
+        }
         if !cx.text_has(".prototype.") {
             return;
         }

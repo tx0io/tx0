@@ -304,6 +304,29 @@ const GATE_KEYS: [&str; 6] = ["errors", "warnings", "notes", "findings", "new", 
 const OVERRIDE_KEYS: [&str; 2] = ["paths", "rules"];
 const HOOK_KEYS: [&str; 2] = ["profile", "security-hints"];
 
+/// The rules of tier strict that the checks of an agent's own changes add to the security
+/// packs (see [`Config::add_agent_hints`]), with the pack of each: each finds a narrow
+/// pattern, had no finding in code on the calibration corpus, and added no hint in a replay
+/// of ordinary functions.
+pub const AGENT_HINT_RULES: &[(&str, &str)] = &[
+    ("tx0/ts:nosql-operator-from-request", "security/injection"),
+    ("tx0/ts:mass-assignment-from-request-body", "security/authn-authz"),
+    ("tx0/ts:jwt-decoded-without-verify", "security/crypto"),
+    ("tx0/ts:redirect-to-page-url-value", "security/open-redirect"),
+    ("tx0/ts:token-expiry-ignored", "security/authn-authz"),
+    ("tx0/ts:password-in-token-payload", "security/sensitive-data"),
+    ("tx0/ts:cors-reflects-origin-with-credentials", "security/configuration"),
+    ("tx0/ts:electron-unsafe-web-preferences", "security/configuration"),
+    ("tx0/python:jwt-none-algorithm", "security/crypto"),
+    ("tx0/python:token-expiry-ignored", "security/authn-authz"),
+    ("tx0/python:django-pickle-sessions", "security/deserialization"),
+    ("tx0/python:digest-compared-with-equals", "security/crypto"),
+    ("tx0/c:use-after-free", "reliability/memory-safety"),
+    ("tx0/c:double-free", "reliability/memory-safety"),
+    ("tx0/c:loop-past-array-end", "reliability/memory-safety"),
+    ("tx0/rust:zip-entry-path-traversal", "security/path-traversal"),
+];
+
 impl Config {
     /// Reads `tx0.toml`. Every problem is reported, not only the first.
     ///
@@ -701,6 +724,30 @@ impl Config {
                 origin: Origin::Agent,
             });
         }
+        // Rules of a higher tier whose findings are narrow enough to show, measured to add no
+        // hint on ordinary code. A line of `[rules]` for one of them has the last word.
+        let narrow: Vec<RuleSetting> = AGENT_HINT_RULES
+            .iter()
+            .filter(|(id, pack)| !self.rules.iter().any(|s| s.matches(id)) && !self.pack_turned_off(pack))
+            .map(|(id, _)| RuleSetting {
+                pattern: (*id).to_owned(),
+                setting: Setting { level: Some(Level::Warning), params: BTreeMap::new() },
+                at: Position { line: 0, column: 0 },
+            })
+            .collect();
+        self.rules.splice(0..0, narrow);
+    }
+
+    /// Whether `[packs]` of `tx0.toml` turns `pack` off: its most specific entry for the pack
+    /// says `off`.
+    fn pack_turned_off(&self, pack: &str) -> bool {
+        self.packs
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.origin == Origin::File && s.selection.is_some())
+            .filter(|(_, s)| packs::pattern_matches(&s.pattern, pack))
+            .max_by_key(|(i, s)| (packs::specificity(&s.pattern), *i))
+            .is_some_and(|(_, s)| s.selection == Some(Selection::Off))
     }
 
     /// Takes the profile in force away, with its packs, depth and tier.

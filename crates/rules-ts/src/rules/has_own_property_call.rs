@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, Triggers, replace};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers, replace};
 use tx0_ts::kind::{MEMBER_EXPR, OBJECT_EXPR};
 
 use super::{calls, info};
@@ -13,6 +13,9 @@ use crate::syntax::unparen;
 /// Reported are calls of `hasOwnProperty.call` on `Object.prototype` or on `{}`. The fix
 /// writes `Object.hasOwn`; it is unsafe, since that function needs a runtime from 2022 or
 /// later.
+///
+/// Not reported in a file whose `package.json` names an older Node in `engines.node`:
+/// `Object.hasOwn` came with Node 16.9.
 pub(crate) struct HasOwnPropertyCall(RuleInfo);
 
 impl HasOwnPropertyCall {
@@ -38,11 +41,18 @@ impl Rule for HasOwnPropertyCall {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PACKAGE)
+    }
+
     fn triggers(&self) -> Triggers {
         Triggers::nodes(&[tx0_ts::kind::CALL_EXPR, tx0_ts::kind::NEW_EXPR]).tokens(&["call"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::api_before(cx, (16, 9)) {
+            return;
+        }
         let scopes = Scopes::of(cx);
         for call in calls::named(cx, &["call"]) {
             let Some(method) = calls::receiver(call).map(unparen).filter(|m| m.kind() == MEMBER_EXPR) else {

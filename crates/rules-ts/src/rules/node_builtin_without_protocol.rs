@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 use tx0_syntax::SyntaxToken;
 use tx0_ts::kind::{EXPORT_DECL, IMPORT_DECL, STRING};
 
@@ -14,6 +14,9 @@ use crate::syntax::string_value;
 /// Reported are imports, re-exports and `require` calls of the modules that Node has
 /// built in, by their bare names. The fix adds the `node:` prefix; it is unsafe, since
 /// older Node versions and some bundlers do not accept it.
+///
+/// Not reported in a file whose `package.json` names an older Node in `engines.node`:
+/// `require("node:...")` works from Node 14.18 and 16.
 pub(crate) struct NodeBuiltinWithoutProtocol(RuleInfo);
 
 impl NodeBuiltinWithoutProtocol {
@@ -85,7 +88,14 @@ impl Rule for NodeBuiltinWithoutProtocol {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PACKAGE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::node_protocol_missing(cx) {
+            return;
+        }
         let mut sources: Vec<SyntaxToken<'_>> = cx
             .nodes_of(IMPORT_DECL)
             .chain(cx.nodes_of(EXPORT_DECL))

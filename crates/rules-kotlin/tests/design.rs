@@ -194,7 +194,7 @@ fun keys(name: String): String {
         "fun f(s: String?) = s?.toLowerCase() + s!!.decapitalize()\n",
     );
     assert_eq!(text, "fun f(s: String?) = s?.lowercase() + s!!.replaceFirstChar { it.lowercase() }\n");
-    assert_eq!(applicabilities, [tx0_diagnostics::Applicability::Safe; 2]);
+    assert_eq!(applicabilities, [tx0_diagnostics::Applicability::Unsafe; 2]);
 }
 
 #[test]

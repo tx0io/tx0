@@ -100,7 +100,9 @@ pub struct ProjectFile {
     /// followed by the files of the directory above, and so on up to the root, so that the
     /// nearest settings come first. Without it the nearest file decides alone. A build file
     /// of a module that takes its settings, or the value of a property, from a parent build
-    /// file inherits them.
+    /// file inherits them. A fact that ends in `?` is tentative: the files above are read
+    /// with it as for an empty one, and if none of them settles it, it counts without the
+    /// `?`.
     pub inherit: bool,
 }
 

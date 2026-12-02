@@ -470,7 +470,7 @@ fn project_facts_come_from_the_nearest_file_up_to_the_root() {
 }
 
 /// A rule that reads the first line `v = ...` of `a.cfg`, `b.cfg`, the sources below `logic/`
-/// and the files `*.proj`.
+/// and the files `*.proj`; a value ending in `?` is settled by a line `sure`.
 struct Inheriting(RuleInfo);
 
 impl Rule for Inheriting {
@@ -484,7 +484,11 @@ impl Rule for Inheriting {
         Some(tx0_rule::ProjectFile {
             names: &["a.cfg", "b.cfg", "logic/", "*.proj"],
             fact: |content| {
-                content.lines().find_map(|l| l.strip_prefix("v = ")).unwrap_or_default().to_owned()
+                let value = content.lines().find_map(|l| l.strip_prefix("v = ")).unwrap_or_default();
+                match value.strip_suffix('?') {
+                    Some(v) if content.lines().any(|l| l == "sure") => format!("{v} sure"),
+                    _ => value.to_owned(),
+                }
             },
             inherit: true,
         })
@@ -526,6 +530,10 @@ fn inherited_facts_come_from_the_nearest_file_that_has_one() {
     std::fs::write(dir.path().join("m/n/Two.proj"), "v = 5\n").unwrap();
     std::fs::write(dir.path().join("m/n/One.proj"), "w = 4\n").unwrap();
     assert_eq!(facts("m/n/o/x.go"), [Some("5".to_owned())], "the files of a pattern, read together");
+    std::fs::write(dir.path().join("m/n/Two.proj"), "v = 5?\n").unwrap();
+    assert_eq!(facts("m/n/o/x.go"), [Some("5".to_owned())], "a tentative fact that nothing above settles");
+    std::fs::write(dir.path().join("a.cfg"), "sure\n").unwrap();
+    assert_eq!(facts("m/n/o/x.go"), [Some("5 sure".to_owned())], "a tentative fact settled above");
 }
 
 #[test]

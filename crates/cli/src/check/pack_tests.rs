@@ -329,3 +329,12 @@ fn rule_filters_take_pack_depth_and_preset() {
     assert_eq!(filter.preset.as_deref(), Some("owasp-top-10"));
     assert_eq!(args, ["src"]);
 }
+
+#[test]
+fn the_rules_of_the_agent_hints_name_their_packs() {
+    let checker = checker();
+    for (id, pack) in tx0_config::AGENT_HINT_RULES {
+        let info = checker.catalog().rule(id).unwrap_or_else(|| panic!("{id} is not a rule"));
+        assert_eq!(info.pack().id, *pack, "{id}");
+    }
+}

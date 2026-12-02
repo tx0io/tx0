@@ -260,3 +260,70 @@ class ItemDao {
 "#,
     );
 }
+
+#[test]
+fn zip_entry_path_traversal() {
+    example(
+        "zip-entry-path-traversal",
+        r#"
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+class Unzip {
+  void extract(ZipInputStream zip, File target) throws IOException {
+    ZipEntry entry;
+    while ((entry = zip.getNextEntry()) != null) {
+      File out = new File(target, entry.getName()); // want "the entry name can contain `../`"
+      Files.copy(zip, out.toPath());
+    }
+  }
+
+  void extractTo(ZipInputStream zip, Path target) throws IOException {
+    for (ZipEntry e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) {
+      String name = e.getName();
+      Files.copy(zip, target.resolve(name)); // want "the entry name can contain `../`"
+      new FileOutputStream(target + File.separator + name).close(); // want "the entry name can contain `../`"
+    }
+  }
+
+  void checked(ZipInputStream zip, Path target) throws IOException {
+    ZipEntry entry = zip.getNextEntry();
+    Path out = target.resolve(entry.getName()).normalize();
+    if (!out.startsWith(target)) {
+      throw new IOException("bad entry " + entry.getName());
+    }
+    Files.copy(zip, out);
+  }
+
+  void listed(ZipInputStream zip) throws IOException {
+    ZipEntry entry = zip.getNextEntry();
+    System.out.println(Paths.get("listing").getFileName() + entry.getName());
+  }
+
+  void helper(ZipInputStream zip, Path target) throws IOException {
+    ZipEntry entry = zip.getNextEntry();
+    Path out = target.resolve(entry.getName());
+    checkDirectoryTraversal(target, out);
+    Files.copy(zip, out);
+  }
+
+  boolean named(ZipEntry entry, Path wanted) {
+    return Path.of(entry.getName()).equals(wanted);
+  }
+
+  void checkDirectoryTraversal(Path root, Path path) {}
+
+  File config(File dir, InputStream in) {
+    return new File(dir, getClass().getName());
+  }
+}
+"#,
+    );
+}

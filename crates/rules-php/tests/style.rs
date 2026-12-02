@@ -4,7 +4,7 @@ mod common;
 
 use std::fmt::Write as _;
 
-use common::{example, example_where_comments_matter};
+use common::{example, example_from, example_where_comments_matter};
 use tx0_php_rules::pack_with;
 use tx0_rule::testing::run;
 
@@ -309,7 +309,8 @@ fn types() {
 
 #[test]
 fn properties_that_may_redeclare_a_parent_property() {
-    common::example_from(
+    // Typed properties need PHP 7.4, which composer.json must require.
+    example_from(
         "missing-property-type",
         "7.4",
         "7.3",

@@ -138,13 +138,18 @@ for its profile, tier, packs or the path, is not reported as matching no finding
 When an agent checks its own changes (`tx0 hook` and the tool `check_changed`), and with
 `tx0 check --hints`, tx0 also runs every security pack except
 `security/open-redirect` at the tier `recommended`. This includes the rules that follow input
-to a sink within the checked files. Their certainty is medium, so they come as hints and do
+to a sink within the checked files, and a few rules of the tier `strict` whose findings are
+narrow: a NoSQL filter or a whole model taken from the request body, a JSON Web Token
+decoded without a check or with the algorithm `none`, an expiry check turned off, a redirect
+to an address read from the page's URL, use after free, double free and a loop past the end
+of an array in C, among others. Their certainty is medium, so they come as hints and do
 not block. Only findings the change introduced are shown. `tx0 check` without `--hints`
 does not run them, in any format, and neither do the gate and CI checks.
 
 They are added only where they add rules: when `tx0.toml` sets no profile, `[hook]` names
 none, the tier is `default`, and the command line has no `--profile`, `--tier` or `--use`.
-Entries of `[packs]` win over them. To turn them off:
+Entries of `[packs]` win over them, and a line of `[rules]` over one of the narrow rules. To
+turn them off:
 
 ```toml
 [hook]

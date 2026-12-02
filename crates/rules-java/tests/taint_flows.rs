@@ -463,3 +463,45 @@ public class Calculator {
         )],
     );
 }
+
+#[test]
+fn upload_file_name_from_commons_fileupload() {
+    project_example(
+        "request-path-in-file-access",
+        &[(
+            "src/main/java/app/UploadServlet.java",
+            r#"
+package app;
+
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+import javax.servlet.http.HttpServlet;
+import javax.servlet.http.HttpServletRequest;
+import javax.servlet.http.HttpServletResponse;
+import org.apache.commons.fileupload.FileItem;
+import org.apache.commons.fileupload.disk.DiskFileItemFactory;
+import org.apache.commons.fileupload.servlet.ServletFileUpload;
+
+public class UploadServlet extends HttpServlet {
+  private static final String UPLOAD_DIR = "/var/uploads";
+
+  @Override
+  protected void doPost(HttpServletRequest request, HttpServletResponse response) throws IOException {
+    ServletFileUpload upload = new ServletFileUpload(new DiskFileItemFactory());
+    try {
+      List<FileItem> items = upload.parseRequest(request);
+      for (FileItem item : items) {
+        File target = new File(UPLOAD_DIR, item.getName());
+        item.write(target); // want "input reaches a file path through `FileItem.write`"
+        item.write(new File(UPLOAD_DIR, "upload-" + item.getSize()));
+      }
+    } catch (Exception e) {
+      response.sendError(400);
+    }
+  }
+}
+"#,
+        )],
+    );
+}

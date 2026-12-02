@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 use tx0_ts::kind::CALL_EXPR;
 
 use super::info;
@@ -10,6 +10,9 @@ use crate::syntax::{arguments, callee_name};
 ///
 /// Reported are `replace` calls whose pattern is a literal with only the `g` flag and no
 /// characters with a special meaning.
+///
+/// Not reported in a file whose `package.json` names an older Node in `engines.node`:
+/// `replaceAll` came with Node 15.
 pub(crate) struct ReplaceWithGlobalRegex(RuleInfo);
 
 impl ReplaceWithGlobalRegex {
@@ -35,7 +38,14 @@ impl Rule for ReplaceWithGlobalRegex {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PACKAGE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::api_before(cx, (15, 0)) {
+            return;
+        }
         if !cx.text_has("replace(") {
             return;
         }
