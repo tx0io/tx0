@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::{Applicability, Edit, Span};
-use tx0_rule::{Context, Rule, Triggers};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     ARROW_FUNCTION, BLOCK, CONSTRUCTOR, DECLARATOR, DECLARE_KW, EXPORT_ASSIGNMENT, EXPORT_DECL, EXPORT_KW,
@@ -22,6 +22,9 @@ use crate::scope::{Access, Reference, Scopes, Target};
 /// Otherwise it is offered as unsafe. Declarations in ambient contexts,
 /// `declare var` and those in `declare global` or `declare module`, describe globals and
 /// must stay `var`.
+///
+/// Not reported in a JavaScript file whose `package.json` names an older Node in
+/// `engines.node`: let and const came with Node 6.
 pub(crate) struct NoVar(RuleInfo);
 
 impl NoVar {
@@ -41,11 +44,18 @@ impl Rule for NoVar {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PACKAGE)
+    }
+
     fn triggers(&self) -> Triggers {
         Triggers::nodes(&[VAR_DECL])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::syntax_before(cx, (6, 0)) {
+            return;
+        }
         if is_declaration_file(cx.path()) {
             return;
         }

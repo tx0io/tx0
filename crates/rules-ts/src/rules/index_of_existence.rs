@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule, Triggers};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers};
 use tx0_ts::kind::{BINARY_EXPR, CALL_EXPR};
 
 use super::{calls, info};
@@ -12,6 +12,9 @@ use crate::syntax::{Constant, constant, operation, unparen};
 /// Reported are calls of `indexOf` or `lastIndexOf` compared with `-1` by `===`, `!==`,
 /// `==`, `!=` or `>`, or with `0` by `>=` or `<`. There is no fix: `includes` also finds
 /// `NaN`, and the receiver may be an object other than an array or string.
+///
+/// Not reported in a file whose `package.json` names an older Node in `engines.node`:
+/// `includes` is counted from Node 6.
 pub(crate) struct IndexOfExistence(RuleInfo);
 
 impl IndexOfExistence {
@@ -37,11 +40,18 @@ impl Rule for IndexOfExistence {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PACKAGE)
+    }
+
     fn triggers(&self) -> Triggers {
         Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::api_before(cx, (6, 0)) {
+            return;
+        }
         for comparison in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operation(comparison) else { continue };
             let left = unparen(op.left);

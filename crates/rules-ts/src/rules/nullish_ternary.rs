@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 use tx0_ts::kind::{CONDITIONAL_EXPR, NAME_REF};
 
 use super::info;
@@ -11,6 +11,9 @@ use crate::syntax::{Constant, constant, operation, same_tokens, unparen};
 /// Reported are conditional expressions whose condition compares a value with `!= null`,
 /// `!== null`, `!== undefined` or `!= undefined`, whose first branch is that value, or the
 /// same comparisons with `==` and the branches swapped.
+///
+/// Not reported in a JavaScript file whose `package.json` names an older Node in
+/// `engines.node`: `??` came with Node 14.
 pub(crate) struct NullishTernary(RuleInfo);
 
 impl NullishTernary {
@@ -36,7 +39,14 @@ impl Rule for NullishTernary {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PACKAGE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::syntax_before(cx, (14, 0)) {
+            return;
+        }
         if !cx.text_has("null ?") && !cx.text_has("undefined ?") {
             return;
         }

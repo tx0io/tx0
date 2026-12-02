@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 use tx0_ts::kind::INDEX_EXPR;
 
 use super::info;
@@ -10,6 +10,9 @@ use crate::syntax::{Constant, constant, member, operation, same_tokens, unparen}
 ///
 /// Reported are index expressions whose index is the `length` of the same array minus a
 /// number.
+///
+/// Not reported in a file whose `package.json` names an older Node in `engines.node`: `at`
+/// came with Node 16.6.
 pub(crate) struct IndexFromLength(RuleInfo);
 
 impl IndexFromLength {
@@ -35,7 +38,14 @@ impl Rule for IndexFromLength {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PACKAGE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::api_before(cx, (16, 6)) {
+            return;
+        }
         if !cx.text_has(".length - ") {
             return;
         }

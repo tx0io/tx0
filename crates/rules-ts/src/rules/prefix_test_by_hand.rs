@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 use tx0_ts::kind::{BINARY_EXPR, CALL_EXPR};
 
 use super::info;
@@ -11,6 +11,9 @@ use crate::syntax::{Constant, arguments, callee, constant, member, operation, un
 ///
 /// Reported are `indexOf(x) === 0` and `!== 0`, and comparisons of `slice(0, n)` or
 /// `substring(0, n)` with a string literal of length `n`.
+///
+/// Not reported in a file whose `package.json` names an older Node in `engines.node`:
+/// `startsWith` and `endsWith` are counted from Node 6.
 pub(crate) struct PrefixTestByHand(RuleInfo);
 
 impl PrefixTestByHand {
@@ -36,7 +39,14 @@ impl Rule for PrefixTestByHand {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PACKAGE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::api_before(cx, (6, 0)) {
+            return;
+        }
         if !cx.text_has("indexOf(") && !cx.text_has("slice(0") && !cx.text_has("substring(0") {
             return;
         }

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule, Triggers};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{BINARY_EXPR, PAREN_EXPR};
 
@@ -12,6 +12,9 @@ use crate::syntax::{operation, unparen};
 ///
 /// A chain of `+` is reported once, where it starts, when it joins at least one string
 /// literal with at least one value that is not a literal.
+///
+/// Not reported in a JavaScript file whose `package.json` names an older Node in
+/// `engines.node`: template literals are counted from Node 6.
 pub(crate) struct ConcatInsteadOfTemplate(RuleInfo);
 
 impl ConcatInsteadOfTemplate {
@@ -41,11 +44,18 @@ impl Rule for ConcatInsteadOfTemplate {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PACKAGE)
+    }
+
     fn triggers(&self) -> Triggers {
         Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::syntax_before(cx, (6, 0)) {
+            return;
+        }
         for expr in cx.nodes_of(BINARY_EXPR) {
             if !is_plus(expr) || expr.ancestors().find(|a| a.kind() != PAREN_EXPR).is_some_and(is_plus) {
                 continue;

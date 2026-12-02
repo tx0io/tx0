@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, Triggers, replace};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers, replace};
 use tx0_ts::kind::{COLON, IDENT, NAME_REF, PROPERTY};
 
 use super::info;
@@ -12,6 +12,9 @@ use crate::syntax::member_name_token;
 /// The property `__proto__` is left alone, since `{ __proto__: x }` sets the prototype and
 /// the shorthand creates an ordinary property. The fix, which is safe, writes the
 /// shorthand.
+///
+/// Not reported in a JavaScript file whose `package.json` names an older Node in
+/// `engines.node`: shorthand properties came with Node 6.
 pub(crate) struct ObjectShorthand(RuleInfo);
 
 impl ObjectShorthand {
@@ -37,11 +40,18 @@ impl Rule for ObjectShorthand {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PACKAGE)
+    }
+
     fn triggers(&self) -> Triggers {
         Triggers::nodes(&[PROPERTY])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::syntax_before(cx, (6, 0)) {
+            return;
+        }
         for property in cx.nodes_of(PROPERTY) {
             let Some(key) = member_name_token(property).filter(|k| k.kind() == IDENT) else { continue };
             if property.child_token(COLON).is_none() || key.text() == b"__proto__" {
