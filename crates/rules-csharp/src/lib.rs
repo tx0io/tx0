@@ -20,6 +20,7 @@ pub mod lower;
 mod rules;
 mod syntax;
 mod types;
+mod version;
 
 pub use rules::all as rules;
 

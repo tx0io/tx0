@@ -6,12 +6,15 @@ rule! {
     /// `0755`: a leading zero makes an integer octal, which is easy to read as decimal.
     /// PHP 8.1 added the explicit prefix `0o`; the fix writes it, for code that needs PHP
     /// 8.1 or later.
+    ///
+    /// Reported only where `composer.json` requires PHP 8.1 or later.
     LegacyOctalLiteral,
     "legacy-octal-literal",
     All,
     Note,
     ["style"],
     "an octal number is written with only a leading zero",
+    php: (8, 1),
 }
 
 fn check(cx: &mut Context<'_>) {

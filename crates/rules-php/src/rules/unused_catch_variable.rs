@@ -7,12 +7,15 @@ rule! {
     /// `catch (NotFound $e) { return null; }` with `$e` unused: since PHP 8.0 the variable
     /// can be left out, `catch (NotFound)`, which says that the exception itself does not
     /// matter. For code that runs on PHP 8.
+    ///
+    /// Reported only where `composer.json` requires PHP 8.0 or later.
     UnusedCatchVariable,
     "unused-catch-variable",
     All,
     Note,
     ["style"],
     "the variable of a `catch` is never used",
+    php: (8, 0),
 }
 
 fn check(cx: &mut Context<'_>) {

@@ -5,7 +5,9 @@ use std::fmt::Write as _;
 
 use tx0_php_rules::{pack_with, rules};
 use tx0_rule::Rule;
-use tx0_rule::testing::{Variant, check_example, check_variants};
+use tx0_rule::testing::{
+    Setup, Variant, check_example, check_example_as, check_variants, check_variants_as, run_as,
+};
 
 pub(crate) fn rule(name: &str) -> Box<dyn Rule> {
     rules().into_iter().find(|r| r.info().id == format!("tx0/php:{name}")).expect("rule exists")
@@ -29,6 +31,24 @@ pub(crate) fn example_where_comments_matter(name: &str, text: &str) {
     let variants: Vec<Variant> =
         VARIANTS.iter().copied().filter(|(name, _)| !name.contains("comment")).collect();
     check(name, text, &variants);
+}
+
+/// Checks a rule on an annotated example under the oldest PHP `version`, with its
+/// variants; that a later PHP finds the same; and that the PHP `before` it, an empty
+/// version and no `composer.json`, which stand for an old PHP, find nothing.
+pub(crate) fn example_from(name: &str, version: &str, before: &str, text: &str) {
+    let tree = tx0_php::parse(text.as_bytes());
+    assert!(tree.errors().is_empty(), "the example is not valid PHP: {:?}", tree.errors());
+    let rule = rule(name);
+    let pack = pack_with(Vec::new());
+    let setup = |project| Setup { path: "a.php", project, ..Setup::default() };
+    check_example_as(&pack, rule.as_ref(), text, &setup(Some(version)));
+    check_variants_as(&pack, rule.as_ref(), text, VARIANTS, &setup(Some(version)));
+    let count = |project| run_as(&pack, rule.as_ref(), text, &setup(project)).findings.len();
+    assert_eq!(count(Some("8.5")), count(Some(version)), "{name} under 8.5");
+    for older in [Some(before), Some(""), None] {
+        assert_eq!(count(older), 0, "{name} under {older:?}");
+    }
 }
 
 fn check(name: &str, text: &str, variants: &[Variant]) {
