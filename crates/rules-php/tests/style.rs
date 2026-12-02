@@ -214,6 +214,9 @@ $total = $total + $price; // want "this can be written with `+=`"
 $name = $name ?? 'x'; // want "this can be written with `??=`"
 $items[f()] = $items[f()] + 1;
 $total = $price + $total;
+$temp[$i] = $temp[$i] | chr(0x80);
+$bits[$i] = $bits[$i] ^ $key[$i];
+$counts[$k] = $counts[$k] + 1; // want "this can be written with `+=`"
 "#,
     );
 }
