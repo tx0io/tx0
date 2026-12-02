@@ -150,3 +150,61 @@ class TokenKeys {
 "#,
     );
 }
+
+#[test]
+fn request_parameters_populate_bean() {
+    example(
+        "request-parameters-populate-bean",
+        r#"
+import java.util.Map;
+import javax.servlet.http.HttpServletRequest;
+import org.apache.commons.beanutils.BeanUtils;
+import org.apache.commons.beanutils.BeanUtilsBean;
+
+class Profiles {
+  void update(Object user, HttpServletRequest request) throws Exception {
+    BeanUtils.populate(user, request.getParameterMap()); // want "every parameter of the request is copied into the bean"
+    Map<String, String[]> params = request.getParameterMap();
+    BeanUtilsBean.getInstance().populate(user, params); // want "every parameter of the request is copied into the bean"
+    BeanUtils.populate(user, Map.of("name", request.getParameter("name")));
+  }
+}
+"#,
+    );
+}
+
+#[test]
+fn upload_without_limits() {
+    example(
+        "upload-without-limits",
+        r#"
+import org.apache.commons.fileupload.disk.DiskFileItemFactory;
+import org.apache.commons.fileupload.servlet.ServletFileUpload;
+
+class Uploads {
+  ServletFileUpload open() {
+    ServletFileUpload upload = new ServletFileUpload(new DiskFileItemFactory()); // want "this upload has no limit on the number of parts"
+    upload.setSizeMax(-1); // want "`-1` turns this upload limit off"
+    upload.setFileSizeMax(10_000_000);
+    return upload;
+  }
+}
+"#,
+    );
+    example(
+        "upload-without-limits",
+        r"
+import org.apache.commons.fileupload.disk.DiskFileItemFactory;
+import org.apache.commons.fileupload.servlet.ServletFileUpload;
+
+class LimitedUploads {
+  ServletFileUpload open() {
+    ServletFileUpload upload = new ServletFileUpload(new DiskFileItemFactory());
+    upload.setFileCountMax(20);
+    upload.setSizeMax(50_000_000);
+    return upload;
+  }
+}
+",
+    );
+}

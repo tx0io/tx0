@@ -515,6 +515,7 @@ mod repeated_alternation_overflow;
 mod repeated_loop_over_collection;
 mod repeated_string;
 mod repeated_test_shape;
+mod request_parameters_populate_bean;
 mod requested_session_id;
 mod resource_open_on_return;
 mod result_set_is_last;
@@ -672,6 +673,7 @@ mod unused_private_type;
 mod unused_stream;
 mod unused_test_rule;
 mod unused_type_parameter;
+mod upload_without_limits;
 mod url_equality;
 mod user_not_found_revealed;
 mod utility_class_instance;
@@ -1218,6 +1220,8 @@ fn data_flow() -> Vec<Box<dyn Rule>> {
         Box::new(zip_entry_path_traversal::ZipEntryPathTraversal::new()),
         Box::new(jwt_without_verification::JwtWithoutVerification::new()),
         Box::new(jwt_secret_in_code::JwtSecretInCode::new()),
+        Box::new(request_parameters_populate_bean::RequestParametersPopulateBean::new()),
+        Box::new(upload_without_limits::UploadWithoutLimits::new()),
     ]
 }
 
