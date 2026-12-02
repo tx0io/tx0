@@ -1,11 +1,13 @@
 //! The state tx0 keeps per tree in the cache (`roots/<key>`: the index, the last run, kept
 //! reports and the sessions of agents), and how it is kept from growing without bound.
 //!
-//! Every process that uses the state of a tree holds a shared lock on its `lock` file for as
-//! long as it runs, and notes there its version and, through the file's time, when the tree
-//! was last used. Removing a tree takes the lock exclusively, so the state of a tree that a
-//! running tx0 uses is never removed. Trees without a lock file were last used by a version
-//! from before the lock; they are removed only when nothing touched them for a day.
+//! Every process that uses the state of a tree writes its version to the tree's `used` file,
+//! whose time then says when the tree was last used, and holds a shared lock on the tree's
+//! `lock` file for as long as it runs. Removing a tree takes the lock exclusively, so the
+//! state of a tree that a running tx0 uses is never removed. The lock file stays empty and is
+//! neither read nor written: on Windows a lock keeps other handles from reading or writing
+//! the file, and from setting its times. Trees without a lock file were last used by a
+//! version from before the lock; they are removed only when nothing touched them for a day.
 //!
 //! Once a day a command looks at all trees and removes those not used for
 //! [`UNUSED`], those last used by another version and not for [`OTHER_VERSION`], and then the
@@ -16,7 +18,7 @@
 
 use std::collections::HashSet;
 use std::fs::{self, File, OpenOptions, TryLockError};
-use std::io::{Read, Seek, Write};
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
@@ -42,6 +44,10 @@ const ORPHANED: Duration = Duration::from_hours(1);
 /// The name of the lock file in the directory of a tree.
 const LOCK: &str = "lock";
 
+/// The name of the file in the directory of a tree that holds the version that used it last,
+/// and whose time says when.
+const USED: &str = "used";
+
 /// The file whose time says when the trees were last looked at.
 const MARKER: &str = "roots-pruned";
 
@@ -52,15 +58,17 @@ fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
 }
 
-/// Holds the state of a tree in `dir` (which exists) for the rest of the process, and notes
-/// the version and the time of use. Failing to lock only means the tree is not protected.
+/// Holds the state of a tree in `dir` (which exists) for the rest of the process, after
+/// noting the version and the time of use. Failing to lock only means the tree is not
+/// protected.
 pub(crate) fn hold(dir: &Path) {
     let mut held = HELD.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
     if held.iter().any(|(d, _)| d == dir) {
         return;
     }
+    // Written whole each time, which also sets the time of the file.
+    let _ = fs::write(dir.join(USED), format!("{}\n", version()));
     if let Some(file) = lock_shared(dir) {
-        note_use(&file);
         held.push((dir.to_owned(), file));
     }
 }
@@ -97,16 +105,20 @@ fn same_file(_: &File, path: &Path) -> bool {
     path.is_file()
 }
 
-/// Writes the version into the lock file if it names another, and sets its time to now.
-fn note_use(file: &File) {
-    let mut text = String::new();
-    let _ = file.take(64).read_to_string(&mut text);
-    if text.trim() != version() {
-        let mut writer = file;
-        let _ =
-            file.set_len(0).and_then(|()| writer.rewind()).and_then(|()| writeln!(writer, "{}", version()));
+/// The version that used the tree in `dir` last and when, from its `used` file; for a tree
+/// from a build that kept them in the lock file, from that, through `lock`, the handle that
+/// holds its lock and so may read it on every system.
+fn last_use(dir: &Path, lock: &File) -> Option<(String, SystemTime)> {
+    let read = |file: &File| -> Option<(String, SystemTime)> {
+        let mut text = String::new();
+        file.take(64).read_to_string(&mut text).ok()?;
+        let time = file.metadata().and_then(|m| m.modified()).ok()?;
+        Some((text.trim().to_owned(), time))
+    };
+    match File::open(dir.join(USED)) {
+        Ok(used) => read(&used),
+        Err(_) => read(lock),
     }
-    let _ = file.set_modified(SystemTime::now());
 }
 
 /// What a pass over the trees removed.
@@ -189,10 +201,8 @@ pub(crate) fn prune(cache: &Path, budget: u64, now: SystemTime) -> Removed {
                 kept += bytes;
                 continue;
             }
-            let mut text = String::new();
-            let _ = (&file).take(64).read_to_string(&mut text);
-            let used = file.metadata().and_then(|m| m.modified()).unwrap_or(now);
-            Tree { dir, lock: Some(file), used, same_version: text.trim() == version(), bytes }
+            let (version_used, used) = last_use(&dir, &file).unwrap_or_else(|| (String::new(), now));
+            Tree { dir, lock: Some(file), used, same_version: version_used == version(), bytes }
         } else {
             Tree { used: last_change(&dir).unwrap_or(now), dir, lock: None, same_version: false, bytes }
         };
@@ -220,8 +230,10 @@ pub(crate) fn prune(cache: &Path, budget: u64, now: SystemTime) -> Removed {
 }
 
 /// Removes a tree while its lock is held: everything but the lock file, then the lock file
-/// and the directory. A process that opened the lock file before finds it gone once it has
-/// the lock, and opens a new one.
+/// and the directory. The lock file goes while its handle is open, which Windows allows
+/// since the standard library opens files to be deleted by others, and its name is free at
+/// once (see [`tx0_sys::fs::remove_file`]). A process that opened the lock file before finds
+/// it gone once it has the lock, and opens a new one.
 fn remove_tree(tree: &Tree) {
     if let Ok(entries) = fs::read_dir(&tree.dir) {
         for entry in entries.flatten() {
@@ -229,10 +241,10 @@ fn remove_tree(tree: &Tree) {
                 continue;
             }
             let path = entry.path();
-            let _ = if path.is_dir() { fs::remove_dir_all(&path) } else { fs::remove_file(&path) };
+            let _ = if path.is_dir() { fs::remove_dir_all(&path) } else { tx0_sys::fs::remove_file(&path) };
         }
     }
-    let _ = fs::remove_file(tree.dir.join(LOCK));
+    let _ = tx0_sys::fs::remove_file(&tree.dir.join(LOCK));
     let _ = fs::remove_dir(&tree.dir);
 }
 
@@ -304,7 +316,9 @@ fn last_change(dir: &Path) -> Option<SystemTime> {
 }
 
 /// Locks the new file of an atomic write while it is written, so that a pass over the cache
-/// can tell it from one left over by a crash.
+/// can tell it from one left over by a crash. The writer writes through the handle that
+/// holds the lock, which every system allows; nothing else reads the file before the lock
+/// is gone.
 pub(crate) fn lock_new(file: &File) {
     let _ = file.try_lock();
 }
@@ -340,8 +354,9 @@ mod tests {
     }
 
     fn mark(dir: &Path, version: &str, ago: Duration) {
-        fs::write(dir.join(LOCK), format!("{version}\n")).unwrap();
-        age(&dir.join(LOCK), ago);
+        fs::write(dir.join(LOCK), "").unwrap();
+        fs::write(dir.join(USED), format!("{version}\n")).unwrap();
+        age(&dir.join(USED), ago);
     }
 
     const DAY: Duration = Duration::from_hours(24);
@@ -412,9 +427,22 @@ mod tests {
         let held = tree(cache, "held", 10);
         mark(&held, "0.0.1", 60 * DAY);
         hold(&held);
-        assert_eq!(fs::read_to_string(held.join(LOCK)).unwrap(), format!("{}\n", version()));
+        assert_eq!(fs::read_to_string(held.join(USED)).unwrap(), format!("{}\n", version()));
+        assert_eq!(fs::metadata(held.join(LOCK)).unwrap().len(), 0, "the lock file is only locked");
         let removed = prune(cache, 0, SystemTime::now());
         assert_eq!(removed.trees, 0);
         assert!(held.join("last").exists());
+    }
+
+    #[test]
+    fn a_tree_of_a_build_that_kept_the_version_in_the_lock_file_is_read() {
+        let dir = tx0_testkit::TempDir::new();
+        let cache = dir.path();
+        let old = tree(cache, "old", 10);
+        fs::write(old.join(LOCK), "0.0.1\n").unwrap();
+        age(&old.join(LOCK), 8 * DAY);
+        let removed = prune(cache, u64::MAX, SystemTime::now());
+        assert_eq!(removed.trees, 1, "another version, unused for a week");
+        assert!(!old.exists());
     }
 }
