@@ -17,7 +17,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `security/open-redirect` | redirects to locations from input | 1 | 1 | 1 | 1 | 1 | | 2 | | 1 | | | | | | | | | | | 8 | 0/7/1/0 | 2/0/6 |
 | `security/crypto` | weak algorithms, keys and randomness, and TLS without verification | 20 | 15 | 13 | 12 | 16 | 6 | 16 | 9 | 18 | 5 | 2 | 1 | | 28 | | 2 | 3 | 1 | 3 | 170 | 22/114/34/0 | 170/0/0 |
 | `security/authn-authz` | authentication, sessions, cookies, CSRF, permissions and privileges | 1 | 8 | 8 | 20 | 8 | 6 | 13 | 1 | 5 | 2 | 2 | 9 | | 15 | | 3 | | | 11 | 112 | 12/73/27/0 | 112/0/0 |
-| `security/secrets` | credentials and keys written into code and files | 3 | 4 | 6 | 3 | 3 | 2 | 3 | 1 | 2 | 1 | 1 | 2 | | 2 | 313 | 2 | 2 | | 2 | 352 | 144/199/9/0 | 352/0/0 |
+| `security/secrets` | credentials and keys written into code and files | 4 | 4 | 6 | 3 | 3 | 2 | 3 | 1 | 2 | 1 | 1 | 2 | | 2 | 313 | 2 | 2 | | 2 | 353 | 144/199/10/0 | 353/0/0 |
 | `security/sensitive-data` | secrets and personal data in logs, responses and shared storage | 1 | 2 | 2 | 4 | 4 | 1 | 2 | 2 | 1 | 1 | | 1 | | 2 | | | 2 | | 3 | 28 | 2/20/6/0 | 28/0/0 |
 | `security/files` | file permissions, temporary files and checks raced by changes | 4 | 3 | 2 | 3 | 2 | 6 | 4 | 3 | 2 | 4 | 1 | | | | | 2 | | | | 36 | 4/27/5/0 | 36/0/0 |
 | `security/denial-of-service` | requests, archives and allocations without limits | 3 | 2 | 3 | 3 | | 3 | 3 | | 3 | 2 | | | | | | | | | | 22 | 2/14/2/4 | 22/0/0 |
@@ -61,7 +61,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `frameworks/data-science` | NumPy, pandas, PyTorch and TensorFlow | | 12 | | | | | | | | | | | | | | | | | | 12 | 3/4/5/0 | 12/0/0 |
 | `frameworks/spring` | Spring applications and callbacks | | | | 2 | | | | | | | | | | | | | | | | 2 | 2/0/0/0 | 2/0/0 |
 | `frameworks/unity` | Unity scripts and their per-frame work | | | | | | | | | 7 | | | | | | | | | | | 7 | 2/3/2/0 | 7/0/0 |
-| All | | 318 | 456 | 563 | 689 | 280 | 373 | 323 | 233 | 344 | 291 | 43 | 78 | 1 | 90 | 313 | 201 | 133 | 83 | 61 | 4873 | | |
+| All | | 319 | 456 | 563 | 689 | 280 | 373 | 323 | 233 | 344 | 291 | 43 | 78 | 1 | 90 | 313 | 201 | 133 | 83 | 61 | 4874 | | |
 
 By tier counts default/recommended/strict/all; by depth fast/project/deep. Themes:
 
