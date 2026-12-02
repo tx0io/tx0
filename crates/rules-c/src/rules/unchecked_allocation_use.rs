@@ -21,7 +21,7 @@ impl UncheckedAllocationUse {
     pub(crate) fn new() -> Self {
         Self(info(
             "unchecked-allocation-use",
-            Tier::Recommended,
+            Tier::Default,
             Level::Warning,
             &["bug", "cwe-690"],
             "memory from `malloc` is used right away without a test that the allocation succeeded",

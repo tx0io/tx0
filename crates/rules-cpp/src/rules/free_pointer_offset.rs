@@ -11,7 +11,8 @@ use crate::types::type_of;
 /// `free(p + 1)`: only a pointer that the allocator returned can be given back, and one
 /// that points into the middle of a block corrupts the heap.
 ///
-/// The argument must be a sum or difference whose left operand the file declares as a
+/// A difference is left alone: allocators that keep a header before each block free
+/// `h - 1` on purpose. The argument must be a sum whose left operand the file declares as a
 /// pointer, and the function the C library's `free`.
 pub(crate) struct FreePointerOffset(RuleInfo);
 
@@ -48,7 +49,9 @@ impl Rule for FreePointerOffset {
             let [arg] = args.as_slice() else { continue };
             let arg = unparen(*arg);
             let Some(op) = operation(arg).filter(|_| arg.kind() == BINARY_EXPR) else { continue };
-            if op.op() != PLUS && op.op() != MINUS {
+            // `free(h - 1)`: an allocator that keeps a header before each block gives back
+            // the start of the block this way, on purpose
+            if op.op() != PLUS {
                 continue;
             }
             if !type_of(&scopes, op.left).is_some_and(|t| t.is_pointer()) || !as_written(&scopes, call.node) {

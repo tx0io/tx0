@@ -26,8 +26,8 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `reliability/null-safety` | values that are null or nil where they are used | 10 | 3 | 5 | 11 | 4 | 7 | 2 | | 7 | 6 | | | | | | 11 | | | | 66 | 26/26/10/4 | 65/1/0 |
 | `reliability/resources` | files, connections, cancel functions and other resources that are not released | 16 | 1 | | 5 | 1 | 7 | | 1 | 4 | 6 | | | | | | 5 | 2 | | | 48 | 11/32/4/1 | 47/0/1 |
 | `reliability/error-handling` | errors and exceptions that are ignored, swallowed, too broad or lost | 17 | 17 | 9 | 20 | 16 | 2 | 16 | 9 | 19 | 13 | | 1 | | | | 6 | 3 | | | 148 | 37/63/48/0 | 148/0/0 |
-| `reliability/concurrency` | races, locks, threads, goroutines, coroutines and async code | 16 | 6 | 12 | 31 | 26 | 8 | | 13 | 15 | 10 | | | | | | | | | | 137 | 42/68/24/3 | 135/2/0 |
-| `reliability/memory-safety` | use after free, double free, bounds, uninitialized memory and unsafe code | 1 | | 2 | 1 | | 66 | | 15 | | 58 | | 1 | | | | | | | | 144 | 62/44/33/5 | 139/0/5 |
+| `reliability/concurrency` | races, locks, threads, goroutines, coroutines and async code | 16 | 6 | 12 | 31 | 26 | 8 | | 13 | 15 | 10 | | | | | | | | | | 137 | 43/67/24/3 | 135/2/0 |
+| `reliability/memory-safety` | use after free, double free, bounds, uninitialized memory and unsafe code | 1 | | 2 | 1 | | 66 | | 15 | | 58 | | 1 | | | | | | | | 144 | 65/43/31/5 | 139/0/5 |
 | `reliability/arithmetic` | overflow, division, precision, signs, shifts and numeric literals | 12 | 6 | 10 | 20 | 9 | 27 | 1 | 9 | 12 | 16 | | | | | | 2 | | | 1 | 125 | 65/34/23/3 | 121/1/3 |
 | `reliability/control-flow` | unreachable code, endless loops, decided conditions and fall-through | 15 | 16 | 22 | 16 | 9 | 31 | 14 | 5 | 14 | 20 | | 1 | | | | 14 | | | | 177 | 79/66/32/0 | 177/0/0 |
 | `reliability/logic` | expressions and statements that do not do what they appear to do | 21 | 44 | 38 | 36 | 6 | 22 | 31 | 10 | 28 | 19 | 12 | 6 | | 2 | | 49 | 19 | 16 | 12 | 371 | 180/135/55/1 | 368/3/0 |

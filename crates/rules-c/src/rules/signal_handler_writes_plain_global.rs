@@ -19,7 +19,7 @@ impl SignalHandlerWritesPlainGlobal {
     pub(crate) fn new() -> Self {
         Self(info(
             "signal-handler-writes-plain-global",
-            Tier::Recommended,
+            Tier::Default,
             Level::Warning,
             &["bug", "cwe-662"],
             "a signal handler assigns a variable at file scope that is not `volatile sig_atomic_t`",

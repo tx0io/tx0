@@ -1741,9 +1741,9 @@ fn narrow_strict_security_rules_come_as_hints_in_the_checks_of_an_agent() {
     );
     project.write(
         "buf.c",
-        "#include <stdlib.h>\n#include <string.h>\n\nsize_t f(char *b) {\n    free(b);\n    size_t n = strlen(b);\n    free(b);\n    return n;\n}\n",
+        "#include <stdlib.h>\n#include <string.h>\n\nvoid f(void) {\n    int a[8];\n    for (int i = 0; i <= 8; i++) {\n        a[i] = 0;\n    }\n}\n",
     );
-    let rules = ["tx0/python:jwt-none-algorithm", "tx0/c:use-after-free", "tx0/c:double-free"];
+    let rules = ["tx0/python:jwt-none-algorithm", "tx0/c:loop-past-array-end"];
     let hook = project.tx0(&["hook", "tokens.py", "buf.c"]);
     assert_eq!(hook.code, Some(0), "hints do not block: {hook:?}");
     let changed = project.tx0(&["check", "--changed", "--hints", "--format", "agent"]);
@@ -1761,9 +1761,13 @@ fn narrow_strict_security_rules_come_as_hints_in_the_checks_of_an_agent() {
     project.write("tx0.toml", "[hook]\nsecurity-hints = false\n");
     let off = project.tx0(&["hook", "tokens.py", "buf.c"]);
     assert!(!off.stdout.contains("jwt-none-algorithm"), "{}", off.stdout);
-    project.write("tx0.toml", "[rules]\n\"tx0/c:use-after-free\" = \"off\"\n");
+    project.write("tx0.toml", "[rules]\n\"tx0/c:loop-past-array-end\" = \"off\"\n");
     let own = project.tx0(&["hook", "tokens.py", "buf.c"]);
-    assert!(!own.stdout.contains("use-after-free") && own.stdout.contains("double-free"), "{}", own.stdout);
+    assert!(
+        !own.stdout.contains("loop-past-array-end") && own.stdout.contains("jwt-none-algorithm"),
+        "{}",
+        own.stdout
+    );
 }
 
 #[test]

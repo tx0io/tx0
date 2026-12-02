@@ -24,7 +24,7 @@ pub(crate) struct DoubleFree(RuleInfo);
 impl DoubleFree {
     pub(crate) fn new() -> Self {
         let mut info =
-            info("double-free", Tier::Strict, Level::Warning, &["bug", "cwe-415"], "memory is freed twice");
+            info("double-free", Tier::Default, Level::Warning, &["bug", "cwe-415"], "memory is freed twice");
         info.version = 2;
         Self(info)
     }

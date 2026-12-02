@@ -88,6 +88,15 @@ void release(char *p, int n)
   free(p);
   free((char *)n + 1);
 }
+
+struct header { size_t size; };
+
+/* an allocator with a header before each block gives back its start on purpose */
+void release_block(struct header *h, char *data)
+{
+  free(h - 1);
+  free(data - sizeof(size_t));
+}
 "#,
     );
 }

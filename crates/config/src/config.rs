@@ -321,8 +321,6 @@ pub const AGENT_HINT_RULES: &[(&str, &str)] = &[
     ("tx0/python:token-expiry-ignored", "security/authn-authz"),
     ("tx0/python:django-pickle-sessions", "security/deserialization"),
     ("tx0/python:digest-compared-with-equals", "security/crypto"),
-    ("tx0/c:use-after-free", "reliability/memory-safety"),
-    ("tx0/c:double-free", "reliability/memory-safety"),
     ("tx0/c:loop-past-array-end", "reliability/memory-safety"),
     ("tx0/rust:zip-entry-path-traversal", "security/path-traversal"),
 ];

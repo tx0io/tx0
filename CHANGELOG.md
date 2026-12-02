@@ -8,6 +8,16 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Changed
 
+- `c:unchecked-allocation-use` and `c:signal-handler-writes-plain-global` are in tier
+  `default` now, so the hook reports them. On 42 C and C++ projects, 55 of 55 judged
+  findings of the first and 11 of 12 of the second were real.
+- `c:double-free` and `c:use-after-free` are in tier `default` too, as their C++ twins
+  already were. They report nothing on those 42 projects, and nothing on 89 pieces of
+  correct code that resemble the bugs (a pointer set to `NULL` after `free`, freed on
+  separate paths, a `goto` cleanup).
+- `free-pointer-offset` no longer reports `free(h - 1)`: allocators that keep a header
+  before each block give back the start of the block this way.
+
 - Only rules of tier `default` have safe fixes. A fix that a rule of another tier calls
   safe is now unsafe, so `tx0 fix`, the `fix` tool and the safe-fix key of `tx0 ui` and
   `tx0 live` apply it only with `--unsafe`, `unsafe: true` or a confirmation. Such fixes
