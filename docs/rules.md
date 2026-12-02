@@ -987,6 +987,7 @@ Credentials and keys written into code and files.
 | `tx0/go:constant-cipher-key` | recommended | warning | fast | security, cwe-321 | a cipher or MAC is keyed with bytes written in the program |
 | `tx0/go:secret-in-literal` | recommended | warning | fast | security, cwe-798 | a private key or a service token is written into a string literal |
 | `tx0/go:hardcoded-credential` | strict | warning | fast | security, cwe-798 | a password, secret or token is written into the source as a string literal |
+| `tx0/go:hardcoded-jwt-key` | strict | warning | fast | security, cwe-798 | a JSON Web Token is signed or checked with a key written in the source |
 | `tx0/go:hardcoded-session-key` | strict | warning | fast | security, cwe-798 | the key that signs or encrypts session cookies is written in the source |
 
 #### Python
@@ -6244,6 +6245,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/php:assertion-compares-value-to-itself` | recommended | warning | fast | bug | an assertion compares a value with itself, so it always passes or always fails |
 | `tx0/php:test-without-assertion` | recommended | warning | fast | bug, test | a test makes no assertion, so it passes whatever the code does |
 | `tx0/php:assertion-arguments-swapped` | strict | warning | fast | maintainability | an assertion passes the actual value first and the expected literal second, so failures read backwards |
+| `tx0/php:code-after-test-skipped` | strict | warning | fast | bug, test | code follows `markTestSkipped`, `markTestIncomplete` or `fail`, so it never runs |
 | `tx0/php:data-provider-not-static` | strict | warning | fast | bug, test | a data provider named by a `DataProvider` attribute is not static |
 | `tx0/php:test-method-not-public` | strict | warning | fast | bug | a method named like a test is not public, so PHPUnit never runs it |
 
