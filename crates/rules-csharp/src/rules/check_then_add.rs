@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::{BLOCK, EXPR_STMT, IF_STMT, PREFIX_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 use tx0_syntax::SyntaxNode;
 
 use crate::syntax::{Call, same_tokens, unparen};
@@ -8,7 +8,8 @@ use crate::syntax::{Call, same_tokens, unparen};
 use super::info;
 
 /// `if (!seen.Contains(x)) seen.Add(x);` searches the set twice; `seen.Add(x)` already returns
-/// whether it added. For dictionaries, `TryAdd` adds only when the key is missing.
+/// whether it added. For dictionaries, `TryAdd` adds only when the key is missing; it is
+/// suggested only where every target framework of the project has it.
 pub(crate) struct CheckThenAdd(RuleInfo);
 
 impl CheckThenAdd {
@@ -34,6 +35,10 @@ impl Rule for CheckThenAdd {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PROJECT)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         if !crate::syntax::text_has(cx, &["Contains"]) {
             return;
@@ -52,6 +57,9 @@ impl Rule for CheckThenAdd {
             let same_target = test.receiver.zip(add.receiver).is_some_and(|(a, b)| same_tokens(a, b));
             let same_key =
                 test.arguments().next().zip(add.arguments().next()).is_some_and(|(a, b)| same_tokens(a, b));
+            if test.named("ContainsKey") && !crate::version::modern_library(cx) {
+                continue;
+            }
             if add.named("Add") && same_target && same_key {
                 let better = if test.named("ContainsKey") { "`TryAdd`" } else { "the result of `Add`" };
                 cx.report(cond, format!("the collection is searched twice; {better} does both")).emit();
