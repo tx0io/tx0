@@ -536,7 +536,9 @@ pub(crate) fn temporary_string(
                 return std_name(cx, call.callee, &["string", "to_string", "format"]).is_some();
             }
             MemberCall::of(expr).is_some_and(|m| {
-                m.name == b"str" && m.arguments().is_some_and(|a| a.is_empty())
+                m.name == b"str"
+                    && m.arguments().is_some_and(|a| a.is_empty())
+                    && string_stream(cx, scopes, m.object)
                     || m.name == b"substr" && string_variable(cx, scopes, m.object)
             })
         }
@@ -549,6 +551,23 @@ pub(crate) fn temporary_string(
         }),
         _ => false,
     }
+}
+
+/// Whether an expression names a variable declared as a string stream of the standard
+/// library, whose `str()` returns a new `std::string`. Other types may return a view, as
+/// simdjson's `string_builder::str()` does, so they do not count.
+fn string_stream(cx: &Context<'_>, scopes: &crate::scope::Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
+    const STREAMS: [&str; 8] = [
+        "ostringstream",
+        "stringstream",
+        "istringstream",
+        "wostringstream",
+        "wstringstream",
+        "basic_ostringstream",
+        "basic_stringstream",
+        "basic_istringstream",
+    ];
+    scopes.decl_of(expr).is_some_and(|d| std_type(cx, d.specifiers, &STREAMS).is_some())
 }
 
 /// Whether an expression names a variable declared as a `std::string` object or reference.

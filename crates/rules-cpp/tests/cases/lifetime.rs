@@ -32,6 +32,7 @@ fn view_of_temporary_string() {
     example(
         "view-of-temporary-string",
         r#"
+#include <sstream>
 #include <string>
 #include <string_view>
 
@@ -45,6 +46,18 @@ void show(int n, const std::string &name) {
   use(greeting);
   use(kept);
   use(std::to_string(n));
+}
+
+struct string_builder {
+  std::string_view str() const;
+};
+
+void streams(std::ostringstream &out, const string_builder &sb) {
+  std::string_view text = out.str(); // want "the view refers to a temporary string"
+  // simdjson: this str() returns a view, not a new string
+  std::string_view answer = sb.str();
+  use(text);
+  use(answer);
 }
 "#,
     );
