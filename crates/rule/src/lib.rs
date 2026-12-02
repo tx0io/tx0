@@ -89,14 +89,18 @@ pub trait Rule: Send + Sync {
 pub struct ProjectFile {
     /// The names the file may have, such as `go.mod`, or `pom.xml` and `build.gradle` for
     /// a build file. The nearest directory with any of them counts, and in it the first name
-    /// that is there.
+    /// that is there. For a project file that inherits, a name that ends in `/` is a
+    /// directory, whose source files are read together as one file, and a name such as
+    /// `*.csproj` stands for the files of the directory with that ending, read together.
     pub names: &'static [&'static str],
     /// Reads the fact the rule needs from the content of the file.
     pub fact: fn(&str) -> String,
-    /// Whether a file whose fact is empty leaves the question open: the other names in the
-    /// same directory are read next, then the files in the directories above, and the first
-    /// fact that is not empty counts. Without it the nearest file decides alone. A build
-    /// file of a module that takes its settings from a parent build file inherits them.
+    /// Whether a file whose fact is empty leaves the question open. The files of all names
+    /// in a directory are read together; if their fact is empty, the fact is read from them
+    /// followed by the files of the directory above, and so on up to the root, so that the
+    /// nearest settings come first. Without it the nearest file decides alone. A build file
+    /// of a module that takes its settings, or the value of a property, from a parent build
+    /// file inherits them.
     pub inherit: bool,
 }
 

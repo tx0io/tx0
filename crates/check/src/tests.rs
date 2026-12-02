@@ -469,7 +469,8 @@ fn project_facts_come_from_the_nearest_file_up_to_the_root() {
     assert_eq!(facts("a/x.go"), [None, None], "nothing above the root is read");
 }
 
-/// A rule that reads the line `v = ...` of the nearest `a.cfg` or `b.cfg` that has one.
+/// A rule that reads the first line `v = ...` of `a.cfg`, `b.cfg`, the sources below `logic/`
+/// and the files `*.proj`.
 struct Inheriting(RuleInfo);
 
 impl Rule for Inheriting {
@@ -481,7 +482,7 @@ impl Rule for Inheriting {
 
     fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
         Some(tx0_rule::ProjectFile {
-            names: &["a.cfg", "b.cfg"],
+            names: &["a.cfg", "b.cfg", "logic/", "*.proj"],
             fact: |content| {
                 content.lines().find_map(|l| l.strip_prefix("v = ")).unwrap_or_default().to_owned()
             },
@@ -514,6 +515,17 @@ fn inherited_facts_come_from_the_nearest_file_that_has_one() {
     assert_eq!(facts("m/n/x.go"), [Some("1".to_owned())], "up to the root");
     std::fs::write(dir.path().join("a.cfg"), "\n").unwrap();
     assert_eq!(facts("m/n/x.go"), [Some(String::new())], "files without the fact");
+    std::fs::create_dir_all(dir.path().join("logic/src/main")).unwrap();
+    std::fs::write(dir.path().join("logic/build.gradle.kts"), "v = 9\n").unwrap();
+    std::fs::write(dir.path().join("logic/src/main/x.kt"), "v = 3\n").unwrap();
+    assert_eq!(
+        facts("m/n/x.go"),
+        [Some("3".to_owned())],
+        "the sources of a directory, without build scripts"
+    );
+    std::fs::write(dir.path().join("m/n/Two.proj"), "v = 5\n").unwrap();
+    std::fs::write(dir.path().join("m/n/One.proj"), "w = 4\n").unwrap();
+    assert_eq!(facts("m/n/o/x.go"), [Some("5".to_owned())], "the files of a pattern, read together");
 }
 
 #[test]
