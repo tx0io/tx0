@@ -211,6 +211,10 @@ impl Rule for SqlFromRequest {
             if name == "exec" && !database_exec(call) {
                 continue;
             }
+            // `Mail::raw(...)` sends a mail; `raw` is SQL on the `DB` facade and the query builder.
+            if name == "raw" && call.kind() == STATIC_CALL && !on_database(call) {
+                continue;
+            }
             let sql = METHODS.contains(&name.as_str())
                 || DOCTRINE.contains(&name.as_str())
                 || DATABASE.contains(&name.as_str()) && on_database(call)

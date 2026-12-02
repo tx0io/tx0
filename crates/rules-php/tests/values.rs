@@ -265,6 +265,11 @@ function total($items)
     return total($items) + 1; // want "`total` calls itself on every path"
 }
 
+function chmod($path, $mode)
+{
+    return \chmod($path, $mode);
+}
+
 function walk($node)
 {
     if (!$node) {

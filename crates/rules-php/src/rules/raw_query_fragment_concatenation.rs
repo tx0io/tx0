@@ -80,6 +80,13 @@ fn pasted(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
     }
 }
 
+/// Whether a static call is made on Laravel's `DB` facade.
+fn on_db_facade(call: SyntaxNode<'_>) -> bool {
+    call.first_child()
+        .and_then(crate::syntax::plain_name)
+        .is_some_and(|n| n == "db" || n.ends_with("\\facades\\db"))
+}
+
 fn check(cx: &mut Context<'_>) {
     if !cx.text_has("Raw(") && !cx.text_has("raw(") {
         return;
@@ -90,7 +97,8 @@ fn check(cx: &mut Context<'_>) {
             continue;
         }
         // `$this->raw(...)` and the like are other methods of the same name.
-        if name == "raw" && call.kind() != STATIC_CALL {
+        // `Mail::raw("Hello $name")` sends a mail; only the `DB` facade's `raw` is SQL.
+        if name == "raw" && !(call.kind() == STATIC_CALL && on_db_facade(call)) {
             continue;
         }
         let mut args = call_args(call);

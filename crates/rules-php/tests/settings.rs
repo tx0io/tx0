@@ -233,6 +233,8 @@ include $page; // want "the included path depends on a variable"
 require __DIR__ . '/config.php';
 require_once dirname(__DIR__) . '/vendor/autoload.php';
 include ABSPATH . WPINC . '/version.php';
+require base_path('routes/web.php');
+require base_path('routes/' . $name . '.php'); // want "the included path depends on a variable"
 "#,
     );
 }

@@ -418,6 +418,22 @@ $secret = 'changeme';
 }
 
 #[test]
+fn translation_files_name_passwords_without_holding_them() {
+    use tx0_rule::testing::{Setup, check_example_as};
+    let pack = tx0_php_rules::pack_with(Vec::new());
+    let rule = common::rule("hardcoded-credential");
+    let text = "<?php\nreturn [\n    'password' => 'Lösenord',\n];\n";
+    check_example_as(
+        &pack,
+        rule.as_ref(),
+        text,
+        &Setup { path: "resources/lang/sv/auth.php", ..Setup::default() },
+    );
+    let config = "<?php\nreturn [\n    'password' => 'Mail2024x', // want \"`password` is set to a literal secret\"\n];\n";
+    check_example_as(&pack, rule.as_ref(), config, &Setup { path: "config/mail.php", ..Setup::default() });
+}
+
+#[test]
 fn xml_external_entities() {
     example(
         "xml-external-entities",

@@ -64,8 +64,10 @@ fn check(cx: &mut Context<'_>) {
         }
         let call = body.descendants().find(|d| {
             let calls_itself = match d.kind() {
+                // `\chmod()` inside a function `chmod` of a namespace calls the global one.
                 CALL_EXPR if function.kind() == FUNCTION_DECL => {
                     Call::of(*d).is_some_and(|c| c.name() == lower)
+                        && !d.first_child().is_some_and(|callee| callee.text().starts_with(b"\\"))
                 }
                 METHOD_CALL => {
                     d.first_child().and_then(variable_name) == Some("this")

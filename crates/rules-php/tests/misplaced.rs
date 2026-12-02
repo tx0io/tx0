@@ -13,6 +13,12 @@ namespace App;
 declare(strict_types=1); // want "`strict_types` must be declared before any other statement"
 "#,
     );
+    // A shebang line before `<?php` is not a statement. (Not an example: its variants put
+    // text before the first line.)
+    let rule = common::rule("strict-types-not-first");
+    let pack = tx0_php_rules::pack_with(Vec::new());
+    let shebang = "#!/usr/bin/env php\n<?php\ndeclare(strict_types=1);\n\necho 'ok';\n";
+    assert!(tx0_rule::testing::run(&pack, rule.as_ref(), shebang).findings.is_empty());
 }
 
 #[test]
