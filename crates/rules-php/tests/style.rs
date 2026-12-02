@@ -388,6 +388,8 @@ function retry($attempts, $limit = 5)
     }
     return $attempts[3] ?? 0;
 }
+$sbox = [0x63, 0x7c, 0x77, 0x7b, 0xf2, 0x6b, 0x6f, 0xc5, 0x30, 0x01];
+$short = [7]; // want "`7` has no name"
 "#,
     );
 }
