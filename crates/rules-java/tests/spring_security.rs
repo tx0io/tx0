@@ -101,3 +101,52 @@ class Verified {
 ",
     );
 }
+
+#[test]
+fn jwt_secret_in_code() {
+    example(
+        "jwt-secret-in-code",
+        r#"
+import com.auth0.jwt.algorithms.Algorithm;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
+import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
+import java.nio.charset.StandardCharsets;
+import javax.crypto.SecretKey;
+
+class TokenKeys {
+  private static final String SECRET = "my-super-secret-signing-key-0123456789";
+  private final String fromConfig;
+
+  TokenKeys(String fromConfig) {
+    this.fromConfig = fromConfig;
+  }
+
+  Algorithm auth0() {
+    return Algorithm.HMAC256("change-me-please"); // want "this token secret is written in the code"
+  }
+
+  SecretKey jjwt() {
+    return Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)); // want "this token secret is written in the code"
+  }
+
+  SecretKey decoded() {
+    return Keys.hmacShaKeyFor(Decoders.BASE64.decode("c2VjcmV0LXNlY3JldC1zZWNyZXQtc2VjcmV0")); // want "this token secret is written in the code"
+  }
+
+  String legacy() {
+    return Jwts.builder().setSubject("a").signWith(SignatureAlgorithm.HS256, SECRET).compact(); // want "this token secret is written in the code"
+  }
+
+  Algorithm configured() {
+    return Algorithm.HMAC256(fromConfig);
+  }
+
+  SecretKey generated() {
+    return Keys.hmacShaKeyFor(System.getenv("JWT_SECRET").getBytes(StandardCharsets.UTF_8));
+  }
+}
+"#,
+    );
+}
