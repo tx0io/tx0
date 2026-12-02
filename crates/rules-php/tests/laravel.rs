@@ -208,3 +208,31 @@ function update($request, $user)
 "#,
     );
 }
+
+#[test]
+fn password_compared_as_text() {
+    example(
+        "password-compared-as-text",
+        r#"<?php
+use Illuminate\Http\Request;
+
+function login(Request $request, $user, $db)
+{
+    if ($user->password == $request->input('password')) { // want "a password from the request is compared as text"
+        return true;
+    }
+    $row = $db->fetch();
+    if ($row['passwd'] !== $_POST['pass']) { // want "a password from the request is compared as text"
+        return false;
+    }
+    if ($request->password !== $request->password_confirmation) {
+        return false;
+    }
+    if (strlen($request->password) < $user->password_min_length) {
+        return false;
+    }
+    return Hash::check($request->input('password'), $user->password);
+}
+"#,
+    );
+}

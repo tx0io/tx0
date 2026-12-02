@@ -250,6 +250,7 @@ mod parameter_count;
 mod parameter_reassigned;
 mod parent_without_parent_class;
 mod parse_str_without_result;
+mod password_compared_as_text;
 mod path_from_request;
 mod permissive_umask;
 mod phpunit;
@@ -422,6 +423,7 @@ fn tests() -> Vec<Box<dyn Rule>> {
         Box::new(test_without_assertion::TestWithoutAssertion::new()),
         Box::new(data_provider_not_static::DataProviderNotStatic::new()),
         Box::new(dump_and_die::DumpAndDie::new()),
+        Box::new(password_compared_as_text::PasswordComparedAsText::new()),
         Box::new(code_after_test_skipped::CodeAfterTestSkipped::new()),
         Box::new(assertion_arguments_swapped::AssertionArgumentsSwapped::new()),
     ]
