@@ -64,6 +64,7 @@ class SongController
         DB::table('songs')->select($request->input('column'))->get();
         DB::table('songs')->where('id', $request->id)->update(['title' => $request->title]);
         DB::table('songs')->delete($request->id);
+        Mail::raw('Hello ' . $request->name, fn ($m) => $m->to('a@example.com'));
     }
 
     public function other($request, Song $song)
@@ -235,4 +236,31 @@ function login(Request $request, $user, $db)
 }
 "#,
     );
+}
+
+#[test]
+fn blade_raw_echo_of_request() {
+    use tx0_rule::testing::{Setup, check_example_as};
+    let pack = tx0_php_rules::pack_with(Vec::new());
+    let rule = common::rule("blade-raw-echo-of-request");
+    let text = r#"<h1>Hello {!! request('name') !!}</h1> // want "request input is printed without escaping"
+<p>{!! $request->input('q') !!}</p> // want "request input is printed without escaping"
+<p>{!! old('bio') !!}</p> // want "request input is printed without escaping"
+<p>{{ request('name') }}</p>
+<p>{!! e(request('name')) !!}</p>
+<p>{!! $post->body_html !!}</p>
+<p>{!! nl2br(e($comment)) !!}</p>
+<p>{!! 'Results for ' . nl2br(request('q') ?? '') !!}</p> // want "request input is printed without escaping"
+<div>{!! request()->user()->twoFactorQrCodeSvg() !!}</div>
+<script>var rules = {!! json_encode(old('rules')) !!};</script>
+<div>{!! $paginator->appends(request()->except(['page']))->links() !!}</div>
+"#;
+    check_example_as(
+        &pack,
+        rule.as_ref(),
+        text,
+        &Setup { path: "resources/views/hello.blade.php", ..Setup::default() },
+    );
+    let plain = "<p>{!! request('name') !!}</p>\n";
+    assert!(tx0_rule::testing::run(&pack, rule.as_ref(), plain).findings.is_empty(), "only Blade files");
 }
