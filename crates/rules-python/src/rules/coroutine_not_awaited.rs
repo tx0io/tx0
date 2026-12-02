@@ -17,7 +17,10 @@ use crate::syntax::unparen;
 /// collected, long after the line that forgot the `await`.
 ///
 /// Reported are expression statements that call `asyncio.sleep`, `asyncio.wait_for`,
-/// `asyncio.wait` or `asyncio.open_connection`, or a function of this file
+/// `asyncio.wait`, `asyncio.open_connection`, `asyncio.open_unix_connection`,
+/// `asyncio.create_subprocess_exec`, `asyncio.create_subprocess_shell`,
+/// `asyncio.start_server`, `asyncio.start_unix_server` or `asyncio.to_thread`, or a
+/// function of this file
 /// defined once with `async def` and without decorators, outside a function nested in it,
 /// and calls of such a method of a class of this file, as `self.save(record)` in another
 /// method of the class or `job.run()` on a name bound once to `Job(...)`.
@@ -32,7 +35,7 @@ impl CoroutineNotAwaited {
             &["bug"],
             "a coroutine is created by a call and dropped without being awaited",
         );
-        info.version = 2;
+        info.version = 3;
         Self(info)
     }
 }
@@ -43,7 +46,18 @@ impl Default for CoroutineNotAwaited {
     }
 }
 
-const COROUTINES: &[&str] = &["asyncio.sleep", "asyncio.wait_for", "asyncio.wait", "asyncio.open_connection"];
+const COROUTINES: &[&str] = &[
+    "asyncio.sleep",
+    "asyncio.wait_for",
+    "asyncio.wait",
+    "asyncio.open_connection",
+    "asyncio.open_unix_connection",
+    "asyncio.create_subprocess_exec",
+    "asyncio.create_subprocess_shell",
+    "asyncio.start_server",
+    "asyncio.start_unix_server",
+    "asyncio.to_thread",
+];
 
 /// Whether a callee is an `async def` of this file without decorators, bound once.
 fn local_coroutine(scopes: &Scopes<'_>, callee: SyntaxNode<'_>) -> bool {
@@ -142,8 +156,21 @@ impl Rule for CoroutineNotAwaited {
             };
             let Some(target) = call.first_child() else { continue };
             let last = crate::api::callee_last(call);
-            let library = matches!(last, Some(b"sleep" | b"wait_for" | b"wait" | b"open_connection"))
-                && guess(cx, target).is_some_and(|g| COROUTINES.contains(&g.as_str()));
+            let library = matches!(
+                last,
+                Some(
+                    b"sleep"
+                        | b"wait_for"
+                        | b"wait"
+                        | b"open_connection"
+                        | b"open_unix_connection"
+                        | b"create_subprocess_exec"
+                        | b"create_subprocess_shell"
+                        | b"start_server"
+                        | b"start_unix_server"
+                        | b"to_thread"
+                )
+            ) && guess(cx, target).is_some_and(|g| COROUTINES.contains(&g.as_str()));
             let local = target.kind() == NAME;
             let member =
                 target.kind() == ATTRIBUTE_EXPR && target.first_child().is_some_and(|r| r.kind() == NAME);

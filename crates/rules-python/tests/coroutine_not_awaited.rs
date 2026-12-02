@@ -62,3 +62,20 @@ async def main(record):
 "#,
     );
 }
+
+#[test]
+fn coroutine_not_awaited_subprocess() {
+    example(
+        "coroutine-not-awaited",
+        r#"
+import asyncio
+
+
+async def compress(path):
+    asyncio.create_subprocess_exec("gzip", path)  # want "`asyncio.create_subprocess_exec(...)` makes a coroutine that is never awaited, so it never runs"
+    asyncio.to_thread(print, path)  # want "`asyncio.to_thread(...)` makes a coroutine that is never awaited"
+    proc = await asyncio.create_subprocess_exec("gzip", path)
+    return await proc.wait()
+"#,
+    );
+}
