@@ -126,6 +126,7 @@ fn twelve_hour_without_meridiem() {
 $a = date('Y-m-d h:i:s'); // want "`Y-m-d h:i:s` shows a 12-hour clock without am or pm"
 $b = date('Y-m-d H:i:s');
 $c = $when->format('g:i A');
+$d = $image->format('gif');
 "#,
     );
 }

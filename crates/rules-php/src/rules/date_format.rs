@@ -34,6 +34,14 @@ pub(crate) fn formats<'a>(cx: &Context<'a>) -> Vec<(SyntaxNode<'a>, String)> {
         if value.contains('%') {
             continue;
         }
+        // `$image->format('gif')`: the format of an image or a file, not of a date.
+        let file_format = [
+            "gif", "png", "jpg", "jpeg", "webp", "avif", "bmp", "svg", "tiff", "ico", "pdf", "json", "xml",
+            "html", "csv", "txt", "yaml", "md",
+        ];
+        if file_format.iter().any(|f| value.eq_ignore_ascii_case(f)) {
+            continue;
+        }
         out.push((arg, value));
     }
     out
