@@ -309,8 +309,10 @@ fn types() {
 
 #[test]
 fn properties_that_may_redeclare_a_parent_property() {
-    example(
+    common::example_from(
         "missing-property-type",
+        "7.4",
+        "7.3",
         r#"<?php
 class Song extends Model
 {

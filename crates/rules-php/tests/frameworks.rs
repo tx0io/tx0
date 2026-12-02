@@ -155,6 +155,7 @@ function search($query, $name, $limit, $order, $alias, $a, $b)
     $query->whereRaw("($order > ? OR ($order = ? AND id > ?))", [$a, $a, $b]);
     $query->selectRaw("count(*) as $alias");
     $query->whereRaw("$order > $name", [$a]); // want "this value is pasted into a raw query fragment"
+    Mail::raw("Your login code is $name", fn ($m) => $m->to($a));
     return DB::raw('price * ' . $limit); // want "this value is pasted into a raw query fragment"
 }
 "#,

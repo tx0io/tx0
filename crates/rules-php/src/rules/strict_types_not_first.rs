@@ -31,7 +31,12 @@ fn check(cx: &mut Context<'_>) {
             let blank_html = stmt.kind() == INLINE_HTML_STMT
                 && stmt
                     .first_token()
-                    .is_some_and(|t| t.kind() == OPEN_TAG || t.text().iter().all(u8::is_ascii_whitespace));
+                    .is_some_and(|t| {
+                        t.kind() == OPEN_TAG
+                            || t.text().iter().all(u8::is_ascii_whitespace)
+                            // `#!/usr/bin/env php` on the first line, which PHP skips.
+                            || (!seen_code && t.text().starts_with(b"#!") && !t.text().trim_ascii_end().contains(&b'\n'))
+                    });
             if !strict && !blank_html && stmt.kind() != EMPTY_STMT {
                 seen_code = true;
             }

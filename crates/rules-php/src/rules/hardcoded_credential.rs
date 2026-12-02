@@ -110,6 +110,11 @@ impl Rule for HardcodedCredential {
         if path.contains("test") || path.contains("fixture") || path.contains("sample") {
             return;
         }
+        // Translation files hold the word for "password", as `'password' => 'Lösenord'`.
+        let translations = ["/lang/", "/translations/", "/locale/", "/locales/", "/i18n/", "/languages/"];
+        if path.starts_with("lang/") || translations.iter().any(|d| path.contains(d)) {
+            return;
+        }
         let mut found: Vec<(SyntaxNode<'_>, String)> = Vec::new();
         for assign in cx.nodes_of(ASSIGN_EXPR) {
             if assign.child_tokens().next().is_none_or(|t| t.kind() != EQ) {
