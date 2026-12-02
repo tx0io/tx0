@@ -2281,7 +2281,8 @@ impl ProjectFiles {
     /// module's build file that only names a property set in its parent's finds it, and its
     /// own settings come first. An empty fact if no text has one, `None` without any file.
     fn inherited(&self, root: &Path, directory: &str, file: &tx0_rule::ProjectFile) -> Option<String> {
-        self.chain(root, directory, file).map(|(fact, _)| fact)
+        self.chain(root, directory, file)
+            .map(|(fact, _)| fact.strip_suffix('?').map_or(fact.clone(), str::to_owned))
     }
 
     /// The fact of [`ProjectFiles::inherited`] and the text it was read from.
@@ -2314,7 +2315,9 @@ impl ProjectFiles {
         } else {
             let mut text = own.join("\n");
             let fact = (file.fact)(&text);
-            if fact.is_empty() {
+            // An empty fact leaves the question open, and a tentative one, ending in `?`,
+            // wants the files above read with it.
+            if fact.is_empty() || fact.ends_with('?') {
                 match above() {
                     Some((_, upper)) if (text.len() + upper.len()) as u64 <= MAX_FILE_BYTES => {
                         text.push('\n');

@@ -275,6 +275,48 @@ fn python_rules_follow_the_oldest_python_of_the_project() {
     assert!(!found("n.py") && found("m.py"), "setup.cfg beside it names one");
 }
 
+/// JavaScript rules that suggest later syntax follow `engines.node` of the nearest
+/// `package.json` that names it, unless Babel compiles the sources, as a configuration at
+/// the root of a React-like repository shows.
+#[test]
+fn javascript_syntax_follows_engines_node_unless_babel_compiles_it() {
+    let fx = Fixture::new();
+    let context = Context {
+        cache: fx.path("cache"),
+        no_cache: false,
+        cache_budget: None,
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
+    let found = |root: &str| -> bool {
+        let args =
+            ["check".into(), fx.arg(root), "--tier".into(), "all".into(), "--format".into(), "json".into()];
+        let mut out = Vec::new();
+        let _ = run(&args, &context, &mut out);
+        String::from_utf8(out).unwrap().lines().any(|l| l.contains("tx0/ts:optional-chain-candidate"))
+    };
+    let code = "function f(user) {\n  return user && user.profile;\n}\nmodule.exports = f;\n";
+    for root in ["a", "b"] {
+        fs::create_dir_all(fx.path(&format!("{root}/packages/r/src"))).unwrap();
+        fx.write(&format!("{root}/packages/r/src/f.js"), code);
+        fx.write(
+            &format!("{root}/packages/r/package.json"),
+            "{\"name\": \"r\", \"engines\": {\"node\": \">=0.10.0\"}}\n",
+        );
+        fx.write(
+            &format!("{root}/package.json"),
+            "{\"private\": true, \"devDependencies\": {\"@babel/core\": \"^7\"}}\n",
+        );
+    }
+    fx.write(
+        "a/babel.config.js",
+        "module.exports = {\n  plugins: ['@babel/plugin-transform-flow-strip-types'],\n};\n",
+    );
+    assert!(found("a"), "Babel compiles the sources of a");
+    assert!(!found("b"), "b runs its sources as written on Node 0.10");
+}
+
 /// A path with line separators in it stays on one line in JSON Lines and SARIF, for readers
 /// that split at U+2028 and U+2029 as well as at newlines.
 #[test]

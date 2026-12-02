@@ -128,3 +128,15 @@ fn node_protocol() {
         assert_eq!(count(name, "lib/a.js", Some(node), text), 0, "{node}");
     }
 }
+
+/// React's packages name Node 0.10 in `engines.node`, but Babel compiles their sources
+/// (`babel.config.js` and `flow-bin` at the root), so the syntax suggestions stay. Library
+/// functions run as written and stay gated.
+#[test]
+fn compiled_javascript_keeps_its_syntax_suggestions() {
+    let syntax = "function f(user) {\n  return user && user.profile;\n}\n";
+    assert_eq!(count("optional-chain-candidate", "packages/r/src/a.js", Some("0.10 compiled"), syntax), 1);
+    assert_eq!(count("optional-chain-candidate", "packages/r/src/a.js", Some("0.10"), syntax), 0);
+    let api = "function has(obj, key) {\n  return Object.prototype.hasOwnProperty.call(obj, key);\n}\n";
+    assert_eq!(count("has-own-property-call", "packages/r/src/a.js", Some("0.10 compiled"), api), 0);
+}
