@@ -22,3 +22,20 @@ def fetch(url, context):
 "#,
     );
 }
+
+#[test]
+fn tls_verify_disabled_in_boto3() {
+    example(
+        "tls-verify-disabled",
+        r#"
+import boto3
+
+
+def clients(endpoint):
+    s3 = boto3.client("s3", endpoint_url=endpoint, verify=False)  # want "`boto3.client` is told not to check the server's certificate"
+    table = boto3.resource("dynamodb", verify=False)  # want "`boto3.resource` is told not to check the server's certificate"
+    sqs = boto3.client("sqs", verify="/etc/ssl/internal-ca.pem")
+    return s3, table, sqs
+"#,
+    );
+}

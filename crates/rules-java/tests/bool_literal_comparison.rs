@@ -26,10 +26,10 @@ mod fixes;
 
 #[test]
 fn bool_literal_comparison_fixes() {
-    use tx0_diagnostics::Applicability::{Safe, Unsafe};
+    use tx0_diagnostics::Applicability::Unsafe;
     let text =
         "class A {\n  boolean f(boolean a, Boolean b) {\n    return a == false || b == true;\n  }\n}\n";
     let (out, applicabilities) = fixes::fixed("bool-literal-comparison", text);
     assert_eq!(out, "class A {\n  boolean f(boolean a, Boolean b) {\n    return !a || b;\n  }\n}\n");
-    assert_eq!(applicabilities, [Safe, Unsafe]);
+    assert_eq!(applicabilities, [Unsafe, Unsafe]);
 }

@@ -10,7 +10,9 @@
 //! controller or page, a parameter of a request type, and the parameters of the actions of
 //! a controller and the handlers of a page, which the framework binds from the request,
 //! unless their type cannot carry text, such as `int` or `Guid`, or they name a service,
-//! as an interface or `[FromServices]` does.
+//! as an interface or `[FromServices]` does. The parameters of a lambda that handles a
+//! route of a minimal API, given to `MapGet`, `MapPost` and their kind, are bound the same
+//! way.
 //!
 //! Records are keyed by the class, the method and its number of parameters,
 //! `UserRepository#Find/1`, and also by each base type and interface the class names, so a
@@ -44,7 +46,7 @@ pub(crate) fn models() -> &'static Models {
 const BINDING: [&str; 6] = ["FromQuery", "FromBody", "FromForm", "FromRoute", "FromHeader", "Bind"];
 
 /// Interfaces that model binding fills from the request.
-const BOUND_INTERFACES: [&str; 7] = [
+pub(crate) const BOUND_INTERFACES: [&str; 7] = [
     "IFormFile",
     "IFormCollection",
     "IFormFileCollection",
@@ -55,7 +57,7 @@ const BOUND_INTERFACES: [&str; 7] = [
 ];
 
 /// Whether a type name reads as an interface: `IUserService`.
-fn is_interface_name(name: &str) -> bool {
+pub(crate) fn is_interface_name(name: &str) -> bool {
     let mut chars = name.chars();
     chars.next() == Some('I') && chars.next().is_some_and(|c| c.is_ascii_uppercase())
 }

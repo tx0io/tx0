@@ -239,6 +239,48 @@ fn params(decl: SyntaxNode<'_>) -> impl Iterator<Item = SyntaxNode<'_>> {
         .filter(|p| p.kind() == PARAM)
 }
 
+/// The global that a parameter of a minimal API handler is read from, which the models
+/// name as input.
+const MINIMAL_API_INPUT: &str = "MinimalApi.BoundParameter";
+
+/// Whether a lambda is the handler of a minimal API route, `app.MapGet("/users", (string
+/// name) => ...)`, whose parameters ASP.NET Core binds from the request like those of an
+/// action of a controller.
+fn minimal_api_handler(node: SyntaxNode<'_>) -> bool {
+    const MAPS: [&str; 7] =
+        ["MapGet", "MapPost", "MapPut", "MapDelete", "MapPatch", "MapMethods", "MapFallback"];
+    if node.kind() != LAMBDA_EXPR {
+        return false;
+    }
+    let mut up = node.parent();
+    // The lambda is an argument, possibly named or in parentheses.
+    while let Some(p) = up.filter(|p| p.kind() != INVOCATION_EXPR) {
+        if ![ARG, ARG_LIST, PAREN_EXPR].contains(&p.kind()) {
+            return false;
+        }
+        up = p.parent();
+    }
+    up.and_then(crate::syntax::Call::of)
+        .is_some_and(|c| c.receiver.is_some() && MAPS.iter().any(|m| c.named(m)))
+}
+
+/// Whether a parameter of a minimal API handler is bound from the request: it has a type
+/// that can carry text and names no service, as an interface or `[FromServices]` does.
+fn binds_from_request(param: SyntaxNode<'_>) -> bool {
+    let Some(ty) = type_child(param).and_then(simple_type) else { return false };
+    let attrs = attributes(param);
+    let service = attrs.iter().any(|a| a == "FromServices" || a == "FromKeyedServices");
+    let interface =
+        crate::flows::is_interface_name(&ty) && !crate::flows::BOUND_INTERFACES.contains(&ty.as_str());
+    // The request objects themselves are read through their models where a method is an
+    // action; here they would make every use of the context look like input.
+    let framework = matches!(
+        ty.as_str(),
+        "CancellationToken" | "HttpContext" | "HttpRequest" | "HttpResponse" | "ClaimsPrincipal"
+    );
+    !service && !interface && !is_closed(&ty) && !framework
+}
+
 /// Lowers the bodies of a file.
 pub(crate) fn lower_file(tree: &SyntaxTree, path: &str) -> Lowered {
     let mut out = Lowered::default();
@@ -1381,13 +1423,23 @@ impl<'s> Fn<'s> {
         if let Some(p) = func.child(PARAM).and_then(|p| p.child(NAME)) {
             names.push(lossy(p.text()));
         }
+        let handler = minimal_api_handler(func);
+        let mut bound: Vec<String> = Vec::new();
         for p in params(func) {
             if let Some(n) = p.child(NAME) {
                 names.push(lossy(n.text()));
+                if handler && binds_from_request(p) {
+                    bound.push(lossy(n.text()));
+                }
             }
         }
         for name in names {
-            let v = self.opaque("param", Vec::new(), at);
+            let v = if bound.contains(&name) {
+                let sym = self.b.intern(MINIMAL_API_INPUT);
+                self.b.load(self.block, Place::Global(sym), at)
+            } else {
+                self.opaque("param", Vec::new(), at)
+            };
             let var = self.var(&name);
             self.b.write_var(var, self.block, v);
         }

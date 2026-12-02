@@ -37,8 +37,8 @@ mod fixes;
 
 #[test]
 fn empty_parameter_list_fix() {
-    use tx0_diagnostics::Applicability::Safe;
+    use tx0_diagnostics::Applicability::Unsafe;
     let (out, applicabilities) = fixes::fixed("empty-parameter-list", "int main()\n{\n  return 0;\n}\n");
     assert_eq!(out, "int main(void)\n{\n  return 0;\n}\n");
-    assert_eq!(applicabilities, [Safe]);
+    assert_eq!(applicabilities, [Unsafe]);
 }

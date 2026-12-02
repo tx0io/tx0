@@ -7,7 +7,9 @@ use crate::syntax::*;
 
 /// `HostnameVerifier { _, _ -> true }` or `override fun verify(...) = true` accepts a valid
 /// certificate issued for any other host, which lets an attacker with any certificate
-/// impersonate the server.
+/// impersonate the server. So do such lambdas given to `setHostnameVerifier` and
+/// `setDefaultHostnameVerifier`, and the ready-made `ALLOW_ALL_HOSTNAME_VERIFIER`,
+/// `AllowAllHostnameVerifier` and `NoopHostnameVerifier`.
 pub(crate) struct PermissiveHostnameVerifier(RuleInfo);
 
 impl PermissiveHostnameVerifier {
@@ -36,7 +38,15 @@ impl Rule for PermissiveHostnameVerifier {
     fn check(&self, cx: &mut Context<'_>) {
         for node in cx.nodes_of(LAMBDA_EXPR) {
             let Some(call) = call_of_lambda(node) else { continue };
-            if !matches!(call.name(), Some("HostnameVerifier" | "hostnameVerifier")) {
+            if !matches!(
+                call.name(),
+                Some(
+                    "HostnameVerifier"
+                        | "hostnameVerifier"
+                        | "setHostnameVerifier"
+                        | "setDefaultHostnameVerifier"
+                )
+            ) {
                 continue;
             }
             let statements = statements(node);
@@ -45,6 +55,24 @@ impl Rule for PermissiveHostnameVerifier {
                 continue;
             }
             cx.report(node, "the hostname verifier accepts every host").emit();
+        }
+        // The ready-made verifiers that accept every host.
+        let members = cx
+            .nodes_of(DOT_EXPR)
+            .filter(|d| d.last_token().is_some_and(|t| token_text(t) == "ALLOW_ALL_HOSTNAME_VERIFIER"));
+        for node in cx.nodes_of(NAME_REF).chain(members) {
+            let name = if node.kind() == DOT_EXPR { "ALLOW_ALL_HOSTNAME_VERIFIER" } else { text(node) };
+            let ready_made = match name {
+                "ALLOW_ALL_HOSTNAME_VERIFIER" => true,
+                "AllowAllHostnameVerifier" | "NoopHostnameVerifier" => {
+                    node.parent().is_some_and(|p| p.kind() == CALL_EXPR || p.kind() == DOT_EXPR)
+                }
+                _ => false,
+            };
+            // `NoopHostnameVerifier.INSTANCE` is reported once, at the class.
+            if ready_made {
+                cx.report(node, "this hostname verifier accepts every host").emit();
+            }
         }
         for decl in cx.nodes_of(FUN_DECL) {
             if name_of(decl) != Some("verify") || !has_modifier(decl, OVERRIDE_KW) || params(decl).len() != 2

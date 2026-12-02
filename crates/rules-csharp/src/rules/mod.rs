@@ -328,6 +328,7 @@ mod unused_private_field;
 mod unused_private_method;
 mod useless_catch;
 mod using_variable_disposed;
+mod value_task_consumed_twice;
 mod virtual_call_in_constructor;
 mod volatile_compound;
 mod weak_cipher;
@@ -789,6 +790,7 @@ fn collections_and_strings() -> Vec<Box<dyn Rule>> {
         Box::new(local_clock_read::LocalClockRead::new()),
         Box::new(constant_array_argument::ConstantArrayArgument::new()),
         Box::new(query_enumerated_twice::QueryEnumeratedTwice::new()),
+        Box::new(value_task_consumed_twice::ValueTaskConsumedTwice::new()),
     ]
 }
 

@@ -5,7 +5,7 @@ mod common;
 mod fixes;
 
 use common::example;
-use tx0_diagnostics::Applicability::{Safe, Unsafe};
+use tx0_diagnostics::Applicability::Unsafe;
 
 #[test]
 fn increment_in_expression() {
@@ -80,7 +80,7 @@ class Casts {
     example("cast-to-own-type", text);
     let (out, applicabilities) = fixes::fixed("cast-to-own-type", text);
     assert!(out.contains("int b = a;") && out.contains("String t = s;"), "{out}");
-    assert_eq!(applicabilities, vec![Safe, Safe]);
+    assert_eq!(applicabilities, vec![Unsafe, Unsafe]);
 }
 
 #[test]
@@ -391,7 +391,7 @@ class Sorts {
     example("static-list-sort", text);
     let (out, applicabilities) = fixes::fixed("static-list-sort", text);
     assert!(out.contains("items.sort(null);") && out.contains("items.sort(order);"), "{out}");
-    assert_eq!(applicabilities, vec![Safe, Safe]);
+    assert_eq!(applicabilities, vec![Unsafe, Unsafe]);
 }
 
 #[test]

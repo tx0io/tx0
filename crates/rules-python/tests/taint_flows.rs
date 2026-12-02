@@ -14,6 +14,7 @@ import sqlite3
 
 from flask import Flask, request
 from sqlalchemy import delete, select, text
+from sqlmodel import text as sqlmodel_text
 
 from .db import User, find_user, find_page
 
@@ -38,6 +39,7 @@ def orm(session):
     name = request.args.get("name", "")
     session.execute(select(User).where(User.name == name))
     session.execute(delete(User).where(User.name == name))
+    session.exec(sqlmodel_text(f"SELECT * FROM users WHERE name = '{name}'"))  # want "input reaches the text of an SQL query through `sqlmodel.text`"
     return session.execute(text("SELECT * FROM users WHERE name = '" + name + "'"))  # want "input reaches the text of an SQL query through `sqlalchemy.text`"
 "#,
             ),
@@ -131,6 +133,7 @@ fn request_url_fetched() {
         &[(
             "proxy.py",
             r#"
+import httpx
 import requests
 from flask import request
 
@@ -139,6 +142,16 @@ def fetch():
     url = request.args["url"]
     requests.get(url, timeout=5)  # want "input reaches the address of an outgoing connection through `requests.get`"
     requests.get(f"https://api.example.org/items/{url}", timeout=5)
+
+
+async def fetch_async():
+    url = request.args["url"]
+    async with httpx.AsyncClient() as client:
+        await client.get(url)  # want "input reaches the address of an outgoing connection through `httpx.AsyncClient.get`"
+    with requests.Session() as session:
+        session.get(url, timeout=5)  # want "input reaches the address of an outgoing connection through `requests.Session.get`"
+    with open("/etc/hosts") as hosts:
+        requests.get(hosts.read(), timeout=5)
 "#,
         )],
     );
@@ -296,6 +309,115 @@ def audit():
     user = request.headers.get("X-User")
     log.info("login by %s", user)  # want "input reaches a log line through `logging.Logger.info`"
     log.info("login by %s", user.replace("\n", ""))
+"#,
+        )],
+    );
+}
+
+#[test]
+fn aiohttp_request_values() {
+    project_example(
+        "request-value-in-command",
+        &[(
+            "admin.py",
+            r#"
+import subprocess
+
+from aiohttp import web
+
+
+async def ping(request: web.Request) -> web.Response:
+    host = request.query["host"]
+    subprocess.check_output(f"ping -c 1 {host}", shell=True)  # want "input reaches a command through `subprocess.check_output`"
+    subprocess.run(["ping", "-c", "1", request.method])
+    return web.Response(text="ok")
+
+
+async def untyped(request):
+    subprocess.check_output(f"ping -c 1 {request.query['host']}", shell=True)
+    return web.Response(text="ok")
+"#,
+        )],
+    );
+    project_example(
+        "request-value-deserialized",
+        &[(
+            "admin.py",
+            r#"
+import pickle
+
+from aiohttp import web
+
+
+async def restore(request: web.Request) -> web.Response:
+    state = pickle.loads(await request.read())  # want "input reaches"
+    return web.Response(text=str(state))
+"#,
+        )],
+    );
+}
+
+#[test]
+fn starlette_and_pyramid_requests() {
+    project_example(
+        "request-value-in-command",
+        &[(
+            "asgi.py",
+            r#"
+import subprocess
+
+from starlette.requests import Request
+
+
+async def app(scope, receive, send):
+    request = Request(scope, receive)
+    host = request.query_params["host"]
+    subprocess.run(f"ping -c 1 {host}", shell=True)  # want "input reaches a command through `subprocess.run`"
+    subprocess.run(["ping", "-c", "1", request.method])
+"#,
+        )],
+    );
+    project_example(
+        "request-value-in-command",
+        &[(
+            "views.py",
+            r#"
+import os
+
+from pyramid.view import view_config
+
+
+@view_config(route_name="ping", renderer="json")
+def ping(request):
+    os.system("ping -c 1 " + request.params["host"])  # want "input reaches a command through `os.system`"
+    os.system("ping -c 1 " + request.matchdict["host"])  # want "input reaches a command through `os.system`"
+    return {}
+
+
+def helper(request):
+    os.system("ping -c 1 " + request.params["host"])
+"#,
+        )],
+    );
+}
+
+#[test]
+fn paramiko_command() {
+    project_example(
+        "request-value-in-command",
+        &[(
+            "remote.py",
+            r#"
+import paramiko
+from flask import request
+
+
+def run():
+    client = paramiko.SSHClient()
+    client.load_system_host_keys()
+    client.connect("build.example.org")
+    client.exec_command("ls " + request.args["dir"])  # want "input reaches a command through `paramiko.SSHClient.exec_command`"
+    client.exec_command("uptime")
 "#,
         )],
     );

@@ -6,7 +6,7 @@ use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::api::{Args, callee_last, is_constant_string};
+use crate::api::{Args, callee, callee_last, is_constant_string};
 use crate::fixed::{Sink, is_fixed};
 use crate::scope::Scopes;
 use crate::syntax::unparen;
@@ -17,7 +17,9 @@ use crate::syntax::unparen;
 /// the query, as in `cursor.execute("... WHERE name = %s", (name,))`.
 ///
 /// Reported are calls of methods named `execute`, `executemany`, `executescript`, `raw`
-/// and `extra` whose first argument starts with an SQL keyword and is an f-string with
+/// and `extra`, and of `text` from `sqlalchemy` (also as `sqlmodel.text`), as in
+/// `session.execute(text(f"... '{name}'"))`, where an f-string must put a value, not only
+/// names of tables or columns, into the query, whose first argument starts with an SQL keyword and is an f-string with
 /// replacement fields, a `%` format or a `.format` call with values, or a concatenation
 /// with something that is not a literal. Queries whose values are all fixed when the code
 /// is written are left alone: literals, numbers, identifiers quoted by the database layer
@@ -26,13 +28,15 @@ pub(crate) struct SqlBuiltFromStrings(RuleInfo);
 
 impl SqlBuiltFromStrings {
     pub(crate) fn new() -> Self {
-        Self(info(
+        let mut info = info(
             "sql-built-from-strings",
             Tier::Recommended,
             Level::Warning,
             &["security", "cwe-89"],
             "an SQL query is built by formatting values into its text",
-        ))
+        );
+        info.version = 2;
+        Self(info)
     }
 }
 
@@ -43,6 +47,10 @@ impl Default for SqlBuiltFromStrings {
 }
 
 const METHODS: &[&[u8]] = &[b"execute", b"executemany", b"executescript", b"raw", b"extra"];
+
+/// The functions that turn the text of a statement into something to run.
+pub(super) const TEXT_CONSTRUCTORS: &[&str] =
+    &["sqlalchemy.text", "sqlalchemy.sql.text", "sqlalchemy.sql.expression.text", "sqlmodel.text"];
 const KEYWORDS: &[&str] = &["select ", "insert ", "update ", "delete ", "replace ", "with ", "merge "];
 
 impl Rule for SqlBuiltFromStrings {
@@ -57,10 +65,10 @@ impl Rule for SqlBuiltFromStrings {
     fn check(&self, cx: &mut Context<'_>) {
         let mut scopes = None;
         for call in cx.nodes_of(CALL_EXPR) {
-            if call.first_child().is_none_or(|c| c.kind() != ATTRIBUTE_EXPR) {
-                continue;
-            }
-            if !callee_last(call).is_some_and(|l| METHODS.contains(&l)) {
+            let Some(last) = callee_last(call) else { continue };
+            let method =
+                METHODS.contains(&last) && call.first_child().is_some_and(|c| c.kind() == ATTRIBUTE_EXPR);
+            if !method && !last.ends_with(b"text") {
                 continue;
             }
             let Some(query) = Args::of(call).and_then(|a| a.positional.first().copied()) else { continue };
@@ -69,7 +77,18 @@ impl Rule for SqlBuiltFromStrings {
             if !starts_with_sql(query) {
                 continue;
             }
-            if is_fixed(scopes.get_or_insert_with(|| Scopes::of(cx)), query, Sink::Sql) {
+            let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
+            if !method {
+                if !callee(scopes, call).is_some_and(|q| TEXT_CONSTRUCTORS.contains(&q.as_str())) {
+                    continue;
+                }
+                // Names of tables and columns cannot be parameters; see `sql-formatted-before-execution`.
+                if query.kind() == STRING_LIT && !super::sql_formatted_before_execution::formats_value(query)
+                {
+                    continue;
+                }
+            }
+            if is_fixed(scopes, query, Sink::Sql) {
                 continue;
             }
             cx.report(query, format!("this query is built with {how}"))

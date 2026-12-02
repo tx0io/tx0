@@ -10,6 +10,8 @@ use super::info;
 /// A class docstring says what its objects stand for; `help()` and documentation tools show
 /// it. Checked are classes whose name and enclosing classes do not start with an underscore,
 /// defined at module level or in another class. Stubs and test files are not checked.
+///
+/// Migrations that Django wrote are left alone.
 pub(crate) struct UndocumentedClass(RuleInfo);
 
 impl UndocumentedClass {
@@ -40,6 +42,9 @@ impl Rule for UndocumentedClass {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::django_migration(cx) {
+            return;
+        }
         if crate::naming::is_stub(cx.path()) || cx.in_test_file() {
             return;
         }

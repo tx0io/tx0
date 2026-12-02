@@ -60,6 +60,7 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 |---|---|---|---|---|---|
 | `tx0/ts:eval-like-call` | recommended | warning | fast | security, cwe-95 | a string is run as code with `eval`, `Function` or a timer |
 | `tx0/ts:legacy-browser-sql-store` | recommended | warning | fast | security | a Web SQL database is opened with `openDatabase`, an API that browsers have removed |
+| `tx0/ts:merge-without-prototype-guard` | recommended | warning | fast | security, cwe-1321 | a recursive merge copies every key, `__proto__` included, so input can change `Object.prototype` |
 | `tx0/ts:nosql-where-built-from-strings` | recommended | warning | fast | security, cwe-943 | the JavaScript of a MongoDB `$where` is built from strings |
 | `tx0/ts:request-value-evaluated` | recommended | warning | deep | security, cwe-94 | a value taken from an HTTP request is run as code or compiled as a template |
 | `tx0/ts:request-value-in-command` | recommended | warning | deep | security, cwe-78 | a process is started with a command taken from an HTTP request |
@@ -86,6 +87,7 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 | `tx0/java:xpath-from-request` | recommended | warning | deep | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
 | `tx0/java:command-path-lookup` | strict | warning | fast | security, cwe-426 | an operating system command is started by a bare name, found through the PATH |
 | `tx0/java:reflective-class-load` | strict | warning | fast | security, cwe-470 | a class is loaded by a name computed at run time |
+| `tx0/java:request-value-evaluated` | strict | warning | deep | security, cwe-94 | a value taken from an HTTP request is run as code: an expression, a script or a template |
 | `tx0/java:request-value-in-header` | strict | warning | deep | security, cwe-113 | a response header is set from a value taken from an HTTP request |
 | `tx0/java:request-value-logged` | strict | warning | deep | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 
@@ -288,6 +290,7 @@ Servers that send requests to addresses from input.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/ts:request-url-fetched` | recommended | warning | deep | security, cwe-918 | a server connects to an address taken from an incoming request without a check |
+| `tx0/ts:next-image-any-host` | strict | warning | fast | security, cwe-918 | the Next.js image optimizer may fetch images from any host |
 
 #### Java
 
@@ -352,6 +355,7 @@ Input written into pages without the encoding of its place.
 | `tx0/ts:script-url` | recommended | warning | fast | security, cwe-79 | a `javascript:` URL runs its text as code when it is followed |
 | `tx0/ts:template-autoescape-off` | recommended | warning | fast | security | a template engine is configured not to escape HTML, so values inserted into pages can inject markup |
 | `tx0/ts:link-target-blank` | strict | warning | fast | security, cwe-1022 | a link opens a new tab without `rel="noopener"` |
+| `tx0/ts:next-image-svg-without-csp` | strict | warning | fast | security, cwe-79 | the Next.js image optimizer serves SVG files without a content security policy |
 
 #### Java
 
@@ -391,6 +395,9 @@ Input written into pages without the encoding of its place.
 | `tx0/html:javascript-url` | recommended | warning | fast | security | a URL attribute runs script through a javascript: URL |
 | `tx0/html:sandbox-escape` | recommended | warning | fast | security | an iframe sandbox allows scripts and the same origin together |
 | `tx0/html:inline-event-handler` | strict | warning | fast | security, maintainability | an event handler is written inline in an attribute |
+| `tx0/html:template-autoescape-off` | strict | warning | fast | security, cwe-79 | a template turns off the escaping of HTML for a block |
+| `tx0/html:template-request-value-safe` | strict | warning | fast | security, cwe-79 | a template marks a value from the request as safe, so it is inserted without escaping |
+| `tx0/html:unescaped-request-value-in-template` | strict | warning | fast | security, cwe-79 | a Thymeleaf template writes a value from the request into the page without escaping it |
 
 #### CSS, SCSS and Less
 
@@ -425,6 +432,7 @@ Objects read from untrusted data with formats that run code.
 | `tx0/python:torch-load-unrestricted` | recommended | warning | fast | security, cwe-502 | `torch.load` may unpickle code from the file |
 | `tx0/python:unsafe-deserialization` | recommended | warning | fast | security, cwe-502 | data is read with `pickle` or a format that can run code |
 | `tx0/python:yaml-unsafe-load` | recommended | warning | fast | security, cwe-502 | YAML is read with a loader that can build any object |
+| `tx0/python:django-pickle-sessions` | strict | warning | fast | security, cwe-502 | sessions of Django are stored as pickles, which run code when a forged session is loaded |
 
 #### JavaScript and TypeScript
 
@@ -487,6 +495,7 @@ Redirects to locations from input.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/ts:open-redirect` | recommended | warning | deep | security, cwe-601 | a handler redirects to a location taken from the request without a check |
+| `tx0/ts:redirect-to-page-url-value` | strict | warning | fast | security, cwe-601 | the page navigates to an address read from its own URL without a check |
 
 #### Java
 
@@ -558,6 +567,7 @@ Weak algorithms, keys and randomness, and TLS without verification.
 | `tx0/python:weak-password-hasher` | recommended | warning | fast | security, cwe-916 | new passwords are hashed with a fast or unsalted scheme such as MD5, or kept as they are |
 | `tx0/python:weak-tls-version` | recommended | warning | fast | security, cwe-326 | an SSL or early TLS version with known attacks is used |
 | `tx0/python:digest-compared-with-equals` | strict | warning | fast | security, cwe-208 | an HMAC signature is compared with `==`, whose time depends on how many leading bytes match |
+| `tx0/python:jwt-none-algorithm` | strict | warning | fast | security, cwe-347 | a JSON Web Token is accepted or issued with the algorithm `none`, which has no signature |
 | `tx0/python:password-hashed-with-digest` | strict | warning | fast | security, cwe-916 | a password goes into a fast general-purpose hash such as SHA-256 instead of a password hash |
 | `tx0/python:unencrypted-connection` | strict | warning | fast | security, cwe-319 | a connection is opened with FTP or Telnet, which encrypt nothing |
 
@@ -577,7 +587,9 @@ Weak algorithms, keys and randomness, and TLS without verification.
 | `tx0/ts:tls-verification-disabled` | recommended | warning | fast | security, cwe-295 | certificate verification of a TLS connection is turned off |
 | `tx0/ts:weak-key-size` | recommended | warning | fast | security, cwe-326 | an RSA or DSA key pair is generated with fewer than 2048 bits |
 | `tx0/ts:weak-tls-version` | recommended | warning | fast | security, cwe-326 | a TLS connection allows SSL 3.0, TLS 1.0 or TLS 1.1 |
+| `tx0/ts:jwt-decoded-without-verify` | strict | warning | fast | security, cwe-347 | a JSON web token from a request is decoded without verifying its signature |
 | `tx0/ts:password-hashed-with-digest` | strict | warning | fast | security, cwe-916 | a password goes into a fast general-purpose hash such as SHA-256 instead of a password hash |
+| `tx0/ts:weak-password-hash-cost` | strict | warning | fast | security, cwe-916 | passwords are hashed with a work factor low enough to make guessing cheap |
 
 #### Java
 
@@ -804,6 +816,8 @@ Authentication, sessions, cookies, CSRF, permissions and privileges.
 | `tx0/ts:message-origin-unchecked` | recommended | warning | fast | security, cwe-346 | a window `message` handler never reads where the event came from |
 | `tx0/ts:post-message-any-origin` | recommended | warning | fast | security, cwe-345 | `postMessage` sends data to whatever origin the target window has, with `"*"` |
 | `tx0/ts:asks-device-permission` | strict | warning | fast | security | the page asks for the user's location, camera, microphone or permission to notify |
+| `tx0/ts:mass-assignment-from-request-body` | strict | warning | fast | security, cwe-915 | a database record is created or updated from the whole body of a request |
+| `tx0/ts:session-cookie-without-secure` | strict | warning | fast | security, cwe-614 | the session cookie of `express-session` is left without `secure`, so it also travels over plain HTTP |
 | `tx0/ts:token-expiry-ignored` | strict | warning | fast | security, cwe-613 | a JSON web token is verified without checking its expiry |
 | `tx0/ts:token-without-expiry` | strict | warning | fast | security, cwe-613 | a JSON web token is signed without an expiry, so it stays valid for good |
 
@@ -973,6 +987,7 @@ Credentials and keys written into code and files.
 | `tx0/go:constant-cipher-key` | recommended | warning | fast | security, cwe-321 | a cipher or MAC is keyed with bytes written in the program |
 | `tx0/go:secret-in-literal` | recommended | warning | fast | security, cwe-798 | a private key or a service token is written into a string literal |
 | `tx0/go:hardcoded-credential` | strict | warning | fast | security, cwe-798 | a password, secret or token is written into the source as a string literal |
+| `tx0/go:hardcoded-session-key` | strict | warning | fast | security, cwe-798 | the key that signs or encrypts session cookies is written in the source |
 
 #### Python
 
@@ -1001,6 +1016,7 @@ Credentials and keys written into code and files.
 | `tx0/java:hardcoded-database-key` | default | warning | fast | security, cwe-321 | an encrypted mobile database is opened with a key written into the code, which anyone with the app can read |
 | `tx0/java:hardcoded-credential` | recommended | warning | fast | security, cwe-798 | a password or secret is written in the source as a string literal |
 | `tx0/java:static-aws-key-pair` | recommended | warning | fast | security, cwe-798 | AWS credentials are built from a fixed access key and secret, which stay valid until someone revokes them |
+| `tx0/java:sample-user-in-code` | strict | warning | fast | security, cwe-798 | a user with a password written in the code is made with `User.withDefaultPasswordEncoder()` |
 
 #### Kotlin
 
@@ -1426,6 +1442,9 @@ Secrets and personal data in logs, responses and shared storage.
 |---|---|---|---|---|---|
 | `tx0/ts:unsafe-referrer-policy` | default | warning | fast | security, cwe-200 | the referrer policy sends the full URL of pages to other sites, also over plain HTTP |
 | `tx0/ts:dotfiles-served` | recommended | warning | fast | security, cwe-538 | a static file server is told to serve files whose names start with a dot |
+| `tx0/ts:password-in-token-payload` | strict | warning | fast | security, cwe-200 | a password or password hash is put into the readable payload of a JSON web token |
+| `tx0/ts:secret-in-public-env-variable` | strict | warning | fast | security, cwe-200 | a secret is read from an environment variable that the build copies into the code sent to browsers |
+| `tx0/ts:stack-trace-in-response` | strict | warning | fast | security, cwe-209 | the stack trace of an error is sent to the client |
 
 #### Java
 
@@ -1482,6 +1501,8 @@ Secrets and personal data in logs, responses and shared storage.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/actions:secret-printed` | recommended | warning | fast | security, cwe-532 | A script prints a secret to the log |
+| `tx0/spring:actuator-exposes-all` | recommended | warning | fast | security, cwe-200 | Every Spring Boot actuator endpoint is exposed over the web, heap dumps and configuration included |
+| `tx0/spring:stack-trace-in-errors` | strict | warning | fast | security, cwe-209 | Error responses always include the stack trace of the exception |
 
 #### Terraform
 
@@ -1631,6 +1652,7 @@ Requests, archives and allocations without limits.
 | `tx0/ts:regex-backtracking-on-input` | default | error | fast | bug, security, cwe-1333 | a regular expression that takes super-linear time is matched against request input |
 | `tx0/ts:large-request-body-limit` | recommended | warning | fast | security | a body parser accepts request bodies larger than 10 MB, which lets clients exhaust memory |
 | `tx0/ts:upload-without-size-limit` | recommended | warning | fast | security | a file upload handler is created without a limit on the size of files |
+| `tx0/ts:regexp-from-request` | strict | warning | fast | security, cwe-400, cwe-1333 | a regular expression is compiled from a value of an HTTP request |
 
 #### Java
 
@@ -1681,6 +1703,7 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 |---|---|---|---|---|---|
 | `tx0/go:bidi-control-character` | default | warning | fast | security, cwe-451 | the source contains a character that reorders how text is displayed, so code reads differently than it runs |
 | `tx0/go:cors-any-origin` | recommended | warning | fast | security, cwe-942 | a response allows every origin, or the origin the request names, to read it |
+| `tx0/go:echo-debug-mode` | strict | warning | fast | security, cwe-489 | an echo server is switched to debug mode, which sends error details to clients |
 | `tx0/go:hardcoded-ip-address` | strict | warning | fast | security, cwe-547 | an IP address is written into the source as a string literal |
 | `tx0/go:listen-all-interfaces` | strict | warning | fast | security, cwe-1327 | a server listens on the unspecified address, which accepts connections on every interface |
 | `tx0/go:profiling-endpoint-import` | strict | warning | fast | security, cwe-489 | `net/http/pprof` is imported for its side effect, which adds profiling endpoints to the default server |
@@ -1706,6 +1729,8 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | `tx0/ts:debug-error-handler` | recommended | warning | fast | security | an Express app installs the development error handler, which sends stack traces to clients |
 | `tx0/ts:proxy-forwards-client-ip` | recommended | warning | fast | security | a proxy is configured to forward the client's IP address to the server behind it |
 | `tx0/ts:security-header-disabled` | recommended | warning | fast | security, cwe-693 | a protective response header of helmet is turned off |
+| `tx0/ts:cors-reflects-origin-with-credentials` | strict | warning | fast | security, cwe-942 | CORS allows credentials for whatever origin asks, so any site can act with the user's cookies |
+| `tx0/ts:electron-unsafe-web-preferences` | strict | warning | fast | security, cwe-693 | an Electron window gives its pages Node or turns off a protection between page and system |
 | `tx0/ts:hardcoded-ip-address` | strict | warning | fast | security, cwe-547 | an IP address is written into the source as a string literal |
 
 #### Java
@@ -1723,7 +1748,9 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | `tx0/kotlin:cors-allows-any-origin` | recommended | warning | fast | security, cwe-942 | cross-origin requests are allowed from every origin |
 | `tx0/kotlin:insecure-build-repository` | recommended | warning | fast | security, cwe-494, cwe-319 | a build repository or cache is reached over plain HTTP, so what it hands out can be replaced on the way |
 | `tx0/kotlin:webview-debugging-enabled` | recommended | warning | fast | security, android, cwe-489 | remote debugging of web views is turned on unconditionally |
+| `tx0/kotlin:debuggable-release-build` | strict | warning | fast | security, android, cwe-489 | the release build type of an Android app is made debuggable |
 | `tx0/kotlin:hardcoded-ip-address` | strict | warning | fast | security, cwe-1051 | a string literal holds a public network address |
+| `tx0/kotlin:intent-url-in-webview` | strict | warning | fast | security, android, cwe-939 | a web view loads an address taken from the intent that started the activity |
 
 #### C
 
@@ -1784,6 +1811,7 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 | `tx0/actions:checkout-persists-credentials` | strict | note | fast | security | actions/checkout leaves the job's token in the repository's git configuration |
 | `tx0/actions:missing-permissions` | strict | note | fast | security | A workflow does not set the permissions of its token, so it gets the repository's default |
 | `tx0/actions:secrets-inherit` | strict | note | fast | security | A job passes every secret of the repository to a reusable workflow |
+| `tx0/spring:h2-console-enabled` | strict | warning | fast | security, cwe-489 | The H2 database console is switched on in a configuration that is not for development |
 
 #### Terraform
 
@@ -1829,6 +1857,7 @@ Infrastructure written as code: public buckets, open policies, privileged contai
 | `tx0/python:s3-public-acl` | recommended | warning | fast | security, cwe-732 | an AWS CDK S3 bucket is given an access control list or grant that opens it to everyone or to every AWS user |
 | `tx0/python:s3-bucket-without-versioning` | strict | note | fast | security | an AWS CDK S3 bucket is defined without versioning, so an overwrite or delete cannot be undone |
 | `tx0/python:s3-call-without-bucket-owner` | strict | note | fast | security | a boto3 S3 call names a bucket without `ExpectedBucketOwner`, so it would also act on a bucket of the same name in another account |
+| `tx0/python:s3-object-public-acl` | strict | warning | fast | security, cwe-732 | an S3 object or bucket is written with an access list that lets anyone read it |
 | `tx0/python:security-group-open-egress` | strict | note | fast | security | an AWS CDK security group allows all outbound traffic, which lets a compromised instance reach anything |
 
 #### JavaScript and TypeScript
@@ -2069,6 +2098,7 @@ Files, connections, cancel functions and other resources that are not released.
 | `tx0/go:unchecked-close-write` | recommended | warning | fast | bug, resources | the error of closing a file that was written is lost in a `defer` |
 | `tx0/go:writer-not-flushed` | recommended | warning | fast | bug, resources | a buffering or compressing writer is never flushed or closed, so its last bytes are lost |
 | `tx0/go:lost-cancel` | strict | warning | fast | bug, resources | the cancel function of a derived context is discarded |
+| `tx0/go:run-or-flush-error-dropped` | strict | warning | fast | bug | the error of running a command or of flushing a buffered writer is dropped |
 
 #### Python
 
@@ -2082,6 +2112,8 @@ Files, connections, cancel functions and other resources that are not released.
 |---|---|---|---|---|---|
 | `tx0/java:unclosed-resource` | default | warning | fast | bug, cwe-772 | a file, socket or archive is opened into a local variable and never closed nor handed on |
 | `tx0/java:resource-open-on-return` | recommended | warning | fast | bug, cwe-772 | a resource the method closes on some paths is still open on a path that returns |
+| `tx0/java:unclosed-jdbc-resource` | recommended | warning | fast | bug, resources, cwe-772 | a JDBC statement or connection is opened and never closed nor handed on |
+| `tx0/java:unclosed-stream-in-chain` | recommended | warning | fast | bug, resources, cwe-775 | a stream or reader is opened and used in one expression, so nothing ever closes it |
 | `tx0/java:session-attributes-never-cleared` | strict | warning | fast | bug, resources | a Spring controller keeps model attributes in the session but never calls `setComplete()` to remove them |
 
 #### Kotlin
@@ -2169,6 +2201,7 @@ Errors and exceptions that are ignored, swallowed, too broad or lost.
 | `tx0/go:empty-error-check` | strict | warning | fast | bug | an error is checked but not handled |
 | `tx0/go:error-not-wrapped` | strict | warning | fast | maintainability | `fmt.Errorf` prints an error with `%v` or `%s`, so callers cannot unwrap it |
 | `tx0/go:error-type-asserted` | strict | warning | fast | smell | an error is inspected with a type assertion, which misses wrapped errors |
+| `tx0/go:result-used-with-error-dropped` | strict | warning | fast | bug | the error of an HTTP call is dropped and its result used, which is nil when the call fails |
 
 #### Python
 
@@ -2394,6 +2427,7 @@ Races, locks, threads, goroutines, coroutines and async code.
 | `tx0/python:cancel-scope-without-await` | default | warning | fast | bug | a timeout or cancel scope wraps code that never awaits, so the timeout can never interrupt it |
 | `tx0/python:coroutine-not-awaited` | default | warning | fast | bug | a coroutine is created by a call and dropped without being awaited |
 | `tx0/python:sync-with-async-manager` | default | warning | fast | bug | a plain `with` enters a context manager that only supports `async with`, which raises at run time |
+| `tx0/python:async-client-call-not-awaited` | strict | warning | fast | bug | a coroutine method of an asynchronous client is called without `await`, so it never runs |
 | `tx0/python:cancellation-swallowed` | strict | warning | fast | bug | an `except` clause catches the cancellation exception and does not raise it again, so the task keeps running after being cancelled |
 
 #### JavaScript and TypeScript
@@ -2529,6 +2563,7 @@ Races, locks, threads, goroutines, coroutines and async code.
 | `tx0/csharp:volatile-compound` | recommended | warning | fast | bug | a `volatile` field is updated with `++`, `--` or a compound assignment, which is not atomic |
 | `tx0/csharp:double-checked-lock-not-volatile` | strict | warning | fast | bug, cwe-609 | a field is initialized with double-checked locking but is not `volatile`, so another thread can see it half built |
 | `tx0/csharp:mismatched-unlock` | strict | warning | fast | bug, concurrency | a reader-writer lock is released in another mode than the one the method took it in |
+| `tx0/csharp:value-task-consumed-twice` | strict | error | fast | bug, async | a `ValueTask` is awaited or read more than once, which its contract forbids |
 
 #### C++
 
@@ -2797,6 +2832,7 @@ Overflow, division, precision, signs, shifts and numeric literals.
 | `tx0/java:odd-remainder` | recommended | warning | fast | bug | an odd check compares `% 2` with 1, which fails for negative numbers |
 | `tx0/java:repeated-alternation-overflow` | recommended | warning | fast | bug | a regular expression repeats a group of single-character alternatives without bound, which recurses once per character and overflows the stack on long input |
 | `tx0/java:sign-extended-byte` | recommended | warning | fast | bug | a signed byte is combined with shifted bits without a mask, so its sign bits overwrite them |
+| `tx0/java:compared-with-nan` | strict | error | fast | bug | a value is compared with `NaN`, which equals nothing, itself included |
 | `tx0/java:division-by-zero-across-calls` | all | warning | deep | bug, cwe-369 | an integer divisor is zero through a call: 0 passed to a parameter that divides on every path |
 
 #### Kotlin
@@ -2934,6 +2970,8 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/go:break-in-select-loop` | recommended | warning | fast | bug | a `break` in a `select` inside a loop leaves only the `select`, not the loop |
 | `tx0/go:constant-condition` | recommended | warning | fast | bug | an `if` tests the constant `true` or `false`, so one of its branches never runs |
 | `tx0/go:loop-runs-once` | recommended | warning | fast | bug | a counting or conditional loop always leaves at the end of its first iteration |
+| `tx0/go:condition-covered-by-earlier` | strict | warning | fast | bug | an `else if` requires a test that an earlier branch of the chain already took, so it never runs |
+| `tx0/go:gin-abort-without-return` | strict | warning | fast | bug | a gin handler aborts with an error response and then carries on |
 | `tx0/go:loop-variable-address` | strict | warning | fast | bug | the address of a range variable is kept beyond its iteration, before Go 1.22, so all copies point to one variable |
 | `tx0/go:unconditional-recursion` | strict | warning | fast | bug | a function calls itself before anything could stop it, so it recurses until the stack overflows |
 | `tx0/go:unreachable-code` | strict | warning | fast | bug | code that can never run |
@@ -2955,6 +2993,7 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/python:loop-runs-once` | recommended | warning | fast | bug | a loop's body always leaves the loop, so it runs at most once |
 | `tx0/python:loop-variable-closure` | recommended | warning | fast | bug | a lambda stored in a loop reads the loop variable when called, not when made |
 | `tx0/python:nested-loop-reuses-variable` | recommended | warning | fast | bug | an inner `for` loop assigns the variable of an outer one |
+| `tx0/python:condition-covered-by-earlier` | strict | warning | fast | bug | an `elif` requires a test that an earlier branch of the chain already took, so it never runs |
 | `tx0/python:unreachable-code` | strict | warning | fast | bug | code that can never run |
 
 #### JavaScript and TypeScript
@@ -2979,6 +3018,7 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/ts:unindented-conditional-body` | recommended | warning | fast | bug | the braceless body of an `if` or loop is on the next line but not indented, so it reads as the next statement |
 | `tx0/ts:duplicate-condition` | strict | warning | fast | bug | a condition of an if-else chain repeats an earlier one |
 | `tx0/ts:inconsistent-return` | strict | warning | fast | bug | a function returns a value on some paths and nothing on others |
+| `tx0/ts:inequality-or-always-true` | strict | warning | fast | bug | a value is tested to differ from one value or from another, which every value does |
 | `tx0/ts:instance-replaced-by-return` | strict | warning | fast | bug | a `return` with a value in a constructor replaces or drops the new instance |
 | `tx0/ts:unreachable-code` | strict | warning | fast | bug | code that can never run |
 | `tx0/ts:wrong-loop-direction` | strict | warning | fast | bug | a loop steps its counter away from the bound of its condition |
@@ -3220,8 +3260,13 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/python:strip-with-word` | recommended | warning | fast | bug | `lstrip`, `rstrip` or `strip` is given a word, but removes any of its characters |
 | `tx0/python:task-reference-dropped` | recommended | warning | fast | bug | the task `asyncio.create_task` returns is not kept anywhere |
 | `tx0/python:warns-broad-warning` | recommended | warning | fast | bug | a test expects the base class `Warning`, which any warning satisfies |
+| `tx0/python:comparison-or-literal` | strict | warning | fast | bug | a condition joins a comparison and a literal with `or`, so it is always true |
 | `tx0/python:empty-membership` | strict | warning | fast | bug | a value is looked up with `in` in an empty display |
+| `tx0/python:file-used-after-with` | strict | warning | fast | bug | a file opened by a `with` statement is read or written after the statement closed it |
+| `tx0/python:get-default-mutated` | strict | warning | fast | bug | the default that `.get` returns for a missing key is changed and then thrown away |
 | `tx0/python:incomplete-ordering` | strict | warning | fast | bug | a class defines some of `__lt__`, `__le__`, `__gt__` and `__ge__` but not all, and is not marked `total_ordering` |
+| `tx0/python:isinstance-joined-types` | strict | warning | fast | bug | the classes given to `isinstance` or `issubclass` are joined with `or` or `and`, so one class is checked |
+| `tx0/python:main-guard-misspelled` | strict | warning | fast | bug | `__name__` is compared with a misspelling of `"__main__"`, so the program's entry block never runs |
 | `tx0/python:print-redirect` | strict | warning | fast | bug | `print >> file` is written as in Python 2 |
 | `tx0/python:redefined-function` | strict | warning | fast | bug | a function or class is defined again before the first definition is used |
 | `tx0/python:self-assignment` | strict | warning | fast | bug | an assignment stores a name's value back into the same name |
@@ -3667,6 +3712,8 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/python:removed-stdlib-api` | recommended | warning | fast | bug | a module or function that the standard library removed in Python 3.11 to 3.13 is used |
 | `tx0/python:undefined-name` | recommended | warning | fast | bug | a name is used that the file never binds and that is not a builtin |
 | `tx0/python:discarded-result` | strict | warning | fast | bug | the result of a call that has no other effect is dropped |
+| `tx0/python:method-tested-as-value` | strict | warning | fast | bug | a method is tested as a condition without being called, so the test is always true |
+| `tx0/python:parametrize-argument-repeated` | strict | warning | fast | bug | a test is parametrized twice by the same argument, which pytest refuses to collect |
 | `tx0/python:request-header-subscript` | strict | note | fast | bug | a request header is read with `[...]`, which fails the request when the client did not send it |
 | `tx0/python:special-method-arity` | strict | warning | fast | bug | a special method takes a different number of arguments than Python passes it |
 | `tx0/python:subprocess-run-unchecked` | strict | warning | fast | bug | `subprocess.run` is called without `check`, so a failing command goes unnoticed |
@@ -3726,6 +3773,7 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/java:duplicate-lifecycle-method` | recommended | warning | fast | bug | a test class has two setup or teardown methods of the same kind, which run in no fixed order |
 | `tx0/java:exposed-static-state` | recommended | warning | fast | smell, security, cwe-500, cwe-582 | a `public static` field can be reassigned, or holds an array whose elements anyone can change |
 | `tx0/java:format-arguments` | recommended | warning | fast | bug | a format string and its arguments do not match |
+| `tx0/java:format-conversion-mismatch` | recommended | error | fast | bug | a format conversion gets an argument of a type it does not take, so the call throws |
 | `tx0/java:ignored-status-result` | recommended | warning | fast | bug | a method that reports failure through its result is called and the result is dropped |
 | `tx0/java:self-call-skips-proxy` | recommended | warning | fast | bug | a method calls a transactional, async, cached or retried method of its own class, so the Spring proxy and its annotation are skipped |
 | `tx0/java:unknown-group-name` | recommended | warning | fast | bug | a matcher asks for a named group that none of the regular expressions of its method defines, which throws at run time |
@@ -4054,6 +4102,9 @@ Indexes, iteration, keys and the contents of collections.
 | `tx0/go:random-range-one` | default | warning | fast | bug | a random number is drawn below 1, which always gives 0 |
 | `tx0/go:append-after-make-length` | recommended | warning | fast | bug | a slice made with a length is appended to, so the values follow that many zero elements |
 | `tx0/go:context-key-basic-type` | recommended | warning | fast | bug | a context value is stored under a key of a predeclared type, which other packages can collide with |
+| `tx0/go:range-value-field-write` | recommended | warning | fast | bug | a field of the copy that a `range` loop gives is changed, which leaves the element as it was |
+| `tx0/go:copy-into-empty-slice` | strict | warning | fast | bug | `copy` writes into a slice of length zero, so it copies nothing |
+| `tx0/go:index-into-empty-slice` | strict | warning | fast | bug | an element of a slice of length zero is assigned, which panics |
 
 #### Python
 
@@ -4068,6 +4119,7 @@ Indexes, iteration, keys and the contents of collections.
 | `tx0/python:estimator-init-sets-fitted-attribute` | recommended | warning | fast | bug | a scikit-learn estimator's `__init__` sets an attribute ending in `_`, which marks fitted state |
 | `tx0/python:modified-while-iterating` | recommended | warning | fast | bug | a loop adds to or removes from the collection it is walking |
 | `tx0/python:comprehension-key-never-varies` | strict | warning | fast | bug | a dict comprehension uses the same literal key for every element |
+| `tx0/python:dict-unpacked-as-pairs` | strict | warning | fast | bug | a loop unpacks the keys of a dict as if they were pairs of keys and values |
 | `tx0/python:duplicate-key` | strict | warning | fast | bug | a dict display gives the same key twice |
 | `tx0/python:list-call-without-pagination` | strict | note | fast | bug | a boto3 listing call reads one page of results and passes no continuation token, so later pages are missed |
 | `tx0/python:returned-tuple-lengths-differ` | strict | warning | fast | bug | a function returns tuples of different lengths on different paths, so unpacking its result fails on some of them |
@@ -4095,6 +4147,7 @@ Indexes, iteration, keys and the contents of collections.
 | `tx0/ts:sparse-array` | recommended | warning | fast | bug | an array literal has a hole between two elements |
 | `tx0/ts:click-without-key-handler` | strict | warning | fast | bug | an element that is not a control reacts to clicks but not to the keyboard |
 | `tx0/ts:element-content-conflict` | strict | error | fast | bug | a JSX element has children together with `dangerouslySetInnerHTML`, or is a void element with children |
+| `tx0/ts:loop-index-past-end` | strict | warning | fast | bug | a loop runs while its index is `<=` the `length` and reads the element one past the end |
 | `tx0/ts:set-state-reads-state` | strict | warning | fast | bug | `this.setState` computes the new state from `this.state`, which may be outdated |
 
 #### Java
@@ -4409,6 +4462,7 @@ Dates, durations, time zones, locales and character sets.
 | `tx0/go:sleep-without-unit` | default | warning | fast | bug | `time.Sleep` is given a small number without a unit, which counts nanoseconds |
 | `tx0/go:duration-times-duration` | recommended | warning | fast | bug | a `time.Duration` is multiplied by a unit of time, which scales it a second time |
 | `tx0/go:zero-time-comparison` | recommended | warning | fast | bug | a time is compared with `time.Time{}` instead of asking `IsZero` |
+| `tx0/go:duration-without-unit` | strict | warning | fast | bug | a timeout or interval is given as a small number without a unit, which counts nanoseconds |
 
 #### Python
 
@@ -6056,6 +6110,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/python:mark-on-fixture` | default | warning | fast | bug | a pytest mark is applied to a fixture, where marks have no effect |
 | `tx0/python:mock-check-without-assert` | default | warning | fast | bug | a mock check such as `called_once_with` is written without `assert_`, so it checks nothing |
 | `tx0/python:removed-unittest-alias` | default | warning | fast | bug | a test calls an old alias of a `unittest` assertion, such as `assertEquals`, which Python 3.12 removed |
+| `tx0/python:assert-true-with-expected` | recommended | warning | fast | bug | `assertTrue` or `assertFalse` is given an expected value as its message, so it compares nothing |
 | `tx0/python:autouse-fixture-with-params` | recommended | warning | fast | maintainability | a pytest fixture is both `autouse` and parametrized, so every test in its scope runs once per parameter without saying so |
 | `tx0/python:exact-type-test` | recommended | warning | fast | smell | the type of a value is compared with `==` or `!=` |
 | `tx0/python:pytest-yield-fixture` | recommended | warning | fast | smell | a fixture is declared with `pytest.yield_fixture`, an alias that pytest deprecated and removed |
@@ -6064,6 +6119,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/python:test-parameter-default` | recommended | warning | fast | bug | a test function gives a parameter a default value, so pytest neither injects a fixture for it nor parametrizes it |
 | `tx0/python:assert-false-in-test` | strict | note | fast | maintainability | a test fails on purpose with `assert False`, where `pytest.fail` or `self.fail` says so with a reason |
 | `tx0/python:assert-joined-conditions` | strict | note | fast | maintainability | a test asserts several conditions joined with `and`, so a failure does not say which one was false |
+| `tx0/python:assert-none-on-comparison` | strict | warning | fast | bug | `assertIsNone` or `assertIsNotNone` is given a comparison, which is never `None` |
 | `tx0/python:environ-changed-in-test` | strict | note | fast | maintainability | a test changes `os.environ` directly, so the change leaks into the tests that run after it |
 | `tx0/python:fixture-addfinalizer` | strict | note | fast | maintainability | a pytest fixture registers its teardown with `request.addfinalizer`, where code after `yield` reads in order |
 | `tx0/python:patch-with-constant-lambda` | strict | note | fast | maintainability | `mock.patch` replaces a function with a lambda that returns a fixed value, where `return_value=` says the same |
@@ -6092,6 +6148,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/ts:snapshot-in-wait-for` | default | warning | fast | bug | a snapshot is taken inside a callback of `waitFor`, which may write it several times |
 | `tx0/ts:test-table-without-rows` | default | warning | fast | bug | a table of test cases is empty, so the tests it defines never run |
 | `tx0/ts:unawaited-async-assertion` | default | warning | fast | bug | an assertion on a promise with `resolves` or `rejects` is neither awaited nor returned |
+| `tx0/ts:contradictory-range-test` | recommended | warning | fast | bug | two tests joined with `&&` exclude each other, so the condition is never true |
 | `tx0/ts:duplicate-test-table-row` | recommended | warning | fast | smell | a table of test cases lists the same row twice |
 | `tx0/ts:early-return-in-test` | recommended | warning | fast | smell | a test returns early without a value, so it passes without checking anything |
 | `tx0/ts:empty-test-title` | recommended | warning | fast | smell | a test or suite has an empty title |
@@ -6138,6 +6195,7 @@ Tests that check nothing, assertions that cannot fail and test setup.
 | `tx0/java:clock-in-test` | strict | warning | fast | smell | a test reads the system clock, so its outcome can depend on when it runs |
 | `tx0/java:disabled-test-without-reason` | strict | warning | fast | maintainability | a test is switched off with `@Disabled` or `@Ignore` without a reason |
 | `tx0/java:fixed-wait-in-test` | strict | warning | fast | smell | a test waits with `Thread.sleep`, which makes it slow and still fails when the machine is slower than expected |
+| `tx0/java:float-assertion-without-delta` | strict | error | fast | bug, test | a JUnit 4 `assertEquals` of floating-point numbers has no delta, so it always fails |
 | `tx0/java:generic-assertion-for-specific` | strict | warning | fast | style | `assertTrue` or `assertFalse` checks an equality, nullness or identity that a dedicated assertion reports with both values |
 | `tx0/java:javadoc-test-tag` | strict | warning | fast | maintainability | a test is configured through `@testng.` tags in a comment, which current TestNG no longer reads |
 | `tx0/java:junit4-test-import` | strict | warning | fast | maintainability | a test uses the annotations of JUnit 4, whose successor JUnit 5 runs tests with more features and no longer develops the old ones |
@@ -7179,6 +7237,7 @@ Missing and malformed documentation, license headers and task comments.
 | `tx0/go:todo-comment` | strict | note | fast | maintainability | a comment marks work still to be done with `TODO`, `FIXME`, `XXX` or `HACK` |
 | `tx0/go:undocumented-blank-import` | strict | warning | fast | maintainability | a package is imported only for its side effects without a comment that says why |
 | `tx0/go:undocumented-exported` | strict | warning | fast | maintainability | an exported function, method or type has no doc comment |
+| `tx0/go:context-todo-left` | all | note | fast | smell | `context.TODO()` is left in library code, where the caller's context belongs |
 | `tx0/go:empty-comment` | all | warning | fast | style | a block comment has no text |
 | `tx0/go:missing-license-header` | all | note | fast | maintainability | a file has no copyright or license notice before its package clause |
 
@@ -7494,6 +7553,7 @@ Django models, forms and views.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/python:django-field-mutable-default` | strict | warning | fast | bug | a Django model field has a list, dict or set as its default, which every instance shares |
 | `tx0/python:django-nullable-text-field` | strict | note | fast | smell | a Django text field allows `NULL`, so an empty value can be stored in two ways |
 | `tx0/python:django-model-without-str` | all | note | fast | style | a Django model defines no `__str__`, so the admin and shell show it as `Model object (1)` |
 

@@ -12,7 +12,8 @@ use super::info;
 /// `[InlineData]`, `[TestCase]` and `[DataRow]` pass their values to the test's parameters
 /// in order. A row with more or fewer values than there are parameters fails at run time,
 /// and the case it was meant to test is never checked. Methods with a `params` array or
-/// optional parameters, and rows with named properties such as `Skip =`, are left alone.
+/// optional parameters (a default value or `[Optional]`), and rows with named properties such
+/// as `Skip =`, are left alone.
 pub(crate) struct TestDataArity(RuleInfo);
 
 impl TestDataArity {
@@ -50,7 +51,15 @@ impl Rule for TestDataArity {
                 .filter(|p| p.kind() == PARAM)
                 .collect();
             let flexible = params.iter().any(|p| {
-                modifiers(*p).any(|t| t.kind() == PARAMS_KW) || p.child_tokens().any(|t| t.kind() == EQ)
+                modifiers(*p).any(|t| t.kind() == PARAMS_KW)
+                    || p.child_tokens().any(|t| t.kind() == EQ)
+                    || p.descendants()
+                        .filter(|a| a.kind() == ATTRIBUTE)
+                        .filter_map(|a| a.child(NAMED_TYPE))
+                        .any(|t| {
+                            let name = t.text();
+                            name.ends_with(b"Optional") || name.ends_with(b"DefaultParameterValue")
+                        })
             });
             if flexible {
                 continue;

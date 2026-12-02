@@ -12,6 +12,8 @@ use super::info;
 /// except `self` and `cls` of methods, parameters of functions marked `@override` or
 /// `@overload`, stubs and test files. Each function is reported once, at its first
 /// unannotated parameter.
+///
+/// Migrations that Django wrote are left alone.
 pub(crate) struct MissingParameterAnnotation(RuleInfo);
 
 impl MissingParameterAnnotation {
@@ -42,6 +44,9 @@ impl Rule for MissingParameterAnnotation {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::django_migration(cx) {
+            return;
+        }
         if crate::naming::is_stub(cx.path()) || cx.in_test_file() {
             return;
         }

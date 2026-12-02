@@ -35,9 +35,9 @@ fn fixes_keep_the_meaning() {
     let cases = [
         ("_ = ok == true", "_ = ok", Applicability::Unsafe),
         ("_ = ok != true", "_ = !ok", Applicability::Unsafe),
-        ("_ = !ok == false", "_ = ok", Applicability::Safe),
-        ("_ = a < b == false", "_ = !(a < b)", Applicability::Safe),
-        ("_ = (a || ok) == false", "_ = !(a || ok)", Applicability::Safe),
+        ("_ = !ok == false", "_ = ok", Applicability::Unsafe),
+        ("_ = a < b == false", "_ = !(a < b)", Applicability::Unsafe),
+        ("_ = (a || ok) == false", "_ = !(a || ok)", Applicability::Unsafe),
         ("_ = c && ok != false", "_ = c && ok", Applicability::Unsafe),
         ("_ = s.ok == false", "_ = !s.ok", Applicability::Unsafe),
     ];

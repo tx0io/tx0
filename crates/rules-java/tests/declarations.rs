@@ -5,7 +5,7 @@ mod common;
 mod fixes;
 
 use common::example;
-use tx0_diagnostics::Applicability::{Safe, Unsafe};
+use tx0_diagnostics::Applicability::Unsafe;
 
 #[test]
 fn label_in_switch() {
@@ -155,7 +155,7 @@ final class Box {
     example("protected-in-final-class", text);
     let (out, applicabilities) = fixes::fixed("protected-in-final-class", text);
     assert!(out.contains("  int size;") && out.contains("  void grow()"), "{out}");
-    assert_eq!(applicabilities, vec![Safe, Safe]);
+    assert_eq!(applicabilities, vec![Unsafe, Unsafe]);
 }
 
 #[test]
@@ -546,7 +546,7 @@ class Square {
     example("public-abstract-constructor", text);
     let (out, applicabilities) = fixes::fixed("public-abstract-constructor", text);
     assert!(out.contains("protected Shape()"), "{out}");
-    assert_eq!(applicabilities, vec![Safe]);
+    assert_eq!(applicabilities, vec![Unsafe]);
 }
 
 #[test]

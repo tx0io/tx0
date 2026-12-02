@@ -12,18 +12,21 @@ use crate::syntax::unparen;
 /// today (CWE-326).
 ///
 /// Reported are integer literals below 2048 given as the key size to the key generators
-/// of `cryptography`, `PyCryptodome` and `PyCrypto`.
+/// of `cryptography`, `PyCryptodome`, `PyCrypto` and `paramiko` (`RSAKey.generate`,
+/// `DSSKey.generate`).
 pub(crate) struct WeakKeySize(RuleInfo);
 
 impl WeakKeySize {
     pub(crate) fn new() -> Self {
-        Self(info(
+        let mut info = info(
             "weak-key-size",
             Tier::Recommended,
             Level::Warning,
             &["security", "cwe-326"],
             "an RSA or DSA key is made shorter than 2048 bits",
-        ))
+        );
+        info.version = 2;
+        Self(info)
     }
 }
 
@@ -42,6 +45,10 @@ const GENERATORS: &[(&str, usize, &str)] = &[
     ("Crypto.PublicKey.DSA.generate", 0, "bits"),
     ("Cryptodome.PublicKey.RSA.generate", 0, "bits"),
     ("Cryptodome.PublicKey.DSA.generate", 0, "bits"),
+    ("paramiko.RSAKey.generate", 0, "bits"),
+    ("paramiko.DSSKey.generate", 0, "bits"),
+    ("paramiko.rsakey.RSAKey.generate", 0, "bits"),
+    ("paramiko.dsskey.DSSKey.generate", 0, "bits"),
 ];
 
 impl Rule for WeakKeySize {

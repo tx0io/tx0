@@ -5,7 +5,7 @@ mod common;
 mod fixes;
 
 use common::{example, example_where_comments_matter};
-use tx0_diagnostics::Applicability::Safe;
+use tx0_diagnostics::Applicability::Unsafe;
 
 #[test]
 fn assertion_caught_as_error() {
@@ -359,7 +359,7 @@ class VisibleTest {
     example("public-jupiter-test", text);
     let (out, applicabilities) = fixes::fixed("public-jupiter-test", text);
     assert!(out.contains("  @Test\n  void runs()"), "{out}");
-    assert_eq!(applicabilities, vec![Safe]);
+    assert_eq!(applicabilities, vec![Unsafe]);
 }
 
 #[test]

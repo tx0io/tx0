@@ -12,6 +12,46 @@ use tx0_rule::Rule;
 macro_rules! declare {
     (
         $(#[$doc:meta])*
+        $name:ident, $id:literal, $tier:ident, $level:ident, [$($tag:literal),*], $summary:literal,
+        project: $project:expr
+    ) => {
+        $(#[$doc])*
+        pub(crate) struct $name(tx0_config::RuleInfo);
+
+        impl $name {
+            pub(crate) fn new() -> Self {
+                Self(super::info(
+                    $id,
+                    tx0_config::Tier::$tier,
+                    tx0_config::Level::$level,
+                    &[$($tag),*],
+                    $summary,
+                ))
+            }
+        }
+
+        impl Default for $name {
+            fn default() -> Self {
+                Self::new()
+            }
+        }
+
+        impl tx0_rule::Rule for $name {
+            fn info(&self) -> &tx0_config::RuleInfo {
+                &self.0
+            }
+
+            fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
+                Some($project)
+            }
+
+            fn check(&self, cx: &mut tx0_rule::Context<'_>) {
+                Self::run(cx);
+            }
+        }
+    };
+    (
+        $(#[$doc:meta])*
         $name:ident, $id:literal, $tier:ident, $level:ident, [$($tag:literal),*], $summary:literal
     ) => {
         $(#[$doc])*

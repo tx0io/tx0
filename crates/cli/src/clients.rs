@@ -948,7 +948,9 @@ next: tx0 fix --finding ID | tx0 explain ID | tx0 suppress ID --reason TEXT
 
 ## Fixing
 
-- `tx0 fix --finding ID` applies the fix of one finding.
+- `tx0 fix --finding ID` applies the fix of one finding. A fix marked `unsafe` may change
+  behaviour: read its diff, then apply it with `--unsafe` (MCP: `unsafe: true`). Only rules
+  of tier `default` have safe fixes.
 - `tx0 explain ID` shows the finding, why it matters and the corrected code.
   `tx0 explain RULE` describes a rule, such as `tx0 explain tx0/go:self-assignment`.
 - Without a fix, change the code yourself and check again.

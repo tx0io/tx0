@@ -11,7 +11,7 @@
 use tx0_rule::{Context, ProjectFile};
 
 /// The project file of the rules that depend on the language version.
-pub(crate) const GO_MOD: ProjectFile = ProjectFile { names: &["go.mod"], fact: go_line };
+pub(crate) const GO_MOD: ProjectFile = ProjectFile { names: &["go.mod"], fact: go_line, inherit: false };
 
 /// The version of the `go` directive of a `go.mod`, such as `1.21` or `1.22.3`, or an empty
 /// string if it has none.

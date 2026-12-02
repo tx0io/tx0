@@ -21,7 +21,7 @@ fn bool_literal_comparison_fixes() {
     use tx0_diagnostics::Applicability;
     let text = "fn f(done: bool, v: &[u8], n: u8) -> bool {\n    let a = v.is_empty() == true;\n    let b = (n > 1) == false;\n    let c = matches!(n, 1 | 2) != false;\n    let d = !(n < 2) == true;\n    a && b && c && d\n}\n";
     let (out, applicabilities) = crate::common::fixed("bool-literal-comparison", text);
-    assert_eq!(applicabilities, [Applicability::Safe; 4]);
+    assert_eq!(applicabilities, [Applicability::Unsafe; 4]);
     assert_eq!(
         out,
         "fn f(done: bool, v: &[u8], n: u8) -> bool {\n    let a = v.is_empty();\n    let b = !(n > 1);\n    let c = matches!(n, 1 | 2);\n    let d = !(n < 2);\n    a && b && c && d\n}\n"

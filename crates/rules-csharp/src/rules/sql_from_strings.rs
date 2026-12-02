@@ -14,7 +14,10 @@ use crate::types::{type_child, type_text};
 /// '" + name + "'")`, runs whatever SQL the values contain once one of them comes from
 /// outside. Parameters keep values out of the SQL. The places checked are the text argument of
 /// `new SqlCommand`, `OleDbCommand`, `NpgsqlCommand` and the like, assignments to
-/// `CommandText`, and EF Core's `FromSqlRaw` and `ExecuteSqlRaw`.
+/// `CommandText`, EF Core's `FromSqlRaw` and `ExecuteSqlRaw`, and the SQL argument of
+/// Dapper's `Query`, `Execute` and their kind, where its text starts with an SQL keyword and
+/// puts a value where SQL takes one: after `=`, `LIKE` or `IN (`, or in quotes. Table and
+/// column names put together are left alone there.
 pub(crate) struct SqlFromStrings(RuleInfo);
 
 impl SqlFromStrings {
@@ -74,6 +77,18 @@ impl Rule for SqlFromStrings {
                 check(cx, first);
             }
         }
+        // Dapper's extension methods take the SQL first, or second when called on `SqlMapper`.
+        // Their names are common, so the text must also read as SQL.
+        for call in calls_named(cx, &DAPPER) {
+            let Some(receiver) = call.receiver else { continue };
+            let index = usize::from(receiver.text() == b"SqlMapper");
+            let Some(sql) = call.arguments().nth(index) else { continue };
+            // Dapper queries often put table names together; only a value written into the
+            // place of a value counts there.
+            if reads_as_sql(sql) && value_inserted(sql) {
+                check(cx, sql);
+            }
+        }
     }
 }
 
@@ -87,6 +102,95 @@ fn check(cx: &mut Context<'_>, text: SyntaxNode<'_>) {
 
 /// Whether an expression concatenates a string literal with something that is not a
 /// constant, or interpolates a value into a string.
+/// Dapper's methods that run SQL text.
+const DAPPER: [&str; 19] = [
+    "Query",
+    "QueryAsync",
+    "QueryFirst",
+    "QueryFirstAsync",
+    "QueryFirstOrDefault",
+    "QueryFirstOrDefaultAsync",
+    "QuerySingle",
+    "QuerySingleAsync",
+    "QuerySingleOrDefault",
+    "QuerySingleOrDefaultAsync",
+    "QueryMultiple",
+    "QueryMultipleAsync",
+    "QueryUnbufferedAsync",
+    "Execute",
+    "ExecuteAsync",
+    "ExecuteScalar",
+    "ExecuteScalarAsync",
+    "ExecuteReader",
+    "ExecuteReaderAsync",
+];
+
+/// Whether the first literal text of an interpolated string or a concatenation starts with
+/// an SQL keyword.
+fn reads_as_sql(expr: SyntaxNode<'_>) -> bool {
+    let mut expr = unparen(expr);
+    while let Some(op) = operation(expr).filter(|o| o.operator == "+") {
+        expr = unparen(op.left);
+    }
+    let written = String::from_utf8_lossy(expr.text()).into_owned();
+    let inner = written.trim_start_matches(['$', '@']).trim_start_matches('"');
+    let word: String = inner.trim_start().chars().take_while(char::is_ascii_alphabetic).collect();
+    matches!(
+        word.to_ascii_uppercase().as_str(),
+        "SELECT"
+            | "INSERT"
+            | "UPDATE"
+            | "DELETE"
+            | "MERGE"
+            | "WITH"
+            | "EXEC"
+            | "EXECUTE"
+            | "CALL"
+            | "REPLACE"
+            | "CREATE"
+            | "DROP"
+            | "ALTER"
+            | "TRUNCATE"
+    )
+}
+
+/// Whether a part of the text that is not a constant sits where SQL takes a value: after
+/// `=`, `<`, `>`, `LIKE` or `IN (`, or inside quotes.
+fn value_inserted(expr: SyntaxNode<'_>) -> bool {
+    let expr = unparen(expr);
+    let start = expr.text_range().start;
+    let written = String::from_utf8_lossy(expr.text()).into_owned();
+    let mut holes: Vec<SyntaxNode<'_>> = Vec::new();
+    if expr.kind() == INTERPOLATED_STRING {
+        holes.extend(
+            expr.children()
+                .filter(|c| c.kind() == INTERPOLATION)
+                .filter(|c| c.first_child().is_some_and(|v| !constant(v))),
+        );
+    } else {
+        let mut stack = vec![expr];
+        while let Some(e) = stack.pop() {
+            match operation(e).filter(|o| o.operator == "+") {
+                Some(op) => {
+                    stack.push(unparen(op.left));
+                    stack.push(unparen(op.right));
+                }
+                None if !is_string_literal(e) && !constant(e) => holes.push(e),
+                None => {}
+            }
+        }
+    }
+    holes.iter().any(|hole| {
+        let at = (hole.text_range().start - start) as usize;
+        let before = written.get(..at).unwrap_or("").trim_end().trim_end_matches('+').trim_end();
+        let before = before.trim_end_matches('"').to_ascii_uppercase();
+        before.ends_with(['=', '<', '>', '\'', '%'])
+            || before.ends_with("LIKE")
+            || before.ends_with("IN (")
+            || before.ends_with("IN(")
+    })
+}
+
 fn built(expr: SyntaxNode<'_>) -> bool {
     let expr = unparen(expr);
     if expr.kind() == INTERPOLATED_STRING {

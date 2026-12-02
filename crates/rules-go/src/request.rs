@@ -144,7 +144,11 @@ impl Web {
 
     /// The framework and function of a call of a function of a framework package, as
     /// `chi.URLParam`.
-    fn function<'t>(&self, scopes: &Scopes<'_>, call: SyntaxNode<'t>) -> Option<(Framework, &'t [u8])> {
+    pub(crate) fn function<'t>(
+        &self,
+        scopes: &Scopes<'_>,
+        call: SyntaxNode<'t>,
+    ) -> Option<(Framework, &'t [u8])> {
         let callee = unparen(call.first_child()?);
         if callee.kind() != SELECTOR_EXPR {
             return None;

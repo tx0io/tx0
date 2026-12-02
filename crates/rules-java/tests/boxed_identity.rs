@@ -22,6 +22,28 @@ class Counters {
     return x == y || (x != null && x.equals(y));
   }
 }
+
+class Visit {
+  private Integer id;
+  private int count;
+  private Integer owner;
+
+  @Override
+  public boolean equals(Object o) {
+    if (!(o instanceof Visit)) {
+      return false;
+    }
+    Visit other = (Visit) o;
+    return id == other.id // want "`id == other.id` compares the references of two boxed numbers"
+        && count == other.count
+        && other.owner != null;
+  }
+
+  @Override
+  public int hashCode() {
+    return count;
+  }
+}
 "#,
     );
 }

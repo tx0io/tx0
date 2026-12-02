@@ -28,5 +28,5 @@ class Shape(Point, object):
 fn fixes_object_base_class() {
     let before = "class A(object):\n    pass\n";
     let after = "class A:\n    pass\n";
-    assert_eq!(fixed("object-base-class", before), (after.to_owned(), vec![Applicability::Safe; 1]));
+    assert_eq!(fixed("object-base-class", before), (after.to_owned(), vec![Applicability::Unsafe; 1]));
 }

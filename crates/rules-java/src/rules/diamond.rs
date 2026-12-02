@@ -3,7 +3,7 @@ use tx0_diagnostics::Applicability;
 use tx0_java::kind::{
     CLASS_BODY, CLASS_TYPE, DECLARATOR, EQ, FIELD_DECL, LOCAL_VAR_DECL, NEW_EXPR, TYPE_ARGS,
 };
-use tx0_rule::{Context, Rule, Triggers, replace};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers, replace};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
@@ -16,6 +16,8 @@ use crate::syntax::{recovered, same_tokens};
 /// Reported are instance creations that initialize a field or local variable whose
 /// declared type ends in the same type arguments. Anonymous classes are left alone. The
 /// fix writes the diamond, which infers the same arguments.
+///
+/// Not reported where the build file names a Java before 7.
 pub(crate) struct Diamond(RuleInfo);
 
 impl Diamond {
@@ -41,11 +43,18 @@ impl Rule for Diamond {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn triggers(&self) -> Triggers {
         Triggers::nodes(&[DECLARATOR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::before(cx, 7) {
+            return;
+        }
         for declarator in cx.nodes_of(DECLARATOR) {
             let Some(holder) =
                 declarator.parent().filter(|p| p.kind() == FIELD_DECL || p.kind() == LOCAL_VAR_DECL)

@@ -87,5 +87,5 @@ func f(n int) {
     assert_eq!(run(&pack_with(Vec::new()), rule.as_ref(), before).findings.len(), 4);
     let (text, applicabilities) = fixed("redundant-break", before);
     assert_eq!(text, after);
-    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
 }

@@ -18,3 +18,20 @@ func f(w http.ResponseWriter, id string) {
 "#,
     );
 }
+
+#[test]
+fn cookie_without_protection_gorilla_sessions() {
+    example(
+        "cookie-without-protection",
+        r#"package p
+
+import "github.com/gorilla/sessions"
+
+func configure(store *sessions.CookieStore) {
+	store.Options = &sessions.Options{Path: "/", MaxAge: 3600, HttpOnly: true} // want "this cookie is made without `Secure`"
+	store.Options = &sessions.Options{Path: "/", Secure: false, HttpOnly: false} // want "without `Secure` and `HttpOnly`"
+	store.Options = &sessions.Options{Path: "/", Secure: true, HttpOnly: true}
+}
+"#,
+    );
+}

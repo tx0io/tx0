@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_diagnostics::Applicability;
@@ -13,6 +13,8 @@ use crate::syntax::unparen;
 /// way.
 ///
 /// The fix writes `list.sort(...)`, with `null` for the natural order.
+///
+/// Not reported where the build file names a Java before 8.
 pub(crate) struct CollectionsSort(RuleInfo);
 
 impl CollectionsSort {
@@ -38,7 +40,14 @@ impl Rule for CollectionsSort {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::before(cx, 8) {
+            return;
+        }
         let mut found = Vec::new();
         for (node, call) in calls_named(cx, &["sort"]) {
             if call.receiver.is_none_or(|r| r.text() != b"Collections") {

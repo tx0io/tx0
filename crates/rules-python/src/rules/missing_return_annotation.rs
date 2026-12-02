@@ -13,6 +13,8 @@ use super::info;
 /// methods, as `undocumented-function` defines them; `__init__` and other special methods,
 /// overloads, setters and functions marked `@override` are not, and neither are stubs and
 /// test files.
+///
+/// Migrations that Django wrote are left alone.
 pub(crate) struct MissingReturnAnnotation(RuleInfo);
 
 impl MissingReturnAnnotation {
@@ -43,6 +45,9 @@ impl Rule for MissingReturnAnnotation {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::django_migration(cx) {
+            return;
+        }
         if crate::naming::is_stub(cx.path()) || cx.in_test_file() {
             return;
         }

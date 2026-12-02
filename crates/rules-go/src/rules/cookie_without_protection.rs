@@ -12,19 +12,22 @@ use crate::syntax::unparen;
 /// cookie that scripts must read, or a site served only over HTTP during development, is
 /// a deliberate exception, so the rule is strict.
 ///
-/// A composite literal of `http.Cookie`, resolved through the imports, is reported when it
-/// does not set `Secure`, or `HttpOnly`, to an expression other than `false`.
+/// A composite literal of `http.Cookie`, or of the session cookie `sessions.Options` of
+/// gorilla/sessions, resolved through the imports, is reported when it does not set
+/// `Secure`, or `HttpOnly`, to an expression other than `false`.
 pub(crate) struct CookieWithoutProtection(RuleInfo);
 
 impl CookieWithoutProtection {
     pub(crate) fn new() -> Self {
-        Self(info(
+        let mut info = info(
             "cookie-without-protection",
             Tier::Strict,
             Level::Warning,
             &["security", "cwe-614", "cwe-1004"],
             "a cookie is made without `Secure` or without `HttpOnly`",
-        ))
+        );
+        info.version = 2;
+        Self(info)
     }
 }
 
@@ -40,17 +43,22 @@ impl Rule for CookieWithoutProtection {
     }
 
     fn triggers(&self) -> Triggers {
-        Triggers::nodes(&[COMPOSITE_LIT]).imports(&["net/http"])
+        Triggers::nodes(&[COMPOSITE_LIT]).imports(&["net/http", "github.com/gorilla/sessions"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"net/http") {
+        if !scope::imports(cx.tree(), b"net/http")
+            && !scope::imports(cx.tree(), b"github.com/gorilla/sessions")
+        {
             return;
         }
         let scopes = Scopes::of(cx);
         for literal in cx.nodes_of(COMPOSITE_LIT) {
             let Some(ty) = literal.first_child().map(unparen) else { continue };
-            if scopes.imported(ty) != Some((b"net/http", b"Cookie")) {
+            let kind = scopes.imported(ty);
+            if kind != Some((b"net/http", b"Cookie"))
+                && kind != Some((b"github.com/gorilla/sessions", b"Options"))
+            {
                 continue;
             }
             let set = |field: &[u8]| {

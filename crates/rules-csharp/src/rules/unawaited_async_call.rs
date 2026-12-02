@@ -12,7 +12,8 @@ use super::info;
 /// nobody waits for and whose exceptions nobody sees; the method may return before the work
 /// is done. Code that means to fire and forget usually says so with `_ = SaveAsync();`, which
 /// this rule leaves alone, as are methods of the same type with that name that return
-/// `void`.
+/// `void`, and `NUnit`'s `Assert.ThrowsAsync` and `Assert.CatchAsync`, which wait for the
+/// task themselves.
 pub(crate) struct UnawaitedAsyncCall(RuleInfo);
 
 impl UnawaitedAsyncCall {
@@ -42,10 +43,16 @@ impl Rule for UnawaitedAsyncCall {
         if !crate::syntax::text_has(cx, &["async"]) {
             return;
         }
+        let nunit = super::unawaited_throws_assertion::nunit(cx.text());
         for stmt in cx.nodes_of(EXPR_STMT) {
             let Some(call) = stmt.first_child().and_then(Call::of) else { continue };
             let name = call.name.text();
             if !name.ends_with(b"Async") || name == b"Async" || !in_async(stmt) || void_here(stmt, name) {
+                continue;
+            }
+            // NUnit's `Assert.ThrowsAsync` and `Assert.CatchAsync` wait for the task themselves.
+            let receiver = call.receiver.map(tx0_syntax::SyntaxNode::text).unwrap_or_default();
+            if nunit && receiver.ends_with(b"Assert") && matches!(name, b"ThrowsAsync" | b"CatchAsync") {
                 continue;
             }
             let shown = String::from_utf8_lossy(name).into_owned();

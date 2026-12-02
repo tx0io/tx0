@@ -46,7 +46,7 @@ def shadowed(list):
     return list()
 "#,
     );
-    fixes("empty-collection-call", &[("x = tuple()", "x = ()")], Applicability::Safe);
+    fixes("empty-collection-call", &[("x = tuple()", "x = ()")], Applicability::Unsafe);
 }
 
 #[test]
@@ -137,12 +137,21 @@ def check(a, b, items):
     if not a is None:  # want "`is not` tests the opposite directly"
         return 3
     return not a < b or not a == b == 1 or a not in items
+
+
+class P:
+    # `self != o` here would call __ne__ again and recurse forever
+    def __ne__(self, o):
+        return not (self == o)
+
+    def __ge__(self, o):
+        return not (self < o)
 "#,
     );
     fixes(
         "negated-comparison",
         &[("x = not a in b", "x = a not in b"), ("x = not a is not b", "x = a is b")],
-        Applicability::Safe,
+        Applicability::Unsafe,
     );
     fixes("negated-comparison", &[("x = not a == b", "x = a != b")], Applicability::Unsafe);
 }
@@ -168,7 +177,7 @@ def check(a, b):
     fixes(
         "parenthesized-condition",
         &[("if (a == b):\n    pass", "if a == b:\n    pass")],
-        Applicability::Safe,
+        Applicability::Unsafe,
     );
 }
 

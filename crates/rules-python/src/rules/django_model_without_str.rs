@@ -9,6 +9,8 @@ use super::info;
 /// Django shows model instances by their `__str__` in the admin, in form choices and in the
 /// shell; without one they read as `Book object (17)`. Checked are classes whose base is
 /// `models.Model` or `Model`, unless their `Meta` makes them abstract.
+///
+/// Migrations that Django wrote are left alone.
 pub(crate) struct DjangoModelWithoutStr(RuleInfo);
 
 impl DjangoModelWithoutStr {
@@ -39,6 +41,9 @@ impl Rule for DjangoModelWithoutStr {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::django_migration(cx) {
+            return;
+        }
         if !crate::api::imports_package(cx, "django") {
             return;
         }

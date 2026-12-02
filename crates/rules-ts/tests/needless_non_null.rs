@@ -24,6 +24,6 @@ use tx0_diagnostics::Applicability;
 #[test]
 fn needless_non_null_fixes() {
     let (out, applicabilities) = fixes::fixed("needless-non-null", "const a = [1]!;\n");
-    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
     assert_eq!(out, "const a = [1];\n");
 }

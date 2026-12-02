@@ -89,10 +89,19 @@ pub trait Rule: Send + Sync {
 pub struct ProjectFile {
     /// The names the file may have, such as `go.mod`, or `pom.xml` and `build.gradle` for
     /// a build file. The nearest directory with any of them counts, and in it the first name
-    /// that is there.
+    /// that is there. For a project file that inherits, a name that ends in `/` is a
+    /// directory, whose source files are read together as one file, and a name such as
+    /// `*.csproj` stands for the files of the directory with that ending, read together.
     pub names: &'static [&'static str],
     /// Reads the fact the rule needs from the content of the file.
     pub fact: fn(&str) -> String,
+    /// Whether a file whose fact is empty leaves the question open. The files of all names
+    /// in a directory are read together; if their fact is empty, the fact is read from them
+    /// followed by the files of the directory above, and so on up to the root, so that the
+    /// nearest settings come first. Without it the nearest file decides alone. A build file
+    /// of a module that takes its settings, or the value of a property, from a parent build
+    /// file inherits them.
+    pub inherit: bool,
 }
 
 /// The paths a file imports, as written in it, such as `net/http` for Go.
@@ -665,12 +674,16 @@ impl Report<'_, '_> {
         self
     }
 
+    /// Gives the finding a fix. Only the fixes of rules in tier `default` keep
+    /// [`Applicability::Safe`], since only those rules have measured precision; a safe fix of
+    /// any other rule is offered as [`Applicability::Unsafe`] (see [`applicability_of`]).
     pub fn fix(
         mut self,
         applicability: Applicability,
         description: impl Into<String>,
         edits: Vec<Edit>,
     ) -> Self {
+        let applicability = applicability_of(self.cx.rule, applicability);
         self.fix = Some(Fix { description: description.into(), applicability, edits });
         self
     }
@@ -708,6 +721,20 @@ impl Report<'_, '_> {
             fix: self.fix,
             identity: id,
         });
+    }
+}
+
+/// The applicability a fix of `rule` is offered with, when the rule says `declared`. A fix
+/// that a rule outside tier `default` calls safe becomes unsafe, so that `tx0 fix` applies it
+/// only when asked to: those rules are not measured as closely, and a fix that looks safe
+/// in one place can change what code does in another (an overload, a recursion, a language
+/// version).
+#[must_use]
+pub fn applicability_of(rule: &RuleInfo, declared: Applicability) -> Applicability {
+    if declared == Applicability::Safe && rule.tier != tx0_config::Tier::Default {
+        Applicability::Unsafe
+    } else {
+        declared
     }
 }
 

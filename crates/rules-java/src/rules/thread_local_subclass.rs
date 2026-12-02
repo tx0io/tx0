@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_java::kind::{CLASS_BODY, METHOD_DECL};
@@ -11,6 +11,8 @@ use super::support::news_of;
 /// the class.
 ///
 /// Reported is an anonymous subclass of `ThreadLocal` whose only member is `initialValue`.
+///
+/// Not reported where the build file names a Java before 8.
 pub(crate) struct ThreadLocalSubclass(RuleInfo);
 
 impl ThreadLocalSubclass {
@@ -36,7 +38,14 @@ impl Rule for ThreadLocalSubclass {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::before(cx, 8) {
+            return;
+        }
         let mut found = Vec::new();
         for expr in news_of(cx, &["ThreadLocal"]) {
             let Some(body) = expr.child(CLASS_BODY) else { continue };

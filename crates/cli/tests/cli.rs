@@ -239,6 +239,42 @@ fn check_reports_findings_and_uses_the_cache() {
     assert!(fx.run(&["check", &fx.arg("a")]).is_ok());
 }
 
+/// Python rules that suggest a later syntax read the oldest Python of the project from the
+/// nearest project file that names one, and a change of it checks the files again.
+#[test]
+fn python_rules_follow_the_oldest_python_of_the_project() {
+    let fx = Fixture::new();
+    let context = Context {
+        cache: fx.path("cache"),
+        no_cache: false,
+        cache_budget: None,
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
+    let found = |path: &str| -> bool {
+        let args =
+            ["check".into(), fx.arg("a"), "--tier".into(), "all".into(), "--format".into(), "json".into()];
+        let mut out = Vec::new();
+        let _ = run(&args, &context, &mut out);
+        let out = String::from_utf8(out).unwrap();
+        out.lines().any(|l| l.contains("tx0/python:zip-without-strict") && l.contains(path))
+    };
+    fs::create_dir_all(fx.path("a/src/sub")).unwrap();
+    let code = "def pairs(a, b):\n    return list(zip(a, b))\n";
+    fx.write("a/src/m.py", code);
+    fx.write("a/src/sub/n.py", code);
+    assert!(!found("m.py"), "no Python version known: taken as old");
+    fx.write("a/pyproject.toml", "[project]\nname = \"a\"\nrequires-python = \">=3.9\"\n");
+    assert!(!found("m.py"), "3.9 has no `zip(strict=)`");
+    fx.write("a/pyproject.toml", "[project]\nname = \"a\"\nrequires-python = \">=3.10\"\n");
+    assert!(found("m.py") && found("n.py"), "3.10 has it");
+    fx.write("a/src/sub/pyproject.toml", "[tool.black]\nline-length = 100\n");
+    assert!(found("n.py"), "a project file without a version passes on to the one above");
+    fx.write("a/src/sub/setup.cfg", "[options]\npython_requires = >=3.8\n");
+    assert!(!found("n.py") && found("m.py"), "setup.cfg beside it names one");
+}
+
 /// A path with line separators in it stays on one line in JSON Lines and SARIF, for readers
 /// that split at U+2028 and U+2029 as well as at newlines.
 #[test]
@@ -533,12 +569,14 @@ fn init_writes_a_valid_configuration_once() {
 fn fix_applies_safe_fixes_and_leaves_valid_code() {
     let fx = Fixture::new();
     fx.write("a/tx0.toml", "tier = \"all\"\n\n[rules]\n\"tx0/go:missing-license-header\" = \"off\"\n\"tx0/go:switch-without-default\" = \"off\"\n\"tx0/go:else-if-without-else\" = \"off\"\n");
-    let before = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
+    let before = "package p\n\nfunc f(x int, ok bool) int {\n\tx = x\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
     fx.write("a/p.go", before);
     let out = fx.run(&["fix", &fx.arg("a")]).unwrap();
     assert!(out.contains("applied in 1 file"), "{out}");
     let after = fs::read_to_string(fx.path("a/p.go")).unwrap();
-    assert!(!after.contains("break"), "{after}");
+    // Only the fix of a rule of tier default is safe.
+    assert!(!after.contains("x = x"), "{after}");
+    assert!(after.contains("break"), "a fix of a rule outside tier default is not safe: {after}");
     assert!(after.contains("if ok == true {"), "without types the comparison fix is not safe: {after}");
     assert_eq!(fx.run(&["fix", &fx.arg("a")]).unwrap(), "0 fixes applied in 0 files\n");
     assert!(fx.run(&["fix", &fx.arg("a"), "--unsafe"]).unwrap().contains("applied in 1 file"));

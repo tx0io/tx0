@@ -33,9 +33,9 @@ mod fixes;
 
 #[test]
 fn diamond_fixes() {
-    use tx0_diagnostics::Applicability::Safe;
+    use tx0_diagnostics::Applicability::Unsafe;
     let text = "class A {\n  java.util.List<String> a = new java.util.ArrayList<String>();\n}\n";
     let (out, applicabilities) = fixes::fixed("diamond", text);
     assert_eq!(out, "class A {\n  java.util.List<String> a = new java.util.ArrayList<>();\n}\n");
-    assert_eq!(applicabilities, [Safe]);
+    assert_eq!(applicabilities, [Unsafe]);
 }

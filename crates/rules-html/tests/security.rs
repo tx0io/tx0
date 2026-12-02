@@ -266,3 +266,46 @@ fn document_write() {
     );
     assert_eq!(count("document-write", "<script src=\"a.js\"></script>"), 0);
 }
+
+#[test]
+fn unescaped_request_value_in_template() {
+    example(
+        "unescaped-request-value-in-template",
+        r#"
+<p th:utext="${param.q}">query</p> <!-- want "a value from the request is written into the page without escaping" -->
+<p data-th-utext="'Hello ' + ${#request.getParameter('name')}">hello</p> <!-- want "a value from the request is written into the page without escaping" -->
+<p>You searched for [(${param.q[0]})]</p> <!-- want "a value from the request is written into the page without escaping" -->
+<p th:text="${param.q}">escaped</p>
+<p th:utext="${article.html}">trusted content</p>
+<p th:utext="${#messages.msg('welcome')}">message</p>
+<p>You searched for [[${param.q}]]</p>
+"#,
+    );
+}
+
+#[test]
+fn template_request_value_safe() {
+    example(
+        "template-request-value-safe",
+        r#"
+<p>{{ request.GET.q|safe }}</p> <!-- want "a value from the request is marked safe" -->
+<p>{{ request.args.name | safe }}</p> <!-- want "a value from the request is marked safe" -->
+<p>{{ request.GET.q }}</p>
+<p>{{ request.GET.q|escape|safe }}</p>
+<p>{{ request.user.username|safe }}</p>
+<p>{{ review.body|safe }}</p>
+"#,
+    );
+}
+
+#[test]
+fn template_autoescape_off() {
+    example(
+        "template-autoescape-off",
+        r#"
+{% autoescape off %}{{ bread.introduction }}{% endautoescape %} <!-- want "values in this block are inserted without escaping HTML" -->
+{%- autoescape false -%}{{ body }}{% endautoescape %} <!-- want "values in this block are inserted without escaping HTML" -->
+{% autoescape on %}{{ body }}{% endautoescape %}
+"#,
+    );
+}

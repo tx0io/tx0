@@ -209,14 +209,15 @@ fn fixes_keep_crlf_line_endings_and_byte_order_marks() {
     let go_crlf = go.replace('\n', "\r\n");
     project.write("p.go", &go_crlf);
     project.write("a.c", "\u{feff}long f(void) {\r\n  return 10l;\r\n}\r\n");
-    let run = project.tx0(&["fix"]);
+    // Both fixes are of rules outside tier default, so unsafe.
+    let run = project.tx0(&["fix", "--unsafe"]);
     assert_eq!(run.code, Some(0), "{run:?}");
     assert_eq!(run.stdout, "fixed 1 in a.c\nfixed 1 in p.go\n2 fixes applied in 2 files\n");
     let fixed = project.read("p.go");
     assert_eq!(fixed, go_crlf.replace("\t\tbreak\r\n", ""));
     assert!(all_crlf(&fixed), "{fixed:?}");
     assert_eq!(project.read("a.c"), "\u{feff}long f(void) {\r\n  return 10L;\r\n}\r\n");
-    assert_eq!(project.tx0(&["fix"]).stdout, "0 fixes applied in 0 files\n");
+    assert_eq!(project.tx0(&["fix", "--unsafe"]).stdout, "0 fixes applied in 0 files\n");
 }
 
 /// Makes `path` unreadable for the binary and returns what undoes it, or `None` where that

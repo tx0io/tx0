@@ -441,7 +441,11 @@ impl Rule for Versioned {
     fn check(&self, _: &mut Context<'_>) {}
 
     fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
-        Some(tx0_rule::ProjectFile { names: &["version.txt"], fact: |content| content.trim().to_owned() })
+        Some(tx0_rule::ProjectFile {
+            names: &["version.txt"],
+            fact: |content| content.trim().to_owned(),
+            inherit: false,
+        })
     }
 }
 
@@ -463,6 +467,65 @@ fn project_facts_come_from_the_nearest_file_up_to_the_root() {
     assert_eq!(facts("x.go"), [Some("1".to_owned()), None]);
     std::fs::remove_file(dir.path().join("version.txt")).unwrap();
     assert_eq!(facts("a/x.go"), [None, None], "nothing above the root is read");
+}
+
+/// A rule that reads the first line `v = ...` of `a.cfg`, `b.cfg`, the sources below `logic/`
+/// and the files `*.proj`.
+struct Inheriting(RuleInfo);
+
+impl Rule for Inheriting {
+    fn info(&self) -> &RuleInfo {
+        &self.0
+    }
+
+    fn check(&self, _: &mut Context<'_>) {}
+
+    fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
+        Some(tx0_rule::ProjectFile {
+            names: &["a.cfg", "b.cfg", "logic/", "*.proj"],
+            fact: |content| {
+                content.lines().find_map(|l| l.strip_prefix("v = ")).unwrap_or_default().to_owned()
+            },
+            inherit: true,
+        })
+    }
+}
+
+#[test]
+fn inherited_facts_come_from_the_nearest_file_that_has_one() {
+    let dir = tx0_testkit::TempDir::new();
+    std::fs::create_dir_all(dir.path().join("m/n/o")).unwrap();
+    std::fs::write(dir.path().join("a.cfg"), "v = 1\n").unwrap();
+    std::fs::write(dir.path().join("m/a.cfg"), "w = 0\n").unwrap();
+    std::fs::write(dir.path().join("m/b.cfg"), "v = 2\n").unwrap();
+    std::fs::write(dir.path().join("m/n/a.cfg"), "nothing\n").unwrap();
+    let inheriting = Inheriting(probe("tx0/go:inheriting", 1).0);
+    let effective =
+        Effective { rule: "x".into(), level: Level::Warning, params: BTreeMap::new(), because: Vec::new() };
+    let rules: Vec<(&dyn Rule, &Effective)> = vec![(&inheriting, &effective)];
+    let facts = |path: &str| crate::project_facts(dir.path(), path, &rules);
+    assert_eq!(
+        facts("m/n/o/x.go"),
+        [Some("2".to_owned())],
+        "past an empty file to b.cfg beside an empty a.cfg"
+    );
+    assert_eq!(facts("m/x.go"), [Some("2".to_owned())]);
+    assert_eq!(facts("x.go"), [Some("1".to_owned())]);
+    std::fs::write(dir.path().join("m/b.cfg"), "\n").unwrap();
+    assert_eq!(facts("m/n/x.go"), [Some("1".to_owned())], "up to the root");
+    std::fs::write(dir.path().join("a.cfg"), "\n").unwrap();
+    assert_eq!(facts("m/n/x.go"), [Some(String::new())], "files without the fact");
+    std::fs::create_dir_all(dir.path().join("logic/src/main")).unwrap();
+    std::fs::write(dir.path().join("logic/build.gradle.kts"), "v = 9\n").unwrap();
+    std::fs::write(dir.path().join("logic/src/main/x.kt"), "v = 3\n").unwrap();
+    assert_eq!(
+        facts("m/n/x.go"),
+        [Some("3".to_owned())],
+        "the sources of a directory, without build scripts"
+    );
+    std::fs::write(dir.path().join("m/n/Two.proj"), "v = 5\n").unwrap();
+    std::fs::write(dir.path().join("m/n/One.proj"), "w = 4\n").unwrap();
+    assert_eq!(facts("m/n/o/x.go"), [Some("5".to_owned())], "the files of a pattern, read together");
 }
 
 #[test]

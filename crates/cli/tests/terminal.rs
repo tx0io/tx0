@@ -240,15 +240,16 @@ fn watch_logs_what_came_and_went_and_answers_keys() {
     let project = project(3);
     let mut term = Term::start(&project, &["watch"], &[]);
     term.wait_for(&["watching 5 files", "q quit", "app/greet.py:1:5"]);
-    project.write("app/other.py", "y = f\"bye\"\n");
-    term.wait_for(&["app/other.py  ", "+ ", "app/other.py:1:5"]);
+    // `f` applies safe fixes, which only rules of tier default have: an invalid escape.
+    project.write("app/other.py", "y = \"\\d\"\n");
+    term.wait_for(&["app/other.py  ", "+ ", "app/other.py:1:"]);
     project.write("app/greet.py", "x = \"hello\"\n");
     term.wait_for(&["- ", "app/greet.py  "]);
     term.press("r");
     term.wait_for(&["whole tree"]);
     term.press("f");
     term.wait_for(&["applied 1 fix in 1 file"]);
-    assert_eq!(project.read("app/other.py"), "y = \"bye\"\n");
+    assert_eq!(project.read("app/other.py"), "y = \"\\\\d\"\n");
     term.wait_for(&["✔ no findings"]);
     term.press("o");
     term.press("q");
@@ -357,7 +358,8 @@ fn fix_on_a_terminal_shows_the_diff_in_color_and_what_was_not_fixed() {
         "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);
 
-    let mut dry = Term::start(&project, &["fix", "--dry-run"], &[]);
+    // The fix is of a rule outside tier default, so unsafe.
+    let mut dry = Term::start(&project, &["fix", "--dry-run", "--unsafe"], &[]);
     assert!(dry.finish(), "{}", dry.raw());
     let text = dry.text();
     assert!(text.contains("✔ would fix 1 finding in p.go"), "{text}");
@@ -365,7 +367,7 @@ fn fix_on_a_terminal_shows_the_diff_in_color_and_what_was_not_fixed() {
     assert!(text.contains("`tx0 fix --dry-run --diff` shows the changes"), "{text}");
     assert_eq!(project.read("p.go"), go, "a dry run changes nothing");
 
-    let mut diff = Term::start(&project, &["fix", "--dry-run", "--diff"], &[]);
+    let mut diff = Term::start(&project, &["fix", "--dry-run", "--diff", "--unsafe"], &[]);
     assert!(diff.finish(), "{}", diff.raw());
     let raw = diff.raw();
     assert!(raw.contains("\x1b[31m-") && raw.contains("break"), "the removed line in red: {raw:?}");
@@ -378,7 +380,7 @@ fn fix_on_a_terminal_shows_the_diff_in_color_and_what_was_not_fixed() {
     let text = unknown.text();
     assert!(text.contains("NOSUCHID"), "{text}");
 
-    let mut real = Term::start(&project, &["fix"], &[]);
+    let mut real = Term::start(&project, &["fix", "--unsafe"], &[]);
     assert!(real.finish(), "{}", real.raw());
     assert!(real.text().contains("✔ fixed 1 finding in p.go"), "{}", real.text());
     assert_eq!(project.read("p.go"), go.replace("\t\tbreak\n", ""));

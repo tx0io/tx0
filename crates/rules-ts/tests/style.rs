@@ -69,7 +69,7 @@ declare const item2: number;
 "#,
     );
     let (out, applicabilities) = fixes::fixed("compound-assignment-candidate", "x = x + a * b;\n");
-    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
     assert_eq!(out, "x += a * b;\n");
 }
 
@@ -103,7 +103,7 @@ export function isRoot(role: string) {
 "#,
     );
     let (out, applicabilities) = fixes::fixed("reversed-equality-operands", "if (1 == x) {}\n");
-    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
     assert_eq!(out, "if (x == 1) {}\n");
 }
 
@@ -138,7 +138,7 @@ export const d = String.raw`x`;
 "#,
     );
     let (out, applicabilities) = fixes::fixed("backtick-string-without-placeholder", "const a = `x`;\n");
-    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
     assert_eq!(out, "const a = \"x\";\n");
 }
 

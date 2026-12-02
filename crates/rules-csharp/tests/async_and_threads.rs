@@ -42,6 +42,29 @@ class Store
 }
 "#,
     );
+    example(
+        "unawaited-async-call",
+        r#"
+using System;
+using System.Threading.Tasks;
+using NUnit.Framework;
+
+[TestFixture]
+public class StoreTests
+{
+    [Test]
+    public async Task Fails()
+    {
+        Assert.ThrowsAsync<InvalidOperationException>(async () => await LoadAsync());
+        Assert.CatchAsync(async () => await LoadAsync());
+        LoadAsync(); // want "the task of `LoadAsync` is neither awaited nor kept"
+        await Task.Yield();
+    }
+
+    Task LoadAsync() => Task.CompletedTask;
+}
+"#,
+    );
 }
 #[test]
 fn async_lambda_as_action() {
@@ -149,7 +172,26 @@ class Startup
         Load().GetAwaiter().GetResult(); // want "`GetAwaiter().GetResult()` blocks this thread until the task ends"
     }
 
+    int Count(Task<int> pending, Outcome outcome)
+    {
+        var total = CountAsync().Result; // want "`.Result` blocks this thread until the task ends"
+        outcome.Result = total;
+        return total + pending.Result + outcome.Result; // want "`.Result` blocks this thread until the task ends"
+    }
+
+    int Fast(Task<int> pending) => pending.IsCompletedSuccessfully ? pending.Result : -1;
+
+    Task<int> Then(Task<int> pending) => pending.ContinueWith(done => done.Result + 1);
+
+    async Task<int> Later(Task<int> pending) => await pending;
+
     Task Load() => Task.CompletedTask;
+    Task<int> CountAsync() => Task.FromResult(1);
+}
+
+class Outcome
+{
+    public int Result { get; set; }
 }
 "#,
     );
@@ -512,6 +554,72 @@ static class Tool
     static void Start()
     {
         Application.Run(new Form());
+    }
+}
+"#,
+    );
+}
+
+#[test]
+fn value_task_consumed_twice() {
+    example(
+        "value-task-consumed-twice",
+        r#"
+using System.IO;
+using System.Threading.Tasks;
+
+class Reader
+{
+    async Task<int> Twice(Stream stream, byte[] buffer)
+    {
+        ValueTask<int> read = stream.ReadAsync(buffer);
+        int count = await read;
+        return count + await read; // want "this `ValueTask` is consumed a second time"
+    }
+
+    async Task Looped(Stream stream, byte[] buffer)
+    {
+        ValueTask<int> read = stream.ReadAsync(buffer);
+        for (int i = 0; i < 3; i++)
+        {
+            await read; // want "this `ValueTask` is consumed on every pass of the loop"
+        }
+    }
+
+    int Blocking(Stream stream, byte[] buffer)
+    {
+        ValueTask<int> read = stream.ReadAsync(buffer);
+        var first = read.Result;
+        return first + read.Result; // want "this `ValueTask` is consumed a second time"
+    }
+
+    async Task<int> Once(Stream stream, byte[] buffer)
+    {
+        ValueTask<int> read = stream.ReadAsync(buffer);
+        if (read.IsCompleted)
+        {
+            return await read;
+        }
+        else
+        {
+            return await read;
+        }
+    }
+
+    async Task<int> AsTaskTwice(Stream stream, byte[] buffer)
+    {
+        Task<int> read = stream.ReadAsync(buffer).AsTask();
+        int count = await read;
+        return count + await read;
+    }
+
+    async Task Fresh(Stream stream, byte[] buffer)
+    {
+        ValueTask<int> read = stream.ReadAsync(buffer);
+        while (await read > 0)
+        {
+            read = stream.ReadAsync(buffer);
+        }
     }
 }
 "#,

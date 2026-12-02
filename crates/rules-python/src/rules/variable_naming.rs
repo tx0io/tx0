@@ -17,6 +17,8 @@ use super::info_with;
 /// of the style, and names with letters outside ASCII are not judged. Names that match one of
 /// the `ignore` patterns, where `*` stands for any text, are left alone. Stubs are not checked,
 /// since their names are those of the code they describe.
+///
+/// Migrations that Django wrote are left alone.
 pub(crate) struct VariableNaming(RuleInfo);
 
 impl VariableNaming {
@@ -51,6 +53,9 @@ impl Rule for VariableNaming {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::django_migration(cx) {
+            return;
+        }
         if crate::naming::is_stub(cx.path()) {
             return;
         }

@@ -5,12 +5,15 @@ use tx0_rule::Context;
 rule! {
     /// `list($a, $b) = $pair;`: since PHP 7.1 the short form `[$a, $b] = $pair;` does the
     /// same and matches how arrays are written. The fix rewrites the brackets.
+    ///
+    /// Reported only where `composer.json` requires PHP 7.1 or later.
     ListSyntax,
     "list-syntax",
     All,
     Note,
     ["style"],
     "an array is destructured with `list(...)` instead of `[...]`",
+    php: (7, 1),
 }
 
 fn check(cx: &mut Context<'_>) {

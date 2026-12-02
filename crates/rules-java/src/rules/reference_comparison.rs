@@ -78,7 +78,11 @@ pub(crate) fn comparisons<'a>(
 /// Whether the statement with a comparison, or one after it in its block, also compares
 /// one of its operands with `equals`, so that the comparison of references is a shortcut,
 /// as in `a == b || a.equals(b)` or `if (a == b) return true; ... return a.equals(b);`.
-fn compared_with_equals(expr: SyntaxNode<'_>, left: SyntaxNode<'_>, right: SyntaxNode<'_>) -> bool {
+pub(crate) fn compared_with_equals(
+    expr: SyntaxNode<'_>,
+    left: SyntaxNode<'_>,
+    right: SyntaxNode<'_>,
+) -> bool {
     let statement = std::iter::once(expr)
         .chain(expr.ancestors())
         .take_while(|a| !is_body(*a))

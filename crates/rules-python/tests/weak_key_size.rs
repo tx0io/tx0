@@ -20,3 +20,20 @@ def keys():
 "#,
     );
 }
+
+#[test]
+fn weak_key_size_paramiko() {
+    example(
+        "weak-key-size",
+        r#"
+import paramiko
+
+
+def keys():
+    a = paramiko.RSAKey.generate(1024)  # want "a key of 1024 bits can be broken"
+    b = paramiko.RSAKey.generate(bits=4096)
+    c = paramiko.DSSKey.generate(bits=1024)  # want "a key of 1024 bits"
+    return a, b, c
+"#,
+    );
+}

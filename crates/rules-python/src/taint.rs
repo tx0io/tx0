@@ -303,8 +303,21 @@ impl<'f> PyLang<'f> {
                 Some(_) if facts.fastapi => !dependency && p.kind() == PARAM,
                 _ => false,
             };
-            let input = typed || (!closed && (django || routed));
-            let ty = if django && ty.is_none() { Some("django.http.HttpRequest".to_owned()) } else { ty };
+            // A Pyramid view, `@view_config(...) def view(request)`, takes the request.
+            let pyramid = name.as_deref() == Some("request")
+                && facts.imports.iter().any(|q| q == "pyramid" || q.starts_with("pyramid."))
+                && name.as_deref() == Some("request")
+                && first_after_receiver
+                && ty.is_none()
+                && crate::defs::decorated_with(def, &["view_config"]);
+            let input = typed || (!closed && (django || routed || pyramid));
+            let ty = if django && ty.is_none() {
+                Some("django.http.HttpRequest".to_owned())
+            } else if pyramid {
+                Some("pyramid.request.Request".to_owned())
+            } else {
+                ty
+            };
             params.push((ty, input));
         }
         Self { facts, params }

@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{ASSIGN_STMT, FUNCTION_DEF, MODULE, NAME, PARAMETERS, TYPE_PARAMS};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use crate::api::callee_last;
 use crate::metrics::name_span;
@@ -10,6 +10,8 @@ use super::info;
 /// `T = TypeVar("T")` at the top of a module and `def first(xs: list[T]) -> T` spread one
 /// declaration over the file; `def first[T](xs: list[T]) -> T` keeps the parameter with the
 /// function that uses it.
+///
+/// Reported only where the project requires Python 3.12 or later.
 pub(crate) struct TypevarFunctionSignature(RuleInfo);
 
 impl TypevarFunctionSignature {
@@ -35,7 +37,14 @@ impl Rule for TypevarFunctionSignature {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PYTHON_PROJECT)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if !crate::version::at_least(cx, 12) {
+            return;
+        }
         if !cx.text_has("TypeVar") {
             return;
         }

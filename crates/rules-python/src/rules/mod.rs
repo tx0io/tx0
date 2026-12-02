@@ -14,11 +14,14 @@ mod array_from_generator;
 mod assert_always_true;
 mod assert_false_in_test;
 mod assert_joined_conditions;
+mod assert_none_on_comparison;
+mod assert_true_with_expected;
 mod assert_tuple;
 mod assertion_after_raising_call;
 mod assertion_in_try_caught;
 mod assertion_literal_type_mismatch;
 mod assignment_contradicts_annotation;
+mod async_client_call_not_awaited;
 mod async_lambda_handler;
 mod async_timeout_parameter;
 mod async_without_await;
@@ -56,9 +59,11 @@ mod cloudwatch_reserved_namespace;
 mod collapsible_if;
 mod command_string_without_shell;
 mod commented_out_code;
+mod comparison_or_literal;
 mod complex_class;
 mod complex_condition;
 mod comprehension_key_never_varies;
+mod condition_covered_by_earlier;
 mod conditional_inside_conditional;
 mod conditional_max_min;
 mod consecutive_appends;
@@ -88,13 +93,16 @@ mod default_fixture_scope;
 mod defaultdict_factory_keyword;
 mod dependency_without_annotated;
 mod deprecated_logger_warn;
+mod dict_unpacked_as_pairs;
 mod digest_compared_with_equals;
 mod discarded_result;
 mod django_debug_setting;
+mod django_field_mutable_default;
 mod django_form_all_fields;
 mod django_locals_context;
 mod django_model_without_str;
 mod django_nullable_text_field;
+mod django_pickle_sessions;
 mod double_negation;
 mod dunder_all_entry;
 mod duplicate_base_class;
@@ -130,6 +138,7 @@ mod explicit_super_arguments;
 mod fastapi_debug;
 mod file_io_in_async;
 mod file_not_closed;
+mod file_used_after_with;
 mod finally_jump;
 mod first_parameter_name;
 mod fixed_truth_condition;
@@ -147,6 +156,7 @@ mod fstring_without_placeholders;
 mod function_naming;
 mod generator_fixture_without_cleanup;
 mod generic_base_class;
+mod get_default_mutated;
 mod get_with_none_default;
 mod getfixturevalue_literal;
 mod global_statement;
@@ -172,6 +182,7 @@ mod is_literal;
 mod isclose_without_abs_tol;
 mod isinstance_bad_class;
 mod isinstance_calls_mergeable;
+mod isinstance_joined_types;
 mod items_part_unused;
 mod iter_method_returns_collection;
 mod iterating_non_iterable;
@@ -179,6 +190,7 @@ mod join_non_strings;
 mod json_response_non_dict;
 mod jump_at_block_end;
 mod jump_out_of_task_group;
+mod jwt_none_algorithm;
 mod key_loop_lookup;
 mod keys_call_in_loop;
 mod lambda_assignment;
@@ -204,6 +216,7 @@ mod loop_runs_once;
 mod loop_variable_closure;
 mod loop_yield_delegation;
 mod lxml_entity_expansion;
+mod main_guard_misspelled;
 mod map_with_lambda;
 mod mark_on_fixture;
 mod mark_safe_formatted;
@@ -212,6 +225,7 @@ mod merge_without_validate;
 mod mergeable_comparison_chain;
 mod method_could_be_static;
 mod method_naming;
+mod method_tested_as_value;
 mod method_without_self;
 mod missing_final_newline;
 mod missing_parameter_annotation;
@@ -252,6 +266,7 @@ mod overwritten_item;
 mod pandas_inplace;
 mod parameter_naming;
 mod parameter_overwritten;
+mod parametrize_argument_repeated;
 mod parametrize_without_cases;
 mod parenthesized_condition;
 mod password_hashed_with_digest;
@@ -330,6 +345,7 @@ mod router_prefix_at_include;
 mod s3_bucket_without_ssl;
 mod s3_bucket_without_versioning;
 mod s3_call_without_bucket_owner;
+mod s3_object_public_acl;
 mod s3_public_acl;
 mod same_literal_every_return;
 mod security_group_open_egress;
@@ -448,11 +464,14 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(assert_always_true::AssertAlwaysTrue::new()),
         Box::new(assert_false_in_test::AssertFalseInTest::new()),
         Box::new(assert_joined_conditions::AssertJoinedConditions::new()),
+        Box::new(assert_none_on_comparison::AssertNoneOnComparison::new()),
+        Box::new(assert_true_with_expected::AssertTrueWithExpected::new()),
         Box::new(assert_tuple::AssertTuple::new()),
         Box::new(assertion_after_raising_call::AssertionAfterRaisingCall::new()),
         Box::new(assertion_in_try_caught::AssertionInTryCaught::new()),
         Box::new(assertion_literal_type_mismatch::AssertionLiteralTypeMismatch::new()),
         Box::new(assignment_contradicts_annotation::AssignmentContradictsAnnotation::new()),
+        Box::new(async_client_call_not_awaited::AsyncClientCallNotAwaited::new()),
         Box::new(async_lambda_handler::AsyncLambdaHandler::new()),
         Box::new(async_timeout_parameter::AsyncTimeoutParameter::new()),
         Box::new(async_without_await::AsyncWithoutAwait::new()),
@@ -464,6 +483,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(bare_raise_outside_handler::BareRaiseOutsideHandler::new()),
         Box::new(blocking_call_in_async::BlockingCallInAsync::new()),
         Box::new(bool_literal_comparison::BoolLiteralComparison::new()),
+        Box::new(comparison_or_literal::ComparisonOrLiteral::new()),
         Box::new(complex_condition::ComplexCondition::new()),
         Box::new(bs4_class_string_with_spaces::Bs4ClassStringWithSpaces::new()),
         Box::new(bs4_find_unchecked::Bs4FindUnchecked::new()),
@@ -491,6 +511,7 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(command_string_without_shell::CommandStringWithoutShell::new()),
         Box::new(complex_class::ComplexClass::new()),
         Box::new(comprehension_key_never_varies::ComprehensionKeyNeverVaries::new()),
+        Box::new(condition_covered_by_earlier::ConditionCoveredByEarlier::new()),
         Box::new(conditional_inside_conditional::ConditionalInsideConditional::new()),
         Box::new(conditional_max_min::ConditionalMaxMin::new()),
         Box::new(consecutive_appends::ConsecutiveAppends::new()),
@@ -520,23 +541,34 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(dependency_without_annotated::DependencyWithoutAnnotated::new()),
         Box::new(deprecated_logger_warn::DeprecatedLoggerWarn::new()),
         Box::new(commented_out_code::CommentedOutCode::new()),
+        Box::new(dict_unpacked_as_pairs::DictUnpackedAsPairs::new()),
         Box::new(discarded_result::DiscardedResult::new()),
         Box::new(django_debug_setting::DjangoDebugSetting::new()),
+        Box::new(django_field_mutable_default::DjangoFieldMutableDefault::new()),
         Box::new(django_form_all_fields::DjangoFormAllFields::new()),
         Box::new(django_locals_context::DjangoLocalsContext::new()),
         Box::new(django_model_without_str::DjangoModelWithoutStr::new()),
         Box::new(django_nullable_text_field::DjangoNullableTextField::new()),
+        Box::new(django_pickle_sessions::DjangoPickleSessions::new()),
         Box::new(double_negation::DoubleNegation::new()),
         Box::new(dunder_all_entry::DunderAllEntry::new()),
         Box::new(duplicate_base_class::DuplicateBaseClass::new()),
         Box::new(duplicate_condition::DuplicateCondition::new()),
         Box::new(duplicate_key::DuplicateKey::new()),
+        Box::new(file_used_after_with::FileUsedAfterWith::new()),
+        Box::new(get_default_mutated::GetDefaultMutated::new()),
         Box::new(identical_functions::IdenticalFunctions::new()),
         Box::new(duplicate_import::DuplicateImport::new()),
         Box::new(duplicate_parametrize_case::DuplicateParametrizeCase::new()),
         Box::new(duplicate_set_item::DuplicateSetItem::new()),
+        Box::new(isinstance_joined_types::IsinstanceJoinedTypes::new()),
+        Box::new(jwt_none_algorithm::JwtNoneAlgorithm::new()),
+        Box::new(main_guard_misspelled::MainGuardMisspelled::new()),
+        Box::new(method_tested_as_value::MethodTestedAsValue::new()),
+        Box::new(parametrize_argument_repeated::ParametrizeArgumentRepeated::new()),
         Box::new(repeated_string_literal::RepeatedStringLiteral::new()),
         Box::new(eager_log_formatting::EagerLogFormatting::new()),
+        Box::new(s3_object_public_acl::S3ObjectPublicAcl::new()),
         Box::new(test_passes_by_returning::TestPassesByReturning::new()),
         Box::new(einops_expression_malformed::EinopsExpressionMalformed::new()),
         Box::new(else_after_return::ElseAfterReturn::new()),

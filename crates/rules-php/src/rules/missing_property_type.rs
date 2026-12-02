@@ -9,12 +9,15 @@ rule! {
     /// it is used. In a class that extends another, the properties that Laravel's base
     /// classes and `Exception` declare without a type (`$fillable`, `$casts`, `$signature`,
     /// `$message` and the like) are left alone: PHP refuses a type on their redeclaration.
+    ///
+    /// Reported only where `composer.json` requires PHP 7.4 or later.
     MissingPropertyType,
     "missing-property-type",
     All,
     Note,
     ["maintainability"],
     "a property has no type",
+    php: (7, 4),
 }
 
 /// Properties that the parent classes of Laravel and PHP's `Exception` declare without a

@@ -102,6 +102,11 @@ clean        starlette.requests.Request.method
 clean        starlette.requests.Request.app
 clean        starlette.requests.Request.state
 clean        starlette.requests.Request.client
+# A request an ASGI application makes itself, as in `Request(scope, receive)`.
+source       starlette.requests.Request
+returns      starlette.requests.Request    starlette.requests.Request
+source       fastapi.Request
+returns      fastapi.Request               fastapi.Request
 sink         fastapi.responses.RedirectResponse arg0 redirect
 sink         starlette.responses.RedirectResponse arg0 redirect
 sink         fastapi.responses.HTMLResponse arg0 html
@@ -110,3 +115,21 @@ sink         fastapi.responses.FileResponse arg0 path
 sink         starlette.responses.FileResponse arg0 path
 sanitize     fastapi.responses.JSONResponse html
 sanitize     starlette.responses.JSONResponse html
+
+# Pyramid: the `request` of a view gets this type (see the taint lowering).
+input-type   pyramid.request.Request
+clean        pyramid.request.Request.method
+clean        pyramid.request.Request.registry
+clean        pyramid.request.Request.response
+
+# aiohttp: a handler's request, when its parameter is annotated with the request type.
+input-type   aiohttp.web.Request
+input-type   aiohttp.web.BaseRequest
+input-type   aiohttp.web_request.Request
+input-type   aiohttp.web_request.BaseRequest
+clean        aiohttp.web.Request.method
+clean        aiohttp.web.Request.app
+clean        aiohttp.web.BaseRequest.method
+clean        aiohttp.web_request.Request.method
+clean        aiohttp.web_request.Request.app
+clean        aiohttp.web_request.BaseRequest.method

@@ -1674,6 +1674,59 @@ fn the_ids_of_security_hints_work_with_explain_fix_and_suppress() {
 }
 
 #[test]
+fn the_ids_of_hints_from_check_changed_work_with_explain_fix_and_suppress() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("app.py", "from flask import Flask\n\napp = Flask(__name__)\n");
+    committed(&project);
+    project.write("app.py", FLASK_SHELL);
+    let changed = project.tx0(&["check", "--changed", "--hints", "--format", "agent"]);
+    let line = changed
+        .stdout
+        .lines()
+        .find(|l| l.contains("tx0/python:request-value-in-command"))
+        .unwrap_or_else(|| panic!("{changed:?}"));
+    let id = line.split_whitespace().next().unwrap().to_owned();
+
+    let explain = project.tx0(&["explain", &id]);
+    assert_eq!(explain.code, Some(0), "{explain:?}");
+    assert!(explain.stdout.contains("tx0/python:request-value-in-command"), "{}", explain.stdout);
+    let fix = project.tx0(&["fix", "--finding", &id]);
+    assert!(format!("{}{}", fix.stdout, fix.stderr).contains("no fix"), "{fix:?}");
+    let suppress = project.tx0(&["suppress", &id, "--reason", "the host is checked by the proxy"]);
+    assert_eq!(suppress.code, Some(0), "{suppress:?}");
+    let after = project.tx0(&["check", "--changed", "--hints", "--format", "agent"]);
+    assert!(!after.stdout.contains("request-value-in-command"), "{}", after.stdout);
+}
+
+#[test]
+fn the_ids_of_hints_from_check_changed_in_c_work_with_explain_and_suppress() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write(
+        "log.c",
+        "#include <stdio.h>\n\nvoid show(const char *value) {\n    printf(\"%s\\n\", value);\n}\n",
+    );
+    committed(&project);
+    project.write("log.c", "#include <stdio.h>\n\nvoid show(const char *value) {\n    printf(value);\n}\n");
+    let changed = project.tx0(&["check", "--changed", "--hints", "--format", "agent"]);
+    let line = changed
+        .stdout
+        .lines()
+        .find(|l| l.starts_with("  ") && l.contains("tx0/c:"))
+        .unwrap_or_else(|| panic!("{changed:?}"));
+    let id = line.split_whitespace().next().unwrap().to_owned();
+    let explain = project.tx0(&["explain", &id]);
+    assert_eq!(explain.code, Some(0), "{explain:?}\n{}", changed.stdout);
+    let suppress = project.tx0(&["suppress", &id, "--reason", "the value is a constant format"]);
+    assert_eq!(suppress.code, Some(0), "{suppress:?}");
+}
+
+#[test]
 fn the_ids_of_security_hints_in_rust_work_with_explain_and_suppress() {
     if !have_git() {
         return;

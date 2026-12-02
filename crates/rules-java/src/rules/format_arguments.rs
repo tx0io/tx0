@@ -85,7 +85,10 @@ impl Rule for FormatArguments {
 }
 
 /// The format literal and the arguments of a formatting call.
-fn format_call<'a>(scopes: &Scopes<'_>, call: Call<'a>) -> Option<(SyntaxNode<'a>, Vec<SyntaxNode<'a>>)> {
+pub(crate) fn format_call<'a>(
+    scopes: &Scopes<'_>,
+    call: Call<'a>,
+) -> Option<(SyntaxNode<'a>, Vec<SyntaxNode<'a>>)> {
     let receiver = call.receiver?;
     let args: Vec<SyntaxNode<'a>> = call.arguments().collect();
     let is_literal = |n: SyntaxNode<'_>| {
@@ -124,7 +127,7 @@ fn is_locale(expr: SyntaxNode<'_>) -> bool {
 }
 
 /// The value of a string literal, with escapes decoded. `None` if it cannot be read.
-fn string_value(text: &[u8]) -> Option<String> {
+pub(crate) fn string_value(text: &[u8]) -> Option<String> {
     let text = std::str::from_utf8(text).ok()?;
     let inner = text.strip_prefix('"')?.strip_suffix('"')?;
     let mut out = String::new();
@@ -170,10 +173,16 @@ fn string_value(text: &[u8]) -> Option<String> {
 
 /// The number of arguments a format uses, or what is wrong with it.
 pub(crate) fn parse(format: &str) -> Result<usize, String> {
+    Ok(specifiers(format)?.iter().map(|s| s.0).max().unwrap_or(0))
+}
+
+/// The specifiers of a format that take an argument: the argument's number, from 1, and
+/// the conversion, as `(1, b'd')`; or what is wrong with the format.
+pub(crate) fn specifiers(format: &str) -> Result<Vec<(usize, u8)>, String> {
     let bytes = format.as_bytes();
     let mut i = 0;
     let mut ordinary = 0;
-    let mut highest = 0;
+    let mut out = Vec::new();
     let mut previous: Option<usize> = None;
     while i < bytes.len() {
         if bytes[i] != b'%' {
@@ -250,9 +259,9 @@ pub(crate) fn parse(format: &str) -> Result<usize, String> {
             ordinary
         };
         previous = Some(used);
-        highest = highest.max(used);
+        out.push((used, conversion));
     }
-    Ok(highest)
+    Ok(out)
 }
 
 /// The text from `start` through the whole character that begins at byte `at`, which may

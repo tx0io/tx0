@@ -57,6 +57,7 @@ mod conditional_hook_call;
 mod console_call;
 mod constant_binary_expression;
 mod constructor_adds_nothing;
+mod contradictory_range_test;
 mod cookie_without_http_only;
 mod cookie_without_secure;
 mod cors_any_origin;
@@ -122,6 +123,7 @@ mod impossible_length_check;
 mod index_as_key;
 mod index_of_existence;
 mod index_of_misuse;
+mod inequality_or_always_true;
 mod instance_replaced_by_return;
 mod interface_constructor_method;
 mod json_deep_clone;
@@ -139,6 +141,7 @@ mod link_target_blank;
 mod list_item_without_key;
 mod literal_widening_assertion;
 mod lonely_if_in_else;
+mod loop_index_past_end;
 mod loop_runs_once;
 mod loop_update_mismatch;
 mod loss_of_precision;
@@ -271,17 +274,30 @@ mod angular;
 mod boolean_return_if;
 mod commented_out_code;
 mod complex_condition;
+mod cors_reflects_origin_with_credentials;
 mod cyclomatic_complexity;
 mod deep_nesting;
 mod duplicate_import;
+mod electron_unsafe_web_preferences;
 mod identical_functions;
+mod jwt_decoded_without_verify;
 mod long_file;
 mod long_function;
 mod long_line;
+mod mass_assignment_from_request_body;
+mod merge_without_prototype_guard;
 mod nested_switch;
+mod next_image_any_host;
+mod next_image_svg_without_csp;
+mod password_in_token_payload;
 mod react;
+mod redirect_to_page_url_value;
+mod regexp_from_request;
 mod repeated_string_literal;
+mod secret_in_public_env_variable;
+mod session_cookie_without_secure;
 mod sql_built_from_strings;
+mod stack_trace_in_response;
 mod state_mutated_in_place;
 mod taint_flows;
 mod testing;
@@ -293,6 +309,7 @@ mod var_redeclared;
 mod variable_naming;
 mod vue;
 mod weak_key_size;
+mod weak_password_hash_cost;
 mod weak_tls_version;
 mod world_writable_mode;
 mod xml_external_entities;
@@ -718,6 +735,9 @@ pub fn all() -> Vec<Box<dyn Rule>> {
         Box::new(extra_call_arguments::ExtraCallArguments::new()),
         Box::new(loop_runs_once::LoopRunsOnce::new()),
         Box::new(loop_update_mismatch::LoopUpdateMismatch::new()),
+        Box::new(loop_index_past_end::LoopIndexPastEnd::new()),
+        Box::new(contradictory_range_test::ContradictoryRangeTest::new()),
+        Box::new(inequality_or_always_true::InequalityOrAlwaysTrue::new()),
         Box::new(use_before_declaration::UseBeforeDeclaration::new()),
         Box::new(import_name_not_exported::ImportNameNotExported::new()),
         Box::new(export_never_imported::ExportNeverImported::new()),
@@ -815,6 +835,20 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(react_raw_html::ReactRawHtml::new()),
         Box::new(world_writable_mode::WorldWritableMode::new()),
         Box::new(link_target_blank::LinkTargetBlank::new()),
+        Box::new(session_cookie_without_secure::SessionCookieWithoutSecure::new()),
+        Box::new(jwt_decoded_without_verify::JwtDecodedWithoutVerify::new()),
+        Box::new(secret_in_public_env_variable::SecretInPublicEnvVariable::new()),
+        Box::new(redirect_to_page_url_value::RedirectToPageUrlValue::new()),
+        Box::new(merge_without_prototype_guard::MergeWithoutPrototypeGuard::new()),
+        Box::new(electron_unsafe_web_preferences::ElectronUnsafeWebPreferences::new()),
+        Box::new(cors_reflects_origin_with_credentials::CorsReflectsOriginWithCredentials::new()),
+        Box::new(weak_password_hash_cost::WeakPasswordHashCost::new()),
+        Box::new(regexp_from_request::RegexpFromRequest::new()),
+        Box::new(password_in_token_payload::PasswordInTokenPayload::new()),
+        Box::new(stack_trace_in_response::StackTraceInResponse::new()),
+        Box::new(mass_assignment_from_request_body::MassAssignmentFromRequestBody::new()),
+        Box::new(next_image_any_host::NextImageAnyHost::new()),
+        Box::new(next_image_svg_without_csp::NextImageSvgWithoutCsp::new()),
         Box::new(hardcoded_ip_address::HardcodedIpAddress::new()),
     ]
 }

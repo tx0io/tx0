@@ -335,3 +335,43 @@ class Orders
 "#,
     );
 }
+
+/// `TryAdd` and the `char` overloads of `Contains`, `StartsWith` and `EndsWith` are missing
+/// on .NET Standard 2.0 and the .NET Framework, so they are suggested only where every
+/// target framework has them.
+#[test]
+fn newer_overloads_follow_the_target_frameworks() {
+    let text = r#"
+using System.Collections.Generic;
+
+class Seen
+{
+    void Mark(Dictionary<string, int> counts, string name)
+    {
+        if (!counts.ContainsKey(name))
+        {
+            counts.Add(name, 1);
+        }
+    }
+
+    bool Dotted(string name) => name.Contains(".") || name.StartsWith("/") || name.IndexOf(".") > 0;
+}
+"#;
+    let count = |name: &str, project: Option<&str>| {
+        let setup = tx0_rule::testing::Setup { path: "A.cs", project, ..tx0_rule::testing::Setup::default() };
+        tx0_rule::testing::run_as(
+            &tx0_csharp_rules::pack_with(Vec::new()),
+            common::rule(name).as_ref(),
+            text,
+            &setup,
+        )
+        .findings
+        .len()
+    };
+    assert_eq!(count("check-then-add", Some("modern")), 1);
+    assert_eq!(count("single-character-string-argument", Some("modern")), 3);
+    for older in [Some("legacy"), Some(""), None] {
+        assert_eq!(count("check-then-add", older), 0, "{older:?}");
+        assert_eq!(count("single-character-string-argument", older), 1, "only `IndexOf`, under {older:?}");
+    }
+}

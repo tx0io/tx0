@@ -10,6 +10,8 @@ use super::info_with;
 /// string literals of at least `min-length` characters, compared as written, except
 /// docstrings, keys of dict displays and subscripts; the finding is placed on the first
 /// occurrence once a string appears `min-count` times.
+///
+/// Migrations that Django wrote are left alone.
 pub(crate) struct RepeatedStringLiteral(RuleInfo);
 
 impl RepeatedStringLiteral {
@@ -44,6 +46,9 @@ impl Rule for RepeatedStringLiteral {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::django_migration(cx) {
+            return;
+        }
         let min_count = usize::try_from(cx.integer("min-count")).unwrap_or(usize::MAX);
         let min_length = usize::try_from(cx.integer("min-length")).unwrap_or(usize::MAX);
         let mut counts: Vec<(SyntaxNode<'_>, usize)> = Vec::new();

@@ -8,12 +8,15 @@ rule! {
     /// `strpos($s, 'x') !== false` and `strpos($s, 'x') === 0`: PHP 8 has `str_contains`
     /// and `str_starts_with`, which say what is tested and cannot be confused with a
     /// position. The fix rewrites the test, for code that needs PHP 8.
+    ///
+    /// Reported only where `composer.json` requires PHP 8.0 or later.
     PositionCheckForContains,
     "position-check-for-contains",
     All,
     Note,
     ["style"],
     "a string search is written with `strpos` and a comparison",
+    php: (8, 0),
 }
 
 fn check(cx: &mut Context<'_>) {

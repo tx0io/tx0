@@ -18,6 +18,7 @@ use tx0_syntax::SyntaxNode;
 mod rules;
 pub mod scope;
 mod syntax;
+mod version;
 
 pub use rules::all as rules;
 

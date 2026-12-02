@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::ANN_ASSIGN_STMT;
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use crate::api::last_name;
 
@@ -9,6 +9,8 @@ use super::info;
 /// `Vector: TypeAlias = list[float]` marks an assignment as an alias by annotation;
 /// `type Vector = list[float]` is the statement made for it, evaluated lazily and able to take
 /// type parameters.
+///
+/// Reported only where the project requires Python 3.12 or later.
 pub(crate) struct TypeAliasAnnotation(RuleInfo);
 
 impl TypeAliasAnnotation {
@@ -34,7 +36,14 @@ impl Rule for TypeAliasAnnotation {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PYTHON_PROJECT)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if !crate::version::at_least(cx, 12) {
+            return;
+        }
         if !cx.text_has("TypeAlias") {
             return;
         }

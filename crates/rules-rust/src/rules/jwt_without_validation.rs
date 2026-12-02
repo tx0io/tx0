@@ -26,6 +26,9 @@ impl JwtWithoutValidation {
                 "dangerous_insecure_decode"
                     | "insecure_disable_signature_validation"
                     | "dangerous_unsafe_decode"
+                    // the names of jsonwebtoken since version 10
+                    | "insecure_decode"
+                    | "insecure_decode_claims"
             ) {
                 cx.report(call, "the token's signature is not checked, so its claims can be forged").emit();
             }
