@@ -34,6 +34,29 @@ clean        MultipartFile.getSize
 clean        MultipartFile.isEmpty
 clean        MultipartFile.transferTo
 returns      MultipartFile.getOriginalFilename     String
+
+# Apache Commons FileUpload: the items of a multipart request carry what the client sent,
+# the file name included.
+propagate    ServletFileUpload.parseRequest        arg0 -> return
+propagate    JakartaServletFileUpload.parseRequest arg0 -> return
+propagate    ServletFileUpload.getItemIterator     arg0 -> return
+propagate    JakartaServletFileUpload.getItemIterator arg0 -> return
+propagate    FileItem.getName                      receiver -> return
+propagate    FileItem.getString                    receiver -> return
+propagate    FileItem.getFieldName                 receiver -> return
+propagate    FileItem.getInputStream               receiver -> return
+propagate    DiskFileItem.getName                  receiver -> return
+propagate    DiskFileItem.getString                receiver -> return
+propagate    FileItemStream.getName                receiver -> return
+propagate    FileItemStream.openStream             receiver -> return
+propagate    FileItemInput.getName                 receiver -> return
+propagate    FileItemInput.getInputStream          receiver -> return
+clean        FileItem.getSize
+clean        FileItem.isFormField
+sink         FileItem.write                        arg0 path
+sink         DiskFileItem.write                    arg0 path
+returns      FileItem.getName                      String
+returns      DiskFileItem.getName                  String
 sink         RedirectView.<init>                   arg0 redirect
 sink         RedirectView.setUrl                   arg0 redirect
 sink         HttpHeaders.setLocation               arg0 redirect
