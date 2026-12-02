@@ -240,6 +240,7 @@ File paths from input that leave the directory meant for them.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/java:request-path-in-file-access` | recommended | warning | deep | security, cwe-22 | a file is opened, written or resolved at a path taken from an HTTP request without a check |
+| `tx0/java:zip-entry-path-traversal` | recommended | warning | fast | security, cwe-22 | a file is created from the name of an archive entry without checking that it stays in the target directory |
 
 #### Kotlin
 
@@ -605,6 +606,7 @@ Weak algorithms, keys and randomness, and TLS without verification.
 | `tx0/java:short-crypto-key` | recommended | warning | fast | security, cwe-326 | a key generator is set to a key size that can be broken |
 | `tx0/java:trust-all-certificates` | recommended | warning | fast | security, cwe-295 | a certificate or host name check accepts everything |
 | `tx0/java:weak-crypto-algorithm` | recommended | warning | fast | security, cwe-327, cwe-328 | a digest, cipher or protocol known to be broken is requested by name |
+| `tx0/java:jwt-without-verification` | strict | warning | fast | security, cwe-347 | the claims of a JSON Web Token are read without checking its signature |
 | `tx0/java:seeded-secure-random` | strict | warning | fast | security, cwe-336 | a `SecureRandom` gets a seed written in the source |
 | `tx0/java:unencrypted-url` | strict | warning | fast | security, cwe-319 | a connection address uses a protocol without encryption |
 
@@ -1016,6 +1018,7 @@ Credentials and keys written into code and files.
 | `tx0/java:hardcoded-database-key` | default | warning | fast | security, cwe-321 | an encrypted mobile database is opened with a key written into the code, which anyone with the app can read |
 | `tx0/java:hardcoded-credential` | recommended | warning | fast | security, cwe-798 | a password or secret is written in the source as a string literal |
 | `tx0/java:static-aws-key-pair` | recommended | warning | fast | security, cwe-798 | AWS credentials are built from a fixed access key and secret, which stay valid until someone revokes them |
+| `tx0/java:jwt-secret-in-code` | strict | warning | fast | security, cwe-798 | a JSON Web Token is signed or checked with a secret written in the code |
 | `tx0/java:sample-user-in-code` | strict | warning | fast | security, cwe-798 | a user with a password written in the code is made with `User.withDefaultPasswordEncoder()` |
 
 #### Kotlin
