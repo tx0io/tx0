@@ -421,9 +421,48 @@ fn missing_parent_constructor_call() {
     example(
         "missing-parent-constructor-call",
         r#"<?php
+class Base
+{
+    public function __construct()
+    {
+        $this->started = time();
+    }
+}
+
 class Child extends Base
 {
     public function __construct() // want "this constructor does not call `parent::__construct()`"
+    {
+        $this->ready = true;
+    }
+}
+
+abstract class Grant
+{
+    protected function issue()
+    {
+    }
+}
+
+class PasswordGrant extends Grant
+{
+    public function __construct()
+    {
+        $this->ttl = 3600;
+    }
+}
+
+class Service extends \Model\Element\Service
+{
+    public function __construct()
+    {
+        $this->ready = true;
+    }
+}
+
+class Extension extends \Twig\Extension\AbstractExtension
+{
+    public function __construct()
     {
         $this->ready = true;
     }
@@ -434,6 +473,14 @@ class Other extends Base
     public function __construct()
     {
         parent::__construct();
+    }
+}
+
+class Legacy extends Base
+{
+    public function __construct()
+    {
+        parent::Base();
     }
 }
 "#,
