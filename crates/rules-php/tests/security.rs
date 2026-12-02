@@ -22,6 +22,16 @@ function find($db, $pdo, $wpdb)
     return [$a, $b, $c, $d, $e];
 }
 
+function remote($host, $pdo, $handle)
+{
+    $ssh = new \phpseclib3\Net\SSH2($host);
+    $ssh->exec('deploy ' . $_GET['branch']);
+    $pdo->exec('DELETE FROM t WHERE id = ' . $_GET['id']); // want "request input from `$_GET` reaches the SQL query"
+    $handle->exec("UPDATE t SET a = '{$_GET['a']}'"); // want "request input from `$_GET` reaches the SQL query"
+    $sql = 'DELETE FROM t WHERE id = ' . $_GET['id'];
+    return $handle->exec($sql); // want "request input from `$_GET` reaches the SQL query"
+}
+
 function framework($request, $db)
 {
     return $db->whereRaw('name = ' . $request->input('name')); // want "request input from `$request->input('name')` reaches the SQL query"
