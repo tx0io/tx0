@@ -1,4 +1,4 @@
-use tx0_c::kind::{BINARY_EXPR, MINUS, PLUS};
+use tx0_c::kind::{BINARY_EXPR, PLUS};
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule, Triggers};
 

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_cpp::kind::{BINARY_EXPR, MINUS, PLUS};
+use tx0_cpp::kind::{BINARY_EXPR, PLUS};
 use tx0_rule::{Context, Rule};
 
 use super::{as_written, info, library_function};
