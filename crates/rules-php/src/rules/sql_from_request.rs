@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_php::kind::{METHOD_CALL, STATIC_CALL};
+use tx0_php::kind::{ARG_LIST, IDENT, METHOD_CALL, PROPERTY_FETCH, STATIC_CALL, VARIABLE};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::{info, report_input};
-use crate::syntax::{Call, calls, method_name, plain_name, variable_name};
+use crate::syntax::{Call, calls, method_name, only_assignment, plain_name, variable_name};
 
 /// `mysqli_query($db, "SELECT * FROM users WHERE id = $_GET[id]")`: an SQL query built
 /// from what the request sent lets the sender change the query. The query functions of
@@ -78,6 +78,64 @@ const DATABASE: [&str; 9] = [
     "affectingstatement",
 ];
 
+/// Whether an `exec` call runs SQL: its receiver is named like a database connection
+/// (`$pdo`, `$db`, `$conn`, `$this->db`, ...), or its text starts with an SQL keyword.
+fn database_exec(call: SyntaxNode<'_>) -> bool {
+    let receiver = call.first_child().map(|r| {
+        let name = match r.kind() {
+            PROPERTY_FETCH => {
+                r.child_tokens().filter(|t| t.kind() == IDENT).last().map(|t| t.text().to_vec())
+            }
+            _ => variable_name(r).map(|v| v.as_bytes().to_vec()),
+        };
+        name.unwrap_or_default().to_ascii_lowercase()
+    });
+    let database = receiver.is_some_and(|name| {
+        [b"pdo".as_slice(), b"db", b"dbh", b"conn", b"connection", b"mysqli", b"sqlite", b"database", b"sql"]
+            .iter()
+            .any(|w| name.starts_with(w) || name.ends_with(w))
+    });
+    let first = call.child(ARG_LIST).and_then(SyntaxNode::first_child);
+    // `$sql = 'DELETE FROM t WHERE id = ' . $id; $handle->exec($sql);`
+    let first = first.map(|a| if a.kind() == VARIABLE { only_assignment(a).unwrap_or(a) } else { a });
+    let text = first.and_then(|a| match crate::urls::parts(a).into_iter().next() {
+        Some(crate::urls::Part::Text(t)) => Some(t),
+        _ => None,
+    });
+    let sql = text.is_some_and(|t| {
+        let word: Vec<u8> = t
+            .iter()
+            .skip_while(|b| b.is_ascii_whitespace() || **b == b'(')
+            .take_while(|b| b.is_ascii_alphabetic())
+            .map(u8::to_ascii_uppercase)
+            .collect();
+        SQL_WORDS.contains(&word.as_slice())
+    });
+    database || sql
+}
+
+/// The keywords SQL statements start with.
+const SQL_WORDS: [&[u8]; 18] = [
+    b"SELECT",
+    b"INSERT",
+    b"UPDATE",
+    b"DELETE",
+    b"REPLACE",
+    b"CREATE",
+    b"DROP",
+    b"ALTER",
+    b"TRUNCATE",
+    b"WITH",
+    b"PRAGMA",
+    b"SET",
+    b"BEGIN",
+    b"COMMIT",
+    b"ROLLBACK",
+    b"GRANT",
+    b"VACUUM",
+    b"ATTACH",
+];
+
 /// The methods of Doctrine's DBAL connection that run SQL text, and the entity manager's
 /// `createQuery`, which takes DQL.
 const DOCTRINE: [&str; 11] = [
@@ -148,6 +206,11 @@ impl Rule for SqlFromRequest {
         let methods: Vec<_> = [METHOD_CALL, STATIC_CALL].into_iter().flat_map(|k| cx.nodes_of(k)).collect();
         for call in methods {
             let Some(name) = method_name(call) else { continue };
+            // `exec` also runs commands, as `$ssh->exec(...)` of phpseclib: it counts on a
+            // database object or with SQL text only.
+            if name == "exec" && !database_exec(call) {
+                continue;
+            }
             let sql = METHODS.contains(&name.as_str())
                 || DOCTRINE.contains(&name.as_str())
                 || DATABASE.contains(&name.as_str()) && on_database(call)
