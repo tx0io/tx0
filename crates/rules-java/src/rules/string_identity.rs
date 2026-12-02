@@ -18,7 +18,9 @@ use crate::types::STRING;
 /// characters. A comparison that is only a shortcut before
 /// `equals` on the same operands, as in `a == b || a.equals(b)`, is left alone, and so are
 /// comparisons in assertions. A string literal compared with the result of a method call is
-/// reported too: `==` with a literal compares references whatever the call returns.
+/// reported too: `==` with a literal compares references whatever the call returns. That
+/// form is left alone in test code and in the JDK's own packages, which intern such strings
+/// on purpose.
 pub(crate) struct StringIdentity(RuleInfo);
 
 impl StringIdentity {
@@ -57,7 +59,7 @@ impl Rule for StringIdentity {
                 .note("`equals` compares their characters")
                 .emit();
         }
-        for (expr, operator, left, right) in call_against_literal(cx) {
+        for (expr, operator, left, right) in call_against_literal(cx, &scopes) {
             if seen.contains(&expr.id()) {
                 continue;
             }
@@ -73,9 +75,12 @@ impl Rule for StringIdentity {
 /// call returns, `==` with a string literal compares references.
 fn call_against_literal<'a>(
     cx: &Context<'a>,
+    scopes: &Scopes<'_>,
 ) -> Vec<(SyntaxNode<'a>, &'a str, SyntaxNode<'a>, SyntaxNode<'a>)> {
     let mut out = Vec::new();
-    if !cx.text_has("\"") {
+    // Tests compare with literals on purpose, and the JDK's own classes intern the strings
+    // they compare, such as the fields of `Locale` and Swing's property names.
+    if !cx.text_has("\"") || cx.in_test_file() || jdk_package(scopes) {
         return out;
     }
     for expr in cx.nodes_of(BINARY_EXPR) {
@@ -116,5 +121,12 @@ fn constant(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
         }
         Element::Node(n) => after_eq && n.kind() == LITERAL,
         Element::Token(_) => false,
+    })
+}
+
+/// Whether the file is part of the JDK itself, by its package.
+fn jdk_package(scopes: &Scopes<'_>) -> bool {
+    scopes.package().is_some_and(|p| {
+        ["java.", "javax.", "sun.", "com.sun.", "jdk."].iter().any(|prefix| p.starts_with(prefix))
     })
 }
