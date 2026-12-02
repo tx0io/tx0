@@ -12,7 +12,7 @@ fn interpolation_without_holes_fix() {
         "class A { string F() => $\"plain\" + @$\"C:\\dir\" + $\"{{braces}}\"; }\n",
     );
     assert_eq!(text, "class A { string F() => \"plain\" + @\"C:\\dir\" + $\"{{braces}}\"; }\n");
-    assert_eq!(applicabilities, [Safe, Safe]);
+    assert_eq!(applicabilities, [Unsafe, Unsafe]);
 }
 
 #[test]
@@ -30,7 +30,7 @@ fn doubled_unary_fix() {
     let (text, applicabilities) =
         fixed("doubled-unary", "class A { bool F(bool a, int b) => !!a && ~~b > 0; }\n");
     assert_eq!(text, "class A { bool F(bool a, int b) => a && b > 0; }\n");
-    assert_eq!(applicabilities, [Safe, Safe]);
+    assert_eq!(applicabilities, [Unsafe, Unsafe]);
 }
 
 #[test]
@@ -38,7 +38,7 @@ fn empty_array_allocation_fix() {
     let (text, applicabilities) =
         fixed("empty-array-allocation", "using System;\nclass A { byte[] F() => new byte[0]; }\n");
     assert_eq!(text, "using System;\nclass A { byte[] F() => Array.Empty<byte>(); }\n");
-    assert_eq!(applicabilities, [Safe]);
+    assert_eq!(applicabilities, [Unsafe]);
     let (text, _) = fixed("empty-array-allocation", "class A { string[] F() => new string[0]; }\n");
     assert_eq!(text, "class A { string[] F() => System.Array.Empty<string>(); }\n");
 }
