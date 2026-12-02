@@ -56,10 +56,12 @@ impl Class {
     }
 
     /// Whether every member of the class is declared in its body: it has no parent class,
-    /// uses no traits, is not a trait itself, and has none of the magic methods that
-    /// answer for members that do not exist.
+    /// uses no traits, is not a trait itself, is not abstract (its subclasses may declare
+    /// what it uses), and has none of the magic methods that answer for members that do
+    /// not exist.
     pub(crate) fn closed(&self) -> bool {
         !self.extends
+            && !self.is_abstract
             && !self.uses_traits
             && !self.extended_here
             && self.kind != TRAIT_DECL
