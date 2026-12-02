@@ -51,3 +51,42 @@ class UserRepository
 "#,
     );
 }
+
+#[test]
+fn sql_from_strings_through_a_local() {
+    example(
+        "sql-from-strings",
+        r#"
+using System.Linq;
+using Microsoft.EntityFrameworkCore;
+
+class Reports
+{
+    int Count(ShopContext db, string table)
+    {
+        var sql = $"SELECT COUNT(*) AS Value FROM {table}";
+        return db.Database.SqlQueryRaw<int>(sql).Single(); // want "SQL text is built from strings"
+    }
+
+    int Delete(ShopContext db, string name)
+    {
+        string sql = "DELETE FROM Users WHERE Name = '" + name + "'";
+        return db.Database.ExecuteSqlRaw(sql); // want "SQL text is built from strings"
+    }
+
+    int Fixed(ShopContext db)
+    {
+        var sql = "SELECT COUNT(*) AS Value FROM Users";
+        return db.Database.SqlQueryRaw<int>(sql).Single();
+    }
+
+    int Changed(ShopContext db, string table)
+    {
+        var sql = $"SELECT COUNT(*) AS Value FROM {table}";
+        sql = "SELECT 1 AS Value";
+        return db.Database.SqlQueryRaw<int>(sql).Single();
+    }
+}
+"#,
+    );
+}

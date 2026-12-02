@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::{
     ARG, ARG_LIST, ASSIGN_EXPR, BINARY_EXPR, IDENT, INTERPOLATED_STRING, INTERPOLATION, INVOCATION_EXPR,
-    LITERAL, MEMBER_ACCESS, NAME_REF, OBJECT_CREATION,
+    LITERAL, MEMBER_ACCESS, NAME, NAME_REF, OBJECT_CREATION, VAR_DECLARATOR,
 };
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
@@ -14,10 +14,11 @@ use crate::types::{type_child, type_text};
 /// '" + name + "'")`, runs whatever SQL the values contain once one of them comes from
 /// outside. Parameters keep values out of the SQL. The places checked are the text argument of
 /// `new SqlCommand`, `OleDbCommand`, `NpgsqlCommand` and the like, assignments to
-/// `CommandText`, EF Core's `FromSqlRaw` and `ExecuteSqlRaw`, and the SQL argument of
+/// `CommandText`, EF Core's `FromSqlRaw`, `ExecuteSqlRaw` and `SqlQueryRaw`, and the SQL argument of
 /// Dapper's `Query`, `Execute` and their kind, where its text starts with an SQL keyword and
 /// puts a value where SQL takes one: after `=`, `LIKE` or `IN (`, or in quotes. Table and
-/// column names put together are left alone there.
+/// column names put together are left alone there. The text may also be a local variable
+/// assigned once, at its declaration.
 pub(crate) struct SqlFromStrings(RuleInfo);
 
 impl SqlFromStrings {
@@ -93,11 +94,28 @@ impl Rule for SqlFromStrings {
 }
 
 fn check(cx: &mut Context<'_>, text: SyntaxNode<'_>) {
-    if built(text) {
+    if built(text) || built_local(text).is_some_and(built) {
         cx.report(text, "SQL text is built from strings; values in it can change the statement")
             .note("pass values as parameters")
             .emit();
     }
+}
+
+/// The initializer of a local variable that a name refers to, when the variable is assigned
+/// nowhere else: `var sql = $"...";` before `FromSqlRaw(sql)`.
+fn built_local(expr: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
+    let expr = unparen(expr);
+    if expr.kind() != NAME_REF || !crate::syntax::is_local(expr) {
+        return None;
+    }
+    let name = expr.child_token(IDENT)?.text();
+    let declared = crate::types::declaration(expr, name)?;
+    let declarator = declared.parent().filter(|p| p.kind() == VAR_DECLARATOR)?;
+    let scope = declarator.parent()?.parent()?;
+    if crate::syntax::writes(scope, name) {
+        return None;
+    }
+    declarator.children().filter(|c| c.kind() != NAME).last()
 }
 
 /// Whether an expression concatenates a string literal with something that is not a
