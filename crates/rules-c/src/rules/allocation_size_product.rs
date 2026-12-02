@@ -1,4 +1,7 @@
-use tx0_c::kind::{BINARY_EXPR, DEFINE_DIRECTIVE, INT_LITERAL, NAME_REF, SIZEOF_EXPR, STAR};
+use tx0_c::kind::{
+    BINARY_EXPR, CONDITIONAL_EXPR, DEFINE_DIRECTIVE, FUNCTION_DEF, IF_STMT, INT_LITERAL, MINUS, NAME_REF,
+    PLUS, SIZEOF_EXPR, SLASH, STAR, WHILE_STMT,
+};
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
@@ -15,7 +18,11 @@ use crate::syntax::{operation, unparen};
 ///
 /// A product of constants and `sizeof` only is left alone, and so is one whose factors
 /// include the size of a character, which is 1 and multiplies nothing. A name counts as a
-/// constant when the file defines it as a macro of literals and operators only.
+/// constant when the file defines it as a macro of literals and operators only, or when it
+/// is written in capitals and the file declares no variable of that name, as `IOV_MAX`.
+/// A product whose factors a condition earlier in the function compares with a limit, as
+/// in `if (n > SIZE_MAX / sizeof(T))` or `if (width > JPEG_MAX_DIMENSION)`, is left alone
+/// as well.
 pub(crate) struct AllocationSizeProduct(RuleInfo);
 
 impl AllocationSizeProduct {
@@ -63,6 +70,7 @@ impl Rule for AllocationSizeProduct {
                 || unit(op.left)
                 || unit(op.right)
                 || !as_written(&scopes, call.node)
+                || checked_before(cx, call.node, size, &fixed)
             {
                 continue;
             }
@@ -77,16 +85,75 @@ impl Rule for AllocationSizeProduct {
     }
 }
 
-/// Whether a factor is a constant written with literals, `sizeof`, or macros of literals.
+/// Whether a factor is a constant written with literals, `sizeof`, or macros of literals,
+/// joined by arithmetic.
 fn fixed(node: SyntaxNode<'_>, scopes: &Scopes<'_>, defines: &[Define<'_>]) -> bool {
     let node = unparen(node);
     constant(node).is_some()
         || (node.kind() == BINARY_EXPR
             && operation(node).is_some_and(|o| {
-                o.op() == STAR && fixed(o.left, scopes, defines) && fixed(o.right, scopes, defines)
+                [STAR, PLUS, MINUS].contains(&o.op())
+                    && fixed(o.left, scopes, defines)
+                    && fixed(o.right, scopes, defines)
             }))
         || node.kind() == SIZEOF_EXPR
-        || (node.kind() == NAME_REF && literal_macro(node, scopes, defines))
+        || (node.kind() == NAME_REF
+            && (literal_macro(node, scopes, defines) || capital_constant(node, scopes)))
+}
+
+/// Whether a name in capitals, as `IOV_MAX`, names no variable of the file: a constant
+/// from a header.
+fn capital_constant(name: SyntaxNode<'_>, scopes: &Scopes<'_>) -> bool {
+    let text = name.text();
+    text.len() > 1
+        && text.iter().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'_')
+        && text.iter().any(u8::is_ascii_uppercase)
+        && !matches!(scopes.resolve(name), Target::Decl(_))
+}
+
+/// Whether a condition before the call in the same function compares a factor of the size
+/// that is not a constant with a limit: a name ending in `MAX` or a quotient, as in
+/// `if (n > SIZE_MAX / sizeof(T))`.
+fn checked_before(
+    cx: &Context<'_>,
+    call: SyntaxNode<'_>,
+    size: SyntaxNode<'_>,
+    fixed: &dyn Fn(SyntaxNode<'_>) -> bool,
+) -> bool {
+    let Some(function) = call.ancestors().find(|a| a.kind() == FUNCTION_DEF) else { return false };
+    let mut factors: Vec<&[u8]> = Vec::new();
+    let mut pending = vec![size];
+    while let Some(node) = pending.pop() {
+        let node = unparen(node);
+        match operation(node).filter(|o| node.kind() == BINARY_EXPR && o.op() == STAR) {
+            Some(o) => pending.extend([o.left, o.right]),
+            None if !fixed(node) => factors.extend(
+                std::iter::once(node)
+                    .chain(node.descendants())
+                    .filter(|n| n.kind() == NAME_REF)
+                    .map(SyntaxNode::text),
+            ),
+            None => {}
+        }
+    }
+    if factors.is_empty() {
+        return false;
+    }
+    let start = call.text_range().start;
+    function.descendants().filter(|n| n.text_range().end <= start).any(|n| {
+        let condition = match n.kind() {
+            k if k == IF_STMT || k == WHILE_STMT => n.first_child(),
+            k if k == CONDITIONAL_EXPR => n.first_child(),
+            _ => None,
+        };
+        condition.is_some_and(|c| {
+            let text = cx.text_of(c);
+            let limit = text.contains("MAX")
+                || c.descendants()
+                    .any(|d| operation(d).is_some_and(|o| d.kind() == BINARY_EXPR && o.op() == SLASH));
+            limit && c.descendants().filter(|d| d.kind() == NAME_REF).any(|d| factors.contains(&d.text()))
+        })
+    })
 }
 
 /// Whether a name is a macro that every definition of it in the file makes a constant of

@@ -8,6 +8,9 @@ use super::info;
 /// gets its own external definition, and linking two of them fails with a duplicate
 /// symbol, or, with common symbols allowed, picks one silently. The definition belongs in
 /// a source file, or the function should be `static inline`.
+///
+/// A function whose type is written with a macro, as in `LOCAL(void) name(...)`, is left
+/// alone: the macro may make it `static`.
 pub(crate) struct HeaderDefinesFunction(RuleInfo);
 
 impl HeaderDefinesFunction {
@@ -50,6 +53,14 @@ impl Rule for HeaderDefinesFunction {
         for def in found {
             let Some((name, node)) = super::defined_name(def) else { continue };
             if !name.bytes().any(|b| b.is_ascii_lowercase()) {
+                continue;
+            }
+            // `LOCAL(void) name(...)`: a macro before the name, which may say `static`.
+            let head = &cx.text()[def.text_range().start as usize..node.text_range().start as usize];
+            let macro_before = def.prev_sibling().is_some_and(|p| {
+                p.kind() == tx0_c::kind::MACRO_INVOCATION && !cx.text_of(p).trim_end().ends_with(';')
+            });
+            if head.contains('(') || macro_before {
                 continue;
             }
             cx.report(node, format!("`{name}` is defined in a header without `static` or `inline`")).emit();

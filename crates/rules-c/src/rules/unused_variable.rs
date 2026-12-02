@@ -4,14 +4,16 @@ use tx0_rule::{Context, Rule};
 
 use super::info;
 use crate::facts::function_of;
+use crate::macros::MacroWords;
 use crate::syntax::recovered;
 
 /// `int unused;`: a variable the function never mentions again is noise, and often a sign
 /// that code meant to use it uses another variable.
 ///
 /// The name must occur nowhere else in the function, also not in macros or in branches of
-/// conditional directives that are not read, and the declaration must not be marked as
-/// possibly unused or bound to a register.
+/// conditional directives that are not read, nor in the body of a macro of the file that
+/// the function uses, which may use it where it expands, and the declaration must not be
+/// marked as possibly unused or bound to a register.
 pub(crate) struct UnusedVariable(RuleInfo);
 
 impl UnusedVariable {
@@ -70,9 +72,10 @@ impl Rule for UnusedVariable {
             }
             candidates.push((init, function));
         }
+        let macros = if candidates.is_empty() { MacroWords::default() } else { MacroWords::of(cx) };
         let mut start = 0;
         while start < candidates.len() {
-            let function = candidates[start].1;
+            let function: tx0_syntax::SyntaxNode<'_> = candidates[start].1;
             let end = start + candidates[start..].iter().take_while(|c| c.1 == function).count();
             let group = &candidates[start..end];
             start = end;
@@ -83,7 +86,7 @@ impl Rule for UnusedVariable {
             for (init, _) in group {
                 let Some(name) = declared_name(*init) else { continue };
                 let Ok(index) = names.binary_search(&name) else { continue };
-                if counts[index] > 1 {
+                if counts[index] > 1 || macros.mention_in(name, function) {
                     continue;
                 }
                 let variable = String::from_utf8_lossy(name).into_owned();

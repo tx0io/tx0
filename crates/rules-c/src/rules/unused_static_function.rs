@@ -10,7 +10,9 @@ use crate::syntax::recovered;
 ///
 /// Only source files count, not headers, and not `inline` functions or ones marked as
 /// possibly unused; the name must occur nowhere else in the code of the file, also not in
-/// macros or in branches of conditional directives that are not read.
+/// macros or in branches of conditional directives that are not read, and no macro may
+/// build it by token pasting, as `test_read_##EXT` builds `test_read_BMP`. A file that
+/// includes another C source file is left out, since that code may call them.
 pub(crate) struct UnusedStaticFunction(RuleInfo);
 
 impl UnusedStaticFunction {
@@ -37,7 +39,7 @@ impl Rule for UnusedStaticFunction {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !super::has_extension(cx.path(), "c") {
+        if !super::has_extension(cx.path(), "c") || crate::macros::includes_source(cx) {
             return;
         }
         let defs: Vec<_> = cx
@@ -57,6 +59,7 @@ impl Rule for UnusedStaticFunction {
         names.sort_unstable();
         names.dedup();
         let counts = super::unused_label::uses(cx.tree(), &names);
+        let macros = crate::macros::MacroWords::of(cx);
         for def in defs {
             let Some((name, at)) = defined_name(def) else { continue };
             let Ok(index) = names.binary_search(&at.text()) else { continue };
@@ -65,7 +68,9 @@ impl Rule for UnusedStaticFunction {
                 continue;
             };
             if counts[index] > 1
-                || head.contains("used")
+                || macros.pasted(at.text())
+                || head.contains("unused")
+                || head_tokens_mention_used(def)
                 || recovered(def)
                 || def.parent().is_none_or(|p| p.kind() != tx0_c::kind::TRANSLATION_UNIT)
             {
@@ -74,4 +79,13 @@ impl Rule for UnusedStaticFunction {
             cx.report(at, format!("the static function `{name}` is never used")).emit();
         }
     }
+}
+
+/// Whether a token of the head of a definition, before its body, says `used`, `unused` or
+/// `maybe_unused`, as an attribute or a macro does.
+fn head_tokens_mention_used(def: tx0_syntax::SyntaxNode<'_>) -> bool {
+    let body = def.children().last().map_or(def.text_range().end, |b| b.text_range().start);
+    def.tokens()
+        .take_while(|t| t.text_range().start < body)
+        .any(|t| t.text().windows(4).any(|w| w == b"used"))
 }

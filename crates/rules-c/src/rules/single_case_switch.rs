@@ -7,7 +7,8 @@ use crate::syntax::has_directive;
 
 /// `switch (kind) { case LEAF: return 1; }`: a switch with one case, with or without a
 /// `default`, is an `if` or an `if`-`else` written at more length, and the `break` it
-/// needs can be forgotten.
+/// needs can be forgotten. A switch with a macro used as a statement without `;` in its body
+/// is left alone, since the macro may expand to more labels.
 pub(crate) struct SingleCaseSwitch(RuleInfo);
 
 impl SingleCaseSwitch {
@@ -40,7 +41,12 @@ impl Rule for SingleCaseSwitch {
     fn check(&self, cx: &mut Context<'_>) {
         for switch in cx.nodes_of(SWITCH_STMT) {
             let Some(body) = switch.children().last() else { continue };
-            if has_directive(body) {
+            // A macro used as a statement without `;` may expand to more `case` labels.
+            let macro_cases = body.descendants().any(|n| {
+                n.kind() == tx0_c::kind::MACRO_STMT
+                    && n.ancestors().find(|a| a.kind() == SWITCH_STMT) == Some(switch)
+            });
+            if has_directive(body) || macro_cases {
                 continue;
             }
             let cases = body
