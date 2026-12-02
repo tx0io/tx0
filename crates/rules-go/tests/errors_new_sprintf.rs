@@ -46,11 +46,15 @@ func (fake) Sprintf(string, ...any) string { return "" }
 #[test]
 fn fixes_call_errorf() {
     let cases = [
-        (r#"errors.New(fmt.Sprintf("%s: %d", s, n))"#, r#"fmt.Errorf("%s: %d", s, n)"#, Applicability::Safe),
+        (
+            r#"errors.New(fmt.Sprintf("%s: %d", s, n))"#,
+            r#"fmt.Errorf("%s: %d", s, n)"#,
+            Applicability::Unsafe,
+        ),
         (
             r#"errors.New(fmt.Sprintf("a" + "%v", args...))"#,
             r#"fmt.Errorf("a" + "%v", args...)"#,
-            Applicability::Safe,
+            Applicability::Unsafe,
         ),
         (r#"errors.New(fmt.Sprintf("%w", err))"#, r#"fmt.Errorf("%w", err)"#, Applicability::Unsafe),
         ("errors.New(fmt.Sprintf(format, n))", "fmt.Errorf(format, n)", Applicability::Unsafe),

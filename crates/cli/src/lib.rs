@@ -81,9 +81,10 @@ commands:
                          0 shows all
     --root DIR           the root of the tree; by default the nearest directory above
                          the first PATH with tx0.toml or .git
-  fix [PATH...]         apply the fixes that keep behaviour; --tier, --profile and --use
-                         choose the rules as for check
-    --unsafe             also apply fixes that may change behaviour
+  fix [PATH...]         apply the safe fixes, which only rules of tier default have;
+                         --tier, --profile and --use choose the rules as for check
+    --unsafe             also apply fixes that may change behaviour, which includes
+                         every fix of a rule outside tier default
     --finding ID         apply the fix of this finding only; may be repeated; an unsafe
                          fix needs --unsafe as well
     --dry-run            write nothing

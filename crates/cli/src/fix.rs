@@ -14,6 +14,7 @@ use tx0_diagnostics::{
     Applicability, Edit, Finding, Paint, apply_edits, edit_hunks, link, paint, unified_diff,
 };
 use tx0_fingerprint::Fingerprint;
+use tx0_rule::LanguagePack;
 
 use crate::check::{Checked, Tree, checker};
 use crate::console::{Console, count, plural};
@@ -274,7 +275,7 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
         let mut changed = Vec::new();
         for (path, list) in &findings {
             let Some(text) = texts.get(path) else { continue };
-            let errors = syntax_errors(tree, path, text);
+            let mut guard = SyntaxGuard::new(tree.checker.packs(), path, text);
             let mut chosen: Vec<Edit> = Vec::new();
             let mut count = 0;
             for finding in list {
@@ -294,10 +295,13 @@ pub(crate) fn compute(tree: &Tree<'_>, target: &Target, options: &Options<'_>) -
                 }
                 let mut candidate = chosen.clone();
                 candidate.extend(fix.edits.iter().cloned());
-                let Ok(candidate_text) = apply_edits(text, &candidate) else { continue };
-                if syntax_errors(tree, path, &candidate_text) > errors {
-                    broken.insert(key, finding.rule.clone());
-                    continue;
+                match guard.apply(&candidate) {
+                    Guarded::Invalid => continue,
+                    Guarded::Breaks => {
+                        broken.insert(key, finding.rule.clone());
+                        continue;
+                    }
+                    Guarded::Parses(_) => {}
                 }
                 chosen = candidate;
                 count += 1;
@@ -374,14 +378,87 @@ fn skip_unnamed(fixed: &mut Fixed, checked: &Checked, broken: &BTreeMap<(String,
 const BREAKS_SYNTAX: &str =
     "its fix would break the syntax of the file; this is a bug in the rule, please report it";
 
-/// The syntax errors the language of `path` finds in `text`.
-fn syntax_errors(tree: &Tree<'_>, path: &str, text: &str) -> usize {
-    tree.checker
-        .packs()
-        .iter()
-        .find(|p| p.handles(path))
-        .map_or(0, |p| (p.parse)(text.as_bytes()).errors().len())
+/// Tells whether edits add syntax errors to the text of a file, in the language of the
+/// file. Every way tx0 applies or offers a fix asks it first (`tx0 fix`, the `fix` tool, the
+/// hook, code actions), so a fix that does not parse is never written, whatever its rule
+/// says about it.
+pub(crate) struct SyntaxGuard<'p, 't> {
+    pack: Option<&'p LanguagePack>,
+    text: &'t str,
+    /// The syntax errors of `text`, once asked for.
+    errors: Option<usize>,
 }
+
+/// What applying edits through a [`SyntaxGuard`] gives.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum Guarded {
+    /// The new text, with no more syntax errors than the old one.
+    Parses(String),
+    /// The new text has more syntax errors than the old one.
+    Breaks,
+    /// The edits overlap or fall outside the text.
+    Invalid,
+}
+
+impl<'p, 't> SyntaxGuard<'p, 't> {
+    pub(crate) fn new(packs: &'p [LanguagePack], path: &str, text: &'t str) -> Self {
+        Self { pack: packs.iter().find(|p| p.handles(path)), text, errors: None }
+    }
+
+    pub(crate) fn apply(&mut self, edits: &[Edit]) -> Guarded {
+        let Ok(new) = apply_edits(self.text, edits) else { return Guarded::Invalid };
+        let Some(pack) = self.pack else { return Guarded::Parses(new) };
+        let errors = |text: &str| (pack.parse)(text.as_bytes()).errors().len();
+        let before = *self.errors.get_or_insert_with(|| errors(self.text));
+        if errors(&new) > before { Guarded::Breaks } else { Guarded::Parses(new) }
+    }
+
+    /// Whether `edits` cannot be applied or add syntax errors.
+    pub(crate) fn rejects(&mut self, edits: &[Edit]) -> bool {
+        !matches!(self.apply(edits), Guarded::Parses(_))
+    }
+}
+
+/// The findings at `shown` whose fix cannot be applied to the text of its file or adds
+/// syntax errors to it, for outputs that show fixes for an agent or a person to apply by
+/// hand. They are shown [`without_fix`].
+pub(crate) fn broken_fixes(
+    packs: &[LanguagePack],
+    findings: &[Finding],
+    shown: impl IntoIterator<Item = usize>,
+    text_of: impl Fn(&str) -> Option<String>,
+) -> BTreeSet<usize> {
+    let mut by_path: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for at in shown {
+        if let Some(finding) = findings.get(at)
+            && finding.fix.as_ref().is_some_and(|f| f.applicability != Applicability::Suggestion)
+        {
+            by_path.entry(finding.path.as_str()).or_default().push(at);
+        }
+    }
+    let mut broken = BTreeSet::new();
+    for (path, list) in by_path {
+        let Some(text) = text_of(path) else { continue };
+        let mut guard = SyntaxGuard::new(packs, path, &text);
+        broken.extend(
+            list.into_iter().filter(|&at| findings[at].fix.as_ref().is_some_and(|f| guard.rejects(&f.edits))),
+        );
+    }
+    broken
+}
+
+/// A finding whose fix does not parse, as it is shown: without the fix, with a note that
+/// says why.
+pub(crate) fn without_fix(finding: &Finding) -> Finding {
+    let mut shown = finding.clone();
+    shown.fix = None;
+    shown.notes.push(BROKEN_FIX_NOTE.into());
+    shown
+}
+
+/// The note on a finding whose fix was taken off because it does not parse.
+pub(crate) const BROKEN_FIX_NOTE: &str =
+    "the fix of this rule would break the syntax of the file here, so it is not offered";
 
 #[cfg(test)]
 mod tests {
@@ -411,7 +488,9 @@ mod tests {
         let checker = checker();
         let tree = Tree::open(&root, &checker, &context, &crate::check::Choice::default()).unwrap();
         let target = Target { root: root.clone(), scope: Vec::new() };
-        let fixed = compute(&tree, &target, &Options::default()).unwrap();
+        // The fix is of a rule outside tier default, so unsafe.
+        let options = Options { unsafe_too: true, ..Options::default() };
+        let fixed = compute(&tree, &target, &options).unwrap();
         assert_eq!(fixed.total(), 1, "{:?}", fixed.skipped);
         // An editor saves another text before the fix is written.
         let other = "value = 1\nprint(value)\n";
@@ -420,7 +499,7 @@ mod tests {
         assert_eq!(fs::read_to_string(root.join("z.py")).unwrap(), other);
         // Unchanged, the fix is written, and nothing else is left in the directory.
         fs::write(root.join("z.py"), BEFORE).unwrap();
-        let fixed = compute(&tree, &target, &Options::default()).unwrap();
+        let fixed = compute(&tree, &target, &options).unwrap();
         write(&tree, &fixed).unwrap();
         assert_eq!(fs::read_to_string(root.join("z.py")).unwrap(), "x = \"hello\"\n");
         let names: Vec<_> = fs::read_dir(&root).unwrap().map(|e| e.unwrap().file_name()).collect();
@@ -442,8 +521,81 @@ mod tests {
         let checker = checker();
         let tree = Tree::open(&root, &checker, &context, &crate::check::Choice::default()).unwrap();
         let target = Target { root: root.clone(), scope: Vec::new() };
-        let fixed = compute(&tree, &target, &Options::default()).unwrap();
+        let options = Options { unsafe_too: true, ..Options::default() };
+        let fixed = compute(&tree, &target, &options).unwrap();
         assert_eq!(fixed.total(), 0, "{:?}", fixed.texts);
         assert_eq!(fixed.skipped, [("p.go (tx0/go:negated-equality)".to_owned(), BREAKS_SYNTAX.to_owned())]);
+    }
+
+    fn finding(path: &str, edits: &[(u32, u32, &str)]) -> Finding {
+        Finding {
+            rule: "tx0/go:x".into(),
+            severity: tx0_diagnostics::Severity::Warning,
+            path: path.into(),
+            span: tx0_diagnostics::Span::new(0, 0),
+            message: String::new(),
+            labels: Vec::new(),
+            notes: Vec::new(),
+            fix: Some(tx0_diagnostics::Fix {
+                description: String::new(),
+                applicability: Applicability::Unsafe,
+                edits: edits
+                    .iter()
+                    .map(|(s, e, r)| Edit {
+                        span: tx0_diagnostics::Span::new(*s, *e),
+                        replacement: (*r).into(),
+                    })
+                    .collect(),
+            }),
+            identity: tx0_diagnostics::identity("tx0/go:x", "", "", 0),
+        }
+    }
+
+    // `func f(a string, b ...string)`: the parameter list of a variadic function.
+    const VARIADIC: &str = "package p\n\nfunc f(a string, b ...string) {}\n";
+
+    #[test]
+    fn the_guard_rejects_edits_that_add_syntax_errors() {
+        let checker = checker();
+        let mut guard = SyntaxGuard::new(checker.packs(), "p.go", VARIADIC);
+        // Removing the closing parenthesis of the parameters does not parse.
+        let close = u32::try_from(VARIADIC.find(") {").unwrap()).unwrap();
+        assert_eq!(
+            guard.apply(&[Edit {
+                span: tx0_diagnostics::Span::new(close, close + 1),
+                replacement: String::new()
+            }]),
+            Guarded::Breaks
+        );
+        // Renaming a parameter does.
+        let a = u32::try_from(VARIADIC.find("a string").unwrap()).unwrap();
+        let renamed =
+            guard.apply(&[Edit { span: tx0_diagnostics::Span::new(a, a + 1), replacement: "x".into() }]);
+        assert_eq!(renamed, Guarded::Parses(VARIADIC.replace("a string", "x string")));
+        assert_eq!(
+            guard.apply(&[Edit { span: tx0_diagnostics::Span::new(0, 999), replacement: String::new() }]),
+            Guarded::Invalid
+        );
+        // A file no pack handles is not parsed.
+        let mut other = SyntaxGuard::new(checker.packs(), "notes.unknown", "(");
+        assert!(!other.rejects(&[Edit { span: tx0_diagnostics::Span::new(0, 1), replacement: "((".into() }]));
+    }
+
+    #[test]
+    fn shown_fixes_that_break_the_syntax_are_found_and_shown_with_a_note() {
+        let checker = checker();
+        let close = u32::try_from(VARIADIC.find(") {").unwrap()).unwrap();
+        let a = u32::try_from(VARIADIC.find("a string").unwrap()).unwrap();
+        let findings = vec![
+            finding("p.go", &[(close, close + 1, "")]),
+            finding("p.go", &[(a, a + 1, "x")]),
+            finding("p.go", &[(close, close + 1, "")]),
+        ];
+        // The third is not shown, so it is not looked at.
+        let broken = broken_fixes(checker.packs(), &findings, [0, 1], |_| Some(VARIADIC.to_owned()));
+        assert_eq!(broken.into_iter().collect::<Vec<_>>(), [0]);
+        let shown = without_fix(&findings[0]);
+        assert!(shown.fix.is_none());
+        assert_eq!(shown.notes, [BROKEN_FIX_NOTE]);
     }
 }

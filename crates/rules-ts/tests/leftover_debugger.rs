@@ -22,6 +22,6 @@ use tx0_diagnostics::Applicability;
 #[test]
 fn leftover_debugger_fixes() {
     let (out, applicabilities) = fixes::fixed("leftover-debugger", "f();\ndebugger;\ng();\n");
-    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
     assert_eq!(out, "f();\n\ng();\n");
 }

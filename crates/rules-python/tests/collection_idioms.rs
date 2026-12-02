@@ -282,7 +282,7 @@ def lookup(d, key):
     );
     assert_eq!(
         fixed("get-with-none-default", "x = d.get(k, None)\n"),
-        ("x = d.get(k)\n".to_owned(), vec![Applicability::Safe])
+        ("x = d.get(k)\n".to_owned(), vec![Applicability::Unsafe])
     );
 }
 

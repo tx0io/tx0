@@ -36,8 +36,10 @@ use tx0_diagnostics::{Finding, LineIndex, Severity, Span};
 use tx0_json::build::{num, obj, text};
 use tx0_json::{Number, Value};
 use tx0_rpc::{Error as RpcError, HeaderReader, Id, Message, codes, write_header_framed};
+use tx0_rule::LanguagePack;
 
 use crate::check::{CONFIG_FILE, load_config, server_checker};
+use crate::fix::SyntaxGuard;
 use crate::{Context, Error};
 
 /// Documents whose last analysis took less than this are analysed as soon as they change.
@@ -496,9 +498,13 @@ impl Server {
                         self.waiting.push_back(Waiting { id, uri, ticket, params });
                         return;
                     }
-                    Some(document) => {
-                        Ok(code_actions(&uri, &document.text, &document.findings, params.as_ref()))
-                    }
+                    Some(document) => Ok(code_actions(
+                        self.checker.packs(),
+                        &uri,
+                        &document.text,
+                        &document.findings,
+                        params.as_ref(),
+                    )),
                     None => Ok(Value::Array(Vec::new())),
                 }
             }
@@ -743,7 +749,8 @@ impl Server {
             std::mem::take(&mut self.waiting).into_iter().partition(|w| w.ticket == job.ticket);
         self.waiting = rest;
         for waiting in answered {
-            let actions = code_actions(&job.uri, &job.text, &findings, waiting.params.as_ref());
+            let actions =
+                code_actions(self.checker.packs(), &job.uri, &job.text, &findings, waiting.params.as_ref());
             out.push(Message::Response { id: Some(waiting.id), result: Ok(actions) });
         }
         if current {
@@ -772,14 +779,26 @@ impl Server {
     }
 }
 
-/// The quick fixes of the findings of `text` within the range a request asks about.
-fn code_actions(uri: &str, text_of_file: &str, findings: &[Finding], params: Option<&Value>) -> Value {
+/// The quick fixes of the findings of `text` within the range a request asks about. A fix
+/// that would add syntax errors to the document is not offered.
+fn code_actions(
+    packs: &[LanguagePack],
+    uri: &str,
+    text_of_file: &str,
+    findings: &[Finding],
+    params: Option<&Value>,
+) -> Value {
     let index = LineIndex::new(text_of_file);
     let wanted = params.and_then(|p| p.get("range")).and_then(|r| read_range(r, &index, text_of_file));
     let mut actions = Vec::new();
+    let mut guard = None;
     for finding in findings {
         let Some(fix) = &finding.fix else { continue };
         if wanted.is_some_and(|w| finding.span.end < w.start || finding.span.start > w.end) {
+            continue;
+        }
+        let guard = guard.get_or_insert_with(|| SyntaxGuard::new(packs, &finding.path, text_of_file));
+        if guard.rejects(&fix.edits) {
             continue;
         }
         let edits = fix
@@ -990,5 +1009,46 @@ mod uri_tests {
         assert_eq!(path_of(inside, Path::new(root)).as_deref(), Some("src/a.go"));
         assert_eq!(path_of(outside, Path::new(root)), None);
         assert_eq!(path_of("untitled:Untitled-1", Path::new(root)), None);
+    }
+}
+
+#[cfg(test)]
+mod action_tests {
+    use tx0_diagnostics::{Applicability, Edit, Finding, Fix, Severity, Span};
+
+    use super::code_actions;
+
+    fn finding(edit: Edit) -> Finding {
+        Finding {
+            rule: "tx0/go:x".into(),
+            severity: Severity::Warning,
+            path: "p.go".into(),
+            span: Span::new(0, 1),
+            message: String::new(),
+            labels: Vec::new(),
+            notes: Vec::new(),
+            fix: Some(Fix {
+                description: "change it".into(),
+                applicability: Applicability::Unsafe,
+                edits: vec![edit],
+            }),
+            identity: tx0_diagnostics::identity("tx0/go:x", "", "", 0),
+        }
+    }
+
+    #[test]
+    fn fixes_that_would_break_the_syntax_are_not_offered() {
+        let text = "package p\n\nfunc f(a string, b ...string) {}\n";
+        let close = u32::try_from(text.find(") {").unwrap()).unwrap();
+        let a = u32::try_from(text.find("a string").unwrap()).unwrap();
+        let findings = [
+            finding(Edit { span: Span::new(close, close + 1), replacement: String::new() }),
+            finding(Edit { span: Span::new(a, a + 1), replacement: "x".into() }),
+        ];
+        let checker = crate::check::checker();
+        let actions = code_actions(checker.packs(), "file:///p.go", text, &findings, None);
+        let tx0_json::Value::Array(actions) = actions else { panic!("not a list: {actions:?}") };
+        assert_eq!(actions.len(), 1, "{actions:?}");
+        assert!(format!("{:?}", actions[0]).contains("\"x\""), "{actions:?}");
     }
 }
