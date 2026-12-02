@@ -17,6 +17,13 @@ def check(value, other):
         pass
     if value is None or value is not None or value == other:
         pass
+
+
+# mealie: `is not None` here would be a plain True, and the query would return every user
+def unlocked(session, user_id):
+    session.execute(select(User).where(User.locked_at != None))  # noqa: E711
+    session.query(User).filter(User.id == user_id, or_(User.group == None, User.admin == True))
+    return users.select().where(users.c.deleted_at == None)
 "#,
     );
 }

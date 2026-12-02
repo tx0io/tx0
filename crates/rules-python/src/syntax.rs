@@ -198,6 +198,57 @@ pub(crate) fn two_children(node: SyntaxNode<'_>) -> Option<(SyntaxNode<'_>, Synt
     children.next().is_none().then_some(pair)
 }
 
+/// Whether a comparison builds a query expression of an ORM such as `SQLAlchemy` rather than
+/// a Python truth value: it stands in the arguments of `.where(...)`, `.filter(...)`,
+/// `and_(...)` and the like, or an operand is a column, such as `User.locked_at` or
+/// `table.c.name`. There `x == None` must stay as written, since `x is None` is a plain
+/// `False` and the query would return every row.
+pub(crate) fn builds_query(compare: SyntaxNode<'_>) -> bool {
+    const BUILDERS: [&[u8]; 16] = [
+        b"where",
+        b"filter",
+        b"filter_by",
+        b"having",
+        b"join",
+        b"outerjoin",
+        b"on",
+        b"exclude",
+        b"and_",
+        b"or_",
+        b"not_",
+        b"case",
+        b"select",
+        b"query",
+        b"update",
+        b"delete",
+    ];
+    let column = |operand: SyntaxNode<'_>| {
+        let text = unparen(operand).text();
+        let model_attribute = text.first().is_some_and(u8::is_ascii_uppercase)
+            && text.contains(&b'.')
+            && text.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_' || *b == b'.');
+        model_attribute || text.windows(3).any(|w| w == b".c.") || text.windows(9).any(|w| w == b".columns.")
+    };
+    if compare.children().any(column) {
+        return true;
+    }
+    for ancestor in compare.ancestors().skip(1) {
+        let kind = ancestor.kind();
+        if kind == tx0_python::kind::FUNCTION_DEF || kind == tx0_python::kind::LAMBDA_EXPR {
+            return false;
+        }
+        if kind != tx0_python::kind::CALL_EXPR {
+            continue;
+        }
+        let Some(callee) = ancestor.first_child() else { continue };
+        let name = callee.text().rsplit(|&b| b == b'.').next().unwrap_or_default();
+        if BUILDERS.contains(&name) {
+            return true;
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::part_value;

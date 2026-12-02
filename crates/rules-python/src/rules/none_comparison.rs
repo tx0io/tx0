@@ -11,7 +11,9 @@ use crate::syntax::unparen;
 /// while `==` asks the other operand, whose `__eq__` may answer differently.
 ///
 /// The fix writes `is` or `is not`. It is unsafe, because for some values the answers
-/// differ on purpose: arrays and data frames compare element by element.
+/// differ on purpose: arrays and data frames compare element by element. Comparisons that
+/// build a query of an ORM (`select(User).where(User.locked_at != None)`) are left alone:
+/// there `is not None` would be a plain `True` and the query would return every row.
 pub(crate) struct NoneComparison(RuleInfo);
 
 impl NoneComparison {
@@ -54,6 +56,9 @@ impl Rule for NoneComparison {
                 let left = elements[..at].iter().rev().find_map(|e| e.into_node());
                 let right = elements[at + 1..].iter().find_map(|e| e.into_node());
                 if !left.into_iter().chain(right).any(is_none) {
+                    continue;
+                }
+                if crate::syntax::builds_query(compare) {
                     continue;
                 }
                 let range = op.text_range();

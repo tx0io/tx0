@@ -46,6 +46,9 @@ impl Rule for BoolLiteralComparison {
             if *op != EQ_EQ && *op != BANG_EQ {
                 continue;
             }
+            if crate::syntax::builds_query(compare) {
+                continue;
+            }
             let literal = compare.children().map(unparen).find(|c| {
                 c.kind() == LITERAL
                     && c.first_token().is_some_and(|t| t.kind() == TRUE_KW || t.kind() == FALSE_KW)

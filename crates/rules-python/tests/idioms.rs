@@ -192,6 +192,11 @@ def check(done, flag):
     if flag != False:  # want "comparing with `False` restates the truth test"
         return 2
     return done is True or done == 1
+
+
+def admins(session):
+    # a query of an ORM: `User.admin` is a column, and `is True` would be a plain False
+    return session.query(User).filter(User.admin == True).where(active == False)
 "#,
     );
 }
