@@ -373,3 +373,27 @@ fn bidi_control_character_example() {
         "package p\n\nfunc f(admin bool) bool {\n\t/* \u{202e} } if admin { */ // want \"U+202E\"\n\t/* a plain comment */\n\treturn admin\n}\n",
     );
 }
+
+#[test]
+fn tls_verification_disabled_next_to_imports_with_a_version() {
+    // an import with a major version used to hide every finding of the file
+    example(
+        "tls-verification-disabled",
+        r#"package p
+
+import (
+	"crypto/tls"
+
+	"github.com/golang-jwt/jwt/v5"
+	"github.com/redis/go-redis/v9"
+	"gopkg.in/yaml.v3"
+)
+
+var _ = jwt.SigningMethodHS256
+var _ = redis.Nil
+var _ = yaml.Marshal
+
+var C = &tls.Config{InsecureSkipVerify: true} // want "certificate verification is turned off"
+"#,
+    );
+}

@@ -97,14 +97,30 @@ import (
 func f() {
 	fmt/*import fmt*/.Println(str/*import strings*/.ToUpper("x"))
 	_ = v1/*import k8s.io/api/core/v1*/.Pod{}
-	_ = mod/*unknown*/.X
+	_ = mod/*import example.com/mod/v2*/.X
 	_ = v2/*unknown*/.X
-	_ = yaml/*unknown*/.Marshal
+	_ = yaml/*import gopkg.in/yaml.v3*/.Marshal
 	_ = strings/*unknown*/.ToUpper
 	_ = embed/*unknown*/.FS{}
 	var b fmt/*import fmt*/.Stringer
 	_ = b/*20*/
-	_ = len/*unknown*/
+	_ = len/*builtin*/
+}
+"#,
+    );
+}
+
+#[test]
+fn an_import_without_a_known_name_keeps_the_universe() {
+    // the tester's case: `go-isatty` gives no name, and `true` must stay the constant
+    check(
+        r#"package p
+
+import "github.com/mattn/go-isatty"
+
+func f() {
+	_ = true/*builtin*/
+	_ = len/*builtin*/("x")
 }
 "#,
     );

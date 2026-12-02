@@ -334,21 +334,28 @@ pub(crate) fn import_path(spec: SyntaxNode<'_>) -> Option<&[u8]> {
     text.get(1..text.len().checked_sub(1)?)
 }
 
-/// The name an import declares when it has no explicit name: the last element of its
-/// path. Unless an import gives a name, the name is the one in the package clause of the
-/// imported package, which by convention is the last element of the path. That does not
-/// hold for a major version suffix such as `/v2`, or when the element is not an
-/// identifier, as in `gopkg.in/yaml.v3`; those names are not known.
+/// The name an import declares when it has no explicit name. That name is the one in the
+/// package clause of the imported package, which by convention is the last element of the
+/// path. For a major version suffix (`github.com/golang-jwt/jwt/v5`, `gopkg.in/yaml.v3`)
+/// the convention is the element before the version, as tools that add imports assume too.
+/// An element that is not an identifier after that, as in `go-isatty`, gives no name.
 pub(crate) fn default_import_name(path: &[u8]) -> Option<&[u8]> {
-    let last = path.rsplit(|&b| b == b'/').next()?;
+    let is_version = |v: &[u8]| v.len() > 1 && v[0] == b'v' && v[1..].iter().all(u8::is_ascii_digit);
+    let mut elements = path.rsplit(|&b| b == b'/');
+    let mut last = elements.next()?;
+    // `/v0` and `/v1` are not version suffixes but names, as in `k8s.io/api/core/v1`
+    if is_version(last) && last != b"v0" && last != b"v1" {
+        last = elements.next()?;
+    }
+    // `yaml.v3` of gopkg.in
+    if let Some(dot) = last.iter().rposition(|&b| b == b'.')
+        && is_version(&last[dot + 1..])
+    {
+        last = &last[..dot];
+    }
     let identifier = last.first().is_some_and(|b| b.is_ascii_alphabetic() || *b == b'_')
         && last.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'_');
-    let version = last.len() > 1
-        && last[0] == b'v'
-        && last[1..].iter().all(u8::is_ascii_digit)
-        && last[1..] != *b"0"
-        && last[1..] != *b"1";
-    (identifier && !version).then_some(last)
+    identifier.then_some(last)
 }
 
 /// A step of the walk. The walk keeps its own stack instead of recursing, because
@@ -489,7 +496,10 @@ impl<'a> Walker<'a> {
                 self.out.imports.push(spec.id());
                 self.bind(name, Ref::Import(index));
             }
-            None => self.universe = false,
+            // a dot import may declare any name, so the universe names are not certain
+            None if spec.child_token(DOT).is_some() => self.universe = false,
+            // an import whose name is not known cannot be `true` or `len` in practice
+            None => {}
         }
     }
 
