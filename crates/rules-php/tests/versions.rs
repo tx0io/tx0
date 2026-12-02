@@ -315,6 +315,15 @@ class Bag
         $this->anything = 1;
     }
 }
+
+abstract class Engine
+{
+    public function set($v)
+    {
+        // The subclasses declare `$value`.
+        $this->value = $v;
+    }
+}
 "#,
     );
 }

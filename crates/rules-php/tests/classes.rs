@@ -307,6 +307,15 @@ class Invoice
         return $this->cache ?? isset($this->other);
     }
 }
+
+abstract class Curve
+{
+    public function field()
+    {
+        // Every subclass declares `$factory`.
+        return $this->factory;
+    }
+}
 "#,
     );
 }
