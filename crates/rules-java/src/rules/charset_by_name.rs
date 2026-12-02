@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_diagnostics::Applicability;
@@ -13,6 +13,8 @@ use super::support::{calls_named, news_of, string_value};
 ///
 /// Reported is `Charset.forName`, `getBytes` or `new String(bytes, name)` with the name of
 /// one of the six standard charsets. The fix for `Charset.forName` writes the constant.
+///
+/// Not reported where the build file names a Java before 7.
 pub(crate) struct CharsetByName(RuleInfo);
 
 impl CharsetByName {
@@ -38,7 +40,14 @@ impl Rule for CharsetByName {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::before(cx, 7) {
+            return;
+        }
         let constant = |name: &str| -> Option<&'static str> {
             Some(match name.to_ascii_uppercase().replace('_', "-").as_str() {
                 "UTF-8" | "UTF8" => "UTF_8",

@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_java::kind::{BLOCK, ELSE_KW, EXPR_STMT, IF_STMT};
@@ -12,6 +12,8 @@ use crate::syntax::{Call, negates, operation, same_tokens, unparen};
 ///
 /// Reported is an `if` without `else` whose condition is `!map.containsKey(k)`, or
 /// `map.get(k) == null`, and whose body is only `map.put(k, ...)` on the same map and key.
+///
+/// Not reported where the build file names a Java before 8.
 pub(crate) struct MapCheckThenPut(RuleInfo);
 
 impl MapCheckThenPut {
@@ -37,7 +39,14 @@ impl Rule for MapCheckThenPut {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::before(cx, 8) {
+            return;
+        }
         let mut found = Vec::new();
         for stmt in cx.nodes_of(IF_STMT) {
             if stmt.child_token(ELSE_KW).is_some() {

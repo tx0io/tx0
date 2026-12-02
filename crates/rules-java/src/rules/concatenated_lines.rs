@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_java::kind::{BINARY_EXPR, STRING_LITERAL};
@@ -11,6 +11,8 @@ use super::support::concat_operands;
 ///
 /// Reported is a concatenation of at least three string literals and nothing else, of
 /// which at least two end in `\n`.
+///
+/// Not reported where the build file names a Java before 15.
 pub(crate) struct ConcatenatedLines(RuleInfo);
 
 impl ConcatenatedLines {
@@ -36,7 +38,14 @@ impl Rule for ConcatenatedLines {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::before(cx, 15) {
+            return;
+        }
         let mut found = Vec::new();
         for expr in cx.nodes_of(BINARY_EXPR) {
             if expr

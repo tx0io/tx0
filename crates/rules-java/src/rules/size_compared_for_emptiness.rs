@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule, Triggers};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers};
 
 use super::info;
 use tx0_java::kind::BINARY_EXPR;
@@ -16,6 +16,8 @@ use crate::types::{STRING, type_of};
 ///
 /// Reported is `size()` or `length()` without arguments compared with 0 by `==`, `!=`, `>`
 /// or `<=`, or with 1 by `<` or `>=`, and `equals("")` or `"".equals(x)` on strings.
+/// Where the build file names a Java before 15, which has `isEmpty()` on strings but not on
+/// other character sequences, `length()` counts only on a `String`.
 pub(crate) struct SizeComparedForEmptiness(RuleInfo);
 
 impl SizeComparedForEmptiness {
@@ -39,6 +41,10 @@ impl Default for SizeComparedForEmptiness {
 impl Rule for SizeComparedForEmptiness {
     fn info(&self) -> &RuleInfo {
         &self.0
+    }
+
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
     }
 
     fn triggers(&self) -> Triggers {
@@ -68,6 +74,13 @@ impl Rule for SizeComparedForEmptiness {
             if !(parts.named("size") || parts.named("length"))
                 || parts.arg_count() != 0
                 || parts.receiver.is_none()
+            {
+                continue;
+            }
+            // `CharSequence.isEmpty`, as on a `StringBuilder`, came with Java 15.
+            if parts.named("length")
+                && crate::version::before(cx, 15)
+                && parts.receiver.is_none_or(|r| type_of(&scopes, r) != Some(STRING))
             {
                 continue;
             }

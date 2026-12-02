@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_java::kind::{AMP2, BINARY_EXPR, CAST_EXPR, IF_STMT, INSTANCEOF_EXPR, TYPE_PATTERN};
@@ -14,6 +14,8 @@ use crate::syntax::{same_tokens, unparen};
 /// Reported is a cast to the type of an `instanceof` test without a pattern, of the same
 /// variable or `this` field, in the branch the test guards: the `then` branch of the `if`,
 /// or the right operand of `&&`.
+///
+/// Not reported where the build file names a Java before 16.
 pub(crate) struct InstanceofThenCast(RuleInfo);
 
 impl InstanceofThenCast {
@@ -39,7 +41,14 @@ impl Rule for InstanceofThenCast {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::before(cx, 16) {
+            return;
+        }
         let mut found = Vec::new();
         for cast in cx.nodes_of(CAST_EXPR) {
             let Some(ty) = cast.first_child() else { continue };

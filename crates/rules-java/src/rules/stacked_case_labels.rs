@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_java::kind::{DEFAULT_KW, SWITCH_GROUP, SWITCH_LABEL};
@@ -9,6 +9,8 @@ use tx0_java::kind::{DEFAULT_KW, SWITCH_GROUP, SWITCH_LABEL};
 ///
 /// Reported is a `case` label with values and no statements that is followed by another
 /// label.
+///
+/// Not reported where the build file names a Java before 14.
 pub(crate) struct StackedCaseLabels(RuleInfo);
 
 impl StackedCaseLabels {
@@ -34,7 +36,14 @@ impl Rule for StackedCaseLabels {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::before(cx, 14) {
+            return;
+        }
         let mut found = Vec::new();
         for group in cx.nodes_of(SWITCH_GROUP) {
             let mut children = group.children();

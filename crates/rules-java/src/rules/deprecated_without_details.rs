@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use tx0_java::kind::{ANNOTATION, ANNOTATION_ARGS};
@@ -9,6 +9,8 @@ use tx0_java::kind::{ANNOTATION, ANNOTATION_ARGS};
 /// urgent a migration is.
 ///
 /// Reported is a `@Deprecated` annotation without arguments.
+///
+/// Not reported where the build file names a Java before 9.
 pub(crate) struct DeprecatedWithoutDetails(RuleInfo);
 
 impl DeprecatedWithoutDetails {
@@ -34,7 +36,14 @@ impl Rule for DeprecatedWithoutDetails {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::BUILD_FILE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::before(cx, 9) {
+            return;
+        }
         let mut found = Vec::new();
         for annotation in cx.nodes_of(ANNOTATION) {
             if super::facts::annotation_simple_name(annotation) == Some(b"Deprecated")
