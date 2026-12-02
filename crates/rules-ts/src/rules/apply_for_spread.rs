@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Applicability;
-use tx0_rule::{Context, Rule, Triggers, replace};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers, replace};
 use tx0_ts::kind::{MEMBER_EXPR, NAME_REF, SPREAD_ELEMENT};
 
 use super::{calls, info};
@@ -15,6 +15,9 @@ use crate::syntax::{Constant, constant, may_vary, same_tokens, unparen};
 /// passes: `undefined` or `null` for a function name, and the object, written the same way,
 /// for a method. The fix writes the call with a spread; it is unsafe, as `apply` also
 /// accepts array-like objects that are not iterable, which spread rejects.
+///
+/// Not reported in a JavaScript file whose `package.json` names an older Node in
+/// `engines.node`: spread came with Node 6.
 pub(crate) struct ApplyForSpread(RuleInfo);
 
 impl ApplyForSpread {
@@ -40,11 +43,18 @@ impl Rule for ApplyForSpread {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PACKAGE)
+    }
+
     fn triggers(&self) -> Triggers {
         Triggers::nodes(&[tx0_ts::kind::CALL_EXPR, tx0_ts::kind::NEW_EXPR]).tokens(&["apply"])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::syntax_before(cx, (6, 0)) {
+            return;
+        }
         let scopes = Scopes::of(cx);
         for call in calls::named(cx, &["apply"]) {
             let Some(function) = calls::receiver(call).map(unparen) else { continue };

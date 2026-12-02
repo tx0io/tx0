@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule, Triggers};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers};
 use tx0_ts::kind::{MEMBER_EXPR, NAME_REF};
 
 use super::info;
@@ -14,6 +14,9 @@ use crate::scope::{Scopes, Target};
 /// argument, which may mean the window rather than the global object, are left alone, and
 /// so are accesses to properties that only the window has, such as `window.location` or
 /// `window.document`.
+///
+/// Not reported in a file whose `package.json` names an older Node in `engines.node`:
+/// `globalThis` came with Node 12.
 pub(crate) struct EnvironmentSpecificGlobal(RuleInfo);
 
 impl EnvironmentSpecificGlobal {
@@ -55,11 +58,18 @@ impl Rule for EnvironmentSpecificGlobal {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PACKAGE)
+    }
+
     fn triggers(&self) -> Triggers {
         Triggers::nodes(&[NAME_REF])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::api_before(cx, (12, 0)) {
+            return;
+        }
         let scopes = Scopes::of(cx);
         for name in cx.nodes_of(NAME_REF) {
             if !matches!(name.text(), b"window" | b"self" | b"global") {

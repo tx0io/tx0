@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule, Triggers};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{BINARY_EXPR, CALL_EXPR, INDEX_EXPR, MEMBER_EXPR};
 
@@ -14,6 +14,9 @@ use crate::syntax::{may_vary, operation, same_tokens, unparen};
 /// Reported are `a && a.b`, `a && a[b]` and `a && a.b()` where the right operand starts
 /// with exactly the left one and the left one has no effects. Because of the difference
 /// for falsy values there is no fix, and this is a strict rule.
+///
+/// Not reported in a JavaScript file whose `package.json` names an older Node in
+/// `engines.node`: `?.` came with Node 14.
 pub(crate) struct OptionalChainCandidate(RuleInfo);
 
 impl OptionalChainCandidate {
@@ -39,11 +42,18 @@ impl Rule for OptionalChainCandidate {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(crate::version::PACKAGE)
+    }
+
     fn triggers(&self) -> Triggers {
         Triggers::nodes(&[BINARY_EXPR])
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::version::syntax_before(cx, (14, 0)) {
+            return;
+        }
         for expr in cx.nodes_of(BINARY_EXPR) {
             let Some(op) = operation(expr).filter(|op| op.operator == "&&") else { continue };
             let left = unparen(op.left);
