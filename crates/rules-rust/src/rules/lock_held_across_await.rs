@@ -47,6 +47,11 @@ impl LockHeldAcrossAwait {
             let Some(name) = pattern.child(NAME) else { continue };
             let Some(value) = statement.children().last() else { continue };
             let Some(method) = acquires(value) else { continue };
+            let lock = matches!(method, "lock" | "write" | "read");
+            if lock && !crate::syntax::file_names_locks(cx.text()) || !lock && !cx.text().contains("RefCell")
+            {
+                continue;
+            }
             if !in_async(statement) {
                 continue;
             }

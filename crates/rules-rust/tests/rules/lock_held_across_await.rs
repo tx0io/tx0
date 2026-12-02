@@ -29,3 +29,16 @@ fn not_async(state: &std::sync::Mutex<u32>) {
 "#,
     );
 }
+
+#[test]
+fn lock_accessors_across_await_are_not_guards() {
+    example(
+        "lock-held-across-await",
+        r"
+async fn sync(target: &Workspace) {
+    let lock = target.lock();
+    install(lock).await;
+}
+",
+    );
+}

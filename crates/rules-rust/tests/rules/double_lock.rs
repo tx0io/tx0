@@ -21,3 +21,16 @@ fn f(m: &Mutex<Vec<usize>>) {
 "#,
     );
 }
+
+#[test]
+fn lock_accessors_that_return_data_are_not_mutexes() {
+    // uv: `lock()` returns the lockfile, and the file names no lock type
+    example(
+        "same-lock-taken-twice",
+        r"
+fn export(target: &Workspace) -> usize {
+    target.lock().packages().len() + target.lock().requirements().len()
+}
+",
+    );
+}

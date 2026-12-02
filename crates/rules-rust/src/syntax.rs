@@ -617,3 +617,12 @@ pub(crate) fn is_command(cx: &Context<'_>, scopes: &crate::scope::Scopes, expr: 
 pub(crate) fn async_process_file(cx: &Context<'_>) -> bool {
     cx.text_has("tokio::process") || cx.text_has("async_process") || cx.text_has("smol::process")
 }
+
+/// Whether the file names a lock type, so that a method named `lock`, `read` or `write`
+/// may take one: `Mutex`, `RwLock`, a guard type, or a crate of locks. Elsewhere such a
+/// method is more likely an accessor, as uv's `lock()` that returns the lockfile.
+pub(crate) fn file_names_locks(text: &str) -> bool {
+    ["Mutex", "RwLock", "Guard", "parking_lot", "lock_api", "tokio::sync", "async_lock", "futures::lock"]
+        .iter()
+        .any(|word| text.contains(word))
+}

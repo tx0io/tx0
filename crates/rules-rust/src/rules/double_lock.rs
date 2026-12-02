@@ -38,6 +38,9 @@ fn released_before(earlier: SyntaxNode<'_>, later: SyntaxNode<'_>) -> bool {
 
 impl DoubleLock {
     fn run(cx: &mut Context<'_>) {
+        if !crate::syntax::file_names_locks(cx.text()) {
+            return;
+        }
         for statement in cx.nodes_of(EXPR_STMT).chain(cx.nodes_of(LET_STMT)) {
             // Nested blocks hold statements of their own, whose temporaries end earlier.
             let locks: Vec<_> = std::iter::once(statement)
