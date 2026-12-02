@@ -283,6 +283,7 @@ mod javascript_interface;
 mod jdbc_driver_load;
 mod jdbc_index_zero;
 mod junit4_test_import;
+mod jwt_without_verification;
 mod key_set_lookup;
 mod keystore_key_without_authentication;
 mod keyword_after_brace;
@@ -1214,6 +1215,7 @@ fn data_flow() -> Vec<Box<dyn Rule>> {
         Box::new(default_password_encoder_user::DefaultPasswordEncoderUser::new()),
         Box::new(float_assertion_without_delta::FloatAssertionWithoutDelta::new()),
         Box::new(zip_entry_path_traversal::ZipEntryPathTraversal::new()),
+        Box::new(jwt_without_verification::JwtWithoutVerification::new()),
     ]
 }
 
