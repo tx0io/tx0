@@ -8,6 +8,9 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Changed
 
+- `java:hardcoded-credential` moves from tier `recommended` to `strict`: 2 of 18 judged
+  findings on real code were real credentials; the others were names, keys of settings or
+  sample values.
 - `cpp:move-of-forwarding-reference` moves from tier `recommended` to `strict`: 2 of 22
   judged findings on real code were bugs; in the others the parameter was a plain rvalue
   reference or overloads let only rvalues through.
