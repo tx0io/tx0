@@ -19,7 +19,7 @@ impl MoveOfForwardingReference {
     pub(crate) fn new() -> Self {
         Self(info(
             "move-of-forwarding-reference",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a forwarding reference is passed on with `std::move`, which moves from lvalues the caller still owns",
