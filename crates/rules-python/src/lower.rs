@@ -308,14 +308,16 @@ impl<'s, 'a> Fn<'s, 'a> {
                     .and_then(|b| self.names.path(b.node.id()));
                 let all_defs = !bindings.is_empty()
                     && bindings.iter().all(|b| matches!(b.kind, BindingKind::Function | BindingKind::Class));
+                // A name bound only by imports is the import, also where a function imports
+                // it itself (`from fastapi.responses import FileResponse` in a handler).
                 let role = if all_defs && let Some(path) = def {
                     Role::Def(path.to_owned())
-                } else if self.own_scope(var.scope.kind, var.scope.node) {
-                    Role::Local(self.var(key.0, key.1))
                 } else if bindings.iter().all(|b| b.kind == BindingKind::Import)
                     && let Some(q) = bindings.first().and_then(|b| import_qual(b.node))
                 {
                     Role::Import(q)
+                } else if self.own_scope(var.scope.kind, var.scope.node) {
+                    Role::Local(self.var(key.0, key.1))
                 } else if var.scope.kind == ScopeKind::Module {
                     Role::Global(String::from_utf8_lossy(var.name).into_owned())
                 } else {
