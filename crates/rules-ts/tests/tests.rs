@@ -321,6 +321,15 @@ fn async_describe_callback_under_vitest() {
     assert_eq!(count(text, None), 1);
     assert_eq!(count(text, Some("")), 1);
     assert_eq!(count(text, Some("vitest")), 0);
+    // A Mocha spec that the patterns of the Vitest config leave out is still reported
+    // (matomo: Vue unit tests on Vitest, UI specs on Mocha).
+    let spec = |path: &str, project: &str| {
+        let setup = Setup { path, project: Some(project), ..Setup::default() };
+        run_as(&tx0_ts_rules::pack(tx0_ts::Dialect::TYPESCRIPT), rule.as_ref(), text, &setup).findings.len()
+    };
+    assert_eq!(spec("tests/UI/specs/PeriodSelector_spec.js", "vitest"), 1);
+    assert_eq!(spec("plugins/A/tests/UI/A_spec.js", "vitest\nplugins/*/vue/**/*.spec.[tj]s"), 1);
+    assert_eq!(spec("plugins/A/vue/src/A.spec.ts", "vitest\nplugins/*/vue/**/*.spec.[tj]s"), 0);
     let imported = format!("import {{ describe, it }} from \"vitest\";\n{text}");
     assert_eq!(count(&imported, None), 0);
 }

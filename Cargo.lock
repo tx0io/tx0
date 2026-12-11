@@ -1304,6 +1304,7 @@ version = "0.1.2"
 dependencies = [
  "tx0-config",
  "tx0-diagnostics",
+ "tx0-glob",
  "tx0-ir",
  "tx0-nullflow",
  "tx0-project",
