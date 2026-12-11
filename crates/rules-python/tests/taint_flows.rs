@@ -135,6 +135,14 @@ def read(name: str, limit: int = 10, config=Depends(settings)):
     with open(config["path"]) as f:
         data = f.read()
     return data
+
+
+@app.get("/download/{name}")
+def download(name: str):
+    # Imported in the function: the name is still the import.
+    from fastapi.responses import FileResponse
+
+    return FileResponse(os.path.join("/srv/files", name))  # want "input reaches a file path through `fastapi.responses.FileResponse`"
 "#,
         )],
     );
