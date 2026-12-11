@@ -8,6 +8,9 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Changed
 
+- `c:snprintf-result-accumulated` moves from tier `recommended` to `strict`: 2 of 36 judged
+  findings on real code were bugs; most added the result where the buffer was known to be
+  large enough.
 - New rule `terraform:password-in-resource` (tier `recommended`): a database password or a
   Key Vault secret written as a literal in `google_sql_user`, `aws_db_instance`,
   `aws_rds_cluster` and similar resources.

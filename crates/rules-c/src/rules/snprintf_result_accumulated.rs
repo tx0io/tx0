@@ -16,7 +16,7 @@ impl SnprintfResultAccumulated {
     pub(crate) fn new() -> Self {
         Self(info(
             "snprintf-result-accumulated",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug", "cwe-787"],
             "the result of `snprintf` is added to an offset or pointer without a check, though it is the length the output would have had",
