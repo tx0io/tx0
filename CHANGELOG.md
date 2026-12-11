@@ -26,6 +26,10 @@ Notable changes to tx0 are listed here. The format follows
 - A fix that would add syntax errors to its file is no longer shown in the reports of the
   hook and `check_changed` or offered as a code action by `tx0 lsp`; the finding says why. `tx0 fix` and the `fix` tool already
   left such fixes out.
+- The section that `tx0 setup` writes into AGENTS.md and CLAUDE.md, and the skill, now say
+  `tx0 check --changed --hints --format agent` for the check before finishing. Without
+  `--hints` that check left out the hints the hook had just shown. Run `tx0 setup` again to
+  update the section.
 
 ## 0.1.2 - 2026-12-01
 
