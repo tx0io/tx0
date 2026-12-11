@@ -213,8 +213,9 @@ struct GoLang<'f> {
     facts: &'f FileFacts,
     params: Vec<Option<String>>,
     locals: HashMap<String, String>,
-    /// The function has the shape of an HTTP handler: it takes a `http.ResponseWriter`, or
-    /// is a `ServeHTTP` method. Only there does a `*http.Request` come from a client; a
+    /// The function has the shape of an HTTP handler: it takes a `http.ResponseWriter`, is a
+    /// `ServeHTTP` method, or reads its request as a server does (see
+    /// [`reads_like_a_server`]). Only there does a `*http.Request` come from a client; a
     /// round tripper or a client helper builds its own.
     handler: bool,
 }
@@ -242,10 +243,34 @@ impl<'f> GoLang<'f> {
             }
         }
         let named = |n: &str| func.child_token(IDENT).is_some_and(|t| t.text() == n.as_bytes());
-        let handler =
-            named("ServeHTTP") || params.iter().any(|p| p.as_deref() == Some("net/http.ResponseWriter"));
+        let handler = named("ServeHTTP")
+            || params.iter().any(|p| p.as_deref() == Some("net/http.ResponseWriter"))
+            || (!named("RoundTrip") && reads_like_a_server(func.text()));
         Self { facts, params, locals, handler }
     }
+}
+
+/// Whether a function that takes an `*http.Request` but no `http.ResponseWriter`, as a
+/// helper `func parse(r *http.Request)` of handlers, reads it as a server does: a form or
+/// query value, a value of the path, an uploaded file or a cookie. A client that builds a
+/// request, or a round tripper that sends one, reads none of these, and does not count
+/// when it sends the request with `Do` or `RoundTrip`.
+fn reads_like_a_server(text: &[u8]) -> bool {
+    const READS: [&[u8]; 10] = [
+        b".FormValue(",
+        b".PostFormValue(",
+        b".PathValue(",
+        b".FormFile(",
+        b".ParseForm()",
+        b".ParseMultipartForm(",
+        b".MultipartReader()",
+        b".URL.Query()",
+        b".Cookie(",
+        b"mux.Vars(",
+    ];
+    const SENDS: [&[u8]; 2] = [b".Do(", b"RoundTrip("];
+    let has = |w: &[u8]| text.windows(w.len()).any(|x| x == w);
+    READS.iter().any(|w| has(w)) && !SENDS.iter().any(|w| has(w))
 }
 
 impl Lang for GoLang<'_> {

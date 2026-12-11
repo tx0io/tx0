@@ -421,3 +421,60 @@ func Odd(s string, n int) { Even(s, n-1) }
         ],
     );
 }
+
+/// A helper that takes the request and reads it as a server does is where input enters,
+/// even without a caller in the project; a client helper that sends a request is not.
+#[test]
+fn request_of_a_helper_that_reads_it_as_a_server() {
+    project_example(
+        "request-url-fetched",
+        &[(
+            "web/helper.go",
+            r#"package web
+
+import "net/http"
+
+func fetch(r *http.Request) {
+	http.Get(r.FormValue("u")) // want "input reaches the address of an outgoing request through `http.Get`"
+}
+
+type client struct{ http *http.Client }
+
+func (c *client) send(req *http.Request) (*http.Response, error) {
+	req.Header.Set("Accept", "application/json")
+	http.Get(req.FormValue("mirror"))
+	return c.http.Do(req)
+}
+
+func build(req *http.Request) {
+	http.Get(req.Header.Get("X-Target"))
+}
+"#,
+        )],
+    );
+}
+
+/// `c.Request()` of a context of the project's own, as shiori's `WebContext`, gives the
+/// request of the handler.
+#[test]
+fn request_of_a_context_of_the_project() {
+    project_example(
+        "open-redirect",
+        &[(
+            "web/probe.go",
+            r#"package web
+
+import (
+	"net/http"
+
+	"example.com/app/internal/model"
+)
+
+func probe(c model.WebContext) {
+	r := c.Request()
+	http.Redirect(c.ResponseWriter(), r, r.URL.Query().Get("next"), http.StatusFound) // want "input reaches a redirect target through `http.Redirect`"
+}
+"#,
+        )],
+    );
+}

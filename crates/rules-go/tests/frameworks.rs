@@ -206,6 +206,33 @@ func (a *App) export(c echo.Context) error {
     );
 }
 
+/// `r := c.Request()` of a context of the project's own, as shiori's `WebContext`, is the
+/// request of the handler.
+#[test]
+fn request_value_in_sql_from_the_request_of_a_context_of_the_project() {
+    example(
+        "request-value-in-sql",
+        r#"package p
+
+import (
+	"database/sql"
+	"net/http"
+
+	"example.com/app/internal/model"
+)
+
+func search(db *sql.DB, c model.WebContext) {
+	r := c.Request()
+	db.Query("SELECT id FROM tags WHERE name = '" + r.FormValue("name") + "'") // want "the statement contains a value taken from the request"
+	db.Query("SELECT id FROM tags WHERE name = '" + r.URL.Query().Get("name") + "'") // want "the statement contains a value taken from the request"
+	db.Query("SELECT id FROM tags WHERE name = ?", r.FormValue("name"))
+	w := c.ResponseWriter()
+	w.WriteHeader(http.StatusOK)
+}
+"#,
+    );
+}
+
 /// Without a handle in the package, `Select` and `Get` are any methods.
 #[test]
 fn request_value_in_sql_without_handles_of_the_package() {
