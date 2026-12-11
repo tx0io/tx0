@@ -153,6 +153,18 @@ void hand_over(std::string name, std::vector<int> items) {
   items.clear();
   items.push_back(1);
 }
+
+// Operands that are not evaluated neither move nor read (folly, abseil).
+void traits(std::string a, std::string b, std::string c) {
+  static_assert(noexcept(std::string(std::move(a))), "");
+  keep(a);
+  using T = decltype(std::move(b));
+  keep(b);
+  keep(std::move(c));
+  static_assert(sizeof(c) > 0, "");
+  const std::string *p = &c;
+  (void)p;
+}
 "#,
     );
 }
