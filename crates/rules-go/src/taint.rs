@@ -315,6 +315,10 @@ impl Lang for GoLang<'_> {
         }
     }
 
+    fn formats(&self, key: &str) -> bool {
+        key == "fmt.Sprintf"
+    }
+
     fn target(&self, target: Target<'_>, _arity: usize) -> Option<String> {
         match target {
             Target::Static(symbol) => {

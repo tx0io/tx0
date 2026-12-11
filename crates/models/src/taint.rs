@@ -25,7 +25,9 @@
 //! ```
 //!
 //! A row on a field, `owner.field` without arguments, applies where the field is read:
-//! `clean` makes the value carry nothing, `sanitize` clean for its kinds.
+//! `clean` makes the value carry nothing, `sanitize` clean for its kinds, and `guard` with
+//! the position `receiver` makes a comparison of the field in a condition, as
+//! `u.Host != ""`, a check of the value it was read from.
 //!
 //! A row may end in conditions on arguments, all of which must hold: `if:arg0=Type` when
 //! the argument has that type, `if:arg0:const=a,b` when it is one of those constant
