@@ -637,6 +637,7 @@ pub(super) fn argument_ahead(p: &P<'_, '_>) -> Argument {
     if KEYWORDS.contains(first)
         && !TYPE_KEYWORDS.contains(first)
         && !QUALIFIERS.contains(first)
+        && !matches!(first, TRUE_KW | FALSE_KW | NULLPTR_KW)
         && matches!(p.kind_at(at + 1), COMMA | R_PAREN)
     {
         return Argument::Raw;
@@ -654,6 +655,14 @@ pub(super) fn argument_ahead(p: &P<'_, '_>) -> Argument {
                     kind = p.kind_at(closer);
                 }
                 None => return Argument::Plain,
+            },
+            // A compound literal, as in `(struct point){0, 0}`.
+            L_BRACE if last == R_PAREN => match p.closer(at) {
+                Some(closer) => {
+                    at = closer;
+                    kind = p.kind_at(closer);
+                }
+                None => return Argument::Raw,
             },
             SEMICOLON | L_BRACE | R_BRACE | R_BRACK | HASH | HASH2 | RETURN_KW | IF_KW | ELSE_KW
             | WHILE_KW | FOR_KW | DO_KW | SWITCH_KW | CASE_KW | BREAK_KW | CONTINUE_KW | GOTO_KW

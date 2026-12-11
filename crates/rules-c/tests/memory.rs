@@ -702,3 +702,25 @@ void kept(char *key, unsigned long n)
 "#,
     );
 }
+
+/// A call with `true`, `false` or a compound literal as an argument does not hide the
+/// function from the memory rules (raylib).
+#[test]
+fn double_free_after_a_call_with_a_bool_or_compound_literal() {
+    example(
+        "double-free",
+        r#"
+#include <stdbool.h>
+#include <stdlib.h>
+struct v { int a, b; };
+void w(int *x, ...);
+void g(int *x) {
+  w(x, true);
+  w(x, (struct v){ 0, 1 });
+  char *p = malloc(8);
+  free(p);
+  free(p); // want "`p` is freed a second time"
+}
+"#,
+    );
+}
