@@ -32,6 +32,15 @@ class Names {
     return r;
   }
 
+  boolean owned(Pet pet, String typeName) {
+    boolean r = pet.getType().getName() == typeName; // want "`pet.getType().getName() == typeName` compares the references"
+    r = typeName != pet.getName(); // want "compares the references of two strings"
+    r = pet.getName().intern() == typeName.intern();
+    r = pet.getType() == null;
+    r = pet.getName() == ADMIN; // want "compares the references of two strings"
+    return r;
+  }
+
   boolean careful(java.util.Map<String, Object> claims) {
     return "admin".equals(claims.get("role"));
   }
