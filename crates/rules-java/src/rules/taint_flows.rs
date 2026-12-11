@@ -2,7 +2,8 @@
 //!
 //! Each rule is the taint analysis of `tx0-taint` for one kind of sink, with the models of
 //! [`crate::taint`]. Input is what a servlet request carries and what Spring and JAX-RS
-//! bind to parameters from the request; it stays input through string building,
+//! bind to parameters from the request, with an annotation such as `@RequestParam` or, in a
+//! handler method, without one; it stays input through string building,
 //! formatting, collections, getters and calls of methods of the project, whose flow
 //! records the second phase of a check composes. It stops being input when it is
 //! converted to a number or a date, escaped for the kind of sink, checked with a guard such
