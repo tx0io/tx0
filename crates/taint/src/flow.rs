@@ -344,13 +344,26 @@ impl<'a, L: Lang> Analysis<'a, L> {
             Condition::Sql(i) => {
                 let Some(&a) = args.get(usize::from(*i)) else { return false };
                 match self.body.def_inst(a) {
-                    Some(Inst::Op { op: OpKind::Add, .. }) => self.built_as_sql(a, 0),
+                    Some(Inst::Op { op: OpKind::Add | OpKind::Rem, .. }) => self.built_as_sql(a, 0),
+                    Some(Inst::Call(_)) if self.formatted(a).is_some() => self.built_as_sql(a, 0),
                     _ => match self.body.constant(a) {
                         Some(Constant::Str(s)) => reads_as_sql(s),
                         _ => !typed,
                     },
                 }
             }
+        }
+    }
+
+    /// The template of `v` when it is `template.format(...)`: Python's `str.format`.
+    fn formatted(&self, v: ValueId) -> Option<ValueId> {
+        match self.body.def_inst(v) {
+            Some(Inst::Call(Call { callee: Callee::Virtual { receiver, selector }, .. }))
+                if self.body.symbol(*selector) == "format" =>
+            {
+                Some(*receiver)
+            }
+            _ => None,
         }
     }
 
@@ -371,6 +384,13 @@ impl<'a, L: Lang> Analysis<'a, L> {
         match self.body.def_inst(v) {
             Some(Inst::Op { op: OpKind::Add, args, .. }) if depth < 8 => {
                 self.body.list(*args).iter().any(|&p| self.built_as_sql(p, depth + 1))
+            }
+            // `template % values`: the template is the text.
+            Some(Inst::Op { op: OpKind::Rem, args, .. }) if depth < 8 => {
+                self.body.list(*args).first().is_some_and(|&p| self.built_as_sql(p, depth + 1))
+            }
+            Some(Inst::Call(_)) if depth < 8 => {
+                self.formatted(v).is_some_and(|t| self.built_as_sql(t, depth + 1))
             }
             _ => matches!(self.body.constant(v), Some(Constant::Str(s)) if reads_as_sql(s)),
         }
