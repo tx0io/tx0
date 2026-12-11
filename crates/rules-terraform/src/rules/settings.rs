@@ -146,6 +146,18 @@ fn asymmetric(block: Block<'_>) -> bool {
     block.value("customer_master_key_spec").as_str().is_some_and(|s| s != "SYMMETRIC_DEFAULT")
 }
 
+/// An Autopilot cluster enforces network policies with its own dataplane, whatever
+/// `network_policy` says.
+fn autopilot(block: Block<'_>) -> bool {
+    block.value("enable_autopilot").is_true()
+}
+
+/// Cloud KMS rotates only keys for symmetric encryption; a key for signing or asymmetric
+/// decryption takes no rotation period.
+fn not_for_encryption(block: Block<'_>) -> bool {
+    block.value("purpose").as_str().is_some_and(|p| p != "ENCRYPT_DECRYPT")
+}
+
 fn preflight(block: Block<'_>) -> bool {
     block.value("http_method").as_str() == Some("OPTIONS") || block.value("api_key_required").is_true()
 }
@@ -654,23 +666,54 @@ pub(crate) static SETTINGS: &[Setting] = &[
         &[(&["private_cluster_config", "enable_private_nodes"], Test::FalseOrMissing)],
         "nodes are reachable from the internet",
     ),
-    row(
-        "gcp-gke-network-policy-off",
-        S,
-        &["security"],
-        "A GKE cluster enforces no network policies",
-        &["google_container_cluster"],
-        &[(&["network_policy", "enabled"], Test::FalseOrMissing)],
-        "every pod can reach every other pod",
+    row_unless(
+        row(
+            "gcp-gke-network-policy-off",
+            S,
+            &["security"],
+            "A GKE cluster enforces no network policies",
+            &["google_container_cluster"],
+            &[(&["network_policy", "enabled"], Test::FalseOrMissing)],
+            "every pod can reach every other pod",
+        ),
+        autopilot,
+    ),
+    row_unless(
+        row(
+            "gcp-kms-rotation-missing",
+            S,
+            &["security", "cwe-324"],
+            "A Cloud KMS key has no rotation period",
+            &["google_kms_crypto_key"],
+            &[(&["rotation_period"], Test::Missing)],
+            "the key is never rotated automatically",
+        ),
+        not_for_encryption,
     ),
     row(
-        "gcp-kms-rotation-missing",
-        S,
-        &["security", "cwe-324"],
-        "A Cloud KMS key has no rotation period",
-        &["google_kms_crypto_key"],
-        &[(&["rotation_period"], Test::Missing)],
-        "the key is never rotated automatically",
+        "password-in-resource",
+        R,
+        &["security", "cwe-259"],
+        "A database password or secret value is written into the configuration",
+        &[
+            "google_sql_user",
+            "aws_db_instance",
+            "aws_rds_cluster",
+            "aws_redshift_cluster",
+            "aws_docdb_cluster",
+            "azurerm_key_vault_secret",
+            "azurerm_mssql_server",
+            "azurerm_postgresql_flexible_server",
+            "azurerm_mysql_flexible_server",
+        ],
+        &[
+            (&["password"], Test::NonEmpty),
+            (&["master_password"], Test::NonEmpty),
+            (&["value"], Test::NonEmpty),
+            (&["administrator_login_password"], Test::NonEmpty),
+            (&["administrator_password"], Test::NonEmpty),
+        ],
+        "the secret is stored in the repository and in the state",
     ),
     // Azure.
     row(
