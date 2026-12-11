@@ -8,6 +8,9 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Changed
 
+- New rule `terraform:password-in-resource` (tier `recommended`): a database password or a
+  Key Vault secret written as a literal in `google_sql_user`, `aws_db_instance`,
+  `aws_rds_cluster` and similar resources.
 - `c:unchecked-allocation-use` and `c:signal-handler-writes-plain-global` are in tier
   `default` now, so the hook reports them. On 42 C and C++ projects, 55 of 55 judged
   findings of the first and 11 of 12 of the second were real.
@@ -63,6 +66,9 @@ Notable changes to tx0 are listed here. The format follows
 - In a tree with C sources and no C++ sources, `.h` headers are checked as C even where the
   text reads as C++, as in vendored single-header libraries (raylib `src/external`): the
   C++ rules no longer report on them.
+- `terraform:gcp-gke-network-policy-off` leaves Autopilot clusters alone, and
+  `terraform:gcp-kms-rotation-missing` keys whose `purpose` is not `ENCRYPT_DECRYPT`:
+  Cloud KMS rotates only symmetric encryption keys.
 - `python:sql-query-from-request` reports SQL text built with `%` or `str.format` from
   request data again where the session is reached through an imported module
   (`models.db.session.execute("... '%s'" % name)`). 0.1.2 reported only

@@ -124,3 +124,17 @@ fn configuration() {
         "resource \"aws_s3_bucket\" \"data\" { # want \"logs no access\"\n  bucket = \"data\"\n}\nresource \"aws_s3_bucket\" \"logged\" {\n  logging {\n    target_bucket = \"logs\"\n  }\n}\n",
     );
 }
+
+#[test]
+fn settings_that_do_not_apply() {
+    // From real projects: an Autopilot cluster enforces network policies itself, and Cloud
+    // KMS takes no rotation period for a signing key.
+    example(
+        "gcp-gke-network-policy-off",
+        "resource \"google_container_cluster\" \"auto\" {\n  enable_autopilot = true\n}\nresource \"google_container_cluster\" \"std\" { # want \"every pod can reach every other pod\"\n  name = \"std\"\n}\n",
+    );
+    example(
+        "gcp-kms-rotation-missing",
+        "resource \"google_kms_crypto_key\" \"sign\" {\n  purpose = \"ASYMMETRIC_SIGN\"\n}\nresource \"google_kms_crypto_key\" \"data\" { # want \"never rotated automatically\"\n  purpose = \"ENCRYPT_DECRYPT\"\n}\n",
+    );
+}
