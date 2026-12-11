@@ -4,8 +4,8 @@ use tx0_rule::{Context, ProjectFile, Rule, Triggers};
 use super::info;
 use crate::resource::{Names, acquisitions, uses};
 use crate::scope::Scopes;
-use crate::sql::{Handles, PACKAGE};
-use crate::syntax::method_call;
+use crate::sql::{Handles, PACKAGE, context_like};
+use crate::syntax::{arguments, method_call};
 
 /// `rows, err := db.Query(q)` in a function that never calls `rows.Close()`: the rows keep
 /// their connection busy until every row has been read, so a loop that stops early, or an
@@ -17,18 +17,21 @@ use crate::syntax::method_call;
 /// `QueryContext` whose two results go to a local variable and one more target. The
 /// function must not call `Close` on the variable, and the variable must not leave the
 /// function: rows that are returned, stored or passed to another function may be closed
-/// elsewhere.
+/// elsewhere. A `Query` whose first argument is a context, as `conn.Query(ctx, q)`, is one
+/// of pgx, whose rows close themselves once read to the end.
 pub(crate) struct RowsNotClosed(RuleInfo);
 
 impl RowsNotClosed {
     pub(crate) fn new() -> Self {
-        Self(info(
+        let mut info = info(
             "rows-not-closed",
             Tier::Recommended,
             Level::Warning,
             &["bug", "resources"],
             "the rows of a database query are never closed, which holds on to the connection",
-        ))
+        );
+        info.version = 2;
+        Self(info)
     }
 }
 
@@ -63,6 +66,11 @@ impl Rule for RowsNotClosed {
                 continue;
             };
             if acquired.targets != 2 || !handles.receives(&scopes, receiver) {
+                continue;
+            }
+            // `conn.Query(ctx, q)` is pgx, whose rows close themselves once read to the end;
+            // `Query` of `database/sql` takes the statement first.
+            if method == b"Query" && arguments(acquired.call).first().is_some_and(|a| context_like(*a)) {
                 continue;
             }
             let uses = uses(&scopes, &mut names, acquired.function, acquired.target);

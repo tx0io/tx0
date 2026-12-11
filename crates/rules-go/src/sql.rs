@@ -223,6 +223,16 @@ pub(crate) fn sqlx_statement(method: &[u8]) -> Option<usize> {
     }
 }
 
+/// Whether an argument looks like a context: `ctx`, a name ending in `Ctx`, or a call of
+/// `context.Background()` or `context.TODO()`.
+pub(crate) fn context_like(arg: SyntaxNode<'_>) -> bool {
+    let arg = unparen(arg);
+    let text = arg.text();
+    (arg.kind() == NAME && (text == b"ctx" || text.ends_with(b"Ctx")))
+        || text.starts_with(b"context.Background(")
+        || text.starts_with(b"context.TODO(")
+}
+
 /// The first keyword of a statement, in upper case, after spaces and comments.
 pub(crate) fn keyword(text: &[u8]) -> Vec<u8> {
     let mut rest = text;

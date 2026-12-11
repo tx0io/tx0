@@ -5,7 +5,7 @@ use tx0_rule::{Context, ProjectFile, Rule};
 use super::info;
 use crate::request::{RequestValues, Web};
 use crate::scope::{self, Scopes, Target};
-use crate::sql::{Handles, PACKAGE, sqlx_statement};
+use crate::sql::{Handles, PACKAGE, context_like, sqlx_statement};
 use crate::syntax::{arguments, method_call, unparen};
 
 /// `db.Query("SELECT * FROM items WHERE owner = '" + c.Query("owner") + "'")`: a value
@@ -148,14 +148,4 @@ fn is_getdb_handle(scopes: &Scopes<'_>, receiver: tx0_syntax::SyntaxNode<'_>, de
         Target::Decl(decl) => decl.value.is_some_and(|v| is_getdb_handle(scopes, v, depth - 1)),
         _ => false,
     }
-}
-
-/// Whether an argument looks like a context: `ctx`, a name ending in `Ctx`, or a call of
-/// `context.Background()` or `context.TODO()`.
-fn context_like(arg: tx0_syntax::SyntaxNode<'_>) -> bool {
-    let arg = unparen(arg);
-    let text = arg.text();
-    (arg.kind() == NAME && (text == b"ctx" || text.ends_with(b"Ctx")))
-        || text.starts_with(b"context.Background(")
-        || text.starts_with(b"context.TODO(")
 }
