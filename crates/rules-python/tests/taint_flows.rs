@@ -206,6 +206,144 @@ def logout(request):
 }
 
 #[test]
+fn open_redirect_after_a_check_or_a_fixed_start() {
+    // From real projects: a check of the same read, a project's check named for it, and
+    // input only after a fixed login URL, in an f-string too.
+    project_example(
+        "open-redirect",
+        &[(
+            "app/views.py",
+            r#"
+from django.http import HttpResponseRedirect
+from django.urls import reverse_lazy
+from flask import Flask, redirect, request, url_for
+
+from . import validators
+
+app = Flask(__name__)
+
+
+@app.route("/a")
+def again():
+    if request.args.get("next") and validators.is_safe_url(request.args.get("next")):
+        return redirect(request.args.get("next"))
+    return redirect(request.args.get("back"))  # want "input reaches a redirect target through `flask.redirect`"
+
+
+@app.route("/b")
+def allowed():
+    target = request.args.get("next")
+    if target and _allow_redirect(target):
+        return redirect(target)
+    return "x"
+
+
+@app.route("/c")
+def query_after_url():
+    url = url_for("index")
+    if original := request.query_string.decode():
+        url = f"{url}&{original}"
+    return redirect(url)
+
+
+def dispatch(request):
+    return HttpResponseRedirect(reverse_lazy("account_login") + "?next=" + request.path)
+
+
+def dispatch_f(request):
+    return HttpResponseRedirect(reverse_lazy("login") + f"?next={request.path}")
+
+
+def shallow(request):
+    target = request.GET.get("next")
+    shallow_copy(target)
+    return HttpResponseRedirect(f"{target}")  # want "input reaches a redirect target through `django.http.HttpResponseRedirect`"
+"#,
+        )],
+    );
+}
+
+#[test]
+fn checks_of_the_parsed_url_and_named_allow_lists() {
+    // From the synthetic guard corpus: a check of the host or the scheme of the parsed URL,
+    // and membership in a module constant, are checks of the value.
+    project_example(
+        "request-url-fetched",
+        &[(
+            "app/fetch.py",
+            r#"
+from urllib.parse import urlparse
+
+import requests
+from flask import Flask, request
+
+app = Flask(__name__)
+
+ALLOWED_HOSTS = {"images.example.com", "cdn.example.com"}
+
+
+@app.get("/a")
+def by_host():
+    url = request.args.get("url", "")
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_HOSTS:
+        return "no", 400
+    return requests.get(url).text
+
+
+@app.get("/b")
+def by_name():
+    url = request.args.get("url", "")
+    if url not in ALLOWED_HOSTS:
+        return "no", 400
+    return requests.get(url).text
+
+
+@app.get("/c")
+def unchecked():
+    url = request.args.get("url", "")
+    return requests.get(url).text  # want "input reaches the address of an outgoing connection"
+"#,
+        )],
+    );
+    project_example(
+        "open-redirect",
+        &[(
+            "app/views.py",
+            r#"
+from urllib.parse import urlparse
+
+from flask import Flask, redirect, request
+
+app = Flask(__name__)
+
+
+@app.get("/back")
+def back():
+    target = request.args.get("next", "/")
+    parsed = urlparse(target)
+    if parsed.scheme or parsed.netloc:
+        target = "/"
+    return redirect(target)
+
+
+@app.get("/done")
+def done():
+    target = request.args.get("next", "/")
+    if not target.startswith("/") or target.startswith("//"):
+        target = "/"
+    return redirect(target)
+
+
+@app.get("/out")
+def out():
+    return redirect(request.args.get("next", "/"))  # want "input reaches a redirect target through `flask.redirect`"
+"#,
+        )],
+    );
+}
+
+#[test]
 fn request_value_in_page() {
     project_example(
         "request-value-in-page",

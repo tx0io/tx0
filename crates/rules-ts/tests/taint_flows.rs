@@ -174,6 +174,66 @@ app.get("/out", (req, res) => {
 }
 
 #[test]
+fn open_redirect_after_a_check_named_for_it() {
+    project_example(
+        "open-redirect",
+        &[(
+            "server.js",
+            r#"
+const express = require("express");
+const app = express();
+
+app.get("/m", (req, res) => {
+  const referrer = req.query.r;
+  if (!isSiteUrl(referrer)) {
+    return res.redirect("/");
+  }
+  return res.redirect(referrer);
+});
+
+app.get("/n", (req, res) => {
+  const target = req.query.next;
+  if (!_allow_redirect(target)) {
+    return res.redirect("/");
+  }
+  res.redirect(target);
+});
+
+app.get("/p", (req, res) => {
+  const next = String(req.query.next ?? "/");
+  const safe = next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  res.redirect(safe);
+});
+
+const TARGETS = new Set(["/billing", "/profile"]);
+
+app.get("/q", (req, res) => {
+  const to = String(req.query.to);
+  if (!TARGETS.has(to)) {
+    return res.redirect("/");
+  }
+  res.redirect(to);
+});
+
+const HOSTS = new Set(["app.example.com"]);
+
+app.get("/r", (req, res) => {
+  const target = String(req.query.next);
+  if (!HOSTS.has(new URL(target).hostname)) {
+    return res.redirect("/");
+  }
+  res.redirect(target);
+});
+
+app.get("/o", (req, res) => {
+  res.redirect(`${req.query.base}/done`); // want "input reaches a redirect target through `express.Response.redirect`"
+});
+"#,
+        )],
+    );
+}
+
+#[test]
 fn request_value_in_page() {
     project_example(
         "request-value-in-page",
