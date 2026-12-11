@@ -941,10 +941,14 @@ impl App {
                 match line.handle(key) {
                     Edited::Submit => {
                         let reason = line.text.trim().to_owned();
-                        self.mode = Mode::Normal;
                         if reason.is_empty() {
-                            self.note("Not suppressed: a suppression needs a reason, so others know why.");
-                        } else if let Some(index) = self.current_item() {
+                            // The dialog stays open: what is typed next is still the reason,
+                            // not a command.
+                            self.note("A suppression needs a reason, so others know why. Esc cancels.");
+                            return Effect::None;
+                        }
+                        self.mode = Mode::Normal;
+                        if let Some(index) = self.current_item() {
                             let item = &self.model.items[index];
                             let (id, path) = (item.id.clone(), item.finding.path.clone());
                             self.send(Request::Suppress { id, path, reason });
@@ -962,7 +966,8 @@ impl App {
                 let Mode::Confirm(confirm) = std::mem::replace(&mut self.mode, Mode::Normal) else {
                     unreachable!()
                 };
-                if key.code == KeyCode::Enter || key.code == KeyCode::Char('y') {
+                // Only Enter confirms, as the dialog says: `y` is also "copy id".
+                if key.code == KeyCode::Enter {
                     self.confirmed(confirm);
                 } else {
                     self.note(match confirm {
