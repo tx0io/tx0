@@ -279,6 +279,20 @@ function find($db, $name, $id)
     $d = $db->query('SELECT * FROM users WHERE name = ' . $name); // want "this value is pasted into the SQL text"
     return [$a, $b, $c, $d];
 }
+
+function wordpress($id, $name)
+{
+    global $wpdb;
+    $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->posts} WHERE ID = %d", $id));
+    $wpdb->get_results("SELECT * FROM {$wpdb->prefix}options WHERE autoload = 'yes'");
+    $wpdb->get_results('SELECT * FROM ' . $wpdb->prefix . 'options');
+    $wpdb->get_results("SELECT * FROM $wpdb->term_taxonomy WHERE count > 0");
+    $wpdb->get_results('SELECT * FROM ' . $wpdb->users . ' WHERE ID > 1');
+    $wpdb->get_results('SELECT * FROM ' . _DB_PREFIX_ . 'orders');
+    $wpdb->get_results("SELECT * FROM {$this->table} WHERE id = 1");
+    $wpdb->get_results("SELECT * FROM {$wpdb->posts} WHERE ID = $id"); // want "this value is pasted into the SQL text"
+    $wpdb->get_results("SELECT * FROM t WHERE name = '{$this->name}'"); // want "this value is pasted into the SQL text"
+}
 "#,
     );
 }
