@@ -304,10 +304,9 @@ const GATE_KEYS: [&str; 6] = ["errors", "warnings", "notes", "findings", "new", 
 const OVERRIDE_KEYS: [&str; 2] = ["paths", "rules"];
 const HOOK_KEYS: [&str; 2] = ["profile", "security-hints"];
 
-/// The rules of tier strict that the checks of an agent's own changes add to the security
-/// packs (see [`Config::add_agent_hints`]), with the pack of each: each finds a narrow
-/// pattern, had no finding in code on the calibration corpus, and added no hint in a replay
-/// of ordinary functions.
+/// The rules of a tier above default that the checks of an agent's own changes add to the
+/// security packs (see [`Config::add_agent_hints`]), with the pack of each: each finds a
+/// narrow pattern and was right on nearly every judged finding on real code.
 pub const AGENT_HINT_RULES: &[(&str, &str)] = &[
     ("tx0/ts:nosql-operator-from-request", "security/injection"),
     ("tx0/ts:mass-assignment-from-request-body", "security/authn-authz"),
@@ -325,6 +324,10 @@ pub const AGENT_HINT_RULES: &[(&str, &str)] = &[
     ("tx0/rust:zip-entry-path-traversal", "security/path-traversal"),
     // The one open-redirect rule precise on real code: 10 of 11 judged findings were real.
     ("tx0/php:redirect-from-request", "security/open-redirect"),
+    // Reliability rules of tier recommended that were right on real code: 26 of 26 judged
+    // findings real for the dropped promise, 28 of 30 for the unchecked rows error.
+    ("tx0/ts:unawaited-async-call", "reliability/concurrency"),
+    ("tx0/go:rows-error-unchecked", "reliability/resources"),
 ];
 
 impl Config {

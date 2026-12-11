@@ -45,6 +45,10 @@ Notable changes to tx0 are listed here. The format follows
   `check_changed`, `tx0 check --changed --hints`), as the only rule of
   `security/open-redirect` there: 10 of its 11 judged findings on real code were real. The
   other open-redirect rules stay out of the hints; most of their findings were not.
+- `ts:unawaited-async-call` and `go:rows-error-unchecked` come as hints in the checks of
+  an agent too: a promise of an async call dropped without `await`, and rows or lines read
+  in a loop whose ending error is never checked. On real code 26 of 26 and 28 of 30 judged
+  findings were real.
 
 ### Fixed
 
