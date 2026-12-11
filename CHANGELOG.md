@@ -63,6 +63,15 @@ Notable changes to tx0 are listed here. The format follows
   before, the file itself had to import `database/sql`.
 - `cpp:use-after-move` no longer counts `std::move` or a read inside `noexcept(...)`,
   `decltype(...)`, `sizeof`, `static_assert` or a requires expression, nor `&x`.
+- PHP request sources: `$this->request`, `request()`, `service('request')`,
+  `Yii::$app->request` and `getRequest()`, with the readers of CodeIgniter 4 (`getGet`,
+  `getPost`, `getVar`, `getJSON`, ...), CakePHP and PSR-7 (`getQuery`, `getData`,
+  `getParsedBody`, ...) and Yii 2 (`getQueryParam`, `getBodyParam`, ...).
+- `php:sql-built-by-concatenation` leaves WordPress table names (`{$wpdb->posts}`) and
+  properties named like a table or a prefix alone: in WordPress 368 of 487 findings were
+  these.
+- Python taint rules see a name that a function imports itself, such as
+  `from fastapi.responses import FileResponse` inside a handler.
 - Playwright's `test.describe(...)` and `test.beforeEach(...)` count as suites and hooks:
   `ts:duplicate-test-title` no longer reports the same title in two `test.describe`
   blocks, and the rules on hooks, focused and skipped tests see them.
