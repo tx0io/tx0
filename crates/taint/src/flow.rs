@@ -77,6 +77,14 @@ pub trait Lang {
         let _ = ty;
         false
     }
+    /// Whether a call with this key formats its arguments into its first, a constant with
+    /// verbs such as `%s`, as Go's `fmt.Sprintf`: what follows a constant scheme and host,
+    /// a path segment or a query in the format, or a value that carries no input at its
+    /// start, then chooses neither the host nor where a redirect goes, as for `+`.
+    fn formats(&self, key: &str) -> bool {
+        let _ = key;
+        false
+    }
 }
 
 /// A callee, for [`Lang::target`].
@@ -704,6 +712,11 @@ impl<'a, L: Lang> Analysis<'a, L> {
                         } else if self.non_empty_string(*a) {
                             found.push((*b, Kinds::ALL.0));
                         }
+                        // `u.Host != ""`, `u.Host == site.Host`: a field whose comparison
+                        // checks the value it was read from.
+                        for &side in &[*a, *b] {
+                            found.extend(self.field_guard(side));
+                        }
                     }
                 }
                 Terminator::Switch { on, arms, .. }
@@ -803,6 +816,21 @@ impl<'a, L: Lang> Analysis<'a, L> {
     /// parameter or a field: the host of a request is no check of the values read from it.
     fn parsed(&self, v: ValueId) -> bool {
         entry_param(self.body, v).is_none() && !matches!(self.body.def_inst(v), Some(Inst::Load { .. }))
+    }
+
+    /// The value a field was read from and the kinds a comparison of the field checks it
+    /// for, when a `guard` row with the position `receiver` names the field of its type.
+    fn field_guard(&self, v: ValueId) -> Option<(ValueId, u16)> {
+        let Some(Inst::Load { place, .. }) = self.body.def_inst(v) else { return None };
+        let Place::Field { base, field } = self.body.place(*place) else { return None };
+        let ty = self.tag(*base)?;
+        let mut rows = Vec::new();
+        self.models.matching(&format!("{ty}.{}", self.body.symbol(*field)), 0, &mut rows);
+        let kinds = rows.iter().fold(0, |acc, r| match &r.action {
+            Action::Guard(Pos::Receiver, kinds) => acc | kinds.0,
+            _ => acc,
+        });
+        (kinds != 0).then_some((*base, kinds))
     }
 
     /// A value read through fields from another, as the value it starts at and the fields:
@@ -1051,6 +1079,54 @@ impl<'a, L: Lang> Analysis<'a, L> {
         toks
     }
 
+    /// What a row that passes data on from `from` passes on, with `fixed` removed from each
+    /// value and, for a call that formats its arguments, what the pieces before each fix.
+    fn propagated(&self, parts: &Parts<'_>, from: &[Pos], fixed: u16, key: &str) -> Toks {
+        let each = if self.lang.formats(key) { self.format_fixed(parts.args) } else { None };
+        let mut toks = Vec::new();
+        for p in from {
+            let part = if *p == Pos::Receiver { PART } else { 0 };
+            if let (Some(each), false) = (&each, *p == Pos::Receiver) {
+                for (i, &v) in parts.args.iter().enumerate().filter(|(i, _)| p.covers_arg(*i)) {
+                    add_all(&mut toks, &marked(&self.get(v), fixed | each[i], part));
+                }
+                continue;
+            }
+            for v in parts.values(*p) {
+                add_all(&mut toks, &marked(&self.get(v), fixed, part));
+            }
+        }
+        toks
+    }
+
+    /// The kinds each argument of a call that formats them into its constant first argument
+    /// is clean for, as if the string were built with `+` from the pieces of the format and
+    /// the arguments in order, see [`Self::combined`]. `None` unless each verb takes the
+    /// next argument, one for each.
+    fn format_fixed(&self, args: &[ValueId]) -> Option<Vec<u16>> {
+        let (&format, rest) = args.split_first()?;
+        let Some(Constant::Str(format)) = self.body.constant(format) else { return None };
+        let pieces = format_pieces(format)?;
+        if pieces.len() != rest.len() + 1 {
+            return None;
+        }
+        let mut out = vec![0; args.len()];
+        let mut later = 0;
+        for k in 0..rest.len() {
+            let before = &pieces[k];
+            if k > 0 && fixes_path(before) {
+                later = Kinds::URL.0 | Kinds::REDIRECT.0;
+            }
+            let head = match pieces[0].as_slice() {
+                [] if k > 0 => self.fixed_prefix(rest[0]) | self.clean_prefix(rest[0]),
+                [] => 0,
+                first => fixed_kinds(first),
+            };
+            out[k + 1] = head | later;
+        }
+        Some(out)
+    }
+
     /// The kinds `v` makes safe at the start of a string if it is a constant, see
     /// [`fixed_kinds`].
     fn fixed_prefix(&self, v: ValueId) -> u16 {
@@ -1177,13 +1253,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
                         Some(&first) if from.iter().any(|p| p.covers_arg(0)) => self.fixed_prefix(first),
                         _ => 0,
                     };
-                    let mut toks = Vec::new();
-                    for p in from {
-                        let part = if *p == Pos::Receiver { PART } else { 0 };
-                        for v in parts.values(*p) {
-                            add_all(&mut toks, &marked(&self.get(v), fixed, part));
-                        }
-                    }
+                    let toks = self.propagated(parts, from, fixed, &key);
                     match to {
                         Pos::Return => {
                             add_all(passed.get_or_insert_with(Vec::new), &toks);
@@ -1440,7 +1510,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
 
 /// The kinds a constant string at the start of a value makes safe: a scheme and host fix
 /// where a URL goes, a path that starts with one slash and a name fixes where a redirect
-/// goes.
+/// goes, and a query or fragment, `?` or `#` first, leaves the address as it is.
 #[must_use]
 pub fn fixed_kinds(s: &[u8]) -> u16 {
     if let Some(at) = s.windows(3).position(|w| w == b"://")
@@ -1458,8 +1528,42 @@ pub fn fixed_kinds(s: &[u8]) -> u16 {
     }
     match s {
         [b'/', second, ..] if *second != b'/' && *second != b'\\' => Kinds::REDIRECT.0,
+        // A query or a fragment of the current address: what follows stays in it.
+        [b'?' | b'#', ..] => Kinds::URL.0 | Kinds::REDIRECT.0,
         _ => 0,
     }
+}
+
+/// The constant pieces of a format string around its verbs, one more than the verbs, with
+/// `%%` read as `%`. `None` for a verb that takes an argument out of order, as `%[2]s`, or
+/// a width or precision from an argument, as `%*d`.
+fn format_pieces(format: &[u8]) -> Option<Vec<Vec<u8>>> {
+    let mut pieces = vec![Vec::new()];
+    let mut i = 0;
+    while i < format.len() {
+        let b = format[i];
+        i += 1;
+        if b != b'%' {
+            pieces.last_mut()?.push(b);
+            continue;
+        }
+        if format.get(i) == Some(&b'%') {
+            pieces.last_mut()?.push(b'%');
+            i += 1;
+            continue;
+        }
+        while let Some(&c) = format.get(i) {
+            match c {
+                b'+' | b'-' | b'#' | b' ' | b'0'..=b'9' | b'.' => i += 1,
+                b'[' | b'*' => return None,
+                _ => break,
+            }
+        }
+        format.get(i)?;
+        i += 1;
+        pieces.push(Vec::new());
+    }
+    Some(pieces)
 }
 
 /// Whether a piece of a string reads as SQL: it holds a keyword that starts or joins the
@@ -1597,5 +1701,31 @@ pub fn entry_param(body: &Body, v: ValueId) -> Option<u32> {
     match body.value(v).def {
         Def::Param { block: BlockId::ENTRY, index } => Some(index),
         _ => None,
+    }
+}
+
+#[cfg(test)]
+mod format_tests {
+    use super::{Kinds, fixed_kinds, format_pieces};
+
+    #[test]
+    fn pieces_of_a_format_around_its_verbs() {
+        let pieces = |f: &str| {
+            format_pieces(f.as_bytes())
+                .map(|p| p.into_iter().map(|p| String::from_utf8(p).unwrap()).collect::<Vec<_>>())
+        };
+        assert_eq!(pieces("%s/summary?%s").unwrap(), ["", "/summary?", ""]);
+        assert_eq!(pieces("100%% of %-5.2f").unwrap(), ["100% of ", ""]);
+        assert_eq!(pieces("plain").unwrap(), ["plain"]);
+        assert_eq!(pieces("%[2]s %[1]s"), None);
+        assert_eq!(pieces("%*d"), None);
+        assert_eq!(pieces("trailing %"), None);
+    }
+
+    #[test]
+    fn a_query_or_fragment_first_stays_on_the_address() {
+        assert_eq!(fixed_kinds(b"?page="), Kinds::URL.0 | Kinds::REDIRECT.0);
+        assert_eq!(fixed_kinds(b"#top"), Kinds::URL.0 | Kinds::REDIRECT.0);
+        assert_eq!(fixed_kinds(b"//"), 0);
     }
 }

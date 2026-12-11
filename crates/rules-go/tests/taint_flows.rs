@@ -421,3 +421,129 @@ func Odd(s string, n int) { Even(s, n-1) }
         ],
     );
 }
+
+/// Targets that stay on the site: a query after a constant `?`, a format whose pieces fix
+/// the path or start with a base that carries no input, and an address whose parsed host
+/// was checked.
+#[test]
+fn open_redirect_stays_on_the_site() {
+    project_example(
+        "open-redirect",
+        &[(
+            "web/redirect.go",
+            r#"package web
+
+import (
+	"fmt"
+	"net/http"
+	"net/url"
+	"strings"
+)
+
+type Handler struct{ base string }
+
+func (h *Handler) summary(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	http.Redirect(w, r, fmt.Sprintf("%s/summary?%s", h.base, q.Encode()), http.StatusFound)
+	http.Redirect(w, r, fmt.Sprintf("/summary?%s", q.Encode()), http.StatusFound)
+	http.Redirect(w, r, fmt.Sprintf("%s?%s", r.URL.Path, r.URL.RawQuery), http.StatusFound)
+	http.Redirect(w, r, fmt.Sprintf("%s", q.Get("to")), http.StatusFound) // want "input reaches a redirect target"
+	http.Redirect(w, r, fmt.Sprintf("%s/x", q.Get("to")), http.StatusFound) // want "input reaches a redirect target"
+}
+
+func (h *Handler) moved(w http.ResponseWriter, r *http.Request) {
+	target := h.base + r.URL.Path
+	if len(r.URL.RawQuery) > 0 {
+		target += "?" + r.URL.RawQuery
+	}
+	http.Redirect(w, r, target, http.StatusTemporaryRedirect)
+	http.Redirect(w, r, r.URL.RawQuery, http.StatusTemporaryRedirect) // want "input reaches a redirect target"
+}
+
+func prefixed(w http.ResponseWriter, r *http.Request) {
+	prefix := r.Header.Get("X-Forwarded-Prefix")
+	if u, err := url.Parse(prefix); err != nil || u.Host != "" || u.Scheme != "" {
+		prefix = ""
+	}
+	http.Redirect(w, r, strings.TrimSuffix(prefix, "/")+"/dashboard/", http.StatusFound)
+}
+
+func image(w http.ResponseWriter, r *http.Request, site *url.URL) {
+	parsed, err := url.Parse(r.URL.Query().Get("url"))
+	if err != nil {
+		return
+	}
+	if parsed.Host != site.Host {
+		return
+	}
+	http.Redirect(w, r, parsed.String(), http.StatusFound)
+}
+
+func unchecked(w http.ResponseWriter, r *http.Request) {
+	parsed, _ := url.Parse(r.URL.Query().Get("url"))
+	if parsed.Scheme != "https" {
+		parsed.Scheme = "https"
+	}
+	http.Redirect(w, r, parsed.String(), http.StatusFound) // want "input reaches a redirect target"
+}
+"#,
+        )],
+    );
+}
+
+/// A helper that takes the request and reads it as a server does is where input enters,
+/// even without a caller in the project; a client helper that sends a request is not.
+#[test]
+fn request_of_a_helper_that_reads_it_as_a_server() {
+    project_example(
+        "request-url-fetched",
+        &[(
+            "web/helper.go",
+            r#"package web
+
+import "net/http"
+
+func fetch(r *http.Request) {
+	http.Get(r.FormValue("u")) // want "input reaches the address of an outgoing request through `http.Get`"
+}
+
+type client struct{ http *http.Client }
+
+func (c *client) send(req *http.Request) (*http.Response, error) {
+	req.Header.Set("Accept", "application/json")
+	http.Get(req.FormValue("mirror"))
+	return c.http.Do(req)
+}
+
+func build(req *http.Request) {
+	http.Get(req.Header.Get("X-Target"))
+}
+"#,
+        )],
+    );
+}
+
+/// `c.Request()` of a context of the project's own, as shiori's `WebContext`, gives the
+/// request of the handler.
+#[test]
+fn request_of_a_context_of_the_project() {
+    project_example(
+        "open-redirect",
+        &[(
+            "web/probe.go",
+            r#"package web
+
+import (
+	"net/http"
+
+	"example.com/app/internal/model"
+)
+
+func probe(c model.WebContext) {
+	r := c.Request()
+	http.Redirect(c.ResponseWriter(), r, r.URL.Query().Get("next"), http.StatusFound) // want "input reaches a redirect target through `http.Redirect`"
+}
+"#,
+        )],
+    );
+}

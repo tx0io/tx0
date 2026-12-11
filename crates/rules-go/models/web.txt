@@ -55,6 +55,11 @@ sink         github.com/labstack/echo.Context.HTMLBlob       arg1 html
 sink         github.com/labstack/echo.Context.File           arg0 path
 sink         github.com/labstack/echo.Context.Attachment     arg0 path
 
+# A context of the project's own or of another framework, whose type no model names, that
+# gives the request of a handler: `c.Request()`, as shiori's `WebContext` does.
+returns      ?.Request/0                                     net/http.Request
+source       ?.Request/0
+
 # fiber
 input-type   github.com/gofiber/fiber.Ctx
 propagate    github.com/gofiber/fiber.Ctx.Query              receiver -> return

@@ -117,3 +117,43 @@ func (s *Store) other() {
 "#,
     );
 }
+
+/// `conn.Query(ctx, q)` is pgx, whose rows close themselves once `Next` has read them all;
+/// `Query` of `database/sql` takes the statement first.
+#[test]
+fn rows_not_closed_leaves_pgx_alone() {
+    example(
+        "rows-not-closed",
+        r#"package p
+
+import (
+	"context"
+	"database/sql"
+)
+
+func pgxRows(ctx context.Context, conn *Conn) int {
+	rows, err := conn.Query(context.Background(), "select generate_series(1,$1)", 10)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for rows.Next() {
+		n++
+	}
+	other, _ := conn.Query(ctx, "select 1")
+	for other.Next() {
+	}
+	return n
+}
+
+func sqlRows(db *sql.DB) {
+	rows, err := db.Query("SELECT 1") // want "the rows `rows` from `Query` are never closed"
+	if err != nil {
+		return
+	}
+	for rows.Next() {
+	}
+}
+"#,
+    );
+}

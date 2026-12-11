@@ -304,9 +304,28 @@ pub(crate) fn sinks<'a>(
 
 impl RequestValues {
     /// Whether an expression is the request of a handler: a parameter declared as
-    /// `*http.Request`, `c.Request` of a gin context or `c.Request()` of an echo context.
+    /// `*http.Request`, `c.Request` of a gin context, `c.Request()` of an echo context, or a
+    /// local variable declared with one of these or with `c.Request()` of a parameter of
+    /// another type, as a context of the project's own (`r := c.Request()`).
     fn request(&self, scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
         let expr = unparen(expr);
+        if expr.kind() == NAME
+            && let Target::Decl(Decl {
+                kind: DeclKind::Var, value: Some(value), package_level: false, ..
+            }) = scopes.resolve(expr)
+        {
+            let value = unparen(value);
+            if let Some((context, b"Request")) = method_call(value)
+                && arguments(value).is_empty()
+                && matches!(
+                    scopes.resolve(unparen(context)),
+                    Target::Decl(Decl { kind: DeclKind::Param, .. })
+                )
+            {
+                return true;
+            }
+            return value.kind() != NAME && self.request(scopes, value);
+        }
         if expr.kind() == SELECTOR_EXPR {
             return expr.child_token(IDENT).is_some_and(|f| f.text() == b"Request")
                 && expr.first_child().is_some_and(|c| self.web.context(scopes, c) == Some(Framework::Gin));

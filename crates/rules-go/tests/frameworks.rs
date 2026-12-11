@@ -177,6 +177,81 @@ func list(c *gin.Context) {
     );
 }
 
+/// listmonk keeps `db *sqlx.DB` in a struct declared next to `main`; the handlers in other
+/// files of the package import neither `database/sql` nor sqlx.
+#[test]
+fn request_value_in_sql_on_a_sqlx_handle_of_the_package() {
+    common::example_in_package(
+        "request-value-in-sql",
+        "sql:db",
+        r#"package main
+
+import (
+	"fmt"
+	"net/http"
+
+	"github.com/labstack/echo/v4"
+)
+
+func (a *App) export(c echo.Context) error {
+	var out []string
+	q := fmt.Sprintf("SELECT name FROM lists ORDER BY %s", c.QueryParam("order"))
+	a.db.Select(&out, q) // want "the statement contains a value taken from the request"
+	a.db.Exec("DELETE FROM lists WHERE id = " + c.Param("id")) // want "the statement contains a value taken from the request"
+	a.db.Get(&out, "SELECT name FROM lists WHERE id = $1", c.Param("id"))
+	a.cache.Get(&out, c.Param("id"))
+	return c.JSON(http.StatusOK, out)
+}
+"#,
+    );
+}
+
+/// `r := c.Request()` of a context of the project's own, as shiori's `WebContext`, is the
+/// request of the handler.
+#[test]
+fn request_value_in_sql_from_the_request_of_a_context_of_the_project() {
+    example(
+        "request-value-in-sql",
+        r#"package p
+
+import (
+	"database/sql"
+	"net/http"
+
+	"example.com/app/internal/model"
+)
+
+func search(db *sql.DB, c model.WebContext) {
+	r := c.Request()
+	db.Query("SELECT id FROM tags WHERE name = '" + r.FormValue("name") + "'") // want "the statement contains a value taken from the request"
+	db.Query("SELECT id FROM tags WHERE name = '" + r.URL.Query().Get("name") + "'") // want "the statement contains a value taken from the request"
+	db.Query("SELECT id FROM tags WHERE name = ?", r.FormValue("name"))
+	w := c.ResponseWriter()
+	w.WriteHeader(http.StatusOK)
+}
+"#,
+    );
+}
+
+/// Without a handle in the package, `Select` and `Get` are any methods.
+#[test]
+fn request_value_in_sql_without_handles_of_the_package() {
+    common::example_in_package(
+        "request-value-in-sql",
+        "sql:",
+        r#"package main
+
+import "github.com/labstack/echo/v4"
+
+func (a *App) export(c echo.Context) error {
+	var out []string
+	a.db.Select(&out, "SELECT name FROM lists ORDER BY "+c.QueryParam("order"))
+	return nil
+}
+"#,
+    );
+}
+
 #[test]
 fn request_value_in_xpath() {
     example(

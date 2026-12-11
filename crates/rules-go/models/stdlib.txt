@@ -147,6 +147,9 @@ guard        regexp.Regexp.MatchString       arg0 all
 guard        regexp.Regexp.Match             arg0 all
 guard        *.MatchString                   arg0 all
 guard        slices.Contains                 arg1 all
+# The host of a parsed URL compared in a condition, as `u.Host != ""` or
+# `u.Host == site.Host`: the address was checked for where it leads.
+guard        net/url.URL.Host                receiver redirect,url
 returns      regexp.MustCompile              regexp.Regexp
 returns      regexp.Compile                  regexp.Regexp
 

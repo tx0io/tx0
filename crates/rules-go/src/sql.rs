@@ -47,14 +47,33 @@ pub(crate) fn statements<'a>(cx: &Context<'a>, scopes: &Scopes<'_>) -> Vec<State
 }
 
 /// The project file of the rules that need to know which values are handles of
-/// `database/sql`: the Go files of the checked file's directory, which make up its package.
-/// Its fact names the fields and variables declared in the package with the type `sql.DB`,
-/// `sql.Tx`, `sql.Conn` or `sql.Stmt`, so that a method in a file without the import, such
+/// `database/sql` or sqlx: the Go files of the checked file's directory, which make up its
+/// package. Its fact names the fields and variables declared in the package with the type
+/// `sql.DB`, `sql.Tx`, `sql.Conn` or `sql.Stmt`, or with a handle type of sqlx such as
+/// `sqlx.DB`, `sqlx.Tx` or `sqlx.Ext`, so that a method in a file without the import, such
 /// as `d.db.Query(q)` on a field declared in another file, is known to run a statement.
 pub(crate) const PACKAGE: ProjectFile = ProjectFile { names: &["*.go"], fact: handle_names, inherit: true };
 
-/// The types of `database/sql` whose methods run statements.
-const HANDLE_TYPES: [&str; 4] = ["sql.DB", "sql.Tx", "sql.Conn", "sql.Stmt"];
+/// The types of `database/sql` and sqlx whose methods run statements. The prepared
+/// statements of sqlx are not among them: their methods take only the arguments.
+const HANDLE_TYPES: [&str; 13] = [
+    "sql.DB",
+    "sql.Tx",
+    "sql.Conn",
+    "sql.Stmt",
+    "sqlx.DB",
+    "sqlx.Tx",
+    "sqlx.Conn",
+    "sqlx.Ext",
+    "sqlx.ExtContext",
+    "sqlx.Queryer",
+    "sqlx.QueryerContext",
+    "sqlx.Execer",
+    "sqlx.ExecerContext",
+];
+
+/// The import paths whose handle types [`HANDLE_TYPES`] names.
+const HANDLE_IMPORTS: [&str; 2] = ["\"database/sql\"", "\"github.com/jmoiron/sqlx\""];
 
 /// The names of the package's files, read together, that are declared with a type of
 /// [`HANDLE_TYPES`] and never with another, as `sql:` followed by them separated by commas.
@@ -67,7 +86,7 @@ const HANDLE_TYPES: [&str; 4] = ["sql.DB", "sql.Tx", "sql.Conn", "sql.Stmt"];
 fn handle_names(text: &str) -> String {
     let mut handles = BTreeSet::new();
     let mut others = BTreeSet::new();
-    if text.contains("\"database/sql\"") {
+    if HANDLE_IMPORTS.iter().any(|i| text.contains(i)) {
         for line in text.lines() {
             let Some((names, ty)) = declaration(line) else { continue };
             let set = if HANDLE_TYPES.contains(&ty) { &mut handles } else { &mut others };
@@ -138,9 +157,9 @@ const KEYWORDS: [&str; 25] = [
     "var",
 ];
 
-/// Which receivers of calls in the checked file are handles of `database/sql`.
+/// Which receivers of calls in the checked file are handles of `database/sql` or sqlx.
 pub(crate) enum Handles<'a> {
-    /// The file imports `database/sql`: any value may be one.
+    /// The file imports `database/sql` or sqlx: any value may be one.
     File,
     /// The file does not, but the fields and variables of these names, declared in other
     /// files of its package, are.
@@ -151,7 +170,7 @@ pub(crate) enum Handles<'a> {
 
 impl<'a> Handles<'a> {
     pub(crate) fn of(cx: &Context<'a>) -> Self {
-        if scope::imports(cx.tree(), b"database/sql") {
+        if scope::imports(cx.tree(), b"database/sql") || scope::imports(cx.tree(), SQLX) {
             return Self::File;
         }
         let names = cx.project().and_then(|fact| fact.strip_prefix("sql:")).unwrap_or_default();
@@ -185,6 +204,33 @@ impl<'a> Handles<'a> {
             }
         }
     }
+}
+
+/// The import path of sqlx.
+pub(crate) const SQLX: &[u8] = b"github.com/jmoiron/sqlx";
+
+/// The index of the statement among the arguments of a method of sqlx that runs one and
+/// that `database/sql` does not have: `Queryx`, `QueryRowx`, `MustExec`, `NamedExec` and
+/// `NamedQuery` take it first, `Select` and `Get` after the destination, and the `Context`
+/// forms after the context.
+pub(crate) fn sqlx_statement(method: &[u8]) -> Option<usize> {
+    match method {
+        b"Queryx" | b"QueryRowx" | b"MustExec" | b"NamedExec" | b"NamedQuery" => Some(0),
+        b"QueryxContext" | b"QueryRowxContext" | b"MustExecContext" | b"NamedExecContext"
+        | b"NamedQueryContext" | b"Select" | b"Get" => Some(1),
+        b"SelectContext" | b"GetContext" => Some(2),
+        _ => None,
+    }
+}
+
+/// Whether an argument looks like a context: `ctx`, a name ending in `Ctx`, or a call of
+/// `context.Background()` or `context.TODO()`.
+pub(crate) fn context_like(arg: SyntaxNode<'_>) -> bool {
+    let arg = unparen(arg);
+    let text = arg.text();
+    (arg.kind() == NAME && (text == b"ctx" || text.ends_with(b"Ctx")))
+        || text.starts_with(b"context.Background(")
+        || text.starts_with(b"context.TODO(")
 }
 
 /// The first keyword of a statement, in upper case, after spaces and comments.
@@ -230,5 +276,8 @@ mod tests {
         );
         assert_eq!(handle_names("package store\n\ntype DB struct {\n\tdb *sql.DB\n}\n"), "sql:", "no import");
         assert_eq!(handle_names(""), "sql:");
+        let sqlx = "package app\n\nimport \"github.com/jmoiron/sqlx\"\n\ntype App struct {\n\tdb *sqlx.DB\n\
+                    \tq sqlx.Ext\n\tqueries *Queries\n}\n";
+        assert_eq!(handle_names(sqlx), "sql:db,q", "handles of sqlx");
     }
 }

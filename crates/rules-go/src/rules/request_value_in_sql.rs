@@ -1,10 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{CALL_EXPR, IDENT, NAME, SELECTOR_EXPR};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use crate::request::{RequestValues, Web};
 use crate::scope::{self, Scopes, Target};
+use crate::sql::{Handles, PACKAGE, context_like, sqlx_statement};
 use crate::syntax::{arguments, method_call, unparen};
 
 /// `db.Query("SELECT * FROM items WHERE owner = '" + c.Query("owner") + "'")`: a value
@@ -18,7 +19,9 @@ use crate::syntax::{arguments, method_call, unparen};
 /// the methods of pgx, whose first argument is a context), and the argument after the
 /// destination for `Select` and `Get` of sqlx. The file imports `database/sql`, sqlx, gorm or pgx,
 /// or the receiver is the handle of a `GetDB()` call, as gin and echo apps keep a shared
-/// gorm handle in a package of their own (`db := common.GetDB()`), and the statement holds
+/// gorm handle in a package of their own (`db := common.GetDB()`), or a field or variable
+/// that another file of the package declares with a handle type of `database/sql` or sqlx,
+/// as `a.db` for a field `db *sqlx.DB` declared next to `main`, and the statement holds
 /// a request value: directly, in a concatenation, through `fmt.Sprintf`, or through a
 /// local variable built so that the function does not check in a condition, as described
 /// for the request values of the pack, including those of gin, echo, fiber, chi and
@@ -27,13 +30,15 @@ pub(crate) struct RequestValueInSql(RuleInfo);
 
 impl RequestValueInSql {
     pub(crate) fn new() -> Self {
-        Self(info(
+        let mut info = info(
             "request-value-in-sql",
             Tier::Recommended,
             Level::Warning,
             &["security", "cwe-89"],
             "the text of an SQL statement contains a value taken from an HTTP request",
-        ))
+        );
+        info.version = 2;
+        Self(info)
     }
 }
 
@@ -59,9 +64,7 @@ fn statement(method: &[u8], sqlx: bool, gorm: bool) -> Option<usize> {
     match method {
         b"Query" | b"QueryRow" | b"Exec" | b"Prepare" => Some(0),
         b"QueryContext" | b"QueryRowContext" | b"ExecContext" | b"PrepareContext" => Some(1),
-        b"Queryx" | b"QueryRowx" | b"MustExec" if sqlx => Some(0),
-        b"QueryxContext" | b"QueryRowxContext" | b"MustExecContext" | b"Select" | b"Get" if sqlx => Some(1),
-        b"SelectContext" | b"GetContext" if sqlx => Some(2),
+        _ if sqlx => sqlx_statement(method),
         b"Raw" | b"Where" | b"Order" | b"Having" if gorm => Some(0),
         _ => None,
     }
@@ -72,10 +75,15 @@ impl Rule for RequestValueInSql {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(PACKAGE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
         let tree = cx.tree();
         let getdb = cx.text_has("GetDB(");
-        if !getdb && !DRIVERS.iter().any(|d| scope::imports(tree, d)) {
+        let handles = Handles::of(cx);
+        if !getdb && !handles.any() && !DRIVERS.iter().any(|d| scope::imports(tree, d)) {
             return;
         }
         if !scope::imports(tree, b"net/http") && !Web::of(tree).any() {
@@ -89,7 +97,9 @@ impl Rule for RequestValueInSql {
         for call in cx.nodes_of(CALL_EXPR) {
             let Some((receiver, method)) = method_call(call) else { continue };
             let handle = getdb && is_getdb_handle(&scopes, receiver, 4);
-            let Some(mut at) = statement(method, sqlx, gorm || handle) else { continue };
+            // A handle declared in another file of the package may be one of sqlx.
+            let package = matches!(handles, Handles::Package(_)) && handles.receives(&scopes, receiver);
+            let Some(mut at) = statement(method, sqlx || package, gorm || handle) else { continue };
             // A package such as `sql`, a handler context or a request is not a database.
             if matches!(scopes.resolve(unparen(receiver)), Target::Import(_))
                 || values.context(&scopes, receiver).is_some()
@@ -138,14 +148,4 @@ fn is_getdb_handle(scopes: &Scopes<'_>, receiver: tx0_syntax::SyntaxNode<'_>, de
         Target::Decl(decl) => decl.value.is_some_and(|v| is_getdb_handle(scopes, v, depth - 1)),
         _ => false,
     }
-}
-
-/// Whether an argument looks like a context: `ctx`, a name ending in `Ctx`, or a call of
-/// `context.Background()` or `context.TODO()`.
-fn context_like(arg: tx0_syntax::SyntaxNode<'_>) -> bool {
-    let arg = unparen(arg);
-    let text = arg.text();
-    (arg.kind() == NAME && (text == b"ctx" || text.ends_with(b"Ctx")))
-        || text.starts_with(b"context.Background(")
-        || text.starts_with(b"context.TODO(")
 }

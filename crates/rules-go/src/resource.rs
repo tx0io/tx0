@@ -113,7 +113,7 @@ pub(crate) struct Names<'a> {
 
 impl<'a> Names<'a> {
     /// The names in `function` that refer to `target`, in the order of the tree.
-    fn of(
+    pub(crate) fn of(
         &mut self,
         scopes: &Scopes<'a>,
         function: SyntaxNode<'a>,
