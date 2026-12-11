@@ -1770,6 +1770,27 @@ fn narrow_strict_security_rules_come_as_hints_in_the_checks_of_an_agent() {
     );
 }
 
+/// The open-redirect pack stays out of the hints, but its PHP rule that reads the target
+/// straight from the request is precise enough to show.
+#[test]
+fn php_redirects_from_the_request_come_as_hints() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("go.php", "<?php\n");
+    committed(&project);
+    project.write(
+        "go.php",
+        "<?php\nfunction go() {\n    header(\"Location: \" . $_GET[\"next\"]);\n    exit;\n}\n",
+    );
+    let hook = project.tx0(&["hook", "go.php"]);
+    assert_eq!(hook.code, Some(0), "hints do not block: {hook:?}");
+    assert!(hook.stdout.contains("tx0/php:redirect-from-request"), "{}", hook.stdout);
+    let changed = project.tx0(&["check", "--changed", "--hints", "--format", "agent"]);
+    assert!(changed.stdout.contains("tx0/php:redirect-from-request"), "{}", changed.stdout);
+}
+
 #[test]
 fn the_ids_of_security_hints_in_rust_work_with_explain_and_suppress() {
     if !have_git() {

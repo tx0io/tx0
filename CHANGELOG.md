@@ -34,6 +34,11 @@ Notable changes to tx0 are listed here. The format follows
   `--hints` that check left out the hints the hook had just shown. Run `tx0 setup` again to
   update the section.
 
+- `php:redirect-from-request` comes as a hint in the checks of an agent (the hook,
+  `check_changed`, `tx0 check --changed --hints`), as the only rule of
+  `security/open-redirect` there: 10 of its 11 judged findings on real code were real. The
+  other open-redirect rules stay out of the hints; most of their findings were not.
+
 ### Fixed
 
 - `python:sql-query-from-request` reports SQL text built with `%` or `str.format` from
