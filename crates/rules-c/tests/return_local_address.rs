@@ -60,3 +60,14 @@ int *param(int x)
 "#,
     );
 }
+
+#[test]
+fn in_tier_default_as_its_cplusplus_twin() {
+    // A returned stack address is a bug wherever it is; `cpp:return-local-address` is in
+    // tier default, so the hook reports the C rule too.
+    let rule = tx0_c_rules::rules()
+        .into_iter()
+        .find(|r| r.info().id == "tx0/c:return-local-address")
+        .expect("rule exists");
+    assert_eq!(rule.info().tier, tx0_config::Tier::Default);
+}
