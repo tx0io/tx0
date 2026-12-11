@@ -505,6 +505,15 @@ def conn():
 def ctx():
     with open("x") as f:
         yield f
+
+def opened():
+    f = open("x")
+    yield f
+    f.close()
+
+@pytest.fixture
+def delegated():
+    yield from opened()
 "#,
     );
 }
