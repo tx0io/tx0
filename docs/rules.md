@@ -1085,6 +1085,7 @@ Credentials and keys written into code and files.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
+| `tx0/terraform:password-in-resource` | recommended | warning | fast | security, cwe-259 | A database password or secret value is written into the configuration |
 | `tx0/terraform:provider-credentials` | recommended | error | fast | security, cwe-798 | A provider block has a credential written into it |
 | `tx0/terraform:variable-secret-default` | recommended | warning | fast | security, cwe-798 | A variable with a credential's name has a default value written into the configuration |
 
@@ -3081,6 +3082,7 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/c:impossible-condition` | default | warning | fast | bug, cwe-570 | two comparisons of the same value with constants make a condition that is always false or always true |
 | `tx0/c:impossible-mask-comparison` | default | warning | fast | bug, cwe-570 | the result of `&` or `\|` with a constant is compared with a value it can never equal |
 | `tx0/c:loop-steps-other-variable` | default | warning | fast | bug, cwe-835 | a `for` loop tests one variable and steps another, so its condition never changes |
+| `tx0/c:return-local-address` | default | warning | fast | bug | a function returns the address of one of its local variables |
 | `tx0/c:return-value-in-void-function` | default | warning | fast | bug | a function declared to return `void` returns a value |
 | `tx0/c:switch-on-boolean` | default | warning | fast | bug | a `switch` selects on a comparison or a logical expression, which has only two values |
 | `tx0/c:assignment-in-condition` | recommended | warning | fast | bug | a condition is an assignment without parentheses that mark it as meant |
@@ -3101,7 +3103,6 @@ Unreachable code, endless loops, decided conditions and fall-through.
 | `tx0/c:infinite-recursion` | strict | warning | fast | bug, cwe-674 | a function calls itself on every path, so it never returns |
 | `tx0/c:misleading-indentation` | strict | warning | fast | bug | a statement is indented as if it belonged to the body of an `if` or loop without braces, but runs after it |
 | `tx0/c:nested-loop-same-counter` | strict | warning | fast | bug | a loop nested in another one counts with the same variable and starts it over |
-| `tx0/c:return-local-address` | strict | warning | fast | bug | a function returns the address of one of its local variables |
 | `tx0/c:wrong-loop-direction` | strict | warning | fast | bug, cwe-835 | a `for` loop steps its counter away from the bound its condition tests |
 
 #### PHP

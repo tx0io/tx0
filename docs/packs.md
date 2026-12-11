@@ -17,7 +17,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `security/open-redirect` | redirects to locations from input | 1 | 1 | 2 | 1 | 1 | | 2 | | 1 | | | | | | | | | | | 9 | 0/7/2/0 | 3/0/6 |
 | `security/crypto` | weak algorithms, keys and randomness, and TLS without verification | 20 | 15 | 15 | 13 | 16 | 6 | 17 | 9 | 18 | 5 | 2 | 1 | | 28 | | 2 | 3 | 1 | 3 | 174 | 22/114/38/0 | 174/0/0 |
 | `security/authn-authz` | authentication, sessions, cookies, CSRF, permissions and privileges | 1 | 8 | 10 | 21 | 9 | 6 | 13 | 1 | 5 | 2 | 2 | 9 | | 15 | | 3 | | | 11 | 116 | 12/73/31/0 | 116/0/0 |
-| `security/secrets` | credentials and keys written into code and files | 5 | 4 | 6 | 5 | 3 | 2 | 3 | 1 | 2 | 1 | 1 | 2 | | 2 | 313 | 2 | 2 | | 2 | 356 | 144/199/13/0 | 356/0/0 |
+| `security/secrets` | credentials and keys written into code and files | 5 | 4 | 6 | 5 | 3 | 2 | 3 | 1 | 2 | 1 | 1 | 2 | | 3 | 313 | 2 | 2 | | 2 | 357 | 144/200/13/0 | 357/0/0 |
 | `security/sensitive-data` | secrets and personal data in logs, responses and shared storage | 1 | 2 | 5 | 4 | 4 | 1 | 2 | 2 | 1 | 1 | | 3 | | 2 | | | 2 | | 3 | 33 | 2/21/10/0 | 33/0/0 |
 | `security/files` | file permissions, temporary files and checks raced by changes | 4 | 3 | 2 | 3 | 2 | 6 | 4 | 3 | 2 | 4 | 1 | | | | | 2 | | | | 36 | 4/27/5/0 | 36/0/0 |
 | `security/denial-of-service` | requests, archives and allocations without limits | 3 | 3 | 4 | 4 | | 3 | 3 | | 3 | 2 | | | | | | | | | | 25 | 2/14/5/4 | 25/0/0 |
@@ -29,7 +29,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `reliability/concurrency` | races, locks, threads, goroutines, coroutines and async code | 16 | 6 | 12 | 31 | 26 | 8 | | 13 | 15 | 10 | | | | | | | | | | 137 | 43/67/24/3 | 135/2/0 |
 | `reliability/memory-safety` | use after free, double free, bounds, uninitialized memory and unsafe code | 1 | | 2 | 1 | | 66 | | 15 | | 58 | | 1 | | | | | | | | 144 | 65/42/32/5 | 139/0/5 |
 | `reliability/arithmetic` | overflow, division, precision, signs, shifts and numeric literals | 12 | 6 | 10 | 20 | 9 | 27 | 1 | 9 | 12 | 16 | | | | | | 2 | | | 1 | 125 | 65/34/23/3 | 121/1/3 |
-| `reliability/control-flow` | unreachable code, endless loops, decided conditions and fall-through | 15 | 16 | 22 | 16 | 9 | 31 | 14 | 5 | 14 | 20 | | 1 | | | | 14 | | | | 177 | 79/66/32/0 | 177/0/0 |
+| `reliability/control-flow` | unreachable code, endless loops, decided conditions and fall-through | 15 | 16 | 22 | 16 | 9 | 31 | 14 | 5 | 14 | 20 | | 1 | | | | 14 | | | | 177 | 80/66/31/0 | 177/0/0 |
 | `reliability/logic` | expressions and statements that do not do what they appear to do | 21 | 44 | 38 | 36 | 6 | 22 | 31 | 10 | 28 | 19 | 12 | 6 | | 2 | | 49 | 19 | 16 | 12 | 371 | 180/135/55/1 | 368/3/0 |
 | `reliability/api-misuse` | calls with wrong arguments, ignored results and deprecated or removed APIs | 23 | 29 | 28 | 30 | 6 | 14 | 22 | 4 | 11 | 6 | 3 | 8 | | | | 11 | 6 | 21 | 7 | 229 | 122/75/32/0 | 224/5/0 |
 | `reliability/equality` | equality, identity, hashing and comparison | 2 | 4 | 3 | 25 | 10 | | 2 | 1 | 13 | 1 | | | | | | 1 | 1 | | | 63 | 16/35/12/0 | 59/4/0 |
@@ -61,7 +61,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `frameworks/data-science` | NumPy, pandas, PyTorch and TensorFlow | | 12 | | | | | | | | | | | | | | | | | | 12 | 3/4/5/0 | 12/0/0 |
 | `frameworks/spring` | Spring applications and callbacks | | | | 2 | | | | | | | | | | | | | | | | 2 | 2/0/0/0 | 2/0/0 |
 | `frameworks/unity` | Unity scripts and their per-frame work | | | | | | | | | 7 | | | | | | | | | | | 7 | 2/3/2/0 | 7/0/0 |
-| All | | 322 | 458 | 580 | 701 | 282 | 373 | 329 | 233 | 345 | 291 | 43 | 81 | 1 | 90 | 313 | 201 | 134 | 83 | 61 | 4921 | | |
+| All | | 322 | 458 | 580 | 701 | 282 | 373 | 329 | 233 | 345 | 291 | 43 | 81 | 1 | 91 | 313 | 201 | 134 | 83 | 61 | 4922 | | |
 
 By tier counts default/recommended/strict/all; by depth fast/project/deep. Themes:
 
