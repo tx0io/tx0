@@ -177,6 +177,54 @@ func list(c *gin.Context) {
     );
 }
 
+/// listmonk keeps `db *sqlx.DB` in a struct declared next to `main`; the handlers in other
+/// files of the package import neither `database/sql` nor sqlx.
+#[test]
+fn request_value_in_sql_on_a_sqlx_handle_of_the_package() {
+    common::example_in_package(
+        "request-value-in-sql",
+        "sql:db",
+        r#"package main
+
+import (
+	"fmt"
+	"net/http"
+
+	"github.com/labstack/echo/v4"
+)
+
+func (a *App) export(c echo.Context) error {
+	var out []string
+	q := fmt.Sprintf("SELECT name FROM lists ORDER BY %s", c.QueryParam("order"))
+	a.db.Select(&out, q) // want "the statement contains a value taken from the request"
+	a.db.Exec("DELETE FROM lists WHERE id = " + c.Param("id")) // want "the statement contains a value taken from the request"
+	a.db.Get(&out, "SELECT name FROM lists WHERE id = $1", c.Param("id"))
+	a.cache.Get(&out, c.Param("id"))
+	return c.JSON(http.StatusOK, out)
+}
+"#,
+    );
+}
+
+/// Without a handle in the package, `Select` and `Get` are any methods.
+#[test]
+fn request_value_in_sql_without_handles_of_the_package() {
+    common::example_in_package(
+        "request-value-in-sql",
+        "sql:",
+        r#"package main
+
+import "github.com/labstack/echo/v4"
+
+func (a *App) export(c echo.Context) error {
+	var out []string
+	a.db.Select(&out, "SELECT name FROM lists ORDER BY "+c.QueryParam("order"))
+	return nil
+}
+"#,
+    );
+}
+
 #[test]
 fn request_value_in_xpath() {
     example(

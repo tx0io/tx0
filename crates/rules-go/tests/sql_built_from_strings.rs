@@ -116,3 +116,57 @@ func (s *Store) other(c string) {
 "#,
     );
 }
+
+/// Handles of sqlx: their own methods, in a file that imports sqlx and on a field declared
+/// in another file of the package, as shiori and listmonk keep them.
+#[test]
+fn sql_built_from_strings_on_handles_of_sqlx() {
+    example(
+        "sql-built-from-strings",
+        r#"package p
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jmoiron/sqlx"
+)
+
+func f(ctx context.Context, db *sqlx.DB, tx *sqlx.Tx, order string) error {
+	var names []string
+	if err := db.SelectContext(ctx, &names, fmt.Sprintf("SELECT name FROM tags ORDER BY %s", order)); err != nil { // want "this SQL statement is built from strings at run time"
+		return err
+	}
+	q := "UPDATE tags SET name = '" + order + "'"
+	tx.MustExec(q) // want "this SQL statement is built from strings at run time"
+	_, err := db.NamedExec("INSERT INTO tags (name) VALUES (:name)", map[string]any{"name": order})
+	return err
+}
+"#,
+    );
+    example_in_package(
+        "sql-built-from-strings",
+        "sql:reader,writer",
+        r#"package p
+
+import (
+	"context"
+	"fmt"
+)
+
+func (d *Store) search(ctx context.Context, order string) error {
+	var ids []int
+	query := fmt.Sprintf("SELECT id FROM bookmarks ORDER BY %s", order)
+	if err := d.reader.SelectContext(ctx, &ids, query); err != nil { // want "this SQL statement is built from strings at run time"
+		return err
+	}
+	if err := d.reader.Get(&ids, "SELECT id FROM bookmarks WHERE id = ?", order); err != nil {
+		return err
+	}
+	_, err := d.writer.ExecContext(ctx, "DELETE FROM bookmarks WHERE url = '"+order+"'") // want "this SQL statement is built from strings at run time"
+	d.cache.Get(&ids, fmt.Sprintf("SELECT %s", order))
+	return err
+}
+"#,
+    );
+}

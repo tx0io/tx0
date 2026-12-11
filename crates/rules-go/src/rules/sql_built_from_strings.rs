@@ -5,7 +5,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::scope::{Decl, DeclKind, Scopes, Target};
-use crate::sql::{Handles, PACKAGE};
+use crate::sql::{Handles, PACKAGE, sqlx_statement};
 use crate::syntax::{arguments, called, method_call, operator, unparen};
 
 /// `db.Query("SELECT * FROM users WHERE name = '" + name + "'")`: a value spliced into the
@@ -13,9 +13,11 @@ use crate::syntax::{arguments, called, method_call, operator, unparen};
 /// runs as part of the statement. Placeholders, as in `db.Query("... WHERE name = ?",
 /// name)`, send the value apart from the statement.
 ///
-/// The method must be `Query`, `QueryRow`, `Exec`, `Prepare` or their `Context` forms, in a
-/// file that imports `database/sql`, or called on a field or variable that another file of
-/// the package declares with a type of `database/sql`, as `d.db` for a field `db *sql.DB`.
+/// The method must be `Query`, `QueryRow`, `Exec`, `Prepare` or their `Context` forms, or
+/// one of sqlx such as `Select`, `Get`, `Queryx`, `MustExec` or `NamedExec`, in a file that
+/// imports `database/sql` or sqlx, or called on a field or variable that another file of
+/// the package declares with a handle type of either, as `d.db` for a field `db *sql.DB` or
+/// `a.db` for a field `db *sqlx.DB`.
 /// The statement argument a concatenation with a
 /// part that is not constant, or a call of `fmt.Sprintf` with arguments, whose constant
 /// text starts with an SQL keyword such as `SELECT`, `INSERT`, `UPDATE`, `DELETE` or
@@ -34,7 +36,7 @@ impl SqlBuiltFromStrings {
             &["security", "cwe-89"],
             "an SQL statement passed to a query method is pieced together from strings at run time",
         );
-        info.version = 2;
+        info.version = 3;
         Self(info)
     }
 }
@@ -60,6 +62,20 @@ impl Rule for SqlBuiltFromStrings {
             "QueryRowContext",
             "ExecContext",
             "PrepareContext",
+            "Select",
+            "Get",
+            "Queryx",
+            "QueryRowx",
+            "MustExec",
+            "NamedExec",
+            "NamedQuery",
+            "SelectContext",
+            "GetContext",
+            "QueryxContext",
+            "QueryRowxContext",
+            "MustExecContext",
+            "NamedExecContext",
+            "NamedQueryContext",
         ])
     }
 
@@ -78,7 +94,10 @@ impl Rule for SqlBuiltFromStrings {
             let at = match method {
                 b"Query" | b"QueryRow" | b"Exec" | b"Prepare" => 0,
                 b"QueryContext" | b"QueryRowContext" | b"ExecContext" | b"PrepareContext" => 1,
-                _ => continue,
+                _ => match sqlx_statement(method) {
+                    Some(at) => at,
+                    None => continue,
+                },
             };
             if called(&scopes, call).is_some() || !handles.receives(&scopes, receiver) {
                 continue;
