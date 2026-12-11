@@ -43,6 +43,9 @@ Notable changes to tx0 are listed here. The format follows
 - `go:header-set-after-write` no longer reports headers set after an informational status
   such as `http.StatusEarlyHints`, or trailers (announced in `Trailer`, `http.TrailerPrefix`).
   `go:status-written-twice` no longer reports the final status after an informational one.
+- Playwright's `test.describe(...)` and `test.beforeEach(...)` count as suites and hooks:
+  `ts:duplicate-test-title` no longer reports the same title in two `test.describe`
+  blocks, and the rules on hooks, focused and skipped tests see them.
 
 ## 0.1.2 - 2026-12-01
 
