@@ -1796,6 +1796,43 @@ fn php_redirects_from_the_request_come_as_hints() {
     assert!(changed.stdout.contains("tx0/php:redirect-from-request"), "{}", changed.stdout);
 }
 
+/// Two reliability rules of tier recommended that were right on real code come as hints in
+/// the checks of an agent: a dropped promise and a rows loop without `rows.Err()`.
+#[test]
+fn dropped_promises_and_unchecked_rows_come_as_hints() {
+    if !have_git() {
+        return;
+    }
+    let project = Project::new();
+    project.write("save.ts", "export {};\n");
+    project.write("go.mod", "module m\n\ngo 1.22\n");
+    project.write("names.go", "package m\n");
+    committed(&project);
+    project.write(
+        "save.ts",
+        "async function save(item: string) {\n  return item;\n}\n\
+         export async function run(item: string) {\n  save(item);\n}\n",
+    );
+    project.write(
+        "names.go",
+        "package m\n\nimport \"database/sql\"\n\n\
+         func Names(db *sql.DB) ([]string, error) {\n\
+         \trows, err := db.Query(\"SELECT name FROM users\")\n\
+         \tif err != nil {\n\t\treturn nil, err\n\t}\n\
+         \tdefer rows.Close()\n\
+         \tvar out []string\n\
+         \tfor rows.Next() {\n\t\tvar name string\n\t\t_ = rows.Scan(&name)\n\t\tout = append(out, name)\n\t}\n\
+         \treturn out, nil\n}\n",
+    );
+    let hook = project.tx0(&["hook", "save.ts", "names.go"]);
+    assert_eq!(hook.code, Some(0), "hints do not block: {hook:?}");
+    for rule in ["tx0/ts:unawaited-async-call", "tx0/go:rows-error-unchecked"] {
+        assert!(hook.stdout.contains(rule), "{rule}: {}", hook.stdout);
+    }
+    let changed = project.tx0(&["check", "--changed", "--hints", "--format", "agent"]);
+    assert!(changed.stdout.contains("tx0/go:rows-error-unchecked"), "{}", changed.stdout);
+}
+
 #[test]
 fn the_ids_of_security_hints_in_rust_work_with_explain_and_suppress() {
     if !have_git() {
