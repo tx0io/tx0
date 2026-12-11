@@ -218,6 +218,25 @@ describe("product", () => {
     );
 }
 
+/// Playwright names suites and hooks after `test`: the same title in two `test.describe`
+/// blocks is no duplicate (keycloak, kratos, documenso).
+#[test]
+fn duplicate_test_title_in_playwright_suites() {
+    example(
+        "duplicate-test-title",
+        r#"
+test.describe("Desktop view", () => {
+  test.beforeEach(async () => {});
+  test("shows the menu", async () => {});
+});
+test.describe.serial("Mobile view", () => {
+  test("shows the menu", async () => {});
+  test("shows the menu", async () => {}); // want "another test in this suite has the same title"
+});
+"#,
+    );
+}
+
 #[test]
 fn empty_test_title() {
     example(
@@ -237,6 +256,10 @@ fn hook_after_test() {
 describe("db", () => {
   it("reads", () => {});
   beforeEach(() => {}); // want "`beforeEach` comes after tests it also applies to"
+});
+test.describe("api", () => {
+  test("reads", async () => {});
+  test.afterEach(async () => {}); // want "`afterEach` comes after tests it also applies to"
 });
 "#,
     );

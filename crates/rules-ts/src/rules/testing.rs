@@ -90,7 +90,15 @@ pub(super) fn test_call(call: SyntaxNode<'_>) -> Option<TestCall<'_>> {
     } else {
         (names(target)?, None)
     };
-    let (base, modifiers) = path.split_first()?;
+    let (mut base, mut modifiers) = path.split_first()?;
+    // Playwright's `test.describe(...)`, `test.describe.serial(...)` and `test.beforeEach(...)`:
+    // the name after `test` says the role.
+    if *base == "test"
+        && let Some((inner, rest)) = modifiers.split_first()
+        && matches!(role(inner), Some(Role::Suite | Role::Hook))
+    {
+        (base, modifiers) = (inner, rest);
+    }
     let role = role(base)?;
     let known = modifiers.iter().all(|m| {
         matches!(
