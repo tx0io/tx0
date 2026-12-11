@@ -2,13 +2,14 @@ use tx0_php::kind::*;
 use tx0_rule::Context;
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{Call, call_args, calls, method_calls, string_value, unparen};
+use crate::syntax::{Call, call_args, calls, method_calls, string_value, unparen, variable_name};
 
 rule! {
     /// `$db->query("SELECT * FROM t WHERE name = '$name'")`: a query that pastes values
     /// into its text depends on every one of them being escaped correctly, wherever it
     /// came from; bound parameters remove the question. Values that are cast to numbers
-    /// or passed through an escaping function are left alone.
+    /// or passed through an escaping function are left alone, and so are table names:
+    /// constants, `prefix` and `table` properties and the properties of `$wpdb`.
     SqlBuiltByConcatenation,
     "sql-built-by-concatenation",
     Strict,
@@ -37,7 +38,11 @@ fn safe(node: SyntaxNode<'_>) -> bool {
         }),
         PROPERTY_FETCH => {
             node.text().ends_with(b"prefix")
-                || node.child_tokens().last().is_some_and(|t| t.text().ends_with(b"prefix"))
+                || node.child_tokens().last().is_some_and(|t| {
+                    let name = t.text().to_ascii_lowercase();
+                    name.ends_with(b"prefix") || name.windows(5).any(|w| w == b"table")
+                })
+                || node.first_child().and_then(variable_name) == Some("wpdb")
         }
         _ => false,
     }
