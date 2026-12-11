@@ -15,6 +15,9 @@ Notable changes to tx0 are listed here. The format follows
   already were. They report nothing on those 42 projects, and nothing on 89 pieces of
   correct code that resemble the bugs (a pointer set to `NULL` after `free`, freed on
   separate paths, a `goto` cleanup).
+- `c:return-local-address` moves from tier `strict` to `default`, as its C++ twin
+  `cpp:return-local-address` already was: a returned address of a local variable is a bug
+  in every case the rule reports. It reported nothing on 204 scans of real projects.
 - `c:memset-character-zero` moves from tier `recommended` to `strict`. On 14 C and C++
   projects none of its 20 judged findings was a bug: filling a buffer with the character
   `'0'` was meant each time.
