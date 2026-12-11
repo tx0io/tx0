@@ -930,6 +930,26 @@ impl<'a, L: Lang> Analysis<'a, L> {
         toks
     }
 
+    /// What a row that passes data on from `from` passes on, with `fixed` removed from each
+    /// value and, for a call that formats its arguments, what the pieces before each fix.
+    fn propagated(&self, parts: &Parts<'_>, from: &[Pos], fixed: u16, key: &str) -> Toks {
+        let each = if self.lang.formats(key) { self.format_fixed(parts.args) } else { None };
+        let mut toks = Vec::new();
+        for p in from {
+            let part = if *p == Pos::Receiver { PART } else { 0 };
+            if let (Some(each), false) = (&each, *p == Pos::Receiver) {
+                for (i, &v) in parts.args.iter().enumerate().filter(|(i, _)| p.covers_arg(*i)) {
+                    add_all(&mut toks, &marked(&self.get(v), fixed | each[i], part));
+                }
+                continue;
+            }
+            for v in parts.values(*p) {
+                add_all(&mut toks, &marked(&self.get(v), fixed, part));
+            }
+        }
+        toks
+    }
+
     /// The kinds each argument of a call that formats them into its constant first argument
     /// is clean for, as if the string were built with `+` from the pieces of the format and
     /// the arguments in order, see [`Self::combined`]. `None` unless each verb takes the
@@ -1084,20 +1104,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
                         Some(&first) if from.iter().any(|p| p.covers_arg(0)) => self.fixed_prefix(first),
                         _ => 0,
                     };
-                    let each = if self.lang.formats(&key) { self.format_fixed(parts.args) } else { None };
-                    let mut toks = Vec::new();
-                    for p in from {
-                        let part = if *p == Pos::Receiver { PART } else { 0 };
-                        if let (Some(each), false) = (&each, *p == Pos::Receiver) {
-                            for (i, &v) in parts.args.iter().enumerate().filter(|(i, _)| p.covers_arg(*i)) {
-                                add_all(&mut toks, &marked(&self.get(v), fixed | each[i], part));
-                            }
-                            continue;
-                        }
-                        for v in parts.values(*p) {
-                            add_all(&mut toks, &marked(&self.get(v), fixed, part));
-                        }
-                    }
+                    let toks = self.propagated(parts, from, fixed, &key);
                     match to {
                         Pos::Return => {
                             add_all(passed.get_or_insert_with(Vec::new), &toks);

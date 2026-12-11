@@ -61,7 +61,9 @@ impl Rule for DefaultHttpClient {
                         if unparen(client).kind() == SELECTOR_EXPR
                             && scopes.imported(unparen(client)) == Some((b"net/http", b"DefaultClient")) =>
                     {
-                        if method == b"Do" && arguments(call).first().is_some_and(|r| with_context(&scopes, *r)) {
+                        if method == b"Do"
+                            && arguments(call).first().is_some_and(|r| with_context(&scopes, *r))
+                        {
                             continue;
                         }
                         "`http.DefaultClient`".to_owned()
@@ -86,7 +88,8 @@ fn with_context(scopes: &Scopes<'_>, request: SyntaxNode<'_>) -> bool {
     if request.kind() != NAME {
         return false;
     }
-    let Target::Decl(Decl { kind: DeclKind::Var, node, package_level: false, .. }) = scopes.resolve(request) else {
+    let Target::Decl(Decl { kind: DeclKind::Var, node, package_level: false, .. }) = scopes.resolve(request)
+    else {
         return false;
     };
     let Some(values) = node.children().filter(|n| n.kind() == EXPR_LIST).last() else { return false };

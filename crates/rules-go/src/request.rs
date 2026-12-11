@@ -310,13 +310,17 @@ impl RequestValues {
     fn request(&self, scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
         let expr = unparen(expr);
         if expr.kind() == NAME
-            && let Target::Decl(Decl { kind: DeclKind::Var, value: Some(value), package_level: false, .. }) =
-                scopes.resolve(expr)
+            && let Target::Decl(Decl {
+                kind: DeclKind::Var, value: Some(value), package_level: false, ..
+            }) = scopes.resolve(expr)
         {
             let value = unparen(value);
             if let Some((context, b"Request")) = method_call(value)
                 && arguments(value).is_empty()
-                && matches!(scopes.resolve(unparen(context)), Target::Decl(Decl { kind: DeclKind::Param, .. }))
+                && matches!(
+                    scopes.resolve(unparen(context)),
+                    Target::Decl(Decl { kind: DeclKind::Param, .. })
+                )
             {
                 return true;
             }

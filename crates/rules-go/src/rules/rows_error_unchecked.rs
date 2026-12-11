@@ -78,10 +78,7 @@ impl Rule for RowsErrorUnchecked {
                         && p.parent().is_some_and(|c| c.kind() == CALL_EXPR && c.first_child() == Some(p))
                 });
                 step_call
-                    && name
-                        .ancestors()
-                        .take_while(|a| *a != acquired.function)
-                        .any(|a| a.kind() == FOR_STMT)
+                    && name.ancestors().take_while(|a| *a != acquired.function).any(|a| a.kind() == FOR_STMT)
             });
             if !looped {
                 continue;
