@@ -54,6 +54,9 @@ Notable changes to tx0 are listed here. The format follows
   as `&sql` or `sql.as_str()`, and `diesel::sql_query(format!(...))`; before, only
   `format!` written in the call was seen. `rust:request-path-in-file-access` sees a value
   that `format!` names in its template, as in `fs::read(format!("/srv/{file}"))`.
+- `csharp:sql-from-strings` no longer reports text built from `const` fields and locals,
+  from locals assigned once from constant text or a conditional between constants, or a
+  value picked from an allow-list (`Allowed.Contains(o) ? o : "Name"`).
 - `python:sql-query-from-request` reports SQL text built with `%` or `str.format` from
   request data again where the session is reached through an imported module
   (`models.db.session.execute("... '%s'" % name)`). 0.1.2 reported only
