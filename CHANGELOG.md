@@ -31,6 +31,19 @@ Notable changes to tx0 are listed here. The format follows
   `--hints` that check left out the hints the hook had just shown. Run `tx0 setup` again to
   update the section.
 
+### Fixed
+
+- `python:sql-query-from-request` reports SQL text built with `%` or `str.format` from
+  request data again where the session is reached through an imported module
+  (`models.db.session.execute("... '%s'" % name)`). 0.1.2 reported only
+  `sql-built-from-strings` there, so suppressing that left the flow unreported.
+- `ts:async-describe-callback` no longer reports Vitest projects (a file that imports
+  `vitest`, or a `package.json` or `vitest.config.*` that names it): Vitest awaits the
+  callback.
+- `go:header-set-after-write` no longer reports headers set after an informational status
+  such as `http.StatusEarlyHints`, or trailers (announced in `Trailer`, `http.TrailerPrefix`).
+  `go:status-written-twice` no longer reports the final status after an informational one.
+
 ## 0.1.2 - 2026-12-01
 
 4847 rules: 1077 in `default` (the same as before), 1774 more in `recommended`, 1338 more
