@@ -584,4 +584,26 @@ class Child extends Parent {
 }
 "#,
     );
+    // The superclass is a library class of the same simple name, not this one.
+    example(
+        "static-method-hides",
+        r"
+public class StringUtils extends org.apache.commons.lang3.StringUtils {
+  public static String nvl(String a, String b) { return a == null ? b : a; }
+}
+",
+    );
+    example(
+        "static-method-hides",
+        r"
+class Files {
+  static class FileUtil {
+    static String name(String path) { return path; }
+  }
+  static class Other extends cn.example.FileUtil {
+    static String name(String path) { return path; }
+  }
+}
+",
+    );
 }
