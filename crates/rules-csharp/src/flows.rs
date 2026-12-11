@@ -7,7 +7,8 @@
 //! object made with `new`, or the result of a call that a model gives a type.
 //!
 //! Input is what the request of ASP.NET Core carries: the `Request` and `HttpContext` of a
-//! controller or page, a parameter of a request type, and the parameters of the actions of
+//! controller or page, a parameter of a request type where the type is that of ASP.NET
+//! Core (see [`FileFacts`]), and the parameters of the actions of
 //! a controller and the handlers of a page, which the framework binds from the request,
 //! unless their type cannot carry text, such as `int` or `Guid`, or they name a service,
 //! as an interface or `[FromServices]` does. The parameters of a lambda that handles a
@@ -22,7 +23,10 @@
 
 use std::sync::OnceLock;
 
-use tx0_csharp::kind::{MODIFIERS, PARAM, PARAM_LIST, PUBLIC_KW};
+use tx0_csharp::kind::{
+    CLASS_DECL, DELEGATE_DECL, ENUM_DECL, FILE_SCOPED_NAMESPACE_DECL, INTERFACE_DECL, MODIFIERS, NAME,
+    NAMESPACE_DECL, PARAM, PARAM_LIST, PUBLIC_KW, QUALIFIED_NAME, RECORD_DECL, STRUCT_DECL, USING_DIRECTIVE,
+};
 use tx0_ir::Span;
 use tx0_project::{Builder, Family, ProjectContext, Summary};
 use tx0_rule::Context;
@@ -62,6 +66,64 @@ pub(crate) fn is_interface_name(name: &str) -> bool {
     chars.next() == Some('I') && chars.next().is_some_and(|c| c.is_ascii_uppercase())
 }
 
+/// What a file shows about the request types it names. Names such as `HttpRequest` and
+/// `HttpContext` are common, and other libraries have their own, as the HTTP client of a
+/// project often does. A parameter of such a type is not input where the file shows the
+/// type is another one: the file declares a type of that name, or it imports or declares a
+/// namespace of its own about HTTP (a segment with `Http`, outside `Microsoft` and
+/// `System`), such as `NzbDrone.Common.Http`, unless it also imports a `Microsoft.AspNetCore`
+/// namespace or the method belongs to a controller, a page or middleware. A type written
+/// with the namespace `Microsoft.AspNetCore` is always the one of ASP.NET Core. What a
+/// controller passes to such a parameter is still input, through the second phase.
+struct FileFacts {
+    aspnet: bool,
+    own_http: bool,
+    declared: std::collections::HashSet<String>,
+}
+
+impl FileFacts {
+    fn of(cx: &Context<'_>) -> Self {
+        const TYPES: [tx0_syntax::SyntaxKind; 6] =
+            [CLASS_DECL, STRUCT_DECL, RECORD_DECL, INTERFACE_DECL, ENUM_DECL, DELEGATE_DECL];
+        let lossy = |n: SyntaxNode<'_>| String::from_utf8_lossy(n.text()).into_owned();
+        let mut declared = std::collections::HashSet::new();
+        let mut own_http = false;
+        for d in cx.tree().root().descendants() {
+            let k = d.kind();
+            if TYPES.contains(&k) {
+                declared.extend(d.child(NAME).map(lossy));
+            } else if k == NAMESPACE_DECL || k == FILE_SCOPED_NAMESPACE_DECL {
+                own_http |= d.child(QUALIFIED_NAME).is_some_and(|n| own_http_namespace(&lossy(n)));
+            } else if k == USING_DIRECTIVE {
+                own_http |= d.children().filter(|c| c.kind() != NAME).any(|c| own_http_namespace(&lossy(c)));
+            }
+        }
+        Self { aspnet: crate::syntax::uses_namespace(cx, "Microsoft.AspNetCore"), own_http, declared }
+    }
+
+    /// Whether a parameter of an input type `ty`, written as `written`, has the type of
+    /// ASP.NET Core, in a method of `class`.
+    fn aspnet_type(&self, ty: &str, written: &[u8], class: Option<&ClassInfo>) -> bool {
+        let written = written.trim_ascii_start();
+        let written = written.strip_prefix(b"global::").unwrap_or(written);
+        if written.starts_with(b"Microsoft.AspNetCore.") {
+            return true;
+        }
+        !self.declared.contains(ty)
+            && (!self.own_http || self.aspnet || class.is_some_and(|c| c.web || c.middleware))
+    }
+}
+
+/// Whether a namespace is one of a project or library about HTTP, not of the platform:
+/// `NzbDrone.Common.Http`, not `System.Net.Http` or `Microsoft.AspNetCore.Http`.
+fn own_http_namespace(name: &str) -> bool {
+    let name = name.trim().strip_prefix("global::").unwrap_or(name.trim());
+    let platform = ["Microsoft", "System"]
+        .iter()
+        .any(|p| name.strip_prefix(p).is_some_and(|rest| rest.is_empty() || rest.starts_with('.')));
+    !platform && name.split('.').any(|segment| segment.contains("Http"))
+}
+
 /// One body: the types of its parameters and locals and the class around it.
 struct CsLang<'l> {
     params: Vec<(Option<String>, bool)>,
@@ -75,6 +137,7 @@ impl<'l> CsLang<'l> {
         class: Option<&'l ClassInfo>,
         receiver: bool,
         locals: &'l std::collections::HashMap<String, String>,
+        file: &FileFacts,
     ) -> Self {
         let models = models();
         let mut params = Vec::new();
@@ -91,12 +154,15 @@ impl<'l> CsLang<'l> {
             .flat_map(tx0_syntax::SyntaxNode::children)
             .filter(|c| c.kind() == PARAM)
         {
-            let ty = type_child(p).and_then(simple_type);
+            let written = type_child(p);
+            let ty = written.and_then(simple_type);
             let attrs = attributes(p);
             let bound = attrs.iter().any(|a| BINDING.contains(&a.as_str()));
             let service = attrs.iter().any(|a| a == "FromServices" || a == "FromKeyedServices");
             let closed = ty.as_deref().is_some_and(is_closed);
-            let typed = ty.as_deref().is_some_and(|t| models.is_input_type(t));
+            let typed = ty.as_deref().is_some_and(|t| {
+                models.is_input_type(t) && file.aspnet_type(t, written.map_or(&[][..], |w| w.text()), class)
+            });
             let interface = ty.as_deref().is_some_and(|t| {
                 is_interface_name(t) && !BOUND_INTERFACES.contains(&t) && !models.is_input_type(t)
             });
@@ -138,6 +204,18 @@ impl Lang for CsLang<'_> {
 
     fn type_named(&self, written: &str) -> Option<String> {
         simple_written(written)
+    }
+
+    /// A declared type that does not read as text or as something that holds a query: not
+    /// `String`, `StringBuilder`, `FormattableString`, `CommandDefinition`, `object`, a type
+    /// parameter, or a type whose name says SQL, query, command, statement or text.
+    fn not_text(&self, ty: &str) -> bool {
+        const TEXT: [&str; 9] =
+            ["str", "sql", "query", "command", "statement", "text", "object", "dynamic", "var"];
+        let lower = ty.to_ascii_lowercase();
+        let mut chars = ty.chars();
+        let parameter = chars.next() == Some('T') && chars.next().is_none_or(|c| c.is_ascii_uppercase());
+        !parameter && !TEXT.iter().any(|w| lower.contains(w))
     }
 
     /// `Controller.Redirect` for a call without a receiver in a controller or page,
@@ -218,12 +296,13 @@ pub(crate) fn summarize(cx: &Context<'_>) -> Summary {
     }
     let Lowered { bodies, classes } = lower_file(tree, path);
     let models = models();
+    let file = FileFacts::of(cx);
     let mut flows = Vec::with_capacity(bodies.len());
     for item in &bodies {
         let node = tree.node(item.node);
         let class = item.class.map(|i| &classes[i]);
         let receiver = item.body.kind == tx0_ir::BodyKind::Method;
-        let lang = CsLang::new(node, class, receiver, &item.locals);
+        let lang = CsLang::new(node, class, receiver, &item.locals, &file);
         let (flow, spans) = tx0_taint::analyze(&item.body, item.key.clone(), models, &lang);
         flows.push((flow, spans, item.aliases.clone()));
     }

@@ -86,6 +86,9 @@ pub(crate) struct ClassInfo {
     pub(crate) fields: HashMap<String, Option<String>>,
     /// Whether it handles requests: a controller, a Razor page or an API controller.
     pub(crate) web: bool,
+    /// Whether it is middleware of ASP.NET Core: it implements `IMiddleware` or takes the
+    /// next `RequestDelegate` in a constructor.
+    pub(crate) middleware: bool,
 }
 
 /// A lowered body.
@@ -221,7 +224,16 @@ fn class_info(decl: SyntaxNode<'_>) -> ClassInfo {
     let web = name.ends_with("Controller")
         || bases.iter().any(|b| is_web_base(b))
         || attrs.iter().any(|a| a == "ApiController" || a == "Controller");
-    ClassInfo { name, bases, fields, web }
+    let next = |p: SyntaxNode<'_>| type_child(p).and_then(simple_type).as_deref() == Some("RequestDelegate");
+    let middleware = bases.iter().any(|b| b == "IMiddleware")
+        || params(decl).any(next)
+        || decl
+            .child(TYPE_BODY)
+            .into_iter()
+            .flat_map(tx0_syntax::SyntaxNode::children)
+            .filter(|m| m.kind() == CONSTRUCTOR_DECL)
+            .any(|c| params(c).any(next));
+    ClassInfo { name, bases, fields, web, middleware }
 }
 
 fn is_static(decl: SyntaxNode<'_>) -> bool {
