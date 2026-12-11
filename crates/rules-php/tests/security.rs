@@ -41,6 +41,56 @@ function framework($request, $db)
 }
 
 #[test]
+fn sql_from_request_in_controllers() {
+    example(
+        "sql-from-request",
+        r#"<?php
+class Controller
+{
+    public function laravel()
+    {
+        $this->pdo->query('SELECT ' . $this->request->input('g')); // want "request input from `$this->request->input('g')` reaches the SQL query"
+        $this->pdo->query('SELECT ' . $this->request->query->get('g')); // want "request input from `$this->request->query->get('g')` reaches the SQL query"
+    }
+
+    public function codeigniter()
+    {
+        $this->pdo->query('SELECT ' . $this->request->getGet('g')); // want "request input from `$this->request->getGet('g')` reaches the SQL query"
+        $this->pdo->query('SELECT ' . $this->request->getPost('g')); // want "request input from `$this->request->getPost('g')` reaches the SQL query"
+        $this->pdo->query('SELECT ' . $this->request->getVar('g')); // want "request input from `$this->request->getVar('g')` reaches the SQL query"
+        $json = $this->request->getJSON(true);
+        $this->pdo->query('SELECT ' . $json['g']); // want "request input from `$this->request->getJSON(true)` reaches the SQL query"
+        $this->pdo->query('SELECT ' . service('request')->getGet('g')); // want "request input from `service('request')->getGet('g')` reaches the SQL query"
+    }
+
+    public function cakephp()
+    {
+        $this->pdo->query('SELECT ' . $this->request->getQuery('g')); // want "request input from `$this->request->getQuery('g')` reaches the SQL query"
+        $this->pdo->query('SELECT ' . $this->request->getData('g')); // want "request input from `$this->request->getData('g')` reaches the SQL query"
+        $this->pdo->query('SELECT ' . $this->getRequest()->getParam('g')); // want "request input from `$this->getRequest()->getParam('g')` reaches the SQL query"
+    }
+
+    public function yii()
+    {
+        $this->pdo->query('SELECT ' . \Yii::$app->request->get('g')); // want "request input from `\Yii::$app->request->get('g')` reaches the SQL query"
+        $this->pdo->query('SELECT ' . Yii::$app->request->post('g')); // want "request input from `Yii::$app->request->post('g')` reaches the SQL query"
+        $this->pdo->query('SELECT ' . Yii::$app->getRequest()->getBodyParam('g')); // want "request input from `Yii::$app->getRequest()->getBodyParam('g')` reaches the SQL query"
+    }
+
+    public function notInput()
+    {
+        $this->pdo->query('SELECT ' . $this->request->getMethod());
+        $this->pdo->query('SELECT ' . $this->requests->get('g'));
+        $this->pdo->query('SELECT ' . $this->cache->get('g'));
+        $this->pdo->query('SELECT ' . $this->other->request->get('g'));
+        $this->pdo->query('SELECT ' . Yii::$app->cache->get('g'));
+    }
+}
+"#,
+    );
+}
+
+#[test]
 fn sql_from_request_after_checks() {
     example(
         "sql-from-request",

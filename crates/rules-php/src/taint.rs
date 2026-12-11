@@ -32,7 +32,7 @@ use tx0_rule::Context;
 use tx0_syntax::{NodeId, SyntaxNode, SyntaxTree};
 
 use crate::syntax::{
-    Call, FUNCTIONS, jumps, method_name, plain_name, same_tokens_any_case, string_value, unparen,
+    Call, FUNCTIONS, call_args, jumps, method_name, plain_name, same_tokens_any_case, string_value, unparen,
     variable_name,
 };
 
@@ -458,7 +458,7 @@ fn string_arguments(format: &str) -> Vec<usize> {
 }
 
 /// `$request->input('q')`,`$request->query->get('q')`, `$request->get('q')` and the like,
-/// on a variable named `$request` or a call of `request()`.
+/// on a request object (see [`request_object`]).
 fn framework_input(call: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
     let name = method_name(call)?;
     let reads = matches!(
@@ -474,32 +474,83 @@ fn framework_input(call: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
             | "string"
             | "str"
             | "route"
+            // CodeIgniter 4.
+            | "getget"
+            | "getpost"
+            | "getgetpost"
+            | "getpostget"
+            | "getvar"
+            | "getjson"
+            | "getjsonvar"
+            | "getrawinput"
+            | "getrawinputvar"
+            | "getcookie"
+            // CakePHP and PSR-7.
+            | "getquery"
+            | "getdata"
+            | "getparam"
+            | "getqueryparams"
+            | "getparsedbody"
+            // Yii 2.
+            | "getqueryparam"
+            | "getbodyparam"
+            | "getbodyparams"
+            | "getrawbody"
     );
     if !reads {
         return None;
     }
-    let mut receiver = call.first_child()?;
+    let receiver = call.first_child()?;
     // `$request->query->get(...)`: one property between the request and the call.
-    if receiver.kind() == PROPERTY_FETCH {
-        let property = receiver.child_tokens().filter(|t| t.kind() == IDENT).last()?;
-        if !matches!(
-            property.text(),
-            b"query" | b"request" | b"cookies" | b"headers" | b"files" | b"attributes"
-        ) {
-            return None;
-        }
-        receiver = receiver.first_child()?;
-    }
-    let request = match receiver.kind() {
-        VARIABLE => matches!(variable_name(receiver), Some("request" | "req")),
-        CALL_EXPR => Call::of(receiver).is_some_and(|c| c.name() == "request" && c.arg_count() == 0),
-        _ => false,
-    };
+    let request = request_object(receiver)
+        || receiver.kind() == PROPERTY_FETCH
+            && receiver.child_tokens().filter(|t| t.kind() == IDENT).last().is_some_and(|p| {
+                matches!(p.text(), b"query" | b"request" | b"cookies" | b"headers" | b"files" | b"attributes")
+            })
+            && receiver.first_child().is_some_and(request_object);
     let field = call.child(ARG_LIST).and_then(SyntaxNode::first_child).and_then(string_value);
     if request && field.is_some_and(|f| validated(call, &f)) {
         return None;
     }
     request.then_some(call)
+}
+
+/// Whether `node` is the request of a framework: a variable named `$request` or `$req`,
+/// `request()`, `service('request')`, the `request` property of `$this` or of
+/// `Yii::$app`, or `getRequest()` called on either of them.
+fn request_object(node: SyntaxNode<'_>) -> bool {
+    let this_or_app = |node: Option<SyntaxNode<'_>>| {
+        node.is_some_and(|n| match n.kind() {
+            VARIABLE => variable_name(n) == Some("this"),
+            STATIC_PROPERTY => {
+                let text = String::from_utf8_lossy(n.text()).to_ascii_lowercase();
+                text.trim_start_matches('\\') == "yii::$app"
+            }
+            _ => false,
+        })
+    };
+    match node.kind() {
+        VARIABLE => matches!(variable_name(node), Some("request" | "req")),
+        CALL_EXPR => Call::of(node).is_some_and(|c| {
+            c.name() == "request" && c.arg_count() == 0
+                || c.name() == "service" && c.arg(0).and_then(string_value).is_some_and(|s| s == "request")
+        }),
+        PROPERTY_FETCH => {
+            node.children().nth(1).is_none()
+                && node
+                    .child_tokens()
+                    .filter(|t| t.kind() == IDENT)
+                    .last()
+                    .is_some_and(|p| p.text() == b"request")
+                && this_or_app(node.first_child())
+        }
+        METHOD_CALL => {
+            method_name(node).as_deref() == Some("getrequest")
+                && call_args(node).next().is_none()
+                && this_or_app(node.first_child())
+        }
+        _ => false,
+    }
 }
 
 /// Whether the function around `read` validates the request field `field` before it, with
