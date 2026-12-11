@@ -1897,8 +1897,8 @@ impl Checker {
 
     /// The position of the pack that checks `path`: of those that handle it, the first that
     /// recognizes the file's `text`, if given, as the C++ pack recognizes C++ headers named
-    /// `.h`; else the one with the most files of its own in the tree, as `shares` counts
-    /// them; on a tie, the first.
+    /// `.h`, unless the tree has files of other packs and none of its own; else the one with
+    /// the most files of its own in the tree, as `shares` counts them; on a tie, the first.
     fn shared_pack(&self, path: &str, shares: &[usize], text: Option<&[u8]>) -> Option<usize> {
         let mut best: Option<(usize, usize)> = None;
         let mut handlers = 0;
@@ -1916,7 +1916,16 @@ impl Checker {
                 best = Some((share, index));
             }
         }
-        if handlers > 1 && recognized.is_some() {
+        // A tree with files of other packs and none of the recognizing one's own, as a C
+        // tree without C++ sources, keeps its headers: a C++ header vendored there is not
+        // the project's C++ (raylib's `src/external`).
+        let alone = |at: usize| {
+            shares.get(at).copied().unwrap_or(0) == 0 && best.is_some_and(|(most, _)| most > 0)
+        };
+        if handlers > 1
+            && let Some(at) = recognized
+            && !alone(at)
+        {
             return recognized;
         }
         best.map(|(_, index)| index)
