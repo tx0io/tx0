@@ -20,7 +20,9 @@
 //! `is_numeric`, a `ctype_` function, `preg_match`, `in_array`, `array_key_exists`,
 //! `filter_var`, a function or method whose name says it validates, checks, verifies or
 //! allows, a comparison with a literal or with a cleaned copy of itself, as
-//! `$page !== sanitize_key($page)`, or `isset` on an array indexed by it; and when
+//! `$page !== sanitize_key($page)`, `isset` on an array indexed by it, or a comparison of
+//! its `hash_hmac` signature with another (`hash_equals` or `===`), or for a URL, a
+//! `filter_var` that rejects private and reserved addresses of the host it resolves to; and when
 //! the use is in the branch the condition guards or after an `if` whose branch leaves the
 //! function or loop.
 
@@ -254,9 +256,39 @@ fn checked_values<'a>(condition: SyntaxNode<'a>, checked: &mut Checked<'a>) {
                 let Some(name) = name else { continue };
                 let mut args = node.child(ARG_LIST).into_iter().flat_map(SyntaxNode::children);
                 match name.as_str() {
+                    // `filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE)` with
+                    // `$ip = gethostbyname(parse_url($url, PHP_URL_HOST))`: the host of the URL
+                    // is checked to be public.
+                    "filter_var" => {
+                        let rest: Vec<SyntaxNode<'a>> = args.collect();
+                        if let Some(&ip) = rest.first() {
+                            out.push(ip);
+                            let public = rest[1..].iter().any(|f| {
+                                let text = String::from_utf8_lossy(f.text());
+                                text.contains("NO_PRIV_RANGE") || text.contains("NO_RES_RANGE")
+                            });
+                            if public {
+                                out.extend(resolved_url(ip, condition));
+                            }
+                        }
+                    }
+                    // `str_starts_with($url, $request->getSchemeAndHttpHost() . '/')` or
+                    // `str_starts_with($url, '/account/')`: the start fixes the site.
+                    "str_starts_with" => {
+                        let (Some(value), Some(prefix)) = (args.next(), args.next()) else { continue };
+                        if fixes_site(prefix) {
+                            out.push(value);
+                        }
+                    }
                     "in_array" | "array_key_exists" | "key_exists" | "is_numeric" | "is_int"
-                    | "is_integer" | "is_float" | "filter_var" | "array_search" => out.extend(args.next()),
+                    | "is_integer" | "is_float" | "array_search" => out.extend(args.next()),
                     "preg_match" => out.extend(args.nth(1)),
+                    // `hash_equals(hash_hmac('sha256', $data, $key), $mac)`: the data is signed.
+                    "hash_equals" => {
+                        for arg in args {
+                            out.extend(signed_data(arg, condition));
+                        }
+                    }
                     _ if name.starts_with("ctype_") || VALIDATES.iter().any(|w| name.contains(w)) => {
                         out.extend(args);
                     }
@@ -287,6 +319,10 @@ fn checked_values<'a>(condition: SyntaxNode<'a>, checked: &mut Checked<'a>) {
                     out.push(left);
                 } else if fixed(left) || cleaned(left, right) {
                     out.push(right);
+                } else {
+                    // `hash_hmac('sha256', $data, $key) !== $mac`: the data is signed.
+                    out.extend(signed_data(left, condition));
+                    out.extend(signed_data(right, condition));
                 }
             }
             ISSET_EXPR => {
@@ -303,6 +339,87 @@ fn checked_values<'a>(condition: SyntaxNode<'a>, checked: &mut Checked<'a>) {
             _ => {}
         }
     }
+}
+
+/// The data whose signature `value` is: the second argument of a `hash_hmac` call in it, or
+/// in the value last given to it, when it is a variable, in the function of `condition`
+/// before the condition. Comparing the signature with the one the request sent checks the
+/// data, as only a holder of the key can sign it.
+fn signed_data<'a>(value: SyntaxNode<'a>, condition: SyntaxNode<'a>) -> Vec<SyntaxNode<'a>> {
+    let hmac_data = |value: SyntaxNode<'a>| -> Vec<SyntaxNode<'a>> {
+        std::iter::once(value)
+            .chain(value.descendants())
+            .filter_map(Call::of)
+            .filter(|c| c.name().eq_ignore_ascii_case("hash_hmac"))
+            .filter_map(|c| c.args().nth(1).map(unparen))
+            .collect()
+    };
+    let value = unparen(value);
+    let direct = hmac_data(value);
+    if !direct.is_empty() || variable_name(value).is_none() {
+        return direct;
+    }
+    last_value(value, condition).map(hmac_data).unwrap_or_default()
+}
+
+/// The URLs whose host `ip` was resolved from, as in `gethostbyname(parse_url($url,
+/// PHP_URL_HOST))`, directly or through the value last given to the variable `ip`.
+fn resolved_url<'a>(ip: SyntaxNode<'a>, condition: SyntaxNode<'a>) -> Vec<SyntaxNode<'a>> {
+    let ip = unparen(ip);
+    let value = if variable_name(ip).is_some() { last_value(ip, condition) } else { Some(ip) };
+    let Some(value) = value else { return Vec::new() };
+    let resolves = std::iter::once(value)
+        .chain(value.descendants())
+        .filter_map(Call::of)
+        .any(|c| matches!(c.name(), "gethostbyname" | "gethostbynamel" | "dns_get_record"));
+    if !resolves {
+        return Vec::new();
+    }
+    std::iter::once(value)
+        .chain(value.descendants())
+        .filter_map(Call::of)
+        .filter(|c| c.name() == "parse_url")
+        .filter_map(|c| c.args().next().map(unparen))
+        .collect()
+}
+
+/// Whether a value that starts with `prefix` stays on one site: a literal with a scheme, a
+/// host and a `/` after it, a path of more than `/` alone (which `//evil.example` passes),
+/// or a value of the code followed by a literal that ends with `/`, as
+/// `$request->getSchemeAndHttpHost() . '/'`.
+fn fixes_site(prefix: SyntaxNode<'_>) -> bool {
+    let prefix = unparen(prefix);
+    if let Some(text) = string_value(prefix) {
+        let path = |p: &str| p.len() > 1 && p.starts_with('/') && !p[1..].starts_with(['/', '\\']);
+        return path(&text)
+            || ["https://", "http://"].iter().any(|scheme| {
+                text.strip_prefix(*scheme).is_some_and(|rest| rest.find('/').is_some_and(|slash| slash > 0))
+            });
+    }
+    if prefix.kind() != BINARY_EXPR || prefix.child_tokens().next().is_none_or(|t| t.kind() != DOT) {
+        return false;
+    }
+    let mut operands = prefix.children().map(unparen);
+    let (Some(left), Some(right)) = (operands.next(), operands.next()) else { return false };
+    let own = matches!(left.kind(), CALL_EXPR | METHOD_CALL | STATIC_CALL | CLASS_CONST)
+        && !left.descendants().filter_map(variable_name).any(|n| REQUEST.contains(&n) || n == "_SERVER");
+    own && string_value(right).is_some_and(|t| t.ends_with('/'))
+}
+
+/// The value last given to the variable `variable` before `condition`, in the function of
+/// the condition.
+fn last_value<'a>(variable: SyntaxNode<'a>, condition: SyntaxNode<'a>) -> Option<SyntaxNode<'a>> {
+    let at = condition.text_range().start;
+    let scope = condition
+        .ancestors()
+        .find(|a| FUNCTIONS.contains(&a.kind()) && a.kind() != ARROW_FN)
+        .unwrap_or_else(|| condition.tree().root());
+    scope
+        .descendants()
+        .filter(|n| n.kind() == ASSIGN_EXPR && n.text_range().end <= at)
+        .filter(|n| n.first_child().is_some_and(|t| same_tokens_any_case(t, variable)))
+        .last()
+        .and_then(|a| a.children().nth(1))
 }
 
 /// Words in the names of functions and methods that check a value.

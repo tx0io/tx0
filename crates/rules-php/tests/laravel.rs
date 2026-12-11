@@ -157,6 +157,58 @@ function preview(Request $request)
     );
 }
 
+/// A URL whose host resolves to an address that `filter_var` found public may be fetched;
+/// a check of another value, or one that does not leave, checks nothing.
+#[test]
+fn urls_whose_host_was_checked_to_be_public() {
+    example(
+        "fetch-url-from-request",
+        r#"<?php
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Http;
+
+function hook(Request $request)
+{
+    $url = $request->input('webhook_url');
+    $ip = gethostbyname(parse_url($url, PHP_URL_HOST) ?? '');
+    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+        abort(400);
+    }
+    return Http::post($url, ['ping' => true])->status();
+}
+
+function inline(Request $request)
+{
+    $url = $request->input('webhook_url');
+    if (!filter_var(gethostbyname(parse_url($url, PHP_URL_HOST)), FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE)) {
+        abort(400);
+    }
+    return Http::get($url)->body();
+}
+
+function any_ip(Request $request)
+{
+    $url = $request->input('webhook_url');
+    $ip = gethostbyname(parse_url($url, PHP_URL_HOST));
+    if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
+        abort(400);
+    }
+    return Http::get($url)->body(); // want "request input from `$request->input('webhook_url')` reaches the URL the server fetches"
+}
+
+function other(Request $request)
+{
+    $url = $request->input('webhook_url');
+    $ip = gethostbyname(parse_url($request->input('other'), PHP_URL_HOST));
+    if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false) {
+        abort(400);
+    }
+    return Http::get($url)->body(); // want "request input from `$request->input('webhook_url')` reaches the URL the server fetches"
+}
+"#,
+    );
+}
+
 #[test]
 fn laravel_paths_from_request() {
     example(

@@ -69,6 +69,41 @@ class LoginController extends AbstractController
     );
 }
 
+/// A target that starts with the site's own scheme and host and a `/`, or with a path longer
+/// than `/`, stays on the site (Part-DB); a lone `/` does not, as `//evil.example` has it.
+#[test]
+fn symfony_redirects_that_start_on_the_site() {
+    example(
+        "redirect-from-request",
+        r#"<?php
+namespace App\Controller;
+
+use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
+
+class PartController extends AbstractController
+{
+    public function back(Request $request)
+    {
+        $referer = $request->query->get('back');
+        if (is_string($referer) && str_starts_with($referer, $request->getSchemeAndHttpHost() . '/')) {
+            return $this->redirect($referer);
+        }
+        $next = $request->query->get('next');
+        if (str_starts_with($next, '/parts/')) {
+            return $this->redirect($next);
+        }
+        $other = $request->query->get('other');
+        if (str_starts_with($other, '/')) {
+            return $this->redirect($other); // want "request input from `$request->query->get('other')` reaches the redirect"
+        }
+        return $this->redirect($this->generateUrl('home'));
+    }
+}
+"#,
+    );
+}
+
 #[test]
 fn laravel_redirects_from_request() {
     example(

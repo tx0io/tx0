@@ -73,6 +73,13 @@ Notable changes to tx0 are listed here. The format follows
   that match the `include` patterns of `vitest.config.*`, or its own patterns such as
   `*.test.ts` where the config names none. Mocha specs such as `tests/UI/Login_spec.js` in a
   package whose unit tests run on Vitest are reported again.
+- PHP request input checks: data whose `hash_hmac` signature matched the one sent
+  (`hash_equals(hash_hmac('sha256', $data, $key), $mac)`, or `!==`, also through a
+  variable) is no longer reported as unserialized request input, which blocked the hook;
+  a URL whose host resolves to an address that `filter_var(..., FILTER_FLAG_NO_PRIV_RANGE)`
+  accepted is no longer reported as fetched; and a redirect target checked with
+  `str_starts_with($url, $request->getSchemeAndHttpHost() . '/')` or a path such as
+  `'/account/'` is no longer reported. A check with a lone `'/'` still counts for nothing.
 - `go:bool-literal-comparison` reports only operands known to be a `bool`. Its fix dropped `== true` from a call result of type `any`, such as gitea's `ctx.GetContextValue(k) == true`, and the code no longer compiled. A call result, a field or a dereference is now left alone, and the fix is always safe.
 - `tx0 ui`: an empty reason keeps the suppress dialog open, so the text typed next is the reason and not a list of commands. Only Enter confirms a fix or a change of `tx0.toml`; `y` is "copy id" and no longer confirms.
 - Taint: a check of the scheme alone is no longer a guard of a URL, the tests inside `a and not b` each count as a check, and a function named for a check whose answer is not tested no longer guards a repeated read elsewhere.
