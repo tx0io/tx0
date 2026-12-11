@@ -14,7 +14,7 @@
 //! steps back. That loses findings where the check is on another path than the sink; it
 //! never adds one.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use tx0_ir::{
@@ -604,7 +604,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
     fn find_guards(&mut self) {
         let mut found: Vec<(ValueId, u16)> = Vec::new();
         let url_kinds = Kinds::REDIRECT.0 | Kinds::URL.0;
-        // The host or scheme of a parsed URL, `urlparse(u).hostname`, `u.Hostname()`,
+        // The host of a parsed URL, `urlparse(u).hostname`, `u.Hostname()`,
         // `uri.getHost()`: a check of it is a check of the URL.
         let mut parts_of_url: Vec<ValueId> = Vec::new();
         for (id, _) in self.sites() {
@@ -658,6 +658,14 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 _ => {}
             }
         }
+        // The values a branch tests, as they are or negated.
+        let mut tests: HashSet<ValueId> = HashSet::new();
+        for (_, block) in self.sites() {
+            if let Terminator::Branch { cond, .. } = &block.term {
+                tests.extend(self.tests_of(*cond));
+            }
+        }
+        let mut untested: HashSet<ValueId> = HashSet::new();
         for (call, _) in self.calls() {
             let parts = self.parts(call);
             let rows = self.rows(&parts);
@@ -667,6 +675,12 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 let name = parts.selector.or(parts.static_symbol).unwrap_or("");
                 let name = name.rsplit(['.', ':', '|', '\\', '/']).next().unwrap_or(name);
                 if checks_by_name(name) {
+                    // Only a check whose answer is tested says the same of a repeated call:
+                    // `store.FindSafely(db, r.FormValue("name"))` checks nothing for others.
+                    let tested = self.body.list(call.dsts).first().is_some_and(|d| tests.contains(d));
+                    if !tested {
+                        untested.extend(parts.args.iter().copied());
+                    }
                     found.extend(parts.args.iter().map(|&v| (v, Kinds::ALL.0)));
                 }
             }
@@ -693,29 +707,26 @@ impl<'a, L: Lang> Analysis<'a, L> {
         for (_, block) in self.sites() {
             match &block.term {
                 Terminator::Branch { cond, .. } => {
-                    // `if not parsed.netloc:`, `if (!url.host)`: whether the URL names a host.
-                    let tested = match self.body.def_inst(*cond) {
-                        Some(Inst::Op { op: OpKind::Not, args, .. }) => {
-                            self.body.list(*args).first().copied().unwrap_or(*cond)
+                    // Each test of a condition, `a and not b`, read as one.
+                    for tested in self.tests_of(*cond) {
+                        // `if not parsed.netloc:`, `if (!url.host)`: whether the URL names a host.
+                        if parts_of_url.contains(&tested) {
+                            found.push((tested, url_kinds));
                         }
-                        _ => *cond,
-                    };
-                    if parts_of_url.contains(&tested) {
-                        found.push((tested, url_kinds));
-                    }
-                    if let Some(Inst::Op { op: OpKind::Eq | OpKind::Ne, args, .. }) =
-                        self.body.def_inst(*cond)
-                        && let [a, b] = self.body.list(*args)
-                    {
-                        if self.non_empty_string(*b) {
-                            found.push((*a, Kinds::ALL.0));
-                        } else if self.non_empty_string(*a) {
-                            found.push((*b, Kinds::ALL.0));
-                        }
-                        // `u.Host != ""`, `u.Host == site.Host`: a field whose comparison
-                        // checks the value it was read from.
-                        for &side in &[*a, *b] {
-                            found.extend(self.field_guard(side));
+                        if let Some(Inst::Op { op: OpKind::Eq | OpKind::Ne, args, .. }) =
+                            self.body.def_inst(tested)
+                            && let [a, b] = self.body.list(*args)
+                        {
+                            if self.non_empty_string(*b) {
+                                found.push((*a, Kinds::ALL.0));
+                            } else if self.non_empty_string(*a) {
+                                found.push((*b, Kinds::ALL.0));
+                            }
+                            // `u.Host != ""`, `u.Host == site.Host`: a field whose comparison
+                            // checks the value it was read from.
+                            for &side in &[*a, *b] {
+                                found.extend(self.field_guard(side));
+                            }
                         }
                     }
                 }
@@ -761,6 +772,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
             }
             let more: Vec<(ValueId, u16)> = found
                 .iter()
+                .filter(|(v, _)| !untested.contains(v))
                 .filter_map(|(v, k)| Some((keyed.get(key_of.get(v)?)?, *k)))
                 .flat_map(|(vs, k)| vs.iter().map(move |&w| (w, k)))
                 .collect();
@@ -771,7 +783,23 @@ impl<'a, L: Lang> Analysis<'a, L> {
         }
     }
 
-    /// What makes two calls give the same value: the same method or function, on the same
+    /// The tests a branch condition makes: the condition, or the operands of its `and`,
+    /// `or` and `not`, a few levels down.
+    fn tests_of(&self, cond: ValueId) -> Vec<ValueId> {
+        let mut out = Vec::new();
+        let mut todo = vec![(cond, 0)];
+        while let Some((v, depth)) = todo.pop() {
+            match self.body.def_inst(v) {
+                Some(Inst::Op { op: OpKind::Not | OpKind::And | OpKind::Or, args, .. }) if depth < 4 => {
+                    todo.extend(self.body.list(*args).iter().map(|&a| (a, depth + 1)));
+                }
+                _ => out.push(v),
+            }
+        }
+        out
+    }
+
+        /// What makes two calls give the same value: the same method or function, on the same
     /// receiver read through the same fields, with the same constant arguments. `None` for
     /// a call with an argument that is not a constant.
     fn call_key(&self, call: &'a Call<Pooled>) -> Option<CallKey> {
@@ -1621,7 +1649,7 @@ fn is_clean_intrinsic(name: &str) -> bool {
     )
 }
 
-/// Whether a field or a method without arguments gives the host or the scheme of a URL.
+/// Whether a field or a method without arguments gives the host of a URL.
 fn url_part(name: &str) -> bool {
     matches!(
         name,
@@ -1634,10 +1662,6 @@ fn url_part(name: &str) -> bool {
             | "getHost"
             | "getAuthority"
             | "authority"
-            | "scheme"
-            | "Scheme"
-            | "getScheme"
-            | "protocol"
     )
 }
 
