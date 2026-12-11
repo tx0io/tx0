@@ -41,6 +41,8 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Fixed
 
+- `python:optional-field-without-default` is silent in projects that pin Pydantic 1
+  (`pydantic<2`, `==1.10.13`, `^1.10`), where an optional field defaults to `None`.
 - `python:sql-query-from-request` reports SQL text built with `%` or `str.format` from
   request data again where the session is reached through an imported module
   (`models.db.session.execute("... '%s'" % name)`). 0.1.2 reported only

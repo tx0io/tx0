@@ -436,6 +436,24 @@ class Plain:
 }
 
 #[test]
+fn optional_field_without_default_under_pydantic_1() {
+    // A project that pins Pydantic 1, where such a field defaults to None.
+    let text = "from typing import Optional\nfrom pydantic import BaseModel\n\nclass User(BaseModel):\n    nickname: Optional[str]\n";
+    let pack = tx0_python_rules::pack_with(Vec::new());
+    let rule = tx0_python_rules::rules()
+        .into_iter()
+        .find(|r| r.info().id == "tx0/python:optional-field-without-default")
+        .expect("rule exists");
+    let count = |project: Option<&str>| {
+        let setup = tx0_rule::testing::Setup { path: "a.py", project, ..Default::default() };
+        tx0_rule::testing::run_as(&pack, rule.as_ref(), text, &setup).findings.len()
+    };
+    assert_eq!(count(Some("1")), 0);
+    assert_eq!(count(Some("")), 1);
+    assert_eq!(count(None), 1);
+}
+
+#[test]
 fn unchecked_field_constraints() {
     example(
         "unchecked-field-constraints",
