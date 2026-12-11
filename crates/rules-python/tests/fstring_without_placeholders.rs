@@ -34,7 +34,7 @@ fn fixes_keep_the_string() {
         let text = format!("{before}\n");
         assert_eq!(
             fixed("fstring-without-placeholders", &text),
-            (format!("{after}\n"), vec![Applicability::Unsafe]),
+            (format!("{after}\n"), vec![Applicability::Safe]),
             "{before}"
         );
     }

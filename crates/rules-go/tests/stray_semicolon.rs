@@ -27,5 +27,5 @@ func f() int {
 fn fixes_remove_the_semicolon() {
     let text = "package p\n\nfunc f() int {\n\tx := 1;\n\treturn x\n}\n";
     let after = "package p\n\nfunc f() int {\n\tx := 1\n\treturn x\n}\n";
-    assert_eq!(fixed("stray-semicolon", text), (after.to_owned(), vec![Applicability::Unsafe]));
+    assert_eq!(fixed("stray-semicolon", text), (after.to_owned(), vec![Applicability::Safe]));
 }

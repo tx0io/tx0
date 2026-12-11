@@ -24,6 +24,6 @@ use tx0_diagnostics::Applicability;
 fn trivial_type_constraint_fixes() {
     let (out, applicabilities) =
         fixes::fixed("trivial-type-constraint", "function f<T extends any>(x: T) {}\n");
-    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
     assert_eq!(out, "function f<T>(x: T) {}\n");
 }

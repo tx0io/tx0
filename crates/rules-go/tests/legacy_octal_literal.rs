@@ -28,7 +28,7 @@ fn fixes_write_the_prefix() {
     let after = "package p\n\nconst mode = 0o644\n";
     assert_eq!(
         fixes::fixed_on("legacy-octal-literal", "1.21", text),
-        (after.to_owned(), vec![Applicability::Unsafe])
+        (after.to_owned(), vec![Applicability::Safe])
     );
     assert_eq!(common::count_on("legacy-octal-literal", Some("1.12"), text), 0);
     assert_eq!(common::count_on("legacy-octal-literal", None, text), 0);

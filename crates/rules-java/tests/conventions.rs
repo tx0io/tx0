@@ -4,7 +4,7 @@ mod common;
 mod fixes;
 
 use common::example;
-use tx0_diagnostics::Applicability::Unsafe;
+use tx0_diagnostics::Applicability::Safe;
 
 #[test]
 fn modifier_order() {
@@ -27,7 +27,7 @@ fn modifier_order_fixes() {
     let text = "class A {\n  static public final int X = 1;\n}\n";
     let (out, applicabilities) = fixes::fixed("modifier-order", text);
     assert_eq!(out, "class A {\n  public static final int X = 1;\n}\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }
 
 #[test]
@@ -64,7 +64,7 @@ fn redundant_modifier_fixes() {
     let text = "interface A {\n  public void run();\n}\n";
     let (out, applicabilities) = fixes::fixed("implied-modifier", text);
     assert_eq!(out, "interface A {\n  void run();\n}\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn unused_import_fixes() {
     let text = "import java.util.List;\nimport java.util.Map;\n\nclass A {\n  List<String> a;\n}\n";
     let (out, applicabilities) = fixes::fixed("unused-import", text);
     assert_eq!(out, "import java.util.List;\n\nclass A {\n  List<String> a;\n}\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }
 
 #[test]
@@ -131,7 +131,7 @@ class Checkout {
     );
     let text = "import java.util.List;\nimport java.util.List;\nclass A {\n  List<String> l;\n}\n";
     let after = "import java.util.List;\nclass A {\n  List<String> l;\n}\n";
-    assert_eq!(fixes::fixed("needless-import", text), (after.to_owned(), vec![Unsafe]));
+    assert_eq!(fixes::fixed("needless-import", text), (after.to_owned(), vec![Safe]));
 }
 
 #[test]
@@ -327,5 +327,5 @@ fn unused_label_fixes() {
     let text = "class A {\n  void f() {\n    loop: while (true) { break; }\n  }\n}\n";
     let (out, applicabilities) = fixes::fixed("label-never-targeted", text);
     assert_eq!(out, "class A {\n  void f() {\n    while (true) { break; }\n  }\n}\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }

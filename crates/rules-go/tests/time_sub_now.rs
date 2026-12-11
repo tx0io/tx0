@@ -44,10 +44,10 @@ func (fake) Sub(time.Time) time.Duration { return 0 }
 #[test]
 fn fixes_call_since_and_until() {
     let cases = [
-        ("time.Now().Sub(t)", "time.Since(t)", Applicability::Unsafe),
-        ("time.Now().Sub(s.t)", "time.Since(s.t)", Applicability::Unsafe),
+        ("time.Now().Sub(t)", "time.Since(t)", Applicability::Safe),
+        ("time.Now().Sub(s.t)", "time.Since(s.t)", Applicability::Safe),
         ("time.Now().Sub(next())", "time.Since(next())", Applicability::Unsafe),
-        ("t.Sub(time.Now())", "time.Until(t)", Applicability::Unsafe),
+        ("t.Sub(time.Now())", "time.Until(t)", Applicability::Safe),
     ];
     for (before, after, applicability) in cases {
         let wrap = |body: &str| {

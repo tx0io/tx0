@@ -33,10 +33,10 @@ fn fixes_leave_out_the_blank() {
     let wrap = |clause: &str| format!("package p\n\nfunc f(xs []int) {{\n\tfor {clause} {{\n\t}}\n}}\n");
     assert_eq!(
         fixed("blank-range-variable", &wrap("i, _ := range xs")),
-        (wrap("i := range xs"), vec![Applicability::Unsafe])
+        (wrap("i := range xs"), vec![Applicability::Safe])
     );
     assert_eq!(
         fixed("blank-range-variable", &wrap("_ = range xs")),
-        (wrap("range xs"), vec![Applicability::Unsafe])
+        (wrap("range xs"), vec![Applicability::Safe])
     );
 }

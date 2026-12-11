@@ -46,7 +46,7 @@ def shadowed(list):
     return list()
 "#,
     );
-    fixes("empty-collection-call", &[("x = tuple()", "x = ()")], Applicability::Unsafe);
+    fixes("empty-collection-call", &[("x = tuple()", "x = ()")], Applicability::Safe);
 }
 
 #[test]
@@ -151,7 +151,7 @@ class P:
     fixes(
         "negated-comparison",
         &[("x = not a in b", "x = a not in b"), ("x = not a is not b", "x = a is b")],
-        Applicability::Unsafe,
+        Applicability::Safe,
     );
     fixes("negated-comparison", &[("x = not a == b", "x = a != b")], Applicability::Unsafe);
 }
@@ -177,7 +177,7 @@ def check(a, b):
     fixes(
         "parenthesized-condition",
         &[("if (a == b):\n    pass", "if a == b:\n    pass")],
-        Applicability::Unsafe,
+        Applicability::Safe,
     );
 }
 

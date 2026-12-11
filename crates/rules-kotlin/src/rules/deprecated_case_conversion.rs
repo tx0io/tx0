@@ -11,7 +11,8 @@ use crate::syntax::*;
 /// library deprecates them in favor of `uppercase()`, `lowercase()` and `replaceFirstChar`,
 /// which use the invariant locale, or take a locale for text meant for people.
 ///
-/// The fix writes the replacement that the standard library names in its deprecation.
+/// The fix writes the replacement that the standard library names in its deprecation. It is
+/// unsafe: the result no longer follows the default locale.
 pub(crate) struct DeprecatedCaseConversion(RuleInfo);
 
 impl DeprecatedCaseConversion {
@@ -58,7 +59,7 @@ impl Rule for DeprecatedCaseConversion {
             };
             cx.report(call.callee, format!("`{name}()` depends on the default locale"))
                 .note(format!("use `{replacement}`"))
-                .fix(Applicability::Safe, format!("use `{replacement}`"), vec![edit])
+                .fix(Applicability::Unsafe, format!("use `{replacement}`"), vec![edit])
                 .emit();
         }
     }

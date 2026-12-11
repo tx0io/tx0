@@ -24,7 +24,7 @@ type Logger interface {
     let text = "package p\n\nvar v interface{}\n";
     assert_eq!(
         fixes::fixed_on("empty-interface-spelled-out", "1.22", text),
-        ("package p\n\nvar v any\n".to_owned(), vec![Applicability::Unsafe])
+        ("package p\n\nvar v any\n".to_owned(), vec![Applicability::Safe])
     );
     // `any` needs Go 1.18; without a `go.mod` the version is not known.
     for go in [Some("1.16"), Some(""), None] {
@@ -49,7 +49,7 @@ func count(items []int) (n int) {
     );
     let text = "package p\n\nfunc f(n int) int {\n\tn -= 1\n\treturn n\n}\n";
     let after = "package p\n\nfunc f(n int) int {\n\tn--\n\treturn n\n}\n";
-    assert_eq!(fixed("increment-by-one", text), (after.to_owned(), vec![Applicability::Unsafe]));
+    assert_eq!(fixed("increment-by-one", text), (after.to_owned(), vec![Applicability::Safe]));
 }
 
 #[test]
@@ -68,7 +68,7 @@ var ready bool = false // want "`bool` variables start as `false` already"
     let text = "package p\n\nvar s string = \"\"\n";
     assert_eq!(
         fixed("explicit-zero-value", text),
-        ("package p\n\nvar s string\n".to_owned(), vec![Applicability::Unsafe])
+        ("package p\n\nvar s string\n".to_owned(), vec![Applicability::Safe])
     );
 }
 

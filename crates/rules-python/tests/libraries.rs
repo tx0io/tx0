@@ -39,7 +39,7 @@ logger.warning("fine")
     );
     assert_eq!(
         fixed("deprecated-logger-warn", "self.log.warn(x)\n"),
-        ("self.log.warning(x)\n".to_owned(), vec![Applicability::Unsafe])
+        ("self.log.warning(x)\n".to_owned(), vec![Applicability::Safe])
     );
 }
 
@@ -220,7 +220,7 @@ def cache():
     );
     assert_eq!(
         fixed("pytest-yield-fixture", "import pytest\n@pytest.yield_fixture()\ndef f():\n    yield\n"),
-        ("import pytest\n@pytest.fixture()\ndef f():\n    yield\n".to_owned(), vec![Applicability::Unsafe])
+        ("import pytest\n@pytest.fixture()\ndef f():\n    yield\n".to_owned(), vec![Applicability::Safe])
     );
 }
 

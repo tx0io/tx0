@@ -532,7 +532,7 @@ def links(html):
     );
     assert_eq!(
         fixed("bs4-legacy-method", "import bs4\nx = soup.findAll('a')\n"),
-        ("import bs4\nx = soup.find_all('a')\n".to_owned(), vec![Applicability::Unsafe])
+        ("import bs4\nx = soup.find_all('a')\n".to_owned(), vec![Applicability::Safe])
     );
 }
 

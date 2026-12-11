@@ -47,19 +47,37 @@ impl Rule for ExplicitArrayInitializer {
         for declarator in cx.nodes_of(DECLARATOR) {
             let Some(init) = initializer(declarator).filter(|i| i.kind() == NEW_ARRAY_EXPR) else { continue };
             let Some(array) = init.child(ARRAY_INIT) else { continue };
-            let declared = declarator.parent().and_then(type_child).is_some_and(|t| t.kind() == ARRAY_TYPE);
-            if declared && declarator.child(tx0_java::kind::DIMS).is_none() {
-                found.push((init, array.text_range().start));
+            let Some(declared) = declarator.parent().and_then(type_child).filter(|t| t.kind() == ARRAY_TYPE)
+            else {
+                continue;
+            };
+            if declarator.child(tx0_java::kind::DIMS).is_none() {
+                // `{...}` alone creates an array of the declared type; that is the same array
+                // only when `new` names that type, and it compiles only when the type is not
+                // generic.
+                let created = &cx.text()[init.text_range().start as usize..array.text_range().start as usize];
+                let created = created.trim_start().strip_prefix("new").unwrap_or(created);
+                let same = squeezed(created) == squeezed(cx.text_of(declared)) && !created.contains('<');
+                found.push((init, array.text_range().start, same));
             }
         }
-        for (init, start) in found {
+        for (init, start, same) in found {
             let edit = Edit { span: Span::new(init.text_range().start, start), replacement: String::new() };
             cx.report(
                 init,
                 "the declaration already gives the array type; the initializer alone says the same",
             )
-            .fix(Applicability::Safe, "drop the array creation", vec![edit])
+            .fix(
+                if same { Applicability::Safe } else { Applicability::Unsafe },
+                "drop the array creation",
+                vec![edit],
+            )
             .emit();
         }
     }
+}
+
+/// The text without whitespace.
+fn squeezed(text: &str) -> String {
+    text.chars().filter(|c| !c.is_whitespace()).collect()
 }

@@ -28,6 +28,6 @@ use tx0_diagnostics::Applicability;
 #[test]
 fn arrow_bind_fixes() {
     let (out, applicabilities) = fixes::fixed("arrow-bind", "const f = (() => 1).bind(this);\n");
-    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
     assert_eq!(out, "const f = (() => 1);\n");
 }

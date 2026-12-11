@@ -70,7 +70,7 @@ struct item *make(size_t count)
         "#include <stdlib.h>\nvoid *f(size_t n)\n{\n  return calloc(sizeof(int), n);\n}\n",
     );
     assert!(out.contains("calloc(n, sizeof(int))"), "{out}");
-    assert_eq!(applicabilities, [Applicability::Unsafe]);
+    assert_eq!(applicabilities, [Applicability::Safe]);
 }
 
 #[test]

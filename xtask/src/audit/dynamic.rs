@@ -156,13 +156,7 @@ fn tests(rule: &Audited<'_>) -> Vec<Problem> {
         if rule.fix_tests.is_empty() {
             add("the rule offers a fix, and no test applies it".into());
         } else {
-            // A safe fix of a rule outside tier `default` is offered as unsafe.
-            let as_offered = |a: &'static str| {
-                if a == "Safe" && rule.rule.info().tier != tx0_config::Tier::Default { "Unsafe" } else { a }
-            };
-            let mut offered: Vec<&str> = applicabilities.into_iter().map(as_offered).collect();
-            offered.dedup();
-            for applicability in offered {
+            for applicability in applicabilities {
                 if !rule.fix_tests.iter().any(|named| named.contains(&applicability)) {
                     add(format!("the rule offers {applicability} fixes, and no fix test expects one"));
                 }

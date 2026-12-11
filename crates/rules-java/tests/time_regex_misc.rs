@@ -6,7 +6,7 @@ mod fixes;
 use std::fmt::Write as _;
 
 use common::example;
-use tx0_diagnostics::Applicability::Unsafe;
+use tx0_diagnostics::Applicability::Safe;
 
 #[test]
 fn now_without_zone() {
@@ -44,7 +44,7 @@ class Clock2 {
     example("roundabout-current-time", text);
     let (out, applicabilities) = fixes::fixed("roundabout-current-time", text);
     assert!(out.contains("Instant a = Instant.now();") && out.contains("Date b = new Date();"), "{out}");
-    assert_eq!(applicabilities, vec![Unsafe, Unsafe]);
+    assert_eq!(applicabilities, vec![Safe, Safe]);
 }
 
 #[test]

@@ -5,7 +5,7 @@ mod common;
 mod fixes;
 
 use common::example;
-use tx0_diagnostics::Applicability::Unsafe;
+use tx0_diagnostics::Applicability::{Safe, Unsafe};
 
 #[test]
 fn string_to_string() {
@@ -294,7 +294,7 @@ fn for_as_while_fixes() {
     let text = "class A {\n  void f(boolean b) {\n    for (; b; ) {\n      b = false;\n    }\n  }\n}\n";
     let (out, applicabilities) = fixes::fixed("for-as-while", text);
     assert_eq!(out, "class A {\n  void f(boolean b) {\n    while (b) {\n      b = false;\n    }\n  }\n}\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }
 
 #[test]
@@ -324,7 +324,7 @@ fn lambda_block_body_fixes() {
     let text = "class A {\n  java.util.function.IntUnaryOperator f = x -> { return x + 1; };\n}\n";
     let (out, applicabilities) = fixes::fixed("lambda-block-body", text);
     assert_eq!(out, "class A {\n  java.util.function.IntUnaryOperator f = x -> x + 1;\n}\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
     // A statement as the body may stand for a call whose value the target type drops.
     let text = "class A {\n  java.util.function.IntConsumer f = x -> { System.out.println(x); };\n}\n";
     let (out, applicabilities) = fixes::fixed("lambda-block-body", text);
@@ -350,7 +350,7 @@ class Mapping {
     );
     let text = "class A {\n  java.util.function.IntUnaryOperator f = (x) -> x + 1;\n}\n";
     let after = "class A {\n  java.util.function.IntUnaryOperator f = x -> x + 1;\n}\n";
-    assert_eq!(fixes::fixed("lambda-param-parens", text), (after.to_owned(), vec![Unsafe]));
+    assert_eq!(fixes::fixed("lambda-param-parens", text), (after.to_owned(), vec![Safe]));
 }
 
 #[test]
@@ -376,7 +376,7 @@ fn class_literal_is_instance_fixes() {
     let text = "class A {\n  boolean f(Object o) {\n    return String.class.isInstance(o);\n  }\n}\n";
     let (out, applicabilities) = fixes::fixed("class-literal-is-instance", text);
     assert_eq!(out, "class A {\n  boolean f(Object o) {\n    return o instanceof String;\n  }\n}\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }
 
 #[test]
@@ -401,7 +401,7 @@ fn null_check_before_instanceof_fixes() {
     let text = "class A {\n  boolean f(Object o) {\n    return o != null && o instanceof String;\n  }\n}\n";
     let (out, applicabilities) = fixes::fixed("instanceof-covers-null", text);
     assert_eq!(out, "class A {\n  boolean f(Object o) {\n    return o instanceof String;\n  }\n}\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }
 
 #[test]
@@ -426,7 +426,7 @@ fn regex_replace_literal_fixes() {
     let text = "class A {\n  String f(String s) {\n    return s.replaceAll(\"ab\", \"c\");\n  }\n}\n";
     let (out, applicabilities) = fixes::fixed("regex-replace-literal", text);
     assert_eq!(out, "class A {\n  String f(String s) {\n    return s.replace(\"ab\", \"c\");\n  }\n}\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }
 
 #[test]

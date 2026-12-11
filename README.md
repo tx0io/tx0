@@ -213,7 +213,7 @@ tx0 check src/server            # check part of it, with the tree's tx0.toml
 tx0 check --changed             # only findings that are new in uncommitted changes
 tx0 check --since main          # only findings that are new since main
 tx0 check --format sarif        # for code scanning services; also agent, json (JSON lines)
-tx0 fix                         # apply the safe fixes (rules of tier default); --unsafe for the rest
+tx0 fix                         # apply the fixes that keep behaviour; --unsafe for the rest
 tx0 fix --dry-run --diff        # show them as a diff instead
 tx0 explain tx0/go:self-assignment
 tx0 rules --path src/main.go    # the rules that run on a file

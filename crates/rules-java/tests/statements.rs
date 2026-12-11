@@ -5,7 +5,7 @@ mod common;
 mod fixes;
 
 use common::example;
-use tx0_diagnostics::Applicability::Unsafe;
+use tx0_diagnostics::Applicability::{Safe, Unsafe};
 
 #[test]
 fn empty_method() {
@@ -48,7 +48,7 @@ fn stray_semicolon_fixes() {
     let text = "class A {\n  int a;;\n}\n";
     let (out, applicabilities) = fixes::fixed("stray-semicolon", text);
     assert_eq!(out, "class A {\n  int a;\n}\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn missing_braces_fixes() {
     let text = "class A {\n  void f(int a) {\n    if (a > 0) a--;\n  }\n}\n";
     let (out, applicabilities) = fixes::fixed("missing-braces", text);
     assert_eq!(out, "class A {\n  void f(int a) {\n    if (a > 0) { a--; }\n  }\n}\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }
 
 #[test]
@@ -124,7 +124,7 @@ fn negated_equality_fixes() {
     let text = "class A {\n  boolean f(int a, int b) {\n    return !(a == b);\n  }\n}\n";
     let (out, applicabilities) = fixes::fixed("not-of-equality", text);
     assert_eq!(out, "class A {\n  boolean f(int a, int b) {\n    return a != b;\n  }\n}\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }
 
 #[test]

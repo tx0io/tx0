@@ -3,7 +3,8 @@ use tx0_rule::{Context, Rule};
 
 use super::info;
 use tx0_diagnostics::{Applicability, Edit, Span};
-use tx0_java::kind::{MODIFIERS, PUBLIC_KW};
+use tx0_java::kind::{CLASS_DECL, EXTENDS_CLAUSE, IMPLEMENTS_CLAUSE, MODIFIERS, PUBLIC_KW};
+use tx0_syntax::SyntaxNode;
 
 use super::test_code::{imports_from, test_methods};
 
@@ -47,10 +48,10 @@ impl Rule for PublicJupiterTest {
                 method.child(MODIFIERS).and_then(|m| m.child_tokens().find(|t| t.kind() == PUBLIC_KW))
             {
                 let after = keyword.next_token().map_or(keyword.text_range().end, |n| n.text_range().start);
-                found.push((keyword, after));
+                found.push((keyword, after, may_override(method)));
             }
         }
-        for (keyword, after) in found {
+        for (keyword, after, may_override) in found {
             let range = keyword.text_range();
             let edit = Edit { span: Span::new(range.start, after), replacement: String::new() };
             let symbol = crate::symbol(keyword.parent());
@@ -59,8 +60,22 @@ impl Rule for PublicJupiterTest {
                 symbol,
                 "JUnit 5 does not need test methods to be public",
             )
-            .fix(Applicability::Safe, "remove public", vec![edit])
+            // An override of a public method must stay public, or the class does not compile.
+            .fix(
+                if may_override { Applicability::Unsafe } else { Applicability::Safe },
+                "remove public",
+                vec![edit],
+            )
             .emit();
         }
     }
+}
+
+/// Whether the method may override a method of a supertype: it says `@Override`, or its
+/// class extends or implements something.
+fn may_override(method: SyntaxNode<'_>) -> bool {
+    crate::decl::annotated(method, "Override")
+        || method.ancestors().find(|a| a.kind() == CLASS_DECL).is_none_or(|class| {
+            class.child(EXTENDS_CLAUSE).is_some() || class.child(IMPLEMENTS_CLAUSE).is_some()
+        })
 }

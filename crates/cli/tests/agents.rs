@@ -9,7 +9,7 @@ use tx0_testkit::{Rng, for_each_seed, snapshot};
 const GO_BAD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
 const GO_GOOD: &str = "package main\n\nfunc main() {}\n";
 const PY_BAD: &str = "def f(x):\n    return x or x\n";
-const GO_STRICT: &str = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
+const GO_STRICT: &str = "package p\n\nfunc f(x int, ok flag) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
 
 /// The ids in agent output, in order.
 fn ids(agent: &str) -> Vec<String> {

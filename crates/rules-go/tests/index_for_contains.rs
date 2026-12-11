@@ -32,7 +32,7 @@ fn fixes_call_contains() {
         |e: &str| format!("package p\n\nimport \"strings\"\n\nfunc f(s string) bool {{ return {e} }}\n");
     assert_eq!(
         fixed("index-for-contains", &wrap("strings.Index(s, \"a\") == -1")),
-        (wrap("!strings.Contains(s, \"a\")"), vec![Applicability::Unsafe])
+        (wrap("!strings.Contains(s, \"a\")"), vec![Applicability::Safe])
     );
 }
 
@@ -65,6 +65,6 @@ func f(s string, b []byte, c byte) bool {
         |e: &str| format!("package p\n\nimport \"strings\"\n\nfunc f(s string) bool {{ return {e} }}\n");
     assert_eq!(
         fixed("index-for-contains", &wrap("strings.IndexByte(s, '_') != -1")),
-        (wrap("strings.ContainsRune(s, '_')"), vec![Applicability::Unsafe])
+        (wrap("strings.ContainsRune(s, '_')"), vec![Applicability::Safe])
     );
 }

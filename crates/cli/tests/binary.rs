@@ -196,10 +196,9 @@ fn fix_takes_the_tier_of_check() {
     let go =
         "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);
-    // The fix is unsafe, as every fix of a rule outside tier default.
-    let default = project.tx0(&["fix", "p.go", "--dry-run", "--unsafe"]);
+    let default = project.tx0(&["fix", "p.go", "--dry-run"]);
     assert_eq!(default.stdout, "0 fixes would be applied in 0 files\n", "{default:?}");
-    let all = project.tx0(&["fix", "p.go", "--tier", "all", "--unsafe"]);
+    let all = project.tx0(&["fix", "p.go", "--tier", "all"]);
     assert_eq!(all.code, Some(0), "{all:?}");
     assert!(!project.read("p.go").contains("break"), "{all:?}");
 }
@@ -497,17 +496,16 @@ fn since_outside_a_repository_is_a_usage_error() {
 fn fix_rewrites_files_and_is_idempotent() {
     let project = Project::new();
     project.write("tx0.toml", common::ALL_TIER);
-    let go = "package p\n\nfunc f(x int, ok bool) int {\n\tx = x\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
+    let go = "package p\n\nfunc f(x int, ok flag) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);
     project.write("a.c", "long f(void) {\n  return 10l;\n}\n");
     project.write("a.js", "var a = 1;\nf(a);\n");
 
     let safe = project.tx0(&["fix"]);
     assert_eq!(safe.code, Some(0), "{safe:?}");
-    // Only rules of tier default have safe fixes: `go:self-assignment` here.
-    assert_eq!(safe.stdout, "fixed 1 in p.go\n1 fix applied in 1 file\n");
-    assert_eq!(project.read("p.go"), go.replace("\tx = x\n", ""));
-    assert_eq!(project.read("a.c"), "long f(void) {\n  return 10l;\n}\n", "unsafe fixes wait for --unsafe");
+    assert_eq!(safe.stdout, "fixed 1 in a.c\nfixed 1 in p.go\n2 fixes applied in 2 files\n");
+    assert_eq!(project.read("a.c"), "long f(void) {\n  return 10L;\n}\n");
+    assert_eq!(project.read("p.go"), go.replace("\t\tbreak\n", ""));
     assert_eq!(project.read("a.js"), "var a = 1;\nf(a);\n", "unsafe fixes wait for --unsafe");
 
     let again = project.tx0(&["fix"]);
@@ -516,9 +514,7 @@ fn fix_rewrites_files_and_is_idempotent() {
     let unsafe_too = project.tx0(&["fix", "--unsafe"]);
     assert_eq!(unsafe_too.code, Some(0), "{unsafe_too:?}");
     assert_eq!(project.read("a.js"), "const a = 1;\nf(a);\n");
-    assert_eq!(project.read("a.c"), "long f(void) {\n  return 10L;\n}\n");
     assert!(project.read("p.go").contains("\tif ok {\n"), "{}", project.read("p.go"));
-    assert!(!project.read("p.go").contains("break"), "{}", project.read("p.go"));
     assert_eq!(project.tx0(&["fix", "--unsafe"]).stdout, "0 fixes applied in 0 files\n");
     assert_eq!(project.tx0(&["check"]).code, Some(0), "nothing left to find");
 }

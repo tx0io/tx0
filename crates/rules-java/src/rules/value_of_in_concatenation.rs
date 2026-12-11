@@ -64,10 +64,10 @@ impl Rule for ValueOfInConcatenation {
                 && parent.children().count() == 1
                 && parent.parent().and_then(Call::of).is_some_and(|c| c.named("append"));
             if concatenated || appended {
-                found.push((node, arg));
+                found.push((node, arg, appended));
             }
         }
-        for (node, arg) in found {
+        for (node, arg, appended) in found {
             let text = cx.text_of(arg).to_owned();
             let text = if arg.kind() == BINARY_EXPR || arg.kind() == tx0_java::kind::CONDITIONAL_EXPR {
                 format!("({text})")
@@ -75,7 +75,13 @@ impl Rule for ValueOfInConcatenation {
                 text
             };
             cx.report(node, "the value is converted to a string here anyway")
-                .fix(Applicability::Safe, "remove String.valueOf", vec![replace(node, text)])
+                // `append(v)` may pick another overload than `append(String)`, even the method
+                // that makes the call; in a concatenation the conversion is the same.
+                .fix(
+                    if appended { Applicability::Unsafe } else { Applicability::Safe },
+                    "remove String.valueOf",
+                    vec![replace(node, text)],
+                )
                 .emit();
         }
     }

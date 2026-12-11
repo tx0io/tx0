@@ -35,6 +35,6 @@ fn fixes_call_errors_new() {
     };
     assert_eq!(
         fixed("errorf-without-arguments", &wrap("fmt.Errorf")),
-        (wrap("errors.New"), vec![Applicability::Unsafe])
+        (wrap("errors.New"), vec![Applicability::Safe])
     );
 }
