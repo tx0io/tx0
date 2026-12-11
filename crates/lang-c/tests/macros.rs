@@ -118,6 +118,16 @@ fn macro_arguments_of_any_shape() {
     assert_eq!(kinds_of(&tree, TYPE_NAME), ["struct node", "char *"]);
 }
 
+/// `true`, `false` and a compound literal are expressions, not tokens of a macro argument
+/// (raylib's `DrawText(x, true)`, `f((Vector2){ 0, 0 })`).
+#[test]
+fn literals_and_compound_literals_are_expressions() {
+    let tree =
+        check_clean("void f(int *x)\n{\n\tw(x, true);\n\tw(false);\n\tw(nullptr, (struct s){ 0, 1 });\n}\n");
+    assert_eq!(kinds_of(&tree, MACRO_ARG), Vec::<String>::new());
+    assert_eq!(kinds_of(&tree, COMPOUND_LITERAL), ["(struct s){ 0, 1 }"]);
+}
+
 #[test]
 fn strings_made_by_macros() {
     let tree = check_clean(
