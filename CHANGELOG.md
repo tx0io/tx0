@@ -8,6 +8,8 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Changed
 
+- `ts:callback-this` moves from tier `recommended` to `strict`: 1 of 19 judged findings on
+  real code was a bug; jQuery `filter` and `map` set `this` to the element.
 - `html:misspelled-attribute` moves from tier `recommended` to `strict`: none of its 21 judged
   findings on real code was a misspelling; most were template syntax (Django, Go, Hugo,
   Polymer) or attributes of a framework directive.
