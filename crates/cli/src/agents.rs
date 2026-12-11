@@ -603,7 +603,7 @@ fn uncommitted_note(
     (count > 0 && session.first_time("uncommitted")).then(|| {
         format!(
             "{count} {} in changes not committed before this session {} as there before and not \
-             reported; `tx0 check --changed --format agent` shows them",
+             reported; `tx0 check --changed --hints --format agent` shows them",
             if count == 1 { "finding" } else { "findings" },
             if count == 1 { "counts" } else { "count" },
         )

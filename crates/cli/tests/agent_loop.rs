@@ -91,7 +91,7 @@ fn hooks_report_only_what_the_session_introduced() {
     // Once per session: the finding of the change from before the session is named.
     assert!(
         text.contains(
-            "note: 1 finding in changes not committed before this session counts as there before and not reported; `tx0 check --changed --format agent` shows them\n"
+            "note: 1 finding in changes not committed before this session counts as there before and not reported; `tx0 check --changed --hints --format agent` shows them\n"
         ),
         "{text}"
     );

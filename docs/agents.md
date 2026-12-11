@@ -113,7 +113,7 @@ A new session, after `/clear` or in a second agent, starts from the files as the
 bases count findings in changes that were not committed before it as there before, and the
 hook does not report them. Once per session the hook says how many such findings the files
 it checked have (`N findings in changes not committed before this session count as there
-before and not reported`); `tx0 check --changed --format agent` compares with the last
+before and not reported`); `tx0 check --changed --hints --format agent` compares with the last
 commit and shows them.
 
 A file the agent creates has an empty base, with one exception: the findings that tracked

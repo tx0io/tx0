@@ -895,8 +895,8 @@ and are not yours to fix unless you are asked to.
   corrected code (MCP: `explain`).
 - If a finding is wrong or intended, run `tx0 suppress ID --reason \"why\"` (MCP: `suppress`).
   Do not write suppression comments by hand.
-- Before you finish, run `tx0 check --changed --format agent` (MCP: `check_changed`) to see
-  everything your changes introduced.
+- Before you finish, run `tx0 check --changed --hints --format agent` (MCP: `check_changed`)
+  to see everything your changes introduced, hints included.
 ";
 
 /// The Claude Code skill, also in the plugin in `packaging/claude-plugin`.
@@ -916,8 +916,9 @@ milliseconds; run it as often as you like.
 - A hook runs `tx0 hook` after each edit and reports the problems the edit introduced in
   this session. Deal with them before going on. Findings under `hints` are less certain and
   do not block.
-- Before finishing a task, run `tx0 check --changed --format agent`. It reports what your
-  changes introduced. Leave no new finding without a fix or a reason.
+- Before finishing a task, run `tx0 check --changed --hints --format agent`. It reports what
+  your changes introduced, with the same hints as the hook. Leave no new finding without a
+  fix or a reason.
 - Findings that existed before your change are not yours to fix unless you are asked to.
 
 When the tx0 MCP server is connected, its tools do the same: `check_changed`, `explain`,
@@ -971,7 +972,7 @@ suppress a finding only to make the check pass; tell the user instead.
 
 | Command | Does |
 |---|---|
-| `tx0 check --changed --format agent` | what the uncommitted changes introduced |
+| `tx0 check --changed --hints --format agent` | what the uncommitted changes introduced |
 | `tx0 check --since main --format agent` | findings new since a revision |
 | `tx0 check PATH --format agent` | all findings in some files or directories |
 | `tx0 explain ID` or `tx0 explain RULE` | what a finding or rule means, and the fix |

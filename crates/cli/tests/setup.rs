@@ -139,7 +139,7 @@ fn every_file_is_written(project: &Project) {
     assert!(json(&settings).get("hooks").and_then(|h| h.get("PostToolUse")).is_some(), "{settings}");
     assert!(settings.contains("\"tx0 hook\"") && settings.contains("\"tx0 hook --before\""), "{settings}");
     assert!(project.read(".claude/skills/tx0/SKILL.md").starts_with("---\nname: tx0\n"));
-    assert!(project.read("AGENTS.md").contains("tx0 check --changed --format agent"));
+    assert!(project.read("AGENTS.md").contains("tx0 check --changed --hints --format agent"));
     let codex = fs::read_to_string(home(project, ".codex/config.toml")).unwrap();
     assert!(codex.contains("[mcp_servers.tx0]\ncommand = \"tx0\"\nargs = [\"mcp\"]\n"), "{codex}");
     for (file, key) in [
