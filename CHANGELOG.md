@@ -72,6 +72,11 @@ Notable changes to tx0 are listed here. The format follows
   these.
 - Python taint rules see a name that a function imports itself, such as
   `from fastapi.responses import FileResponse` inside a handler.
+- C# taint rules: a project's own `HttpRequest`, `HttpContext` or `HttpClient` type (a file
+  that declares it, or uses an HTTP namespace outside Microsoft and System) is no longer
+  request input, and an argument of a known type that is not text is not SQL text for
+  `Execute`/`ExecuteAsync`. On Radarr 8 `sql-query-from-request` and 12
+  `request-url-fetched` findings, all false, are gone; ASP.NET Core projects are unchanged.
 - Playwright's `test.describe(...)` and `test.beforeEach(...)` count as suites and hooks:
   `ts:duplicate-test-title` no longer reports the same title in two `test.describe`
   blocks, and the rules on hooks, focused and skipped tests see them.
