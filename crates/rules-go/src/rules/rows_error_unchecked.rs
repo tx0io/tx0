@@ -1,9 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_rule::{Context, Rule};
+use tx0_rule::{Context, ProjectFile, Rule};
 
 use super::info;
 use crate::resource::{Names, acquisitions, uses};
 use crate::scope::{self, Scopes};
+use crate::sql::{Handles, PACKAGE};
 use crate::syntax::{called, method_call};
 
 /// `for rows.Next() { ... }` without `rows.Err()` afterwards: `Next` returns false both
@@ -12,7 +13,9 @@ use crate::syntax::{called, method_call};
 /// `Scan` and `Err`.
 ///
 /// The variable must be local and hold the first result of a method `Query` or
-/// `QueryContext` with two results in a file that imports `database/sql`, or the result of
+/// `QueryContext` with two results in a file that imports `database/sql`, or on a field or
+/// variable that another file of the package declares with a type of `database/sql`, as
+/// `d.db` for a field `db *sql.DB`, or the result of
 /// `bufio.NewScanner`. The function must call `Next` or `Scan` on it, never `Err`, and the
 /// variable must not leave the function, where someone else could check the error.
 pub(crate) struct RowsErrorUnchecked(RuleInfo);
@@ -40,18 +43,21 @@ impl Rule for RowsErrorUnchecked {
         &self.0
     }
 
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(PACKAGE)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
-        let tree = cx.tree();
-        let sql = scope::imports(tree, b"database/sql");
-        if !sql && !scope::imports(tree, b"bufio") {
+        let handles = Handles::of(cx);
+        if !handles.any() && !scope::imports(cx.tree(), b"bufio") {
             return;
         }
         let scopes = Scopes::of(cx);
         let mut names = Names::default();
         for acquired in acquisitions(cx, &scopes) {
-            let rows = sql
-                && acquired.targets == 2
-                && matches!(method_call(acquired.call), Some((_, b"Query" | b"QueryContext")));
+            let rows = acquired.targets == 2
+                && matches!(method_call(acquired.call),
+                    Some((receiver, b"Query" | b"QueryContext")) if handles.receives(&scopes, receiver));
             let scanner = called(&scopes, acquired.call) == Some((b"bufio", b"NewScanner"));
             if !rows && !scanner {
                 continue;

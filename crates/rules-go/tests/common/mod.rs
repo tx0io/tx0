@@ -104,6 +104,13 @@ pub(crate) fn example_on(name: &str, go: &str, text: &str) {
     example_as(name, &Setup { path: "a.go", project: Some(go), ..Setup::default() }, &[], text);
 }
 
+/// [`example`] in a package whose other files declare handles of `database/sql`, with the
+/// fact `sql:` and their names, such as `sql:db,tx`.
+#[allow(dead_code)]
+pub(crate) fn example_in_package(name: &str, handles: &str, text: &str) {
+    example_as(name, &Setup { path: "a.go", project: Some(handles), ..Setup::default() }, &[], text);
+}
+
 /// The number of findings of the rule `name` on `text` under the `go` line `go`, or without
 /// a `go.mod` for `None`.
 #[allow(dead_code)]
