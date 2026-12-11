@@ -21,7 +21,9 @@ use crate::types::{STRING, type_of};
 /// compared with the result of a method call is reported too, as `getName() == name`: the
 /// call returns a `String` or one of its supertypes, since the comparison compiles, and `==`
 /// compares references whatever it returns. That form is left alone in test code, in the
-/// JDK's own packages, which intern such strings on purpose, and where a side is `intern()`.
+/// JDK's own packages, which intern such strings on purpose, where a side is `intern()`, and
+/// where the string is the receiver or an argument of the call, as in `sanitize(s) == s`,
+/// which asks whether the call returned its input unchanged.
 pub(crate) struct StringIdentity(RuleInfo);
 
 impl StringIdentity {
@@ -99,7 +101,11 @@ fn call_against_literal<'a>(
         if !(string(left) && call(right) || call(left) && string(right)) {
             continue;
         }
-        if interned(left) || interned(right) {
+        if interned(left)
+            || interned(right)
+            || returns_its_input(left, right)
+            || returns_its_input(right, left)
+        {
             continue;
         }
         if recovered(expr) || asserted(expr) || compared_with_equals(expr, left, right) {
@@ -135,6 +141,15 @@ fn jdk_package(scopes: &Scopes<'_>) -> bool {
     scopes.package().is_some_and(|p| {
         ["java.", "javax.", "sun.", "com.sun.", "jdk."].iter().any(|prefix| p.starts_with(prefix))
     })
+}
+
+/// Whether `call` is a call with `operand` as its receiver or an argument, as in
+/// `sanitize(s) == s`: such a comparison asks on purpose whether the call returned the
+/// same object, which it does when nothing had to change.
+fn returns_its_input(call: SyntaxNode<'_>, operand: SyntaxNode<'_>) -> bool {
+    let Some(call) = Call::of(call) else { return false };
+    let text = operand.text();
+    call.receiver.into_iter().chain(call.arguments()).any(|part| unparen(part).text() == text)
 }
 
 /// Whether the expression is a call of `intern()`, whose results are the same object for the

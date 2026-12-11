@@ -38,6 +38,7 @@ class Names {
     r = pet.getName().intern() == typeName.intern();
     r = pet.getType() == null;
     r = pet.getName() == ADMIN; // want "compares the references of two strings"
+    r = sanitize(typeName) == typeName;
     return r;
   }
 
@@ -46,6 +47,8 @@ class Names {
   }
 
   native String hash(String text);
+
+  native String sanitize(String text);
 }
 "#,
     );
