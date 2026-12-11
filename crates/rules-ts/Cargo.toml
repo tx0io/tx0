@@ -12,6 +12,7 @@ publish.workspace = true
 [dependencies]
 tx0-config.workspace = true
 tx0-diagnostics.workspace = true
+tx0-glob.workspace = true
 tx0-ir.workspace = true
 tx0-nullflow.workspace = true
 tx0-project.workspace = true

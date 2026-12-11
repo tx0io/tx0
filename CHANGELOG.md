@@ -69,6 +69,10 @@ Notable changes to tx0 are listed here. The format follows
 - `python:generator-fixture-without-cleanup` no longer reports a fixture that ends with
   `yield from`: the generator it hands over to may clean up after the test, which `return`
   would skip.
+- `ts:async-describe-callback` is silent under Vitest only for the files Vitest runs: those
+  that match the `include` patterns of `vitest.config.*`, or its own patterns such as
+  `*.test.ts` where the config names none. Mocha specs such as `tests/UI/Login_spec.js` in a
+  package whose unit tests run on Vitest are reported again.
 - `go:bool-literal-comparison` reports only operands known to be a `bool`. Its fix dropped `== true` from a call result of type `any`, such as gitea's `ctx.GetContextValue(k) == true`, and the code no longer compiled. A call result, a field or a dereference is now left alone, and the fix is always safe.
 - `tx0 ui`: an empty reason keeps the suppress dialog open, so the text typed next is the reason and not a list of commands. Only Enter confirms a fix or a change of `tx0.toml`; `y` is "copy id" and no longer confirms.
 - Taint: a check of the scheme alone is no longer a guard of a URL, the tests inside `a and not b` each count as a check, and a function named for a check whose answer is not tested no longer guards a repeated read elsewhere.
