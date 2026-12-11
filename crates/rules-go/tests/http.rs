@@ -185,6 +185,42 @@ func fetch(url string) error {
     );
 }
 
+/// A request made with a context that the caller or `context.WithTimeout` may give a
+/// deadline is bounded; one with `context.Background()` is not.
+#[test]
+fn default_http_client_with_a_context() {
+    example(
+        "default-http-client",
+        r#"package p
+
+import (
+	"context"
+	"net/http"
+	"time"
+)
+
+func fetch(ctx context.Context, url string) error {
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	if err != nil {
+		return err
+	}
+	if _, err := http.DefaultClient.Do(req); err != nil {
+		return err
+	}
+	short, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	bounded, _ := http.NewRequestWithContext(short, "GET", url, nil)
+	if _, err := http.DefaultClient.Do(bounded); err != nil {
+		return err
+	}
+	open, _ := http.NewRequestWithContext(context.Background(), "GET", url, nil)
+	_, err = http.DefaultClient.Do(open) // want "`http.DefaultClient` sends the request without a timeout"
+	return err
+}
+"#,
+    );
+}
+
 #[test]
 fn client_without_timeout() {
     example(
