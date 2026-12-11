@@ -530,6 +530,52 @@ class StrictClient : WebViewClient() {
         handler.cancel()
     }
 }
+
+class AskingClient : WebViewClient() {
+    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+        AlertDialog.Builder(context)
+            .setMessage("Trust this certificate?")
+            .setPositiveButton("Trust") { _, _ -> handler?.proceed() }
+            .setNegativeButton("Cancel") { _, _ -> handler?.cancel() }
+            .setOnKeyListener(DialogInterface.OnKeyListener { dialog, keyCode, event ->
+                if (keyCode == KeyEvent.KEYCODE_BACK) {
+                    handler.cancel()
+                    dialog.dismiss()
+                    return@OnKeyListener true
+                }
+                false
+            })
+            .show()
+    }
+}
+
+class ListenerClient : WebViewClient() {
+    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+        dialog.onAnswer(object : Answer {
+            override fun yes() = handler.proceed()
+            override fun no() = handler.cancel()
+        })
+    }
+}
+
+class DecidingClient : WebViewClient() {
+    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+        if (BuildConfig.DEBUG) handler.proceed() else handler.cancel() // want "certificate errors are ignored"
+    }
+}
+
+class LaterClient : WebViewClient() {
+    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+        view.post { handler.proceed() } // want "certificate errors are ignored"
+    }
+}
+
+class OtherHandlerClient : WebViewClient() {
+    override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+        ask { handler.proceed() } // want "certificate errors are ignored"
+        other.cancel()
+    }
+}
 "#,
     );
 }
