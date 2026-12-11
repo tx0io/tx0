@@ -9,7 +9,7 @@ use crate::doc::Doc;
 declare!(
     MisspelledAttribute,
     "misspelled-attribute",
-    Recommended,
+    Strict,
     ["bug"],
     "an attribute name is a misspelling of an HTML attribute"
 );

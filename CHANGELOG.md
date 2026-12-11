@@ -8,6 +8,9 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Changed
 
+- `html:misspelled-attribute` moves from tier `recommended` to `strict`: none of its 21 judged
+  findings on real code was a misspelling; most were template syntax (Django, Go, Hugo,
+  Polymer) or attributes of a framework directive.
 - `c:snprintf-result-accumulated` moves from tier `recommended` to `strict`: 2 of 36 judged
   findings on real code were bugs; most added the result where the buffer was known to be
   large enough.
