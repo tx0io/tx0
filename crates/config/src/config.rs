@@ -323,6 +323,8 @@ pub const AGENT_HINT_RULES: &[(&str, &str)] = &[
     ("tx0/python:digest-compared-with-equals", "security/crypto"),
     ("tx0/c:loop-past-array-end", "reliability/memory-safety"),
     ("tx0/rust:zip-entry-path-traversal", "security/path-traversal"),
+    // The one open-redirect rule precise on real code: 10 of 11 judged findings were real.
+    ("tx0/php:redirect-from-request", "security/open-redirect"),
 ];
 
 impl Config {
