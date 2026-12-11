@@ -4,7 +4,7 @@
 ╭ p.go 2 ──────────────────────────────────────────────────╮╭ Code ─ p.go:9 ───────────────────────────────────────────────────────╮
 │ ▲      7 go:redundant-break ✓ this `break` is redundant: ││  1 │ package p                                                       │
 │ ▲ +    9 go:bool-literal-comparison ✓ the comparison with││  2 │                                                                 │
-│                                                          ││  3 │ func f(x int, ok bool) int {                                    │
+│                                                          ││  3 │ func f(x int, ok flag) int {                                    │
 │                                                          ││  4 │     switch x {                                                  │
 │                                                          ││  5 │     case 1:                                                     │
 │                                                          ││  6 │         x++                                                     │

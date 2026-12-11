@@ -27,5 +27,5 @@ func run(job string, files ...string) int { return len(job) + len(files) }
 fn fixes_share_the_type() {
     let text = "package p\n\nfunc move(x int, y int) {}\n";
     let after = "package p\n\nfunc move(x, y int) {}\n";
-    assert_eq!(fixed("ungrouped-parameters", text), (after.to_owned(), vec![Applicability::Unsafe]));
+    assert_eq!(fixed("ungrouped-parameters", text), (after.to_owned(), vec![Applicability::Safe]));
 }

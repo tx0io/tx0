@@ -193,7 +193,7 @@ tight schemas, results are small, and source is shown only as the line of each f
 |---|---|
 | `check_changed` | what the agent introduced in the files changed in the session (see below), or since the git revision `since`; ranked, within `budget` tokens, each with its line and column, the source line and the fix as a diff; `block` sets the certainty that counts as blocking |
 | `explain` | for `id`: the finding, one line of why, the corrected code as a diff when there is a fix, how to suppress it; `verbose` adds the rule's card. For `rule`: the rule's card with its certainty |
-| `fix` | applies the safe fix of `id` (or `ids`) and returns the diff; an unsafe fix (which every fix of a rule outside tier `default` is) only with `unsafe: true`, otherwise `applied: false` with the ids in `needs_unsafe`; an id that names no finding is listed in `skipped` and the others are applied; `apply: false` previews |
+| `fix` | applies the safe fix of `id` (or `ids`) and returns the diff; an unsafe fix only with `unsafe: true`, otherwise `applied: false` with the ids in `needs_unsafe`; an id that names no finding is listed in `skipped` and the others are applied; `apply: false` previews |
 | `suppress` | writes a suppression comment for `id` with `reason` in the syntax of the file, checked to suppress only that finding |
 | `rules_for` | the rules that run on `path`, one line each with level and certainty |
 | `status` | root, configuration, tier, the last check, and the session |

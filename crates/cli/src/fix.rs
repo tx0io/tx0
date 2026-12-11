@@ -488,9 +488,7 @@ mod tests {
         let checker = checker();
         let tree = Tree::open(&root, &checker, &context, &crate::check::Choice::default()).unwrap();
         let target = Target { root: root.clone(), scope: Vec::new() };
-        // The fix is of a rule outside tier default, so unsafe.
-        let options = Options { unsafe_too: true, ..Options::default() };
-        let fixed = compute(&tree, &target, &options).unwrap();
+        let fixed = compute(&tree, &target, &Options::default()).unwrap();
         assert_eq!(fixed.total(), 1, "{:?}", fixed.skipped);
         // An editor saves another text before the fix is written.
         let other = "value = 1\nprint(value)\n";
@@ -499,7 +497,7 @@ mod tests {
         assert_eq!(fs::read_to_string(root.join("z.py")).unwrap(), other);
         // Unchanged, the fix is written, and nothing else is left in the directory.
         fs::write(root.join("z.py"), BEFORE).unwrap();
-        let fixed = compute(&tree, &target, &options).unwrap();
+        let fixed = compute(&tree, &target, &Options::default()).unwrap();
         write(&tree, &fixed).unwrap();
         assert_eq!(fs::read_to_string(root.join("z.py")).unwrap(), "x = \"hello\"\n");
         let names: Vec<_> = fs::read_dir(&root).unwrap().map(|e| e.unwrap().file_name()).collect();
@@ -521,8 +519,7 @@ mod tests {
         let checker = checker();
         let tree = Tree::open(&root, &checker, &context, &crate::check::Choice::default()).unwrap();
         let target = Target { root: root.clone(), scope: Vec::new() };
-        let options = Options { unsafe_too: true, ..Options::default() };
-        let fixed = compute(&tree, &target, &options).unwrap();
+        let fixed = compute(&tree, &target, &Options::default()).unwrap();
         assert_eq!(fixed.total(), 0, "{:?}", fixed.texts);
         assert_eq!(fixed.skipped, [("p.go (tx0/go:negated-equality)".to_owned(), BREAKS_SYNTAX.to_owned())]);
     }

@@ -15,7 +15,7 @@ fn js_example(name: &str, text: &str) {
     common::example_in(name, Dialect::JAVASCRIPT, &setup, &[], text);
 }
 use tx0_diagnostics::Applicability;
-use tx0_diagnostics::Applicability::Unsafe;
+use tx0_diagnostics::Applicability::{Safe, Unsafe};
 
 #[test]
 fn legacy_octal_number() {
@@ -25,7 +25,7 @@ fn legacy_octal_number() {
     );
     let (out, applicabilities) =
         fixes::fixed_in(tx0_ts::Dialect::JAVASCRIPT, "legacy-octal-number", "var a = 017;\n");
-    assert_eq!((out.as_str(), applicabilities), ("var a = 0o17;\n", vec![Unsafe]));
+    assert_eq!((out.as_str(), applicabilities), ("var a = 0o17;\n", vec![Safe]));
 }
 
 #[test]
@@ -42,7 +42,7 @@ export const f = String.raw`\d`;
 "#,
     );
     let (out, applicabilities) = fixes::fixed("redundant-escape", "const a = \"\\d\";\n");
-    assert_eq!((out.as_str(), applicabilities), ("const a = \"d\";\n", vec![Unsafe]));
+    assert_eq!((out.as_str(), applicabilities), ("const a = \"d\";\n", vec![Safe]));
 }
 
 #[test]
@@ -76,7 +76,7 @@ export const all = [readFile, size];
     let (out, applicabilities) =
         fixes::fixed("rename-to-same-name", "import { a as a } from \"m\";\nconst { b: b = 1 } = o;\n");
     assert_eq!(out, "import { a } from \"m\";\nconst { b = 1 } = o;\n");
-    assert_eq!(applicabilities, [Unsafe, Unsafe]);
+    assert_eq!(applicabilities, [Safe, Safe]);
 }
 
 #[test]
@@ -110,7 +110,7 @@ declare const key: string;
 "#,
     );
     let (out, applicabilities) = fixes::fixed("redundant-computed-key", "const a = { ['x']: 1 };\n");
-    assert_eq!((out.as_str(), applicabilities), ("const a = { 'x': 1 };\n", vec![Unsafe]));
+    assert_eq!((out.as_str(), applicabilities), ("const a = { 'x': 1 };\n", vec![Safe]));
 }
 
 #[test]
@@ -126,7 +126,7 @@ export const d = Array.from("abc");
     );
     let (out, applicabilities) =
         fixes::fixed("array-literal-candidate", "const a = new Array<number>();\nconst b = Array(1, 2);\n");
-    assert_eq!((out.as_str(), applicabilities), ("const a = [];\nconst b = [1, 2];\n", vec![Unsafe, Unsafe]));
+    assert_eq!((out.as_str(), applicabilities), ("const a = [];\nconst b = [1, 2];\n", vec![Unsafe, Safe]));
 }
 
 #[test]
@@ -143,7 +143,7 @@ export const d = new Object(c);
     let (out, applicabilities) =
         fixes::fixed("object-constructor-call", "const a = new Object();\nconst f = () => new Object();\n");
     assert_eq!(out, "const a = {};\nconst f = () => ({});\n");
-    assert_eq!(applicabilities, [Unsafe, Unsafe]);
+    assert_eq!(applicabilities, [Safe, Safe]);
 }
 
 #[test]
@@ -184,7 +184,7 @@ declare const other: object;
 "#,
     );
     let (out, applicabilities) = fixes::fixed("call-with-same-this", "obj.m.call(obj, 1, 2);\n");
-    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
     assert_eq!(out, "obj.m(1, 2);\n");
 }
 
@@ -246,7 +246,7 @@ export const c = new Date(0).getTime();
 "#,
     );
     let (out, applicabilities) = fixes::fixed("date-for-timestamp", "const a = new Date().valueOf();\n");
-    assert_eq!((out.as_str(), applicabilities), ("const a = Date.now();\n", vec![Unsafe]));
+    assert_eq!((out.as_str(), applicabilities), ("const a = Date.now();\n", vec![Safe]));
 }
 
 #[test]
@@ -302,7 +302,7 @@ export const b = Math.max(2, 10);
         "math-pow-call",
         "const a = Math.pow(-x, n + 1);\nconst b = Math.pow(a, 2).toFixed();\n",
     );
-    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
     assert_eq!(out, "const a = (-x) ** (n + 1);\nconst b = (a ** 2).toFixed();\n");
 }
 
@@ -351,7 +351,7 @@ export function drain(queue: number[]) {
 "#,
     );
     let (out, applicabilities) = fixes::fixed("for-as-while", "for (; ok(); ) {}\n");
-    assert_eq!((out.as_str(), applicabilities), ("while (ok()) {}\n", vec![Unsafe]));
+    assert_eq!((out.as_str(), applicabilities), ("while (ok()) {}\n", vec![Safe]));
 }
 
 /// The fix of `name` on `before`, which must give `after` with one fix of `applicability`.
@@ -367,7 +367,7 @@ fn apply_for_spread_fix() {
 #[test]
 fn global_number_function_fix() {
     let before = "export const a = parseInt(s, 10);\n";
-    fixes_to("global-number-function", before, "export const a = Number.parseInt(s, 10);\n", Unsafe);
+    fixes_to("global-number-function", before, "export const a = Number.parseInt(s, 10);\n", Safe);
 }
 
 #[test]
@@ -384,12 +384,7 @@ fn node_builtin_without_protocol_fix() {
 
 #[test]
 fn object_shorthand_fix() {
-    fixes_to(
-        "object-shorthand",
-        "export const a = { name: name };\n",
-        "export const a = { name };\n",
-        Unsafe,
-    );
+    fixes_to("object-shorthand", "export const a = { name: name };\n", "export const a = { name };\n", Safe);
 }
 
 #[test]

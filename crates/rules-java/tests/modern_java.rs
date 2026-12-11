@@ -5,7 +5,7 @@ mod common;
 mod fixes;
 
 use common::{example, rule};
-use tx0_diagnostics::Applicability::Unsafe;
+use tx0_diagnostics::Applicability::{Safe, Unsafe};
 use tx0_java_rules::pack_with;
 use tx0_rule::testing::{check_example, run};
 
@@ -952,5 +952,5 @@ class Arrows {
 ";
     let (out, applicabilities) = fixes::fixed("arrow-case-block", text);
     assert!(out.contains("case 1 -> 10;"), "{out}");
-    assert_eq!(applicabilities, vec![Unsafe]);
+    assert_eq!(applicabilities, vec![Safe]);
 }

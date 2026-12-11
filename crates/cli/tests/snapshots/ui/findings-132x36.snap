@@ -4,7 +4,7 @@
 ╭ p.go 1 ──────────────────────────────────────────────────╮╭ Code ─ p.go:7 ───────────────────────────────────────────────────────╮
 │ ▲      7 go:redundant-break ✓ this `break` is redundant: ││  1 │ package p                                                       │
 │                                                          ││  2 │                                                                 │
-│                                                          ││  3 │ func f(x int, ok bool) int {                                    │
+│                                                          ││  3 │ func f(x int, ok flag) int {                                    │
 │                                                          ││  4 │     switch x {                                                  │
 │                                                          ││  5 │     case 1:                                                     │
 │                                                          ││  6 │         x++                                                     │

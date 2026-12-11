@@ -282,11 +282,11 @@ fn duplicate_include() {
 
 #[test]
 fn duplicate_include_fix() {
-    use tx0_diagnostics::Applicability::Unsafe;
+    use tx0_diagnostics::Applicability::Safe;
     let (out, applicabilities) =
         fixes::fixed("duplicate-include", "#include <a.h>\n#include <b.h>\n#include <a.h>\nint x;\n");
     assert_eq!(out, "#include <a.h>\n#include <b.h>\nint x;\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }
 
 #[test]

@@ -28,9 +28,9 @@ use super::fixes;
 
 #[test]
 fn lowercase_long_suffix_fix() {
-    use tx0_diagnostics::Applicability::Unsafe;
+    use tx0_diagnostics::Applicability::Safe;
     let text = "long a = 10l;\nunsigned long long b = 1ull;\n";
     let (out, applicabilities) = fixes::fixed("lowercase-long-suffix", text);
     assert_eq!(out, "long a = 10L;\nunsigned long long b = 1uLL;\n");
-    assert_eq!(applicabilities, [Unsafe, Unsafe]);
+    assert_eq!(applicabilities, [Safe, Safe]);
 }

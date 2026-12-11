@@ -301,10 +301,10 @@ int f(int n)
 
 #[test]
 fn stray_semicolon_fix() {
-    use tx0_diagnostics::Applicability::Unsafe;
+    use tx0_diagnostics::Applicability::Safe;
     let (out, applicabilities) = fixes::fixed("stray-semicolon", "void f(int n)\n{\n  n++;;\n}\n");
     assert_eq!(out, "void f(int n)\n{\n  n++;\n}\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }
 
 #[test]

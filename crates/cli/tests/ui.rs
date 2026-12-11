@@ -148,7 +148,7 @@ fn project() -> Project {
     project.write("main.go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n");
     project.write(
         "p.go",
-        "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n",
+        "package p\n\nfunc f(x int, ok flag) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n",
     );
     project
 }
@@ -214,8 +214,7 @@ fn first_run_overview_drilling_down_and_filtering() {
     ui.press("\r");
     ui.wait_for(&["Code", "this `break` is redundant"]);
     ui.press("\r");
-    // The fix of a rule outside tier default may change behaviour.
-    ui.wait_for(&["1 of 2 in the file", "fix (may change behaviour): remove the `break`"]);
+    ui.wait_for(&["1 of 2 in the file", "fix (safe): remove the `break`"]);
     ui.keep("detail");
     ui.press("n");
     ui.wait_for(&["2 of 2 in the file"]);
@@ -259,19 +258,20 @@ fn fixing_suppressing_and_following_changes() {
     ui.wait_for(&["Welcome to tx0 ui", "Checked "]);
     ui.press("\r");
 
-    // The safe fix applies at once: only rules of tier default have safe fixes.
-    ui.press(":file main.go\r");
-    ui.wait_for(&["`x` is assigned to itself"]);
+    // The safe fix applies at once.
+    ui.press(":file p.go\r");
+    ui.wait_for(&["redundant-break"]);
     let fixed = |ui: &mut Ui, again: bool| {
         if again {
             ui.press("\x1b");
-            ui.press(":file main.go\r");
+            ui.press(":file p.go\r");
         }
         ui.press("f");
     };
-    act_until_file(&mut ui, &project, "main.go", "the fix was not applied", fixed, |text| {
-        !text.contains("x = x")
+    act_until_file(&mut ui, &project, "p.go", "the fix was not applied", fixed, |text| {
+        !text.contains("break")
     });
+    ui.wait_without("redundant-break");
     // The note goes after a few seconds; the count of the session stays.
     ui.wait_until("the fix in the status", |text| {
         text.contains("Fixed ") || text.contains("−1 this session")
@@ -281,34 +281,34 @@ fn fixing_suppressing_and_following_changes() {
     let confirmed = |ui: &mut Ui, again: bool| {
         if again {
             ui.press("\x1b");
+            ui.press(":file p.go\r");
         }
-        ui.press(":file p.go\r");
-        ui.wait_for(&["redundant-break"]);
+        ui.wait_for(&["bool-literal-comparison"]);
         ui.press("f");
-        ui.wait_for(&["Apply the fix to p.go?", "break"]);
+        ui.wait_for(&["Apply the fix to p.go?", "if ok {"]);
         ui.keep("confirm");
         ui.press("y");
     };
     act_until_file(&mut ui, &project, "p.go", "the unsafe fix was not applied", confirmed, |text| {
-        !text.contains("break")
+        text.contains("if ok {")
     });
 
-    // Suppress the other finding in p.go with a reason.
+    // Suppress the finding in main.go with a reason.
     let suppressed = |ui: &mut Ui, again: bool| {
         if again {
             ui.press("\x1b");
         }
-        ui.press(":file p.go\r");
-        ui.wait_for(&["bool-literal-comparison"]);
+        ui.press(":file main.go\r");
+        ui.wait_for(&["`x` is assigned to itself"]);
         ui.press("s");
         ui.wait_for(&["Why is this finding fine here?"]);
         ui.press("intended for the test\r");
     };
-    act_until_file(&mut ui, &project, "p.go", "no suppression was written", suppressed, |text| {
-        text.contains("tx0: ignore[tx0/go:bool-literal-comparison] reason=\"intended for the test\"")
+    act_until_file(&mut ui, &project, "main.go", "no suppression was written", suppressed, |text| {
+        text.contains("tx0: ignore[tx0/go:self-assignment] reason=\"intended for the test\"")
     });
     ui.wait_until("the suppression on the screen", |text| {
-        text.contains("Suppressed") || !text.contains("bool-literal-comparison")
+        text.contains("Suppressed") || !text.contains("`x` is assigned to itself")
     });
 
     // A new file with a finding shows up without asking.

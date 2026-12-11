@@ -33,12 +33,12 @@ mod fixes;
 
 #[test]
 fn prefer_const_fixes() {
-    use tx0_diagnostics::Applicability::Unsafe;
+    use tx0_diagnostics::Applicability::{Safe, Unsafe};
     use tx0_ts::Dialect;
     let text = "let a = 1;\nlet b = 2;\nb++;\nlet { c, d } = obj;\n";
     let (out, applicabilities) = fixes::fixed_in(Dialect::JAVASCRIPT, "prefer-const", text);
     assert_eq!(out, "const a = 1;\nlet b = 2;\nb++;\nconst { c, d } = obj;\n");
-    assert_eq!(applicabilities, [Unsafe, Unsafe]);
+    assert_eq!(applicabilities, [Safe, Safe]);
     let (_, applicabilities) = fixes::fixed("prefer-const", text);
     assert_eq!(applicabilities, [Unsafe, Unsafe]);
 }

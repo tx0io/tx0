@@ -6,7 +6,7 @@ mod fixes;
 
 use common::{example, example_where_comments_matter, rule};
 use tx0_config::Effective;
-use tx0_diagnostics::Applicability::Unsafe;
+use tx0_diagnostics::Applicability::{Safe, Unsafe};
 use tx0_diagnostics::suppress::Date;
 use tx0_java_rules::pack_with;
 use tx0_rule::testing::{check_example, run};
@@ -42,7 +42,7 @@ fn missing_final_newline() {
     let rule = rule("missing-final-newline");
     let report = run(&pack, rule.as_ref(), "class A {\n}");
     assert_eq!(report.findings.len(), 1);
-    assert_eq!(report.findings[0].fix.as_ref().map(|f| f.applicability), Some(Unsafe));
+    assert_eq!(report.findings[0].fix.as_ref().map(|f| f.applicability), Some(Safe));
     assert!(run(&pack, rule.as_ref(), "class A {\n}\n").findings.is_empty());
     assert!(run(&pack, rule.as_ref(), "").findings.is_empty());
 }
@@ -168,7 +168,7 @@ class Parens {
         out.contains("int c = a;") && out.contains("if (a > b)") && out.contains("return (a + b);"),
         "{out}"
     );
-    assert!(applicabilities.iter().all(|a| *a == Unsafe));
+    assert!(applicabilities.iter().all(|a| *a == Safe));
 }
 
 #[test]
@@ -246,7 +246,7 @@ class Escapes {
     example("escaped-printable-char", text);
     let (out, applicabilities) = fixes::fixed("escaped-printable-char", text);
     assert!(out.contains("String a = \"ABC\";"), "{out}");
-    assert_eq!(applicabilities, vec![Unsafe]);
+    assert_eq!(applicabilities, vec![Safe]);
 }
 
 #[test]
@@ -412,5 +412,5 @@ class Names {
     example("qualified-type-name", text);
     let (out, applicabilities) = fixes::fixed("qualified-type-name", text);
     assert!(out.contains("  List<String> a;") && out.contains("  String b;"), "{out}");
-    assert_eq!(applicabilities, vec![Unsafe, Unsafe]);
+    assert_eq!(applicabilities, vec![Safe, Unsafe]);
 }

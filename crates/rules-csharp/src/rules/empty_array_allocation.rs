@@ -48,7 +48,7 @@ impl Rule for EmptyArrayAllocation {
                 let replacement = format!("{class}.Empty<{element}>()");
                 cx.report(creation, format!("an empty `{ty}` array is allocated"))
                     .note("use `Array.Empty`")
-                    .fix(Applicability::Safe, "use `Array.Empty`", vec![replace(creation, replacement)])
+                    .fix(Applicability::Unsafe, "use `Array.Empty`", vec![replace(creation, replacement)])
                     .emit();
             }
         }

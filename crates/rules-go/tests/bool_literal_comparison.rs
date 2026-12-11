@@ -62,12 +62,12 @@ func g[T comparable](t *tree, flag *bool, w T, any2 interface{ M() }) {
 #[test]
 fn fixes_keep_the_meaning() {
     let cases = [
-        ("_ = ok == true", "_ = ok", Applicability::Unsafe),
-        ("_ = ok != true", "_ = !ok", Applicability::Unsafe),
-        ("_ = !ok == false", "_ = ok", Applicability::Unsafe),
-        ("_ = a < b == false", "_ = !(a < b)", Applicability::Unsafe),
-        ("_ = (c || ok) == false", "_ = !(c || ok)", Applicability::Unsafe),
-        ("_ = c && ok != false", "_ = c && ok", Applicability::Unsafe),
+        ("_ = ok == true", "_ = ok", Applicability::Safe),
+        ("_ = ok != true", "_ = !ok", Applicability::Safe),
+        ("_ = !ok == false", "_ = ok", Applicability::Safe),
+        ("_ = a < b == false", "_ = !(a < b)", Applicability::Safe),
+        ("_ = (c || ok) == false", "_ = !(c || ok)", Applicability::Safe),
+        ("_ = c && ok != false", "_ = c && ok", Applicability::Safe),
     ];
     for (before, after, applicability) in cases {
         let wrap = |body: &str| format!("package p\n\nfunc f(ok, c bool, a, b int) {{\n\t{body}\n}}\n");

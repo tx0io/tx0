@@ -40,7 +40,7 @@ class Greeter(private val prefix: String, private val suffix: String?) {
     let (text, applicabilities) =
         fixed("redundant-not-null-assertion", "fun f(name: String) = name!!.length\n");
     assert_eq!(text, "fun f(name: String) = name.length\n");
-    assert_eq!(applicabilities, [Applicability::Unsafe]);
+    assert_eq!(applicabilities, [Applicability::Safe]);
 }
 
 #[test]
@@ -357,7 +357,7 @@ fun check(x: Any, items: List<Any>): Boolean {
     );
     let (text, applicability) = fixed("negated-is-or-in", "val a = !(x is String) && !(y in z)\n");
     assert_eq!(text, "val a = x !is String && y !in z\n");
-    assert_eq!(applicability, vec![Applicability::Unsafe, Applicability::Unsafe]);
+    assert_eq!(applicability, vec![Applicability::Safe, Applicability::Safe]);
 }
 
 #[test]

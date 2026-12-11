@@ -141,7 +141,7 @@ void release(char *p, char *q, char *r)
         "#include <stdlib.h>\nvoid f(char *p)\n{\n  if (p)\n    free(p);\n}\n",
     );
     assert_eq!(out, "#include <stdlib.h>\nvoid f(char *p)\n{\n  free(p);\n}\n");
-    assert_eq!(applicabilities, [Applicability::Unsafe]);
+    assert_eq!(applicabilities, [Applicability::Safe]);
 }
 
 #[test]
@@ -206,7 +206,7 @@ int empty(const char *name, const char **list)
         "#include <string.h>\nint f(const char *s)\n{\n  return strlen(s) != 0;\n}\n",
     );
     assert!(out.contains("return s[0] != '\\0';"), "{out}");
-    assert_eq!(applicabilities, [Applicability::Unsafe]);
+    assert_eq!(applicabilities, [Applicability::Safe]);
 }
 
 #[test]

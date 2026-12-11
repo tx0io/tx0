@@ -5,7 +5,7 @@ mod common;
 mod fixes;
 
 use common::example;
-use tx0_diagnostics::Applicability::Unsafe;
+use tx0_diagnostics::Applicability::{Safe, Unsafe};
 use tx0_ts::Dialect;
 
 #[test]
@@ -132,7 +132,7 @@ function check(a: boolean, b: boolean) {
     let (out, applicabilities) =
         fixes::fixed("lonely-if-in-else", "if (a) {\n  x();\n} else {\n  if (b) {\n    y();\n  }\n}\n");
     assert_eq!(out, "if (a) {\n  x();\n} else if (b) {\n    y();\n  }\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }
 
 #[test]
@@ -274,7 +274,7 @@ function flags(a: number, b: unknown) {
     let text = "const a = x > 1 ? true : false;\nconst b = x ? true : false;\nconst c = x + y ? false : true;\nconst d = !x ? true : false;\n";
     let (out, applicabilities) = fixes::fixed("boolean-ternary", text);
     assert_eq!(out, "const a = x > 1;\nconst b = !!x;\nconst c = !(x + y);\nconst d = !x;\n");
-    assert_eq!(applicabilities, [Unsafe, Unsafe, Unsafe, Unsafe]);
+    assert_eq!(applicabilities, [Safe, Safe, Safe, Safe]);
 }
 
 #[test]
@@ -338,7 +338,7 @@ function shadowed(Boolean: (x: unknown) => boolean, v: unknown) {
     let text = "if (!!x) {}\nif (Boolean(a && b)) {}\nconst c = !Boolean(a && b);\nconst d = !!!x;\n";
     let (out, applicabilities) = fixes::fixed("redundant-boolean-cast", text);
     assert_eq!(out, "if (x) {}\nif (a && b) {}\nconst c = !(a && b);\nconst d = !x;\n");
-    assert_eq!(applicabilities, [Unsafe, Unsafe, Unsafe, Unsafe]);
+    assert_eq!(applicabilities, [Safe, Safe, Safe, Safe]);
 }
 
 #[test]
@@ -464,7 +464,7 @@ function g(a: number) {
     let (out, applicabilities) =
         fixes::fixed("pointless-final-jump", "function f() {\n  g();\n  return;\n}\n");
     assert_eq!(out, "function f() {\n  g();\n  \n}\n");
-    assert_eq!(applicabilities, [Unsafe]);
+    assert_eq!(applicabilities, [Safe]);
 }
 
 #[test]
@@ -487,7 +487,7 @@ function g(undefined: number) {
     );
     let (out, applicabilities) =
         fixes::fixed_in(Dialect::JAVASCRIPT, "undefined-initializer", "let a = undefined;\n");
-    assert_eq!((out.as_str(), applicabilities), ("let a;\n", vec![Unsafe]));
+    assert_eq!((out.as_str(), applicabilities), ("let a;\n", vec![Safe]));
     let (_, applicabilities) = fixes::fixed("undefined-initializer", "let a = undefined;\n");
     assert_eq!(applicabilities, [Unsafe]);
 }

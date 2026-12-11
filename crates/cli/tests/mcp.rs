@@ -170,8 +170,7 @@ fn the_edit_loop_checks_fixes_and_suppresses_by_id() {
     assert_eq!(findings.len(), 2, "{}", result_text(&first[0]).0);
     let brk = findings.iter().find(|f| str_at(f, "rule") == "tx0/go:redundant-break").unwrap();
     let assign = findings.iter().find(|f| str_at(f, "rule") == "tx0/go:self-assignment").unwrap();
-    // The fix of a rule outside tier default is unsafe.
-    assert_eq!(str_at(brk, "fix.applicability"), "unsafe");
+    assert_eq!(str_at(brk, "fix.applicability"), "safe");
     assert_eq!(str_at(brk, "fix.diff"), "@@ -7 +6,0 @@\n-\t\tbreak\n");
     assert_eq!(str_at(brk, "status"), "new", "nothing was checked before");
     let (brk, assign) = (str_at(brk, "id").to_owned(), str_at(assign, "id").to_owned());
@@ -196,8 +195,8 @@ fn the_edit_loop_checks_fixes_and_suppresses_by_id() {
         &project,
         &["mcp"],
         &[
-            &call(1, "fix", &format!(r#"{{"ids":["{brk}"],"apply":false,"unsafe":true}}"#)),
-            &call(2, "fix", &format!(r#"{{"id":"{brk}","unsafe":true}}"#)),
+            &call(1, "fix", &format!(r#"{{"ids":["{brk}"],"apply":false}}"#)),
+            &call(2, "fix", &format!(r#"{{"id":"{brk}"}}"#)),
             &call(3, "suppress", &format!(r#"{{"id":"{assign}","reason":"kept on purpose"}}"#)),
             &call(4, "check", r#"{"delta":true}"#),
             &call(5, "explain", &format!(r#"{{"id":"{brk}"}}"#)),
@@ -252,7 +251,7 @@ fn a_check_sees_files_changed_since_the_last_call() {
     let listed = project.tx0(&["check", "--format", "json"]).stdout;
     let id = tx0_json::parse(listed.lines().next().unwrap()).unwrap();
     let id = id.get("id").and_then(Value::as_str).unwrap().to_owned();
-    let fix = format!(r#"{{"ids":["{id}"],"apply":true,"unsafe":true}}"#);
+    let fix = format!(r#"{{"ids":["{id}"],"apply":true}}"#);
     let replies = session(
         &project,
         &["mcp"],
@@ -596,8 +595,7 @@ fn metrics_with_paths_lists_only_the_top_functions() {
 fn fix_reports_what_it_did_not_apply_and_coverage_names_its_parameter() {
     let project = Project::new();
     project.write("tx0.toml", common::ALL_TIER);
-    // `x = x` has a safe fix (tier default), the others unsafe ones.
-    let go = "package p\n\nfunc f(x int, ok bool) int {\n\tx = x\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
+    let go = "package p\n\nfunc f(x int, ok flag) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);
     let check = session(&project, &["mcp"], &[&call(1, "check", "{}")]);
     let findings = array_at(&check[0], "result.structuredContent.findings");

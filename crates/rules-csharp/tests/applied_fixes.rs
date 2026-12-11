@@ -12,7 +12,7 @@ fn interpolation_without_holes_fix() {
         "class A { string F() => $\"plain\" + @$\"C:\\dir\" + $\"{{braces}}\"; }\n",
     );
     assert_eq!(text, "class A { string F() => \"plain\" + @\"C:\\dir\" + $\"{{braces}}\"; }\n");
-    assert_eq!(applicabilities, [Unsafe, Unsafe]);
+    assert_eq!(applicabilities, [Safe, Safe]);
 }
 
 #[test]
@@ -30,7 +30,7 @@ fn doubled_unary_fix() {
     let (text, applicabilities) =
         fixed("doubled-unary", "class A { bool F(bool a, int b) => !!a && ~~b > 0; }\n");
     assert_eq!(text, "class A { bool F(bool a, int b) => a && b > 0; }\n");
-    assert_eq!(applicabilities, [Unsafe, Unsafe]);
+    assert_eq!(applicabilities, [Safe, Safe]);
 }
 
 #[test]

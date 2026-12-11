@@ -21,11 +21,12 @@ Notable changes to tx0 are listed here. The format follows
 - `free-pointer-offset` no longer reports `free(h - 1)`: allocators that keep a header
   before each block give back the start of the block this way.
 
-- Only rules of tier `default` have safe fixes. A fix that a rule of another tier calls
-  safe is now unsafe, so `tx0 fix`, the `fix` tool and the safe-fix key of `tx0 ui` and
-  `tx0 live` apply it only with `--unsafe`, `unsafe: true` or a confirmation. Such fixes
-  broke code in some places (an overload, a recursion in `is_empty` or `eq`, a language
-  version below what the fix needs).
+- A fix is safe when the code does the same after it, in any tier; a fix that may change
+  what the code does is unsafe and needs `--unsafe`, `unsafe: true` or a confirmation. Fixes
+  that broke code in the test rounds are unsafe or not offered where they would: `append`
+  of `String.valueOf(v)` (another overload), `new T[] {...}` dropped for a generic or wider
+  array, `public` removed from a test that overrides, and the `is_empty` and `eq` cases in
+  Rust.
 - A fix that would add syntax errors to its file is no longer shown in the reports of the
   hook and `check_changed` or offered as a code action by `tx0 lsp`; the finding says why. `tx0 fix` and the `fix` tool already
   left such fixes out.

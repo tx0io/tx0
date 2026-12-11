@@ -21,11 +21,11 @@ mod fixes;
 
 #[test]
 fn self_comparison_fixes() {
-    use tx0_diagnostics::Applicability::Unsafe;
+    use tx0_diagnostics::Applicability::Safe;
     let (out, applicabilities) =
         fixes::fixed("self-comparison-for-nan", "const a = y === y;\nconst b = y != y;\n");
     assert_eq!(out, "const a = !Number.isNaN(y);\nconst b = Number.isNaN(y);\n");
-    assert_eq!(applicabilities, [Unsafe, Unsafe]);
+    assert_eq!(applicabilities, [Safe, Safe]);
 }
 
 #[test]

@@ -66,7 +66,7 @@ func same(a, b []byte) bool {
     let text =
         "package p\n\nimport \"bytes\"\n\nfunc f(a, b []byte) bool { return bytes.Compare(a, b) == 0 }\n";
     let after = "package p\n\nimport \"bytes\"\n\nfunc f(a, b []byte) bool { return bytes.Equal(a, b) }\n";
-    assert_eq!(fixed("bytes-compare-for-equality", text), (after.to_owned(), vec![Applicability::Unsafe]));
+    assert_eq!(fixed("bytes-compare-for-equality", text), (after.to_owned(), vec![Applicability::Safe]));
 }
 
 #[test]
@@ -85,7 +85,7 @@ func clean(s string) string {
     );
     let text = "package p\n\nimport \"strings\"\n\nvar s = strings.Replace(\"a\", \"a\", \"b\", -1)\n";
     let after = "package p\n\nimport \"strings\"\n\nvar s = strings.ReplaceAll(\"a\", \"a\", \"b\")\n";
-    assert_eq!(fixed("replace-all-spelled-out", text), (after.to_owned(), vec![Applicability::Unsafe]));
+    assert_eq!(fixed("replace-all-spelled-out", text), (after.to_owned(), vec![Applicability::Safe]));
 }
 
 #[test]

@@ -89,5 +89,5 @@ func f(n int) {
 ";
     let rule = rules().into_iter().find(|r| r.info().id == "tx0/go:mergeable-cases").expect("rule exists");
     assert_eq!(run(&pack_with(Vec::new()), rule.as_ref(), before).findings.len(), 2);
-    assert_eq!(fixed("mergeable-cases", before), (after.to_owned(), vec![Applicability::Unsafe]));
+    assert_eq!(fixed("mergeable-cases", before), (after.to_owned(), vec![Applicability::Safe]));
 }

@@ -23,6 +23,6 @@ use tx0_diagnostics::Applicability;
 #[test]
 fn wrapper_type_annotation_fixes() {
     let (out, applicabilities) = fixes::fixed("wrapper-type-annotation", "let a: Boolean = true;\n");
-    assert!(applicabilities.iter().all(|a| *a == Applicability::Unsafe), "{applicabilities:?}");
+    assert!(applicabilities.iter().all(|a| *a == Applicability::Safe), "{applicabilities:?}");
     assert_eq!(out, "let a: boolean = true;\n");
 }

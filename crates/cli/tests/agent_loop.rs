@@ -147,7 +147,7 @@ fn less_certain_findings_are_hints_that_do_not_block() {
     );
     assert!(context.contains("tx0/go:redundant-break"), "{context}");
     assert!(
-        context.contains("    fix (unsafe): ") && context.contains("    -\t\tbreak\n"),
+        context.contains("    fix (safe): ") && context.contains("    -\t\tbreak\n"),
         "the fix as a diff: {context}"
     );
 
@@ -269,6 +269,27 @@ fn the_hook_and_the_tools_report_the_same_findings() {
 }
 
 #[test]
+fn a_fix_that_keeps_the_behaviour_is_safe_in_any_tier() {
+    // `0644` and `0o644` are the same number; the rule is in tier all, and its fix needs no
+    // `--unsafe`. Safety is about what the code does after the fix, not about the tier.
+    let project = Project::new();
+    project.write("go.mod", "module m\n\ngo 1.21\n");
+    let go = "package p\n\nimport \"os\"\n\nfunc f() error {\n\treturn os.WriteFile(\"x\", nil, 0644)\n}\n";
+    project.write("p.go", go);
+    let run = project.tx0(&["check", "p.go", "--tier", "all", "--format", "json"]);
+    let finding = run
+        .stdout
+        .lines()
+        .map(json)
+        .find(|f| str_at(f, "rule") == "tx0/go:legacy-octal-literal")
+        .unwrap_or_else(|| panic!("{run:?}"));
+    assert_eq!(str_at(&finding, "fix.applicability"), "safe", "{run:?}");
+    let fixed = project.tx0(&["fix", "--finding", str_at(&finding, "id")]);
+    assert_eq!(fixed.code, Some(0), "{fixed:?}");
+    assert!(project.read("p.go").contains("nil, 0o644)"), "{}", project.read("p.go"));
+}
+
+#[test]
 fn ids_of_a_check_with_another_tier_work_with_explain_fix_and_suppress() {
     let project = Project::new();
     let go =
@@ -288,8 +309,7 @@ fn ids_of_a_check_with_another_tier_work_with_explain_fix_and_suppress() {
     let explained = project.tx0(&["explain", &id]);
     assert_eq!(explained.code, Some(0), "{explained:?}");
     assert!(explained.stdout.contains("tx0/go:redundant-break"), "{}", explained.stdout);
-    // A fix of a rule outside tier default is unsafe.
-    let fixed = project.tx0(&["fix", "--finding", &id, "--unsafe"]);
+    let fixed = project.tx0(&["fix", "--finding", &id]);
     assert_eq!(fixed.code, Some(0), "{fixed:?}");
     assert!(!project.read("p.go").contains("break"), "{}", project.read("p.go"));
     let id = id_in(&["check", "--profile", "audit", "--tier", "all", "--format", "json"], "q.go");
@@ -884,7 +904,7 @@ fn check_changed_gives_the_line_and_the_fix_as_a_diff() {
     let brk = findings.iter().find(|f| str_at(f, "rule") == "tx0/go:redundant-break").expect(&text);
     assert_eq!((u64_at(brk, "line"), u64_at(brk, "column")), (7, 3));
     assert_eq!(str_at(brk, "source"), "\t\tbreak");
-    assert_eq!(str_at(brk, "fix.applicability"), "unsafe");
+    assert_eq!(str_at(brk, "fix.applicability"), "safe");
     assert_eq!(str_at(brk, "fix.diff"), "@@ -7 +6,0 @@\n-\t\tbreak\n");
     assert!(text.contains("-\t\tbreak"), "{text}");
 }
@@ -922,25 +942,25 @@ fn unsafe_fixes_need_consent_and_suppressions_use_the_file_syntax() {
 fn fix_applies_a_safe_fix_by_default_and_returns_the_diff() {
     let project = Project::new();
     project.write("tx0.toml", common::ALL_TIER);
-    // Only rules of tier default have safe fixes; `go:self-assignment` is one.
-    let go = "package p\n\nfunc f(x int) int {\n\tx = x\n\treturn x\n}\n";
+    let go =
+        "package p\n\nfunc f(x int) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);
     let check = mcp(&project, &[call(1, "check", "{}")]);
     let findings = array_at(&check[0], "result.structuredContent.findings");
-    let finding = findings.iter().find(|f| str_at(f, "rule") == "tx0/go:self-assignment").expect("found");
-    let id = str_at(finding, "id").to_owned();
+    let id = str_at(&findings[0], "id").to_owned();
     let replies = mcp(
         &project,
         &[call(1, "explain", &format!(r#"{{"id":"{id}"}}"#)), call(2, "fix", &format!(r#"{{"id":"{id}"}}"#))],
     );
     let (card, _) = text_of(&replies[0]);
     assert!(
-        card.contains("    -\tx = x\n") && card.contains("corrected: the diff above, a safe fix"),
+        card.contains("    -\t\tbreak\n") && card.contains("corrected: the diff above, a safe fix"),
         "{card}"
     );
+    assert!(card.contains("certainty: low"), "{card}");
     assert_eq!(at(&replies[1], "result.structuredContent.applied").as_bool(), Some(true));
-    assert!(str_at(&replies[1], "result.structuredContent.diff").contains("-\tx = x\n"));
-    assert!(!project.read("p.go").contains("x = x"));
+    assert!(str_at(&replies[1], "result.structuredContent.diff").contains("-\t\tbreak\n"));
+    assert!(!project.read("p.go").contains("break"));
 }
 
 #[test]
