@@ -1,7 +1,8 @@
 use tx0_rule::Context;
-use tx0_rust::kind::{CALL_EXPR, MACRO_CALL, METHOD_CALL_EXPR, REF_EXPR};
+use tx0_rust::kind::{CALL_EXPR, LET_STMT, MACRO_CALL, METHOD_CALL_EXPR, PATH_EXPR, REF_EXPR};
 use tx0_syntax::SyntaxNode;
 
+use crate::scope::{BindingKind, Scopes};
 use crate::syntax::{Call, MethodCall, macro_args, macro_name, string_literal, text, unparen};
 
 declare! {
@@ -18,8 +19,9 @@ declare! {
     "a SQL query is built with `format!` from values"
 }
 
-const QUERY_METHODS: [&str; 9] = [
+const QUERY_METHODS: [&str; 10] = [
     "query",
+    "sql_query",
     "query_as",
     "query_scalar",
     "execute",
@@ -104,6 +106,34 @@ fn parameter_marks(name: &str) -> bool {
     ["placeholder", "marks", "qmarks", "binds", "bind_list", "params_sql"].iter().any(|w| lower.contains(w))
 }
 
+/// Whether an argument is a local, as in `&sql` or `sql.as_str()`, bound once by
+/// `let sql = format!(...)` to SQL with a value placeholder.
+fn formatted_local(cx: &Context<'_>, scopes: &Scopes, arg: SyntaxNode<'_>) -> bool {
+    let mut arg = unparen(arg);
+    if arg.kind() == REF_EXPR {
+        let Some(inner) = arg.first_child() else { return false };
+        arg = unparen(inner);
+    }
+    if let Some(call) = MethodCall::of(arg)
+        && matches!(text(call.name), "as_str" | "as_ref" | "clone")
+        && call.arguments().next().is_none()
+    {
+        arg = unparen(call.receiver);
+    }
+    if arg.kind() != PATH_EXPR {
+        return false;
+    }
+    let Some(binding) = scopes.binding_of(arg) else { return false };
+    if binding.kind != BindingKind::Let || binding.mutable {
+        return false;
+    }
+    cx.tree()
+        .node(binding.decl)
+        .ancestors()
+        .find(|a| a.kind() == LET_STMT)
+        .is_some_and(|stmt| stmt.children().any(formatted_sql))
+}
+
 impl SqlBuiltWithFormat {
     fn run(cx: &mut Context<'_>) {
         let mut candidates: Vec<(SyntaxNode<'_>, String)> = Vec::new();
@@ -125,8 +155,12 @@ impl SqlBuiltWithFormat {
                 candidates.push((arg, last.to_owned()));
             }
         }
+        if candidates.is_empty() {
+            return;
+        }
+        let scopes = Scopes::of(cx);
         for (arg, method) in candidates {
-            if formatted_sql(arg) {
+            if formatted_sql(arg) || formatted_local(cx, &scopes, arg) {
                 cx.report(arg, format!("the query passed to `{method}` is built with `format!`"))
                     .note("pass values as query parameters")
                     .emit();

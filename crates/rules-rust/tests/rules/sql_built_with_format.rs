@@ -22,3 +22,25 @@ fn remove(conn: &Connection, name: &str) {
 "#,
     );
 }
+
+#[test]
+fn sql_built_with_format_in_a_local() {
+    // The usual form: the query is built first, then passed; and diesel's `sql_query`.
+    example(
+        "sql-built-with-format",
+        r#"
+async fn export(pool: &PgPool, conn: &mut PgConnection, name: String) {
+    let sql = format!("SELECT * FROM t WHERE n = '{}'", name);
+    sqlx::query(&sql).fetch_all(pool).await; // want "the query passed to `query` is built with `format!`"
+    sqlx::query(sql.as_str()).fetch_all(pool).await; // want "`query`"
+    diesel::sql_query(format!("DELETE FROM t WHERE n = '{}'", name)).execute(conn); // want "`sql_query`"
+    let table = format!("SELECT count(*) FROM {}", "users");
+    sqlx::query(&table).fetch_one(pool).await;
+    let mut built = format!("SELECT * FROM t WHERE n = '{name}'");
+    built.clear();
+    built.push_str("SELECT 1");
+    sqlx::query(&built).fetch_one(pool).await;
+}
+"#,
+    );
+}

@@ -41,6 +41,10 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Fixed
 
+- `rust:sql-built-with-format` reports a query built by `let sql = format!(...)` and passed
+  as `&sql` or `sql.as_str()`, and `diesel::sql_query(format!(...))`; before, only
+  `format!` written in the call was seen. `rust:request-path-in-file-access` sees a value
+  that `format!` names in its template, as in `fs::read(format!("/srv/{file}"))`.
 - `python:sql-query-from-request` reports SQL text built with `%` or `str.format` from
   request data again where the session is reached through an imported module
   (`models.db.session.execute("... '%s'" % name)`). 0.1.2 reported only
