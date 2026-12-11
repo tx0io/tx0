@@ -71,6 +71,11 @@ Notable changes to tx0 are listed here. The format follows
   Cloud KMS rotates only symmetric encryption keys.
 - `python:optional-field-without-default` is silent in projects that pin Pydantic 1
   (`pydantic<2`, `==1.10.13`, `^1.10`), where an optional field defaults to `None`.
+- `rust:constant-assertion` no longer reports `debug_assert!(false)`, which stops only
+  debug builds. `go:timer-per-iteration` is silent for Go 1.23 and later, which collects
+  timers nothing refers to. `java:test-library-in-main-code` no longer reports a file with
+  `@Test` methods. `css:unknown-function` knows Tailwind's `theme()` and `screen()` and the
+  `from()`, `to()` and `color-stop()` of `-webkit-gradient()`.
 - `python:sql-query-from-request` reports SQL text built with `%` or `str.format` from
   request data again where the session is reached through an imported module
   (`models.db.session.execute("... '%s'" % name)`). 0.1.2 reported only

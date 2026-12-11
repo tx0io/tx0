@@ -50,6 +50,25 @@ class Service {
 }
 
 #[test]
+fn test_assertion_in_a_test_class_outside_the_test_directory() {
+    // A JUnit class under src/main is still a test.
+    example(
+        "test-library-in-main-code",
+        r#"
+import static org.junit.Assert.assertTrue;
+import org.junit.Test;
+
+class Checks {
+  @Test
+  public void runs() {
+    assertTrue(true);
+  }
+}
+"#,
+    );
+}
+
+#[test]
 fn try_fail_catch() {
     example(
         "try-fail-catch",

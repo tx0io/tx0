@@ -22,7 +22,8 @@ use crate::syntax::called;
 /// deadline, avoids both.
 ///
 /// Reported is a call of `time.After` in a case of a `select` inside a `for` loop of the
-/// same function.
+/// same function, in a module whose `go.mod` says a Go before 1.23 or no version. From Go
+/// 1.23 on, a timer nothing refers to is collected before it fires.
 pub(crate) struct TimerPerIteration(RuleInfo);
 
 impl TimerPerIteration {
@@ -48,8 +49,12 @@ impl Rule for TimerPerIteration {
         &self.0
     }
 
+    fn project_file(&self) -> Option<tx0_rule::ProjectFile> {
+        Some(crate::version::GO_MOD)
+    }
+
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"time") || !cx.text_has("After(") {
+        if crate::version::at_least(cx, 23) || !scope::imports(cx.tree(), b"time") || !cx.text_has("After(") {
             return;
         }
         let scopes = Scopes::of(cx);

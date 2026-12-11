@@ -1,6 +1,8 @@
 //! A function that CSS does not define, such as `rbg()` or `translatey()` misspelled as
 //! `transalteY()`. The declaration is dropped. Runs on plain CSS; in SCSS and Less,
-//! functions may be defined by the stylesheet.
+//! functions may be defined by the stylesheet. Tailwind's `theme()` and `screen()`, which
+//! its build replaces, and `from()`, `to()` and `color-stop()` inside `-webkit-gradient()`
+//! are known.
 
 use tx0_css::Dialect;
 use tx0_css::kind::{FUNCTION, PSEUDO_ARGS, VALUE};
@@ -28,8 +30,14 @@ fn check(cx: &mut Context<'_>) {
         })
         .filter_map(|f| {
             let name = function_name(f);
-            (!name.is_empty() && !listed(FUNCTIONS, &name) && !unprefixed(&name).1 && !name.starts_with("--"))
-                .then_some((f, name))
+            let known = !name.is_empty()
+                && (listed(FUNCTIONS, &name)
+                    || unprefixed(&name).1
+                    || name.starts_with("--")
+                    || matches!(name.as_str(), "theme" | "screen")
+                    || matches!(name.as_str(), "from" | "to" | "color-stop")
+                        && f.ancestors().any(|a| a.kind() == FUNCTION && function_name(a) == "-webkit-gradient"));
+            (!known).then_some((f, name))
         })
         .collect();
     for (function, name) in found {
