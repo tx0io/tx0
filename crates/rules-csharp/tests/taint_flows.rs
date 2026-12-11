@@ -332,3 +332,265 @@ public static class Routes
         )],
     );
 }
+
+/// A project's own HTTP client, as in Radarr: its `HttpRequest` is not the request of
+/// ASP.NET Core, and its `ExecuteAsync(request)` runs no SQL.
+const OWN_HTTP_CLIENT: [(&str, &str); 3] = [
+    (
+        "src/NzbDrone.Common/Http/HttpRequest.cs",
+        r"
+using System.Collections.Generic;
+
+namespace NzbDrone.Common.Http
+{
+    public class HttpRequest
+    {
+        public HttpRequest(string url)
+        {
+            Url = url;
+            Headers = new Dictionary<string, string>();
+        }
+
+        public string Url { get; set; }
+        public string Method { get; set; }
+        public Dictionary<string, string> Headers { get; set; }
+    }
+}
+",
+    ),
+    (
+        "src/NzbDrone.Common/Http/HttpClient.cs",
+        r#"
+using System.Threading.Tasks;
+
+namespace NzbDrone.Common.Http
+{
+    public interface IHttpClient
+    {
+        string Execute(HttpRequest request);
+        Task<string> ExecuteAsync(HttpRequest request);
+    }
+
+    public class HttpClient : IHttpClient
+    {
+        private readonly System.Net.Http.HttpClient _client = new System.Net.Http.HttpClient();
+
+        public virtual string Execute(HttpRequest request)
+        {
+            return ExecuteAsync(request).GetAwaiter().GetResult();
+        }
+
+        public virtual async Task<string> ExecuteAsync(HttpRequest request)
+        {
+            return await _client.GetStringAsync(request.Url);
+        }
+
+        public Task<string> GetAsync(HttpRequest request)
+        {
+            request.Method = "GET";
+            return ExecuteAsync(request);
+        }
+    }
+}
+"#,
+    ),
+    (
+        "src/NzbDrone.Core/Notifications/Trakt/TraktProxy.cs",
+        r#"
+using NzbDrone.Common.Http;
+
+namespace NzbDrone.Core.Notifications.Trakt
+{
+    public class TraktProxy
+    {
+        private readonly IHttpClient _httpClient;
+        private readonly HttpClient _client;
+
+        public TraktProxy(IHttpClient httpClient, HttpClient client)
+        {
+            _httpClient = httpClient;
+            _client = client;
+        }
+
+        public string AddToCollection(HttpRequest request)
+        {
+            request.Headers.Add("trakt-api-version", "2");
+            return _httpClient.Execute(request);
+        }
+
+        public string Fetch(HttpRequest request)
+        {
+            return _client.ExecuteAsync(request).GetAwaiter().GetResult();
+        }
+    }
+}
+"#,
+    ),
+];
+
+#[test]
+fn own_http_request_is_no_sql_query_from_request() {
+    project_example("sql-query-from-request", &OWN_HTTP_CLIENT);
+}
+
+#[test]
+fn own_http_request_is_no_request_url_fetched() {
+    project_example("request-url-fetched", &OWN_HTTP_CLIENT);
+}
+
+/// Request objects of ASP.NET Core in a controller, a helper the controller passes them to,
+/// an extension method, middleware and a qualified parameter: all still input.
+const ASP_NET_REQUESTS: [(&str, &str); 6] = [
+    (
+        "Controllers/ReportsController.cs",
+        r#"
+using Microsoft.AspNetCore.Mvc;
+using Reports.Http;
+
+public class ReportsController : ControllerBase
+{
+private readonly ReportQueries _queries;
+
+public IActionResult Run()
+{
+    return Ok(_queries.ByName(Request)); // want "input reaches the text of an SQL query through `SqlCommand.new`"
+}
+
+public IActionResult Execute(string name)
+{
+    return Ok(_queries.Run("DELETE FROM Reports WHERE Name = '" + name + "'")); // want "input reaches the text of an SQL query through `Connection.Execute`"
+}
+}
+"#,
+    ),
+    (
+        "Data/ReportQueries.cs",
+        r#"
+using Microsoft.Data.SqlClient;
+
+namespace Reports.Http;
+
+public class ReportQueries
+{
+private readonly SqlConnection _connection;
+
+public object ByName(HttpRequest request)
+{
+    var name = request.Query["name"].ToString();
+    return new SqlCommand("SELECT * FROM Reports WHERE Name = '" + name + "'", _connection).ExecuteScalar();
+}
+
+public int Run(string sql)
+{
+    return Database.Connection.Execute(sql);
+}
+}
+"#,
+    ),
+    (
+        "Data/RequestExtensions.cs",
+        r#"
+using Microsoft.Data.SqlClient;
+
+public static class RequestExtensions
+{
+public static object Filtered(this HttpRequest request)
+{
+    var filter = request.Query["filter"].ToString();
+    return new SqlCommand("SELECT * FROM Reports WHERE " + filter, Database.Connection).ExecuteScalar(); // want "input reaches the text of an SQL query through `SqlCommand.new`"
+}
+}
+"#,
+    ),
+    (
+        "Web/AuditMiddleware.cs",
+        r#"
+using Microsoft.Data.SqlClient;
+
+namespace Shop.Http;
+
+public class AuditMiddleware
+{
+private readonly RequestDelegate _next;
+
+public AuditMiddleware(RequestDelegate next)
+{
+    _next = next;
+}
+
+public object InvokeAsync(HttpContext context)
+{
+    var path = context.Request.Path.ToString();
+    return new SqlCommand("INSERT INTO Audit VALUES ('" + path + "')", Database.Connection).ExecuteScalar(); // want "input reaches the text of an SQL query through `SqlCommand.new`"
+}
+}
+"#,
+    ),
+    (
+        "Web/RequestLog.cs",
+        r#"
+using Microsoft.AspNetCore.Http;
+using Microsoft.Data.SqlClient;
+
+public static class RequestLog
+{
+public static object Write(HttpRequest request)
+{
+    var agent = request.Headers["User-Agent"].ToString();
+    return new SqlCommand("INSERT INTO Log VALUES ('" + agent + "')", Database.Connection).ExecuteScalar(); // want "input reaches the text of an SQL query through `SqlCommand.new`"
+}
+}
+"#,
+    ),
+    (
+        "Web/HostLog.cs",
+        r#"
+using Microsoft.Data.SqlClient;
+
+public static class HostLog
+{
+public static object Write(Microsoft.AspNetCore.Http.HttpContext context)
+{
+    var host = context.Request.Host.ToString();
+    return new SqlCommand("INSERT INTO Log VALUES ('" + host + "')", Database.Connection).ExecuteScalar(); // want "input reaches the text of an SQL query through `SqlCommand.new`"
+}
+}
+"#,
+    ),
+];
+
+#[test]
+fn request_objects_of_asp_net_core_stay_input() {
+    project_example("sql-query-from-request", &ASP_NET_REQUESTS);
+}
+
+#[test]
+fn request_object_is_no_query_text() {
+    project_example(
+        "sql-query-from-request",
+        &[(
+            "Controllers/FeedController.cs",
+            r"
+using Microsoft.AspNetCore.Mvc;
+
+public class FeedController : Controller
+{
+    public IActionResult Load([FromBody] FeedRequest request)
+    {
+        return Ok(Execute(request));
+    }
+
+    public IActionResult Query([FromBody] FeedRequest request)
+    {
+        return Ok(Feeds.ExecuteAsync(request));
+    }
+
+    private static string Execute(FeedRequest request)
+    {
+        return request.Url;
+    }
+}
+",
+        )],
+    );
+}

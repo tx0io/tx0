@@ -70,6 +70,13 @@ pub trait Lang {
         let _ = prefix;
         None
     }
+    /// Whether a value of this type is known not to be text, so that it cannot be the text
+    /// of an SQL query: a request object of its own given to a method named `Execute`. Only
+    /// a language whose types name declared types says so; the default knows no type.
+    fn not_text(&self, ty: &str) -> bool {
+        let _ = ty;
+        false
+    }
 }
 
 /// A callee, for [`Lang::target`].
@@ -348,7 +355,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
                     Some(Inst::Call(_)) if self.formatted(a).is_some() => self.built_as_sql(a, 0),
                     _ => match self.body.constant(a) {
                         Some(Constant::Str(s)) => reads_as_sql(s),
-                        _ => !typed,
+                        _ => !typed && !self.tag(a).is_some_and(|t| self.lang.not_text(t)),
                     },
                 }
             }
