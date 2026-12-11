@@ -1177,6 +1177,23 @@ impl<'s, 'a> Fn<'s, 'a> {
             let op = if negated { OpKind::Ne } else { OpKind::Eq };
             return self.b.op(self.block, op, vec![l, c], at);
         }
+        // `x in ALLOWED_HOSTS`, `x not in self.KINDS`: membership in a constant named in
+        // capitals, an allow-list as the literal one above.
+        let named = match right.kind() {
+            NAME => Some(right.text()),
+            ATTRIBUTE_EXPR => right.child_token(IDENT).map(|t| t.text()),
+            _ => None,
+        };
+        if membership
+            && let Some(name) = named.filter(|n| {
+                n.len() > 1 && n.iter().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'_')
+            })
+        {
+            self.expr(right);
+            let c = self.b.constant(self.block, Constant::Str(name.to_vec().into()), at);
+            let op = if negated { OpKind::Ne } else { OpKind::Eq };
+            return self.b.op(self.block, op, vec![l, c], at);
+        }
         let r = self.expr(right);
         let op = match tokens.iter().find(|k| !matches!(**k, NOT_KW)) {
             Some(&LT) => OpKind::Lt,

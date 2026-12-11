@@ -42,6 +42,14 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Fixed
 
+- The taint rules (open redirect, request URL, path and others, every language) take more
+  checks as checks: the host, scheme or `netloc` of a parsed URL (`urlparse(u).hostname in
+  HOSTS`, `if parsed.netloc:`, `new URL(u).hostname`, `u.Hostname()`, `uri.getHost()`),
+  `IsAbs()` and `isAbsolute()`, `startsWith("//")`, membership in a module constant
+  (`x not in ALLOWED_HOSTS`, `ALLOWED.has(x)`), the same call repeated after its check
+  (`request.args.get("next")`), and project functions named `_allow_redirect` or
+  `isSiteUrl`. Input after a fixed start in an f-string (`f"{login_url}?next={x}"`) and
+  after `reverse_lazy(...)` no longer counts as choosing where a redirect goes.
 - `python:sql-query-from-request` reports SQL text built with `%` or `str.format` from
   request data again where the session is reached through an imported module
   (`models.db.session.execute("... '%s'" % name)`). 0.1.2 reported only

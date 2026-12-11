@@ -78,6 +78,7 @@ sanitize     django.utils.html.conditional_escape html
 sanitize     django.http.JsonResponse      html
 sanitize     django.shortcuts.render       all
 sanitize     django.urls.reverse           all
+sanitize     django.urls.reverse_lazy      all
 sanitize     django.shortcuts.resolve_url  all
 sanitize     django.utils.encoding.escape_uri_path html
 guard        django.utils.http.url_has_allowed_host_and_scheme arg0 redirect,url

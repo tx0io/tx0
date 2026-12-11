@@ -122,6 +122,8 @@ guard        *.isAbsolute                  arg0 path
 
 # Outgoing requests.
 sink         global.fetch                  arg0 url
+# `new URL(u)`: the parsed URL, whose host a check may look at.
+propagate    global.URL                    args -> return
 sink         node-fetch.default            arg0 url
 sink         axios.default                 arg0 url
 sink         axios.get                     arg0 url

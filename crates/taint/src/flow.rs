@@ -162,6 +162,21 @@ impl Parts<'_> {
     }
 }
 
+/// Where a receiver starts: a value of the body, or a global read anew at each use.
+#[derive(Clone, PartialEq, Eq, Hash)]
+enum Root {
+    Value(ValueId),
+    Global(tx0_ir::Sym),
+}
+
+/// See [`Analysis::call_key`].
+#[derive(Clone, PartialEq, Eq, Hash)]
+struct CallKey {
+    name: String,
+    receiver: Option<(Root, Vec<tx0_ir::Sym>)>,
+    constants: Vec<String>,
+}
+
 /// The key of a conversion with the rows that match it.
 type ConvertRows<'a> = Rc<(String, Vec<&'a Row>)>;
 
@@ -580,6 +595,61 @@ impl<'a, L: Lang> Analysis<'a, L> {
 
     fn find_guards(&mut self) {
         let mut found: Vec<(ValueId, u16)> = Vec::new();
+        let url_kinds = Kinds::REDIRECT.0 | Kinds::URL.0;
+        // The host or scheme of a parsed URL, `urlparse(u).hostname`, `u.Hostname()`,
+        // `uri.getHost()`: a check of it is a check of the URL.
+        let mut parts_of_url: Vec<ValueId> = Vec::new();
+        for (id, _) in self.sites() {
+            for inst in self.body.insts_of(id) {
+                if let Inst::Load { dst, place } = inst
+                    && let Place::Field { base, field } = self.body.place(*place)
+                    && url_part(self.body.symbol(*field))
+                    && self.parsed(*base)
+                {
+                    self.derived.entry(*dst).or_insert_with(|| vec![*base]);
+                    parts_of_url.push(*dst);
+                }
+            }
+        }
+        for (call, _) in self.calls() {
+            let parts = self.parts(call);
+            let Some(&dst) = self.body.list(call.dsts).first() else { continue };
+            if let (Some(selector), Some(receiver), []) = (parts.selector, parts.receiver, parts.args) {
+                if url_part(selector) && self.parsed(receiver) {
+                    self.derived.entry(dst).or_insert_with(|| vec![receiver]);
+                    parts_of_url.push(dst);
+                }
+                // `u.IsAbs()`, `uri.isAbsolute()`: a check that the URL names no host.
+                if matches!(selector, "IsAbs" | "isAbsolute" | "is_absolute" | "IsAbsoluteUri") {
+                    found.push((receiver, url_kinds));
+                }
+            }
+            // `ALLOWED.has(x)`, `HOSTS.contains(x)`: membership in a set that the module or
+            // the class holds, an allow-list.
+            if let (Some("has" | "includes" | "contains" | "Contains" | "containsKey" | "ContainsKey"), Some(r), [x]) =
+                (parts.selector, parts.receiver, parts.args)
+                && self.held_list(r)
+            {
+                found.push((*x, Kinds::ALL.0));
+            }
+            // `next.startsWith("//")`, `strings.HasPrefix(next, "//")`: only a check that
+            // keeps a redirect on this host asks for `//`.
+            let prefix = |v: ValueId| {
+                matches!(self.body.constant(v), Some(Constant::Str(s)) if s.starts_with(b"//") || s.starts_with(b"/\\"))
+            };
+            let name = parts.selector.or(parts.static_symbol).map(|n| n.rsplit(['.', ':', '/']).next().unwrap_or(n));
+            match (name, parts.receiver, parts.args) {
+                (Some("startsWith" | "startswith" | "StartsWith" | "starts_with"), Some(r), [p, ..])
+                    if prefix(*p) =>
+                {
+                    found.push((r, Kinds::REDIRECT.0));
+                }
+                (Some("HasPrefix" | "str_starts_with"), None, [x, p, ..]) if prefix(*p) => {
+                    found.push((*x, Kinds::REDIRECT.0));
+                }
+                _ => {}
+            }
+        }
         for (call, _) in self.calls() {
             let parts = self.parts(call);
             let rows = self.rows(&parts);
@@ -615,6 +685,16 @@ impl<'a, L: Lang> Analysis<'a, L> {
         for (_, block) in self.sites() {
             match &block.term {
                 Terminator::Branch { cond, .. } => {
+                    // `if not parsed.netloc:`, `if (!url.host)`: whether the URL names a host.
+                    let tested = match self.body.def_inst(*cond) {
+                        Some(Inst::Op { op: OpKind::Not, args, .. }) => {
+                            self.body.list(*args).first().copied().unwrap_or(*cond)
+                        }
+                        _ => *cond,
+                    };
+                    if parts_of_url.contains(&tested) {
+                        found.push((tested, url_kinds));
+                    }
                     if let Some(Inst::Op { op: OpKind::Eq | OpKind::Ne, args, .. }) =
                         self.body.def_inst(*cond)
                         && let [a, b] = self.body.list(*args)
@@ -656,9 +736,73 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 .collect();
             found.extend(more);
         }
+        // `request.args.get("next")` called again after its check gives the same value.
+        if !found.is_empty() {
+            let mut keyed: HashMap<CallKey, Vec<ValueId>> = HashMap::new();
+            let mut key_of: HashMap<ValueId, CallKey> = HashMap::new();
+            for (call, _) in self.calls() {
+                let Some(&dst) = self.body.list(call.dsts).first() else { continue };
+                let Some(key) = self.call_key(call) else { continue };
+                keyed.entry(key.clone()).or_default().push(dst);
+                key_of.insert(dst, key);
+            }
+            let more: Vec<(ValueId, u16)> = found
+                .iter()
+                .filter_map(|(v, k)| Some((keyed.get(key_of.get(v)?)?, *k)))
+                .flat_map(|(vs, k)| vs.iter().map(move |&w| (w, k)))
+                .collect();
+            found.extend(more);
+        }
         for (v, kinds) in found {
             self.guard(v, kinds, 0);
         }
+    }
+
+    /// What makes two calls give the same value: the same method or function, on the same
+    /// receiver read through the same fields, with the same constant arguments. `None` for
+    /// a call with an argument that is not a constant.
+    fn call_key(&self, call: &'a Call<Pooled>) -> Option<CallKey> {
+        let parts = self.parts(call);
+        let name = parts.selector.or(parts.static_symbol)?.to_owned();
+        let mut constants = Vec::with_capacity(parts.args.len());
+        for &a in parts.args {
+            constants.push(format!("{:?}", self.body.constant(a)?));
+        }
+        let receiver = parts.receiver.map(|r| {
+            let (base, fields) = self.access_path(r).unwrap_or((r, Vec::new()));
+            let root = match self.body.def_inst(base) {
+                Some(Inst::Load { place, .. }) => match self.body.place(*place) {
+                    Place::Global(g) => Root::Global(*g),
+                    _ => Root::Value(base),
+                },
+                _ => Root::Value(base),
+            };
+            (root, fields)
+        });
+        Some(CallKey { name, receiver, constants })
+    }
+
+    /// Whether a value is a global, or a field named in capitals as constants are
+    /// (`self.ALLOWED_HOSTS`): a list the program holds rather than one built from input.
+    fn held_list(&self, v: ValueId) -> bool {
+        match self.body.def_inst(v) {
+            Some(Inst::Load { place, .. }) => match self.body.place(*place) {
+                Place::Global(_) => true,
+                Place::Field { field, .. } => {
+                    let name = self.body.symbol(*field);
+                    name.len() > 1
+                        && name.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || b == b'_')
+                }
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
+    /// Whether a value was computed in the body, as a parsed URL is, rather than read from a
+    /// parameter or a field: the host of a request is no check of the values read from it.
+    fn parsed(&self, v: ValueId) -> bool {
+        entry_param(self.body, v).is_none() && !matches!(self.body.def_inst(v), Some(Inst::Load { .. }))
     }
 
     /// A value read through fields from another, as the value it starts at and the fields:
@@ -795,8 +939,13 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 return false;
             }
         }
-        // A string built after a constant that fixes the host or the path.
-        let fixed = match (op, args.first()) {
+        // A string built after a constant that fixes the host or the path. An empty constant
+        // that a front end puts first, as for `f"{base}?next={x}"`, is not the start.
+        let start = match args {
+            [empty, _, ..] if matches!(self.body.constant(*empty), Some(Constant::Str(s)) if s.is_empty()) => 1,
+            _ => 0,
+        };
+        let fixed = match (op, args.get(start)) {
             (OpKind::Add, Some(&first)) => self.fixed_prefix(first) | self.clean_prefix(first),
             _ => 0,
         };
@@ -807,7 +956,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
             let site = 0x4000_0000 | u32::try_from(dst.index()).unwrap_or(0);
             self.add_sink(site, kinds.0, name, args[1..].to_vec(), span);
         }
-        let toks = self.combined(matches!(op, OpKind::Add), args, fixed);
+        let toks = self.combined(matches!(op, OpKind::Add), args, start, fixed);
         self.put(*dst, &toks)
     }
 
@@ -882,17 +1031,17 @@ impl<'a, L: Lang> Analysis<'a, L> {
         self.put(dst, &toks)
     }
 
-    /// What an operation passes on from its operands, of which all but the first are clean
+    /// What an operation passes on from its operands, of which those after `start` are clean
     /// for `fixed`. In a string built with `+`, what follows a path segment, as in
     /// `base + "/users/" + id`, chooses neither the host nor where a redirect goes.
-    fn combined(&self, concat: bool, args: &[ValueId], fixed: u16) -> Toks {
+    fn combined(&self, concat: bool, args: &[ValueId], start: usize, fixed: u16) -> Toks {
         let mut toks = Vec::new();
         let mut later = 0;
         for (i, &a) in args.iter().enumerate() {
-            let removed = if i > 0 { fixed | later } else { 0 };
+            let removed = if i > start { fixed | later } else { 0 };
             add_all(&mut toks, &marked(&self.get(a), removed, 0));
             if concat
-                && i > 0
+                && i > start
                 && let Some(Constant::Str(s)) = self.body.constant(a)
                 && fixes_path(s)
             {
@@ -1368,6 +1517,26 @@ fn is_clean_intrinsic(name: &str) -> bool {
     )
 }
 
+/// Whether a field or a method without arguments gives the host or the scheme of a URL.
+fn url_part(name: &str) -> bool {
+    matches!(
+        name,
+        "hostname"
+            | "host"
+            | "netloc"
+            | "origin"
+            | "Host"
+            | "Hostname"
+            | "getHost"
+            | "getAuthority"
+            | "authority"
+            | "scheme"
+            | "Scheme"
+            | "getScheme"
+            | "protocol"
+    )
+}
+
 /// `\n` as written in source, for `when=` lists of constants that the lowering kept as
 /// written.
 fn escaped(s: &str) -> String {
@@ -1375,17 +1544,33 @@ fn escaped(s: &str) -> String {
 }
 
 /// Whether a function's name says that it checks its arguments: `is_safe_url`,
-/// `validatePath`, `isAllowedHost`, `sanitize_filename`. A value passed to one counts as
+/// `validatePath`, `isAllowedHost`, `_allow_redirect`, `isSiteUrl`, `sanitize_filename`. A value passed to one counts as
 /// checked, for every kind of sink.
 fn checks_by_name(name: &str) -> bool {
-    const WORDS: [&str; 9] =
-        ["safe", "valid", "allowed", "whitelist", "allowlist", "permitted", "sanitiz", "sanitis", "trusted"];
+    const WORDS: [&str; 11] = [
+        "safe",
+        "valid",
+        "allow",
+        "whitelist",
+        "permitted",
+        "sanitiz",
+        "sanitis",
+        "trusted",
+        "issite",
+        "sameorigin",
+        "samehost",
+    ];
     if name.len() < 4 || name.len() > 64 {
         return false;
     }
-    let lower = name.to_ascii_lowercase();
+    // `_allow_redirect`, `isSiteUrl`, `is_same_origin`: compared without case or `_`.
+    let lower: String = name.chars().filter(|c| *c != '_').map(|c| c.to_ascii_lowercase()).collect();
     // `unsafe_*`, `invalidate`, `disallowed`: the opposite, or not a check.
-    !lower.contains("unsafe") && !lower.contains("invalidat") && WORDS.iter().any(|w| lower.contains(w))
+    !lower.contains("unsafe")
+        && !lower.contains("invalidat")
+        && !lower.contains("disallow")
+        && !lower.contains("shallow")
+        && WORDS.iter().any(|w| lower.contains(w))
 }
 
 /// A callee as messages show it: the last segment of a package path and the method,
