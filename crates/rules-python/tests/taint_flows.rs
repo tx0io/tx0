@@ -16,6 +16,8 @@ from flask import Flask, request
 from sqlalchemy import delete, select, text
 from sqlmodel import text as sqlmodel_text
 
+from app import models
+
 from .db import User, find_user, find_page
 
 app = Flask(__name__)
@@ -41,6 +43,18 @@ def orm(session):
     session.execute(delete(User).where(User.name == name))
     session.exec(sqlmodel_text(f"SELECT * FROM users WHERE name = '{name}'"))  # want "input reaches the text of an SQL query through `sqlmodel.text`"
     return session.execute(text("SELECT * FROM users WHERE name = '" + name + "'"))  # want "input reaches the text of an SQL query through `sqlalchemy.text`"
+
+
+@app.route("/models")
+def through_models():
+    # The session is reached through an imported module, so its type is known and the
+    # text must read as SQL: `%` and `format` build it as well as `+` does.
+    name = request.args.get("name", "")
+    models.db.session.execute("SELECT * FROM users WHERE name = '%s'" % name)  # want "input reaches the text of an SQL query through `app.models.db.session.execute`"
+    models.db.session.execute("SELECT * FROM users WHERE name = '{}'".format(name))  # want "input reaches the text of an SQL query through `app.models.db.session.execute`"
+    models.db.session.execute("SELECT * FROM users WHERE name = %(n)s" % {"n": name})  # want "input reaches the text of an SQL query through `app.models.db.session.execute`"
+    models.db.session.execute("SELECT * FROM users WHERE name = :n", {"n": name})
+    return models.db.session.execute("{}".format(name))
 "#,
             ),
             (
