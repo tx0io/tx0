@@ -1,7 +1,8 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::{
-    ARG, ARG_LIST, ASSIGN_EXPR, BINARY_EXPR, IDENT, INTERPOLATED_STRING, INTERPOLATION, INVOCATION_EXPR,
-    LITERAL, MEMBER_ACCESS, NAME, NAME_REF, OBJECT_CREATION, VAR_DECLARATOR,
+    ARG, ARG_LIST, ASSIGN_EXPR, BINARY_EXPR, CONDITIONAL_EXPR, CONST_KW, FIELD_DECL, IDENT, INTERPOLATED_STRING,
+    INTERPOLATION, INVOCATION_EXPR, LITERAL, LOCAL_DECL, MEMBER_ACCESS, NAME, NAME_REF, OBJECT_CREATION,
+    VAR_DECLARATOR,
 };
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
@@ -224,8 +225,14 @@ fn built(expr: SyntaxNode<'_>) -> bool {
 }
 
 /// Whether an expression is made of literals and names written in capitals, which are
-/// usually constants.
+/// usually constants, or of `const` fields and locals, locals assigned once from such an
+/// expression, conditionals between such expressions, and `list.Contains(x) ? x : "Name"`,
+/// which picks a value of an allow-list.
 fn constant(expr: SyntaxNode<'_>) -> bool {
+    constant_at(expr, 0)
+}
+
+fn constant_at(expr: SyntaxNode<'_>, depth: u32) -> bool {
     let expr = unparen(expr);
     match expr.kind() {
         k if k == LITERAL => true,
@@ -233,10 +240,49 @@ fn constant(expr: SyntaxNode<'_>) -> bool {
             let last = expr.tokens().filter(|t| t.kind() == IDENT).last();
             last.is_some_and(|t| {
                 t.text().iter().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'_')
-            })
+            }) || declared_const(expr)
+                || (depth < 3 && built_local(expr).is_some_and(|init| constant_at(init, depth + 1)))
         }
-        k if k == BINARY_EXPR => operation(expr).is_some_and(|o| constant(o.left) && constant(o.right)),
+        k if k == BINARY_EXPR => {
+            operation(expr).is_some_and(|o| constant_at(o.left, depth) && constant_at(o.right, depth))
+        }
         k if k == INVOCATION_EXPR => Call::of(expr).is_some_and(|c| c.named("nameof")),
+        k if k == CONDITIONAL_EXPR => {
+            let parts: Vec<_> = expr.children().collect();
+            let [condition, yes, no] = parts.as_slice() else { return false };
+            allow_listed(*condition, *yes, *no)
+                || (constant_at(*yes, depth) && constant_at(*no, depth))
+        }
+        k if k == INTERPOLATED_STRING => expr
+            .children()
+            .filter(|c| c.kind() == INTERPOLATION)
+            .all(|c| c.first_child().is_some_and(|v| constant_at(v, depth))),
         _ => false,
     }
+}
+
+/// `allowed.Contains(x) ? x : "Name"`: the value is one of a list, or a constant.
+fn allow_listed(condition: SyntaxNode<'_>, yes: SyntaxNode<'_>, no: SyntaxNode<'_>) -> bool {
+    let Some(call) = Call::of(unparen(condition)).filter(|c| c.named("Contains")) else { return false };
+    let Some(checked) = call.arguments().next() else { return false };
+    unparen(checked).text() == unparen(yes).text() && constant_at(no, 3)
+}
+
+/// Whether a name refers to a field or local declared `const`.
+fn declared_const(expr: SyntaxNode<'_>) -> bool {
+    if expr.kind() != NAME_REF {
+        return false;
+    }
+    let Some(name) = expr.child_token(IDENT) else { return false };
+    let Some(declared) = crate::types::declaration(expr, name.text()) else { return false };
+    declared
+        .ancestors()
+        .take(3)
+        .find(|a| a.kind() == FIELD_DECL || a.kind() == LOCAL_DECL)
+        .is_some_and(|holder| {
+            holder
+                .tokens()
+                .take_while(|t| t.text_range().start < declared.text_range().start)
+                .any(|t| t.kind() == CONST_KW)
+        })
 }

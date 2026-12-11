@@ -41,6 +41,9 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Fixed
 
+- `csharp:sql-from-strings` no longer reports text built from `const` fields and locals,
+  from locals assigned once from constant text or a conditional between constants, or a
+  value picked from an allow-list (`Allowed.Contains(o) ? o : "Name"`).
 - `python:sql-query-from-request` reports SQL text built with `%` or `str.format` from
   request data again where the session is reached through an imported module
   (`models.db.session.execute("... '%s'" % name)`). 0.1.2 reported only

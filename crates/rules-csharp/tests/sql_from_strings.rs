@@ -90,3 +90,37 @@ class Reports
 "#,
     );
 }
+
+#[test]
+fn sql_from_strings_of_constants_and_allow_lists() {
+    // From real projects: a `const` field in a PRAGMA, fragments that are constant
+    // conditionals, and a column picked from an allow-list.
+    example(
+        "sql-from-strings",
+        r#"
+using System.Collections.Generic;
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
+
+class Pragmas
+{
+    private const int BusyTimeoutMs = 30_000;
+    private static readonly HashSet<string> SortColumns = new() { "Name", "Created" };
+
+    void Apply(DbConnection connection, bool neighbours, string walletId, string orderBy, string name)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = $"PRAGMA busy_timeout = {BusyTimeoutMs};";
+        var filter = walletId is not null ? " AND w.\"WalletId\"=@walletId" : "";
+        var select = neighbours ? $"SELECT w.* FROM w WHERE true{filter}" : "SELECT 1";
+        command.CommandText = $"SELECT x FROM ({select}) w" + filter;
+        var column = SortColumns.Contains(orderBy) ? orderBy : "Name";
+        command.CommandText = "SELECT * FROM Users ORDER BY " + column;
+        var other = SortColumns.Contains(orderBy) ? name : "Name";
+        command.CommandText = "SELECT * FROM Users ORDER BY " + other; // want "SQL text is built from strings"
+        command.CommandText = "SELECT * FROM Users ORDER BY " + orderBy; // want "SQL text is built from strings"
+    }
+}
+"#,
+    );
+}
