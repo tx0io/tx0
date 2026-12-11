@@ -33,6 +33,10 @@ async fn canonical(Path(name): Path<String>) -> Vec<u8> {
     std::fs::read(path).unwrap_or_default()
 }
 
+async fn captured(Path(file): Path<String>) -> Vec<u8> {
+    std::fs::read(format!("/srv/exports/{file}")).unwrap_or_default() // want "`file` comes from the request and is used as a path by `fs::read`"
+}
+
 async fn numeric(Path(id): Path<u64>) -> Vec<u8> {
     std::fs::read(format!("data/{id}.json")).unwrap_or_default()
 }

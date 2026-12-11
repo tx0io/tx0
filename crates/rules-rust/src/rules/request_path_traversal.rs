@@ -65,7 +65,12 @@ impl RequestPathTraversal {
             for name in names {
                 let Some(binding) = scopes.declared(name) else { continue };
                 let parameter = String::from_utf8_lossy(name.text()).into_owned();
-                let sink = scopes.uses(binding).iter().map(|&id| cx.tree().node(id)).find_map(sink_of);
+                let sink = scopes
+                    .uses(binding)
+                    .iter()
+                    .map(|&id| cx.tree().node(id))
+                    .chain(captured_in_format(body, &parameter))
+                    .find_map(sink_of);
                 let Some((use_site, sink)) = sink else { continue };
                 cx.report(use_site, format!("`{parameter}` comes from the request and is used as a path by `{sink}`"))
                     .note("reject names with components other than normal ones, or canonicalize the path and check that it stays in the directory")
@@ -97,6 +102,20 @@ fn extracted_names<'a>(cx: &Context<'a>, param: SyntaxNode<'a>) -> Vec<SyntaxNod
         return Vec::new();
     }
     pattern.descendants().filter(|p| p.kind() == IDENT_PAT).filter_map(|p| p.child(NAME)).collect()
+}
+
+/// The `format!` calls in `body` that name `name` in their template, as `"{name}"` or
+/// `"{name:?}"`: the value is used there with no expression that refers to it.
+fn captured_in_format<'a>(body: SyntaxNode<'a>, name: &str) -> impl Iterator<Item = SyntaxNode<'a>> + 'a {
+    let plain = format!("{{{name}}}");
+    let spec = format!("{{{name}:");
+    body.descendants().filter(move |m| {
+        m.kind() == MACRO_CALL
+            && macro_name(*m) == Some("format")
+            && macro_args(*m)
+                .and_then(|args| args.first().and_then(|t| string_literal(*t)))
+                .is_some_and(|t| t.contains(&plain) || t.contains(&spec))
+    })
 }
 
 /// Where a use of the value reaches a path sink, and which: the use as an argument, or

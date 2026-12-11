@@ -50,6 +50,10 @@ Notable changes to tx0 are listed here. The format follows
   (`request.args.get("next")`), and project functions named `_allow_redirect` or
   `isSiteUrl`. Input after a fixed start in an f-string (`f"{login_url}?next={x}"`) and
   after `reverse_lazy(...)` no longer counts as choosing where a redirect goes.
+- `rust:sql-built-with-format` reports a query built by `let sql = format!(...)` and passed
+  as `&sql` or `sql.as_str()`, and `diesel::sql_query(format!(...))`; before, only
+  `format!` written in the call was seen. `rust:request-path-in-file-access` sees a value
+  that `format!` names in its template, as in `fs::read(format!("/srv/{file}"))`.
 - `python:sql-query-from-request` reports SQL text built with `%` or `str.format` from
   request data again where the session is reached through an imported module
   (`models.db.session.execute("... '%s'" % name)`). 0.1.2 reported only
