@@ -13,6 +13,10 @@ use super::info;
 /// vector is usually empty. Reading it later in the same block, without assigning it first,
 /// uses that leftover value. The rule follows the statements of one block from the move on;
 /// assignments, `clear()`, `reset()` and `assign()` give the variable a value again.
+///
+/// Operands that are not evaluated (`noexcept(...)`, `decltype(...)`, `sizeof`, `alignof`,
+/// `static_assert`, requires expressions) neither move nor read, and taking the address of the
+/// variable does not read its value.
 pub(crate) struct UseAfterMove(RuleInfo);
 
 impl UseAfterMove {
@@ -45,6 +49,9 @@ impl Rule for UseAfterMove {
         }
         let scopes = Scopes::of(cx);
         for (call, _) in calls {
+            if unevaluated(call.call) {
+                continue;
+            }
             let Some(arguments) = call.arguments() else { continue };
             let [moved] = arguments.as_slice() else { continue };
             let Some(decl) = scopes.decl_of(*moved) else { continue };
@@ -96,7 +103,7 @@ impl Rule for UseAfterMove {
                     break;
                 }
                 for name in std::iter::once(next).chain(next.descendants()).filter(|n| n.kind() == NAME_REF) {
-                    if scopes.decl_of(name) != Some(decl) {
+                    if scopes.decl_of(name) != Some(decl) || unevaluated(name) || address_taken(name) {
                         continue;
                     }
                     let parent = name.parent();
@@ -124,4 +131,33 @@ impl Rule for UseAfterMove {
                 .emit();
         }
     }
+}
+
+/// Whether a node is part of an operand that is not evaluated.
+fn unevaluated(node: tx0_syntax::SyntaxNode<'_>) -> bool {
+    use tx0_cpp::kind::{
+        ALIGNOF_EXPR, DECLTYPE_SPEC, NOEXCEPT_EXPR, NOEXCEPT_SPEC, REQUIRES_CLAUSE, REQUIRES_EXPR,
+        SIZEOF_EXPR, STATIC_ASSERT,
+    };
+    node.ancestors().any(|a| {
+        [
+            NOEXCEPT_EXPR,
+            NOEXCEPT_SPEC,
+            DECLTYPE_SPEC,
+            SIZEOF_EXPR,
+            ALIGNOF_EXPR,
+            STATIC_ASSERT,
+            REQUIRES_EXPR,
+            REQUIRES_CLAUSE,
+        ]
+        .contains(&a.kind())
+    })
+}
+
+/// Whether a name is the operand of `&`, which takes its address.
+fn address_taken(name: tx0_syntax::SyntaxNode<'_>) -> bool {
+    name.parent().is_some_and(|p| {
+        p.kind() == tx0_cpp::kind::PREFIX_EXPR
+            && p.first_token().is_some_and(|t| t.kind() == tx0_cpp::kind::AMP)
+    })
 }
