@@ -360,6 +360,45 @@ public class Login {
 }
 
 #[test]
+fn open_redirect_of_jaxrs_responses() {
+    project_example(
+        "open-redirect",
+        &[(
+            "src/main/java/app/rest/Links.java",
+            r#"
+package app.rest;
+
+import java.net.URI;
+import javax.ws.rs.GET;
+import javax.ws.rs.Path;
+import javax.ws.rs.QueryParam;
+import javax.ws.rs.core.Response;
+
+@Path("/links")
+public class Links {
+  @GET
+  public Response go(@QueryParam("q") String q) {
+    return Response.seeOther(URI.create(q)).build(); // want "input reaches a redirect target through `Response.seeOther`"
+  }
+
+  @GET
+  @Path("/tmp")
+  public Response tmp(@QueryParam("q") String q) {
+    return Response.temporaryRedirect(URI.create(q)).build(); // want "input reaches a redirect target through `Response.temporaryRedirect`"
+  }
+
+  @GET
+  @Path("/home")
+  public Response home(@QueryParam("q") String q) {
+    return Response.seeOther(URI.create("/home")).build();
+  }
+}
+"#,
+        )],
+    );
+}
+
+#[test]
 fn request_value_in_page() {
     project_example(
         "request-value-in-page",

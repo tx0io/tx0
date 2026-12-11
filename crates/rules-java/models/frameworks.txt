@@ -60,6 +60,9 @@ returns      DiskFileItem.getName                  String
 sink         RedirectView.<init>                   arg0 redirect
 sink         RedirectView.setUrl                   arg0 redirect
 sink         HttpHeaders.setLocation               arg0 redirect
+# JAX-RS: responses 303 and 307 send the client to the location they are given.
+sink         Response.seeOther                     arg0 redirect
+sink         Response.temporaryRedirect            arg0 redirect
 
 # JdbcTemplate and friends, JPA, Hibernate: the text of a query.
 sink         JdbcTemplate.query                    arg0 sql

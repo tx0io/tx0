@@ -21,7 +21,8 @@
 //! - `request-url-fetched`: the server connects to an address from input (CWE-918). An
 //!   address that starts with a constant scheme and host only chooses a path on it.
 //! - `open-redirect`: a redirect goes to a location from input (CWE-601), through
-//!   `sendRedirect`, a `RedirectView` or a returned `"redirect:" + ...`.
+//!   `sendRedirect`, a `RedirectView`, a returned `"redirect:" + ...` or the JAX-RS
+//!   `Response.seeOther` and `Response.temporaryRedirect`.
 //! - `request-value-in-page`: input is written to the response writer of a servlet
 //!   without HTML escaping (CWE-79).
 //! - `ldap-filter-from-request`: an LDAP search filter contains input that no LDAP
