@@ -15,6 +15,9 @@ Notable changes to tx0 are listed here. The format follows
   already were. They report nothing on those 42 projects, and nothing on 89 pieces of
   correct code that resemble the bugs (a pointer set to `NULL` after `free`, freed on
   separate paths, a `goto` cleanup).
+- `c:memset-character-zero` moves from tier `recommended` to `strict`. On 14 C and C++
+  projects none of its 20 judged findings was a bug: filling a buffer with the character
+  `'0'` was meant each time.
 - `free-pointer-offset` no longer reports `free(h - 1)`: allocators that keep a header
   before each block give back the start of the block this way.
 

@@ -2646,7 +2646,6 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/c:char-literal-as-pointer` | recommended | warning | fast | bug | a pointer is assigned or compared with a character literal, where the character it points to was meant |
 | `tx0/c:last-character-of-empty-string` | recommended | warning | fast | bug, security, cwe-787 | a string is indexed at its length minus one, which is before its start when it is empty |
 | `tx0/c:malloc-strlen` | recommended | warning | fast | bug | memory for a copy of a string is allocated without room for its terminating zero |
-| `tx0/c:memset-character-zero` | recommended | warning | fast | bug | `memset` fills memory with the character `'0'` where the byte zero was probably meant |
 | `tx0/c:pack-pragma-not-restored` | recommended | warning | fast | bug | a header changes the packing of structs with `#pragma pack` and does not restore it |
 | `tx0/c:pointer-offset-scaled-twice` | recommended | warning | fast | bug, security, cwe-468 | a byte size made with `sizeof` is added to a pointer to wider elements, which scales it again |
 | `tx0/c:pointer-ordered-with-zero` | recommended | warning | fast | bug | a pointer is compared with zero by `<`, `<=`, `>` or `>=` instead of being tested for NULL |
@@ -2672,6 +2671,7 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/c:loop-index-plus-one-past-end` | strict | warning | fast | bug, security, cwe-193 | a loop over the whole of an array indexes it with the counter plus one, which is past the end on the last step |
 | `tx0/c:loop-past-array-end` | strict | warning | fast | bug, cwe-193 | a loop over an array runs one step past its end because its condition uses `<=` |
 | `tx0/c:maybe-uninitialized-read` | strict | warning | fast | bug, cwe-457 | a local variable is read where some path to the read never assigned it |
+| `tx0/c:memset-character-zero` | strict | warning | fast | bug | `memset` fills memory with the character `'0'` where the byte zero was probably meant |
 | `tx0/c:memset-value-truncated` | strict | warning | fast | bug | `memset` is given a fill value that does not fit in a byte |
 | `tx0/c:read-length-unchecked` | strict | warning | fast | bug, security, cwe-787 | the count a read returns is used as a length before it is tested, though it is -1 when the read fails |
 | `tx0/c:sizeof-pointer-length` | strict | warning | fast | bug | the length passed with a buffer is the size of the pointer to it |

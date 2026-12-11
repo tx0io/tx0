@@ -18,7 +18,7 @@ impl MemsetCharacterZero {
     pub(crate) fn new() -> Self {
         Self(info(
             "memset-character-zero",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "`memset` fills memory with the character `'0'` where the byte zero was probably meant",
