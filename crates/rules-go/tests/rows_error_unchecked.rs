@@ -124,3 +124,39 @@ func (s *Store) other() {
 "#,
     );
 }
+
+/// A single `Scan` that reads the first line, as a client reading the first line of an
+/// error body, loops over nothing; a loop that breaks on `Scan` does.
+#[test]
+fn rows_error_unchecked_outside_loops() {
+    example(
+        "rows-error-unchecked",
+        r#"package p
+
+import (
+	"bufio"
+	"io"
+)
+
+func first(r io.Reader) string {
+	sc := bufio.NewScanner(r)
+	if sc.Scan() {
+		return sc.Text()
+	}
+	return ""
+}
+
+func all(r io.Reader) []string {
+	sc := bufio.NewScanner(r) // want "`sc.Scan` is looped over but `sc.Err()` is never checked"
+	var out []string
+	for {
+		if !sc.Scan() {
+			break
+		}
+		out = append(out, sc.Text())
+	}
+	return out
+}
+"#,
+    );
+}
