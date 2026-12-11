@@ -285,6 +285,23 @@ describe("api", async () => { // want "this suite callback is async"
     );
 }
 
+/// Vitest awaits an async suite callback while it collects the tests (axios, hono, trpc).
+#[test]
+fn async_describe_callback_under_vitest() {
+    use tx0_rule::testing::{Setup, run_as};
+    let rule = common::rule("async-describe-callback");
+    let text = "describe(\"api\", async () => {\n  it(\"works\", () => {});\n});\n";
+    let count = |text: &str, project: Option<&str>| {
+        let setup = Setup { path: "test/api.test.ts", project, ..Setup::default() };
+        run_as(&tx0_ts_rules::pack(tx0_ts::Dialect::TYPESCRIPT), rule.as_ref(), text, &setup).findings.len()
+    };
+    assert_eq!(count(text, None), 1);
+    assert_eq!(count(text, Some("")), 1);
+    assert_eq!(count(text, Some("vitest")), 0);
+    let imported = format!("import {{ describe, it }} from \"vitest\";\n{text}");
+    assert_eq!(count(&imported, None), 0);
+}
+
 #[test]
 fn unawaited_async_assertion() {
     example(
