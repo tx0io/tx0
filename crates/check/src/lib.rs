@@ -1919,9 +1919,8 @@ impl Checker {
         // A tree with files of other packs and none of the recognizing one's own, as a C
         // tree without C++ sources, keeps its headers: a C++ header vendored there is not
         // the project's C++ (raylib's `src/external`).
-        let alone = |at: usize| {
-            shares.get(at).copied().unwrap_or(0) == 0 && best.is_some_and(|(most, _)| most > 0)
-        };
+        let alone =
+            |at: usize| shares.get(at).copied().unwrap_or(0) == 0 && best.is_some_and(|(most, _)| most > 0);
         if handlers > 1
             && let Some(at) = recognized
             && !alone(at)

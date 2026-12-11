@@ -633,9 +633,8 @@ fn a_shared_extension_goes_to_the_pack_that_recognizes_the_text() {
     assert_eq!(chosen(None), "a", "without the text, by shares");
     assert_eq!(chosen(Some(b"a: x")), "a", "a text no pack recognizes goes by shares");
     assert_eq!(chosen(Some(b"b: x")), "a", "a tree with no file of b's own keeps its headers");
-    let with_b = |text: Option<&[u8]>| {
-        checker.packs[checker.shared_pack("x.h", &[5, 1], text).unwrap()].extensions[0]
-    };
+    let with_b =
+        |text: Option<&[u8]>| checker.packs[checker.shared_pack("x.h", &[5, 1], text).unwrap()].extensions[0];
     assert_eq!(with_b(Some(b"b: x")), "b");
     assert_eq!(checker.shared_pack("x.h", &[0, 0], Some(b"b: x")), Some(1), "no tree: by the text");
     assert!(checker.recognized_by_text("x.h"));

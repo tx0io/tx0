@@ -36,7 +36,8 @@ fn check(cx: &mut Context<'_>) {
                     || name.starts_with("--")
                     || matches!(name.as_str(), "theme" | "screen")
                     || matches!(name.as_str(), "from" | "to" | "color-stop")
-                        && f.ancestors().any(|a| a.kind() == FUNCTION && function_name(a) == "-webkit-gradient"));
+                        && f.ancestors()
+                            .any(|a| a.kind() == FUNCTION && function_name(a) == "-webkit-gradient"));
             (!known).then_some((f, name))
         })
         .collect();

@@ -1,8 +1,8 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_csharp::kind::{
-    ARG, ARG_LIST, ASSIGN_EXPR, BINARY_EXPR, CONDITIONAL_EXPR, CONST_KW, FIELD_DECL, IDENT, INTERPOLATED_STRING,
-    INTERPOLATION, INVOCATION_EXPR, LITERAL, LOCAL_DECL, MEMBER_ACCESS, NAME, NAME_REF, OBJECT_CREATION,
-    VAR_DECLARATOR,
+    ARG, ARG_LIST, ASSIGN_EXPR, BINARY_EXPR, CONDITIONAL_EXPR, CONST_KW, FIELD_DECL, IDENT,
+    INTERPOLATED_STRING, INTERPOLATION, INVOCATION_EXPR, LITERAL, LOCAL_DECL, MEMBER_ACCESS, NAME, NAME_REF,
+    OBJECT_CREATION, VAR_DECLARATOR,
 };
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
@@ -250,8 +250,7 @@ fn constant_at(expr: SyntaxNode<'_>, depth: u32) -> bool {
         k if k == CONDITIONAL_EXPR => {
             let parts: Vec<_> = expr.children().collect();
             let [condition, yes, no] = parts.as_slice() else { return false };
-            allow_listed(*condition, *yes, *no)
-                || (constant_at(*yes, depth) && constant_at(*no, depth))
+            allow_listed(*condition, *yes, *no) || (constant_at(*yes, depth) && constant_at(*no, depth))
         }
         k if k == INTERPOLATED_STRING => expr
             .children()
@@ -275,14 +274,12 @@ fn declared_const(expr: SyntaxNode<'_>) -> bool {
     }
     let Some(name) = expr.child_token(IDENT) else { return false };
     let Some(declared) = crate::types::declaration(expr, name.text()) else { return false };
-    declared
-        .ancestors()
-        .take(3)
-        .find(|a| a.kind() == FIELD_DECL || a.kind() == LOCAL_DECL)
-        .is_some_and(|holder| {
+    declared.ancestors().take(3).find(|a| a.kind() == FIELD_DECL || a.kind() == LOCAL_DECL).is_some_and(
+        |holder| {
             holder
                 .tokens()
                 .take_while(|t| t.text_range().start < declared.text_range().start)
                 .any(|t| t.kind() == CONST_KW)
-        })
+        },
+    )
 }

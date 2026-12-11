@@ -59,6 +59,7 @@ fn public_jupiter_test_on_an_override() {
     let text = "import org.junit.jupiter.api.Test;\n\nclass ChildTest extends BaseTest {\n  @Override\n  @Test\n  public void runs() {\n  }\n}\n";
     not_safe("public-jupiter-test", None, text);
     // A test class without supertypes overrides nothing.
-    let text = "import org.junit.jupiter.api.Test;\n\nclass ChildTest {\n  @Test\n  public void runs() {\n  }\n}\n";
+    let text =
+        "import org.junit.jupiter.api.Test;\n\nclass ChildTest {\n  @Test\n  public void runs() {\n  }\n}\n";
     assert_eq!(applicabilities("public-jupiter-test", None, text), [Applicability::Safe]);
 }

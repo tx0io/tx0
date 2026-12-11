@@ -634,18 +634,20 @@ impl<'a, L: Lang> Analysis<'a, L> {
             }
             // `ALLOWED.has(x)`, `HOSTS.contains(x)`: membership in a set that the module or
             // the class holds, an allow-list.
-            if let (Some("has" | "includes" | "contains" | "Contains" | "containsKey" | "ContainsKey"), Some(r), [x]) =
-                (parts.selector, parts.receiver, parts.args)
+            if let (
+                Some("has" | "includes" | "contains" | "Contains" | "containsKey" | "ContainsKey"),
+                Some(r),
+                [x],
+            ) = (parts.selector, parts.receiver, parts.args)
                 && self.held_list(r)
             {
                 found.push((*x, Kinds::ALL.0));
             }
             // `next.startsWith("//")`, `strings.HasPrefix(next, "//")`: only a check that
             // keeps a redirect on this host asks for `//`.
-            let prefix = |v: ValueId| {
-                matches!(self.body.constant(v), Some(Constant::Str(s)) if s.starts_with(b"//") || s.starts_with(b"/\\"))
-            };
-            let name = parts.selector.or(parts.static_symbol).map(|n| n.rsplit(['.', ':', '/']).next().unwrap_or(n));
+            let prefix = |v: ValueId| matches!(self.body.constant(v), Some(Constant::Str(s)) if s.starts_with(b"//") || s.starts_with(b"/\\"));
+            let name =
+                parts.selector.or(parts.static_symbol).map(|n| n.rsplit(['.', ':', '/']).next().unwrap_or(n));
             match (name, parts.receiver, parts.args) {
                 (Some("startsWith" | "startswith" | "StartsWith" | "starts_with"), Some(r), [p, ..])
                     if prefix(*p) =>
@@ -799,7 +801,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
         out
     }
 
-        /// What makes two calls give the same value: the same method or function, on the same
+    /// What makes two calls give the same value: the same method or function, on the same
     /// receiver read through the same fields, with the same constant arguments. `None` for
     /// a call with an argument that is not a constant.
     fn call_key(&self, call: &'a Call<Pooled>) -> Option<CallKey> {
@@ -998,7 +1000,9 @@ impl<'a, L: Lang> Analysis<'a, L> {
         // A string built after a constant that fixes the host or the path. An empty constant
         // that a front end puts first, as for `f"{base}?next={x}"`, is not the start.
         let start = match args {
-            [empty, _, ..] if matches!(self.body.constant(*empty), Some(Constant::Str(s)) if s.is_empty()) => 1,
+            [empty, _, ..] if matches!(self.body.constant(*empty), Some(Constant::Str(s)) if s.is_empty()) => {
+                1
+            }
             _ => 0,
         };
         let fixed = match (op, args.get(start)) {
