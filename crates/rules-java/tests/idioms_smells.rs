@@ -65,6 +65,12 @@ class Text {
     String d = new String(data); // want "without a charset"
     InputStreamReader e = new InputStreamReader(in, StandardCharsets.UTF_8);
     String f = new String(text);
+    char[] chars = text.toCharArray();
+    String g = new String(chars);
+    String h = new String(text.toCharArray());
+    String i = new String(new char[] {'a'});
+    byte[] j = "".getBytes();
+    String k = new String(new byte[] {65}); // want "without a charset"
   }
 }
 "#,

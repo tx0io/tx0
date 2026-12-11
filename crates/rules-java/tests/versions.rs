@@ -99,3 +99,15 @@ fn emptiness_of_character_sequences() {
     assert_eq!(on("size-compared-for-emptiness", None, text).len(), 2);
     assert_eq!(on("size-compared-for-emptiness", Some("8"), text).len(), 1);
 }
+
+/// Since Java 18 the default charset is UTF-8 on every machine (JEP 400).
+#[test]
+fn platform_charset_before_java_18() {
+    let text = "class T {\n  byte[] run(String text) {\n    return text.getBytes();\n  }\n}\n";
+    for release in [None, Some("8"), Some("17")] {
+        assert_eq!(on("platform-charset", release, text).len(), 1, "under {release:?}");
+    }
+    for release in ["18", "21", "25"] {
+        assert!(on("platform-charset", Some(release), text).is_empty(), "under {release}");
+    }
+}

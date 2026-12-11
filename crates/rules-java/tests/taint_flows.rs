@@ -119,6 +119,114 @@ public class JdbcUserDao implements UserDao {
     );
 }
 
+/// Spring binds a `String` parameter of a controller method without annotations to the
+/// request parameter of its name, as `@RequestParam` does.
+#[test]
+fn unannotated_spring_handler_parameters() {
+    project_example(
+        "sql-query-from-request",
+        &[
+            (
+                "src/main/java/app/web/NoticeController.java",
+                r#"
+package app.web;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.SessionAttribute;
+
+@Controller
+public class NoticeController {
+  private JdbcTemplate jdbc;
+
+  @PostMapping("/count")
+  public Integer count(String status, Model model) {
+    return jdbc.queryForObject("SELECT COUNT(*) FROM notice WHERE status = " + status, Integer.class); // want "input reaches the text of an SQL query through `JdbcTemplate.queryForObject`"
+  }
+
+  @PostMapping("/mine")
+  public Integer mine(@SessionAttribute String user, Long id) {
+    jdbc.queryForObject("SELECT COUNT(*) FROM notice WHERE id = " + id, Integer.class);
+    return jdbc.queryForObject("SELECT COUNT(*) FROM notice WHERE owner = '" + user + "'", Integer.class);
+  }
+
+  public Integer helper(String status) {
+    return jdbc.queryForObject("SELECT COUNT(*) FROM notice WHERE status = " + status, Integer.class);
+  }
+}
+"#,
+            ),
+            (
+                "src/main/java/app/data/NoticeDao.java",
+                r#"
+package app.data;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.PostMapping;
+
+public class NoticeDao {
+  private JdbcTemplate jdbc;
+
+  @PostMapping("/count")
+  public Integer count(String status) {
+    return jdbc.queryForObject("SELECT COUNT(*) FROM notice WHERE status = " + status, Integer.class);
+  }
+}
+"#,
+            ),
+        ],
+    );
+}
+
+/// A JAX-RS resource method receives the body of the request in its parameter without
+/// annotations.
+#[test]
+fn unannotated_jaxrs_resource_parameters() {
+    project_example(
+        "request-value-deserialized",
+        &[(
+            "src/main/java/app/rest/ImportResource.java",
+            r#"
+package app.rest;
+
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.io.ObjectInputStream;
+import javax.ws.rs.POST;
+import javax.ws.rs.Path;
+import javax.ws.rs.core.Context;
+import javax.ws.rs.core.UriInfo;
+
+@Path("/import")
+public class ImportResource {
+  @POST
+  public Object load(byte[] body) throws Exception {
+    return new ObjectInputStream(new ByteArrayInputStream(body)).readObject(); // want "through `ObjectInputStream.new`"
+  }
+
+  @POST
+  @Path("/stream")
+  public Object stream(InputStream in) throws Exception {
+    return new ObjectInputStream(in).readObject(); // want "through `ObjectInputStream.new`"
+  }
+
+  @POST
+  @Path("/context")
+  public Object context(@Context InputStream in, UriInfo info) throws Exception {
+    return new ObjectInputStream(in).readObject();
+  }
+
+  public Object local(InputStream in) throws Exception {
+    return new ObjectInputStream(in).readObject();
+  }
+}
+"#,
+        )],
+    );
+}
+
 #[test]
 fn request_value_in_command() {
     project_example(
@@ -244,6 +352,45 @@ public class Login {
 
   private String target(String to) {
     return to.trim();
+  }
+}
+"#,
+        )],
+    );
+}
+
+#[test]
+fn open_redirect_of_jaxrs_responses() {
+    project_example(
+        "open-redirect",
+        &[(
+            "src/main/java/app/rest/Links.java",
+            r#"
+package app.rest;
+
+import java.net.URI;
+import javax.ws.rs.GET;
+import javax.ws.rs.Path;
+import javax.ws.rs.QueryParam;
+import javax.ws.rs.core.Response;
+
+@Path("/links")
+public class Links {
+  @GET
+  public Response go(@QueryParam("q") String q) {
+    return Response.seeOther(URI.create(q)).build(); // want "input reaches a redirect target through `Response.seeOther`"
+  }
+
+  @GET
+  @Path("/tmp")
+  public Response tmp(@QueryParam("q") String q) {
+    return Response.temporaryRedirect(URI.create(q)).build(); // want "input reaches a redirect target through `Response.temporaryRedirect`"
+  }
+
+  @GET
+  @Path("/home")
+  public Response home(@QueryParam("q") String q) {
+    return Response.seeOther(URI.create("/home")).build();
   }
 }
 "#,

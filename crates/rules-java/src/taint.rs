@@ -10,7 +10,9 @@
 //! Parameters carry input when their type is one of the request types of the models, or
 //! when they have an annotation that binds them to the request, such as `@RequestParam`,
 //! unless their type is a number, a boolean, a date or another type whose values cannot
-//! carry text of the attacker's choosing.
+//! carry text of the attacker's choosing. Parameters of request handlers carry input
+//! without an annotation too: a `String` of a Spring controller method, which Spring binds
+//! to the request parameter of its name, and the body of a JAX-RS resource method.
 //!
 //! Records are keyed by the qualified class, the method and its number of parameters,
 //! `com.example.UserDao#find/1`. Calls resolve through the project view: a call without a
@@ -125,6 +127,57 @@ fn annotations(param: SyntaxNode<'_>) -> Vec<String> {
         .collect()
 }
 
+/// The kind of request handler a method is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Handler {
+    /// A method with a mapping annotation in a `@Controller` or `@RestController` class.
+    Spring,
+    /// A JAX-RS resource method, annotated with its HTTP method.
+    JaxRs,
+}
+
+const SPRING_MAPPINGS: &[&[u8]] =
+    &[b"RequestMapping", b"GetMapping", b"PostMapping", b"PutMapping", b"DeleteMapping", b"PatchMapping"];
+const SPRING_CONTROLLERS: &[&[u8]] = &[b"Controller", b"RestController"];
+const JAXRS_METHODS: &[&[u8]] = &[b"GET", b"POST", b"PUT", b"DELETE", b"PATCH", b"HEAD", b"OPTIONS"];
+
+/// Annotations that check a parameter without binding it, so that the parameter is still
+/// bound as one without annotations.
+const CHECKS: &[&str] = &["Valid", "Validated", "NotNull", "NotBlank", "NotEmpty", "Nonnull", "Nullable"];
+
+/// Which kind of request handler a method is, if any.
+fn handler(method: SyntaxNode<'_>) -> Option<Handler> {
+    let has =
+        |decl: SyntaxNode<'_>, names: &[&[u8]]| crate::decl::annotations(decl).any(|a| names.contains(&a));
+    if has(method, JAXRS_METHODS) {
+        return Some(Handler::JaxRs);
+    }
+    (has(method, SPRING_MAPPINGS) && this_class(method).is_some_and(|c| has(c, SPRING_CONTROLLERS)))
+        .then_some(Handler::Spring)
+}
+
+/// Whether a handler parameter without a binding annotation carries the request: Spring
+/// binds a `String` or `String[]` to the request parameter of its name, and JAX-RS passes
+/// the body of the request as `String`, `byte[]`, `InputStream` or `Reader`. Other types
+/// are objects the framework fills or injects, such as `Model` or `Principal`.
+fn bound_without_annotation(param: SyntaxNode<'_>, handler: Handler) -> bool {
+    if annotations(param).iter().any(|a| !CHECKS.contains(&a.as_str())) {
+        return false;
+    }
+    let Some(ty) = type_child(param) else { return false };
+    let (element, array) = if ty.kind() == ARRAY_TYPE {
+        (ty.first_child().and_then(simple_type), true)
+    } else {
+        (simple_type(ty), false)
+    };
+    let Some(element) = element else { return false };
+    match handler {
+        Handler::Spring => element == "String",
+        Handler::JaxRs if array => element == "byte",
+        Handler::JaxRs => matches!(element.as_str(), "String" | "InputStream" | "Reader"),
+    }
+}
+
 fn text(token: SyntaxToken<'_>) -> String {
     String::from_utf8_lossy(token.text()).into_owned()
 }
@@ -168,6 +221,7 @@ impl JavaLang {
     fn new(vars: &FileVars, node: SyntaxNode<'_>, kind: BodyKind, class: Option<String>) -> Self {
         let models = models();
         let mut params = Vec::new();
+        let handler = if kind == BodyKind::Method { handler(node) } else { None };
         if kind == BodyKind::Method {
             params.push((class, false));
         }
@@ -178,7 +232,8 @@ impl JavaLang {
             let closed = ty.as_deref().is_some_and(|t| CLOSED_TYPES.contains(&t));
             let typed = ty.as_deref().is_some_and(|t| models.is_input_type(t));
             let bound = annotations(p).iter().any(|a| models.is_input_annotation(a));
-            params.push((ty, !closed && (typed || bound)));
+            let implicit = handler.is_some_and(|h| bound_without_annotation(p, h));
+            params.push((ty, !closed && (typed || bound || implicit)));
         }
         let range = node.text_range();
         let first = vars.locals.partition_point(|l| l.0 < range.start);
