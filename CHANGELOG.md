@@ -8,6 +8,20 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Changed
 
+- `java:hardcoded-credential` moves from tier `recommended` to `strict`: 2 of 18 judged
+  findings on real code were real credentials; the others were names, keys of settings or
+  sample values.
+- `cpp:move-of-forwarding-reference` moves from tier `recommended` to `strict`: 2 of 22
+  judged findings on real code were bugs; in the others the parameter was a plain rvalue
+  reference or overloads let only rvalues through.
+- `ts:callback-this` moves from tier `recommended` to `strict`: 1 of 19 judged findings on
+  real code was a bug; jQuery `filter` and `map` set `this` to the element.
+- `html:misspelled-attribute` moves from tier `recommended` to `strict`: none of its 21 judged
+  findings on real code was a misspelling; most were template syntax (Django, Go, Hugo,
+  Polymer) or attributes of a framework directive.
+- `c:snprintf-result-accumulated` moves from tier `recommended` to `strict`: 2 of 36 judged
+  findings on real code were bugs; most added the result where the buffer was known to be
+  large enough.
 - New rule `terraform:password-in-resource` (tier `recommended`): a database password or a
   Key Vault secret written as a literal in `google_sql_user`, `aws_db_instance`,
   `aws_rds_cluster` and similar resources.

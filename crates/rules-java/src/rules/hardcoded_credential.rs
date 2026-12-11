@@ -28,7 +28,7 @@ impl HardcodedCredential {
     pub(crate) fn new() -> Self {
         Self(info(
             "hardcoded-credential",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["security", "cwe-798"],
             "a password or secret is written in the source as a string literal",

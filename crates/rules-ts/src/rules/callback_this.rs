@@ -21,7 +21,7 @@ impl CallbackThis {
     pub(crate) fn new() -> Self {
         Self(info(
             "callback-this",
-            Tier::Recommended,
+            Tier::Strict,
             Level::Warning,
             &["bug"],
             "a function expression given to an array method uses `this`, which is `undefined` there",
