@@ -10,6 +10,8 @@ use super::info_with;
 /// counted, not bytes. Lines that cannot be broken are left alone: those without a space
 /// after their indentation, and those that end in a URL. So are lines with a `noqa` or
 /// `type:` comment, which tools need on one line.
+///
+/// Migrations that Django wrote are left alone: their layout is Django's.
 pub(crate) struct LongLine(RuleInfo);
 
 impl LongLine {
@@ -40,6 +42,9 @@ impl Rule for LongLine {
         let max = usize::try_from(cx.integer("max")).unwrap_or(usize::MAX);
         let text = cx.text();
         if text.len() <= max {
+            return;
+        }
+        if crate::django_migration(cx) {
             return;
         }
         let lines = Lines::of(cx);
