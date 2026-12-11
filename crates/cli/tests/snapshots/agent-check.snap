@@ -33,7 +33,7 @@ src/p.go
   B1MCM4JBQ 9:5 warning tx0/go:bool-literal-comparison the comparison with `true` can be left out
     9 | 	if ok == true {
       | 	   ^^^^^^^^^^
-    fix (unsafe): write `ok`
+    fix (safe): write `ok`
     @@ -9 +9 @@
     -	if ok == true {
     +	if ok {

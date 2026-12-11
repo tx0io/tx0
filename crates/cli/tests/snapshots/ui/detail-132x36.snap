@@ -4,7 +4,7 @@
 ╭ p.go  1 of 2 in the file ────────────────────────────────────────────────────────────╮╭ Rule ────────────────────────────────────╮
 │  1 │ package p                                                                       ││ Redundant break                          │
 │  2 │                                                                                 ││ go:redundant-break · Maintainability ·   │
-│  3 │ func f(x int, ok flag) int {                                                    ││ tier all · warning                       │
+│  3 │ func f(x int, ok bool) int {                                                    ││ tier all · warning                       │
 │  4 │     switch x {                                                                  ││                                          │
 │  5 │     case 1:                                                                     ││ What it finds                            │
 │  6 │         x++                                                                     ││ A `break` ends a case that would end     │

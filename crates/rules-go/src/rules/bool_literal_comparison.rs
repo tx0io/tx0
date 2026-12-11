@@ -14,14 +14,12 @@ use crate::syntax::{operator, unparen};
 /// `ok == true`, `done != false`: comparing with a boolean literal says the same as the
 /// value itself or its negation, in more words.
 ///
-/// An interface holding a `bool`, such as a value of a `map[string]interface{}`, must be
-/// compared with `true`, and `if v {` does not compile there. So values that may be an
-/// interface are left alone: an index, a value taken from an index, and a variable or
-/// parameter declared as `any`, `interface{...}` or a type parameter. The fix is safe where
-/// the operand is known to be a `bool` (a comparison or a logical expression, a variable or
-/// parameter declared with the type `bool` or with a value of that form, or the second name
-/// of `v, ok := ...`) and unsafe for the rest, such as a call result or a field, whose type
-/// is not known here.
+/// An interface holding a `bool`, such as a value of a `map[string]any` or the result of
+/// `ctx.Value(k)`, must be compared with `true`, and `if v {` does not compile there. So
+/// the rule reports only operands known to be a `bool`: a comparison or a logical
+/// expression, a variable or parameter declared with the type `bool` or with a value of
+/// that form, and the second name of `v, ok := ...`. A call result or a field, whose type is
+/// not known here, is left alone, and the fix is always safe.
 pub(crate) struct BoolLiteralComparison(RuleInfo);
 
 impl BoolLiteralComparison {
@@ -33,7 +31,7 @@ impl BoolLiteralComparison {
             &["style"],
             "a value is compared with `true` or `false`",
         );
-        info.version = 3;
+        info.version = 4;
         Self(info)
     }
 }
@@ -68,8 +66,7 @@ impl Rule for BoolLiteralComparison {
                 _ => continue,
             };
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            let safe = known_bool(scopes, value);
-            if !safe && may_be_interface(scopes, value) {
+            if !known_bool(scopes, value) {
                 continue;
             }
             let name = if literal { "true" } else { "false" };
@@ -80,11 +77,7 @@ impl Rule for BoolLiteralComparison {
             };
             let description = format!("write `{replacement}`");
             cx.report(expr, message)
-                .fix(
-                    if safe { Applicability::Safe } else { Applicability::Unsafe },
-                    description,
-                    vec![replace(expr, replacement)],
-                )
+                .fix(Applicability::Safe, description, vec![replace(expr, replacement)])
                 .emit();
         }
     }
@@ -157,37 +150,4 @@ fn known_bool(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
     let comma_ok = matches!(source.kind(), k if k == INDEX_EXPR || k == TYPE_ASSERT_EXPR)
         || (source.kind() == UNARY_EXPR && operator(source) == Some(tx0_go::kind::ARROW));
     names.len() == 2 && comma_ok && names[1].text_range().start == name.text_range().start
-}
-
-/// Whether a value may be an interface holding a `bool`: an index (of a map of `any`, say),
-/// a name bound to an index, or a name declared as `any`, `interface{...}` or a type
-/// parameter (a short capitalised name such as `T`).
-fn may_be_interface(scopes: &Scopes<'_>, expr: SyntaxNode<'_>) -> bool {
-    let expr = unparen(expr);
-    if expr.kind() == INDEX_EXPR {
-        return true;
-    }
-    if expr.kind() != NAME {
-        return false;
-    }
-    let Target::Decl(Decl { kind: DeclKind::Var | DeclKind::Param, ty, value, node, .. }) =
-        scopes.resolve(expr)
-    else {
-        return false;
-    };
-    if let Some(ty) = ty {
-        let ty = ty.text();
-        let type_parameter = ty.len() <= 2 && ty.first().is_some_and(u8::is_ascii_uppercase);
-        return ty == b"any" || ty.starts_with(b"interface") || type_parameter;
-    }
-    if value.is_some_and(|v| unparen(v).kind() == INDEX_EXPR) {
-        return true;
-    }
-    // `x, ok := m[k]`: the first name holds an element of the map
-    node.kind() == SHORT_VAR_DECL
-        && node
-            .children()
-            .filter(|c| c.kind() == EXPR_LIST)
-            .nth(1)
-            .is_some_and(|values| values.children().any(|v| unparen(v).kind() == INDEX_EXPR))
 }

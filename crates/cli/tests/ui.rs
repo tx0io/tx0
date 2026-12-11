@@ -148,7 +148,7 @@ fn project() -> Project {
     project.write("main.go", "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n");
     project.write(
         "p.go",
-        "package p\n\nfunc f(x int, ok flag) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n",
+        "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n",
     );
     project
 }
@@ -254,6 +254,7 @@ fn first_run_overview_drilling_down_and_filtering() {
 #[test]
 fn fixing_suppressing_and_following_changes() {
     let project = project();
+    project.write("a.js", "var a = 1;\na = 2;\nf(a);\n");
     let mut ui = Ui::start(&project, &[]);
     ui.wait_for(&["Welcome to tx0 ui", "Checked "]);
     ui.press("\r");
@@ -281,16 +282,16 @@ fn fixing_suppressing_and_following_changes() {
     let confirmed = |ui: &mut Ui, again: bool| {
         if again {
             ui.press("\x1b");
-            ui.press(":file p.go\r");
         }
-        ui.wait_for(&["bool-literal-comparison"]);
+        ui.press(":file a.js\r");
+        ui.wait_for(&["no-var"]);
         ui.press("f");
-        ui.wait_for(&["Apply the fix to p.go?", "if ok {"]);
+        ui.wait_for(&["Apply the fix to a.js?"]);
         ui.keep("confirm");
-        ui.press("y");
+        ui.press("\r");
     };
-    act_until_file(&mut ui, &project, "p.go", "the unsafe fix was not applied", confirmed, |text| {
-        text.contains("if ok {")
+    act_until_file(&mut ui, &project, "a.js", "the unsafe fix was not applied", confirmed, |text| {
+        !text.contains("var a")
     });
 
     // Suppress the finding in main.go with a reason.

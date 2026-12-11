@@ -21,7 +21,7 @@ use super::theme::Theme;
 use super::views::Kind;
 
 const MAIN: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
-const P: &str = "package p\n\nfunc f(x int, ok flag) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
+const P: &str = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
 
 /// A directory with the files the findings are in, under the system's temporary
 /// directory, removed when dropped.
@@ -313,12 +313,18 @@ fn fixes_apply_and_unsafe_ones_ask_with_the_diff() {
     assert!(screen.contains("Apply the fix to p.go?"), "{screen}");
     press(&mut app, "\x1b");
     assert!(requests.try_recv().is_err(), "cancelled");
+    // `y` is also "copy id": it does not confirm.
+    press(&mut app, "fy");
+    assert!(requests.try_recv().is_err(), "y does not apply");
     press(&mut app, "f\r");
     assert!(matches!(requests.try_recv(), Ok(Request::Fix { unsafe_too: true, .. })), "Enter applies");
-    // Suppress asks for the reason.
+    // Suppress asks for the reason; an empty one keeps the dialog open, so what is typed
+    // next is the reason and not a command.
     press(&mut app, "s");
     let screen = frame(&mut app, 132, 36);
     assert!(screen.contains("Why is this finding fine here?"), "{screen}");
+    press(&mut app, "\r");
+    assert!(matches!(app.mode, Mode::Reason(_)), "the dialog stays open");
     press(&mut app, "generated\r");
     match requests.try_recv() {
         Ok(Request::Suppress { reason, .. }) => assert_eq!(reason, "generated"),

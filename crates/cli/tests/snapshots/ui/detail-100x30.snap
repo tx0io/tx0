@@ -4,7 +4,7 @@
 ╭ p.go  1 of 2 in the file ────────────────────────────────────╮╭ Rule ────────────────────────────╮
 │  1 │ package p                                               ││ Redundant break                  │
 │  2 │                                                         ││ go:redundant-break ·             │
-│  3 │ func f(x int, ok flag) int {                            ││ Maintainability · tier all ·     │
+│  3 │ func f(x int, ok bool) int {                            ││ Maintainability · tier all ·     │
 │  4 │     switch x {                                          ││ warning                          │
 │  5 │     case 1:                                             ││                                  │
 │  6 │         x++                                             ││ What it finds                    │

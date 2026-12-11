@@ -42,18 +42,23 @@ type tree struct{ tsr bool }
 
 func (t *tree) find(p string) bool { return p == "" }
 
-// the tester's cases: a call result, a field and a dereference are bools in real code
-func g[T comparable](t *tree, flag *bool, w T, any2 interface{ M() }) {
-	if t.find("/pages*") != false { // want "the comparison with `false` can be left out"
+// A call result, a field and a dereference may be an interface: no finding without the
+// type, since `if v {` does not compile for an `any` (gitea routers/web/web.go).
+type keyAllowBasic struct{}
+
+func g[T comparable](t *tree, flag *bool, w T, any2 interface{ M() }, ctx *Context) {
+	if t.find("/pages*") != false {
 	}
-	if t.tsr != true { // want "the comparison with `true` can be written as a negation"
+	if t.tsr != true {
 	}
-	if *flag != true { // want "the comparison with `true` can be written as a negation"
+	if *flag != true {
 	}
 	if any2 == true {
 	}
 	if w == true {
 	}
+	allowBasic := ctx.GetContextValue(keyAllowBasic{}) == true
+	_ = allowBasic
 }
 "#,
     );
@@ -80,10 +85,6 @@ fn fixes_keep_the_meaning() {
 }
 
 #[test]
-fn fixes_of_values_of_unknown_type_are_unsafe() {
-    let wrap = |body: &str| format!("package p\n\nfunc f(t *T) {{\n\t{body}\n}}\n");
-    assert_eq!(
-        fixed("bool-literal-comparison", &wrap("_ = t.ok == true")),
-        (wrap("_ = t.ok"), vec![Applicability::Unsafe])
-    );
+fn values_of_unknown_type_get_no_finding() {
+    example("bool-literal-comparison", "package p\n\nfunc f(t *T) {\n\t_ = t.ok == true\n}\n");
 }

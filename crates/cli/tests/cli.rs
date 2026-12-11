@@ -664,16 +664,20 @@ fn init_writes_a_valid_configuration_once() {
 fn fix_applies_safe_fixes_and_leaves_valid_code() {
     let fx = Fixture::new();
     fx.write("a/tx0.toml", "tier = \"all\"\n\n[rules]\n\"tx0/go:missing-license-header\" = \"off\"\n\"tx0/go:switch-without-default\" = \"off\"\n\"tx0/go:else-if-without-else\" = \"off\"\n");
-    let before = "package p\n\nfunc f(x int, ok flag) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
+    let before = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
     fx.write("a/p.go", before);
+    fx.write("a/a.js", "var a = 1;\nf(a);\n");
     let out = fx.run(&["fix", &fx.arg("a")]).unwrap();
     assert!(out.contains("applied in 1 file"), "{out}");
     let after = fs::read_to_string(fx.path("a/p.go")).unwrap();
-    assert!(!after.contains("break"), "{after}");
-    assert!(after.contains("if ok == true {"), "without types the comparison fix is not safe: {after}");
+    assert!(!after.contains("break") && after.contains("if ok {"), "{after}");
+    assert!(
+        fs::read_to_string(fx.path("a/a.js")).unwrap().contains("var a"),
+        "unsafe fixes wait for --unsafe"
+    );
     assert_eq!(fx.run(&["fix", &fx.arg("a")]).unwrap(), "0 fixes applied in 0 files\n");
     assert!(fx.run(&["fix", &fx.arg("a"), "--unsafe"]).unwrap().contains("applied in 1 file"));
-    assert!(fs::read_to_string(fx.path("a/p.go")).unwrap().contains("if ok {"));
+    assert!(!fs::read_to_string(fx.path("a/a.js")).unwrap().contains("var a"));
 }
 
 #[test]

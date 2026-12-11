@@ -9,7 +9,7 @@ use tx0_testkit::{Rng, for_each_seed, snapshot};
 const GO_BAD: &str = "package main\n\nfunc main() {\n\tx := 1\n\tx = x\n\t_ = x\n}\n";
 const GO_GOOD: &str = "package main\n\nfunc main() {}\n";
 const PY_BAD: &str = "def f(x):\n    return x or x\n";
-const GO_STRICT: &str = "package p\n\nfunc f(x int, ok flag) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
+const GO_STRICT: &str = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
 
 /// The ids in agent output, in order.
 fn ids(agent: &str) -> Vec<String> {
@@ -602,35 +602,40 @@ fn limits_keep_the_most_severe_findings() {
 
 #[test]
 fn fixes_are_previewed_as_diffs_and_applied_by_id() {
+    const JS: &str = "var a = 1;\nf(a);\n";
     let project = Project::new();
     project.write("tx0.toml", common::ALL_TIER);
     project.write("p.go", GO_STRICT);
+    project.write("a.js", JS);
     let preview = project.tx0(&["fix", "--dry-run", "--diff", "--unsafe"]);
     assert_eq!(preview.code, Some(0), "{preview:?}");
-    assert_eq!(
-        preview.stdout,
-        "--- a/p.go\n+++ b/p.go\n@@ -4,9 +4,8 @@\n \tswitch x {\n \tcase 1:\n \t\tx++\n-\t\tbreak\n \t}\n-\tif ok == true {\n+\tif ok {\n \t\treturn 1\n \t}\n \treturn x\n"
+    assert!(
+        preview.stdout.contains(
+            "--- a/p.go\n+++ b/p.go\n@@ -4,9 +4,8 @@\n \tswitch x {\n \tcase 1:\n \t\tx++\n-\t\tbreak\n \t}\n-\tif ok == true {\n+\tif ok {\n \t\treturn 1\n \t}\n \treturn x\n"
+        ) && preview.stdout.contains("--- a/a.js\n+++ b/a.js\n"),
+        "{}",
+        preview.stdout
     );
-    assert_eq!(preview.stderr, "would fix 2 in p.go\n2 fixes would be applied in 1 file\n");
+    assert!(preview.stderr.contains("would fix 2 in p.go\n"), "{}", preview.stderr);
     assert_eq!(project.read("p.go"), GO_STRICT, "a dry run writes nothing");
 
     let agent = project.tx0(&["check", "--format", "agent"]);
-    let found = ids(&agent.stdout);
-    let comparison = &found[1];
+    let line = agent.stdout.lines().find(|l| l.contains("tx0/ts:no-var")).expect("a no-var finding");
+    let comparison = &ids(line)[0];
     let refused = project.tx0(&["fix", "--finding", comparison]);
     assert_eq!(refused.code, Some(2), "{refused:?}");
     assert!(
         refused.stdout.contains(&format!(
-            "not fixed: {comparison}: its fix may change behaviour; apply it with --unsafe if it is right:\n--- a/p.go\n+++ b/p.go\n@@"
+            "not fixed: {comparison}: its fix may change behaviour; apply it with --unsafe if it is right:\n--- a/a.js\n+++ b/a.js\n@@"
         )),
         "an unsafe fix needs --unsafe, as in the fix tool: {}",
         refused.stdout
     );
-    assert_eq!(project.read("p.go"), GO_STRICT);
+    assert_eq!(project.read("a.js"), JS);
     let one = project.tx0(&["fix", "--finding", comparison, "--unsafe"]);
     assert_eq!(one.code, Some(0), "{one:?}");
-    assert_eq!(one.stdout, "fixed 1 in p.go\n1 fix applied in 1 file\n");
-    assert!(project.read("p.go").contains("\tif ok {\n") && project.read("p.go").contains("break"));
+    assert_eq!(one.stdout, "fixed 1 in a.js\n1 fix applied in 1 file\n");
+    assert!(!project.read("a.js").contains("var a") && project.read("p.go").contains("break"));
     let gone = project.tx0(&["fix", "--finding", comparison]);
     assert_eq!(gone.code, Some(2));
     assert!(gone.stderr.contains("no current finding has the id"), "{}", gone.stderr);

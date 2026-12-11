@@ -595,8 +595,9 @@ fn metrics_with_paths_lists_only_the_top_functions() {
 fn fix_reports_what_it_did_not_apply_and_coverage_names_its_parameter() {
     let project = Project::new();
     project.write("tx0.toml", common::ALL_TIER);
-    let go = "package p\n\nfunc f(x int, ok flag) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
+    let go = "package p\n\nfunc f(x int, ok bool) int {\n\tswitch x {\n\tcase 1:\n\t\tx++\n\t\tbreak\n\t}\n\tif ok == true {\n\t\treturn 1\n\t}\n\treturn x\n}\n";
     project.write("p.go", go);
+    project.write("a.js", "var a = 1;\nf(a);\n");
     let check = session(&project, &["mcp"], &[&call(1, "check", "{}")]);
     let findings = array_at(&check[0], "result.structuredContent.findings");
     let with = |kind: &str| {
@@ -610,7 +611,7 @@ fn fix_reports_what_it_did_not_apply_and_coverage_names_its_parameter() {
     };
     let (safe, unsafe_id) = (with("safe"), with("unsafe"));
     let mut replies = session(&project, &["mcp"], &[&call(1, "fix", &format!(r#"{{"id":"{unsafe_id}"}}"#))]);
-    assert_eq!(project.read("p.go"), go, "nothing is written without unsafe: true");
+    assert_eq!(project.read("a.js"), "var a = 1;\nf(a);\n", "nothing is written without unsafe: true");
     replies.extend(session(
         &project,
         &["mcp"],
