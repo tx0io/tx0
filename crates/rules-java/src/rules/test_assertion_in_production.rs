@@ -9,7 +9,8 @@ use super::support::imports;
 /// do not expect, where an exception of the application would say what went wrong.
 ///
 /// Reported is an import of `org.junit`, `org.assertj` or `org.hamcrest` assertions in a
-/// file whose path has no directory or name that marks it as test code.
+/// file whose path has no directory or name that marks it as test code, and that holds no
+/// `@Test` method: a test class kept outside the test directory is still a test.
 pub(crate) struct TestAssertionInProduction(RuleInfo);
 
 impl TestAssertionInProduction {
@@ -41,6 +42,7 @@ impl Rule for TestAssertionInProduction {
             || path.contains("mock")
             || path.contains("fixture")
             || path.contains("bench")
+            || cx.text_has("@Test")
         {
             return;
         }

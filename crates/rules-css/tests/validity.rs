@@ -399,6 +399,8 @@ fn unknown_function() {
         r#"
 .a { color: rbg(0, 0, 0); } /* want "`rbg()` is not a CSS function" */
 .b { color: rgb(0 0 0 / 50%); width: clamp(1rem, 2vw, 3rem); background: color-mix(in srgb, red, blue); }
+.c { color: theme(colors.blue.500); background: -webkit-gradient(linear, left top, left bottom, from(#fff), to(#000)); }
+.d { color: from(#fff); } /* want "`from()` is not a CSS function" */
 "#,
     );
 }

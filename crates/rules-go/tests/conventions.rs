@@ -512,6 +512,14 @@ func once(in chan int) {
 }
 
 #[test]
+fn timer_per_iteration_from_go_1_23() {
+    // Go 1.23 collects a timer nothing refers to; the loop no longer keeps them alive.
+    let text = "package p\n\nimport \"time\"\n\nfunc consume(in chan int) {\n\tfor {\n\t\tselect {\n\t\tcase <-in:\n\t\tcase <-time.After(time.Minute): // want \"a new timer\"\n\t\t\treturn\n\t\t}\n\t}\n}\n";
+    common::example_on("timer-per-iteration", "1.22", text);
+    common::example_on("timer-per-iteration", "1.23", &text.replace(" // want \"a new timer\"", ""));
+}
+
+#[test]
 fn listen_error_ignored() {
     example(
         "listen-error-ignored",

@@ -6,6 +6,8 @@ use crate::syntax::{bool_literal, macro_args, macro_name};
 declare! {
     /// `assert!(true)` checks nothing, and `assert!(false)` always panics, which `panic!` or
     /// `unreachable!` say directly. Either way the assertion is not testing a condition.
+    /// `debug_assert!(false)` is left alone: it stops debug builds where release builds go
+    /// on, which neither macro does.
     ConstantAssertion, "constant-assertion", Recommended, Warning, ["smell"],
     "an assertion's condition is the literal `true` or `false`"
 }
@@ -19,6 +21,9 @@ impl ConstantAssertion {
             }
             let Some(args) = macro_args(call) else { continue };
             let Some(value) = args.first().and_then(|a| bool_literal(*a)) else { continue };
+            if !value && name == "debug_assert" {
+                continue;
+            }
             let message = if value {
                 format!("`{name}!(true)` checks nothing")
             } else {
