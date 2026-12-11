@@ -1,10 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{BINARY_EXPR, CALL_EXPR, NAME, PLUS};
-use tx0_rule::{Context, Rule, Triggers};
+use tx0_rule::{Context, ProjectFile, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::scope::{self, Decl, DeclKind, Scopes, Target};
+use crate::scope::{Decl, DeclKind, Scopes, Target};
+use crate::sql::{Handles, PACKAGE};
 use crate::syntax::{arguments, called, method_call, operator, unparen};
 
 /// `db.Query("SELECT * FROM users WHERE name = '" + name + "'")`: a value spliced into the
@@ -13,7 +14,9 @@ use crate::syntax::{arguments, called, method_call, operator, unparen};
 /// name)`, send the value apart from the statement.
 ///
 /// The method must be `Query`, `QueryRow`, `Exec`, `Prepare` or their `Context` forms, in a
-/// file that imports `database/sql`, and the statement argument a concatenation with a
+/// file that imports `database/sql`, or called on a field or variable that another file of
+/// the package declares with a type of `database/sql`, as `d.db` for a field `db *sql.DB`.
+/// The statement argument a concatenation with a
 /// part that is not constant, or a call of `fmt.Sprintf` with arguments, whose constant
 /// text starts with an SQL keyword such as `SELECT`, `INSERT`, `UPDATE`, `DELETE` or
 /// `WITH`. The statement may also be a local variable declared with such a value, as in
@@ -48,22 +51,36 @@ impl Rule for SqlBuiltFromStrings {
     }
 
     fn triggers(&self) -> Triggers {
-        Triggers::nodes(&[CALL_EXPR]).imports(&["database/sql"])
+        Triggers::nodes(&[CALL_EXPR]).tokens(&[
+            "Query",
+            "QueryRow",
+            "Exec",
+            "Prepare",
+            "QueryContext",
+            "QueryRowContext",
+            "ExecContext",
+            "PrepareContext",
+        ])
+    }
+
+    fn project_file(&self) -> Option<ProjectFile> {
+        Some(PACKAGE)
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if !scope::imports(cx.tree(), b"database/sql") {
+        let handles = Handles::of(cx);
+        if !handles.any() {
             return;
         }
         let scopes = Scopes::of(cx);
         for call in cx.nodes_of(CALL_EXPR) {
-            let Some((_, method)) = method_call(call) else { continue };
+            let Some((receiver, method)) = method_call(call) else { continue };
             let at = match method {
                 b"Query" | b"QueryRow" | b"Exec" | b"Prepare" => 0,
                 b"QueryContext" | b"QueryRowContext" | b"ExecContext" | b"PrepareContext" => 1,
                 _ => continue,
             };
-            if called(&scopes, call).is_some() {
+            if called(&scopes, call).is_some() || !handles.receives(&scopes, receiver) {
                 continue;
             }
             let Some(statement) = arguments(call).get(at).map(|s| unparen(*s)) else { continue };

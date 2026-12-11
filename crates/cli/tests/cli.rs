@@ -275,6 +275,59 @@ fn python_rules_follow_the_oldest_python_of_the_project() {
     assert!(!found("n.py") && found("m.py"), "setup.cfg beside it names one");
 }
 
+/// The rules about `database/sql` know the handles that another file of the package
+/// declares, as a store whose methods are in one file and its `db *sql.DB` in another, and
+/// a change of that declaration checks the files again.
+#[test]
+fn go_sql_rules_know_the_handles_of_the_package() {
+    let fx = Fixture::new();
+    let context = Context {
+        cache: fx.path("cache"),
+        no_cache: false,
+        cache_budget: None,
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    };
+    let found = || -> Vec<String> {
+        let args =
+            ["check".into(), fx.arg("a"), "--tier".into(), "all".into(), "--format".into(), "json".into()];
+        let mut out = Vec::new();
+        let _ = run(&args, &context, &mut out);
+        let rules = ["go:sql-built-from-strings", "go:rows-not-closed", "go:rows-error-unchecked"];
+        let mut found: Vec<String> = String::from_utf8(out)
+            .unwrap()
+            .lines()
+            .filter(|l| l.contains("memo.go"))
+            .flat_map(|l| rules.into_iter().filter(|r| l.contains(&format!("\"tx0/{r}\""))))
+            .map(str::to_owned)
+            .collect();
+        found.sort();
+        found
+    };
+    fx.write(
+        "a/src/db.go",
+        "package store\n\nimport \"database/sql\"\n\ntype DB struct {\n\tdb *sql.DB\n}\n",
+    );
+    fx.write(
+        "a/src/memo.go",
+        "package store\n\nimport \"fmt\"\n\n\
+         func (d *DB) Find(c string) ([]string, error) {\n\
+         \trows, err := d.db.Query(fmt.Sprintf(\"SELECT c FROM m WHERE a = '%s'\", c))\n\
+         \tif err != nil {\n\t\treturn nil, err\n\t}\n\
+         \tvar out []string\n\
+         \tfor rows.Next() {\n\t\tvar s string\n\t\t_ = rows.Scan(&s)\n\t\tout = append(out, s)\n\t}\n\
+         \treturn out, nil\n}\n",
+    );
+    assert_eq!(
+        found(),
+        ["go:rows-error-unchecked", "go:rows-not-closed", "go:sql-built-from-strings"],
+        "a field `db *sql.DB` in another file of the package"
+    );
+    fx.write("a/src/db.go", "package store\n\ntype Index struct{}\n\ntype DB struct {\n\tdb *Index\n}\n");
+    assert!(found().is_empty(), "a field of another type: {:?}", found());
+}
+
 /// JavaScript rules that suggest later syntax follow `engines.node` of the nearest
 /// `package.json` that names it, unless Babel compiles the sources, as a configuration at
 /// the root of a React-like repository shows.
