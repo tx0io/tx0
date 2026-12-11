@@ -8,6 +8,8 @@ use super::info;
 /// Whitespace at the end of a line is invisible in most editors and turns up as noise in
 /// diffs when someone's editor removes it. Lines inside multi-line strings are left alone,
 /// since the whitespace there is part of the value. The fix removes it and is safe.
+///
+/// Migrations that Django wrote are left alone: their layout is Django's.
 pub(crate) struct WhitespaceAtLineEnd(RuleInfo);
 
 impl WhitespaceAtLineEnd {
@@ -38,6 +40,9 @@ impl Rule for WhitespaceAtLineEnd {
         let spaced =
             [" \n", "\t\n", " \r", "\t\r"].iter().any(|p| text.contains(p)) || text.ends_with([' ', '\t']);
         if !spaced {
+            return;
+        }
+        if crate::django_migration(cx) {
             return;
         }
         let tree = cx.tree();

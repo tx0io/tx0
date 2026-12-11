@@ -18,7 +18,7 @@ use crate::scope::{BindingKind, Scopes, Target};
 /// written `import x as x` or `from m import x as x`, which say they re-export, imports
 /// of submodules such as `import a.b`, which are mostly written to load them,
 /// `__future__` imports, and imports directly in a `try` block, which test whether a
-/// module is installed.
+/// module is installed. So are migrations that Django wrote, whose imports are Django's.
 pub(crate) struct UnusedImport(RuleInfo);
 
 impl UnusedImport {
@@ -70,6 +70,9 @@ impl Rule for UnusedImport {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        if crate::django_migration(cx) {
+            return;
+        }
         let path = cx.path();
         if path.ends_with("__init__.py") || path.rsplit_once('.').is_some_and(|(_, e)| e == "pyi") {
             return;
