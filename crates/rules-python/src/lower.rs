@@ -1181,7 +1181,7 @@ impl<'s, 'a> Fn<'s, 'a> {
         // capitals, an allow-list as the literal one above.
         let named = match right.kind() {
             NAME => Some(right.text()),
-            ATTRIBUTE_EXPR => right.child_token(IDENT).map(|t| t.text()),
+            ATTRIBUTE_EXPR => right.child_token(IDENT).map(tx0_syntax::SyntaxToken::text),
             _ => None,
         };
         if membership

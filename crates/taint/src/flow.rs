@@ -603,6 +603,63 @@ impl<'a, L: Lang> Analysis<'a, L> {
 
     fn find_guards(&mut self) {
         let mut found: Vec<(ValueId, u16)> = Vec::new();
+        let parts_of_url = self.url_guards(&mut found);
+        // The values a branch tests, as they are or negated.
+        let mut tests: HashSet<ValueId> = HashSet::new();
+        for (_, block) in self.sites() {
+            if let Terminator::Branch { cond, .. } = &block.term {
+                tests.extend(self.tests_of(*cond));
+            }
+        }
+        let mut untested: HashSet<ValueId> = HashSet::new();
+        for (call, _) in self.calls() {
+            let parts = self.parts(call);
+            let rows = self.rows(&parts);
+            // `is_safe_url(x)`, `validatePath(x)`: a check of the project or a library
+            // no model describes, named for what it checks.
+            if rows.is_empty() {
+                let name = parts.selector.or(parts.static_symbol).unwrap_or("");
+                let name = name.rsplit(['.', ':', '|', '\\', '/']).next().unwrap_or(name);
+                if checks_by_name(name) {
+                    // Only a check whose answer is tested says the same of a repeated call:
+                    // `store.FindSafely(db, r.FormValue("name"))` checks nothing for others.
+                    let tested = self.body.list(call.dsts).first().is_some_and(|d| tests.contains(d));
+                    if !tested {
+                        untested.extend(parts.args.iter().copied());
+                    }
+                    found.extend(parts.args.iter().map(|&v| (v, Kinds::ALL.0)));
+                }
+            }
+            for row in rows {
+                match &row.action {
+                    Action::Guard(pos, kinds) => {
+                        found.extend(parts.values(*pos).into_iter().map(|v| (v, kinds.0)));
+                    }
+                    Action::Disarm(kinds) => self.disarmed |= kinds.0,
+                    _ => {}
+                }
+            }
+            // `"a".equals(x)` and `x.equals("a")`: an allow-list check.
+            if matches!(parts.selector, Some("equals" | "equalsIgnoreCase"))
+                && let (Some(r), [arg]) = (parts.receiver, parts.args)
+            {
+                if self.non_empty_string(r) {
+                    found.push((*arg, Kinds::ALL.0));
+                } else if self.non_empty_string(*arg) {
+                    found.push((r, Kinds::ALL.0));
+                }
+            }
+        }
+        self.branch_guards(&parts_of_url, &mut found);
+        self.share_guards(&mut found, &untested);
+        for (v, kinds) in found {
+            self.guard(v, kinds, 0);
+        }
+    }
+
+    /// The checks of a URL by its parts and form, into `found`; and the values that are a
+    /// part of a parsed URL, such as its host.
+    fn url_guards(&mut self, found: &mut Vec<(ValueId, u16)>) -> Vec<ValueId> {
         let url_kinds = Kinds::REDIRECT.0 | Kinds::URL.0;
         // The host of a parsed URL, `urlparse(u).hostname`, `u.Hostname()`,
         // `uri.getHost()`: a check of it is a check of the URL.
@@ -660,52 +717,12 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 _ => {}
             }
         }
-        // The values a branch tests, as they are or negated.
-        let mut tests: HashSet<ValueId> = HashSet::new();
-        for (_, block) in self.sites() {
-            if let Terminator::Branch { cond, .. } = &block.term {
-                tests.extend(self.tests_of(*cond));
-            }
-        }
-        let mut untested: HashSet<ValueId> = HashSet::new();
-        for (call, _) in self.calls() {
-            let parts = self.parts(call);
-            let rows = self.rows(&parts);
-            // `is_safe_url(x)`, `validatePath(x)`: a check of the project or a library
-            // no model describes, named for what it checks.
-            if rows.is_empty() {
-                let name = parts.selector.or(parts.static_symbol).unwrap_or("");
-                let name = name.rsplit(['.', ':', '|', '\\', '/']).next().unwrap_or(name);
-                if checks_by_name(name) {
-                    // Only a check whose answer is tested says the same of a repeated call:
-                    // `store.FindSafely(db, r.FormValue("name"))` checks nothing for others.
-                    let tested = self.body.list(call.dsts).first().is_some_and(|d| tests.contains(d));
-                    if !tested {
-                        untested.extend(parts.args.iter().copied());
-                    }
-                    found.extend(parts.args.iter().map(|&v| (v, Kinds::ALL.0)));
-                }
-            }
-            for row in rows {
-                match &row.action {
-                    Action::Guard(pos, kinds) => {
-                        found.extend(parts.values(*pos).into_iter().map(|v| (v, kinds.0)));
-                    }
-                    Action::Disarm(kinds) => self.disarmed |= kinds.0,
-                    _ => {}
-                }
-            }
-            // `"a".equals(x)` and `x.equals("a")`: an allow-list check.
-            if matches!(parts.selector, Some("equals" | "equalsIgnoreCase"))
-                && let (Some(r), [arg]) = (parts.receiver, parts.args)
-            {
-                if self.non_empty_string(r) {
-                    found.push((*arg, Kinds::ALL.0));
-                } else if self.non_empty_string(*arg) {
-                    found.push((r, Kinds::ALL.0));
-                }
-            }
-        }
+        parts_of_url
+    }
+
+    /// The checks that branches and switches make, into `found`.
+    fn branch_guards(&self, parts_of_url: &[ValueId], found: &mut Vec<(ValueId, u16)>) {
+        let url_kinds = Kinds::REDIRECT.0 | Kinds::URL.0;
         for (_, block) in self.sites() {
             match &block.term {
                 Terminator::Branch { cond, .. } => {
@@ -741,6 +758,11 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 _ => {}
             }
         }
+    }
+
+    /// The same value read or called again after its check, added to `found`; the
+    /// arguments of `untested` checks are not shared with repeated calls.
+    fn share_guards(&self, found: &mut Vec<(ValueId, u16)>, untested: &HashSet<ValueId>) {
         // `req.query.page` read again after its check is the same value.
         if found.iter().any(|(v, _)| self.access_path(*v).is_some()) {
             let mut same: HashMap<(ValueId, Vec<tx0_ir::Sym>), Vec<ValueId>> = HashMap::new();
@@ -779,9 +801,6 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 .flat_map(|(vs, k)| vs.iter().map(move |&w| (w, k)))
                 .collect();
             found.extend(more);
-        }
-        for (v, kinds) in found {
-            self.guard(v, kinds, 0);
         }
     }
 

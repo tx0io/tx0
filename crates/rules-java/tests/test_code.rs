@@ -54,7 +54,7 @@ fn test_assertion_in_a_test_class_outside_the_test_directory() {
     // A JUnit class under src/main is still a test.
     example(
         "test-library-in-main-code",
-        r#"
+        r"
 import static org.junit.Assert.assertTrue;
 import org.junit.Test;
 
@@ -64,7 +64,7 @@ class Checks {
     assertTrue(true);
   }
 }
-"#,
+",
     );
 }
 
