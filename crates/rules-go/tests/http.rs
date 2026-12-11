@@ -75,6 +75,28 @@ func ok(w http.ResponseWriter, r *http.Request) {
 	w.Header().Add("X-Id", "1")
 	w.Write([]byte("ok"))
 }
+
+// An informational status goes out ahead of the response, which is not started yet.
+func hints(w http.ResponseWriter, r *http.Request) {
+	w.Header().Add("Link", "</style.css>; rel=preload")
+	w.WriteHeader(http.StatusEarlyHints)
+	w.Header().Set("Content-Type", "text/css")
+	w.WriteHeader(103)
+	w.Header().Set("X-Id", "2")
+	w.Write([]byte("body"))
+}
+
+// Trailers are set after the body on purpose.
+func trailers(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Trailer", "X-Checksum, X-Count")
+	w.WriteHeader(http.StatusOK)
+	w.Write([]byte("body"))
+	w.Header().Set("X-Checksum", "abc")
+	w.Header().Set("x-count", "1")
+	w.Header().Set(http.TrailerPrefix+"X-Late", "1")
+	w.Header().Set("Trailer:X-Other", "1")
+	w.Header().Set("X-Not-Announced", "1") // want "the header is set after the response was started and is not sent"
+}
 "#,
     );
 }
@@ -90,6 +112,11 @@ import "net/http"
 func save(w http.ResponseWriter, r *http.Request, err error) {
 	w.WriteHeader(http.StatusOK)
 	w.WriteHeader(http.StatusInternalServerError) // want "the status was already written; this call has no effect"
+}
+
+func early(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusEarlyHints)
+	w.WriteHeader(http.StatusOK)
 }
 
 func once(w http.ResponseWriter, r *http.Request, err error) {

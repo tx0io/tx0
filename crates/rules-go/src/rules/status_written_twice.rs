@@ -45,6 +45,13 @@ fn writes_status<'a>(scopes: &Scopes<'_>, stmt: SyntaxNode<'a>) -> Option<Syntax
     }
     let call = statement_call(stmt)?;
     let (writer, b"WriteHeader") = method_call(call)? else { return None };
+    // An informational status (1xx) goes out ahead of the final one.
+    if crate::syntax::arguments(call)
+        .first()
+        .is_some_and(|s| super::header_set_after_write::informational(*s))
+    {
+        return None;
+    }
     response_writer(scopes, writer).then_some(unparen(writer))
 }
 
