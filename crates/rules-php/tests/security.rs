@@ -193,6 +193,68 @@ function cart()
     );
 }
 
+/// Data whose `hash_hmac` signature matched the one the request sent was signed with the
+/// key, in each form of the check; a hash of other data, or a check that does not leave,
+/// verifies nothing.
+#[test]
+fn unserialize_after_a_signature_check() {
+    example(
+        "unserialize-from-request",
+        r#"<?php
+const KEY = 'k';
+function resume($request)
+{
+    $payload = (string) $request->input('state');
+    if (!hash_equals(hash_hmac('sha256', $payload, config('app.key')), (string) $request->input('mac'))) {
+        abort(403);
+    }
+    return unserialize($payload);
+}
+function thrown()
+{
+    $blob = base64_decode($_POST['state']);
+    $expected = hash_hmac('sha256', $blob, KEY);
+    if (!hash_equals($expected, $_POST['sig'])) {
+        throw new RuntimeException('bad signature');
+    }
+    return unserialize($blob);
+}
+function positive()
+{
+    $blob = $_COOKIE['state'];
+    if (hash_equals(hash_hmac('sha256', $blob, KEY), $_COOKIE['sig'])) {
+        return unserialize($blob);
+    }
+    return null;
+}
+function compared()
+{
+    $blob = $_COOKIE['state'];
+    if (hash_hmac('sha256', $blob, KEY) !== $_COOKIE['sig']) {
+        exit;
+    }
+    return unserialize($blob);
+}
+function other_data()
+{
+    $blob = $_COOKIE['state'];
+    if (!hash_equals(hash_hmac('sha256', $_COOKIE['id'], KEY), $_COOKIE['sig'])) {
+        exit;
+    }
+    return unserialize($blob); // want "request input from `$_COOKIE` reaches the unserialized data"
+}
+function not_left()
+{
+    $blob = $_COOKIE['state'];
+    if (!hash_equals(hash_hmac('sha256', $blob, KEY), $_COOKIE['sig'])) {
+        error_log('bad signature');
+    }
+    return unserialize($blob); // want "request input from `$_COOKIE` reaches the unserialized data"
+}
+"#,
+    );
+}
+
 #[test]
 fn echo_request_input() {
     example(

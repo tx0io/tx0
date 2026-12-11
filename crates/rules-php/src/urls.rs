@@ -86,11 +86,13 @@ fn deciding<'a>(
                 }
             }
             Part::Value(node) => {
-                // `$url = 'myapp://open/' . $id; redirect()->away($url);`
+                // `$url = 'myapp://open/' . $id; redirect()->away($url);`, for a variable
+                // that carries input where it is used, not one a condition checked.
                 if written.is_empty()
                     && after_value.is_none()
                     && depth > 0
                     && let Some(value) = crate::syntax::only_assignment(node)
+                    && is_input(node)
                 {
                     return deciding(value, prefix, is_input, fixed, depth - 1);
                 }
