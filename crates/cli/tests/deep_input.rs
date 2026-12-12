@@ -171,6 +171,17 @@ fn survives(pack: &LanguagePack, path: &str, texts: Texts) {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
+/// A function of one `if` and `terms - 1` `else if` branches, as in generated dispatch code.
+/// Each `else if` nests the next one, so the chain is a tree `terms` levels deep.
+fn else_if_chain(head: &str, tail: &str, terms: usize) -> String {
+    let mut out = format!("{head}  if (a == 0) {{ return 0; }}\n");
+    for i in 1..terms {
+        let _ = writeln!(out, "  else if (a == {i}) {{ return {i}; }}");
+    }
+    out.push_str(tail);
+    out
+}
+
 fn binary_chains(operators: &[&str], terms: usize, wrap: impl Fn(&str) -> String) -> Vec<(String, String)> {
     operators.iter().map(|op| (format!("`{op}` chain"), wrap(&chain("a", op, terms)))).collect()
 }
@@ -187,6 +198,7 @@ fn c_rules_survive_long_chains() {
         texts.push(("indexes".into(), wrap(&postfix_chain("p", "[0]", n))));
         texts.push(("members".into(), wrap(&postfix_chain("a", ".b", n))));
         texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        texts.push(("else if chain".into(), else_if_chain("int f(int a) {\n", "  return -1;\n}\n", n)));
         texts
     });
 }
@@ -218,6 +230,8 @@ fn java_rules_survive_long_chains() {
         texts.push(("fields".into(), wrap(&postfix_chain("a", ".b", n))));
         texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]", n))));
         texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        let (head, tail) = ("class A {\n  int f(int a) {\n", "  return -1;\n  }\n}\n");
+        texts.push(("else if chain".into(), else_if_chain(head, tail, n)));
         texts
     });
 }
@@ -258,6 +272,7 @@ fn javascript_and_typescript_rules_survive_long_chains() {
             texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()", n))));
             texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]", n))));
             texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+            texts.push(("else if chain".into(), else_if_chain("function f(a) {\n", "  return -1;\n}\n", n)));
             texts
         });
     }
@@ -339,6 +354,7 @@ fn cpp_rules_survive_long_chains() {
         texts.push(("indexes".into(), wrap(&postfix_chain("p", "[0]", n))));
         texts.push(("members".into(), wrap(&postfix_chain("a", ".b", n))));
         texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        texts.push(("else if chain".into(), else_if_chain("int f(int a) {\n", "  return -1;\n}\n", n)));
         texts
     });
 }
