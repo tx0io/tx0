@@ -40,3 +40,23 @@ def names_only(cursor, session, table, schema, lock, offset):
 "#,
     );
 }
+
+/// Identifiers quoted by `quote_identifier` and lists of them are fixed (sqlite-utils).
+#[test]
+fn sql_formatted_before_execution_with_quoted_identifiers() {
+    example(
+        "sql-formatted-before-execution",
+        r#"
+def quote_identifier(name):
+    return '"' + name.replace('"', '""') + '"'
+
+
+def delete(db, table, pks, pk_values, where):
+    wheres = [f"{quote_identifier(pk_name)} = ?" for pk_name in pks]
+    sql = "delete from {} where {wheres}".format(quote_identifier(table), wheres=" and ".join(wheres))
+    db.execute(sql, pk_values)
+    raw = "delete from {} where {}".format(quote_identifier(table), where)
+    db.execute(raw)  # want "this query was built with `str.format` before it is run"
+"#,
+    );
+}

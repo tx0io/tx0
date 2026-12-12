@@ -56,3 +56,25 @@ async def find(session, name, table):
 "#,
     );
 }
+
+/// Random table names, numbers from parameters typed `int` and a dialect's placeholders
+/// are fixed (sqlite-utils, lnbits).
+#[test]
+fn sql_built_from_strings_with_fixed_parts() {
+    example(
+        "sql-built-from-strings",
+        r#"
+import secrets
+
+
+def probe(conn, db, table, column, common_limit: int = 10, label: str = "x"):
+    table_name = f"t{secrets.token_hex(16)}"
+    conn.execute(f"create table {table_name} (id integer primary key, name text)")
+    conn.execute(f"insert into {table_name} (id, name) values (1, 'one')")
+    conn.execute(f"select a from t order by a limit {common_limit}")
+    conn.execute(f"UPDATE wallets SET updated_at = {db.timestamp_placeholder('now')} WHERE id = :w")
+    conn.execute(f"select a from t where b = '{label}'")  # want "this query is built with an f-string"
+    conn.execute(f"UPDATE w SET a = {db.timestamp_placeholder(label)} WHERE id = 1")  # want "this query is built with an f-string"
+"#,
+    );
+}
