@@ -8,6 +8,10 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Changed
 
+- `python:sql-query-from-request` and `python:request-value-in-command` move from tier
+  `recommended` to `strict`, so the checks of an agent no longer show them as hints. On real
+  code 2 of 112 and 1 of 7 judged findings were real: most SQL findings were SQLAlchemy
+  statements passed to `execute`, or `execute` methods of objects that run no SQL.
 - `java:hardcoded-credential` moves from tier `recommended` to `strict`: 2 of 18 judged
   findings on real code were real credentials; the others were names, keys of settings or
   sample values.

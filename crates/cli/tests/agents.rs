@@ -1469,9 +1469,9 @@ fn minified_scripts_are_skipped_with_a_note() {
     assert!(!many.stdout.contains("static/b1.js is minified"), "{}", many.stdout);
 }
 
-/// A Flask handler whose input reaches a shell, and a helper that runs a command built from
-/// its parameter, which no input reaches.
-const FLASK_SHELL: &str = "import subprocess\n\nfrom flask import Flask, request\n\napp = Flask(__name__)\n\n\n@app.route(\"/ping\")\ndef ping():\n    host = request.args.get(\"host\")\n    return subprocess.check_output(\"ping -c 1 \" + host, shell=True)\n\n\ndef listing(directory):\n    return subprocess.check_output(\"ls \" + directory, shell=True)\n";
+/// A Flask handler whose input is run as code, and a helper that runs code from its
+/// parameter, which no input reaches.
+const FLASK_EVAL: &str = "from flask import Flask, request\n\napp = Flask(__name__)\n\n\n@app.route(\"/calc\")\ndef calc():\n    expr = request.args.get(\"expr\")\n    return str(eval(expr))\n\n\ndef compute(expression):\n    return eval(expression)\n";
 
 /// The rules that follow input, as the hook runs them when asked to.
 const DEEP: &[&str] = &["--use", "security:recommended:deep"];
@@ -1479,7 +1479,7 @@ const DEEP: &[&str] = &["--use", "security:recommended:deep"];
 #[test]
 fn a_flow_and_a_pattern_on_the_same_sink_are_one_finding() {
     let project = Project::new();
-    project.write("app.py", FLASK_SHELL);
+    project.write("app.py", FLASK_EVAL);
     let run = project.tx0(&[&["check", "--format", "json", "--max-findings", "0"], DEEP].concat());
     let rules: Vec<(String, u64)> = run
         .stdout
@@ -1489,13 +1489,13 @@ fn a_flow_and_a_pattern_on_the_same_sink_are_one_finding() {
             (str_at(&finding, "rule").to_owned(), u64_at(&finding, "range.start_line"))
         })
         .collect();
-    assert!(rules.contains(&("tx0/python:request-value-in-command".to_owned(), 11)), "{rules:?}");
+    assert!(rules.contains(&("tx0/python:request-value-evaluated".to_owned(), 9)), "{rules:?}");
     assert!(
-        !rules.contains(&("tx0/python:subprocess-shell".to_owned(), 11)),
+        !rules.contains(&("tx0/python:eval-exec".to_owned(), 9)),
         "the flow from the request says more than the pattern on the same call: {rules:?}"
     );
     assert!(
-        rules.contains(&("tx0/python:subprocess-shell".to_owned(), 15)),
+        rules.contains(&("tx0/python:eval-exec".to_owned(), 13)),
         "a pattern with no flow on its sink stays: {rules:?}"
     );
     let again = project.tx0(&[&["check", "--format", "json", "--max-findings", "0"], DEEP].concat());
@@ -1508,16 +1508,16 @@ fn findings_that_follow_values_are_not_new_after_an_edit_elsewhere() {
         return;
     }
     let project = Project::new();
-    project.write("app.py", FLASK_SHELL);
+    project.write("app.py", FLASK_EVAL);
     committed(&project);
     // Lines added above move the finding; it is the one that was committed.
-    project.write("app.py", format!("import os\nimport sys\n# edited\n{FLASK_SHELL}"));
+    project.write("app.py", format!("import os\nimport sys\n# edited\n{FLASK_EVAL}"));
     let hook = project.tx0(&[&["hook", "--block", "low"], DEEP, &["app.py"]].concat());
     assert_eq!(hook.code, Some(0), "{hook:?}");
     assert!(hook.stdout.is_empty() && hook.stderr.is_empty(), "{hook:?}");
     let changed = project.tx0(&[&["check", "--format", "agent", "--changed"], DEEP].concat());
     assert_eq!(changed.code, Some(0), "{changed:?}");
-    assert!(!changed.stdout.contains("request-value-in-command"), "{}", changed.stdout);
+    assert!(!changed.stdout.contains("request-value-evaluated"), "{}", changed.stdout);
 
     // With a session, the note before the edit is the base.
     let payload = format!(
@@ -1526,7 +1526,7 @@ fn findings_that_follow_values_are_not_new_after_an_edit_elsewhere() {
     );
     let before = project.tx0_with_input(&[&["hook", "--before"], DEEP].concat(), payload.as_bytes());
     assert_eq!(before.code, Some(0), "{before:?}");
-    project.write("app.py", format!("import os\nimport sys\n# edited again\n{FLASK_SHELL}"));
+    project.write("app.py", format!("import os\nimport sys\n# edited again\n{FLASK_EVAL}"));
     let after = project.tx0_with_input(&[&["hook", "--block", "low"], DEEP].concat(), payload.as_bytes());
     assert_eq!(after.code, Some(0), "{after:?}");
     assert!(after.stdout.is_empty() && after.stderr.is_empty(), "{after:?}");
@@ -1534,15 +1534,15 @@ fn findings_that_follow_values_are_not_new_after_an_edit_elsewhere() {
     // A new flow is new.
     project.write(
         "app.py",
-        FLASK_SHELL.replace(
-            "def listing(directory):",
-            "@app.route(\"/ls\")\ndef listing():\n    directory = request.args[\"d\"]",
+        FLASK_EVAL.replace(
+            "def compute(expression):",
+            "@app.route(\"/compute\")\ndef compute():\n    expression = request.args[\"e\"]",
         ),
     );
     let new = project.tx0_with_input(&[&["hook", "--block", "low"], DEEP].concat(), payload.as_bytes());
     assert_eq!(new.code, Some(2), "{new:?}");
     assert!(new.stderr.contains("1 new problem"), "{}", new.stderr);
-    assert!(new.stderr.contains("tx0/python:request-value-in-command"), "{}", new.stderr);
+    assert!(new.stderr.contains("tx0/python:request-value-evaluated"), "{}", new.stderr);
 }
 
 /// The rules of the findings a report of the agent format lists, in order.
@@ -1561,12 +1561,12 @@ fn the_checks_of_an_agent_show_the_same_security_hints_and_tx0_check_does_not() 
     let project = Project::new();
     project.write("app.py", "from flask import Flask\n\napp = Flask(__name__)\n");
     committed(&project);
-    project.write("app.py", FLASK_SHELL);
+    project.write("app.py", FLASK_EVAL);
 
     let hook = project.tx0(&["hook", "app.py"]);
     assert_eq!(hook.code, Some(0), "hints do not block: {hook:?}");
     let from_hook = listed_rules(&hook.stdout);
-    assert!(from_hook.contains(&"tx0/python:request-value-in-command".to_owned()), "{}", hook.stdout);
+    assert!(from_hook.contains(&"tx0/python:request-value-evaluated".to_owned()), "{}", hook.stdout);
     assert!(hook.stdout.contains("hints"), "{}", hook.stdout);
 
     let call = r#"{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"check_changed","arguments":{"since":"HEAD"}}}"#;
@@ -1581,11 +1581,11 @@ fn the_checks_of_an_agent_show_the_same_security_hints_and_tx0_check_does_not() 
         assert!(changed.stdout.contains(rule.as_str()), "{rule}: {}", changed.stdout);
     }
     let plain = project.tx0(&["check", "--changed", "--format", "agent"]);
-    assert!(!plain.stdout.contains("request-value-in-command"), "{}", plain.stdout);
+    assert!(!plain.stdout.contains("request-value-evaluated"), "{}", plain.stdout);
 
     let check = project.tx0(&["check", "--format", "agent"]);
     assert!(
-        !check.stdout.contains("request-value-in-command") && !check.stdout.contains("subprocess-shell"),
+        !check.stdout.contains("request-value-evaluated") && !check.stdout.contains("eval-exec"),
         "a check of the tree runs the configured tier only: {}",
         check.stdout
     );
@@ -1593,10 +1593,10 @@ fn the_checks_of_an_agent_show_the_same_security_hints_and_tx0_check_does_not() 
     project.write("tx0.toml", "[hook]\nsecurity-hints = false\n");
     let off = project.tx0(&["hook", "app.py"]);
     assert_eq!(off.code, Some(0), "{off:?}");
-    assert!(!off.stdout.contains("request-value-in-command"), "{}", off.stdout);
+    assert!(!off.stdout.contains("request-value-evaluated"), "{}", off.stdout);
     project.write("tx0.toml", "profile = \"ci\"\n");
     let profile = project.tx0(&["hook", "app.py"]);
-    assert!(profile.stdout.contains("request-value-in-command"), "ci runs it by itself: {}", profile.stdout);
+    assert!(profile.stdout.contains("request-value-evaluated"), "ci runs it by itself: {}", profile.stdout);
 }
 
 #[test]
@@ -1649,19 +1649,19 @@ fn the_ids_of_security_hints_work_with_explain_fix_and_suppress() {
     let project = Project::new();
     project.write("app.py", "from flask import Flask\n\napp = Flask(__name__)\n");
     committed(&project);
-    project.write("app.py", FLASK_SHELL);
+    project.write("app.py", FLASK_EVAL);
     let hook = project.tx0(&["hook", "app.py"]);
     assert_eq!(hook.code, Some(0), "{hook:?}");
     let line = hook
         .stdout
         .lines()
-        .find(|l| l.contains("tx0/python:request-value-in-command"))
+        .find(|l| l.contains("tx0/python:request-value-evaluated"))
         .unwrap_or_else(|| panic!("{}", hook.stdout));
     let id = line.split_whitespace().next().unwrap().to_owned();
 
     let explain = project.tx0(&["explain", &id]);
     assert_eq!(explain.code, Some(0), "{explain:?}");
-    assert!(explain.stdout.contains("tx0/python:request-value-in-command"), "{}", explain.stdout);
+    assert!(explain.stdout.contains("tx0/python:request-value-evaluated"), "{}", explain.stdout);
 
     let fix = project.tx0(&["fix", "--finding", &id]);
     assert!(
@@ -1670,11 +1670,11 @@ fn the_ids_of_security_hints_work_with_explain_fix_and_suppress() {
     );
     assert!(format!("{}{}", fix.stdout, fix.stderr).contains("no fix"), "{fix:?}");
 
-    let suppress = project.tx0(&["suppress", &id, "--reason", "the host is checked by the proxy"]);
+    let suppress = project.tx0(&["suppress", &id, "--reason", "only administrators reach this route"]);
     assert_eq!(suppress.code, Some(0), "{suppress:?}");
     assert!(suppress.stdout.starts_with(&format!("suppressed {id} at app.py:")), "{}", suppress.stdout);
     let after = project.tx0(&["hook", "app.py"]);
-    assert!(!after.stdout.contains("request-value-in-command"), "{}", after.stdout);
+    assert!(!after.stdout.contains("request-value-evaluated"), "{}", after.stdout);
     assert!(!after.stdout.contains("matches no finding"), "{}", after.stdout);
 }
 
@@ -1686,24 +1686,24 @@ fn the_ids_of_hints_from_check_changed_work_with_explain_fix_and_suppress() {
     let project = Project::new();
     project.write("app.py", "from flask import Flask\n\napp = Flask(__name__)\n");
     committed(&project);
-    project.write("app.py", FLASK_SHELL);
+    project.write("app.py", FLASK_EVAL);
     let changed = project.tx0(&["check", "--changed", "--hints", "--format", "agent"]);
     let line = changed
         .stdout
         .lines()
-        .find(|l| l.contains("tx0/python:request-value-in-command"))
+        .find(|l| l.contains("tx0/python:request-value-evaluated"))
         .unwrap_or_else(|| panic!("{changed:?}"));
     let id = line.split_whitespace().next().unwrap().to_owned();
 
     let explain = project.tx0(&["explain", &id]);
     assert_eq!(explain.code, Some(0), "{explain:?}");
-    assert!(explain.stdout.contains("tx0/python:request-value-in-command"), "{}", explain.stdout);
+    assert!(explain.stdout.contains("tx0/python:request-value-evaluated"), "{}", explain.stdout);
     let fix = project.tx0(&["fix", "--finding", &id]);
     assert!(format!("{}{}", fix.stdout, fix.stderr).contains("no fix"), "{fix:?}");
-    let suppress = project.tx0(&["suppress", &id, "--reason", "the host is checked by the proxy"]);
+    let suppress = project.tx0(&["suppress", &id, "--reason", "only administrators reach this route"]);
     assert_eq!(suppress.code, Some(0), "{suppress:?}");
     let after = project.tx0(&["check", "--changed", "--hints", "--format", "agent"]);
-    assert!(!after.stdout.contains("request-value-in-command"), "{}", after.stdout);
+    assert!(!after.stdout.contains("request-value-evaluated"), "{}", after.stdout);
 }
 
 #[test]
