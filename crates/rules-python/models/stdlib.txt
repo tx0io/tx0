@@ -205,6 +205,9 @@ sink         *.read_text                   receiver path
 sink         *.write_text                  receiver path
 sink         *.read_bytes                  receiver path
 sink         *.write_bytes                 receiver path
+# A file object made from data in memory is opened as it is, not at a path.
+sanitize     io.BytesIO                    path
+sanitize     io.StringIO                   path
 sink         builtins.open                 arg0 path
 sink         io.open                       arg0 path
 sink         codecs.open                   arg0 path
