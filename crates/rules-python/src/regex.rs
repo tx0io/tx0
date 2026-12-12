@@ -530,7 +530,7 @@ pub(crate) struct Pattern<'a> {
     pub(crate) verbose: bool,
     /// What [`read`] finds in the pattern; nothing for one in verbose mode.
     pub(crate) findings: Vec<Finding>,
-    /// The flags given to the call, by their inline letters: `i`, `m`, `s`.
+    /// The flags given to the call, by their inline letters: `i`, `m`, `s`, `a`.
     pub(crate) flags: String,
 }
 
@@ -644,6 +644,7 @@ fn flag_letters(scopes: &Scopes<'_>, flags: SyntaxNode<'_>) -> String {
         "I" | "IGNORECASE" => "i",
         "M" | "MULTILINE" => "m",
         "S" | "DOTALL" => "s",
+        "A" | "ASCII" => "a",
         _ => "",
     }
     .to_owned()
