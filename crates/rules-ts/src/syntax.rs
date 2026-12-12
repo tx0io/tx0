@@ -508,8 +508,22 @@ pub(crate) fn completes(stmt: SyntaxNode<'_>) -> bool {
         return statements(stmt).all(completes);
     }
     if kind == IF_STMT {
-        let branches: Vec<SyntaxNode<'_>> = stmt.children().skip(1).collect();
-        return branches.len() < 2 || branches.iter().any(|b| completes(*b));
+        // An `else if` chain nests each `if` in the one before, so it is followed in a loop:
+        // recursion would take a frame per branch.
+        let mut link = stmt;
+        loop {
+            let branches: Vec<SyntaxNode<'_>> = link.children().skip(1).collect();
+            let Some((&last, others)) = branches.split_last().filter(|_| branches.len() >= 2) else {
+                return true;
+            };
+            if others.iter().any(|b| completes(*b)) {
+                return true;
+            }
+            if last.kind() != IF_STMT {
+                return completes(last);
+            }
+            link = last;
+        }
     }
     if kind == TRY_STMT {
         if stmt.child(FINALLY_CLAUSE).and_then(|f| f.child(BLOCK)).is_some_and(|b| !completes(b)) {
