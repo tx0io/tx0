@@ -113,9 +113,19 @@ rule!(
                     // Images are named with a registry, a path or a tag; stages by plain words.
                     let image_like = value.contains(['/', ':', '.', '@', '$']);
                     if name == "from" && !value.is_empty() && !image_like && !build.is_stage(&value, index) {
-                        let later = build.stages[index..]
+                        let lower = value.to_ascii_lowercase();
+                        let later =
+                            build.stages[index..].iter().any(|s| s.alias.as_deref() == Some(lower.as_str()));
+                        // A bare word is also a valid image name, such as `busybox` or `rust`:
+                        // only a stage index, or a name a typo away from a stage, is a mistake.
+                        let typo = build
+                            .stages
                             .iter()
-                            .any(|s| s.alias.as_deref() == Some(value.to_ascii_lowercase().as_str()));
+                            .filter_map(|s| s.alias.as_deref())
+                            .any(|alias| near(alias, &lower));
+                        if !later && !typo && !lower.bytes().all(|b| b.is_ascii_digit()) {
+                            continue;
+                        }
                         let why = if later { "is defined only later" } else { "is not defined" };
                         cx.report(
                             flag,
@@ -152,6 +162,36 @@ rule!(
         }
     }
 );
+
+/// Whether two names differ by at most one edit or swap of neighbours (two for longer
+/// names): a typo.
+fn near(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    let limit = if a.len().min(b.len()) >= 6 { 2 } else { 1 };
+    if a.len().abs_diff(b.len()) > limit || a.len() > 64 || b.len() > 64 {
+        return false;
+    }
+    // Edit distance with swaps of neighbouring letters, over the whole table.
+    let width = b.len() + 1;
+    let mut d = vec![0usize; (a.len() + 1) * width];
+    for i in 0..=a.len() {
+        for j in 0..=b.len() {
+            d[i * width + j] = if i == 0 || j == 0 {
+                i + j
+            } else {
+                let cost = usize::from(a[i - 1] != b[j - 1]);
+                let mut best = (d[(i - 1) * width + j] + 1)
+                    .min(d[i * width + j - 1] + 1)
+                    .min(d[(i - 1) * width + j - 1] + cost);
+                if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                    best = best.min(d[(i - 2) * width + j - 2] + 1);
+                }
+                best
+            };
+        }
+    }
+    d[a.len() * width + b.len()] <= limit
+}
 
 fn valid_port(word: &str) -> bool {
     let (ports, protocol) = word.split_once('/').unwrap_or((word, "tcp"));

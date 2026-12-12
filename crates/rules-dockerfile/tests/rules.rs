@@ -139,7 +139,7 @@ fn instructions_that_do_not_take_effect() {
     );
     example(
         "copy-from-unknown-stage",
-        "FROM golang:1.22 AS build\nFROM debian:12\nCOPY --from=build /a /a\n# want \"stage `bulid` is not defined\"\nCOPY --from=bulid /b /b\nCOPY --from=nginx:latest /c /c\nCOPY --from=0 /d /d\n",
+        "FROM golang:1.22 AS build\nFROM debian:12\nCOPY --from=build /a /a\n# want \"stage `bulid` is not defined\"\nCOPY --from=bulid /b /b\nCOPY --from=nginx:latest /c /c\nCOPY --from=0 /d /d\nCOPY --from=busybox /bin/busybox /bin/\nCOPY --from=rust /usr/local/cargo /cargo\n",
     );
     example(
         "duplicate-stage-name",
