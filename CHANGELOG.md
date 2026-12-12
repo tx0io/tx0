@@ -480,7 +480,7 @@ section it wrote into AGENTS.md and CLAUDE.md.
 - `ts:nosql-operator-from-request` follows request fields held in constants, as
   `const { email } = req.body`.
 
-## 0.1.2 - 2026-12-01
+## 0.1.2 - 2026-12-02
 
 4847 rules: 1077 in `default` (the same as before), 1774 more in `recommended`, 1338 more
 in `strict` and 658 more in `all`. This release fixes what agent sessions on real
