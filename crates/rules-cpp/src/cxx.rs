@@ -224,7 +224,7 @@ pub(crate) fn contains(haystack: &str, needle: &[u8]) -> bool {
 
 /// The function definition or lambda whose body holds a node.
 pub(crate) fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    node.ancestors().find(|a| a.kind() == FUNCTION_DEF || a.kind() == LAMBDA_EXPR)
+    tx0_syntax::shape::nearest(node, &[FUNCTION_DEF, LAMBDA_EXPR])
 }
 
 /// The function declarator of a function definition or member declaration.

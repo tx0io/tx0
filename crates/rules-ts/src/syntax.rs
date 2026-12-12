@@ -757,7 +757,7 @@ pub(crate) fn previous_sibling(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
 
 /// The innermost function around a node, as listed in [`FUNCTIONS`].
 pub(crate) fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    node.ancestors().find(|a| FUNCTIONS.contains(&a.kind()))
+    tx0_syntax::shape::nearest(node, &FUNCTIONS)
 }
 
 /// Whether the value of an expression is thrown away, because it is a statement of its

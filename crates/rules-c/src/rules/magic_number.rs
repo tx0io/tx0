@@ -86,10 +86,12 @@ impl Rule for MagicNumber {
             if !compared {
                 continue;
             }
-            let named = literal.ancestors().any(|a| {
-                [INIT_DECLARATOR, ENUMERATOR, ARRAY_DECLARATOR, FIELD_DECLARATOR, CASE_LABEL, STATIC_ASSERT]
-                    .contains(&a.kind())
-            }) || literal.parent().is_some_and(|p| p.kind() == INDEX_EXPR);
+            let named = tx0_syntax::shape::nearest(
+                literal,
+                &[INIT_DECLARATOR, ENUMERATOR, ARRAY_DECLARATOR, FIELD_DECLARATOR, CASE_LABEL, STATIC_ASSERT],
+            )
+            .is_some()
+                || literal.parent().is_some_and(|p| p.kind() == INDEX_EXPR);
             if named || !super::as_written(&scopes, literal) {
                 continue;
             }

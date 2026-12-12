@@ -1,14 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_go::kind::{
-    ARG_LIST, CALL_EXPR, DEFER_STMT, EXPR_LIST, FUNC_DECL, FUNC_LIT, IDENT, NAME, SELECTOR_EXPR,
-    SHORT_VAR_DECL,
-};
+use tx0_go::kind::{ARG_LIST, CALL_EXPR, DEFER_STMT, EXPR_LIST, IDENT, NAME, SELECTOR_EXPR, SHORT_VAR_DECL};
 use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{SyntaxNode, SyntaxToken, TokenId};
 
 use super::info;
 use crate::scope::{self, Decl, Scopes, Target};
-use crate::syntax::unparen;
+use crate::syntax::{enclosing_function, unparen};
 
 /// `defer f.Close()` for a file that the same function creates or opens for writing and
 /// then writes to. The error of `Close` is lost, and it is where some file systems report
@@ -122,10 +119,6 @@ fn method_called_on(name: SyntaxNode<'_>) -> Option<&[u8]> {
     let selector = name.parent().filter(|p| p.kind() == SELECTOR_EXPR)?;
     selector.parent().filter(|c| c.kind() == CALL_EXPR && c.first_child() == Some(selector))?;
     Some(selector.child_token(IDENT)?.text())
-}
-
-fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    node.ancestors().find(|n| n.kind() == FUNC_DECL || n.kind() == FUNC_LIT)
 }
 
 /// How a declaration `f, ... := os.Create(...)` or `os.OpenFile(...)`, whose first name

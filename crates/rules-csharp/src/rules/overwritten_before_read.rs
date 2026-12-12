@@ -1,9 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_csharp::kind::{BLOCK, EXPR_STMT, NAME_REF, TRY_STMT};
+use tx0_csharp::kind::{BLOCK, EXPR_STMT, NAME_REF};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{BODIES, is_local, mentions, operation, unparen};
+use crate::syntax::{is_local, mentions, operation, tried_blocks, unparen};
 
 use super::info;
 
@@ -40,8 +40,10 @@ impl Rule for OverwrittenBeforeRead {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        let mut protected = None;
         for block in cx.nodes_of(BLOCK) {
-            if in_try(block) {
+            let tree = cx.tree();
+            if protected.get_or_insert_with(|| tried_blocks(tree))[block.id().0 as usize] {
                 continue;
             }
             let mut previous: Option<SyntaxNode<'_>> = None;
@@ -61,18 +63,6 @@ impl Rule for OverwrittenBeforeRead {
             }
         }
     }
-}
-
-/// Whether a block is in the protected part of a `try`, within the same body.
-fn in_try(block: SyntaxNode<'_>) -> bool {
-    let mut child = block;
-    for ancestor in block.ancestors().take_while(|a| !BODIES.contains(&a.kind())) {
-        if ancestor.kind() == TRY_STMT && child.kind() == BLOCK {
-            return true;
-        }
-        child = ancestor;
-    }
-    false
 }
 
 /// The assignment `name = value` that a statement consists of.

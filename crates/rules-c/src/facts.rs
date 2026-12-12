@@ -23,7 +23,7 @@ pub(crate) fn name_of(token: SyntaxToken<'_>) -> String {
 
 /// The function definition a node is in.
 pub(crate) fn function_of(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    node.ancestors().find(|a| a.kind() == FUNCTION_DEF)
+    tx0_syntax::shape::nearest(node, &[FUNCTION_DEF])
 }
 
 /// The value of an integer constant expression written with integer and character

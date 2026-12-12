@@ -57,6 +57,7 @@ impl Rule for MagicNumber {
 
     fn check(&self, cx: &mut Context<'_>) {
         let mut found = Vec::new();
+        let mut exempt_at = None;
         for literal in cx.nodes_of(LITERAL) {
             let Some(token) = literal.first_token() else { continue };
             if (token.kind() != INT_LITERAL && token.kind() != FLOAT_LITERAL) || plain(token.text()) {
@@ -65,7 +66,8 @@ impl Rule for MagicNumber {
             let negative =
                 literal.parent().filter(|p| p.kind() == PREFIX_EXPR && p.child_token(MINUS).is_some());
             let number = negative.unwrap_or(literal);
-            if !exempt(number) {
+            let tree = cx.tree();
+            if !exempt_at.get_or_insert_with(|| exempt(tree))[number.id().0 as usize] {
                 found.push(number);
             }
         }
@@ -111,42 +113,47 @@ fn plain(text: &[u8]) -> bool {
     PLAIN.contains(&value)
 }
 
-/// Whether a number stands where numbers are customary, or where it gets a name anyway.
-fn exempt(number: SyntaxNode<'_>) -> bool {
-    let mut child = number;
-    for a in number.ancestors() {
-        let kind = a.kind();
-        if [ANNOTATION, SWITCH_LABEL, ENUM_CONSTANT, DIM_EXPR, ARRAY_INIT].contains(&kind) {
-            return true;
-        }
-        if kind == BINARY_EXPR
-            && operation(a).is_some_and(|o| {
-                o.right == child && matches!(o.operator, "<<" | ">>" | ">>>" | "&" | "|" | "^")
-            })
-        {
-            return true;
-        }
-        if kind == DECLARATOR
-            && a.parent()
-                .filter(|p| p.kind() == FIELD_DECL || p.kind() == LOCAL_VAR_DECL)
-                .is_some_and(|d| has_modifier(d, FINAL_KW))
-        {
-            return true;
-        }
-        if kind == ARG_LIST && child.parent() == Some(a) {
-            let owner = a.parent();
-            if owner.is_some_and(|o| o.kind() == NEW_EXPR && makes_container(o))
-                || owner.and_then(Call::of).is_some_and(|c| assertion(c.name.text()))
-            {
-                return true;
-            }
-        }
-        if kind == METHOD_DECL {
-            return name_of(a) == Some("hashCode");
-        }
-        child = a;
+/// For every node, by node id, whether a number there stands where numbers are customary,
+/// or where it gets a name anyway: the answer for a node is that of its parent unless the
+/// parent settles it, so one pass over the tree answers for all, where a walk up from each
+/// number would take time in the square of an `else if` chain.
+fn exempt(tree: &tx0_syntax::SyntaxTree) -> Vec<bool> {
+    tx0_syntax::shape::inherited(tree, false, |child, &above| {
+        child.parent().is_some_and(|a| settles(a, child).unwrap_or(above))
+    })
+}
+
+/// Whether `a`, the parent of `child`, makes a number in `child` exempt or not, if it decides.
+fn settles(a: SyntaxNode<'_>, child: SyntaxNode<'_>) -> Option<bool> {
+    let kind = a.kind();
+    if [ANNOTATION, SWITCH_LABEL, ENUM_CONSTANT, DIM_EXPR, ARRAY_INIT].contains(&kind) {
+        return Some(true);
     }
-    false
+    if kind == BINARY_EXPR
+        && operation(a)
+            .is_some_and(|o| o.right == child && matches!(o.operator, "<<" | ">>" | ">>>" | "&" | "|" | "^"))
+    {
+        return Some(true);
+    }
+    if kind == DECLARATOR
+        && a.parent()
+            .filter(|p| p.kind() == FIELD_DECL || p.kind() == LOCAL_VAR_DECL)
+            .is_some_and(|d| has_modifier(d, FINAL_KW))
+    {
+        return Some(true);
+    }
+    if kind == ARG_LIST {
+        let owner = a.parent();
+        if owner.is_some_and(|o| o.kind() == NEW_EXPR && makes_container(o))
+            || owner.and_then(Call::of).is_some_and(|c| assertion(c.name.text()))
+        {
+            return Some(true);
+        }
+    }
+    if kind == METHOD_DECL {
+        return Some(name_of(a) == Some("hashCode"));
+    }
+    None
 }
 
 /// Whether an instance creation makes a collection, buffer, stream or builder, whose number

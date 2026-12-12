@@ -297,7 +297,7 @@ pub(crate) fn plain_name(node: SyntaxNode<'_>) -> Option<String> {
 
 /// The function, method, closure or arrow function a node is in.
 pub(crate) fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    node.ancestors().find(|a| FUNCTIONS.contains(&a.kind()))
+    shape::nearest(node, &FUNCTIONS)
 }
 
 /// The function or method a node is in, past closures and arrow functions, unless a class

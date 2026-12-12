@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_csharp::kind::{ASSIGN_EXPR, BLOCK, BRACKETED_ARG_LIST, ELEMENT_ACCESS, EXPR_STMT, TRY_STMT};
+use tx0_csharp::kind::{ASSIGN_EXPR, BLOCK, BRACKETED_ARG_LIST, ELEMENT_ACCESS, EXPR_STMT};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{BODIES, in_test_code, may_vary, operation, same_tokens, unparen};
+use crate::syntax::{in_test_code, may_vary, operation, same_tokens, tried_blocks, unparen};
 
 /// `map[key] = a;` followed by `map[key] = b;` replaces the first value before anything can
 /// read it: the first statement does nothing but evaluate its value. Usually one of the keys
@@ -39,8 +39,10 @@ impl Rule for OverwrittenEntry {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
+        let mut protected = None;
         for block in cx.nodes_of(BLOCK) {
-            if in_try(block) {
+            let tree = cx.tree();
+            if protected.get_or_insert_with(|| tried_blocks(tree))[block.id().0 as usize] {
                 continue;
             }
             let mut previous: Option<(SyntaxNode<'_>, SyntaxNode<'_>)> = None;
@@ -88,16 +90,4 @@ fn reads(assignment: SyntaxNode<'_>, target: SyntaxNode<'_>) -> bool {
     let Some(receiver) = target.first_child() else { return true };
     let Some(op) = operation(assignment) else { return true };
     op.right.descendants().any(|n| n.kind() == receiver.kind() && same_tokens(n, receiver))
-}
-
-/// Whether a block is in the protected part of a `try`, within the same body.
-fn in_try(block: SyntaxNode<'_>) -> bool {
-    let mut child = block;
-    for ancestor in block.ancestors().take_while(|a| !BODIES.contains(&a.kind())) {
-        if ancestor.kind() == TRY_STMT && child.kind() == BLOCK {
-            return true;
-        }
-        child = ancestor;
-    }
-    false
 }

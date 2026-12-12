@@ -62,7 +62,6 @@ fn measured_functions<'a>(
 
 /// Whether `node` belongs to `function` itself and not to a function or class nested in it.
 fn owned_by(node: SyntaxNode<'_>, function: SyntaxNode<'_>) -> bool {
-    node.ancestors()
-        .find(|a| matches!(a.kind(), FUN_DECL | CLASS_BODY | OBJECT_LITERAL))
+    tx0_syntax::shape::nearest(node, &[FUN_DECL, CLASS_BODY, OBJECT_LITERAL])
         .is_some_and(|a| a.id() == function.id())
 }

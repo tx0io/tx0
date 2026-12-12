@@ -56,14 +56,23 @@ impl Rule for DeepNesting {
             USING_STMT,
         ];
         let max = usize::try_from(cx.integer("max_depth")).unwrap_or(usize::MAX);
+        // For every node, the statements of NESTING above it within its body, counted in one
+        // pass: a walk up from each statement would take time in the square of an `else if`
+        // chain.
+        let mut above: Option<Vec<usize>> = None;
         for kind in NESTING {
             for stmt in cx.nodes_of(kind) {
-                let depth = 1 + stmt
-                    .ancestors()
-                    .take_while(|a| !BODIES.contains(&a.kind()))
-                    .filter(|a| NESTING.contains(&a.kind()))
-                    .filter(|a| !(a.kind() == IF_STMT && stmt.kind() == IF_STMT && is_else_if(*a, stmt)))
-                    .count();
+                let tree = cx.tree();
+                let above = above.get_or_insert_with(|| {
+                    tx0_syntax::shape::inherited(tree, 0, |node, &count| match node.parent() {
+                        Some(parent) if BODIES.contains(&parent.kind()) => 0,
+                        Some(parent) => count + usize::from(NESTING.contains(&parent.kind())),
+                        None => 0,
+                    })
+                });
+                let else_if = stmt.kind() == IF_STMT
+                    && stmt.parent().is_some_and(|p| p.kind() == IF_STMT && is_else_if(p, stmt));
+                let depth = 1 + above[stmt.id().0 as usize] - usize::from(else_if);
                 if depth == max + 1 {
                     let keyword = stmt
                         .first_token()

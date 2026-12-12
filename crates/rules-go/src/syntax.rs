@@ -234,7 +234,7 @@ pub(crate) fn method_call(call: SyntaxNode<'_>) -> Option<(SyntaxNode<'_>, &[u8]
 
 /// The function declaration or literal that a node is inside of.
 pub(crate) fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    node.ancestors().find(|n| n.kind() == FUNC_DECL || n.kind() == FUNC_LIT)
+    tx0_syntax::shape::nearest(node, &[FUNC_DECL, FUNC_LIT])
 }
 
 /// The value of an integer literal, in any base and with underscores, unless it does not
