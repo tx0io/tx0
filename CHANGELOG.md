@@ -58,8 +58,8 @@ Notable changes to tx0 are listed here. The format follows
   and patterns with `re.ASCII`; `python:sql-built-from-strings` and
   `python:sql-formatted-before-execution` take names from `secrets.token_hex`, `int`
   parameters and placeholder helpers for fixed parts; `ts:void-discards-value` leaves
-  statement and arrow-body `void` alone; `ts:async-describe-callback` leaves `node:test`
-  suites alone; `ts:trailing-undefined-argument` leaves sole arguments, assertions and
+  statement and arrow-body `void` alone; `ts:async-describe-callback` leaves suites alone
+  in files that import `node:test`; `ts:trailing-undefined-argument` leaves sole arguments, assertions and
   setters alone; `ts:sort-without-comparator` leaves more arrays of strings alone;
   `css:ignored-by-display` leaves replaced elements such as `img` and `input` alone.
 - XML files with Django, Jinja, Hugo or ERB tags are no longer checked for well-formedness,
