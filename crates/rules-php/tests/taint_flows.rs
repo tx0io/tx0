@@ -135,3 +135,43 @@ function render_title($title) {
         ],
     );
 }
+
+/// `query` of an object the code made with `new` of a class that is no database client,
+/// as WordPress's `WP_Term_Query`, takes arguments, not SQL; `PDO` and `mysqli` still take SQL.
+#[test]
+fn sql_query_from_request_on_constructed_objects() {
+    project_example(
+        "sql-query-from-request",
+        &[
+            (
+                "public/terms.php",
+                r#"<?php
+require __DIR__ . '/../lib/terms.php';
+
+echo count(get_terms(array('search' => $_GET['s'])));
+echo count(run_sql($_GET['q'])); // want "input reaches the text of an SQL query through `pdo.query`"
+echo count(run_mysqli($_GET['q'])); // want "input reaches the text of an SQL query through `mysqli.query`"
+"#,
+            ),
+            (
+                "lib/terms.php",
+                r#"<?php
+function get_terms($args = array()) {
+    $term_query = new WP_Term_Query();
+    return $term_query->query($args);
+}
+
+function run_sql($text) {
+    $pdo = new PDO('sqlite:app.db');
+    return $pdo->query($text)->fetchAll();
+}
+
+function run_mysqli($text) {
+    $db = new mysqli('localhost', 'app', 'secret', 'app');
+    return $db->query($text);
+}
+"#,
+            ),
+        ],
+    );
+}
