@@ -268,8 +268,10 @@ clean        subprocess.call
 clean        subprocess.check_call
 
 # SQL text.
-sink         *.execute                     arg0 sql  if:arg0:sql
-sink         *.executemany                 arg0 sql  if:arg0:sql
+# A method `execute` of any value runs SQL only when it is given text: a statement object of
+# SQLAlchemy, or a job, task or command of some other library, is none.
+sink         *.execute                     arg0 sql  if:arg0:sql-text
+sink         *.executemany                 arg0 sql  if:arg0:sql-text
 sink         *.executescript               arg0 sql
 sink         *.exec_driver_sql             arg0 sql
 sink         *.raw                         arg0 sql

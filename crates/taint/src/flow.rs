@@ -357,7 +357,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
         let mut rows = Vec::new();
         for key in &parts.keys {
             models.matching(key, parts.args.len(), &mut rows);
-            rows.retain(|r| r.conditions.iter().all(|c| self.holds(c, parts.args, parts.ty.is_some())));
+            rows.retain(|r| r.conditions.iter().all(|c| self.holds(c, parts.args, parts.ty.as_deref())));
             if !rows.is_empty() {
                 break;
             }
@@ -365,9 +365,10 @@ impl<'a, L: Lang> Analysis<'a, L> {
         rows
     }
 
-    /// Whether a condition of a row holds for a call; `typed` says whether the type of
-    /// the receiver is known.
-    fn holds(&self, condition: &Condition, args: &[ValueId], typed: bool) -> bool {
+    /// Whether a condition of a row holds for a call; `ty` is the type of the receiver, if
+    /// known.
+    fn holds(&self, condition: &Condition, args: &[ValueId], ty: Option<&str>) -> bool {
+        let typed = ty.is_some();
         let constant = |i: u16| match args.get(usize::from(i)).and_then(|&a| self.body.constant(a)) {
             Some(Constant::Str(s)) => Some(String::from_utf8_lossy(s).into_owned()),
             _ => None,
@@ -391,6 +392,10 @@ impl<'a, L: Lang> Analysis<'a, L> {
                     _ => !self.awaited(a),
                 }
             }
+            // A method of a class of the project is analysed as it is written.
+            Condition::SqlText(i) => {
+                !ty.is_some_and(|t| t.starts_with(':')) && args.get(usize::from(*i)).is_some_and(|&a| self.sql_text(a))
+            }
             Condition::Sql(i) => {
                 let Some(&a) = args.get(usize::from(*i)) else { return false };
                 match self.body.def_inst(a) {
@@ -405,6 +410,33 @@ impl<'a, L: Lang> Analysis<'a, L> {
                     },
                 }
             }
+        }
+    }
+
+    /// Whether `v` is the text of an SQL query, see [`Condition::SqlText`].
+    fn sql_text(&self, v: ValueId) -> bool {
+        let named = |name: &str| {
+            let lower = name.to_ascii_lowercase();
+            lower.contains("sql") || lower.contains("query")
+        };
+        match self.body.def_inst(v) {
+            Some(Inst::Op { op: OpKind::Add | OpKind::Rem, .. }) => self.built_as_sql(v, 0),
+            Some(Inst::Call(_)) if self.formatted(v).is_some() => self.built_as_sql(v, 0),
+            // `cursor.execute(build_sql(...))`; not a method such as `session.query(User)`.
+            Some(Inst::Call(Call { callee: Callee::Static(sym), .. })) => {
+                let name = self.body.symbol(*sym);
+                named(name.rsplit(['.', ':', '|', '/']).next().unwrap_or(name))
+            }
+            _ => match self.body.constant(v) {
+                Some(Constant::Str(s)) => reads_as_sql(s),
+                Some(_) => false,
+                None => {
+                    self.tag(v).is_some_and(|t| matches!(&**t, "str" | "builtins.str"))
+                        || entry_param(self.body, v)
+                            .and_then(|i| self.body.params.get(i as usize))
+                            .is_some_and(|p| named(self.body.symbol(p.name)))
+                }
+            },
         }
     }
 
