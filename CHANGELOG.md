@@ -12,6 +12,11 @@ Notable changes to tx0 are listed here. The format follows
   `recommended` to `strict`, so the checks of an agent no longer show them as hints. On real
   code 2 of 112 and 1 of 7 judged findings were real: most SQL findings were SQLAlchemy
   statements passed to `execute`, or `execute` methods of objects that run no SQL.
+- `python:sql-query-from-request`: a method `execute` or `executemany` of a value of unknown
+  type is a sink only when it is given SQL text (built from a constant that reads as SQL, a
+  `str`, or a parameter or function result named for SQL). SQLAlchemy statements, as
+  `session.execute(build_upsert_stmt(...))` in Airflow, and jobs or commands of other
+  libraries are no longer reported.
 - `java:hardcoded-credential` moves from tier `recommended` to `strict`: 2 of 18 judged
   findings on real code were real credentials; the others were names, keys of settings or
   sample values.

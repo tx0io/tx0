@@ -63,19 +63,79 @@ def through_models():
 import sqlite3
 
 
-def query(name):
+def user_sql(name):
     return "SELECT * FROM users WHERE name = '" + name + "'"
 
 
 def find_user(name):
     cursor = sqlite3.connect("app.db").cursor()
-    return cursor.execute(query(name)).fetchall()
+    return cursor.execute(user_sql(name)).fetchall()
 
 
 def find_page(page):
     cursor = sqlite3.connect("app.db").cursor()
     return cursor.execute("SELECT * FROM users LIMIT 20 OFFSET " + str(page)).fetchall()
 "#,
+            ),
+        ],
+    );
+}
+
+/// A method `execute` of any value is a sink only for text: statements that a function of
+/// the project builds, as Airflow's `build_upsert_stmt`, jobs and commands of other
+/// libraries are none. A parameter named for SQL text and a `str` stay text.
+#[test]
+fn execute_of_any_value_takes_text_only() {
+    project_example(
+        "sql-query-from-request",
+        &[
+            (
+                "app/views.py",
+                r#"
+from flask import Flask, request
+
+from .db import build_candidate_query, build_upsert_stmt, run_sql, run_typed
+
+app = Flask(__name__)
+
+
+class StartRunningQuery:
+    def execute(self, sql, trans_id):
+        return sql, trans_id
+
+
+@app.route("/upsert")
+def upsert(session, jobs):
+    key = request.args.get("key", "")
+    session.execute(build_upsert_stmt("variable", {"key": key}))
+    session.execute(build_candidate_query(key))
+    jobs.execute(key)
+    StartRunningQuery().execute(request.data.decode(), 1)
+    run_typed(key)  # want "input reaches the text of an SQL query through `execute`"
+    return run_sql("SELECT * FROM t WHERE key = '" + key + "'")  # want "input reaches the text of an SQL query through `execute`"
+"#,
+            ),
+            (
+                "app/db.py",
+                r"
+from sqlalchemy import insert
+
+
+def build_upsert_stmt(table, values):
+    return insert(table).values(**values)
+
+
+def build_candidate_query(key):
+    return insert(key)
+
+
+def run_sql(sql, connection=None):
+    return connection.execute(sql)
+
+
+def run_typed(key: str, connection=None):
+    return connection.execute(key)
+",
             ),
         ],
     );
