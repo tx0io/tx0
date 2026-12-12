@@ -103,6 +103,16 @@ void get(int &out) {
   std::lock_guard<std::mutex> guard(m);
   out = value;
 }
+
+void wait_for(std::condition_variable &cv, bool &ready) {
+  std::unique_lock<std::mutex> lk(m);
+  lk.unlock();
+  cv.notify_one();
+  lk.lock();
+  auto other = std::unique_lock(m, std::defer_lock);
+  other.lock();
+  other.unlock();
+}
 "#,
     );
 }
