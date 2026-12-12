@@ -10,8 +10,9 @@ use tx0_java::kind::{CATCH_CLAUSE, NAME, PARAM};
 ///
 /// Reported is a `catch` parameter other than `_` that the clause never reads.
 ///
-/// Files whose build file (`pom.xml`, `build.gradle` or `build.gradle.kts`) compiles for a
-/// Java before 22 are left alone.
+/// Only files whose build file (`pom.xml`, `build.gradle` or `build.gradle.kts`) is known
+/// to compile for Java 22 or later are checked: before, `_` does not compile, and a version
+/// set in a parent build file or a toolchain is often not seen.
 pub(crate) struct UnusedCatchParameter(RuleInfo);
 
 impl UnusedCatchParameter {
@@ -43,7 +44,7 @@ impl Rule for UnusedCatchParameter {
 
     fn check(&self, cx: &mut Context<'_>) {
         // `_` came with Java 22.
-        if crate::version::before(cx, 22) {
+        if !crate::version::at_least(cx, 22) {
             return;
         }
         let occurrences = super::support::Occurrences::of(cx);
