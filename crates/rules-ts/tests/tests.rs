@@ -337,6 +337,9 @@ fn async_describe_callback_under_vitest() {
     assert_eq!(count(&node, None), 0);
     let required = format!("const {{ describe }} = require('node:test');\n{text}");
     assert_eq!(count(&required, None), 0);
+    // A Mocha spec that requires `node:test` inside a test, as a value (node-red).
+    let inside = format!("{text}\nit(\"loads\", function () {{\n  require(\"node:test\");\n}});\n");
+    assert_eq!(count(&inside, None), 1);
 }
 
 #[test]

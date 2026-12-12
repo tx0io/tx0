@@ -149,9 +149,9 @@ impl Rule for AsyncDescribeCallback {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if crate::syntax::imports_module(cx, |spec| {
-            spec == "vitest" || spec.starts_with("vitest/") || spec == "node:test"
-        }) {
+        if crate::syntax::imports_module(cx, |spec| spec == "vitest" || spec.starts_with("vitest/"))
+            || uses_node_test(cx)
+        {
             return;
         }
         // Asked once, at the first async suite callback, as most files have none.
@@ -179,6 +179,26 @@ impl Rule for AsyncDescribeCallback {
             .emit();
         }
     }
+}
+
+/// Whether the file takes its test functions from `node:test`: with `import`, or with a
+/// `require` outside of any function. A `require("node:test")` inside a test is a value the
+/// test looks at (node-red's module loader specs, which run on Mocha), not the runner.
+fn uses_node_test(cx: &Context<'_>) -> bool {
+    use tx0_ts::kind::{ARG_LIST, CALL_EXPR, IMPORT_DECL, STRING};
+    let node_test = |t: tx0_syntax::SyntaxToken<'_>| {
+        t.kind() == STRING && crate::syntax::string_value(t.text()).is_some_and(|s| s == "node:test")
+    };
+    cx.nodes_of(IMPORT_DECL).filter_map(|d| d.child_token(STRING)).any(node_test)
+        || cx.nodes_of(CALL_EXPR).any(|call| {
+            call.first_child().is_some_and(|callee| callee.text() == b"require")
+                && call
+                    .child(ARG_LIST)
+                    .and_then(tx0_syntax::SyntaxNode::first_child)
+                    .and_then(tx0_syntax::SyntaxNode::first_token)
+                    .is_some_and(node_test)
+                && crate::syntax::enclosing_function(call).is_none()
+        })
 }
 
 #[cfg(test)]
