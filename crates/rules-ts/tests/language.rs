@@ -279,8 +279,10 @@ fn void_discards_value() {
         "void-discards-value",
         r#"
 export function start(run: () => Promise<void>) {
-  void run(); // want "`void` discards this value"
-  return void 0;
+  void run();
+  const later = () => void run();
+  const value = void run(); // want "`void` discards this value"
+  return [void 0, later, value];
 }
 "#,
     );
