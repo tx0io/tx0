@@ -679,7 +679,6 @@ func Describe(link string) string {
     );
 }
 
-
 /// A context type of the project's own that holds the request, as goatcounter's, gives
 /// input from the methods that read it, in its own file and in another file of the
 /// package; a method that returns a constant or the database handle gives none.
