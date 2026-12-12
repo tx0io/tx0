@@ -590,6 +590,30 @@ mod whole_object_fallback_argument;
 mod wide_union_type;
 mod write_only_collection;
 
+/// Rules that would read a Vue single-file component wrongly: the template uses what the
+/// script declares or imports, so a name the script does not use is not unused; and the
+/// layout of the lines of the file, their length, tabs and trailing spaces, is mostly the
+/// layout of the template and the styles.
+const NOT_FOR_COMPONENTS: &[&str] = &[
+    "unused-import",
+    "unused-local",
+    "long-line",
+    "tab-indentation",
+    "invisible-line-end-spaces",
+    "no-newline-at-end",
+];
+
+/// The rules of the pack that run on the script blocks of Vue single-file components.
+#[must_use]
+pub(crate) fn for_components() -> Vec<Box<dyn Rule>> {
+    let mut rules = all();
+    rules.retain(|r| {
+        let id = &r.info().id;
+        !NOT_FOR_COMPONENTS.iter().any(|n| id.strip_prefix("tx0/ts:") == Some(n))
+    });
+    rules
+}
+
 /// Every rule of the pack.
 #[must_use]
 #[allow(clippy::too_many_lines, reason = "a list with one line per rule")]

@@ -23,6 +23,7 @@ mod lower;
 mod regex;
 mod rules;
 pub mod scope;
+mod sfc;
 mod summary;
 mod syntax;
 mod taint;
@@ -30,10 +31,29 @@ mod version;
 
 pub use rules::all as rules;
 
-/// The packs for JavaScript, TypeScript and TypeScript with JSX, with all their rules.
+/// The packs for JavaScript, TypeScript, TypeScript with JSX and the script blocks of Vue
+/// single-file components, with all their rules.
 #[must_use]
 pub fn packs() -> Vec<LanguagePack> {
-    [Dialect::JAVASCRIPT, Dialect::TYPESCRIPT, Dialect::TSX].into_iter().map(pack).collect()
+    let mut packs: Vec<LanguagePack> =
+        [Dialect::JAVASCRIPT, Dialect::TYPESCRIPT, Dialect::TSX].into_iter().map(pack).collect();
+    packs.push(vue_pack());
+    packs
+}
+
+/// The pack for Vue single-file components: their script blocks, read as the language
+/// their `lang` attribute names (see [`sfc`]), with the rules that do not need to see the
+/// template.
+#[must_use]
+pub fn vue_pack() -> LanguagePack {
+    LanguagePack {
+        language: &tx0_ts::VUE,
+        extensions: &["vue"],
+        parse: parse_vue,
+        comments: tx0_rule::comments::C_LIKE,
+        rules: tx0_rule::Rules::lazy(rules::for_components),
+        ..pack(Dialect::TYPESCRIPT)
+    }
 }
 
 /// The pack for the files of a dialect, with all rules. Declaration files are parsed as
@@ -90,6 +110,11 @@ fn parse_typescript(text: &[u8]) -> SyntaxTree {
 
 fn parse_tsx(text: &[u8]) -> SyntaxTree {
     tx0_ts::parse(text, Dialect::TSX)
+}
+
+fn parse_vue(text: &[u8]) -> SyntaxTree {
+    let scripts = sfc::scripts(text);
+    tx0_ts::parse(&sfc::masked(text, &scripts.blocks), scripts.dialect)
 }
 
 /// The pack of a dialect with only the given rules, for tests.

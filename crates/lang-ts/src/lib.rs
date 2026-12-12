@@ -141,6 +141,9 @@ pub static TYPESCRIPT: Language = language("typescript");
 /// TypeScript with JSX.
 pub static TSX: Language = language("tsx");
 
+/// The script blocks of Vue single-file components, read as JavaScript or TypeScript.
+pub static VUE: Language = language("vue");
+
 const fn language(name: &'static str) -> Language {
     Language {
         name,
