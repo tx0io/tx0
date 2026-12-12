@@ -429,3 +429,52 @@ exports.list = async (req, res) => {
         )],
     );
 }
+
+/// A function of the project that answers a check of its argument is a check where its
+/// answer is tested, also negated. The values of one request share its origin, so the
+/// check holds for a value a function gets as a parameter, not for one read from `req`.
+#[test]
+fn checks_in_functions_of_the_project() {
+    project_example(
+        "open-redirect",
+        &[
+            (
+                "server.ts",
+                r#"
+import express, { Response } from "express";
+import { isRelative } from "./links";
+
+const app = express();
+
+function back(res: Response, next: string) {
+  if (!isRelative(next)) {
+    return res.redirect("/");
+  }
+  res.redirect(next);
+}
+
+function away(res: Response, next: string) {
+  isRelative(next);
+  res.redirect(next); // want "input reaches a redirect target through `express.Response.redirect`"
+}
+
+app.get("/done", (req, res) => {
+  back(res, String(req.query.next));
+});
+
+app.get("/away", (req, res) => {
+  away(res, String(req.query.next));
+});
+"#,
+            ),
+            (
+                "links.ts",
+                r#"
+export function isRelative(u: string): boolean {
+  return u.startsWith("/") && !u.startsWith("//");
+}
+"#,
+            ),
+        ],
+    );
+}

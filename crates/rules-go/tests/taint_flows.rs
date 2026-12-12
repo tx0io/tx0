@@ -595,3 +595,86 @@ func probe(c model.WebContext) {
         )],
     );
 }
+
+/// A function of the project that answers a check of its parameter is a check where its
+/// answer is tested; one that only looks at the value is none.
+#[test]
+fn checks_in_functions_of_the_project() {
+    project_example(
+        "open-redirect",
+        &[
+            (
+                "web/login.go",
+                r#"package web
+
+import (
+	"net/http"
+
+	"example.com/app/urllib"
+)
+
+func done(w http.ResponseWriter, r *http.Request) {
+	u := r.FormValue("next")
+	if u != "" && urllib.IsRelativePath(u) {
+		http.Redirect(w, r, u, http.StatusFound)
+	}
+}
+
+func checked(w http.ResponseWriter, r *http.Request) {
+	u := r.FormValue("next")
+	if err := urllib.Validate(u); err != nil {
+		return
+	}
+	http.Redirect(w, r, u, http.StatusFound)
+}
+
+func untested(w http.ResponseWriter, r *http.Request) {
+	u := r.FormValue("next")
+	urllib.IsRelativePath(u)
+	http.Redirect(w, r, u, http.StatusFound) // want "input reaches a redirect target through `http.Redirect`"
+}
+
+func described(w http.ResponseWriter, r *http.Request) {
+	u := r.FormValue("next")
+	if urllib.Describe(u) == "relative" {
+		http.Redirect(w, r, r.FormValue("other"), http.StatusFound) // want "input reaches a redirect target through `http.Redirect`"
+	}
+}
+"#,
+            ),
+            (
+                "urllib/url.go",
+                r#"package urllib
+
+import (
+	"errors"
+	"net/url"
+	"strings"
+)
+
+func IsRelativePath(link string) bool {
+	u, err := url.Parse(link)
+	if err != nil {
+		return false
+	}
+	return !u.IsAbs()
+}
+
+func Validate(link string) error {
+	if strings.HasPrefix(link, "//") {
+		return errors.New("absolute")
+	}
+	return nil
+}
+
+func Describe(link string) string {
+	if strings.HasPrefix(link, "//") {
+		return "absolute"
+	}
+	return "relative"
+}
+"#,
+            ),
+        ],
+    );
+}

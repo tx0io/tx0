@@ -71,6 +71,21 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Fixed
 
+- Taint rules, every language: a function of the project that checks its parameter is a
+  check for its callers. Where the caller tests the answer, as `if (!isSafeRedirect(u))
+  return`, or the function throws when the check fails, as `validatePath(p)`, the value it
+  was given is clean for what the function checks (a host against an allow-list,
+  `IsAbs`, `startsWith("//")`, a full match of a pattern, a check named for what it checks),
+  through any number of files. A value read from a request that is input as a whole, such
+  as `req.query.next` in an untyped Express handler, is covered only where a function gets
+  it as a parameter. `String.matches` and `re.fullmatch` with a constant pattern count as
+  checks.
+- Redirects to the site itself are no longer open redirects: `new URL(path, base)` with a
+  path that starts with a fixed path keeps the host of the base, and the host header,
+  `req.hostname`, `req.protocol`, the origin of `new URL(req.url)` or `request.nextUrl` and
+  a clone of `request.nextUrl` name this site.
+- `sql-query-from-request`: an object or array literal, such as the options of an ORM's
+  `query({ where })`, is not the text of a query.
 - `python:generator-fixture-without-cleanup` no longer reports a fixture that ends with
   `yield from`: the generator it hands over to may clean up after the test, which `return`
   would skip.
