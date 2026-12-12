@@ -426,11 +426,13 @@ fn accepts(cx: &mut ProjectContext<'_>, t: TypeId, member: &str, args: &[String]
             continue;
         }
         declared = true;
-        let fits = summary
-            .params_of(m)
-            .iter()
-            .zip(args)
-            .all(|(&p, arg)| may_take(&written_type(summary.str(p), &tparams), arg));
+        let params = summary.params_of(m);
+        // The last parameter may be varargs, which the summary writes as an array: it takes
+        // one value of the element type as well.
+        let fits = params.iter().zip(args).enumerate().all(|(i, (&p, arg))| {
+            let param = written_type(summary.str(p), &tparams);
+            (i + 1 == params.len() && param.ends_with("[]")) || may_take(&param, arg)
+        });
         if fits {
             return true;
         }
@@ -438,9 +440,13 @@ fn accepts(cx: &mut ProjectContext<'_>, t: TypeId, member: &str, args: &[String]
     !declared
 }
 
-/// A type without type arguments and package, varargs as an array, and empty for a type
-/// variable (`T`, `R`, a parameter of the type), which may be any type.
+/// A type without type arguments and package, and empty for varargs and a type variable
+/// (`T`, `R`, a parameter of the type), which may be any type.
 fn written_type(written: &str, tparams: &[&str]) -> String {
+    // Varargs take one value of the element type as well as an array: any is taken.
+    if written.contains("...") {
+        return String::new();
+    }
     let mut out = String::new();
     let mut depth = 0u32;
     for c in written.chars() {
@@ -451,7 +457,6 @@ fn written_type(written: &str, tparams: &[&str]) -> String {
             _ => {}
         }
     }
-    let out = out.replace("...", "[]");
     let base = out.trim_end_matches("[]");
     let dims = &out[base.len()..];
     let base = base.rsplit('.').next().unwrap_or(base);
