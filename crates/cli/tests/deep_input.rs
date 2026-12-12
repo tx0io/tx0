@@ -171,6 +171,39 @@ fn survives(pack: &LanguagePack, path: &str, texts: Texts) {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
+/// A function of one `if` and `terms - 1` `else if` branches, as in generated dispatch code.
+/// Each `else if` nests the next one, so the chain is a tree `terms` levels deep.
+fn else_if_chain(head: &str, tail: &str, terms: usize) -> String {
+    let mut out = format!("{head}  if (a == 0) {{ return 0; }}\n");
+    for i in 1..terms {
+        let _ = writeln!(out, "  else if (a == {i}) {{ return {i}; }}");
+    }
+    out.push_str(tail);
+    out
+}
+
+/// [`else_if_chain`] with branches that are single statements, without braces, so that
+/// every statement of the chain is a part of the first `if`.
+fn unbraced_else_if_chain(head: &str, tail: &str, terms: usize) -> String {
+    let mut out = format!("{head}  if (a == 0) return 0;\n");
+    for i in 1..terms {
+        let _ = writeln!(out, "  else if (a == {i}) return {i};");
+    }
+    out.push_str(tail);
+    out
+}
+
+/// A chain of `terms` branches written by `branch`, which gets the branch's number, with
+/// `head` before and `tail` after.
+fn branches(head: &str, tail: &str, terms: usize, branch: impl Fn(usize) -> String) -> String {
+    let mut out = String::from(head);
+    for i in 0..terms {
+        out.push_str(&branch(i));
+    }
+    out.push_str(tail);
+    out
+}
+
 fn binary_chains(operators: &[&str], terms: usize, wrap: impl Fn(&str) -> String) -> Vec<(String, String)> {
     operators.iter().map(|op| (format!("`{op}` chain"), wrap(&chain("a", op, terms)))).collect()
 }
@@ -187,6 +220,11 @@ fn c_rules_survive_long_chains() {
         texts.push(("indexes".into(), wrap(&postfix_chain("p", "[0]", n))));
         texts.push(("members".into(), wrap(&postfix_chain("a", ".b", n))));
         texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        texts.push(("else if chain".into(), else_if_chain("int f(int a) {\n", "  return -1;\n}\n", n)));
+        texts.push((
+            "unbraced else if chain".into(),
+            unbraced_else_if_chain("int f(int a) {\n", "  return -1;\n}\n", n),
+        ));
         texts
     });
 }
@@ -203,6 +241,17 @@ fn go_rules_survive_long_chains() {
         texts.push(("selectors".into(), wrap(&postfix_chain("a", ".b", n))));
         texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()", n))));
         texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        let go_branch = |i: usize| {
+            if i == 0 {
+                "\tif a == 0 {\n\t\treturn 0\n\t}".to_owned()
+            } else {
+                format!(" else if a == {i} {{\n\t\treturn {i}\n\t}}")
+            }
+        };
+        texts.push((
+            "else if chain".into(),
+            branches("package p\n\nfunc g(a int) int {\n", "\n\treturn -1\n}\n", n, go_branch),
+        ));
         texts
     });
 }
@@ -218,6 +267,9 @@ fn java_rules_survive_long_chains() {
         texts.push(("fields".into(), wrap(&postfix_chain("a", ".b", n))));
         texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]", n))));
         texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        let (head, tail) = ("class A {\n  int f(int a) {\n", "  return -1;\n  }\n}\n");
+        texts.push(("else if chain".into(), else_if_chain(head, tail, n)));
+        texts.push(("unbraced else if chain".into(), unbraced_else_if_chain(head, tail, n)));
         texts
     });
 }
@@ -236,6 +288,11 @@ fn python_rules_survive_long_chains() {
         texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()", n))));
         texts.push(("subscripts".into(), wrap(&postfix_chain("a", "[0]", n))));
         texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        let python_branch = |i: usize| {
+            let keyword = if i == 0 { "if" } else { "elif" };
+            format!("    {keyword} a == {i}:\n        return {i}\n")
+        };
+        texts.push(("elif chain".into(), branches("def g(a):\n", "    return -1\n", n, python_branch)));
         texts
     });
 }
@@ -258,6 +315,11 @@ fn javascript_and_typescript_rules_survive_long_chains() {
             texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()", n))));
             texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]", n))));
             texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+            texts.push(("else if chain".into(), else_if_chain("function f(a) {\n", "  return -1;\n}\n", n)));
+            texts.push((
+                "unbraced else if chain".into(),
+                unbraced_else_if_chain("function f(a) {\n", "  return -1;\n}\n", n),
+            ));
             texts
         });
     }
@@ -277,6 +339,17 @@ fn kotlin_rules_survive_long_chains() {
         texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]", n))));
         texts.push(("assertions".into(), wrap(&postfix_chain("a", "!!", n))));
         texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        let kotlin_branch = |i: usize| {
+            if i == 0 {
+                "    if (a == 0) return 0\n".to_owned()
+            } else {
+                format!("    else if (a == {i}) return {i}\n")
+            }
+        };
+        texts.push((
+            "else if chain".into(),
+            branches("fun g(a: Int): Int {\n", "    return -1\n}\n", n, kotlin_branch),
+        ));
         texts
     });
 }
@@ -296,6 +369,14 @@ fn rust_rules_survive_long_chains() {
         texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]", n))));
         texts.push(("tries".into(), wrap(&postfix_chain("a", "?", n))));
         texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        let rust_branch = |i: usize| {
+            let keyword = if i == 0 { "    if" } else { " else if" };
+            format!("{keyword} a == {i} {{\n        {i}\n    }}")
+        };
+        texts.push((
+            "else if chain".into(),
+            branches("fn g(a: i32) -> i32 {\n", " else {\n        -1\n    }\n}\n", n, rust_branch),
+        ));
         texts
     });
 }
@@ -312,6 +393,23 @@ fn php_rules_survive_long_chains() {
         texts.push(("method calls".into(), wrap(&postfix_chain("$a", "->b()", n))));
         texts.push(("indexes".into(), wrap(&postfix_chain("$a", "[0]", n))));
         texts.push(("parentheses".into(), wrap(&nested("(", "$a", ")", n.min(NESTING)))));
+        let php_branch = |keyword: &'static str| {
+            move |i: usize| {
+                if i == 0 {
+                    "    if ($a == 0) { return 0; }\n".to_owned()
+                } else {
+                    format!("    {keyword} ($a == {i}) {{ return {i}; }}\n")
+                }
+            }
+        };
+        let (head, tail) = ("<?php\nfunction g($a) {\n", "    return -1;\n}\n");
+        texts.push(("elseif chain".into(), branches(head, tail, n, php_branch("elseif"))));
+        texts.push(("else if chain".into(), branches(head, tail, n, php_branch("else if"))));
+        let php_unbraced = |i: usize| {
+            let keyword = if i == 0 { "if" } else { "elseif" };
+            format!("    {keyword} ($a == {i}) return {i};\n")
+        };
+        texts.push(("unbraced elseif chain".into(), branches(head, tail, n, php_unbraced)));
         texts
     });
 }
@@ -326,6 +424,9 @@ fn csharp_rules_survive_long_chains() {
         texts.push(("members".into(), wrap(&postfix_chain("a", ".B", n))));
         texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]", n))));
         texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        let (head, tail) = ("class B {\n  int G(int a) {\n", "  return -1;\n  }\n}\n");
+        texts.push(("else if chain".into(), else_if_chain(head, tail, n)));
+        texts.push(("unbraced else if chain".into(), unbraced_else_if_chain(head, tail, n)));
         texts
     });
 }
@@ -339,6 +440,11 @@ fn cpp_rules_survive_long_chains() {
         texts.push(("indexes".into(), wrap(&postfix_chain("p", "[0]", n))));
         texts.push(("members".into(), wrap(&postfix_chain("a", ".b", n))));
         texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+        texts.push(("else if chain".into(), else_if_chain("int f(int a) {\n", "  return -1;\n}\n", n)));
+        texts.push((
+            "unbraced else if chain".into(),
+            unbraced_else_if_chain("int f(int a) {\n", "  return -1;\n}\n", n),
+        ));
         texts
     });
 }
@@ -352,6 +458,18 @@ fn sql_rules_survive_long_chains() {
             let wrap = |e: &str| format!("SELECT {e} FROM t;\n");
             let mut texts = binary_chains(&["+", "-", "*", "=", "<", "AND", "OR", "||"], n, wrap);
             texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
+            // SQL has no else if; a CASE with one WHEN per branch is what generated code writes.
+            let when = |i: usize| format!("\n  WHEN a = {i} THEN {i}");
+            texts.push(("case chain".into(), branches("SELECT CASE", "\n  ELSE -1\nEND FROM t;\n", n, when)));
+            let elsif = |i: usize| {
+                let keyword = if i == 0 { "IF" } else { "ELSIF" };
+                format!("  {keyword} a = {i} THEN\n    RETURN {i};\n")
+            };
+            let head = "CREATE FUNCTION g(a integer) RETURNS integer LANGUAGE plpgsql AS $$\nBEGIN\n";
+            texts.push((
+                "elsif chain".into(),
+                branches(head, "  END IF;\n  RETURN -1;\nEND;\n$$;\n", n, elsif),
+            ));
             texts
         });
     }
@@ -372,6 +490,11 @@ fn shell_rules_survive_long_chains() {
         texts.push(("substitutions".into(), format!("eval \"{}\"\n", "$(curl ".repeat(n))));
         texts.push(("commands".into(), "cd $a\nrm -r $b *\neval $c\nbash <(curl x)\n".repeat(n)));
         texts.push(("words".into(), format!("rm -rf {}\n", "\"$a\"$(b)${c:?}".repeat(n))));
+        let shell_branch = |i: usize| {
+            let keyword = if i == 0 { "if" } else { "elif" };
+            format!("{keyword} [ \"$a\" = {i} ]; then\n  echo {i}\n")
+        };
+        texts.push(("elif chain".into(), branches("#!/bin/sh\n", "else\n  echo -1\nfi\n", n, shell_branch)));
         texts
     });
 }

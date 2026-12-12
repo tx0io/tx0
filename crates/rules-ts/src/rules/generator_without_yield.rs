@@ -46,7 +46,7 @@ impl Rule for GeneratorWithoutYield {
                     continue;
                 }
                 let yields = own_descendants(body).into_iter().any(|n| n.kind() == YIELD_EXPR);
-                if yields || body.descendants().any(|n| n.kind() == tx0_syntax::SyntaxKind::ERROR) {
+                if yields || body.has_error() {
                     continue;
                 }
                 cx.report_span(token_span(star), crate::symbol(function), "this generator never yields")

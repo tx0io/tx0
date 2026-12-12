@@ -30,6 +30,20 @@ pub(crate) fn same_tokens_any_case(first: SyntaxNode<'_>, second: SyntaxNode<'_>
     }
 }
 
+/// A hash of the tokens of a node that is the same for nodes that [`same_tokens_any_case`]
+/// finds the same: keywords count by their kind only.
+pub(crate) fn tokens_hash_any_case(node: SyntaxNode<'_>) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::hash::DefaultHasher::new();
+    for token in node.tokens() {
+        token.kind().hash(&mut hasher);
+        if !KEYWORDS.contains(token.kind()) {
+            token.text().hash(&mut hasher);
+        }
+    }
+    hasher.finish()
+}
+
 /// Keywords and names of functions and classes are compared without regard to case, as
 /// PHP compares them; everything else exactly.
 fn same_text(a: SyntaxToken<'_>, b: SyntaxToken<'_>) -> bool {
@@ -69,7 +83,7 @@ pub(crate) fn may_vary(expr: SyntaxNode<'_>) -> bool {
 /// Whether a node or one inside it is an ERROR node: the parser recovered there, and the
 /// tree may not be what was meant.
 pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
-    node.descendants().any(|n| n.kind() == SyntaxKind::ERROR)
+    node.has_error()
 }
 
 /// The operator token of a binary or assignment expression and its operands.
@@ -283,7 +297,7 @@ pub(crate) fn plain_name(node: SyntaxNode<'_>) -> Option<String> {
 
 /// The function, method, closure or arrow function a node is in.
 pub(crate) fn enclosing_function(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    node.ancestors().find(|a| FUNCTIONS.contains(&a.kind()))
+    shape::nearest(node, &FUNCTIONS)
 }
 
 /// The function or method a node is in, past closures and arrow functions, unless a class

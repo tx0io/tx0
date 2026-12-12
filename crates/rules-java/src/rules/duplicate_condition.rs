@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{may_vary, recovered, same_tokens, unparen};
+use crate::syntax::{may_vary, recovered, unparen};
 
 /// `if (a) {} else if (a) {}`: a condition that repeats an earlier one of the same chain is
 /// false whenever it is reached, so its branch never runs. Usually one of the two was meant
@@ -46,14 +46,14 @@ impl Rule for DuplicateCondition {
             if recovered(head) {
                 continue;
             }
-            let mut seen: Vec<SyntaxNode<'_>> = Vec::new();
+            let mut seen = tx0_syntax::shape::SeenTokens::default();
             let mut link = Some(head);
             while let Some(stmt) = link {
                 let Some(condition) = stmt.first_child().map(unparen) else { break };
                 if may_vary(condition) {
                     break;
                 }
-                if let Some(&earlier) = seen.iter().find(|earlier| same_tokens(**earlier, condition)) {
+                if let Some(earlier) = seen.find(condition) {
                     let text = cx.one_line(condition);
                     cx.report(
                         condition,

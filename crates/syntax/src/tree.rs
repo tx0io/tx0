@@ -158,6 +158,10 @@ pub struct SyntaxTree {
     /// Parent of each node; the root's parent is `u32::MAX`.
     pub(crate) parents: Vec<u32>,
     pub(crate) errors: Vec<SyntaxError>,
+    /// The ids of the ERROR nodes in preorder, so that whether a subtree holds one is a
+    /// search, not a walk: on a chain as deep as it is long, a walk for each link would
+    /// take time in the square of the chain.
+    pub(crate) error_nodes: Vec<u32>,
 }
 
 impl SyntaxTree {

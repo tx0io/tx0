@@ -187,10 +187,26 @@ pub(crate) fn same_code(a: SyntaxNode<'_>, b: SyntaxNode<'_>) -> bool {
     }
 }
 
+/// A hash of the tokens of a node that is the same for nodes that [`same_code`] finds the
+/// same: keywords and unquoted names count without regard to case.
+pub(crate) fn code_hash(node: SyntaxNode<'_>) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::hash::DefaultHasher::new();
+    for token in node.tokens() {
+        token.kind().hash(&mut hasher);
+        if token.kind() == IDENT || is_keyword(token.kind()) {
+            token.text().to_ascii_lowercase().hash(&mut hasher);
+        } else {
+            token.text().hash(&mut hasher);
+        }
+    }
+    hasher.finish()
+}
+
 /// Whether a node or anything in it is an ERROR node, which means the parser recovered
 /// there and the code may not read as written.
 pub(crate) fn has_error(node: SyntaxNode<'_>) -> bool {
-    node.kind() == SyntaxKind::ERROR || node.descendants().any(|n| n.kind() == SyntaxKind::ERROR)
+    node.has_error()
 }
 
 /// The normalized last part of the name of the function a call calls.

@@ -61,7 +61,9 @@ impl SyntaxTree {
         let trivia = scratch::exact(mem::take(&mut lexed.trivia));
         let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
         let text = Source::new(text);
-        let tree = Self { language, id, text, tokens, trivia, nodes, parents, errors };
+        let error_nodes =
+            (0..index_u32(nodes.len())).filter(|&id| nodes[id as usize].kind == SyntaxKind::ERROR).collect();
+        let tree = Self { language, id, text, tokens, trivia, nodes, parents, errors, error_nodes };
         (tree, steps)
     }
 }

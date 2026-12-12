@@ -2,9 +2,10 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_php::kind::{ELSE_CLAUSE, ELSEIF_CLAUSE, IF_STMT};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
+use tx0_syntax::shape::SeenTokens;
 
 use super::info;
-use crate::syntax::{condition, may_vary, recovered, same_tokens_any_case, snippet};
+use crate::syntax::{condition, may_vary, recovered, same_tokens_any_case, snippet, tokens_hash_any_case};
 
 /// `if ($a) ... elseif ($a) ...`: a condition repeated further down a chain of `if`,
 /// `elseif` and `else if` can never be true there, since the first one already took the
@@ -53,14 +54,14 @@ impl Rule for DuplicateCondition {
                 continue;
             }
             let conditions = chain(stmt);
-            for (i, later) in conditions.iter().enumerate() {
-                if may_vary(*later) || recovered(*later) {
-                    continue;
-                }
-                if let Some(earlier) = conditions[..i].iter().find(|c| same_tokens_any_case(**c, *later)) {
+            let mut seen = SeenTokens::with(tokens_hash_any_case, same_tokens_any_case);
+            for later in &conditions {
+                let earlier = if may_vary(*later) || recovered(*later) { None } else { seen.find(*later) };
+                seen.push(*later);
+                if let Some(earlier) = earlier {
                     let text = snippet(*later);
                     cx.report(*later, format!("the condition `{text}` was already checked above"))
-                        .label(*earlier, "first checked here")
+                        .label(earlier, "first checked here")
                         .note("this branch can never run")
                         .emit();
                 }

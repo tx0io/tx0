@@ -24,7 +24,7 @@ pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
 
 /// Whether the tree has an ERROR node inside `node`, so that what it means is uncertain.
 pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
-    node.descendants().any(|n| n.kind() == SyntaxKind::ERROR)
+    node.has_error()
 }
 
 /// The declared name of a declaration, as text.
@@ -383,7 +383,7 @@ pub(crate) fn if_branches(node: SyntaxNode<'_>) -> (Option<SyntaxNode<'_>>, Opti
 
 /// The class, interface or object whose body holds a node, if any.
 pub(crate) fn enclosing_class(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    node.ancestors().find(|a| matches!(a.kind(), CLASS_DECL | OBJECT_DECL | OBJECT_LITERAL))
+    tx0_syntax::shape::nearest(node, &[CLASS_DECL, OBJECT_DECL, OBJECT_LITERAL])
 }
 
 /// The value parameters of a function, constructor or lambda.

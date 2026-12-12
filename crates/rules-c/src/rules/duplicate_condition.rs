@@ -5,7 +5,7 @@ use tx0_syntax::SyntaxNode;
 
 use super::{as_written, info};
 use crate::scope::{Scopes, Target};
-use crate::syntax::{is_directive, may_vary, same_tokens, unparen};
+use crate::syntax::{is_directive, may_vary, unparen};
 use crate::types::type_of;
 
 /// `if (a) ... else if (a) ...`: a condition that repeats an earlier one of the same chain
@@ -50,7 +50,7 @@ impl Rule for DuplicateCondition {
             if !as_written(&scopes, head.first_child().unwrap_or(head)) {
                 continue;
             }
-            let mut seen: Vec<SyntaxNode<'_>> = Vec::new();
+            let mut seen = tx0_syntax::shape::SeenTokens::default();
             let mut link = Some(head);
             while let Some(stmt) = link {
                 let parts: Vec<_> = stmt.children().filter(|c| !is_directive(c.kind())).collect();
@@ -58,7 +58,7 @@ impl Rule for DuplicateCondition {
                 if may_vary(condition) || !stable(&scopes, condition) {
                     break;
                 }
-                if let Some(&earlier) = seen.iter().find(|earlier| same_tokens(**earlier, condition)) {
+                if let Some(earlier) = seen.find(condition) {
                     let between = scopes
                         .regions()
                         .conditional_between(earlier.text_range().start, condition.text_range().end);

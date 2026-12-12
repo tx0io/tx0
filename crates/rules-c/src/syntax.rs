@@ -178,8 +178,13 @@ impl<'a> Call<'a> {
 /// call whose callee is not one of the given functions, or of a statement or declaration
 /// that the parser read as a macro use.
 pub(crate) fn in_macro_use(node: SyntaxNode<'_>, known_function: impl Fn(&[u8]) -> bool) -> bool {
-    let mut child = node;
-    for ancestor in node.ancestors() {
+    /// The ancestors the answer depends on; the walk jumps from one to the next, so that
+    /// the conditions of a long `else if` chain do not each walk up the whole chain.
+    const ASKED: [SyntaxKind; 7] =
+        [MACRO_STMT, MACRO_INVOCATION, MACRO_ARG, TOKEN_TREE, ARG_LIST, COMPOUND_STMT, TRANSLATION_UNIT];
+    let mut at = node;
+    while let Some(child) = shape::child_of_nearest(at, &ASKED) {
+        let Some(ancestor) = child.parent() else { break };
         let kind = ancestor.kind();
         if [MACRO_STMT, MACRO_INVOCATION, MACRO_ARG, TOKEN_TREE].contains(&kind) {
             return true;
@@ -195,7 +200,7 @@ pub(crate) fn in_macro_use(node: SyntaxNode<'_>, known_function: impl Fn(&[u8]) 
         if [COMPOUND_STMT, TRANSLATION_UNIT].contains(&kind) {
             return false;
         }
-        child = ancestor;
+        at = ancestor;
     }
     false
 }

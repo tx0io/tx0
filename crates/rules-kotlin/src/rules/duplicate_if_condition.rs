@@ -1,7 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_kotlin::kind::*;
 use tx0_rule::{Context, Rule};
-use tx0_syntax::SyntaxNode;
 
 use super::info;
 use crate::syntax::*;
@@ -43,12 +42,12 @@ impl Rule for DuplicateIfCondition {
             {
                 continue;
             }
-            let mut seen: Vec<SyntaxNode<'_>> = Vec::new();
+            let mut seen = tx0_syntax::shape::SeenTokens::default();
             let mut current = Some(node);
             while let Some(link) = current {
                 let Some(condition) = if_condition(link).map(unparen) else { break };
                 if !may_vary(condition) {
-                    if let Some(earlier) = seen.iter().find(|e| same_tokens(**e, condition)) {
+                    if let Some(earlier) = seen.find(condition) {
                         cx.report(
                             condition,
                             format!(
@@ -56,7 +55,7 @@ impl Rule for DuplicateIfCondition {
                                 snippet(condition)
                             ),
                         )
-                        .label(*earlier, "first tested here")
+                        .label(earlier, "first tested here")
                         .emit();
                     }
                     seen.push(condition);

@@ -361,7 +361,7 @@ impl<'a, 's> Fn<'a, 's> {
         f.cur = f.b.entry();
         let tokens = def.token_ids().len();
         f.b.reserve(tokens / 2, tokens / 16);
-        if def.descendants().any(|n| n.kind() == tx0_syntax::SyntaxKind::ERROR) {
+        if def.has_error() {
             f.b.set_flag(BodyFlags::SYNTAX_ERRORS);
             f.b.set_flag(BodyFlags::OPAQUE);
         }

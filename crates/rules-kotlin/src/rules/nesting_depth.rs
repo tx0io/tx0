@@ -43,9 +43,19 @@ impl Rule for NestingDepth {
             if is_local(decl) {
                 continue;
             }
-            let deep = body.descendants().find(|n| NESTING.contains(&n.kind()) && depth(*n, decl) > max);
-            if let Some(deep) = deep {
-                found.push((deep, depth(deep, decl)));
+            // The depth of each node from that of its parent, which preorder visits first: a
+            // walk up from each node would take time in the square of an `else if` chain.
+            let mut depths = std::collections::HashMap::new();
+            let deep = body.descendants().find_map(|n| {
+                let here = match n.parent().and_then(|p| depths.get(&p.id()).copied()) {
+                    Some(above) if n.id() != body.id() => above + usize::from(adds_level(n)),
+                    _ => depth(n, decl),
+                };
+                depths.insert(n.id(), here);
+                (NESTING.contains(&n.kind()) && here > max).then_some((n, here))
+            });
+            if let Some(found_here) = deep {
+                found.push(found_here);
             }
         }
         for (node, levels) in found {
@@ -77,15 +87,20 @@ fn depth(node: SyntaxNode<'_>, function: SyntaxNode<'_>) -> usize {
         if current.id() == function.id() {
             break;
         }
-        let else_if = current.kind() == IF_EXPR
-            && current.parent().is_some_and(|p| {
-                p.kind() == IF_EXPR && if_branches(p).1.is_some_and(|e| e.id() == current.id())
-            });
-        if NESTING.contains(&current.kind()) && !else_if {
+        if adds_level(current) {
             count += 1;
         }
         previous = current;
     }
     let _ = previous;
     count
+}
+
+/// Whether a node is a control structure that adds a level: an `else if` adds none.
+fn adds_level(node: SyntaxNode<'_>) -> bool {
+    let else_if = node.kind() == IF_EXPR
+        && node
+            .parent()
+            .is_some_and(|p| p.kind() == IF_EXPR && if_branches(p).1.is_some_and(|e| e.id() == node.id()));
+    NESTING.contains(&node.kind()) && !else_if
 }

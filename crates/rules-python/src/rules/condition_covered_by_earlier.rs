@@ -4,11 +4,12 @@ use tx0_python::kind::{
 };
 use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
+use tx0_syntax::shape::SeenTokens;
 
 use super::info;
 use crate::api::builtin_callee;
 use crate::scope::Scopes;
-use crate::syntax::{If, same_tokens, unparen};
+use crate::syntax::{If, unparen};
 
 /// ```python
 /// if isinstance(value, str):
@@ -63,7 +64,7 @@ impl Rule for ConditionCoveredByEarlier {
             }
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
             // Each earlier condition's sides of `or`: if one of them was true, the chain stopped there.
-            let mut taken: Vec<SyntaxNode<'_>> = Vec::new();
+            let mut taken = SeenTokens::default();
             for (at, &(condition, _)) in stmt.branches.iter().enumerate() {
                 let condition = unparen(condition);
                 if may_vary(scopes, condition) {
@@ -73,9 +74,7 @@ impl Rule for ConditionCoveredByEarlier {
                     let mut needed = Vec::new();
                     flatten(condition, AND_KW, &mut needed);
                     if needed.len() > 1 {
-                        let covered = needed
-                            .iter()
-                            .find_map(|n| taken.iter().find(|t| same_tokens(**t, *n)).map(|t| (*n, *t)));
+                        let covered = needed.iter().find_map(|n| taken.find(*n).map(|t| (*n, t)));
                         if let Some((part, earlier)) =
                             covered.filter(|(p, _)| p.descendants().any(|d| d.kind() == NAME))
                         {
@@ -91,7 +90,11 @@ impl Rule for ConditionCoveredByEarlier {
                         }
                     }
                 }
-                flatten(condition, OR_KW, &mut taken);
+                let mut sides = Vec::new();
+                flatten(condition, OR_KW, &mut sides);
+                for side in sides {
+                    taken.push(side);
+                }
             }
         }
     }

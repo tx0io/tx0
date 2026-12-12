@@ -62,20 +62,22 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
 /// `Type.Method` for methods, `Function` for functions, the type name inside type
 /// declarations, and an empty path at the top level.
 fn symbol(node: SyntaxNode<'_>) -> String {
-    for ancestor in std::iter::once(node).chain(node.ancestors()) {
-        match ancestor.kind() {
-            k if k == FUNC_DECL => {
-                let name = ident(ancestor).unwrap_or_default();
-                return match ancestor.child(RECEIVER).and_then(receiver_type) {
-                    Some(receiver) => format!("{receiver}.{name}"),
-                    None => name,
-                };
+    let owner = if [FUNC_DECL, TYPE_SPEC].contains(&node.kind()) {
+        Some(node)
+    } else {
+        tx0_syntax::shape::nearest(node, &[FUNC_DECL, TYPE_SPEC])
+    };
+    match owner {
+        Some(function) if function.kind() == FUNC_DECL => {
+            let name = ident(function).unwrap_or_default();
+            match function.child(RECEIVER).and_then(receiver_type) {
+                Some(receiver) => format!("{receiver}.{name}"),
+                None => name,
             }
-            k if k == TYPE_SPEC => return ident(ancestor).unwrap_or_default(),
-            _ => {}
         }
+        Some(spec) => ident(spec).unwrap_or_default(),
+        None => String::new(),
     }
-    String::new()
 }
 
 fn ident(node: SyntaxNode<'_>) -> Option<String> {

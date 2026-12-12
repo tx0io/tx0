@@ -4,7 +4,7 @@ use tx0_rule::{Context, Rule};
 use tx0_syntax::{SyntaxKind, SyntaxNode};
 
 use super::info;
-use crate::syntax::{has_name, may_vary, same_tokens, snippet};
+use crate::syntax::{has_name, may_vary, snippet};
 
 /// In `if (a) ... else if (a) ...` the second branch can never run: the first one takes every
 /// case it would. Usually the second condition was meant to test something else. Conditions
@@ -39,14 +39,13 @@ impl Rule for DuplicateCondition {
             if stmt.parent().is_some_and(|p| p.kind() == IF_STMT) {
                 continue;
             }
-            let mut seen: Vec<SyntaxNode<'_>> = Vec::new();
+            let mut seen = tx0_syntax::shape::SeenTokens::default();
             let mut current = Some(stmt);
             while let Some(s) = current {
                 let Some(cond) = s.children().find(|c| c.kind() != SyntaxKind::ERROR) else { break };
                 if !may_vary(cond) && has_name(cond) {
-                    if let Some(first) = seen.iter().find(|c| same_tokens(**c, cond)) {
+                    if let Some(first) = seen.find(cond) {
                         let shown = snippet(cond);
-                        let first = *first;
                         cx.report(cond, format!("the condition `{shown}` was already tested above"))
                             .label(first, "first tested here")
                             .note("this branch never runs; another condition was probably meant")

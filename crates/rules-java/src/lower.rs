@@ -352,9 +352,7 @@ impl<'a, 'r, 's> Fn<'a, 'r, 's> {
         };
         f.cur = f.b.entry();
         f.b.reserve(tokens / 2, tokens / 16);
-        if !node.tree().errors().is_empty()
-            && node.descendants().any(|n| n.kind() == tx0_syntax::SyntaxKind::ERROR)
-        {
+        if !node.tree().errors().is_empty() && node.has_error() {
             f.b.set_flag(BodyFlags::SYNTAX_ERRORS);
             f.b.set_flag(BodyFlags::OPAQUE);
         }

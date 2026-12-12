@@ -1,14 +1,16 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_java::kind::{
-    ARRAY_ACCESS, ARRAY_TYPE, BYTE_KW, CLASS_DECL, EXTENDS_CLAUSE, PRIMITIVE_TYPE, RETURN_STMT,
+    ARRAY_ACCESS, ARRAY_TYPE, BYTE_KW, CLASS_BODY, CLASS_DECL, ENUM_BODY, EXTENDS_CLAUSE, LAMBDA_EXPR,
+    METHOD_DECL, PRIMITIVE_TYPE, RETURN_STMT,
 };
 use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::SyntaxNode;
+use tx0_syntax::shape::nearest;
 
 use super::info;
 use crate::decl::{is_method, owner_type, simple_name};
 use crate::scope::Scopes;
-use crate::syntax::{enclosing, unparen};
+use crate::syntax::{is_body, unparen};
 use crate::types::{Type, type_of};
 
 /// `InputStream.read()` returns a byte as a number from 0 to 255, and -1 at the end of the
@@ -51,7 +53,14 @@ impl Rule for SignedByteRead {
         let scopes = Scopes::of(cx);
         for ret in cx.nodes_of(RETURN_STMT) {
             let Some(value) = ret.first_child().map(unparen) else { continue };
-            let Some(method) = enclosing(ret).last().filter(|m| is_method(*m, "read", 0)) else { continue };
+            // The member the return is in, below the first class body or lambda: a method has
+            // no other method between it and its own body, so it is the nearest of either.
+            let Some(method) = nearest(ret, &[LAMBDA_EXPR, CLASS_BODY, ENUM_BODY, METHOD_DECL])
+                .filter(|m| m.kind() == METHOD_DECL && m.parent().is_some_and(is_body))
+                .filter(|m| is_method(*m, "read", 0))
+            else {
+                continue;
+            };
             let stream = owner_type(method)
                 .filter(|c| c.kind() == CLASS_DECL)
                 .and_then(|c| c.child(EXTENDS_CLAUSE))

@@ -8,7 +8,7 @@ use tx0_csharp::kind::{
     INDEXER_DECL, INT_LITERAL, INTERFACE_DECL, INVOCATION_EXPR, LAMBDA_EXPR, LITERAL, LOCAL_DECL,
     LOCAL_FUNCTION, MEMBER_ACCESS, METHOD_DECL, MINUS, MINUS2, MODIFIERS, NAME, NAME_REF, NAMED_TYPE,
     NULL_KW, OBJECT_CREATION, OPERATOR_DECL, OUT_KW, PARAM, PAREN_EXPR, PLUS2, POSTFIX_EXPR, PREFIX_EXPR,
-    PROPERTY_DECL, RECORD_DECL, REF_KW, SEMICOLON, STRING_LITERAL, STRUCT_DECL, THIS_EXPR, TRUE_KW,
+    PROPERTY_DECL, RECORD_DECL, REF_KW, SEMICOLON, STRING_LITERAL, STRUCT_DECL, THIS_EXPR, TRUE_KW, TRY_STMT,
     TUPLE_EXPR, TYPE_ARGS, TYPE_BODY, USING_DIRECTIVE, VAR_DECLARATOR, WHILE_STMT,
 };
 use tx0_rule::{Context, Report};
@@ -215,8 +215,7 @@ pub(crate) fn calls_named<'a>(cx: &Context<'a>, names: &[&str]) -> impl Iterator
 
 /// Whether a node is part of a statement the parser had to recover around.
 pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
-    node.descendants().any(|n| n.kind() == SyntaxKind::ERROR)
-        || node.next_sibling().is_some_and(|n| n.kind() == SyntaxKind::ERROR)
+    node.has_error() || node.next_sibling().is_some_and(|n| n.kind() == SyntaxKind::ERROR)
 }
 
 /// The modifier tokens of a declaration, attributes left out.
@@ -273,14 +272,23 @@ pub(crate) fn name_text(decl: SyntaxNode<'_>) -> String {
     name(decl).map_or(String::new(), |n| String::from_utf8_lossy(n).into_owned())
 }
 
+/// For every node of a tree, by node id, whether it is a block in the protected part of a
+/// `try` within the same body, or in such a block.
+pub(crate) fn tried_blocks(tree: &tx0_syntax::SyntaxTree) -> Vec<bool> {
+    tx0_syntax::shape::inherited(tree, false, |node, &above| {
+        let Some(parent) = node.parent() else { return false };
+        (node.kind() == BLOCK && parent.kind() == TRY_STMT) || (!BODIES.contains(&parent.kind()) && above)
+    })
+}
+
 /// The innermost member, local function, lambda or accessor around a node.
 pub(crate) fn enclosing_body(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    node.ancestors().find(|a| BODIES.contains(&a.kind()))
+    tx0_syntax::shape::nearest(node, &BODIES)
 }
 
 /// The type declaration around a node.
 pub(crate) fn enclosing_type(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
-    node.ancestors().find(|a| TYPE_DECLS.contains(&a.kind()))
+    tx0_syntax::shape::nearest(node, &TYPE_DECLS)
 }
 
 /// The members of a type declaration.
