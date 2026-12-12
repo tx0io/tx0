@@ -8,6 +8,11 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Changed
 
+- `python:request-path-in-file-access` and `python:request-value-in-page` move from tier
+  `recommended` to `strict`, so the checks of an agent no longer show them as hints. On real
+  code 2 of 27 and 2 of 33 judged findings were real: paths came from the database or
+  passed checks in helper functions, and pages were downloads, JSON or autoescaped
+  templates. They come back when the analysis knows those checks.
 - New rule `terraform:password-in-resource` (tier `recommended`): a database password or a
   Key Vault secret written as a literal in `google_sql_user`, `aws_db_instance`,
   `aws_rds_cluster` and similar resources.

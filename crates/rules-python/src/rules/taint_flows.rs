@@ -65,7 +65,7 @@ pub(super) fn rules() -> Vec<Box<dyn Rule>> {
         ),
         rule(
             "request-path-in-file-access",
-            Tier::Recommended,
+            Tier::Strict,
             "cwe-22",
             "a file is opened, written or resolved at a path taken from an HTTP request without a check",
             Kinds::PATH,
@@ -89,7 +89,7 @@ pub(super) fn rules() -> Vec<Box<dyn Rule>> {
         ),
         rule(
             "request-value-in-page",
-            Tier::Recommended,
+            Tier::Strict,
             "cwe-79",
             "a value taken from an HTTP request is written into an HTML response without escaping",
             Kinds::HTML,
