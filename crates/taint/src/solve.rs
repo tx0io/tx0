@@ -743,7 +743,7 @@ fn walk_uncached<E: Env>(env: &mut E, file: u32, count: u32, key: Option<[u64; 3
     for index in 0..count {
         let f = (file, index);
         if let Some(rec) = env.record(f)
-            && rec.origins.contains(&Origin::Input)
+            && (rec.origins.contains(&Origin::Input) || calls_a_reader_of_input(env, f, &rec))
         {
             starts.push(key_of(f));
             work.push(f);
@@ -789,6 +789,22 @@ fn walk_uncached<E: Env>(env: &mut E, file: u32, count: u32, key: Option<[u64; 3
 
     let graph = graph_of(&nodes, |_| true);
     Walk { key, nodes: Nodes(nodes), starts, graph }
+}
+
+/// Whether a function calls a method on a value it holds whose result is input the method
+/// reads itself, as `c.Param("code")` of a context type of the project that holds the
+/// request: such a function starts flows though it reads no input of its own.
+fn calls_a_reader_of_input<E: Env>(env: &mut E, f: Fid, rec: &FlowFn) -> bool {
+    rec.calls.iter().filter(|c| !c.receiver.is_empty()).any(|c| {
+        env.resolve(f, c.target.trim_start_matches('~'))
+            .into_iter()
+            .any(|g| env.record(g).is_some_and(|r| r.has_receiver && returns_input(&r)))
+    })
+}
+
+/// Whether a function returns input that it reads itself.
+fn returns_input(rec: &FlowFn) -> bool {
+    rec.returns.iter().flatten().any(|t| rec.origins.get(usize::from(t.origin)) == Some(&Origin::Input))
 }
 
 /// The call graph of the functions of `nodes` that `keep` keeps, one file of the graph per

@@ -286,6 +286,13 @@ impl Lang for GoLang<'_> {
         self.locals.get(name).cloned()
     }
 
+    /// The `*http.Request` that a context type of the project holds, in a method that reads
+    /// it as a server does: `func (c *reqCtx) Param(n string) string { return
+    /// c.r.URL.Query().Get(n) }`.
+    fn input_field(&self, ty: &str) -> bool {
+        self.handler && ty == "net/http.Request"
+    }
+
     /// A package variable's declared type. A name the lowering could not resolve that is
     /// the name of an import, as for an import path ending in a major version, is the
     /// package: its type is the import path, so that `pkg.F(...)` is named `path.F` like a
