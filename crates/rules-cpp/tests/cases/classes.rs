@@ -254,7 +254,7 @@ class Kept {
     // With a union member, `= default` would delete the destructor.
     example(
         "empty-destructor",
-        r#"
+        r"
 #include <string>
 
 union Slot {
@@ -273,7 +273,7 @@ class Expected {
     std::string error;
   };
 };
-"#,
+",
     );
 }
 
