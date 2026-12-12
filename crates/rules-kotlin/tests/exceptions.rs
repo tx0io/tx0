@@ -171,6 +171,23 @@ fun check(open: Boolean): Exception {
     val value = runCatching { work() }.getOrElse { IllegalStateException("wrapped") }
     return IllegalStateException("returned")
 }
+
+@Composable
+fun Screen(failed: Boolean) {
+    if (failed) {
+        NetworkError(onRetry = {})
+        ValidationException("shown")
+    }
+    AssertionError("x") // want "`AssertionError` is created but not thrown"
+    ParseError("y") // want "`ParseError` is created but not thrown"
+}
+
+@Composable
+fun NetworkError(onRetry: () -> Unit) {}
+
+fun ValidationException(text: String) {}
+
+class ParseError(message: String) : Exception(message)
 "#,
     );
 }

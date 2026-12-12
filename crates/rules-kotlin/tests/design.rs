@@ -891,8 +891,17 @@ fun check(items: List<Int>, text: String): Boolean {
 }
 "#,
     );
-    let (text, _) = fixed("negated-emptiness-check", "val a = !items.isEmpty()\n");
-    assert_eq!(text, "val a = items.isNotEmpty()\n");
+    let (text, _) = fixed("negated-emptiness-check", "val items = listOf(1)\nval a = !items.isEmpty()\n");
+    assert_eq!(text, "val items = listOf(1)\nval a = items.isNotEmpty()\n");
+    // A class of the project may define only `isEmpty()`: no fix.
+    let sink = "class Sink { fun isEmpty() = true }\nval sink = Sink()\nval a = !sink.isEmpty()\n";
+    let report = tx0_rule::testing::run(
+        &tx0_kotlin_rules::pack_with(Vec::new()),
+        common::rule("negated-emptiness-check").as_ref(),
+        sink,
+    );
+    assert_eq!(report.findings.len(), 1);
+    assert!(report.findings[0].fix.is_none());
 }
 
 #[test]
