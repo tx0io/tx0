@@ -6,6 +6,44 @@ Notable changes to tx0 are listed here. The format follows
 
 ## Unreleased
 
+### Fixed
+
+- Long `else if`, `elif`, `elseif` and `ELSIF` chains and SQL `CASE` expressions are checked
+  in linear time in every pack. Rules that compared each condition with every earlier one,
+  or walked up from every node of a chain nested as deep as it is long, took 3 to 8 s for
+  20,000 branches; they now take less than 0.2 s, with the same findings. A TypeScript or
+  JavaScript chain of 5,000 branches no longer overflows the stack.
+- A TypeScript or JavaScript file with a line longer than 10,000 bytes was taken for a
+  bundle and not checked at all; a long line now marks a bundle only when it is as dense as
+  minified code. A CSS file is taken for minified only with ten rules on one line, not for
+  one long `data:` URL.
+- `php:loose-hash-comparison` (default) no longer follows a variable to its assignment when
+  the function also binds it by `foreach`, `list()`, `[...] =`, `&`, `global`, `static` or a
+  closure's `use`; 0.1.2 was silent on `foreach ($a as $key => $v) { $key == 0 }` after
+  `$key = md5($s)`. The redirect and SQL rules of PHP had the same gap.
+- `csharp:ignored-string-result` (default) only reports receivers known to be strings: a
+  literal, an interpolated string or a variable declared as `string`, not a project's fluent
+  extension method such as `cell.PadRight(2)`.
+- `php:implicit-nullable-parameter` offers no fix before a required parameter, where
+  `?Foo $x = null` is as deprecated as `Foo $x = null`.
+- Fixes that broke code: `python:get-with-none-default` fixes only known dicts and mappings,
+  not a class whose `get` needs its default; `css:zero-with-unit` keeps the unit in `flex`
+  and similar shorthands, where `flex: 1 0` reads the 0 as flex-shrink.
+- Fewer false findings: `python:logging-format-mismatch` leaves loguru and structlog loggers
+  alone; `go:struct-tag` reports a repeated key only for keys read once through reflect
+  (`json`, `xml`, `yaml`, `db`, ...), not go-flags' `choice`; `go:dead-store` sees variables
+  given to `new`, which copies them since Go 1.26; `python:mutable-default-argument` skips
+  FastAPI endpoint parameters; `python:regex-class-shorthand` reports only bytes patterns
+  and patterns with `re.ASCII`; `python:sql-built-from-strings` and
+  `python:sql-formatted-before-execution` take names from `secrets.token_hex`, `int`
+  parameters and placeholder helpers for fixed parts; `ts:void-discards-value` leaves
+  statement and arrow-body `void` alone; `ts:async-describe-callback` leaves `node:test`
+  suites alone; `ts:trailing-undefined-argument` leaves sole arguments, assertions and
+  setters alone; `ts:sort-without-comparator` leaves more arrays of strings alone;
+  `css:ignored-by-display` leaves replaced elements such as `img` and `input` alone.
+- XML files with Django, Jinja, Hugo or ERB tags are no longer checked for well-formedness,
+  and the note names them as templates, not as templated YAML.
+
 ## 0.1.3 - 2026-12-12
 
 4928 rules: 1082 in `default`, 1779 more in `recommended`, 1408 more in `strict` and 659
