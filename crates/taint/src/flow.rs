@@ -416,17 +416,15 @@ impl<'a, L: Lang> Analysis<'a, L> {
 
     /// Whether `v` is the text of an SQL query, see [`Condition::SqlText`].
     fn sql_text(&self, v: ValueId) -> bool {
-        let named = |name: &str| {
-            let lower = name.to_ascii_lowercase();
-            lower.contains("sql") || lower.contains("query")
-        };
+        let sql = |name: &str| name.to_ascii_lowercase().contains("sql");
         match self.body.def_inst(v) {
             Some(Inst::Op { op: OpKind::Add | OpKind::Rem, .. }) => self.built_as_sql(v, 0),
             Some(Inst::Call(_)) if self.formatted(v).is_some() => self.built_as_sql(v, 0),
-            // `cursor.execute(build_sql(...))`; not a method such as `session.query(User)`.
+            // `cursor.execute(build_sql(...))`; not `build_query(...)`, which is often a
+            // statement object, nor a method such as `session.query(User)`.
             Some(Inst::Call(Call { callee: Callee::Static(sym), .. })) => {
                 let name = self.body.symbol(*sym);
-                named(name.rsplit(['.', ':', '|', '/']).next().unwrap_or(name))
+                sql(name.rsplit(['.', ':', '|', '/']).next().unwrap_or(name))
             }
             _ => match self.body.constant(v) {
                 Some(Constant::Str(s)) => reads_as_sql(s),
@@ -435,7 +433,10 @@ impl<'a, L: Lang> Analysis<'a, L> {
                     self.tag(v).is_some_and(|t| matches!(&**t, "str" | "builtins.str"))
                         || entry_param(self.body, v)
                             .and_then(|i| self.body.params.get(i as usize))
-                            .is_some_and(|p| named(self.body.symbol(p.name)))
+                            .is_some_and(|p| {
+                                let name = self.body.symbol(p.name);
+                                sql(name) || name == "query"
+                            })
                 }
             },
         }

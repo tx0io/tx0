@@ -63,13 +63,13 @@ def through_models():
 import sqlite3
 
 
-def query(name):
+def user_sql(name):
     return "SELECT * FROM users WHERE name = '" + name + "'"
 
 
 def find_user(name):
     cursor = sqlite3.connect("app.db").cursor()
-    return cursor.execute(query(name)).fetchall()
+    return cursor.execute(user_sql(name)).fetchall()
 
 
 def find_page(page):
@@ -94,7 +94,7 @@ fn execute_of_any_value_takes_text_only() {
                 r#"
 from flask import Flask, request
 
-from .db import build_upsert_stmt, run_sql, run_typed
+from .db import build_candidate_query, build_upsert_stmt, run_sql, run_typed
 
 app = Flask(__name__)
 
@@ -108,6 +108,7 @@ class StartRunningQuery:
 def upsert(session, jobs):
     key = request.args.get("key", "")
     session.execute(build_upsert_stmt("variable", {"key": key}))
+    session.execute(build_candidate_query(key))
     jobs.execute(key)
     StartRunningQuery().execute(request.data.decode(), 1)
     run_typed(key)  # want "input reaches the text of an SQL query through `execute`"
@@ -122,6 +123,10 @@ from sqlalchemy import insert
 
 def build_upsert_stmt(table, values):
     return insert(table).values(**values)
+
+
+def build_candidate_query(key):
+    return insert(key)
 
 
 def run_sql(sql, connection=None):

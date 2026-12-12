@@ -35,7 +35,7 @@
 //! `if:arg0:verbs=s,v` when it is not a constant or a format string with one of the verbs,
 //! and `if:arg0:sql` when it is built from pieces of which a constant reads as SQL or, on a
 //! receiver of unknown type, any value other than such text, `if:arg0:sql-text` when it is
-//! such text on any receiver, a `str` or a parameter or call result named for SQL text, and
+//! such text on any receiver, a `str`, or a parameter or call result named for SQL text, and
 //! `if:arg0:text` when it may be text: anything but a fresh object or array or the awaited
 //! result of a call.
 //!
@@ -219,8 +219,8 @@ pub enum Condition {
     Sql(u16),
     /// `if:arg0:sql-text`: the argument is text of an SQL query whatever the receiver: built
     /// from pieces of which a constant reads as SQL, a constant that does, a value of type
-    /// `str`, or a parameter or the result of a function named for SQL text (`sql`,
-    /// `query`). A statement object of a query builder is none.
+    /// `str`, a parameter named `query` or for SQL (`sql` in its name), or the result of a
+    /// function named for SQL. A statement object of a query builder is none.
     SqlText(u16),
     /// `if:arg0:text`: the argument may be text: anything but a fresh object or array, or
     /// the awaited result of a call, which a response serializes as JSON.
