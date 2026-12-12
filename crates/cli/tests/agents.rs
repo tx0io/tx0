@@ -1641,6 +1641,27 @@ fn templated_yaml_files_are_named_as_not_checked() {
     assert!(!again.stdout.contains("templated"), "{again:?}");
 }
 
+/// A Django or Hugo template that makes XML is no XML document: the hook does not block on
+/// it, and the note names it as a template (devsim r25-ED).
+#[test]
+fn xml_templates_are_named_as_not_checked() {
+    let project = Project::new();
+    project.write(
+        "templates/feed.xml",
+        "{% load i18n %}<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed>{{ title }}</feed>\n",
+    );
+    let agent = project.tx0(&["check", "--format", "agent"]);
+    assert_eq!(agent.code, Some(0), "{agent:?}");
+    assert!(!agent.stdout.contains("tx0/xml:"), "{}", agent.stdout);
+    assert!(
+        agent.stdout.contains(
+            "note: templates/feed.xml is a template (Django, Jinja, Go or ERB tags); the rules that read its structure did not check it\n"
+        ),
+        "{}",
+        agent.stdout
+    );
+}
+
 #[test]
 fn the_ids_of_security_hints_work_with_explain_fix_and_suppress() {
     if !have_git() {

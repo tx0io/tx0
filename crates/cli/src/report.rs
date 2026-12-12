@@ -659,8 +659,20 @@ pub(crate) fn skip_notes(checked: &Checked) -> Vec<String> {
     notes
 }
 
+/// Whether a path is a YAML file, whose template note names the kubernetes rules.
+fn yaml(path: &str) -> bool {
+    std::path::Path::new(path)
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("yaml") || e.eq_ignore_ascii_case("yml"))
+}
+
 /// The note on a file with template syntax, in every format.
 pub(crate) fn templated(path: &str) -> String {
+    if !yaml(path) {
+        return format!(
+            "{path} is a template (Django, Jinja, Go or ERB tags); the rules that read its structure did not check it"
+        );
+    }
     format!(
         "{path} is a templated YAML file (Helm, Go or Jinja templates); the kubernetes rules and the other rules that read its structure did not check it"
     )
@@ -672,7 +684,13 @@ pub(crate) fn templated_notes(checked: &Checked) -> Vec<String> {
     let all = &checked.report.templated;
     let (named, others): (Vec<&String>, Vec<&String>) = all.iter().partition(|p| checked.scope.contains(p));
     let mut notes: Vec<String> = named.iter().map(|p| templated(p)).collect();
-    if others.len() > MINIFIED_NAMED {
+    if others.len() > MINIFIED_NAMED && !others.iter().all(|p| yaml(p)) {
+        notes.push(format!(
+            "{} templates (YAML or XML with Helm, Django, Jinja, Go or ERB tags) were not checked by the rules that read their structure, such as {}",
+            others.len(),
+            others[0]
+        ));
+    } else if others.len() > MINIFIED_NAMED {
         notes.push(format!(
             "{} templated YAML files (Helm, Go or Jinja templates) were not checked by the kubernetes rules and the other rules that read their structure, such as {}",
             others.len(),
