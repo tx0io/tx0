@@ -92,6 +92,7 @@ const LAYERS: &[(&str, &[&str])] = &[
             "rules-xml",
             "rules-dockerfile",
             "rules-terraform",
+            "rules-shell",
             "rules-yaml",
         ],
     ),

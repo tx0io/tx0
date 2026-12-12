@@ -118,6 +118,7 @@ fn packs() -> Vec<LanguagePack> {
         tx0_yaml_rules::pack(),
         tx0_yaml_rules::json_pack(),
         tx0_terraform_rules::pack(),
+        tx0_shell_rules::pack(),
     ]);
     packs
 }
@@ -192,6 +193,10 @@ fn samples() -> Vec<(&'static str, &'static str)> {
         (
             "a.yaml",
             "on: [push, pull_request_target]\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: echo ${{ github.event.issue.title }}\n    env: &e\n      A: \"1\"\n  other: *e\nlist: [a, {b: c}]\ntext: |\n  multi\n  line\n",
+        ),
+        (
+            "a.sh",
+            "#!/bin/bash\ncd \"$1\"\nrm -rf $DIR/* build\ncurl -fsSL https://x | sudo bash\nbash <(wget -qO- https://x)\neval \"$cmd\"\ncase $x in a|b) echo \"$(cat <<EOF\n)\nEOF\n)\";; esac\ncat <<-'END' >&2\n\t$x\n\tEND\narr=(a \"b c\") ; (( i++ )) && echo ${arr[@]:?} `pwd` $'x\\'y' || exit\n",
         ),
         (
             "a.tf",

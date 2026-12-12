@@ -355,6 +355,25 @@ fn sql_rules_survive_long_chains() {
 }
 
 #[test]
+fn shell_rules_survive_long_chains() {
+    survives(&tx0_shell_rules::pack(), "a.sh", |n| {
+        let mut texts = ["&&", "||", "|", ";"]
+            .iter()
+            .map(|op| {
+                (
+                    format!("`{op}` chain"),
+                    format!("#!/bin/sh\ncd x\n{}\nrm -rf *\n", chain("rm -rf $a", op, n)),
+                )
+            })
+            .collect::<Vec<_>>();
+        texts.push(("substitutions".into(), format!("eval \"{}\"\n", "$(curl ".repeat(n))));
+        texts.push(("commands".into(), "cd $a\nrm -r $b *\neval $c\nbash <(curl x)\n".repeat(n)));
+        texts.push(("words".into(), format!("rm -rf {}\n", "\"$a\"$(b)${c:?}".repeat(n))));
+        texts
+    });
+}
+
+#[test]
 fn secret_rules_survive_long_lines() {
     survives(&tx0_secrets_rules::pack_with(tx0_secrets_rules::rules()), "a.env", |n| {
         vec![
