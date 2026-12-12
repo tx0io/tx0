@@ -96,6 +96,6 @@ const COUNTED: [&str; 30] = [
 /// Whether the callee of a call is one of [`COUNTED`], by its last name.
 fn counted(call: tx0_syntax::SyntaxNode<'_>) -> bool {
     crate::syntax::callee(call)
-        .and_then(|c| c.last_token())
+        .and_then(tx0_syntax::SyntaxNode::last_token)
         .is_some_and(|t| COUNTED.contains(&crate::syntax::token_str(t)))
 }
