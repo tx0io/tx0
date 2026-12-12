@@ -1021,8 +1021,8 @@ Credentials and keys written into code and files.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/java:hardcoded-database-key` | default | warning | fast | security, cwe-321 | an encrypted mobile database is opened with a key written into the code, which anyone with the app can read |
-| `tx0/java:hardcoded-credential` | recommended | warning | fast | security, cwe-798 | a password or secret is written in the source as a string literal |
 | `tx0/java:static-aws-key-pair` | recommended | warning | fast | security, cwe-798 | AWS credentials are built from a fixed access key and secret, which stay valid until someone revokes them |
+| `tx0/java:hardcoded-credential` | strict | warning | fast | security, cwe-798 | a password or secret is written in the source as a string literal |
 | `tx0/java:jwt-secret-in-code` | strict | warning | fast | security, cwe-798 | a JSON Web Token is signed or checked with a secret written in the code |
 | `tx0/java:sample-user-in-code` | strict | warning | fast | security, cwe-798 | a user with a password written in the code is made with `User.withDefaultPasswordEncoder()` |
 
@@ -2654,7 +2654,6 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/c:realloc-to-zero` | recommended | warning | fast | bug | `realloc` is called with a size of zero, whose result the implementation chooses |
 | `tx0/c:self-initialization` | recommended | warning | fast | bug, cwe-457 | a variable is initialized with its own value, which is indeterminate at that point |
 | `tx0/c:sizeof-division-mismatch` | recommended | warning | fast | bug | the size of one array is divided by the size of an element of another array |
-| `tx0/c:snprintf-result-accumulated` | recommended | warning | fast | bug, cwe-787 | the result of `snprintf` is added to an offset or pointer without a check, though it is the length the output would have had |
 | `tx0/c:sscanf-unbounded-string` | recommended | warning | fast | security, cwe-120 | `sscanf` copies a word of its input into a buffer with no limit on its length |
 | `tx0/c:strncpy-source-length` | recommended | warning | fast | bug, security, cwe-805 | the limit of `strncpy` is the length of its source |
 | `tx0/c:terminator-past-full-read` | recommended | warning | fast | bug, security, cwe-193 | a byte is stored at the count a read returned, which is one past the buffer when the read filled it |
@@ -2676,6 +2675,7 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/c:memset-value-truncated` | strict | warning | fast | bug | `memset` is given a fill value that does not fit in a byte |
 | `tx0/c:read-length-unchecked` | strict | warning | fast | bug, security, cwe-787 | the count a read returns is used as a length before it is tested, though it is -1 when the read fails |
 | `tx0/c:sizeof-pointer-length` | strict | warning | fast | bug | the length passed with a buffer is the size of the pointer to it |
+| `tx0/c:snprintf-result-accumulated` | strict | warning | fast | bug, cwe-787 | the result of `snprintf` is added to an offset or pointer without a check, though it is the length the output would have had |
 | `tx0/c:strncpy-fills-whole-array` | strict | warning | fast | bug, security, cwe-170 | `strncpy` may fill a whole array and leave it without a terminating zero, and nothing terminates it after |
 | `tx0/c:unbounded-sprintf` | strict | warning | fast | security, cwe-120 | `sprintf` writes formatted text into a buffer whose size it does not know |
 | `tx0/c:unbounded-string-copy` | strict | warning | fast | security, cwe-120 | a string is copied or appended with a function that does not know the size of the destination |
@@ -2746,7 +2746,6 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/cpp:array-drops-terminator` | recommended | warning | fast | bug, cwe-170 | a character array is initialized with a string exactly as long as the array, leaving out the terminating zero |
 | `tx0/cpp:lambda-returned-with-reference-captures` | recommended | warning | fast | bug, cwe-562 | a function returns a lambda that captures its locals or parameters by reference, which dangle once it returns |
 | `tx0/cpp:malloc-strlen` | recommended | warning | fast | bug | memory for a copy of a string is allocated without room for its terminating zero |
-| `tx0/cpp:move-of-forwarding-reference` | recommended | warning | fast | bug | a forwarding reference is passed on with `std::move`, which moves from lvalues the caller still owns |
 | `tx0/cpp:putenv-local-buffer` | recommended | warning | fast | bug, cwe-562 | `putenv` is given a local array, which the environment keeps using after the function returns |
 | `tx0/cpp:reference-to-local-returned` | recommended | error | fast | bug, cwe-562 | a function that returns a reference returns a local variable or by-value parameter, which is destroyed when the function returns |
 | `tx0/cpp:shared-ptr-from-this` | recommended | warning | fast | bug | a `std::shared_ptr` is created from `this`, which starts a second, independent owner count for the object |
@@ -2761,6 +2760,7 @@ Use after free, double free, bounds, uninitialized memory and unsafe code.
 | `tx0/cpp:index-after-reserve` | strict | warning | fast | bug, cwe-787 | an empty vector is indexed after `reserve`, which allocates memory but adds no elements |
 | `tx0/cpp:local-address-in-global` | strict | warning | fast | bug, cwe-562 | the address of a local variable is stored in a global variable, where it outlives the variable |
 | `tx0/cpp:maybe-uninitialized-read` | strict | warning | fast | bug, cwe-457 | a local variable is read where some path to the read never assigned it |
+| `tx0/cpp:move-of-forwarding-reference` | strict | warning | fast | bug | a forwarding reference is passed on with `std::move`, which moves from lvalues the caller still owns |
 | `tx0/cpp:reference-to-temporary-from-min-max` | strict | warning | fast | bug, cwe-416 | a reference is bound to the result of `std::min`, `std::max` or `std::clamp` with a temporary argument |
 | `tx0/cpp:self-initialization` | strict | warning | fast | bug, cwe-457 | a variable is initialized with its own value, which is indeterminate at that point |
 | `tx0/cpp:sizeof-division-mismatch` | strict | warning | fast | bug | the size of one array is divided by the size of an element of another array |
@@ -3619,11 +3619,11 @@ Expressions and statements that do not do what they appear to do.
 | `tx0/html:meta-without-content` | recommended | warning | fast | bug | a meta element has a name but no content |
 | `tx0/html:missing-attribute-space` | recommended | warning | fast | bug | two attributes are written without a space between them |
 | `tx0/html:missing-doctype` | recommended | warning | fast | bug | a page has no doctype and renders in quirks mode |
-| `tx0/html:misspelled-attribute` | recommended | warning | fast | bug | an attribute name is a misspelling of an HTML attribute |
 | `tx0/html:nested-comment` | recommended | warning | fast | bug | a comment contains the start of another comment |
 | `tx0/html:quote-in-unquoted-value` | recommended | warning | fast | bug | an unquoted attribute value holds a quote or equals sign |
 | `tx0/html:script-src-with-content` | recommended | warning | fast | bug | a script with a src attribute also holds inline code, which is ignored |
 | `tx0/html:stray-end-tag` | recommended | warning | fast | bug | an end tag closes no open element |
+| `tx0/html:misspelled-attribute` | strict | warning | fast | bug | an attribute name is a misspelling of an HTML attribute |
 
 #### CSS, SCSS and Less
 
@@ -3745,7 +3745,6 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/ts:this-argument-ignored-by-arrow` | default | warning | fast | bug | an array method is given a `this` argument for an arrow function, which ignores it |
 | `tx0/ts:unawaited-find-query` | default | warning | fast | bug | the promise of a `findBy` query is dropped without `await` |
 | `tx0/ts:unawaited-user-event` | default | warning | fast | bug | a method of a user event session is called without `await` |
-| `tx0/ts:callback-this` | recommended | warning | fast | bug | a function expression given to an array method uses `this`, which is `undefined` there |
 | `tx0/ts:extra-call-arguments` | recommended | warning | fast | bug | a function of this file is called with more arguments than it has parameters |
 | `tx0/ts:find-dom-node-call` | recommended | warning | fast | bug | `findDOMNode` reaches into a component for its DOM node, which React has removed |
 | `tx0/ts:foreach-result-used` | recommended | warning | fast | bug | the result of `forEach`, which is always `undefined`, is stored |
@@ -3759,6 +3758,7 @@ Calls with wrong arguments, ignored results and deprecated or removed APIs.
 | `tx0/ts:query-presence-mismatch` | recommended | warning | fast | bug | a Testing Library query that throws or returns `null` is used against the kind of presence check it cannot serve |
 | `tx0/ts:scope-on-non-header-cell` | recommended | warning | fast | bug | the `scope` attribute is set on an element other than a table header cell |
 | `tx0/ts:swapped-arguments` | recommended | warning | fast | bug | a function of this file is called with two arguments named after its parameters, in the opposite order |
+| `tx0/ts:callback-this` | strict | warning | fast | bug | a function expression given to an array method uses `this`, which is `undefined` there |
 | `tx0/ts:discarded-new-value` | strict | warning | fast | bug | a method that returns a new string, number or array is called as a statement and its result is lost |
 | `tx0/ts:realm-sensitive-instanceof` | strict | warning | fast | bug | `instanceof` tests for `Array` or a primitive wrapper, which fails across realms or for primitives |
 
