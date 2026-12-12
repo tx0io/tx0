@@ -87,6 +87,9 @@ Notable changes to tx0 are listed here. The format follows
   `'/account/'` is no longer reported. A check with a lone `'/'` still counts for nothing.
 - `python:request-value-in-page` no longer takes a file sent with `send_from_directory`
   or `send_file` for HTML built from the request, also inside `make_response`.
+- `terraform:password-in-resource` also reads `root_password` of
+  `google_sql_database_instance` and `secret_data` of `google_secret_manager_secret_version`,
+  and leaves placeholders such as `CHANGE_ME` or `<password>` alone.
 - `go:bool-literal-comparison` reports only operands known to be a `bool`. Its fix dropped `== true` from a call result of type `any`, such as gitea's `ctx.GetContextValue(k) == true`, and the code no longer compiled. A call result, a field or a dereference is now left alone, and the fix is always safe.
 - `tx0 ui`: an empty reason keeps the suppress dialog open, so the text typed next is the reason and not a list of commands. Only Enter confirms a fix or a change of `tx0.toml`; `y` is "copy id" and no longer confirms.
 - Taint: a check of the scheme alone is no longer a guard of a URL, the tests inside `a and not b` each count as a check, and a function named for a check whose answer is not tested no longer guards a repeated read elsewhere.

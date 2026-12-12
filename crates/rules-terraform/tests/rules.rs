@@ -138,3 +138,13 @@ fn settings_that_do_not_apply() {
         "resource \"google_kms_crypto_key\" \"sign\" {\n  purpose = \"ASYMMETRIC_SIGN\"\n}\nresource \"google_kms_crypto_key\" \"data\" { # want \"never rotated automatically\"\n  purpose = \"ENCRYPT_DECRYPT\"\n}\n",
     );
 }
+
+#[test]
+fn passwords_in_resources() {
+    // R23-DC: the root password of a Cloud SQL instance and the data of a secret version
+    // are secrets too; a placeholder to be filled in is not one.
+    example(
+        "password-in-resource",
+        "resource \"google_sql_database_instance\" \"db\" {\n  root_password = \"hunter2-prod\" # want \"stored in the repository\"\n}\nresource \"google_secret_manager_secret_version\" \"v\" {\n  secret_data = \"tok-81f3a\" # want \"stored in the repository\"\n}\nresource \"google_sql_user\" \"u\" {\n  password = \"CHANGE_ME\"\n}\nresource \"aws_db_instance\" \"d\" {\n  password = \"<password>\"\n}\nresource \"google_sql_user\" \"r\" {\n  password = var.password\n}\n",
+    );
+}
