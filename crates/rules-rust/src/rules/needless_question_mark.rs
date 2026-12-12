@@ -1,6 +1,8 @@
 use tx0_diagnostics::Applicability;
 use tx0_rule::{Context, replace};
-use tx0_rust::kind::{BLOCK, CALL_EXPR, CLOSURE_EXPR, FN, IDENT, METHOD_CALL_EXPR, NAME, RET_TYPE, RETURN_EXPR, TRY_EXPR};
+use tx0_rust::kind::{
+    BLOCK, CALL_EXPR, CLOSURE_EXPR, FN, IDENT, METHOD_CALL_EXPR, NAME, RET_TYPE, RETURN_EXPR, TRY_EXPR,
+};
 use tx0_syntax::SyntaxNode;
 
 use crate::syntax::Call;
@@ -59,7 +61,9 @@ impl NeedlessQuestionMark {
 /// Whether the function that `call` returns from and the function that `inner` calls are
 /// written with the same error type.
 fn same_error(cx: &Context<'_>, call: SyntaxNode<'_>, inner: SyntaxNode<'_>) -> bool {
-    let Some(func) = call.ancestors().find(|a| a.kind() == FN || a.kind() == CLOSURE_EXPR) else { return false };
+    let Some(func) = call.ancestors().find(|a| a.kind() == FN || a.kind() == CLOSURE_EXPR) else {
+        return false;
+    };
     let Some(own) = func.child(RET_TYPE).and_then(|r| error_of(cx.text_of(r))) else { return false };
     let (name, std_fs) = match inner.kind() {
         k if k == CALL_EXPR => {
@@ -93,7 +97,8 @@ fn same_error(cx: &Context<'_>, call: SyntaxNode<'_>, inner: SyntaxNode<'_>) -> 
 /// `Result` of a module or crate with one argument as its path (`io::Result<T>` as `io`,
 /// `Result<T>` as `Result`), and `std::io::Error` as `io`. `None` for other types.
 fn error_of(ret: &str) -> Option<String> {
-    let ty: String = ret.trim_start().trim_start_matches("->").chars().filter(|c| !c.is_whitespace()).collect();
+    let ty: String =
+        ret.trim_start().trim_start_matches("->").chars().filter(|c| !c.is_whitespace()).collect();
     let open = ty.find('<')?;
     let name = &ty[..open];
     if name != "Result" && !name.ends_with("::Result") {

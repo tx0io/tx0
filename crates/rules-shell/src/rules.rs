@@ -403,9 +403,9 @@ fn assigns_only(c: &Cmd) -> bool {
 
 /// Builtins whose failure leaves nothing half done for the commands after them.
 const HARMLESS: &[&str] = &[
-    "echo", "printf", "exit", "return", ":", "true", "false", "continue", "break", "shift", "export", "local",
-    "declare", "typeset", "readonly", "unset", "set", "trap", "sleep", "wait", "read", "test", "[", "[[", "for",
-    "case", "esac", "fi", "done", "}", ")", "select", "function",
+    "echo", "printf", "exit", "return", ":", "true", "false", "continue", "break", "shift", "export",
+    "local", "declare", "typeset", "readonly", "unset", "set", "trap", "sleep", "wait", "read", "test", "[",
+    "[[", "for", "case", "esac", "fi", "done", "}", ")", "select", "function",
 ];
 
 /// The program an interpreter line runs: `bash` for `#!/bin/bash` and `#!/usr/bin/env bash`.

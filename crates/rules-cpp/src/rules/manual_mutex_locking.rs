@@ -72,7 +72,8 @@ fn declared_as_lock(body: &str, name: &str) -> bool {
             if let Some(head) = before.strip_suffix('=') {
                 let head = head.trim_end();
                 if head.ends_with(name)
-                    && !head[..head.len() - name.len()].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+                    && !head[..head.len() - name.len()]
+                        .ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
                 {
                     return true;
                 }

@@ -52,7 +52,7 @@ impl Rule for CodeUnitStringMethod {
             }
             let exact = if code_at {
                 compared_with_number(call)
-                    || callee(call).and_then(|c| c.first_child()).is_some_and(|r| is_literal(r, STRING))
+                    || callee(call).and_then(SyntaxNode::first_child).is_some_and(|r| is_literal(r, STRING))
             } else {
                 let args = arguments(call);
                 !args.is_empty() && args.iter().all(|a| is_literal(*a, NUMBER))
@@ -90,7 +90,9 @@ fn compared_with_number(call: SyntaxNode<'_>) -> bool {
         return true;
     }
     parent.kind() == BINARY_EXPR
-        && parent.child_tokens().any(|t| matches!(t.text(), b"==" | b"===" | b"!=" | b"!==" | b"<" | b"<=" | b">" | b">="))
+        && parent
+            .child_tokens()
+            .any(|t| matches!(t.text(), b"==" | b"===" | b"!=" | b"!==" | b"<" | b"<=" | b">" | b">="))
         && parent.children().any(|c| c != node && (is_literal(c, NUMBER) || literal_code(c)))
 }
 
@@ -98,5 +100,5 @@ fn compared_with_number(call: SyntaxNode<'_>) -> bool {
 fn literal_code(node: SyntaxNode<'_>) -> bool {
     node.kind() == CALL_EXPR
         && callee_name(node) == Some("charCodeAt")
-        && callee(node).and_then(|c| c.first_child()).is_some_and(|r| is_literal(r, STRING))
+        && callee(node).and_then(SyntaxNode::first_child).is_some_and(|r| is_literal(r, STRING))
 }
