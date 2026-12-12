@@ -19,7 +19,7 @@ use crate::syntax::unparen;
 /// `list`, `dict`, `set` and `bytearray`. This rule is in the recommended tier because a
 /// shared default is sometimes used on purpose, as a cache. Stubs are not checked, since
 /// their defaults only document those of the code they describe, and neither are the
-/// parameters of FastAPI endpoints, as `@app.get(...)` or `@router.post(...)`: FastAPI makes
+/// parameters of `FastAPI` endpoints, as `@app.get(...)` or `@router.post(...)`: `FastAPI` makes
 /// a copy of each default for every request.
 pub(crate) struct MutableDefaultArgument(RuleInfo);
 
