@@ -199,6 +199,29 @@ app.get("/home", (req, res) => {
   res.redirect(new URL("/", req.query.base).toString());
 });
 
+// A path of this host on the base, as the signin page with the address to go back to.
+app.get("/signin", (req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  const back = encodeURIComponent(String(req.query.back));
+  res.redirect(new URL(`/signin?callbackUrl=${back}`, url.origin).toString());
+  res.redirect(new URL("/unsubscribe/" + req.query.token, req.url).toString());
+});
+
+// The scheme and host the request came with are this site.
+app.get("/https", (req, res) => {
+  res.redirect(`https://${req.get("host")}${req.url}`); // want "input reaches a redirect target through `express.Response.redirect`"
+  res.redirect(`https://${req.get("host")}/home`);
+  res.redirect(`${req.protocol}://${req.hostname}/home`);
+  const own = new URL(req.url, "http://localhost");
+  res.redirect(own.origin + "/home");
+  res.redirect(new URL(String(req.query.next)).origin + "/home"); // want "input reaches a redirect target through `express.Response.redirect`"
+});
+
+app.get("/away", (req, res) => {
+  res.redirect(new URL(`${req.query.path}/x`, req.url).toString()); // want "input reaches a redirect target through `express.Response.redirect`"
+  res.redirect(new URL(`//${req.query.host}/x`, req.url).toString()); // want "input reaches a redirect target through `express.Response.redirect`"
+});
+
 app.get("/other", (req, res) => {
   const mine = { a: req.query.a };
   res.redirect(mine[req.query.k]); // want "input reaches a redirect target through `express.Response.redirect`"
