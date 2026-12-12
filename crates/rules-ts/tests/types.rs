@@ -114,6 +114,13 @@ fn trailing_undefined_argument() {
 declare function log(message: string, context?: object): void;
 log("start", undefined); // want "passing `undefined` last is the same as leaving the argument out"
 log("start");
+// The `undefined` is meant: a sole argument, assertions, stored values.
+declare const assert: { equal(a: unknown, b: unknown): void };
+declare function createContext<T>(value: T): T;
+declare const map: Map<string, unknown>;
+createContext<string | undefined>(undefined);
+assert.equal(log("x"), undefined);
+map.set("k", undefined);
 "#,
     );
 }
