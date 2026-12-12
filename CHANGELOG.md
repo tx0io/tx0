@@ -8,6 +8,12 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Changed
 
+- Taint rules: two more checks in functions of the project count. The host of a parsed
+  URL compared with the host of another, as `host_url.netloc == redirect_url.netloc` in
+  Airflow's `get_safe_url`, checks the URL for redirects and fetches, so what such a
+  function returns is safe. A `new File(dir, name)` checked by a function of the project, as
+  Tomcat's `pathCheck` comparing canonical paths, is checked for the `name` it was built
+  from.
 - Java taint rules: a call reaches only the methods whose parameter types can take its
   arguments. In nacos, `queryOne(sql, new Object[] {name}, mapper)` on an interface also
   reached an overload `queryOne(JdbcTemplate, String, RowMapper)` of a subtype with the
