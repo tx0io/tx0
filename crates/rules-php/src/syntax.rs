@@ -503,11 +503,42 @@ impl Symbols {
     }
 }
 
+/// Whether a variable is bound here other than by a plain assignment to it: as the key or
+/// value of `foreach`, inside the target of a destructuring assignment, after `&`, or in
+/// `global`, `static` or a closure's `use`.
+fn rebound(variable: SyntaxNode<'_>) -> bool {
+    // `&$x` outside a bitwise `$a & $x`.
+    let after_amp = variable.first_token().and_then(SyntaxToken::prev_token).is_some_and(|t| t.kind() == AMP)
+        && variable.parent().is_none_or(|p| p.kind() != BINARY_EXPR);
+    if after_amp {
+        return true;
+    }
+    let mut node = variable;
+    while let Some(parent) = node.parent() {
+        match parent.kind() {
+            k if k == FOREACH_STMT => return parent.first_child() != Some(node),
+            k if k == GLOBAL_STMT || k == STATIC_VAR || k == CLOSURE_USE => return true,
+            k if k == ASSIGN_EXPR => {
+                return parent.first_child() == Some(node)
+                    && matches!(node.kind(), k if k == LIST_EXPR || k == ARRAY_EXPR);
+            }
+            k if k == ARRAY_ELEMENT || k == LIST_EXPR || k == ARRAY_EXPR || k == PAREN_EXPR => node = parent,
+            _ => return false,
+        }
+    }
+    false
+}
+
 /// The value of the last plain assignment to a variable before `use_`, in the same
-/// function, when it is the only assignment to it there.
+/// function, when it is the only assignment to it there. A variable that is bound in any
+/// other way in the function, as the key or value of `foreach`, a target of `list()` or
+/// `[...] =`, by reference, or by `global` or `static`, has no such value.
 pub(crate) fn only_assignment(use_: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
     let name = variable_name(use_)?;
     let scope = use_.ancestors().find(|a| FUNCTIONS.contains(&a.kind()))?;
+    if scope.descendants().any(|d| variable_name(d) == Some(name) && rebound(d)) {
+        return None;
+    }
     let mut found = None;
     for node in scope.descendants().filter(|d| d.kind() == ASSIGN_EXPR) {
         let target = node.first_child()?;

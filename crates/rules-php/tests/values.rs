@@ -78,6 +78,29 @@ function verify($payload, $signature, $other)
     $counted = count($other);
     return $digest == $signature || $counted == 2 || $expected === $signature;
 }
+
+function rebound($s, $a, $rows)
+{
+    $key = md5($s);
+    foreach ($a as $key => $v) {
+        $x = $key == 0;
+    }
+    $item = sha1($s);
+    foreach ($a as $item) {
+        $y = $item == 'x';
+    }
+    $one = md5($s);
+    [$one, $two] = $rows;
+    $z = $one == 1;
+    $three = md5($s);
+    list($three) = $rows;
+    $w = $three == 1;
+    $four = md5($s);
+    foreach ($a as &$four) {
+        $q = $four == 1;
+    }
+    return [$x, $y, $z, $w, $q];
+}
 "#,
     );
 }
