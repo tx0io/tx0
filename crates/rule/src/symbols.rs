@@ -15,8 +15,42 @@ pub struct SymbolPath {
 
 impl SymbolPath {
     /// The symbol around a node.
+    ///
+    /// A node deeper than a few levels gets it from the symbols this thread kept for the
+    /// last tree asked about, so that the findings of a long `else if` chain, each branch
+    /// nested in the one before, do not each walk up the whole chain.
     #[must_use]
     pub fn of(&self, node: SyntaxNode<'_>) -> String {
+        /// Ancestors up to which a walk is cheaper than a lookup.
+        const DIRECT: usize = 32;
+        /// The symbols kept, with the tree, the function that names nodes and the separator
+        /// they are for.
+        type Kept = (u64, usize, &'static str, std::rc::Rc<Symbols>);
+        thread_local! {
+            static KEPT: RefCell<Option<Kept>> = const { RefCell::new(None) };
+        }
+        if node.ancestors().nth(DIRECT).is_none() {
+            return self.walk(node);
+        }
+        let key = (node.tree().id(), self.name as usize, self.separator);
+        let kept = KEPT.with(|kept| {
+            let mut kept = kept.borrow_mut();
+            match &*kept {
+                Some((tree, name, separator, symbols)) if (*tree, *name, *separator) == key => {
+                    std::rc::Rc::clone(symbols)
+                }
+                _ => {
+                    let symbols = std::rc::Rc::new(Symbols::default());
+                    *kept = Some((key.0, key.1, key.2, std::rc::Rc::clone(&symbols)));
+                    symbols
+                }
+            }
+        });
+        kept.of(self, node)
+    }
+
+    /// The symbol around a node, by a walk up to the root.
+    fn walk(&self, node: SyntaxNode<'_>) -> String {
         let mut names: Vec<String> =
             std::iter::once(node).chain(node.ancestors()).filter_map(self.name).collect();
         names.reverse();
@@ -110,9 +144,27 @@ mod tests {
         for order in [nodes.clone(), nodes.iter().rev().copied().collect()] {
             let kept = Symbols::default();
             for node in order {
-                assert_eq!(kept.of(&path, node), path.of(node), "{:?}", node.kind());
+                assert_eq!(kept.of(&path, node), path.walk(node), "{:?}", node.kind());
             }
         }
-        assert!(nodes.iter().any(|n| path.of(*n) == "f.."));
+        assert!(nodes.iter().any(|n| path.walk(*n) == "f.."));
+    }
+
+    #[test]
+    fn deep_nodes_get_the_symbols_of_the_walk() {
+        use std::fmt::Write as _;
+        let mut text = String::from("package p\n\nfunc f(a int) int {\n\tif a == 0 {\n\t\treturn 0\n\t}");
+        for i in 1..200 {
+            let _ = write!(
+                text,
+                " else if a == {i} {{\n\t\tg := func() int {{ return {i} }}\n\t\treturn g()\n\t}}"
+            );
+        }
+        text.push_str("\n\treturn -1\n}\n\nfunc h() {}\n");
+        let tree = tx0_go::parse(text.as_bytes());
+        let path = SymbolPath { name, separator: "." };
+        for node in tree.root().descendants() {
+            assert_eq!(path.of(node), path.walk(node), "{:?}", node.kind());
+        }
     }
 }
