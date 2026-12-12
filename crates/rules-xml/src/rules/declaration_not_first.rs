@@ -13,6 +13,9 @@ declare!(
 );
 
 fn check(cx: &mut Context<'_>) {
+    if super::templated(cx.text().as_bytes()) {
+        return;
+    }
     let tree = cx.tree();
     let mut found = Vec::new();
     for (i, token) in tree.tokens().iter().enumerate() {

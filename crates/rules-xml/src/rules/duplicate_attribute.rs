@@ -13,6 +13,9 @@ declare!(
 );
 
 fn check(cx: &mut Context<'_>) {
+    if super::templated(cx.text().as_bytes()) {
+        return;
+    }
     let doc = Doc::of(cx);
     for element in &doc.elements {
         for (i, attr) in element.attrs.iter().enumerate() {

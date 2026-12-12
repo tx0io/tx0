@@ -13,6 +13,9 @@ declare!(
 );
 
 fn check(cx: &mut Context<'_>) {
+    if super::templated(cx.text().as_bytes()) {
+        return;
+    }
     let found: Vec<_> = cx
         .nodes_of(DOCUMENT)
         .flat_map(|d| d.child_tokens().filter(|t| t.kind() == TEXT).collect::<Vec<_>>())

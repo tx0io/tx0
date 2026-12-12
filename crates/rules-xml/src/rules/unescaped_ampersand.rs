@@ -33,6 +33,9 @@ pub(crate) fn bare(text: &[u8]) -> Vec<usize> {
 }
 
 fn check(cx: &mut Context<'_>) {
+    if super::templated(cx.text().as_bytes()) {
+        return;
+    }
     let tree = cx.tree();
     let mut spans = Vec::new();
     for (i, token) in tree.tokens().iter().enumerate() {

@@ -16,6 +16,9 @@ declare!(
 );
 
 fn check(cx: &mut Context<'_>) {
+    if super::templated(cx.text().as_bytes()) {
+        return;
+    }
     let tree = cx.tree();
     let doctype = (0..tree.tokens().len())
         .map(|i| tree.token(tx0_syntax::TokenId(u32::try_from(i).unwrap_or(0))))

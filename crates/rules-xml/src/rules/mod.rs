@@ -217,6 +217,19 @@ fn at_attr(cx: &mut Context<'_>, doc: &Doc<'_>, element: &El, name: &str, messag
     }
 }
 
+/// Whether a file is a template that makes XML rather than XML itself: it holds the tags
+/// of Django, Jinja or Twig (`{% %}`), of Go templates, Hugo or Handlebars (`{{ }}`), or of
+/// ERB, JSP or ASP (`<% %>`). The rules about well-formedness do not run on such a file,
+/// since the text around the tags is not the document that is served.
+pub(crate) fn templated(text: &[u8]) -> bool {
+    let pair = |open: &[u8], close: &[u8]| {
+        text.windows(open.len())
+            .position(|w| w == open)
+            .is_some_and(|at| text[at + open.len()..].windows(close.len()).any(|w| w == close))
+    };
+    pair(b"{%", b"%}") || pair(b"{{", b"}}") || pair(b"<%", b"%>")
+}
+
 /// The file name of the checked file.
 fn file_name<'a>(cx: &Context<'a>) -> &'a str {
     cx.path().rsplit('/').next().unwrap_or(cx.path())
