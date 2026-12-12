@@ -6,8 +6,132 @@ Notable changes to tx0 are listed here. The format follows
 
 ## Unreleased
 
+4928 rules: 1082 in `default`, 1779 more in `recommended`, 1408 more in `strict` and 659
+more in `all`. This release adds a pack for shell scripts and checks Vue single-file
+components, moves rules whose findings on real code were mostly wrong to tier `strict`,
+and removes many false findings of the taint rules. Run `tx0 setup` again to update the
+section it wrote into AGENTS.md and CLAUDE.md.
+
+### Added
+
+- A pack for shell scripts (`.sh`, `.bash`, and files without an extension whose first
+  line runs `sh`, `bash`, `dash`, `ash` or `ksh`; Autoconf `configure` scripts are
+  skipped). In tier `recommended`: `shell:remote-script-into-shell` (a download piped into
+  a shell, 8 of 8 judged findings real), `shell:eval-of-variable` (25 of 27),
+  `shell:unquoted-variable-in-rm` (42 of 42) and `shell:unchecked-cd` (6 of 6); in tier
+  `strict`: `shell:errexit-not-set`.
+- Vue single-file components: the `<script>` and `<script setup>` blocks of `.vue` files
+  are checked as JavaScript or TypeScript, with exact positions for findings,
+  suppressions and fixes. New rule `ts:vue-raw-html` (tier `recommended`): `v-html` given
+  a value from the address of the page (route query, params, hash or `fullPath`) or a prop.
+- 74 new rules from these merges (81 since 0.1.2 with `terraform:password-in-resource`,
+  the shell pack and `ts:vue-raw-html`). In tier `recommended`: `go:range-value-field-write`,
+  `java:format-conversion-mismatch`, `java:unclosed-jdbc-resource`,
+  `java:unclosed-stream-in-chain`, `java:zip-entry-path-traversal`, `php:dump-and-die`,
+  `php:test-without-assertion`, `python:assert-true-with-expected` (all 28 judged findings on
+  real code were real), `spring:actuator-exposes-all`, `ts:contradictory-range-test` (4 of 4
+  real) and `ts:merge-without-prototype-guard` (7 of 8). In tier `all`: `go:context-todo-left`.
+  The others are in tier `strict`, most of them without a finding on real code yet; the
+  full list is in `docs/rules.md`.
+- Go: `go:duration-without-unit` (`context.WithTimeout(ctx, 30)` is 30 nanoseconds),
+  `go:copy-into-empty-slice`, `go:index-into-empty-slice`, `go:gin-abort-without-return`,
+  `go:echo-debug-mode`, `go:condition-covered-by-earlier`, `go:hardcoded-jwt-key`,
+  `go:hardcoded-session-key` (gorilla `sessions.NewCookieStore([]byte("..."))`),
+  `go:result-used-with-error-dropped` (`resp, _ := http.Get(url)` followed by `resp.Body`)
+  and `go:run-or-flush-error-dropped` (`cmd.Run()`, `cmd.Start()` and `w.Flush()` as
+  statements).
+- Python: `python:isinstance-joined-types`, `python:main-guard-misspelled`,
+  `python:comparison-or-literal`, `python:parametrize-argument-repeated`,
+  `python:get-default-mutated`, `python:file-used-after-with`,
+  `python:dict-unpacked-as-pairs`, `python:method-tested-as-value`,
+  `python:condition-covered-by-earlier`, `python:condition-short-circuited`
+  (`if is_safe(target) or True:`), `python:assert-none-on-comparison`,
+  `python:jwt-none-algorithm`, `python:django-pickle-sessions`,
+  `python:django-field-mutable-default`, `python:image-size-limit-off`
+  (`Image.MAX_IMAGE_PIXELS = None`), `python:s3-object-public-acl` (boto3 `put_object(ACL=
+  "public-read")` and the bucket and resource calls) and `python:async-client-call-not-awaited`
+  (`session.commit()` on an `AsyncSession` or `client.get(url)` on an `httpx.AsyncClient`
+  without `await`).
+- TypeScript and JavaScript: `ts:inequality-or-always-true`, `ts:loop-index-past-end`,
+  `ts:session-cookie-without-secure`, `ts:jwt-decoded-without-verify`,
+  `ts:secret-in-public-env-variable`, `ts:redirect-to-page-url-value`,
+  `ts:electron-unsafe-web-preferences`, `ts:cors-reflects-origin-with-credentials`,
+  `ts:weak-password-hash-cost`, `ts:regexp-from-request`, `ts:password-in-token-payload`,
+  `ts:stack-trace-in-response`, `ts:mass-assignment-from-request-body`, and for the
+  `images` settings of `next.config`, `ts:next-image-any-host` and
+  `ts:next-image-svg-without-csp`.
+- Java: `java:compared-with-nan`, `java:float-assertion-without-delta`,
+  `java:sample-user-in-code`, `java:jwt-secret-in-code`, `java:jwt-without-verification`,
+  `java:request-parameters-populate-bean` (`BeanUtils.populate` with
+  `getParameterMap()`), `java:upload-without-limits` (Commons FileUpload without
+  `setFileCountMax`, CVE-2023-24998) and the taint rule `java:request-value-evaluated`, with
+  sinks in SpEL, EL, OGNL, MVEL, JEXL, Groovy, script engines and Velocity.
+  `java:zip-entry-path-traversal` reports a file made from the name of an archive entry
+  without a check, as Kotlin, C#, Go and Rust already did; on 27 Java projects it found 2
+  findings, both real.
+- Kotlin, C# and configuration files: `kotlin:debuggable-release-build`,
+  `kotlin:intent-url-in-webview` (a web view that loads an address from the starting
+  intent, pack `security/authn-authz`), `csharp:value-task-consumed-twice`,
+  `spring:h2-console-enabled` and `spring:stack-trace-in-errors` for Spring Boot
+  `application` and `bootstrap` YAML outside development profiles.
+- PHP and templates: `php:blade-raw-echo-of-request` (`{!! request('q') !!}`),
+  `php:password-compared-as-text`, `php:data-provider-not-static`,
+  `php:code-after-test-skipped` (statements after `markTestSkipped`, `markTestIncomplete`
+  or `fail`), `html:template-request-value-safe` and `html:template-autoescape-off` for
+  Django and Jinja templates, and `html:unescaped-request-value-in-template` for `th:utext`
+  and `[( )]` in Thymeleaf.
+- The checks of an agent (the hook, `check_changed`, `tx0 check --changed --hints`) add 14
+  narrow rules of tier `strict` as hints: `ts:nosql-operator-from-request`,
+  `ts:mass-assignment-from-request-body`, `ts:jwt-decoded-without-verify`,
+  `ts:redirect-to-page-url-value`, `ts:token-expiry-ignored`,
+  `ts:password-in-token-payload`, `ts:cors-reflects-origin-with-credentials`,
+  `ts:electron-unsafe-web-preferences`, `python:jwt-none-algorithm`,
+  `python:token-expiry-ignored`, `python:django-pickle-sessions`,
+  `python:digest-compared-with-equals`, `c:loop-past-array-end` and
+  `rust:zip-entry-path-traversal`. In a replay of 2962 ordinary functions they added no
+  hint. A rule that `tx0.toml` names keeps its setting, a pack set to `off` in `[packs]`
+  keeps its rules off, and `[hook] security-hints = false` turns them off with the rest.
+
 ### Changed
 
+- Rules that suggest a feature of a later language version follow the version the project
+  declares, and stay silent where it is older:
+  - PHP: `require.php` (else `config.platform.php`) of the nearest `composer.json`, for
+    `php:legacy-octal-literal`, `php:unused-catch-variable`,
+    `php:position-check-for-contains`, `php:missing-property-type` and `php:list-syntax`.
+    Without a version they stay silent. On real PHP code 10 819 findings went, none came.
+  - Python: `requires-python` of `pyproject.toml`, Poetry's `python` dependency, the target
+    version of a formatter or type checker configured there, or `python_requires` in
+    `setup.cfg` or `setup.py`, for `python:generic-base-class`,
+    `python:typevar-function-signature`, `python:type-alias-annotation` (3.12),
+    `python:zip-without-strict` (3.10), `python:compression-module-location` (3.14) and
+    `python:pytz-timezone-used` (3.9). Without a version they stay silent. 2383 findings
+    went on real code. `python:legacy-union-syntax` and `python:legacy-typing-generic` also
+    report in modules with `from __future__ import annotations`, and
+    `python:legacy-union-syntax` no longer reports `Optional["X"]` without it, where
+    `"X" | None` raises `TypeError`.
+  - Java: the release is read from a module's `pom.xml` and the poms above it (properties,
+    `pluginManagement`, `${property}`), and in Gradle from `options.release`,
+    `sourceCompatibility`, a toolchain, the root build script and convention plugins in
+    `buildSrc` or `build-logic`. More rules follow it: `java:instanceof-then-cast` and
+    `java:data-class-as-record` (16), `java:concatenated-lines` (15),
+    `java:stacked-case-labels` (14), `java:deprecated-without-details` (9),
+    `java:anonymous-functional-class`, `java:thread-local-subclass`,
+    `java:map-check-then-put` and `java:static-list-sort` (8), `java:diamond`,
+    `java:mergeable-catches` and `java:charset-by-name` (7). Without a known release they report as
+    before. On 17 Java projects 17 770 findings went and none came.
+  - Rust: `rust:map-or-with-bool` suggests `is_some_and` (1.70) and `is_none_or` (1.82)
+    only where `rust-version` of `Cargo.toml` (also from the workspace) or the edition
+    allows them, and is silent without either.
+  - C#: `csharp:check-then-add` and `csharp:single-character-string-argument` suggest
+    `TryAdd` and the `char` overloads of `Contains`, `StartsWith` and `EndsWith` only where
+    every `TargetFramework` of the project (also from `Directory.Build.props`) has them.
+  - JavaScript: the oldest Node of `engines.node` gates the syntax rules (`ts:no-var`,
+    `ts:object-shorthand`, `ts:optional-chain-candidate`, `ts:nullish-ternary` and others,
+    in JavaScript files only) and the rules that suggest later library functions
+    (`ts:has-own-property-call`, `ts:node-builtin-without-protocol` and others, in all
+    files). Where a Babel configuration with presets or plugins, a `babel` key in
+    `package.json` or `flow-bin` shows a compile step, the syntax rules report as before.
 - Taint rules: two more checks in functions of the project count. The host of a parsed
   URL compared with the host of another, as `host_url.netloc == redirect_url.netloc` in
   Airflow's `get_safe_url`, checks the URL for redirects and fetches, so what such a
@@ -91,6 +215,36 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Fixed
 
+- `php:sql-query-from-request`: `query()` and the other SQL sinks on an object the code made
+  with `new` of a class that runs no SQL, such as WordPress's `WP_Term_Query` and `WP_Query`
+  behind `get_terms` and `get_posts`, or ZoneMinder's `Filter::Query`, no longer take their
+  arguments for SQL text. `PDO`, `mysqli` and `SQLite3` objects still do. On 81 PHP projects
+  25 findings, all false, are gone.
+- `python:request-path-in-file-access`: file objects are no paths. `io.BytesIO` and
+  `io.StringIO`, the `file` and the contents of a FastAPI or Starlette `UploadFile`, and
+  Django's `request.FILES` (whose names Django cuts to the base name) given to
+  `PIL.Image.open` or `zipfile.ZipFile` are no longer reported. The `filename` a client
+  gives a Flask or FastAPI upload still is a path.
+- TypeScript and JavaScript taint rules: a function without calls that builds a string from
+  its parameter, such as `errorUrl(error)` returning `` `${this.settingsUrl}?error=${error}` ``,
+  now has a flow record, so input that only reaches the query string of a fixed address is
+  no longer reported as a redirect or fetch target. Imports through `tsconfig` `paths` or
+  `baseUrl` (`plugins/figma/shared/FigmaUtils`) are not followed yet.
+- `shell:errexit-not-set` leaves a script alone that sources another file, which may set
+  `-e` for it, and one in which fewer than two commands could fail unhandled: a command that
+  is a condition or part of a `&&` or `||` list is handled, and assignments and builtins
+  such as `echo`, `exit` or `export` do not count. On 361 projects 465 of 1252 findings are
+  gone (moby `hack/validate/*`, linux `scripts/build-version`).
+- `rust:needless-question-mark` reports `Ok(x?)` only where `x` calls a function of the
+  file, or of `std::fs`, whose error type is written as the function's own: `?` converts
+  the error with `From`, so `Ok(x?)` was often needed (4 of 68 judged findings were real).
+  `Some(x?)` is reported as before.
+- `cpp:manual-mutex-locking` leaves `std::unique_lock` and `std::shared_lock` objects alone:
+  they unlock in their destructor only what they still hold (20 of 50 judged findings).
+- `ts:code-unit-string-method` leaves code units alone where they are meant: `charCodeAt`
+  compared with a number (also after an offset such as `c - 48`), switched over or called on
+  a string literal, and `String.fromCharCode` of number literals. Lexers comparing ASCII
+  codes were most of the 78 false findings; 892 of 3387 findings on 361 projects are gone.
 - Taint rules, every language: a function of the project that checks its parameter is a
   check for its callers. Where the caller tests the answer, as `if (!isSafeRedirect(u))
   return`, or the function throws when the check fails, as `validatePath(p)`, the value it
@@ -211,6 +365,118 @@ Notable changes to tx0 are listed here. The format follows
 - Playwright's `test.describe(...)` and `test.beforeEach(...)` count as suites and hooks:
   `ts:duplicate-test-title` no longer reports the same title in two `test.describe`
   blocks, and the rules on hooks, focused and skipped tests see them.
+- C: a function that a macro builds by token pasting (`test_read_##EXT`) or that an
+  included C file calls counts as used; a variable named in the body of a macro the
+  function uses counts as read; a macro used as a statement may expand to `case` labels;
+  a `#define` removed by an `#undef` in the same function is local to it; a size factor
+  compared with a limit before (`SIZE_MAX / sizeof(T)`) is checked; `strcpy` of a string
+  literal is reported only into an array declared too small. On 17 C projects 12 842
+  findings went and none came, most of them `c:macro-defined-in-function` (6930) and
+  `c:unused-static-function` (4656).
+- Python taint rules: `PIL.Image.open` is a file path sink, paramiko
+  `SSHClient.exec_command` a command sink, `sqlmodel.text` an SQL sink. The request of an
+  aiohttp handler annotated `web.Request`, of Starlette `Request(scope, receive)` and of a
+  Pyramid view with `view_config` is input. A `with` statement keeps the type of the
+  client it binds, so `async with httpx.AsyncClient() as c` reaches the URL sinks.
+- `python:sql-built-from-strings` reports `session.execute(text(f"... '{name}'"))` of
+  SQLAlchemy and SQLModel; before, only a rule of tier `strict` did.
+- `python:coroutine-not-awaited` covers `asyncio.create_subprocess_exec`,
+  `create_subprocess_shell`, `open_unix_connection`, `start_server`, `start_unix_server`,
+  `to_thread` and async methods of the file's own classes.
+- `python:tls-verify-disabled` reports `verify=False` of boto3 clients and resources,
+  `python:weak-key-size` paramiko `RSAKey.generate(1024)` and `DSSKey.generate`, and
+  `python:s3-object-public-acl` an ACL held in a constant or set through `BucketAcl` and
+  `Object`.
+- `python:hardcoded-credential` reads annotated assignments such as `SECRET_KEY: str =
+  "..."`.
+- `python:undefined-name` leaves names in annotations, in `if TYPE_CHECKING` bodies alone. On real code 25 of 25 judged findings of these kinds
+  were false.
+- Django migrations are checked now; before, they counted as generated. 12 rules about
+  names, docstrings, annotations, unused parameters, nullable text fields and models
+  without `__str__` leave them alone, and the header is found anywhere in the file.
+  Python files in the fixture directories of linter rules are skipped.
+- `python:none-comparison` and `python:bool-literal-comparison` leave comparisons that
+  build ORM queries alone, as `select(User).where(User.locked_at != None)`, where `is not
+  None` would return every row.
+- `python:negated-comparison` is silent inside `__eq__`, `__ne__` and the other comparison
+  methods, where its fix recursed forever.
+- Go: an import with a major version, such as `github.com/golang-jwt/jwt/v5`, no longer
+  hides `true`, `false` and the other predeclared names; `go:tls-verification-disabled` and
+  other rules reported nothing in such files (90 to 132 findings on 17 projects).
+- `go:index-for-contains` suggests `strings.ContainsRune` for `strings.IndexByte(s, c) >=
+  0`, with a fix, and only for a literal below `0x80`; the suggestion `strings.Contains(s,
+  0x5f)` did not compile.
+- `go:nil-map-write` follows writes in an `if` branch or loop body and map fields of
+  structs. `go:cookie-without-protection` checks gorilla `sessions.Options` and leaves
+  cookies given to `req.AddCookie` alone. `go:unguarded-field` leaves accesses after a call
+  that takes the lock alone (341 to 292 findings), and `go:getter-named-get` names that an
+  interface of the file asks for or that would clash with a field (1837 to 1447).
+- Rust: `rust:same-lock-taken-twice` and `rust:lock-held-across-await` take `lock()` as a
+  lock only where the file names a lock type; an accessor named `lock()` blocked the hook.
+  `rust:len-zero-comparison` inside `is_empty` or `len` and
+  `rust:cmp-compared-with-ordering` inside `eq`, `cmp` and the other comparison methods no
+  longer suggest code that calls the method itself. `rust:token-signature-not-checked`
+  knows `insecure_decode` and `insecure_decode_claims` of jsonwebtoken 10, and leaves
+  them alone where the function verifies the token with `decode` afterwards.
+- `cpp:view-of-temporary-string` counts `str()` only on standard string streams.
+- `css:zero-with-unit` leaves custom properties alone: `--inset: 0` makes
+  `calc(100% - var(--inset))` invalid.
+- `java:string-identity` reports a string literal compared with a method call, as
+  `claims.get("role") == "admin"`, outside tests and the JDK's own packages.
+  `java:boxed-identity` reports `id == other.id` on fields and getters of a class of the
+  same file. Commons FileUpload items (`getName`, `getString`, the stream) are request
+  input and `FileItem.write` is a path sink.
+- C#: `csharp:sql-from-strings` reads SQL built into a local first
+  (`var sql = $"..."; db.Database.SqlQueryRaw<int>(sql)`) and Dapper's `Query` and
+  `Execute` methods where input sits in the place of a value (145 to 180 findings on 99
+  projects). `csharp:sync-over-async` reports `.Result` in synchronous code, unless the task
+  was tested first. Parameters of minimal API route handlers are taint input.
+- C#: `csharp:unawaited-async-call` leaves NUnit's `Assert.ThrowsAsync` and `CatchAsync`
+  alone (160 false findings on 99 projects), `csharp:test-data-arity` parameters with
+  `[Optional]` or `[DefaultParameterValue]`, and `csharp:fact-with-parameters` a `[Fact]`
+  that also has `[Theory]` or a data attribute. A generated-code header after a byte order
+  mark is recognized, and `*.feature.cs` files are skipped. New fixes for
+  `csharp:interpolation-without-holes`, `csharp:rethrow-loses-stack`,
+  `csharp:doubled-unary`, `csharp:empty-array-allocation` and
+  `csharp:count-instead-of-any`.
+- Kotlin: `kotlin:sql-built-from-strings` covers Room's `SimpleSQLiteQuery` and `query`,
+  and `kotlin:accept-any-hostname` `setDefaultHostnameVerifier` and the ready-made
+  verifiers. `kotlin:global-scope-coroutine` respects an opt-in to the delicate API, and
+  `kotlin:static-context-reference` counts only Android classes outside tests. New fixes for
+  `kotlin:toast-not-shown`, `kotlin:locale-dependent-case-conversion`,
+  `kotlin:pending-intent-without-mutability` and `kotlin:webview-debugging-enabled`.
+- PHP request rules know Laravel and Symfony: `$request->q` on a Laravel `Request`,
+  `request('q')` and the `Request` facade are input, and a field validated with a limiting
+  rule (`in:`, `integer`, `regex:`, `exists:`) is checked. Sinks: `DB::select` and the
+  other `DB` methods, Doctrine DBAL and query builder conditions, a string command to
+  `Process`, `Http::` calls, `response()->download`, `BinaryFileResponse`,
+  `redirect()->to`, `RedirectResponse` and `$request->except(...)` as mass assignment.
+- `php:redirect-from-request` and `php:fetch-url-from-request` look at the part of the
+  target that decides the site: input after `'/profile/'`, `'?page='`,
+  `'https://example.com/'` or `'myapp://open/'` is no longer reported. Input right after a
+  value of the code that ends without `/`, `?` or `#`, as `route('index') .
+  $request->input('_from')`, still is.
+- `php:sql-from-request` takes `exec` as SQL only on a receiver named like a connection or
+  with text that starts with an SQL keyword (phpseclib's `$ssh->exec(...)` was reported),
+  and `Mail::raw` is no query. `php:unserialize-from-request` leaves calls with
+  `allowed_classes` alone. `php:secret-compared-with-equals` knows settings and request
+  values by their key (`config('app.admin_token')`, `$request->header('X-Token')`), and
+  `php:loose-hash-comparison` follows a variable assigned a hash.
+- PHP false findings: `php:missing-parent-constructor-call` reports only where the parent
+  with its constructor is declared in the same file; `php:undeclared-property-read`,
+  `php:dynamic-property-creation` and `php:undefined-method-on-this` no longer take an
+  abstract class as declaring all its members; `php:missing-property-type` leaves
+  `$fillable`, `$casts` and the other properties of Laravel's base classes alone;
+  `php:hardcoded-ip-address` leaves object identifiers such as `2.5.29.17` alone;
+  `php:compound-assignment` no longer suggests `|=`, `&=` or `^=` on an element;
+  `php:magic-number` leaves arrays of eight or more numbers alone;
+  `php:loop-condition-never-changes` counts a method call on the loop variable as a
+  change; the date format rules leave `->format('gif')` alone; `php:dynamic-include` takes
+  `base_path('routes/web.php')` as a fixed path; `php:strict-types-not-first` allows a
+  shebang line; `php:unconditional-recursion` knows `\chmod()` calls the global function;
+  and `php:hardcoded-credential` leaves translation files alone.
+- `ts:nosql-operator-from-request` follows request fields held in constants, as
+  `const { email } = req.body`.
 
 ## 0.1.2 - 2026-12-01
 

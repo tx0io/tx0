@@ -106,6 +106,10 @@ fn errexit_not_set() {
         "errexit-not-set",
         "#!/usr/bin/env bash\nmkdir -p out # want \"does not set `-e`\"\ncp a out/\necho done\n",
     );
+    example(
+        "errexit-not-set",
+        "#!/bin/sh\nmkdir -p out && cd out # want \"does not set `-e`\"\ncurl -o a.tgz https://example.org/a.tgz\ntar xzf a.tgz\n",
+    );
     for text in [
         "#!/bin/sh\nset -eu\nmkdir out\ncp a out\necho done\n",
         "#!/bin/bash -e\nmkdir out\ncp a out\necho done\n",
@@ -113,6 +117,13 @@ fn errexit_not_set() {
         "#!/bin/zsh\nmkdir out\ncp a out\necho done\n",
         "#!/bin/sh\nexec java -jar app.jar \"$@\"\n",
         "#!/bin/bash\ntrap 'echo failed' ERR\nmkdir out\ncp a out\n",
+        // A sourced file may set `-e` for the script.
+        "#!/bin/bash\nsource \"$(dirname \"$0\")/.validate\"\nmkdir out\ncp a out\necho done\n",
+        "#!/bin/sh\n. ./common.sh\nmkdir out\ncp a out\n",
+        // Every command that could fail is handled.
+        "#!/bin/sh\nprev=$(cat .version 2>/dev/null) &&\nver=$(expr ${prev} + 1 2>/dev/null) ||\nver=1\necho ${ver} > .version\necho ${ver}\n",
+        "#!/bin/sh\nmkdir -p out &&\ncp a out/ &&\ntar czf out.tgz out\n",
+        "#!/bin/bash\nDIR=\"$(cd \"$(dirname \"$0\")\" && pwd)\"\nSCRIPTS=(\n\tdefault\n\tvendor\n)\nRET=0\nfor s in \"${SCRIPTS[@]}\"; do\n\t\"$DIR/$s\" || RET=$?\ndone\nexit $RET\n",
     ] {
         assert!(findings("errexit-not-set", text).is_empty(), "{text}");
     }

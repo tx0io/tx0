@@ -118,6 +118,17 @@ sink         php.pg_send_query             args sql
 sink         php.sqlite_query              args sql
 sink         php.sqlsrv_query              arg1 sql
 sink         php.odbc_exec                 arg1 sql
+sink         pdo.query                     arg0 sql
+sink         pdo.exec                      arg0 sql
+sink         pdo.prepare                   arg0 sql
+sink         mysqli.query                  arg0 sql
+sink         mysqli.real_query             arg0 sql
+sink         mysqli.multi_query            arg0 sql
+sink         mysqli.prepare                arg0 sql
+sink         sqlite3.query                 arg0 sql
+sink         sqlite3.querysingle           arg0 sql
+sink         sqlite3.exec                  arg0 sql
+sink         sqlite3.prepare               arg0 sql
 sink         *.query                       arg0 sql  if:arg0:sql
 sink         *.exec                        arg0 sql  if:arg0:sql
 sink         *.prepare                     arg0 sql  if:arg0:sql

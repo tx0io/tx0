@@ -88,6 +88,12 @@ impl Lang for PhpLang {
         symbol.to_owned()
     }
 
+    /// An object made with `new` has the class it names, so that a method such as `query`
+    /// of a class that is no database client is not taken for one that runs SQL.
+    fn returns(&self, symbol: &str) -> Option<String> {
+        symbol.strip_prefix("n|").map(str::to_owned)
+    }
+
     fn target(&self, target: Target<'_>, _arity: usize) -> Option<String> {
         match target {
             Target::Static(symbol) if symbol.starts_with("m|?::") || symbol.starts_with("n|") => None,

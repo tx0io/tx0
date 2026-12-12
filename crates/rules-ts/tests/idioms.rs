@@ -128,6 +128,19 @@ fn code_unit_string_method() {
         "code-unit-string-method",
         r#"
 export const code = (s: string) => s.charCodeAt(0); // want "this works on UTF-16 code units"
+export const char = (n: number) => String.fromCharCode(n); // want "this works on UTF-16 code units"
+
+// Code units are what a lexer compares with ASCII codes.
+export function isLineEnd(s: string, i: number) {
+  if (s.charCodeAt(i) === 13 || (s.charCodeAt(i)) === 10) {
+    return true;
+  }
+  switch (s.charCodeAt(i + 1)) {
+    case 61:
+      return true;
+  }
+  return s.charCodeAt(i) - "a".charCodeAt(0) < 26 && String.fromCharCode(65, 66) !== "";
+}
 "#,
     );
 }

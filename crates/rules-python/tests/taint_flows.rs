@@ -808,3 +808,74 @@ def thumb():
         )],
     );
 }
+
+/// An uploaded file, or bytes wrapped in a file object, is opened as a file, not at a
+/// path; the name a client gives an upload still is a path.
+#[test]
+fn file_objects_are_no_paths() {
+    project_example(
+        "request-path-in-file-access",
+        &[
+            (
+                "uploads/flask_views.py",
+                r#"
+import io
+import os
+import zipfile
+
+from flask import request
+from PIL import Image
+
+UPLOAD_DIR = "/srv/uploads"
+
+
+def avatar():
+    image = Image.open(io.BytesIO(request.files["avatar"].read()))
+    archive = zipfile.ZipFile(io.BytesIO(request.get_data()))
+    request.files["avatar"].save(os.path.join(UPLOAD_DIR, request.files["avatar"].filename))
+    with open(os.path.join(UPLOAD_DIR, request.files["avatar"].filename), "wb") as f:  # want "input reaches a file path through `open`"
+        f.write(b"")
+    return str(image.size) + str(len(archive.namelist()))
+"#,
+            ),
+            (
+                "uploads/api.py",
+                r#"
+import os
+
+from fastapi import FastAPI, UploadFile
+from PIL import Image
+
+app = FastAPI()
+UPLOAD_DIR = "/srv/uploads"
+
+
+@app.post("/avatar")
+async def avatar(upload: UploadFile):
+    image = Image.open(upload.file)
+    with open(os.path.join(UPLOAD_DIR, upload.filename), "wb") as f:  # want "input reaches a file path through `open`"
+        f.write(await upload.read())
+    return {"size": image.size}
+"#,
+            ),
+            (
+                "uploads/views.py",
+                r#"
+import os
+
+from django.http import HttpRequest, HttpResponse
+from PIL import Image
+
+UPLOAD_DIR = "/srv/uploads"
+
+
+def avatar(request: HttpRequest):
+    image = Image.open(request.FILES["avatar"])
+    with open(os.path.join(UPLOAD_DIR, request.FILES["avatar"].name), "wb") as f:
+        f.write(request.FILES["avatar"].read())
+    return HttpResponse(str(image.size))
+"#,
+            ),
+        ],
+    );
+}

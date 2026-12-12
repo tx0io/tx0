@@ -62,6 +62,8 @@ clean        django.http.HttpRequest.build_absolute_uri
 clean        django.http.HttpRequest.get_host
 clean        django.http.HttpRequest.get_port
 clean        django.http.HttpRequest.tenant
+# Uploads are file objects; Django keeps only the base name of the name a client gives.
+sanitize     django.http.HttpRequest.FILES path
 propagate    django.http.HttpRequest.*     receiver -> return
 sink         django.http.HttpResponse      arg0 html
 sink         django.http.HttpResponseRedirect arg0 redirect
@@ -99,6 +101,11 @@ input-type   fastapi.UploadFile
 input-type   starlette.requests.Request
 input-type   starlette.websockets.WebSocket
 input-type   starlette.datastructures.UploadFile
+# The file object of an upload, and its contents, are no path; its `filename` is.
+sanitize     fastapi.UploadFile.file       path
+sanitize     fastapi.UploadFile.read       path
+sanitize     starlette.datastructures.UploadFile.file path
+sanitize     starlette.datastructures.UploadFile.read path
 clean        fastapi.Request.method
 clean        fastapi.Request.app
 clean        fastapi.Request.state

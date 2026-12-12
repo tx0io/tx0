@@ -324,8 +324,11 @@ fn removes_relative(cmd: &Cmd) -> bool {
 /// A script with an interpreter line that never sets `-e`, so that it carries on after a
 /// command fails and later commands work on missing files or half-done steps. Only
 /// scripts that run on their own count; files without an interpreter line are usually
-/// sourced by others, which decide. Scripts with fewer than three commands and those that
-/// trap `ERR` are left alone.
+/// sourced by others, which decide. Scripts with fewer than three commands, those that
+/// trap `ERR`, those that source another file (which may set `-e` for them) and those in
+/// which fewer than two commands could fail unhandled are left alone. A command is handled
+/// when it is a condition or part of a `&&` or `||` list; assignments and builtins such as
+/// `echo`, `exit` or `export` do not count.
 pub(crate) struct ErrexitNotSet(RuleInfo);
 
 impl ErrexitNotSet {
@@ -351,7 +354,30 @@ impl ErrexitNotSet {
             .commands
             .iter()
             .any(|c| c.program() == Some("trap") && c.command.words.iter().any(|w| w == "ERR"));
-        if traps_errors || script.commands.len() < 3 {
+        let sources = script.commands.iter().any(|c| matches!(c.program(), Some("source" | ".")));
+        if traps_errors || sources || script.commands.len() < 3 {
+            return;
+        }
+        let listed = |k| k == AND_AND || k == OR_OR;
+        let mut unhandled = 0;
+        // Inside an array written over several lines, `LIST=(` up to `)`.
+        let mut in_array = false;
+        for (i, c) in script.commands.iter().enumerate() {
+            let text = cx.text_of(cx.tree().node(c.node));
+            if in_array {
+                in_array = !text.contains(')');
+                continue;
+            }
+            if assigns_only(c) {
+                in_array = text.contains("=(") && !text.contains(')');
+                continue;
+            }
+            let joined = listed(c.after) || (i > 0 && listed(script.commands[i - 1].after));
+            if !joined && !c.is_condition() && c.program().is_some_and(|p| !HARMLESS.contains(&p)) {
+                unhandled += 1;
+            }
+        }
+        if unhandled < 2 {
             return;
         }
         let node = cx.tree().node(script.commands[0].node);
@@ -361,6 +387,26 @@ impl ErrexitNotSet {
     }
 }
 rule_impl!(ErrexitNotSet);
+
+/// Whether a command only assigns variables: `RET=0`, `A=1 B=2`, or an array, `LIST=(a b)`,
+/// whose first word is `LIST=` or `LIST=(`.
+fn assigns_only(c: &Cmd) -> bool {
+    let assignment = |w: &str| {
+        w.split_once('=').is_some_and(|(name, _)| {
+            !name.is_empty() && name.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'+'))
+        })
+    };
+    let words = &c.command.words;
+    words.first().is_some_and(|w| assignment(w) && (w.ends_with('=') || w.ends_with("=(")))
+        || words.iter().all(|w| assignment(w))
+}
+
+/// Builtins whose failure leaves nothing half done for the commands after them.
+const HARMLESS: &[&str] = &[
+    "echo", "printf", "exit", "return", ":", "true", "false", "continue", "break", "shift", "export",
+    "local", "declare", "typeset", "readonly", "unset", "set", "trap", "sleep", "wait", "read", "test", "[",
+    "[[", "for", "case", "esac", "fi", "done", "}", ")", "select", "function",
+];
 
 /// The program an interpreter line runs: `bash` for `#!/bin/bash` and `#!/usr/bin/env bash`.
 fn interpreter(shebang: &str) -> Option<&str> {
