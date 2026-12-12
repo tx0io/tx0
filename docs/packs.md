@@ -9,7 +9,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 
 | Pack | Finds | Go | Python | JS/TS | Java | Kotlin | C | PHP | Rust | C# | C++ | Dockerfile | YAML | JSON | Terraform | Shell | Secrets | SQL | HTML | CSS | XML | All | By tier | By depth |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
-| `security/injection` | SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lines built from input | 12 | 12 | 15 | 12 | 3 | 4 | 30 | 2 | 12 | 3 | | 3 | | 1 | 1 | | 5 | 1 | | 1 | 117 | 13/79/25/0 | 84/0/33 |
+| `security/injection` | SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lines built from input | 12 | 12 | 15 | 12 | 3 | 4 | 30 | 2 | 12 | 3 | | 3 | | 1 | 1 | | 5 | 1 | | 1 | 117 | 13/77/27/0 | 84/0/33 |
 | `security/path-traversal` | file paths from input that leave the directory meant for them | 2 | 2 | 1 | 2 | 2 | | 2 | 2 | 2 | | | | | | | | | | | | 15 | 0/11/4/0 | 9/0/6 |
 | `security/ssrf` | servers that send requests to addresses from input | 1 | 1 | 2 | 1 | 1 | | 2 | | 1 | | | | | 2 | | | | | | | 11 | 1/6/4/0 | 5/0/6 |
 | `security/xss` | input written into pages without the encoding of its place | 3 | 3 | 9 | 3 | 1 | | 4 | | 3 | | | | | | | | | 7 | 2 | 3 | 38 | 3/25/10/0 | 32/0/6 |

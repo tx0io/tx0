@@ -46,13 +46,13 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 | `tx0/python:lxml-entity-expansion` | recommended | warning | fast | security, cwe-611 | XML is parsed with `lxml` in a way that expands entities from the document |
 | `tx0/python:os-system` | recommended | warning | fast | security, cwe-78 | `os.system` or `os.popen` runs a command built at run time |
 | `tx0/python:request-value-evaluated` | recommended | warning | deep | security, cwe-94 | a value taken from an HTTP request is run as code or compiled as a template |
-| `tx0/python:request-value-in-command` | recommended | warning | deep | security, cwe-78 | a process is started with a command taken from an HTTP request |
 | `tx0/python:sql-built-from-strings` | recommended | warning | fast | security, cwe-89 | an SQL query is built by formatting values into its text |
-| `tx0/python:sql-query-from-request` | recommended | warning | deep | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 | `tx0/python:subprocess-shell` | recommended | warning | fast | security, cwe-78 | a command built at run time is run through the shell |
 | `tx0/python:xpath-from-request` | recommended | warning | deep | security, cwe-643 | an XPath expression is built from a value taken from an HTTP request |
+| `tx0/python:request-value-in-command` | strict | warning | deep | security, cwe-78 | a process is started with a command taken from an HTTP request |
 | `tx0/python:request-value-logged` | strict | warning | deep | security, cwe-117 | a value taken from an HTTP request is written to a log as it is |
 | `tx0/python:sql-formatted-before-execution` | strict | warning | fast | security, cwe-89 | a query formatted from values reaches the database through a variable or a raw query wrapper |
+| `tx0/python:sql-query-from-request` | strict | warning | deep | security, cwe-89 | the text of an SQL query is built from a value taken from an HTTP request |
 
 #### JavaScript and TypeScript
 
