@@ -41,15 +41,19 @@ impl Default for ContradictoryRangeTest {
 /// The most operands of one chain that are compared pairwise.
 const MAX_OPERANDS: usize = 16;
 
-/// The operands of a chain of one logical operator, `a && b && c`, left to right.
+/// The operands of a chain of one logical operator, `a && b && c`, left to right. A chain
+/// nests once per operator, so it is walked with a stack of its own rather than recursion.
 pub(super) fn chain<'a>(expr: SyntaxNode<'a>, operator: &str, out: &mut Vec<SyntaxNode<'a>>) {
-    let expr = unparen(expr);
-    match operation(expr).filter(|o| expr.kind() == BINARY_EXPR && o.operator == operator) {
-        Some(o) => {
-            chain(o.left, operator, out);
-            chain(o.right, operator, out);
+    let mut pending = vec![expr];
+    while let Some(expr) = pending.pop() {
+        let expr = unparen(expr);
+        match operation(expr).filter(|o| expr.kind() == BINARY_EXPR && o.operator == operator) {
+            Some(o) => {
+                pending.push(o.right);
+                pending.push(o.left);
+            }
+            None => out.push(expr),
         }
-        None => out.push(expr),
     }
 }
 
