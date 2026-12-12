@@ -291,6 +291,10 @@ impl Lang for JavaLang {
         }
     }
 
+    fn typed_targets(&self) -> bool {
+        true
+    }
+
     fn concat_sink(&self, prefix: &[u8]) -> Option<(Kinds, &'static str)> {
         let rest = prefix.strip_prefix(b"redirect:")?;
         (tx0_taint::fixed_kinds(rest) & Kinds::REDIRECT.0 == 0).then_some((Kinds::REDIRECT, "redirect:"))
@@ -356,6 +360,8 @@ impl Resolve for JavaResolve {
         target: &str,
     ) -> Vec<String> {
         let Some(class) = from.split_once('#').map(|(c, _)| c) else { return Vec::new() };
+        let (target, args) = target.split_once('!').unwrap_or((target, ""));
+        let args: Vec<String> = args.split(',').map(|a| written_type(a, &[])).collect();
         let summary = cx.summary_of(from_file);
         let Some(decl) = own_type(summary, class) else { return Vec::new() };
         let me = TypeId { file: from_file, decl };
@@ -388,6 +394,12 @@ impl Resolve for JavaResolve {
         }
         let mut out = Vec::new();
         for t in types {
+            // An overload with the same number of parameters whose types cannot take the
+            // arguments, as `queryOne(JdbcTemplate, String, Class)` for
+            // `queryOne(sql, new Object[] {id}, mapper)`, is not the method called.
+            if !accepts(cx, t, member, &args) {
+                continue;
+            }
             let key = format!("{}#{member}", cx.qualified(t));
             if !out.contains(&key) {
                 out.push(key);
@@ -395,4 +407,87 @@ impl Resolve for JavaResolve {
         }
         out
     }
+}
+
+/// Whether the type `t` declares no method `name/arity`, or one whose parameter types may
+/// take arguments of these types (an unknown type may be any).
+fn accepts(cx: &mut ProjectContext<'_>, t: TypeId, member: &str, args: &[String]) -> bool {
+    let Some((name, arity)) = member.rsplit_once('/') else { return true };
+    let Ok(arity) = arity.parse::<usize>() else { return true };
+    if args.iter().all(String::is_empty) {
+        return true;
+    }
+    let summary = cx.summary_of(t.file);
+    let Some(decl) = summary.types.get(t.decl as usize) else { return true };
+    let tparams: Vec<&str> = summary.str(decl.tparams).split(',').filter(|p| !p.is_empty()).collect();
+    let mut declared = false;
+    for m in summary.members_of(decl) {
+        if summary.str(m.name) != name || summary.params_of(m).len() != arity {
+            continue;
+        }
+        declared = true;
+        let params = summary.params_of(m);
+        // The last parameter may be varargs, which the summary writes as an array: it takes
+        // one value of the element type as well.
+        let fits = params.iter().zip(args).enumerate().all(|(i, (&p, arg))| {
+            let param = written_type(summary.str(p), &tparams);
+            (i + 1 == params.len() && param.ends_with("[]")) || may_take(&param, arg)
+        });
+        if fits {
+            return true;
+        }
+    }
+    !declared
+}
+
+/// A type without type arguments and package, and empty for varargs and a type variable
+/// (`T`, `R`, a parameter of the type), which may be any type.
+fn written_type(written: &str, tparams: &[&str]) -> String {
+    // Varargs take one value of the element type as well as an array: any is taken.
+    if written.contains("...") {
+        return String::new();
+    }
+    let mut out = String::new();
+    let mut depth = 0u32;
+    for c in written.chars() {
+        match c {
+            '<' => depth += 1,
+            '>' => depth = depth.saturating_sub(1),
+            _ if depth == 0 && !c.is_whitespace() => out.push(c),
+            _ => {}
+        }
+    }
+    let base = out.trim_end_matches("[]");
+    let dims = &out[base.len()..];
+    let base = base.rsplit('.').next().unwrap_or(base);
+    let variable = tparams.contains(&base)
+        || (!base.is_empty()
+            && base.len() <= 2
+            && base.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()));
+    if variable { String::new() } else { format!("{base}{dims}") }
+}
+
+/// Whether a parameter of type `param` may take an argument of type `arg`, where the types
+/// tell for certain: a `String` only goes to a `String` or one of its supertypes, an array
+/// only to an array or `Object`, and no other class to a `String` or an array. Anything
+/// else may be a subtype and is taken.
+fn may_take(param: &str, arg: &str) -> bool {
+    const STRING_SUPERS: &[&str] =
+        &["String", "Object", "CharSequence", "Comparable", "Serializable", "Constable"];
+    // The type of `new Object[] {...}` may be known only by its elements.
+    if param.is_empty() || arg.is_empty() || param == arg || param.trim_end_matches("[]") == arg {
+        return true;
+    }
+    let array = |t: &str| t.ends_with("[]");
+    if array(arg) {
+        return array(param) || matches!(param, "Object" | "Serializable" | "Cloneable");
+    }
+    if arg == "String" {
+        return STRING_SUPERS.contains(&param);
+    }
+    if param == "String" || array(param) {
+        // Only a String or an array goes there; `arg` is neither and names a class.
+        return !arg.starts_with(|c: char| c.is_ascii_uppercase());
+    }
+    true
 }
