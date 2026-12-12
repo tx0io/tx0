@@ -418,6 +418,23 @@ pub struct Anchor {
     /// Zero-based.
     pub line: u32,
     pub symbol: Str,
+    /// A hash of the words of the text at the anchor, for the identity of a finding outside
+    /// any symbol, see [`anchor_text`].
+    pub text: u64,
+}
+
+/// A hash of the words of the first line of `text`, its runs of whitespace collapsed: the
+/// same for the same code wherever it is and however it is indented, and for comments
+/// written on lines of their own inside it.
+#[must_use]
+pub fn anchor_text(text: &str) -> u64 {
+    let mut hasher = StableHasher::new("tx0 anchor text");
+    for word in text.lines().next().unwrap_or("").split_whitespace() {
+        hasher.write(word);
+    }
+    let print = hasher.finish();
+    let bytes = print.as_bytes();
+    u64::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7]])
 }
 
 /// The text of a summary's names: one block, cut at the given ends.
@@ -863,6 +880,8 @@ pub struct Builder {
     flows: Vec<FlowEntry>,
     flow_bytes: Vec<u8>,
     lines: Vec<u32>,
+    /// The text of the file, for [`Anchor::text`].
+    source: Box<str>,
 }
 
 #[derive(Debug)]
@@ -912,6 +931,7 @@ impl Builder {
             flows: Vec::new(),
             flow_bytes: Vec::new(),
             lines,
+            source: text.into(),
         };
         builder.intern("");
         builder.module = builder.intern(module);
@@ -940,7 +960,8 @@ impl Builder {
         let line = u32::try_from(self.lines.partition_point(|&nl| nl < start)).unwrap_or(u32::MAX);
         let symbol = self.intern(symbol);
         let i = u32::try_from(self.anchors.len()).unwrap_or(u32::MAX);
-        self.anchors.push(Anchor { start, end, line, symbol });
+        let text = anchor_text(self.source.get(start as usize..end as usize).unwrap_or(""));
+        self.anchors.push(Anchor { start, end, line, symbol, text });
         i
     }
 

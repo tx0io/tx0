@@ -130,6 +130,9 @@ pub struct Pending {
     pub notes: Vec<String>,
     /// Related places in the same file: anchors with what happens there.
     pub labels: Vec<(u32, String)>,
+    /// Whether the identity counts the code at the anchor outside any symbol, see
+    /// [`PendingReport::by_code`].
+    pub by_code: bool,
 }
 
 /// What the rules of the second phase found in one file and what they read to find it.
@@ -505,7 +508,14 @@ impl<'a> ProjectContext<'a> {
 
     /// Starts a finding at an anchor of the file being checked.
     pub fn report(&mut self, anchor: u32, message: impl Into<String>) -> PendingReport<'_, 'a> {
-        PendingReport { cx: self, anchor, message: message.into(), notes: Vec::new(), labels: Vec::new() }
+        PendingReport {
+            cx: self,
+            anchor,
+            message: message.into(),
+            notes: Vec::new(),
+            labels: Vec::new(),
+            by_code: false,
+        }
     }
 }
 
@@ -517,6 +527,7 @@ pub struct PendingReport<'c, 'a> {
     message: String,
     notes: Vec<String>,
     labels: Vec<(u32, String)>,
+    by_code: bool,
 }
 
 impl std::fmt::Debug for PendingReport<'_, '_> {
@@ -537,6 +548,15 @@ impl PendingReport<'_, '_> {
         self
     }
 
+    /// Counts the code at the anchor in the identity of a finding outside any symbol, as
+    /// on a PHP page or at the top of a module, for a rule whose message is the same for
+    /// many places: a flow of input to a sink. Inside a symbol the symbol and the message
+    /// tell the findings apart, as before.
+    pub fn by_code(mut self) -> Self {
+        self.by_code = true;
+        self
+    }
+
     pub fn emit(self) {
         let rule = self.cx.rule.id.clone();
         self.cx.findings.push(Pending {
@@ -545,6 +565,7 @@ impl PendingReport<'_, '_> {
             message: self.message,
             notes: self.notes,
             labels: self.labels,
+            by_code: self.by_code,
         });
     }
 }
@@ -592,6 +613,7 @@ pub fn check_file(project: &Project, file: u32, rules: &[Configured<'_>]) -> Out
                 message: tx0_diagnostics::failure_message(&info.id, &reason),
                 notes: Vec::new(),
                 labels: Vec::new(),
+                by_code: false,
             });
         }
     }
@@ -683,7 +705,7 @@ pub fn render(
     outcome: &Outcome,
     severity_of: impl Fn(&str) -> Option<Severity>,
 ) -> Vec<(Finding, u32)> {
-    let mut occurrences: BTreeMap<(&str, &str, &str), u32> = BTreeMap::new();
+    let mut occurrences: BTreeMap<(&str, &str, String), u32> = BTreeMap::new();
     let mut out = Vec::new();
     for pending in &outcome.findings {
         let failed = pending.rule == INTERNAL_RULE;
@@ -697,8 +719,16 @@ pub fn render(
             None if failed => (0, 0, 0, ""),
             None => continue,
         };
-        let occurrence = occurrences.entry((&pending.rule, symbol, &pending.message)).or_insert(0);
-        let id = identity(&pending.rule, symbol, &pending.message, *occurrence);
+        // Outside any symbol, as in a PHP page or at the top of a module, the rule and the
+        // message are the same for the flows of many files; the text at the anchor tells
+        // them apart, as the reported code does for the findings of one file.
+        let text = summary
+            .anchor(pending.anchor)
+            .filter(|_| pending.by_code && symbol.is_empty())
+            .map(|a| format!("{} {:016x}", pending.message, a.text));
+        let message = text.as_deref().unwrap_or(&pending.message);
+        let occurrence = occurrences.entry((&pending.rule, symbol, message.to_owned())).or_insert(0);
+        let id = identity(&pending.rule, symbol, message, *occurrence);
         *occurrence += 1;
         out.push((
             Finding {
@@ -865,7 +895,7 @@ impl Outcome {
     #[must_use]
     pub fn encode(&self) -> Vec<u8> {
         let mut out = Vec::new();
-        out.extend_from_slice(b"tx0w");
+        out.extend_from_slice(b"tx0x");
         out.extend_from_slice(&self.work.to_le_bytes());
         let word = |out: &mut Vec<u8>, n: usize| {
             out.extend_from_slice(&u32::try_from(n).unwrap_or(u32::MAX).to_le_bytes());
@@ -899,6 +929,7 @@ impl Outcome {
                 word(&mut out, *a as usize);
                 text(&mut out, m);
             }
+            word(&mut out, usize::from(f.by_code));
         }
         out
     }
@@ -906,7 +937,7 @@ impl Outcome {
     /// An outcome from bytes written by [`Outcome::encode`], or `None`.
     #[must_use]
     pub fn decode(bytes: &[u8]) -> Option<Self> {
-        if bytes.get(..4)? != b"tx0w" {
+        if bytes.get(..4)? != b"tx0x" {
             return None;
         }
         let work = u64::from_le_bytes(bytes.get(4..12)?.try_into().ok()?);
@@ -940,7 +971,12 @@ impl Outcome {
                 let a = r.u32()?;
                 labels.push((a, text(&mut r)?));
             }
-            findings.push(Pending { rule, anchor, message, notes, labels });
+            let by_code = match r.u32()? {
+                0 => false,
+                1 => true,
+                _ => return None,
+            };
+            findings.push(Pending { rule, anchor, message, notes, labels, by_code });
         }
         r.done().then_some(Self { deps, findings, work })
     }
