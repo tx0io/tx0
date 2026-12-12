@@ -2,9 +2,10 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_php::kind::{ELSE_CLAUSE, ELSEIF_CLAUSE, IF_STMT};
 use tx0_rule::{Context, Rule};
 use tx0_syntax::SyntaxNode;
+use tx0_syntax::shape::SeenTokens;
 
 use super::info;
-use crate::syntax::{condition, may_vary, recovered, same_tokens_any_case, snippet};
+use crate::syntax::{condition, may_vary, recovered, same_tokens_any_case, snippet, tokens_hash_any_case};
 
 /// `if ($a) ... elseif ($a) ...`: a condition repeated further down a chain of `if`,
 /// `elseif` and `else if` can never be true there, since the first one already took the
@@ -53,22 +54,10 @@ impl Rule for DuplicateCondition {
                 continue;
             }
             let conditions = chain(stmt);
-            // Earlier conditions by a hash of their tokens, so that a long chain is not
-            // compared condition by condition.
-            let mut earlier_by_hash: std::collections::HashMap<u64, Vec<SyntaxNode<'_>>> =
-                std::collections::HashMap::new();
+            let mut seen = SeenTokens::with(tokens_hash_any_case, same_tokens_any_case);
             for later in &conditions {
-                let hash = crate::syntax::tokens_hash_any_case(*later);
-                let skip = may_vary(*later) || recovered(*later);
-                let earlier = if skip {
-                    None
-                } else {
-                    earlier_by_hash
-                        .get(&hash)
-                        .and_then(|c| c.iter().find(|c| same_tokens_any_case(**c, *later)))
-                }
-                .copied();
-                earlier_by_hash.entry(hash).or_default().push(*later);
+                let earlier = if may_vary(*later) || recovered(*later) { None } else { seen.find(*later) };
+                seen.push(*later);
                 if let Some(earlier) = earlier {
                     let text = snippet(*later);
                     cx.report(*later, format!("the condition `{text}` was already checked above"))

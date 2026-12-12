@@ -27,22 +27,40 @@ pub fn tokens_hash(n: SyntaxNode<'_>) -> u64 {
 }
 
 /// Nodes seen so far, such as the conditions of an `else if` chain, found again by their
-/// tokens through [`tokens_hash`], so that a chain of n nodes takes time in n, not n².
-#[derive(Default)]
+/// tokens through a hash, so that a chain of n nodes takes time in n, not n². By default
+/// nodes are the same as [`same_tokens`] finds them; [`SeenTokens::with`] takes a language's
+/// own comparison and a hash that agrees with it.
+#[derive(Debug)]
 pub struct SeenTokens<'a> {
     by_hash: std::collections::HashMap<u64, Vec<SyntaxNode<'a>>>,
     len: usize,
+    hash: fn(SyntaxNode<'_>) -> u64,
+    same: fn(SyntaxNode<'_>, SyntaxNode<'_>) -> bool,
+}
+
+impl Default for SeenTokens<'_> {
+    fn default() -> Self {
+        Self::with(tokens_hash, same_tokens)
+    }
 }
 
 impl<'a> SeenTokens<'a> {
-    /// The first node seen with the same tokens as `node`, as [`same_tokens`] finds them.
+    /// Nodes compared by `same`. `hash` must give the same value for any two nodes that
+    /// `same` finds the same.
+    #[must_use]
+    pub fn with(hash: fn(SyntaxNode<'_>) -> u64, same: fn(SyntaxNode<'_>, SyntaxNode<'_>) -> bool) -> Self {
+        Self { by_hash: std::collections::HashMap::new(), len: 0, hash, same }
+    }
+
+    /// The first node seen that is the same as `node`.
     #[must_use]
     pub fn find(&self, node: SyntaxNode<'_>) -> Option<SyntaxNode<'a>> {
-        self.by_hash.get(&tokens_hash(node))?.iter().copied().find(|seen| same_tokens(*seen, node))
+        let same = self.same;
+        self.by_hash.get(&(self.hash)(node))?.iter().copied().find(|seen| same(*seen, node))
     }
 
     pub fn push(&mut self, node: SyntaxNode<'a>) {
-        self.by_hash.entry(tokens_hash(node)).or_default().push(node);
+        self.by_hash.entry((self.hash)(node)).or_default().push(node);
         self.len += 1;
     }
 

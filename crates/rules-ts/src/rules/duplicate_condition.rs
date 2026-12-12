@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule, Triggers};
-use tx0_syntax::SyntaxNode;
+use tx0_syntax::shape::SeenTokens;
 use tx0_ts::kind::IF_STMT;
 
 use super::info;
-use crate::syntax::{may_vary, recovered, same_tokens, unparen};
+use crate::syntax::{may_vary, recovered, unparen};
 
 /// `if (a) {} else if (a) {}`: a condition that repeats an earlier one of the same chain
 /// is false whenever it is reached, so its branch never runs. Usually one of the two was
@@ -48,13 +48,11 @@ impl Rule for DuplicateCondition {
             if first.parent().is_some_and(|p| p.kind() == IF_STMT && p.children().nth(2) == Some(first)) {
                 continue;
             }
-            let mut seen: Vec<SyntaxNode<'_>> = Vec::new();
+            let mut seen = SeenTokens::default();
             let mut current = Some(first);
             while let Some(stmt) = current {
                 let Some(condition) = stmt.first_child().map(unparen) else { break };
-                if let Some(earlier) =
-                    seen.iter().find(|s| same_tokens(**s, condition)).filter(|_| !recovered(condition))
-                {
+                if let Some(earlier) = seen.find(condition).filter(|_| !recovered(condition)) {
                     let text = cx.one_line(condition);
                     cx.report(
                         condition,
@@ -62,7 +60,7 @@ impl Rule for DuplicateCondition {
                             "`{text}` was already tested earlier in this chain, so this branch never runs"
                         ),
                     )
-                    .label(*earlier, "tested here")
+                    .label(earlier, "tested here")
                     .emit();
                 }
                 if may_vary(condition) {

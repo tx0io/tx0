@@ -1,10 +1,10 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{IF_STMT, NAME};
 use tx0_rule::{Context, Rule, Triggers};
-use tx0_syntax::SyntaxNode;
+use tx0_syntax::shape::SeenTokens;
 
 use super::info;
-use crate::syntax::{If, may_vary, same_tokens, unparen};
+use crate::syntax::{If, may_vary, unparen};
 
 /// `if a: ... elif a: ...`: a condition that repeats an earlier one of the same chain is
 /// false whenever it is reached, so its branch never runs. Usually one of the two was meant
@@ -45,7 +45,7 @@ impl Rule for DuplicateCondition {
 
     fn check(&self, cx: &mut Context<'_>) {
         for stmt in cx.nodes_of(IF_STMT).filter_map(If::of) {
-            let mut seen: Vec<SyntaxNode<'_>> = Vec::new();
+            let mut seen = SeenTokens::default();
             for &(condition, _) in &stmt.branches {
                 let condition = unparen(condition);
                 if may_vary(condition) {
@@ -54,8 +54,8 @@ impl Rule for DuplicateCondition {
                 if !condition.descendants().any(|n| n.kind() == NAME) {
                     continue;
                 }
-                match seen.iter().find(|earlier| same_tokens(**earlier, condition)) {
-                    Some(&earlier) => {
+                match seen.find(condition) {
+                    Some(earlier) => {
                         let text = cx.one_line(condition);
                         cx.report(
                             condition,

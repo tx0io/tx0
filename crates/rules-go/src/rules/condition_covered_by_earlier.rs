@@ -1,10 +1,11 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{AMP_AMP, BINARY_EXPR, IF_STMT, NAME, PIPE_PIPE};
 use tx0_rule::{Context, Rule, Triggers};
+use tx0_syntax::shape::SeenTokens;
 use tx0_syntax::{SyntaxKind, SyntaxNode};
 
 use super::info;
-use crate::syntax::{If, may_vary_besides_len, operator, same_tokens, unparen};
+use crate::syntax::{If, may_vary_besides_len, operator, unparen};
 
 /// ```go
 /// if n > limit {
@@ -54,7 +55,7 @@ impl Rule for ConditionCoveredByEarlier {
 
     fn check(&self, cx: &mut Context<'_>) {
         for head in cx.nodes_of(IF_STMT).filter(|n| n.parent().is_none_or(|p| p.kind() != IF_STMT)) {
-            let mut taken: Vec<SyntaxNode<'_>> = Vec::new();
+            let mut taken = SeenTokens::default();
             let mut link = If::of(head);
             let mut first = true;
             while let Some(stmt) = link {
@@ -66,10 +67,8 @@ impl Rule for ConditionCoveredByEarlier {
                     let mut needed = Vec::new();
                     flatten(condition, AMP_AMP, &mut needed);
                     if needed.len() > 1 {
-                        let covered = needed
-                            .iter()
-                            .find_map(|n| taken.iter().find(|t| same_tokens(**t, *n)).map(|t| (*n, *t)))
-                            .filter(|(p, _)| {
+                        let covered =
+                            needed.iter().find_map(|n| taken.find(*n).map(|t| (*n, t))).filter(|(p, _)| {
                                 p.descendants().chain(std::iter::once(*p)).any(|d| d.kind() == NAME)
                             });
                         if let Some((part, earlier)) = covered {
@@ -85,7 +84,11 @@ impl Rule for ConditionCoveredByEarlier {
                         }
                     }
                 }
-                flatten(condition, PIPE_PIPE, &mut taken);
+                let mut sides = Vec::new();
+                flatten(condition, PIPE_PIPE, &mut sides);
+                for side in sides {
+                    taken.push(side);
+                }
                 first = false;
                 link = stmt.otherwise.filter(|n| n.kind() == IF_STMT).and_then(If::of);
             }

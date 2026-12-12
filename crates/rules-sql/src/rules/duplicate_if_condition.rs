@@ -2,9 +2,10 @@ use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule};
 use tx0_sql::kind::{ELSIF_CLAUSE, IF_STMT};
 use tx0_syntax::SyntaxNode;
+use tx0_syntax::shape::SeenTokens;
 
 use super::info;
-use crate::syntax::same_code;
+use crate::syntax::{code_hash, same_code};
 
 /// `IF a THEN ... ELSIF a THEN ...`: a later branch tests a condition an earlier one tested,
 /// so it is never taken.
@@ -41,12 +42,14 @@ impl Rule for DuplicateIfCondition {
                     .filter(|c| c.kind() == ELSIF_CLAUSE)
                     .filter_map(tx0_syntax::SyntaxNode::first_child),
             );
-            for (i, condition) in conditions.iter().enumerate() {
-                if let Some(first) = conditions[..i].iter().find(|c| same_code(**c, *condition)) {
+            let mut seen = SeenTokens::with(code_hash, same_code);
+            for condition in &conditions {
+                if let Some(first) = seen.find(*condition) {
                     super::report(cx, *condition, "this condition was already tested by an earlier branch")
-                        .label(*first, "tested here first")
+                        .label(first, "tested here first")
                         .emit();
                 }
+                seen.push(*condition);
             }
         }
     }
