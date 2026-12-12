@@ -27,7 +27,7 @@ impl VueRawHtml {
             "vue-raw-html",
             Tier::Recommended,
             Level::Warning,
-            &["security", "cwe-79", "vue"],
+            &["security", "cwe-79"],
             "`v-html` is given a value from the route or a prop",
         ))
     }
