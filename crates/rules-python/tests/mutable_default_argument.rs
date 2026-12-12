@@ -38,7 +38,7 @@ def fine(item, items=None, size=(), name="", limit=frozenset(), table=dict()):
     );
 }
 
-/// FastAPI copies the default of an endpoint parameter for every request.
+/// `FastAPI` copies the default of an endpoint parameter for every request.
 #[test]
 fn mutable_default_argument_of_fastapi_endpoints() {
     example(
