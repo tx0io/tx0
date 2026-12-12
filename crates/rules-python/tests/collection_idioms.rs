@@ -281,9 +281,35 @@ def lookup(d, key):
 "#,
     );
     assert_eq!(
-        fixed("get-with-none-default", "x = d.get(k, None)\n"),
-        ("x = d.get(k)\n".to_owned(), vec![Applicability::Safe])
+        fixed("get-with-none-default", "d = {}\nx = d.get(k, None)\n"),
+        ("d = {}\nx = d.get(k)\n".to_owned(), vec![Applicability::Safe])
     );
+    for typed in [
+        "def f(d: dict):\n    return d.get(k, None)\n",
+        "def f(d: dict[str, int]):\n    return d.get(k, None)\n",
+        "import typing\ndef f(d: typing.Mapping[str, int]):\n    return d.get(k, None)\n",
+        "def f(**kw):\n    return kw.get(k, None)\n",
+        "import os\nx = os.environ.get(k, None)\n",
+        "x = dict(a=1).get(k, None)\n",
+    ] {
+        assert_eq!(fixed("get-with-none-default", typed).1, vec![Applicability::Safe], "{typed}");
+    }
+}
+
+#[test]
+fn get_with_none_default_has_no_fix_for_other_receivers() {
+    // A class of the project may define a `get` whose default is required.
+    for other in [
+        "class Cfg:\n    def get(self, key, default):\n        return getattr(self, key, default)\n\n    def number(self):\n        return self.get(\"number\", None)\n",
+        "def f(store: Store):\n    return store.get(k, None)\n",
+        "def f(cache):\n    return cache.get(k, None)\n",
+        "x = d.get(k, None)\n",
+    ] {
+        let rule = common::rule("get-with-none-default");
+        let report = tx0_rule::testing::run(&tx0_python_rules::pack_with(Vec::new()), rule.as_ref(), other);
+        assert_eq!(report.findings.len(), 1, "{other}");
+        assert!(report.findings[0].fix.is_none(), "{other}");
+    }
 }
 
 #[test]
