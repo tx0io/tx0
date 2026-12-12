@@ -478,3 +478,52 @@ export function isRelative(u: string): boolean {
         ],
     );
 }
+
+/// Input only in the query string of an address that starts with a value that carries
+/// none, such as a settings path a class holds, chooses neither the host nor the page.
+#[test]
+fn input_only_in_the_query_of_a_fixed_address() {
+    project_example(
+        "open-redirect",
+        &[
+            (
+                "shared/FigmaUtils.ts",
+                r#"
+export class FigmaUtils {
+  private static settingsUrl = settingsPath("figma");
+
+  static errorUrl(error: string) {
+    return `${this.settingsUrl}?error=${error}`;
+  }
+
+  static plain(error: string) {
+    return "/settings/integrations?error=" + error;
+  }
+
+  static anywhere(path: string) {
+    return `${path}?error=1`;
+  }
+}
+
+function settingsPath(name: string) {
+  return "/settings/integrations/" + name;
+}
+"#,
+            ),
+            (
+                "server.ts",
+                r#"
+import express from "express";
+import { FigmaUtils } from "./shared/FigmaUtils";
+const app = express();
+
+app.get("/figma.callback", (req, res) => {
+  res.redirect(FigmaUtils.errorUrl(String(req.query.error)));
+  res.redirect(FigmaUtils.plain(String(req.query.error)));
+  res.redirect(FigmaUtils.anywhere(String(req.query.to))); // want "input reaches a redirect target through `express.Response.redirect`"
+});
+"#,
+            ),
+        ],
+    );
+}

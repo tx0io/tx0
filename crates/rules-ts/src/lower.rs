@@ -417,8 +417,16 @@ pub(crate) fn lower_file_as(
     for node in tree.root().descendants() {
         let Some(path) = names.path(node.id()) else { continue };
         let Some(body) = node.children().last() else { continue };
-        let calls = body.descendants().any(|d| d.kind() == CALL_EXPR || d.kind() == NEW_EXPR);
-        if !calls && mode == Mode::Taint {
+        // A function without calls passes on at most what it is given; one that builds a
+        // string from it is kept too, since the string may fix where an address goes.
+        let flows = body.descendants().any(|d| {
+            let k = d.kind();
+            k == CALL_EXPR
+                || k == NEW_EXPR
+                || k == TEMPLATE_EXPR
+                || (k == BINARY_EXPR && d.child_tokens().any(|t| t.text() == b"+"))
+        });
+        if !flows && mode == Mode::Taint {
             continue;
         }
         let class = method_class(node, &names);
