@@ -264,6 +264,9 @@ fn ignored_by_display() {
   width: 100px; /* want "`width` has no effect" */
 }
 .b { display: inline-block; width: 100px; }
+/* replaced elements take a size and margins when inline */
+img.avatar { display: inline; height: 32px; margin-top: 4px; }
+.form > input { display: inline; width: 10em; }
 "#,
     );
 }
