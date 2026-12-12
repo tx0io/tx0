@@ -27,6 +27,13 @@ fn allows_null(ty: SyntaxNode<'_>) -> bool {
     }
 }
 
+/// Whether a parameter after `param` in the same list has neither a default nor `...`.
+fn required_after(param: SyntaxNode<'_>) -> bool {
+    std::iter::successors(param.next_sibling(), |p| p.next_sibling())
+        .filter(|p| p.kind() == PARAM)
+        .any(|p| !p.child_tokens().any(|t| t.kind() == EQ || t.kind() == DOT3))
+}
+
 fn check(cx: &mut Context<'_>) {
     if !cx.text_has("null") && !cx.text_has("NULL") {
         return;
@@ -44,16 +51,23 @@ fn check(cx: &mut Context<'_>) {
             continue;
         }
         let range = ty.text_range();
-        let edit = match ty.kind() {
-            NAMED_TYPE => Some(Edit {
-                span: tx0_diagnostics::Span::new(range.start, range.start),
-                replacement: "?".to_owned(),
-            }),
-            UNION_TYPE => Some(Edit {
-                span: tx0_diagnostics::Span::new(range.end, range.end),
-                replacement: "|null".to_owned(),
-            }),
-            _ => None,
+        // Before a required parameter `?Foo $x = null` is itself deprecated (optional
+        // before required, since PHP 8.3), while `Foo $x = null` was exempt: there the
+        // type is not rewritten.
+        let edit = if required_after(param) {
+            None
+        } else {
+            match ty.kind() {
+                NAMED_TYPE => Some(Edit {
+                    span: tx0_diagnostics::Span::new(range.start, range.start),
+                    replacement: "?".to_owned(),
+                }),
+                UNION_TYPE => Some(Edit {
+                    span: tx0_diagnostics::Span::new(range.end, range.end),
+                    replacement: "|null".to_owned(),
+                }),
+                _ => None,
+            }
         };
         found.push((param, String::from_utf8_lossy(ty.text()).into_owned(), edit));
     }
