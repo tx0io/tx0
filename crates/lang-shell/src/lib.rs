@@ -52,3 +52,65 @@ pub fn parse(text: &[u8]) -> SyntaxTree {
 pub fn parse_counting(text: &[u8]) -> (SyntaxTree, u64) {
     SyntaxTree::parse_counting(&SHELL, text, lex(text), SCRIPT, parser::script)
 }
+
+/// Whether the first line of `text` is a `#!` line that runs `sh`, `bash` or `dash`, by its
+/// path (`#!/bin/sh`, `#!/usr/bin/bash -e`) or through `env` (`#!/usr/bin/env bash`). Other
+/// shells and interpreters, such as zsh, fish or python, are not scripts of this pack.
+#[must_use]
+pub fn runs_sh(text: &[u8]) -> bool {
+    let Some(rest) = text.strip_prefix(b"#!") else { return false };
+    let line = rest.split(|&b| b == b'\n').next().unwrap_or_default();
+    let Ok(line) = std::str::from_utf8(line) else { return false };
+    let mut words = line.split_ascii_whitespace();
+    let Some(program) = words.next().filter(|p| p.starts_with('/')) else { return false };
+    let name = |word: &str| word.rsplit('/').next().unwrap_or(word).to_owned();
+    let shell = if name(program) == "env" {
+        // `env -S bash -e` and `env VAR=1 bash` name the shell after options and settings.
+        match words.find(|w| !w.starts_with('-') && !w.contains('=')) {
+            Some(word) => name(word),
+            None => return false,
+        }
+    } else {
+        name(program)
+    };
+    matches!(shell.as_str(), "sh" | "bash" | "dash")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::runs_sh;
+
+    #[test]
+    fn first_lines_that_run_sh() {
+        for line in [
+            "#!/bin/sh",
+            "#!/bin/bash",
+            "#!/usr/bin/env bash",
+            "#!/usr/bin/env sh",
+            "#!/bin/dash",
+            "#!/usr/bin/bash",
+            "#!/bin/bash -e",
+            "#! /bin/sh",
+            "#!/bin/sh\r",
+            "#!/usr/bin/env -S bash -eu",
+            "#!/usr/local/bin/bash\necho hi",
+        ] {
+            assert!(runs_sh(line.as_bytes()), "{line}");
+        }
+        for line in [
+            "#!/bin/zsh",
+            "#!/usr/bin/env fish",
+            "#!/usr/bin/env python3",
+            "#!/usr/bin/perl -w",
+            "#!/usr/bin/env",
+            "#!bash",
+            "#!/bin/bashful",
+            "echo hi\n#!/bin/sh",
+            " #!/bin/sh",
+            "",
+            "\u{7f}ELF",
+        ] {
+            assert!(!runs_sh(line.as_bytes()), "{line}");
+        }
+    }
+}

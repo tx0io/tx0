@@ -120,6 +120,9 @@ pub struct LanguagePack {
     /// File name extensions, without the dot. An entry that starts with an uppercase letter
     /// is also a file name, which the pack takes alone, in any case, or followed by a dot and
     /// anything, such as `Dockerfile` for `Dockerfile`, `dockerfile` and `Dockerfile.prod`.
+    /// The entry [`FIRST_LINE`] also takes files whose name has no extension, that no other
+    /// pack handles and whose text the pack [`recognizes`](LanguagePack::recognizes), as
+    /// scripts that name their interpreter in a first line `#!`.
     pub extensions: &'static [&'static str],
     pub parse: fn(&[u8]) -> SyntaxTree,
     /// The path of the symbol that encloses a node, such as `Server.ServeHTTP`. It is part of
@@ -148,7 +151,8 @@ pub struct LanguagePack {
     /// Whether the text of a file is evidently in the pack's language, for files whose
     /// extension the pack shares with others, as C and C++ share `.h`. Such a file goes to
     /// the pack that recognizes its text; only when none does, to the pack with the most
-    /// files of its own in the tree.
+    /// files of its own in the tree. For a pack with the extension [`FIRST_LINE`], it is
+    /// also asked about files without an extension, and given only their start.
     pub recognizes: Option<fn(&[u8]) -> bool>,
     /// Whether a file holds the syntax of a template language, such as Helm's `{{ }}`, which
     /// keeps the rules that read the structure of the file from running on it. Such files
@@ -218,7 +222,29 @@ impl std::fmt::Debug for LanguagePack {
     }
 }
 
+/// The entry of [`LanguagePack::extensions`] that takes files without an extension by their
+/// first line (see [`LanguagePack::takes_by_first_line`]).
+pub const FIRST_LINE: &str = "#!";
+
+/// How much of the start of a file [`LanguagePack::recognizes`] is given for a file without
+/// an extension: enough for its first line `#!`.
+pub const FIRST_LINE_BYTES: usize = 256;
+
 impl LanguagePack {
+    /// Whether the pack may take the file at `path`, which no pack handles by its name, by
+    /// its first line: its name has no extension, the pack has the extension [`FIRST_LINE`]
+    /// and a way to recognize its text, and does not leave the path alone.
+    #[must_use]
+    pub fn takes_by_first_line(&self, path: &str) -> bool {
+        let name = path.rsplit_once('/').map_or(path, |(_, name)| name);
+        !name.contains('.')
+            && !name.is_empty()
+            && self.recognizes.is_some()
+            && self.extensions.contains(&FIRST_LINE)
+            && !(self.skips)(path)
+            && !vendored::documentation_output(path)
+    }
+
     #[must_use]
     pub fn handles(&self, path: &str) -> bool {
         let by_extension = path.rsplit_once('.').is_some_and(|(_, ext)| self.extensions.contains(&ext));

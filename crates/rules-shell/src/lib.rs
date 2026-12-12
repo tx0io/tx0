@@ -1,4 +1,5 @@
-//! The shell pack: rules for sh and bash scripts.
+//! The shell pack: rules for sh and bash scripts: files named `.sh` or `.bash`, and files
+//! without an extension whose first line runs sh, bash or dash, such as `#!/bin/sh`.
 //!
 //! The rules read one script at a time as a list of simple commands with the operators
 //! between them (see [`script`]): what a command runs, which words it expands without
@@ -22,7 +23,7 @@ pub fn pack() -> LanguagePack {
 pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
     LanguagePack {
         language: &tx0_shell::SHELL,
-        extensions: &["sh", "bash"],
+        extensions: &["sh", "bash", tx0_rule::FIRST_LINE],
         parse: tx0_shell::parse,
         // Scripts have no symbols that stay put; findings are told apart by their text.
         symbol: |_| String::new(),
@@ -34,7 +35,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         imports: None,
         rules: rules.into(),
         summarize: None,
-        recognizes: None,
+        recognizes: Some(tx0_shell::runs_sh),
         templated: None,
     }
 }
@@ -56,6 +57,17 @@ mod tests {
         }
         for path in ["a.zsh", "Dockerfile", "a.sh.tmpl", "node_modules/x/install.sh", "bash"] {
             assert!(!pack.handles(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn scripts_by_first_line() {
+        let pack = pack();
+        for path in ["configure", "scripts/checkpatch", "hack/make"] {
+            assert!(pack.takes_by_first_line(path), "{path}");
+        }
+        for path in ["install.sh", "a.py", ".bashrc", "node_modules/x/install", "scripts/"] {
+            assert!(!pack.takes_by_first_line(path), "{path}");
         }
     }
 }
