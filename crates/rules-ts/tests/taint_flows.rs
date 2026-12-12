@@ -207,6 +207,16 @@ app.get("/signin", (req, res) => {
   res.redirect(new URL("/unsubscribe/" + req.query.token, req.url).toString());
 });
 
+// The scheme and host the request came with are this site.
+app.get("/https", (req, res) => {
+  res.redirect(`https://${req.get("host")}${req.url}`); // want "input reaches a redirect target through `express.Response.redirect`"
+  res.redirect(`https://${req.get("host")}/home`);
+  res.redirect(`${req.protocol}://${req.hostname}/home`);
+  const own = new URL(req.url, "http://localhost");
+  res.redirect(own.origin + "/home");
+  res.redirect(new URL(String(req.query.next)).origin + "/home"); // want "input reaches a redirect target through `express.Response.redirect`"
+});
+
 app.get("/away", (req, res) => {
   res.redirect(new URL(`${req.query.path}/x`, req.url).toString()); // want "input reaches a redirect target through `express.Response.redirect`"
   res.redirect(new URL(`//${req.query.host}/x`, req.url).toString()); // want "input reaches a redirect target through `express.Response.redirect`"

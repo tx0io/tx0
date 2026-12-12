@@ -269,6 +269,7 @@ pub fn analyze<L: Lang>(body: &Body, key: String, models: &Models, lang: &L) -> 
     a.infer_tags();
     a.find_input_loads();
     a.find_guards();
+    a.own_origin();
     a.closed_values();
     a.flow();
     a.finish(key)
@@ -608,6 +609,83 @@ impl<'a, L: Lang> Analysis<'a, L> {
         };
         for u in from {
             self.guard(u, kinds, depth + 1);
+        }
+    }
+
+    /// The scheme and host of the request itself, as the browser sent them: the host
+    /// header, `req.hostname`, `req.protocol`, the origin or host of `new URL(req.url)` or
+    /// of `request.nextUrl`, and a clone of `request.nextUrl`. A redirect there stays on
+    /// this site, so they are clean for redirects; only these values are, not what they
+    /// were read from, since the path and query of the same URL are still input.
+    fn own_origin(&mut self) {
+        let redirect = Kinds::REDIRECT.0;
+        let field_of = |body: &Body, v: ValueId| -> Option<(ValueId, String)> {
+            match body.def_inst(v) {
+                Some(Inst::Load { place, .. }) => match body.place(*place) {
+                    Place::Field { base, field } => Some((*base, body.symbol(*field).to_owned())),
+                    _ => None,
+                },
+                _ => None,
+            }
+        };
+        let calls = self.calls();
+        let by_dst: HashMap<ValueId, &'a Call<Pooled>> =
+            calls.iter().filter_map(|(c, _)| Some((*self.body.list(c.dsts).first()?, *c))).collect();
+        // `request.nextUrl`, `new URL(request.url)`: the address of the request.
+        let own_url = |v: ValueId| -> bool {
+            if field_of(self.body, v).is_some_and(|(_, f)| f == "nextUrl") {
+                return true;
+            }
+            let Some(call) = by_dst.get(&v) else { return false };
+            let parts = self.parts(call);
+            let is_url = parts
+                .static_symbol
+                .is_some_and(|s| s == "URL" || s.ends_with("URL.new") || s.ends_with("URL|new"));
+            is_url
+                && parts.args.first().is_some_and(|&a| {
+                    field_of(self.body, a).is_some_and(|(_, f)| matches!(f.as_str(), "url" | "nextUrl"))
+                })
+        };
+        let mut own: Vec<ValueId> = Vec::new();
+        for (id, _) in self.sites() {
+            for inst in self.body.insts_of(id) {
+                if let Inst::Load { dst, .. } = inst
+                    && let Some((base, field)) = field_of(self.body, *dst)
+                {
+                    let mine = match field.as_str() {
+                        "origin" | "host" | "hostname" | "protocol" => own_url(base),
+                        _ => false,
+                    } || (matches!(field.as_str(), "hostname" | "protocol")
+                        && entry_param(self.body, base).is_some());
+                    if mine {
+                        own.push(*dst);
+                    }
+                }
+            }
+        }
+        for (call, _) in &calls {
+            let parts = self.parts(call);
+            let Some(&dst) = self.body.list(call.dsts).first() else { continue };
+            match (parts.selector, parts.receiver, parts.args) {
+                // `headers.get("host")`, `req.get("x-forwarded-host")`, `c.req.header("host")`.
+                (Some("get" | "header" | "getHeader"), Some(_), [name]) => {
+                    if let Some(Constant::Str(n)) = self.body.constant(*name) {
+                        let n = n.to_ascii_lowercase();
+                        if matches!(
+                            n.as_slice(),
+                            b"host" | b"x-forwarded-host" | b"x-forwarded-proto" | b"origin"
+                        ) {
+                            own.push(dst);
+                        }
+                    }
+                }
+                // `request.nextUrl.clone()`: the same address, whose path may change.
+                (Some("clone"), Some(r), []) if own_url(r) => own.push(dst),
+                _ => {}
+            }
+        }
+        for v in own {
+            self.guarded[v.index()] |= redirect;
         }
     }
 
