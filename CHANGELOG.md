@@ -6,6 +6,8 @@ Notable changes to tx0 are listed here. The format follows
 
 ## Unreleased
 
+## 0.1.3 - 2026-12-12
+
 4928 rules: 1082 in `default`, 1779 more in `recommended`, 1408 more in `strict` and 659
 more in `all`. This release adds a pack for shell scripts and checks Vue single-file
 components, moves rules whose findings on real code were mostly wrong to tier `strict`,
