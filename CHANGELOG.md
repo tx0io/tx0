@@ -6,6 +6,14 @@ Notable changes to tx0 are listed here. The format follows
 
 ## Unreleased
 
+### Changed
+
+- Cross-file flow findings outside any function or class, such as on a PHP page or at the
+  top of a module, no longer share one id between files: their id now includes the code
+  they mark. The ids of those findings change once with this release, so suppressions and
+  baselines that name them need to be made again. Other findings keep their ids. The cache
+  of the cross-file analysis is rebuilt on the first run.
+
 ### Fixed
 
 - Long `else if`, `elif`, `elseif` and `ELSIF` chains and SQL `CASE` expressions are checked
