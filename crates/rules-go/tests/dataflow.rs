@@ -186,6 +186,14 @@ func f(items []int) int {
 	}
 	return total + count
 }
+
+func g(fast bool) *int {
+	slowMo := 5
+	if fast {
+		slowMo = 0
+	}
+	return new(slowMo)
+}
 "#,
     );
 }

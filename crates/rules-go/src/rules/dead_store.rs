@@ -1,7 +1,7 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::{
-    ASSIGN_STMT, COMPOSITE_LIT, EXPR_LIST, IDENT, INC_DEC_STMT, KEYED_ELEMENT, LITERAL_VALUE, NAME,
-    SHORT_VAR_DECL, VAR_SPEC,
+    ARG_LIST, ASSIGN_STMT, CALL_EXPR, COMPOSITE_LIT, EXPR_LIST, IDENT, INC_DEC_STMT, KEYED_ELEMENT,
+    LITERAL_VALUE, NAME, SHORT_VAR_DECL, VAR_SPEC,
 };
 use tx0_ir::{BodyFlags, Constant, Def, Inst, ValueId};
 use tx0_rule::{Context, Rule};
@@ -30,7 +30,8 @@ use crate::syntax::{covering_range, error_like};
 /// literal captures and assigns, which live in memory rather than in values, variables
 /// whose name is also written as a key of a composite literal, which may be a map key
 /// that reads them, variables the function discards with `_ = x`, results of `append`,
-/// which may be called for its writes into the array, and functions with constructs the
+/// which may be called for its writes into the array, variables given to `new` (since Go
+/// 1.26, `new(v)` makes a pointer to a copy of the value `v`), and functions with constructs the
 /// lowering does not understand.
 pub(crate) struct DeadStore(RuleInfo);
 
@@ -104,6 +105,7 @@ impl Rule for DeadStore {
                     let mut kept: std::collections::HashSet<&[u8]> =
                         literal_keys(function).into_iter().collect();
                     kept.extend(discarded(function));
+                    kept.extend(new_operands(function));
                     kept
                 });
                 if kept.contains(&name.as_bytes()) {
@@ -152,6 +154,20 @@ fn discarded(function: SyntaxNode<'_>) -> Vec<&[u8]> {
         }
     }
     names
+}
+
+/// The names given to `new` in a function, as `v` in `new(v)`, which Go 1.26 reads as a
+/// value. The lowering takes the operand of `new` for a type.
+fn new_operands(function: SyntaxNode<'_>) -> Vec<&[u8]> {
+    function
+        .descendants()
+        .filter(|n| {
+            n.kind() == CALL_EXPR && n.first_child().is_some_and(|c| c.kind() == NAME && c.text() == b"new")
+        })
+        .filter_map(|call| {
+            call.child(ARG_LIST)?.first_child().filter(|a| a.kind() == NAME).map(SyntaxNode::text)
+        })
+        .collect()
 }
 
 /// The names written as keys of composite literals in a function, as `name` in
