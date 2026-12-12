@@ -1,35 +1,35 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_diagnostics::Span;
 use tx0_rule::{Context, Rule, Triggers};
-use tx0_ts::kind::{
-    ARRAY_EXPR, CALL_EXPR, DECLARATOR, NAME, OBJECT_EXPR, OBJECT_TYPE, PAREN_EXPR, PROPERTY_SIGNATURE,
-    TYPE_ARGS,
-};
+use tx0_ts::kind::{DECLARATOR, NAME, PAREN_EXPR};
 
-use super::{calls, info, vue};
+use super::{calls, info};
 use crate::sfc;
-use crate::syntax::{arguments, callee, is_name_token, unparen};
 
 /// Vue escapes what a template interpolates, except what `v-html` is given, which is
-/// inserted as HTML. A value from the address of the page or from a prop can be chosen by
-/// whoever writes the link or uses the component, and so can run script in the page.
+/// inserted as HTML. A value from the address of the page can be chosen by whoever writes
+/// the link, and so can run script in the page of whoever follows it.
 ///
 /// Reported are `v-html` attributes in the template of a single-file component whose value
 /// reads the query, the parameters, the hash or the full path of the route, through
-/// `$route`, `useRoute()` or a variable that holds it, or is a prop of the component as it
-/// is: `v-html="title"`, `v-html="props.title"`. A value passed through any call, such as
-/// a sanitizer, is left alone.
+/// `$route`, `useRoute()` or a variable that holds it. A value passed through any call, such
+/// as a sanitizer, is left alone. A prop is not reported: the component that passes it
+/// decides what it holds, and most props given to `v-html` are markup the application
+/// rendered itself.
 pub(crate) struct VueRawHtml(RuleInfo);
 
 impl VueRawHtml {
     pub(crate) fn new() -> Self {
-        Self(info(
+        let mut info = info(
             "vue-raw-html",
             Tier::Recommended,
             Level::Warning,
             &["security", "cwe-79"],
-            "`v-html` is given a value from the route or a prop",
-        ))
+            "`v-html` is given a value from the address of the page",
+        );
+        // 2: props are no longer reported.
+        info.version = 2;
+        Self(info)
     }
 }
 
@@ -68,23 +68,21 @@ impl Rule for VueRawHtml {
                 routes.push(String::from_utf8_lossy(name.text()).into_owned());
             }
         }
-        let props = props(cx);
         for (start, value) in attributes {
             let value = String::from_utf8_lossy(value);
             let expr = value.trim();
-            let what = if reads_route(expr, &routes) {
-                Some("the address of the page")
-            } else if is_prop(expr, &props) {
-                Some("a prop")
-            } else {
-                None
-            };
-            let Some(what) = what else { continue };
+            if !reads_route(expr, &routes) {
+                continue;
+            }
             let offset = value.len() - value.trim_start().len();
             let at = |i: usize| u32::try_from(i).unwrap_or(u32::MAX);
             let span = Span::new(at(start + offset), at(start + offset + expr.len()));
-            cx.report_span(span, String::new(), format!("`v-html` inserts {what} as HTML, without escaping"))
-                .emit();
+            cx.report_span(
+                span,
+                String::new(),
+                "`v-html` inserts the address of the page as HTML, without escaping",
+            )
+            .emit();
         }
     }
 }
@@ -118,38 +116,4 @@ fn reads_route(expr: &str, routes: &[String]) -> bool {
             })
         })
     })
-}
-
-/// Whether an expression is a prop as it is: `title`, `props.title` or `$props.title`.
-fn is_prop(expr: &str, props: &[String]) -> bool {
-    let name = expr.strip_prefix("props.").or_else(|| expr.strip_prefix("$props.")).unwrap_or(expr);
-    props.iter().any(|p| p == name)
-}
-
-/// The props a component declares: with `defineProps` in `<script setup>`, by a type or an
-/// object, or in the `props` of its options.
-fn props(cx: &Context<'_>) -> Vec<String> {
-    let mut out = Vec::new();
-    for call in calls::named(cx, &["defineProps"]) {
-        if call.kind() != CALL_EXPR || callee(call).is_none_or(|c| c.text() != b"defineProps") {
-            continue;
-        }
-        if let Some(object) = arguments(call).first().map(|a| unparen(*a)) {
-            if object.kind() == OBJECT_EXPR {
-                out.extend(vue::members(object).into_iter().map(|(n, _)| n));
-            } else if object.kind() == ARRAY_EXPR {
-                out.extend(object.children().filter_map(calls::string));
-            }
-        }
-        let types = call.child(TYPE_ARGS).and_then(|t| t.children().find(|c| c.kind() == OBJECT_TYPE));
-        for signature in types.iter().flat_map(|t| t.children()).filter(|s| s.kind() == PROPERTY_SIGNATURE) {
-            if let Some(name) = signature.first_token().filter(|t| is_name_token(*t)) {
-                out.push(String::from_utf8_lossy(name.text()).into_owned());
-            }
-        }
-    }
-    for options in vue::components(cx) {
-        out.extend(vue::prop_names(options));
-    }
-    out
 }

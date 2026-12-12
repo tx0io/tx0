@@ -104,8 +104,9 @@ fn vue_raw_html() {
         r#"<template>
   <div v-html="$route.query.q"></div> // want "`v-html` inserts the address of the page as HTML"
   <div v-html="route.params.slug"></div> // want "`v-html` inserts the address of the page as HTML"
-  <div v-html="title"></div> // want "`v-html` inserts a prop as HTML"
-  <div v-html="props.body"></div> // want "`v-html` inserts a prop as HTML"
+  <div v-html="title"></div>
+  <div v-html="props.body"></div>
+  <div v-html="useRoute().hash"></div> // want "`v-html` inserts the address of the page as HTML"
   <div v-html="sanitize(route.query.q)"></div>
   <div v-html="rendered"></div>
   <div v-html="route.name"></div>
@@ -131,7 +132,8 @@ function sanitize(s: unknown) {
         "vue-raw-html",
         "src/components/Card.vue",
         r#"<template>
-  <section v-html="content"></section> // want "`v-html` inserts a prop as HTML"
+  <section v-html="content"></section>
+  <section v-html="$route.fullPath"></section> // want "`v-html` inserts the address of the page as HTML"
   <section v-html="html"></section>
 </template>
 

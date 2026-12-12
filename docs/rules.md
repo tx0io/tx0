@@ -361,7 +361,7 @@ Input written into pages without the encoding of its place.
 | `tx0/ts:sanitizer-bypass` | recommended | warning | fast | security, cwe-79 | a computed value is marked as trusted, so Angular's sanitizer passes it through |
 | `tx0/ts:script-url` | recommended | warning | fast | security, cwe-79 | a `javascript:` URL runs its text as code when it is followed |
 | `tx0/ts:template-autoescape-off` | recommended | warning | fast | security | a template engine is configured not to escape HTML, so values inserted into pages can inject markup |
-| `tx0/ts:vue-raw-html` | recommended | warning | fast | security, cwe-79 | `v-html` is given a value from the route or a prop |
+| `tx0/ts:vue-raw-html` | recommended | warning | fast | security, cwe-79 | `v-html` is given a value from the address of the page |
 | `tx0/ts:link-target-blank` | strict | warning | fast | security, cwe-1022 | a link opens a new tab without `rel="noopener"` |
 | `tx0/ts:next-image-svg-without-csp` | strict | warning | fast | security, cwe-79 | the Next.js image optimizer serves SVG files without a content security policy |
 
