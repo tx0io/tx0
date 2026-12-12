@@ -10,12 +10,12 @@
 │  No files tx0 can check here.                                                                    │
 │                                                                                                  │
 │  Supported languages: C, C#, C++, CSS, Dockerfile, Go, HTML, JSON, Java, JavaScript, Kotlin,     │
-│Less, PHP, Python, Rust, SCSS, SQL, Terraform, TypeScript, XML, YAML (.go .py .pyi .java .c .h    │
-│.cpp .cc .cxx .c++ .hpp .hh .hxx .h++ .php .phtml .rs .cs .kt .kts .html .htm .xml .csproj .vbproj│
-│.fsproj .props .targets .nuspec .xsd .xsl .xslt .svg .xaml .resx .wsdl .plist .js .mjs .cjs .jsx  │
-│.ts .mts .cts .tsx .sql .ddl .pgsql .psql .tsql .pls .pkb .pks .plsql .pck .prc .fnc .trg .tps    │
-│.tpb .css .scss .less .dockerfile .containerfile Dockerfile Containerfile .yml .yaml .json .tf    │
-│.tfvars .hcl).                                                                                    │
+│Less, PHP, Python, Rust, SCSS, SQL, Shell, Terraform, TypeScript, XML, YAML (.go .py .pyi .java .c│
+│.h .cpp .cc .cxx .c++ .hpp .hh .hxx .h++ .php .phtml .rs .cs .kt .kts .html .htm .xml .csproj     │
+│.vbproj .fsproj .props .targets .nuspec .xsd .xsl .xslt .svg .xaml .resx .wsdl .plist .js .mjs    │
+│.cjs .jsx .ts .mts .cts .tsx .sql .ddl .pgsql .psql .tsql .pls .pkb .pks .plsql .pck .prc .fnc    │
+│.trg .tps .tpb .css .scss .less .dockerfile .containerfile Dockerfile Containerfile .yml .yaml    │
+│.json .tf .tfvars .hcl .sh .bash).                                                                │
 │  tx0 is watching: files you add show up here as they are saved.                                  │
 │  Run tx0 ui in a project directory, or give it a path: tx0 ui src/.                              │
 │                                                                                                  │
