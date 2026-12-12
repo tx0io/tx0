@@ -89,6 +89,10 @@ Notable changes to tx0 are listed here. The format follows
   as `req.query.next` in an untyped Express handler, is covered only where a function gets
   it as a parameter. `String.matches` and `re.fullmatch` with a constant pattern count as
   checks.
+  A function whose answer is true for an address of another site, as `IsAbsoluteURL(u)`
+  returning `u.IsAbs()`, is no check, and neither are two tests where the program goes on
+  if either holds and one lets such an address through, as
+  `if !IsRelativePath(u) && !IsAbsoluteURL(u) { return }`.
 - Redirects to the site itself are no longer open redirects: `new URL(path, base)` with a
   path that starts with a fixed path keeps the host of the base, and the host header,
   `req.hostname`, `req.protocol`, the origin of `new URL(req.url)` or `request.nextUrl` and

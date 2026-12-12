@@ -754,3 +754,100 @@ func codesOf(c *reqCtx, db *sqlx.DB) error {
         ],
     );
 }
+
+/// A check only guards where the answer the program goes on with is the safe one. As in
+/// miniflux, `HTMLRedirect` goes on where the address is relative or an absolute http(s)
+/// URL, so it redirects anywhere; `IsAbsoluteURL` answers true for an address of another
+/// site, so testing it is no check; a test of `IsRelativePath` alone still is.
+#[test]
+fn checks_that_let_other_sites_through_are_no_checks() {
+    project_example(
+        "open-redirect",
+        &[
+            (
+                "web/login.go",
+                r#"package web
+
+import (
+	"net/http"
+
+	"example.com/app/response"
+	"example.com/app/urllib"
+)
+
+func next(w http.ResponseWriter, r *http.Request) {
+	response.HTMLRedirect(w, r, r.FormValue("next")) // want "input reaches a redirect target through `http.Redirect`"
+}
+
+func relative(w http.ResponseWriter, r *http.Request) {
+	u := r.FormValue("next")
+	if u != "" && urllib.IsRelativePath(u) {
+		response.HTMLRedirect(w, r, u)
+		return
+	}
+	response.HTMLRedirect(w, r, "/")
+}
+
+func absolute(w http.ResponseWriter, r *http.Request) {
+	u := r.FormValue("next")
+	if !urllib.IsAbsoluteURL(u) {
+		return
+	}
+	http.Redirect(w, r, u, http.StatusFound) // want "input reaches a redirect target through `http.Redirect`"
+}
+"#,
+            ),
+            (
+                "response/html.go",
+                r#"package response
+
+import (
+	"net/http"
+
+	"example.com/app/urllib"
+)
+
+func HTMLRedirect(w http.ResponseWriter, r *http.Request, uri string) {
+	if !urllib.IsRelativePath(uri) && !urllib.IsAbsoluteURL(uri) {
+		http.Error(w, "invalid redirect URL", http.StatusBadRequest)
+		return
+	}
+	http.Redirect(w, r, uri, http.StatusFound)
+}
+"#,
+            ),
+            (
+                "urllib/url.go",
+                r#"package urllib
+
+import (
+	"net/url"
+	"strings"
+)
+
+func IsRelativePath(link string) bool {
+	if strings.HasPrefix(link, "//") {
+		return false
+	}
+	u, err := url.Parse(link)
+	if err != nil {
+		return false
+	}
+	return !u.IsAbs() && u.Host == ""
+}
+
+func IsAbsoluteURL(link string) bool {
+	if !strings.HasPrefix(link, "https://") && !strings.HasPrefix(link, "http://") {
+		return false
+	}
+	u, err := url.Parse(link)
+	if err != nil {
+		return false
+	}
+	return u.IsAbs()
+}
+"#,
+            ),
+        ],
+    );
+}

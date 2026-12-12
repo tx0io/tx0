@@ -1770,9 +1770,12 @@ impl<'a, L: Lang> Analysis<'a, L> {
         let mut tested: HashSet<ValueId> = HashSet::new();
         let mut returned: Vec<ValueId> = Vec::new();
         let mut throws = false;
+        let unsound = self.unsound_tests();
         for (_, block) in self.sites() {
             match &block.term {
-                Terminator::Branch { cond, .. } => tested.extend(self.tests_of(*cond)),
+                Terminator::Branch { cond, .. } => {
+                    tested.extend(self.tests_of(*cond).into_iter().filter(|v| !unsound.contains(v)));
+                }
                 Terminator::Return(values) => returned.extend(self.body.list(*values)),
                 Terminator::Throw(_) => throws = true,
                 _ => {}
@@ -1843,10 +1846,112 @@ impl<'a, L: Lang> Analysis<'a, L> {
         if !computed && bools != [true, true] {
             return (CHECK_NONE, tested);
         }
+        // An answer that is true where the value is unsafe, as `return u.IsAbs()` of an
+        // `IsAbsoluteURL`, makes the function no check: its callers proceed on `true`.
+        if answers.iter().any(|&v| self.true_when_unsafe(v, false, 0)) {
+            return (CHECK_NONE, tested);
+        }
         for v in answers {
             tested.extend(self.tests_of(v));
         }
         (CHECK_RESULT, tested)
+    }
+
+    /// The call of `v`: its definition, or the call with a handler whose result it is.
+    fn call_of(&self, v: ValueId) -> Option<&'a Call<Pooled>> {
+        match self.body.def_inst(v) {
+            Some(Inst::Call(call)) => Some(call),
+            Some(_) => None,
+            None => match self.body.value(v).def {
+                Def::CallResult { block, .. } => match &self.body.block(block).term {
+                    Terminator::Call { call, .. } => Some(call),
+                    _ => None,
+                },
+                _ => None,
+            },
+        }
+    }
+
+    /// Whether `v`, negated `neg` times over, is true where a value is unsafe: a test that
+    /// is true for an absolute or scheme-relative address, as `u.IsAbs()`,
+    /// `IsAbsoluteURL(u)` or `strings.HasPrefix(u, "//")`, not negated.
+    fn true_when_unsafe(&self, v: ValueId, neg: bool, depth: u32) -> bool {
+        if depth > 4 {
+            return false;
+        }
+        match self.body.def_inst(v) {
+            Some(Inst::Op { op: OpKind::Not, args, .. }) => {
+                self.body.list(*args).iter().any(|&a| self.true_when_unsafe(a, !neg, depth + 1))
+            }
+            Some(Inst::Op { op: OpKind::And | OpKind::Or, args, .. }) => {
+                self.body.list(*args).iter().any(|&a| self.true_when_unsafe(a, neg, depth + 1))
+            }
+            _ => !neg && self.call_of(v).is_some_and(|c| self.tests_unsafe_form(c)),
+        }
+    }
+
+    /// Whether a call tests that an address is absolute or leaves its own site: a test named
+    /// so (`IsAbs`, `isAbsolute`, `os.path.isabs`, `IsAbsoluteURL`, `isExternal`), or a
+    /// prefix test with a bare scheme or `//`.
+    fn tests_unsafe_form(&self, call: &'a Call<Pooled>) -> bool {
+        let parts = self.parts(call);
+        let name = parts.selector.or(parts.static_symbol).unwrap_or("");
+        let name = name.rsplit(['.', ':', '|', '\\', '/']).next().unwrap_or(name);
+        let lower: String = name.chars().filter(|c| *c != '_').map(|c| c.to_ascii_lowercase()).collect();
+        if lower.starts_with("is")
+            && (lower == "isabs" || lower.contains("absolute") || lower.contains("external"))
+        {
+            return true;
+        }
+        if !matches!(name, "HasPrefix" | "startsWith" | "startswith" | "StartsWith") {
+            return false;
+        }
+        let Some(&prefix) = parts.args.last() else { return false };
+        let Some(Constant::Str(p)) = self.body.constant(prefix) else { return false };
+        let p = p.to_ascii_lowercase();
+        let scheme = |s: &[u8]| !s.is_empty() && s.iter().all(u8::is_ascii_alphabetic);
+        p == b"//"
+            || p.starts_with(b"\\")
+            || p.strip_suffix(b"://").is_some_and(scheme)
+            || p.strip_suffix(b":").is_some_and(scheme)
+            || matches!(p.as_slice(), b"http" | b"https")
+    }
+
+    /// The tests that do not guard where the program goes on: those of two conditions
+    /// joined with `&&` or `||` where the program goes on if either holds and one holds for
+    /// an unsafe value. In `if !IsRelativePath(u) && !IsAbsoluteURL(u) { return }` the
+    /// program goes on where `u` is relative or absolute. The front end turns the operator
+    /// into two branches that share one target; the other target of the second leaves the
+    /// function, so the shared one is where the program goes on.
+    fn unsound_tests(&self) -> HashSet<ValueId> {
+        let mut out = HashSet::new();
+        for (_, block) in self.sites() {
+            let Terminator::Branch { cond: c1, then: t1, else_: e1 } = &block.term else { continue };
+            for (inner, shared, c1_on_shared) in [(t1, e1, false), (e1, t1, true)] {
+                let Terminator::Branch { cond: c2, then: t2, else_: e2 } = &self.body.block(inner.block).term
+                else {
+                    continue;
+                };
+                let (c2_on_shared, other) = if t2.block == shared.block {
+                    (true, e2)
+                } else if e2.block == shared.block {
+                    (false, t2)
+                } else {
+                    continue;
+                };
+                if !matches!(self.body.block(other.block).term, Terminator::Return(_) | Terminator::Throw(_))
+                {
+                    continue;
+                }
+                if self.true_when_unsafe(*c1, !c1_on_shared, 0)
+                    || self.true_when_unsafe(*c2, !c2_on_shared, 0)
+                {
+                    out.extend(self.tests_of(*c1));
+                    out.extend(self.tests_of(*c2));
+                }
+            }
+        }
+        out
     }
 
     /// Whether `v` is an entry parameter, or computed from one by operations or calls that
