@@ -523,6 +523,8 @@ fn zero_with_unit() {
 /* jenkins: `calc(100% - var(--inset))` would get `calc(100% - 0)`, which is invalid */
 :root { --inset: 0px; }
 .c { width: calc(100% - var(--inset)); }
+/* a unitless 0 in `flex` is a flex factor: `flex: 1 0` is not `flex: 1 0px` */
+.d { flex: 1 0px; -webkit-flex: 0px; flex-basis: 0px; columns: 0px 3; font: 0px/1 a; border-image-width: 0px; }
 "#,
     );
 }
