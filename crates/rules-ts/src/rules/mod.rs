@@ -584,11 +584,36 @@ mod video_without_captions;
 mod void_discards_value;
 mod vue_mixins_option;
 mod vue_prop_type_as_string;
+mod vue_raw_html;
 mod wait_for_instead_of_find;
 mod whole_library_import;
 mod whole_object_fallback_argument;
 mod wide_union_type;
 mod write_only_collection;
+
+/// Rules that would read a Vue single-file component wrongly: the template uses what the
+/// script declares or imports, so a name the script does not use is not unused; and the
+/// layout of the lines of the file, their length, tabs and trailing spaces, is mostly the
+/// layout of the template and the styles.
+const NOT_FOR_COMPONENTS: &[&str] = &[
+    "unused-import",
+    "unused-local",
+    "long-line",
+    "tab-indentation",
+    "invisible-line-end-spaces",
+    "no-newline-at-end",
+];
+
+/// The rules of the pack that run on the script blocks of Vue single-file components.
+#[must_use]
+pub(crate) fn for_components() -> Vec<Box<dyn Rule>> {
+    let mut rules = all();
+    rules.retain(|r| {
+        let id = &r.info().id;
+        !NOT_FOR_COMPONENTS.iter().any(|n| id.strip_prefix("tx0/ts:") == Some(n))
+    });
+    rules
+}
 
 /// Every rule of the pack.
 #[must_use]
@@ -833,6 +858,7 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(sql_built_from_strings::SqlBuiltFromStrings::new()),
         Box::new(state_mutated_in_place::StateMutatedInPlace::new()),
         Box::new(react_raw_html::ReactRawHtml::new()),
+        Box::new(vue_raw_html::VueRawHtml::new()),
         Box::new(world_writable_mode::WorldWritableMode::new()),
         Box::new(link_target_blank::LinkTargetBlank::new()),
         Box::new(session_cookie_without_secure::SessionCookieWithoutSecure::new()),

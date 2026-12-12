@@ -12,7 +12,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `security/injection` | SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lines built from input | 12 | 12 | 15 | 12 | 3 | 4 | 30 | 2 | 12 | 3 | | 3 | | 1 | 1 | | 5 | 1 | | 1 | 117 | 13/79/25/0 | 84/0/33 |
 | `security/path-traversal` | file paths from input that leave the directory meant for them | 2 | 2 | 1 | 2 | 2 | | 2 | 2 | 2 | | | | | | | | | | | | 15 | 0/11/4/0 | 9/0/6 |
 | `security/ssrf` | servers that send requests to addresses from input | 1 | 1 | 2 | 1 | 1 | | 2 | | 1 | | | | | 2 | | | | | | | 11 | 1/6/4/0 | 5/0/6 |
-| `security/xss` | input written into pages without the encoding of its place | 3 | 3 | 8 | 3 | 1 | | 4 | | 3 | | | | | | | | | 7 | 2 | 3 | 37 | 3/24/10/0 | 31/0/6 |
+| `security/xss` | input written into pages without the encoding of its place | 3 | 3 | 9 | 3 | 1 | | 4 | | 3 | | | | | | | | | 7 | 2 | 3 | 38 | 3/25/10/0 | 32/0/6 |
 | `security/deserialization` | objects read from untrusted data with formats that run code | 1 | 5 | 1 | 6 | 1 | | 3 | | 4 | | | | | | | | | | | | 21 | 5/12/4/0 | 16/0/5 |
 | `security/open-redirect` | redirects to locations from input | 1 | 1 | 2 | 1 | 1 | | 2 | | 1 | | | | | | | | | | | | 9 | 0/7/2/0 | 3/0/6 |
 | `security/crypto` | weak algorithms, keys and randomness, and TLS without verification | 20 | 15 | 15 | 13 | 16 | 6 | 17 | 9 | 18 | 5 | 2 | 1 | | 28 | | | 2 | 3 | 1 | 3 | 174 | 22/114/38/0 | 174/0/0 |
@@ -61,7 +61,7 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | `frameworks/data-science` | NumPy, pandas, PyTorch and TensorFlow | | 12 | | | | | | | | | | | | | | | | | | | 12 | 3/4/5/0 | 12/0/0 |
 | `frameworks/spring` | Spring applications and callbacks | | | | 2 | | | | | | | | | | | | | | | | | 2 | 2/0/0/0 | 2/0/0 |
 | `frameworks/unity` | Unity scripts and their per-frame work | | | | | | | | | 7 | | | | | | | | | | | | 7 | 2/3/2/0 | 7/0/0 |
-| All | | 322 | 458 | 580 | 701 | 282 | 373 | 329 | 233 | 345 | 291 | 43 | 81 | 1 | 91 | 5 | 313 | 201 | 134 | 83 | 61 | 4927 | | |
+| All | | 322 | 458 | 581 | 701 | 282 | 373 | 329 | 233 | 345 | 291 | 43 | 81 | 1 | 91 | 5 | 313 | 201 | 134 | 83 | 61 | 4928 | | |
 
 By tier counts default/recommended/strict/all; by depth fast/project/deep. Themes:
 

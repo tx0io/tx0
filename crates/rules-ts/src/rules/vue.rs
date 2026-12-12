@@ -9,14 +9,15 @@ use tx0_ts::kind::{
 use super::calls;
 use crate::syntax::{arguments, callee, string_value, unparen};
 
-/// Whether the file uses Vue: it imports `vue` or a package of it. Worked out once per
-/// file for all the Vue rules.
+/// Whether the file uses Vue: it is a single-file component or imports `vue` or a package
+/// of it. Worked out once per file for all the Vue rules.
 pub(super) fn uses_vue(cx: &Context<'_>) -> bool {
     struct UsesVue(bool);
     cx.shared(|_| {
         let text = cx.text();
         UsesVue(
-            text.contains("'vue'")
+            crate::sfc::is_component(cx.path())
+                || text.contains("'vue'")
                 || text.contains("\"vue\"")
                 || text.contains("@vue/")
                 || text.contains("Vue."),

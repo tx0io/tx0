@@ -29,10 +29,11 @@ fn each_dialect_has_its_pack_and_extensions() {
         ("src/a.cts", "typescript"),
         ("types/a.d.ts", "typescript"),
         ("src/a.tsx", "tsx"),
+        ("src/App.vue", "vue"),
     ] {
         assert_eq!(handled(path), [language], "{path}");
     }
-    for path in ["node_modules/a/index.js", "dist/a.js", "static/a.min.js", "src/a.json", "src/a.vue"] {
+    for path in ["node_modules/a/index.js", "dist/a.js", "static/a.min.js", "src/a.json", "node_modules/a/App.vue"] {
         assert!(handled(path).is_empty(), "{path}");
     }
 }
