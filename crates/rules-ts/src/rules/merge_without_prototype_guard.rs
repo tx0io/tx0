@@ -170,9 +170,16 @@ impl Rule for MergeWithoutPrototypeGuard {
         }
         let mut found = Vec::new();
         let mut seen = std::collections::HashSet::new();
+        // The names of the file's functions, so that only calls that may be recursive walk up
+        // to their function: a chain of n calls is n levels deep.
+        let names: std::collections::HashSet<&[u8]> = crate::syntax::FUNCTIONS
+            .iter()
+            .flat_map(|kind| cx.nodes_of(*kind))
+            .filter_map(function_name)
+            .collect();
         for call in cx.nodes_of(CALL_EXPR) {
             // The function the call is in, by name, possibly around callbacks.
-            let Some(called) = calls::name(call) else { continue };
+            let Some(called) = calls::name(call).filter(|c| names.contains(c)) else { continue };
             let Some(function) = call
                 .ancestors()
                 .filter(|a| crate::syntax::FUNCTIONS.contains(&a.kind()))

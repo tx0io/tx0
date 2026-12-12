@@ -121,6 +121,11 @@ fn survives(pack: &LanguagePack, path: &str, texts: Texts) {
         pack.rules.iter().map(AsRef::as_ref).zip(effective.iter()).collect();
     let mut problems = Vec::new();
     for (name, text) in texts(TERMS) {
+        // A text the pack takes for generated or minified is never given to the rules, which
+        // would make the rest of this test pass on nothing.
+        if (pack.generated)(&text) || tx0_rule::vendored::minified(path, &text) {
+            problems.push(format!("{path}: {name}: the file is left out as generated or minified"));
+        }
         if timed(pack, &rules, path, &text, STACK).is_none() {
             problems.push(format!("{path}: {name}: a rule did not come back"));
         }
@@ -252,11 +257,13 @@ fn javascript_and_typescript_rules_survive_long_chains() {
             let mut texts = binary_chains(&operators, n, wrap);
             texts.push(("literal sum".into(), wrap(&chain("1", "+", n))));
             texts.push(("string sum".into(), wrap(&chain("'s'", "+", n))));
-            texts.push(("calls".into(), wrap(&postfix_chain("a", "()", n))));
-            texts.push(("members".into(), wrap(&postfix_chain("a", ".b", n))));
-            texts.push(("optional members".into(), wrap(&postfix_chain("a", "?.b", n))));
-            texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()", n))));
-            texts.push(("indexes".into(), wrap(&postfix_chain("a", "[0]", n))));
+            // With a space between the steps: a line of 5,000 steps without one is minified
+            // code to the pack, which leaves it out.
+            texts.push(("calls".into(), wrap(&postfix_chain("a", " ()", n))));
+            texts.push(("members".into(), wrap(&postfix_chain("a", " .b", n))));
+            texts.push(("optional members".into(), wrap(&postfix_chain("a", " ?.b", n))));
+            texts.push(("method calls".into(), wrap(&postfix_chain("a", " .b()", n))));
+            texts.push(("indexes".into(), wrap(&postfix_chain("a", " [0]", n))));
             texts.push(("parentheses".into(), wrap(&nested("(", "a", ")", n.min(NESTING)))));
             texts
         });
@@ -390,4 +397,26 @@ fn secret_rules_survive_long_lines() {
             ),
         ]
     });
+}
+
+/// A long line of generated code with spaces between its tokens is checked, with the
+/// findings in the rest of the file (devsim r25-EE: from about 850 terms of `a + '<i>'`,
+/// the file was taken for a bundle and nothing in it was reported).
+#[test]
+fn a_long_generated_expression_does_not_hide_the_file() {
+    let pack = &tx0_ts_rules::packs()[1];
+    let effective: Vec<Effective> = pack.rules.iter().map(|r| effective(r.as_ref())).collect();
+    let rules: Vec<(&dyn Rule, &Effective)> =
+        pack.rules.iter().map(AsRef::as_ref).zip(effective.iter()).collect();
+    let terms: Vec<String> = (0..1000).map(|i| format!("a + '{i}'")).collect();
+    let text = format!(
+        "export function s(a: string): string {{\n  return {};\n}}\nexport const m = Map();\n",
+        terms.join(" + ")
+    );
+    let analysis = analyze(pack, &rules, "p.ts", &text);
+    assert!(
+        analysis.findings.iter().any(|f| f.rule == "tx0/ts:builtin-constructed-by-call"),
+        "{:?}",
+        analysis.findings.iter().map(|f| (&f.rule, &f.message)).collect::<Vec<_>>()
+    );
 }

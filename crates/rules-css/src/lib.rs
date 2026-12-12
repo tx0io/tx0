@@ -107,9 +107,14 @@ fn skips(path: &str) -> bool {
 }
 
 /// Whether a stylesheet was written by a tool: minified, with lines of thousands of
-/// characters, a `.min.css` copy by convention, or marked in a comment at the top.
+/// characters that hold many rules, or marked in a comment at the top. A long line with one
+/// rule, such as a `data:` URL, is written by hand.
 fn generated(text: &str) -> bool {
-    if text.lines().take(50).any(|line| line.len() > 2000) {
+    if text
+        .lines()
+        .take(50)
+        .any(|line| line.len() > 2000 && line.bytes().filter(|&b| b == b'}').count() >= 10)
+    {
         return true;
     }
     let mut end = text.len().min(1024);
@@ -131,5 +136,10 @@ mod tests {
         assert!(generated(&format!("a{{color:red}}{}", "b{color:red}".repeat(300))));
         assert!(generated("/* DO NOT EDIT: built by gulp */\na { color: red; }\n"));
         assert!(!generated("/* Theme */\na { color: red; }\n"));
+        let data_url = format!(
+            ".icon {{ background: url(data:image/png;base64,{}); }}\n.b {{ color: red; }}\n",
+            "QUJD".repeat(1000)
+        );
+        assert!(!generated(&data_url));
     }
 }
