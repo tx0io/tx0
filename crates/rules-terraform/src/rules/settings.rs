@@ -31,6 +31,8 @@ pub(crate) enum Test {
     Mentions(&'static [&'static str]),
     /// A non-empty string.
     NonEmpty,
+    /// A non-empty string that is not a placeholder such as `CHANGE_ME`.
+    Secret,
     /// An object with this key set to true.
     KeyTrue(&'static str),
     /// An object with this key set to false.
@@ -73,10 +75,22 @@ impl Test {
             },
             Test::Mentions(words) => value.strings().iter().any(|s| words.iter().any(|w| s.contains(w))),
             Test::NonEmpty => value.as_str().is_some_and(|s| !s.is_empty()),
+            Test::Secret => value.as_str().is_some_and(|s| !s.is_empty() && !placeholder(s)),
             Test::KeyTrue(key) => value.get(key).is_some_and(Value::is_true),
             Test::KeyFalse(key) => value.get(key).is_some_and(Value::is_false),
         }
     }
+}
+
+/// Whether a value stands for a secret to be filled in: `CHANGE_ME`, `<password>`,
+/// `REPLACE_ME`, `TODO`, `xxxx`.
+fn placeholder(value: &str) -> bool {
+    let lower = value.chars().filter(char::is_ascii_alphanumeric).collect::<String>().to_ascii_lowercase();
+    (value.starts_with('<') && value.ends_with('>'))
+        || lower.is_empty()
+        || ["changeme", "replaceme", "todo", "placeholder", "yourpassword", "password"]
+            .contains(&lower.as_str())
+        || lower.chars().all(|c| c == 'x')
 }
 
 /// A row of the table.
@@ -705,13 +719,17 @@ pub(crate) static SETTINGS: &[Setting] = &[
             "azurerm_mssql_server",
             "azurerm_postgresql_flexible_server",
             "azurerm_mysql_flexible_server",
+            "google_sql_database_instance",
+            "google_secret_manager_secret_version",
         ],
         &[
-            (&["password"], Test::NonEmpty),
-            (&["master_password"], Test::NonEmpty),
-            (&["value"], Test::NonEmpty),
-            (&["administrator_login_password"], Test::NonEmpty),
-            (&["administrator_password"], Test::NonEmpty),
+            (&["password"], Test::Secret),
+            (&["master_password"], Test::Secret),
+            (&["value"], Test::Secret),
+            (&["administrator_login_password"], Test::Secret),
+            (&["administrator_password"], Test::Secret),
+            (&["root_password"], Test::Secret),
+            (&["secret_data"], Test::Secret),
         ],
         "the secret is stored in the repository and in the state",
     ),
@@ -959,6 +977,7 @@ mod tests {
             Test::NotOneOf(options) => (quoted("other-value"), Some(quoted(options[0]))),
             Test::Mentions(words) => (quoted(words[0]), Some(quoted("user:someone@example.org"))),
             Test::NonEmpty => (quoted("admin"), Some(quoted(""))),
+            Test::Secret => (quoted("s3cr3t-Pa55"), Some(quoted("CHANGE_ME"))),
             Test::KeyTrue(key) => (
                 Some(format!("{{ \"{key}\" = \"true\" }}")),
                 Some(Some(format!("{{ \"{key}\" = \"false\" }}"))),
