@@ -83,11 +83,13 @@ pub struct Checker {
 /// Which packs may handle a path, so that the packs of a file are found without asking
 /// every pack, as every file of a check asks several times: by the part of the path after
 /// its last `.`, as [`LanguagePack::handles`] compares it with the extensions, and the packs
-/// with extensions that are file names, as `Dockerfile`, which can handle any path.
+/// with extensions that are file names, as `Dockerfile`, which can handle any path; and
+/// the packs that take files without an extension by their first line, as the shell pack.
 #[derive(Debug, Default)]
 struct PackIndex {
     by_extension: HashMap<&'static str, Vec<usize>>,
     by_name: Vec<usize>,
+    first_line: Vec<usize>,
 }
 
 impl PackIndex {
@@ -102,6 +104,9 @@ impl PackIndex {
             }
             if pack.extensions.iter().any(|e| e.starts_with(|c: char| c.is_ascii_uppercase())) {
                 index.by_name.push(at);
+            }
+            if pack.extensions.contains(&tx0_rule::FIRST_LINE) {
+                index.first_line.push(at);
             }
         }
         index
@@ -1688,7 +1693,7 @@ impl Checker {
         // A file that several packs handle, and that one of them may recognize by its text,
         // is read first, to choose its pack.
         let mut text = None;
-        if self.recognized_by_text(&entry.path) {
+        if self.recognized_by_text(&entry.path) || self.taken_by_first_line(request, entry) {
             match read_text(request, entry) {
                 Read::Text(t) => text = Some(t),
                 Read::Gone => return None,
@@ -1895,6 +1900,28 @@ impl Checker {
         }
     }
 
+    /// The packs that may take `path` by its first line: none handles it by its name, and
+    /// it has no extension.
+    fn by_first_line<'a>(&'a self, path: &'a str) -> impl Iterator<Item = usize> + 'a {
+        let candidates = if self.index.first_line.is_empty() || self.handling(path).next().is_some() {
+            &[][..]
+        } else {
+            &self.index.first_line[..]
+        };
+        candidates.iter().copied().filter(move |&at| self.packs[at].takes_by_first_line(path))
+    }
+
+    /// Whether a pack takes the file of `entry` by its first line, which only the start of
+    /// the file is read for (see [`tx0_rule::FIRST_LINE`]).
+    fn taken_by_first_line(&self, request: &Request<'_>, entry: &Entry) -> bool {
+        let mut packs = self.by_first_line(&entry.path).peekable();
+        if packs.peek().is_none() {
+            return false;
+        }
+        let Ok(start) = read_start(&request.root.join(&entry.path)) else { return false };
+        packs.any(|at| self.packs[at].recognizes.is_some_and(|recognizes| recognizes(&start)))
+    }
+
     /// The position of the pack that checks `path`: of those that handle it, the first that
     /// recognizes the file's `text`, if given, as the C++ pack recognizes C++ headers named
     /// `.h`, unless the tree has files of other packs and none of its own; else the one with
@@ -1926,6 +1953,14 @@ impl Checker {
             && !alone(at)
         {
             return recognized;
+        }
+        if handlers == 0
+            && let Some(text) = text
+        {
+            let start = &text[..text.len().min(tx0_rule::FIRST_LINE_BYTES)];
+            return self
+                .by_first_line(path)
+                .find(|&at| self.packs[at].recognizes.is_some_and(|recognizes| recognizes(start)));
         }
         best.map(|(_, index)| index)
     }
@@ -1965,6 +2000,14 @@ fn read_text(request: &Request<'_>, entry: &Entry) -> Read {
         return Read::Failed(Skip::TooLarge(bytes.len() as u64));
     }
     String::from_utf8(bytes).map_or(Read::Unreadable, Read::Text)
+}
+
+/// The first [`tx0_rule::FIRST_LINE_BYTES`] bytes of a file, or all of a shorter one.
+fn read_start(path: &Path) -> io::Result<Vec<u8>> {
+    use std::io::Read as _;
+    let mut start = Vec::with_capacity(tx0_rule::FIRST_LINE_BYTES);
+    fs::File::open(path)?.take(tx0_rule::FIRST_LINE_BYTES as u64).read_to_end(&mut start)?;
+    Ok(start)
 }
 
 /// The bytes of a file, at most one more than [`MAX_FILE_BYTES`], so that a file that grew

@@ -693,3 +693,53 @@ fn rules_run_only_on_files_of_their_language() {
         "{running:?}"
     );
 }
+
+/// A script without an extension is checked by the shell pack when its first line runs sh,
+/// bash or dash; other files without an extension, and scripts of other shells, are not.
+#[test]
+fn scripts_without_an_extension_are_checked_by_their_first_line() {
+    let fx = Fixture::new();
+    let body = "set -u\nrm -rf $DIR/\n";
+    for (name, first) in [
+        ("sh", "#!/bin/sh"),
+        ("bash", "#!/usr/bin/env bash"),
+        ("dash", "#! /bin/dash"),
+        ("args", "#!/bin/bash -e"),
+        ("zsh", "#!/bin/zsh"),
+        ("python", "#!/usr/bin/env python3"),
+        ("none", "# no first line"),
+    ] {
+        fx.write(&format!("a/src/{name}"), &format!("{first}\n{body}"));
+    }
+    fs::create_dir_all(fx.path("a/node_modules/x")).unwrap();
+    fx.write("a/node_modules/x/run", &format!("#!/bin/sh\n{body}"));
+    let names = ["sh", "bash", "dash", "args", "zsh", "python", "none", "run"];
+    let context = fx_context(&fx);
+    let found = || -> Vec<&str> {
+        let args =
+            ["check".into(), fx.arg("a"), "--tier".into(), "all".into(), "--format".into(), "json".into()];
+        let mut out = Vec::new();
+        let _ = run(&args, &context, &mut out);
+        let out = String::from_utf8(out).unwrap();
+        let lines: Vec<&str> =
+            out.lines().filter(|l| l.contains("tx0/shell:unquoted-variable-in-rm")).collect();
+        let mut found: Vec<&str> =
+            names.into_iter().filter(|n| lines.iter().any(|l| l.contains(&format!("/{n}\"")))).collect();
+        found.sort_unstable();
+        found
+    };
+    let expected = ["args", "bash", "dash", "sh"];
+    assert_eq!(found(), expected);
+    assert_eq!(found(), expected, "the same from the cache");
+}
+
+fn fx_context(fx: &Fixture) -> Context {
+    Context {
+        cache: fx.path("cache"),
+        no_cache: false,
+        cache_budget: None,
+        timings: false,
+        today: Date { year: 2026, month: 6, day: 1 },
+        console: Console::default(),
+    }
+}

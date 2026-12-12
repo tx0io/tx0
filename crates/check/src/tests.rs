@@ -643,6 +643,28 @@ fn a_shared_extension_goes_to_the_pack_that_recognizes_the_text() {
 }
 
 #[test]
+fn a_file_without_an_extension_goes_to_the_pack_that_recognizes_its_first_line() {
+    let go = tx0_go_rules::pack;
+    let named = LanguagePack { extensions: &["a", "Run"], rules: Vec::new().into(), ..go() };
+    let scripts = LanguagePack {
+        extensions: &["b", tx0_rule::FIRST_LINE],
+        rules: Vec::new().into(),
+        recognizes: Some(|text: &[u8]| text.starts_with(b"#!b")),
+        templated: None,
+        ..go()
+    };
+    let checker = crate::Checker::new(vec![named, scripts]);
+    let chosen = |path: &str, text: &[u8]| checker.shared_pack(path, &[], Some(text));
+    assert_eq!(chosen("tools/build", b"#!b\nx"), Some(1));
+    assert_eq!(chosen("tools/build", b"#!c\nx"), None, "a first line the pack does not run");
+    assert_eq!(checker.shared_pack("tools/build", &[], None), None, "without the text");
+    assert_eq!(chosen("tools/build.c", b"#!b"), None, "a file with an extension goes by it");
+    assert_eq!(chosen("x.y/Run", b"#!b"), Some(0), "a file a pack handles by its name keeps it");
+    assert_eq!(chosen("testdata/build", b"#!b"), None, "a path the pack leaves alone");
+    assert!(!checker.handles("tools/build"), "a path alone does not say");
+}
+
+#[test]
 fn a_configured_dialect_chooses_the_pack_of_its_family() {
     let named = |name: &'static str, extensions: &'static [&'static str]| {
         let go = tx0_go_rules::pack();

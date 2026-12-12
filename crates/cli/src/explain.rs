@@ -133,7 +133,13 @@ fn describe(checker: &Checker, rule: &RuleInfo) -> String {
         });
         for e in p.extensions {
             // Entries that start with an uppercase letter are file names, such as Dockerfile.
-            let e = if e.starts_with(char::is_uppercase) { (*e).to_owned() } else { format!(".{e}") };
+            let e = if *e == tx0_rule::FIRST_LINE {
+                "files without an extension that start with #!".to_owned()
+            } else if e.starts_with(char::is_uppercase) {
+                (*e).to_owned()
+            } else {
+                format!(".{e}")
+            };
             if !by_name[index].1.contains(&e) {
                 by_name[index].1.push(e);
             }

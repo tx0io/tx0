@@ -74,7 +74,8 @@ pub(crate) fn supported_languages(checker: &Checker) -> String {
         if !names.contains(&name) {
             names.push(name);
         }
-        for e in pack.extensions {
+        // Files taken by their first line `#!` have no extension to name.
+        for e in pack.extensions.iter().filter(|e| **e != tx0_rule::FIRST_LINE) {
             // Entries that start with an uppercase letter are file names, such as Dockerfile.
             let e = if e.starts_with(char::is_uppercase) { (*e).to_owned() } else { format!(".{e}") };
             if !extensions.contains(&e) {
