@@ -50,7 +50,10 @@ fn rule(
 ) -> Box<dyn Rule> {
     let mut tags = vec!["security"];
     tags.extend_from_slice(cwe);
-    Box::new(TaintRule::new(info(name, tier, Level::Warning, &tags, summary), kind, what, &RESOLVE))
+    Box::new(
+        TaintRule::new(info(name, tier, Level::Warning, &tags, summary), kind, what, &RESOLVE)
+            .starts_at_held_readers(),
+    )
 }
 
 pub(super) fn rules() -> Vec<Box<dyn Rule>> {

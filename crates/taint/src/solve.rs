@@ -712,6 +712,7 @@ fn hex(n: u32) -> Box<str> {
 /// and their call graph: the same for every kind of sink.
 struct Walk {
     key: Option<[u64; 3]>,
+    held_readers: bool,
     nodes: Nodes,
     starts: Vec<FuncKey>,
     graph: CallGraph,
@@ -723,19 +724,27 @@ thread_local! {
     static WALK: std::cell::RefCell<Option<std::rc::Rc<Walk>>> = const { std::cell::RefCell::new(None) };
 }
 
-fn walk<E: Env>(env: &mut E, file: u32, count: u32) -> std::rc::Rc<Walk> {
+fn walk<E: Env>(env: &mut E, file: u32, count: u32, held_readers: bool) -> std::rc::Rc<Walk> {
     let key = env.walk(file);
     if let Some(key) = key
-        && let Some(known) = WALK.with_borrow(|w| w.as_ref().filter(|w| w.key == Some(key)).cloned())
+        && let Some(known) = WALK.with_borrow(|w| {
+            w.as_ref().filter(|w| w.key == Some(key) && w.held_readers == held_readers).cloned()
+        })
     {
         return known;
     }
-    let walk = std::rc::Rc::new(walk_uncached(env, file, count, key));
+    let walk = std::rc::Rc::new(walk_uncached(env, file, count, key, held_readers));
     WALK.with_borrow_mut(|w| *w = key.is_some().then(|| walk.clone()));
     walk
 }
 
-fn walk_uncached<E: Env>(env: &mut E, file: u32, count: u32, key: Option<[u64; 3]>) -> Walk {
+fn walk_uncached<E: Env>(
+    env: &mut E,
+    file: u32,
+    count: u32,
+    key: Option<[u64; 3]>,
+    held_readers: bool,
+) -> Walk {
     // The functions reachable from those of the file that read input, with their targets.
     let mut nodes: HashMap<FuncKey, Node> = HashMap::new();
     let mut starts: Vec<FuncKey> = Vec::new();
@@ -743,14 +752,14 @@ fn walk_uncached<E: Env>(env: &mut E, file: u32, count: u32, key: Option<[u64; 3
     for index in 0..count {
         let f = (file, index);
         if let Some(rec) = env.record(f)
-            && (rec.origins.contains(&Origin::Input) || calls_a_reader_of_input(env, f, &rec))
+            && (rec.origins.contains(&Origin::Input) || held_readers && calls_a_reader_of_input(env, f, &rec))
         {
             starts.push(key_of(f));
             work.push(f);
         }
     }
     if starts.is_empty() {
-        return Walk { key, nodes: Nodes(HashMap::new()), starts, graph: CallGraph::new() };
+        return Walk { key, held_readers, nodes: Nodes(HashMap::new()), starts, graph: CallGraph::new() };
     }
     while let Some(f) = work.pop() {
         tx0_budget::check();
@@ -788,7 +797,7 @@ fn walk_uncached<E: Env>(env: &mut E, file: u32, count: u32, key: Option<[u64; 3
     }
 
     let graph = graph_of(&nodes, |_| true);
-    Walk { key, nodes: Nodes(nodes), starts, graph }
+    Walk { key, held_readers, nodes: Nodes(nodes), starts, graph }
 }
 
 /// Whether a function calls a method on a value it holds whose result is input the method
@@ -838,7 +847,7 @@ fn graph_of(nodes: &HashMap<FuncKey, Node>, keep: impl Fn(&FuncKey) -> bool) -> 
 /// walk that reaches it reads in full, and a cycle is always solved as a whole, so this gives
 /// the same summaries as solving every reachable function again.
 pub fn findings<E: Env>(env: &mut E, file: u32, count: u32, kind: Kinds, options: Options) -> Vec<Flow> {
-    let walk = walk(env, file, count);
+    let walk = walk(env, file, count, options.held_readers);
     if walk.starts.is_empty() {
         return Vec::new();
     }

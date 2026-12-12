@@ -119,6 +119,14 @@ impl TaintRule {
         self.options.through_unknown = true;
         self
     }
+
+    /// Also starts flows in a function that reads input through a method of a value it
+    /// holds, see [`Options::held_readers`].
+    #[must_use]
+    pub fn starts_at_held_readers(mut self) -> Self {
+        self.options.held_readers = true;
+        self
+    }
 }
 
 impl TaintRule {
