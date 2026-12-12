@@ -12,7 +12,8 @@ use super::{info, testing};
 /// a file that Vitest runs in a package that names it (in `package.json` or a
 /// `vitest.config.*` of its directory or one above): one that matches the `include`
 /// patterns of the config, or Vitest's own patterns (`*.test.ts`, `*.spec.js` and the like)
-/// where the config names none. A Mocha spec such as `UI/Login_spec.js` in a package whose
+/// where the config names none. The test runner of Node.js, `node:test`, awaits the
+/// callback too, so a file that imports it is left alone as well. A Mocha spec such as `UI/Login_spec.js` in a package whose
 /// unit tests run on Vitest is still reported.
 pub(crate) struct AsyncDescribeCallback(RuleInfo);
 
@@ -148,7 +149,9 @@ impl Rule for AsyncDescribeCallback {
     }
 
     fn check(&self, cx: &mut Context<'_>) {
-        if crate::syntax::imports_module(cx, |spec| spec == "vitest" || spec.starts_with("vitest/")) {
+        if crate::syntax::imports_module(cx, |spec| {
+            spec == "vitest" || spec.starts_with("vitest/") || spec == "node:test"
+        }) {
             return;
         }
         // Asked once, at the first async suite callback, as most files have none.
