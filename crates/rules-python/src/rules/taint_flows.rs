@@ -49,7 +49,7 @@ pub(super) fn rules() -> Vec<Box<dyn Rule>> {
     vec![
         rule(
             "sql-query-from-request",
-            Tier::Recommended,
+            Tier::Strict,
             "cwe-89",
             "the text of an SQL query is built from a value taken from an HTTP request",
             Kinds::SQL,
@@ -57,7 +57,7 @@ pub(super) fn rules() -> Vec<Box<dyn Rule>> {
         ),
         rule(
             "request-value-in-command",
-            Tier::Recommended,
+            Tier::Strict,
             "cwe-78",
             "a process is started with a command taken from an HTTP request",
             Kinds::COMMAND,
