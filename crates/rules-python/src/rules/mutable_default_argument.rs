@@ -1,11 +1,13 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_python::kind::{
-    ARG_LIST, CALL_EXPR, DICT_COMP, DICT_EXPR, EQ, IDENT, LIST_COMP, LIST_EXPR, PARAM, SET_COMP, SET_EXPR,
+    ARG_LIST, ATTRIBUTE_EXPR, CALL_EXPR, DECORATOR, DICT_COMP, DICT_EXPR, EQ, IDENT, LIST_COMP, LIST_EXPR,
+    PARAM, SET_COMP, SET_EXPR,
 };
 use tx0_rule::{Context, Rule, Triggers};
 use tx0_syntax::{Element, SyntaxNode};
 
 use super::info;
+use crate::api::imports_from;
 use crate::scope::Scopes;
 use crate::syntax::unparen;
 
@@ -16,7 +18,9 @@ use crate::syntax::unparen;
 /// Reported are list, dict and set displays and comprehensions, and calls of the builtins
 /// `list`, `dict`, `set` and `bytearray`. This rule is in the recommended tier because a
 /// shared default is sometimes used on purpose, as a cache. Stubs are not checked, since
-/// their defaults only document those of the code they describe.
+/// their defaults only document those of the code they describe, and neither are the
+/// parameters of FastAPI endpoints, as `@app.get(...)` or `@router.post(...)`: FastAPI makes
+/// a copy of each default for every request.
 pub(crate) struct MutableDefaultArgument(RuleInfo);
 
 impl MutableDefaultArgument {
@@ -51,6 +55,7 @@ impl Rule for MutableDefaultArgument {
             return;
         }
         let mut scopes = None;
+        let mut fastapi = None;
         for param in cx.nodes_of(PARAM) {
             let mut after_eq =
                 param.elements().skip_while(|e| !matches!(e, Element::Token(t) if t.kind() == EQ)).skip(1);
@@ -68,6 +73,9 @@ impl Rule for MutableDefaultArgument {
                     builtin_call(scopes, value)
                 });
             if !mutable {
+                continue;
+            }
+            if *fastapi.get_or_insert_with(|| imports_from(cx, "fastapi")) && endpoint(param) {
                 continue;
             }
             let name = param
@@ -91,4 +99,33 @@ fn builtin_call(scopes: &Scopes<'_>, call: SyntaxNode<'_>) -> bool {
     let Some(callee) = call.first_child() else { return false };
     call.child(ARG_LIST).is_some()
         && matches!(scopes.builtin(callee), Some("list" | "dict" | "set" | "bytearray"))
+}
+
+/// Whether a parameter belongs to a function decorated as a route, as `@app.get("/")` or
+/// `@router.api_route(...)`.
+fn endpoint(param: SyntaxNode<'_>) -> bool {
+    let Some(function) = param.parent().and_then(SyntaxNode::parent) else { return false };
+    function.children().filter(|d| d.kind() == DECORATOR).any(|decorator| {
+        decorator
+            .first_child()
+            .filter(|c| c.kind() == CALL_EXPR)
+            .and_then(SyntaxNode::first_child)
+            .filter(|c| c.kind() == ATTRIBUTE_EXPR)
+            .and_then(|c| c.child_token(IDENT))
+            .is_some_and(|m| {
+                matches!(
+                    m.text(),
+                    b"get"
+                        | b"post"
+                        | b"put"
+                        | b"patch"
+                        | b"delete"
+                        | b"head"
+                        | b"options"
+                        | b"trace"
+                        | b"api_route"
+                        | b"websocket"
+                )
+            })
+    })
 }
