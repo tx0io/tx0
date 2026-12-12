@@ -4,14 +4,14 @@
 //! time leave it alone.
 
 use tx0_python::kind::{
-    ATTRIBUTE_EXPR, BINARY_EXPR, CALL_EXPR, COMP_FOR, CONDITIONAL_EXPR, FSTRING, GENERATOR_EXPR, LIST_COMP,
-    LIST_EXPR, LITERAL, MINUS, NAME, PERCENT, PLUS, REPLACEMENT_FIELD, SLASH, SLASH_SLASH, STAR, STRING,
-    STRING_LIT, TUPLE_EXPR, UNARY_EXPR,
+    ATTRIBUTE_EXPR, BINARY_EXPR, CALL_EXPR, COLON, COMP_FOR, CONDITIONAL_EXPR, FSTRING, GENERATOR_EXPR,
+    LIST_COMP, LIST_EXPR, LITERAL, MINUS, NAME, PARAM, PERCENT, PLUS, REPLACEMENT_FIELD, SLASH, SLASH_SLASH,
+    STAR, STRING, STRING_LIT, TUPLE_EXPR, UNARY_EXPR,
 };
 use tx0_syntax::SyntaxNode;
 
 use crate::api::{Args, callee, sole_value};
-use crate::scope::Scopes;
+use crate::scope::{BindingKind, Scopes, Target};
 use crate::syntax::unparen;
 
 /// Where a text goes, which decides what quotes it.
@@ -30,6 +30,13 @@ const DEPTH: u8 = 12;
 
 /// Functions whose result is a number, whatever they are given.
 const NUMBERS: &[&str] = &["int", "float", "len", "bool", "ord", "hex", "oct", "abs", "round"];
+
+/// Functions whose result is random text of letters, digits, `-` and `_`, such as a table
+/// name made with `secrets.token_hex(8)`.
+const RANDOM: &[&str] = &["secrets.token_hex", "secrets.token_urlsafe", "uuid.uuid4", "uuid.uuid1"];
+
+/// Types of parameters whose values are numbers or truth values.
+const NUMBER_TYPES: &[&str] = &["int", "float", "bool"];
 
 /// Functions that quote a value for a shell.
 const SHELL_QUOTES: &[&str] = &["shlex.quote", "shlex.join", "pipes.quote"];
@@ -66,9 +73,28 @@ fn fixed(scopes: &Scopes<'_>, expr: SyntaxNode<'_>, sink: Sink, depth: u8) -> bo
         }
         k if k == BINARY_EXPR => binary(scopes, expr, sink, depth),
         k if k == CALL_EXPR => call(scopes, expr, sink, depth),
-        k if k == NAME => sole_value(scopes, expr).is_some_and(|value| fixed(scopes, value, sink, depth)),
+        k if k == NAME => {
+            sole_value(scopes, expr).is_some_and(|value| fixed(scopes, value, sink, depth))
+                || number_parameter(scopes, expr)
+        }
         _ => false,
     }
+}
+
+/// Whether a name is a parameter annotated as a number or truth value, as `limit: int = 10`.
+fn number_parameter(scopes: &Scopes<'_>, name: SyntaxNode<'_>) -> bool {
+    let Target::Variable(var) = scopes.resolve(name) else { return false };
+    let mut bindings = scopes.bindings(var);
+    let (Some(binding), None) = (bindings.next(), bindings.next()) else { return false };
+    if binding.kind != BindingKind::Parameter
+        || binding.node.kind() != PARAM
+        || binding.node.child_token(COLON).is_none()
+    {
+        return false;
+    }
+    binding.node.first_child().is_some_and(|annotation| {
+        annotation.kind() == NAME && NUMBER_TYPES.contains(&scopes.builtin(annotation).unwrap_or_default())
+    })
 }
 
 fn binary(scopes: &Scopes<'_>, expr: SyntaxNode<'_>, sink: Sink, depth: u8) -> bool {
@@ -113,6 +139,10 @@ fn call(scopes: &Scopes<'_>, expr: SyntaxNode<'_>, sink: Sink, depth: u8) -> boo
             b"format" | b"join" if literal => return values(),
             b"encode" | b"strip" | b"lower" | b"upper" if literal => return true,
             m if sink == Sink::Sql && SQL_QUOTES.contains(&m) => return true,
+            // A dialect's placeholder for a parameter, as `db.timestamp_placeholder("now")`.
+            m if sink == Sink::Sql && (m.ends_with(b"placeholder") || m.ends_with(b"placeholders")) => {
+                return values();
+            }
             _ => {}
         }
     }
@@ -121,7 +151,7 @@ fn call(scopes: &Scopes<'_>, expr: SyntaxNode<'_>, sink: Sink, depth: u8) -> boo
         return true;
     }
     let Some(name) = callee(scopes, expr) else { return false };
-    if NUMBERS.contains(&name.as_str()) {
+    if NUMBERS.contains(&name.as_str()) || RANDOM.contains(&name.as_str()) {
         return true;
     }
     if sink == Sink::Shell && SHELL_QUOTES.contains(&name.as_str()) {
