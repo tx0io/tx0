@@ -20,6 +20,11 @@ router.get("/users", (req, res) => {
   const { name } = req.query;
   db.pool.query(`SELECT * FROM users WHERE name = '${name}'`); // want "input reaches the text of an SQL query through `db.pool.query`"
   db.pool.query("SELECT * FROM users WHERE name = ?", [name]);
+  // The options of an ORM's query, an object or a list, are not the text of a query.
+  const orm = connect();
+  orm.query({ where: req.query });
+  orm.query({ name: req.query.name, limit: 10 });
+  orm.query([req.query.name]);
   const page = parseInt(req.query.page, 10);
   db.pool.query("SELECT * FROM users LIMIT 20 OFFSET " + page);
   db.findPage(page);
