@@ -629,8 +629,28 @@ impl<'a, L: Lang> Analysis<'a, L> {
     }
 
     fn tag_call(&mut self, call: &'a Call<Pooled>, dst: Option<ValueId>) -> bool {
-        let Some(dst) = dst else { return false };
         let parts = self.parts(call);
+        // A constructor that keeps its arguments, `new File(dir, name)`: the object is
+        // computed from them, as a result of a model that passes data on is.
+        if let (Some(object), Some(key)) = (parts.receiver, parts.keys.first())
+            && key.ends_with(".<init>")
+            && !self.derived.contains_key(&object)
+        {
+            let from: Vec<ValueId> = self
+                .rows(&parts)
+                .iter()
+                .flat_map(|r| match &r.action {
+                    Action::Propagate(from, Pos::Receiver) => {
+                        from.iter().flat_map(|p| parts.values(*p)).collect()
+                    }
+                    _ => Vec::new(),
+                })
+                .collect();
+            if !from.is_empty() {
+                self.derived.insert(object, from);
+            }
+        }
+        let Some(dst) = dst else { return false };
         let tag = parts
             .keys
             .iter()
@@ -1096,6 +1116,16 @@ impl<'a, L: Lang> Analysis<'a, L> {
                             for &side in &[*a, *b] {
                                 found.extend(self.field_guard(side));
                             }
+                            // `target.netloc == site.netloc`, `urlsplit(u).hostname ==
+                            // urlsplit(request.host_url).hostname`: the host of one parsed URL
+                            // compared with that of another, as of the site itself.
+                            if parts_of_url.contains(a)
+                                && parts_of_url.contains(b)
+                                && self.url_base(*a) != self.url_base(*b)
+                            {
+                                found.push((*a, url_kinds));
+                                found.push((*b, url_kinds));
+                            }
                         }
                     }
                 }
@@ -1224,6 +1254,11 @@ impl<'a, L: Lang> Analysis<'a, L> {
 
     /// Whether a value was computed in the body, as a parsed URL is, rather than read from a
     /// parameter or a field: the host of a request is no check of the values read from it.
+    /// The parsed URL a part of a URL was read from.
+    fn url_base(&self, part: ValueId) -> Option<ValueId> {
+        self.derived.get(&part).and_then(|from| from.first().copied())
+    }
+
     fn parsed(&self, v: ValueId) -> bool {
         entry_param(self.body, v).is_none() && !matches!(self.body.def_inst(v), Some(Inst::Load { .. }))
     }

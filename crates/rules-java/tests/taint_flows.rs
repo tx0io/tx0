@@ -431,6 +431,73 @@ public class Files {
     );
 }
 
+/// A check in a function of the project that the canonical path of a file stays under
+/// a directory, as `pathCheck` of Tomcat's manager, holds for a file the caller built from
+/// its parameter; a check of something else does not.
+#[test]
+fn request_path_checked_by_a_function_of_the_project() {
+    project_example(
+        "request-path-in-file-access",
+        &[(
+            "src/main/java/app/Manager.java",
+            r#"
+package app;
+
+import java.io.File;
+import java.io.IOException;
+import java.io.PrintWriter;
+import javax.servlet.http.HttpServletRequest;
+
+public class Manager {
+  private File versioned = new File("/srv/versions");
+
+  public void doGet(HttpServletRequest request, PrintWriter writer) {
+    deploy(writer, request.getParameter("tag"));
+    other(writer, request.getParameter("tag"));
+  }
+
+  protected void deploy(PrintWriter writer, String tag) {
+    File uploadPath = new File(versioned, tag);
+    if (!pathCheck(uploadPath, versioned, writer)) {
+      return;
+    }
+    uploadPath.mkdirs();
+  }
+
+  protected void other(PrintWriter writer, String tag) {
+    File uploadPath = new File(versioned, tag);
+    if (!exists(uploadPath, writer)) {
+      return;
+    }
+    uploadPath.mkdirs(); // want "input reaches a file path through `File.mkdirs`"
+  }
+
+  private static boolean pathCheck(File input, File expected, PrintWriter writer) {
+    try {
+      if (!input.getCanonicalFile().toPath().startsWith(expected.getCanonicalFile().toPath())) {
+        writer.println("outside");
+        return false;
+      }
+    } catch (IOException ioe) {
+      writer.println("error");
+      return false;
+    }
+    return true;
+  }
+
+  private static boolean exists(File input, PrintWriter writer) {
+    if (!input.exists()) {
+      writer.println("missing");
+      return false;
+    }
+    return true;
+  }
+}
+"#,
+        )],
+    );
+}
+
 #[test]
 fn request_url_fetched() {
     project_example(

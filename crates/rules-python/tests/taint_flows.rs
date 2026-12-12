@@ -265,6 +265,69 @@ def logout(request):
     );
 }
 
+/// A function of the project that returns a URL only after its host was compared with
+/// the host of the site, as `get_safe_url` of Airflow, makes what it returns safe to
+/// redirect to; one that returns its parameter after another check does not.
+#[test]
+fn open_redirect_through_a_function_that_returns_a_url_of_the_site() {
+    project_example(
+        "open-redirect",
+        &[
+            (
+                "app/login.py",
+                r#"
+from flask import Flask, request
+
+from app.views import get_safe_url, get_trimmed_url, redirect
+
+app = Flask(__name__)
+
+
+@app.route("/login")
+def login():
+    return redirect(get_safe_url(request.args.get("next")))
+
+
+@app.route("/logout")
+def logout():
+    return redirect(get_trimmed_url(request.args.get("next")))  # want "input reaches a redirect target through `flask.redirect`"
+"#,
+            ),
+            (
+                "app/views.py",
+                r#"
+from urllib.parse import unquote, urljoin, urlsplit
+
+from flask import redirect as flask_redirect, request, url_for
+
+
+def redirect(url):
+    return flask_redirect(url)
+
+
+def get_safe_url(url):
+    if not url:
+        return url_for("index")
+    if ";" in unquote(url):
+        return url_for("index")
+    url = url.lstrip(" ")
+    host_url = urlsplit(request.host_url)
+    redirect_url = urlsplit(urljoin(request.host_url, url))
+    if not (redirect_url.scheme in ("http", "https") and host_url.netloc == redirect_url.netloc):
+        return url_for("index")
+    return redirect_url.geturl()
+
+
+def get_trimmed_url(url):
+    if not url:
+        return url_for("index")
+    return url.strip()
+"#,
+            ),
+        ],
+    );
+}
+
 #[test]
 fn open_redirect_after_a_check_or_a_fixed_start() {
     // From real projects: a check of the same read, a project's check named for it, and
