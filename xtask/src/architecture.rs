@@ -62,6 +62,7 @@ const LAYERS: &[(&str, &[&str])] = &[
             "lang-ts",
             "lang-xml",
             "lang-dockerfile",
+            "lang-shell",
             "lang-hcl",
             "lang-yaml",
         ],

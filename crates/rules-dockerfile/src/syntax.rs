@@ -2,6 +2,7 @@
 //! build, and the simple commands of shell form `RUN` instructions.
 
 use tx0_dockerfile::kind::*;
+pub(crate) use tx0_shell::split::{Command, commands, unquote};
 use tx0_syntax::{SyntaxKind, SyntaxNode, SyntaxToken, SyntaxTree};
 
 /// The instructions of a file in order, without the ones ONBUILD wraps.
@@ -61,26 +62,6 @@ fn json_string(quoted: &str) -> String {
     out
 }
 
-/// A word without the quotes around it or its parts.
-pub(crate) fn unquote(word: &str) -> String {
-    let mut out = String::new();
-    let mut quote = None;
-    let mut chars = word.chars().peekable();
-    while let Some(c) = chars.next() {
-        match (quote, c) {
-            (None, '"' | '\'') => quote = Some(c),
-            (Some(q), _) if c == q => quote = None,
-            (q, '\\') if q != Some('\'') => {
-                if let Some(next) = chars.next() {
-                    out.push(next);
-                }
-            }
-            _ => out.push(c),
-        }
-    }
-    out
-}
-
 /// The command a RUN instruction runs, as shell text: the words of its shell form and the
 /// bodies of its here-documents, or the strings of its exec form.
 pub(crate) fn run_script(node: SyntaxNode<'_>) -> String {
@@ -100,138 +81,6 @@ pub(crate) fn run_script(node: SyntaxNode<'_>) -> String {
         script.push_str(content);
     }
     script
-}
-
-/// A simple command of a shell script, its words without quotes, and how it is joined to
-/// the next: by `|` or otherwise.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Command {
-    pub(crate) words: Vec<String>,
-    pub(crate) piped_into_next: bool,
-}
-
-impl Command {
-    /// The program, past `sudo`, `env A=b` and similar prefixes.
-    pub(crate) fn program(&self) -> Option<&str> {
-        self.args_from_program().first().map(String::as_str)
-    }
-
-    /// The words from the program on.
-    pub(crate) fn args_from_program(&self) -> &[String] {
-        let mut i = 0;
-        while i < self.words.len() {
-            let w = self.words[i].as_str();
-            if matches!(
-                w,
-                "sudo" | "env" | "exec" | "nohup" | "time" | "command" | "then" | "do" | "else" | "!"
-            ) || (w.contains('=') && !w.starts_with('-') && i < self.words.len() - 1)
-            {
-                i += 1;
-            } else {
-                break;
-            }
-        }
-        &self.words[i..]
-    }
-
-    pub(crate) fn has(&self, word: &str) -> bool {
-        self.words.iter().any(|w| w == word)
-    }
-
-    /// Whether some option of the command is `long`, or a group of short options has `short`.
-    pub(crate) fn has_option(&self, long: &[&str], short: char) -> bool {
-        self.words.iter().any(|w| {
-            long.contains(&w.as_str())
-                || (w.starts_with('-')
-                    && !w.starts_with("--")
-                    && w.len() > 1
-                    && w[1..].chars().all(|c| c.is_ascii_alphabetic())
-                    && w.contains(short))
-        })
-    }
-}
-
-/// The simple commands of a shell script, split at `&&`, `||`, `;`, `|`, `&` and line
-/// breaks outside quotes. Subshell parentheses and braces are dropped.
-pub(crate) fn commands(script: &str) -> Vec<Command> {
-    let mut commands = Vec::new();
-    let mut words = Vec::new();
-    let mut word = String::new();
-    let mut in_word = false;
-    let mut quote: Option<char> = None;
-    let mut chars = script.chars().peekable();
-    let finish = |words: &mut Vec<String>,
-                  word: &mut String,
-                  in_word: &mut bool,
-                  piped: bool,
-                  commands: &mut Vec<Command>| {
-        if *in_word {
-            words.push(std::mem::take(word));
-            *in_word = false;
-        }
-        if !words.is_empty() {
-            commands.push(Command { words: std::mem::take(words), piped_into_next: piped });
-        }
-    };
-    while let Some(c) = chars.next() {
-        if let Some(q) = quote {
-            if c == q {
-                quote = None;
-            } else if c == '\\' && q == '"' {
-                if let Some(next) = chars.next() {
-                    word.push(next);
-                }
-            } else {
-                word.push(c);
-            }
-            continue;
-        }
-        match c {
-            '"' | '\'' => {
-                quote = Some(c);
-                in_word = true;
-            }
-            '\\' => {
-                if let Some(next) = chars.next()
-                    && next != '\n'
-                {
-                    word.push(next);
-                    in_word = true;
-                }
-            }
-            ' ' | '\t' => {
-                if in_word {
-                    words.push(std::mem::take(&mut word));
-                    in_word = false;
-                }
-            }
-            '|' => {
-                let double = chars.peek() == Some(&'|');
-                if double {
-                    chars.next();
-                }
-                finish(&mut words, &mut word, &mut in_word, !double, &mut commands);
-            }
-            '&' if chars.peek() == Some(&'&') => {
-                chars.next();
-                finish(&mut words, &mut word, &mut in_word, false, &mut commands);
-            }
-            ';' | '\n' | '&' => finish(&mut words, &mut word, &mut in_word, false, &mut commands),
-            '(' | ')' | '{' | '}' if !in_word => {}
-            '#' if !in_word => {
-                // A comment to the end of the line.
-                while chars.peek().is_some_and(|&c| c != '\n') {
-                    chars.next();
-                }
-            }
-            _ => {
-                word.push(c);
-                in_word = true;
-            }
-        }
-    }
-    finish(&mut words, &mut word, &mut in_word, false, &mut commands);
-    commands
 }
 
 /// One stage of a build: its FROM instruction, base image, name and instructions.
@@ -313,18 +162,7 @@ pub(crate) fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{commands, unquote};
-
-    #[test]
-    fn scripts_split_into_commands() {
-        let found = commands("apt-get update && apt-get install -y \"a b\" | tee x; cd /; echo $(x) || true");
-        let words: Vec<Vec<String>> = found.iter().map(|c| c.words.clone()).collect();
-        assert_eq!(words[0], ["apt-get", "update"]);
-        assert_eq!(words[1], ["apt-get", "install", "-y", "a b"]);
-        assert!(found[1].piped_into_next);
-        assert_eq!(words[2], ["tee", "x"]);
-        assert_eq!(words.len(), 6);
-    }
+    use super::unquote;
 
     #[test]
     fn quotes_are_removed() {

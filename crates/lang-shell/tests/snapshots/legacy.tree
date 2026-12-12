@@ -1,0 +1,56 @@
+SCRIPT 9..237
+  COMMENT 0..9 "#!/bin/sh"
+  NEWLINE 9..10 "\n"
+  COMMAND 10..18
+    WORD 10..12 "cd"
+    WORD 13..18 "build"
+  NEWLINE 18..19 "\n"
+  COMMAND 19..32
+    WORD 19..21 "rm"
+    WORD 22..25 "-rf"
+    WORD 26..32 "$OUT/*"
+  NEWLINE 32..33 "\n"
+  COMMAND 33..42
+    WORD 33..37 "eval"
+    WORD 38..42 "$CMD"
+  NEWLINE 42..43 "\n"
+  COMMAND 43..77
+    WORD 43..47 "wget"
+    WORD 48..52 "-qO-"
+    WORD 53..77 "https://example.org/i.sh"
+  PIPE 78..79 "|"
+  COMMAND 80..82
+    WORD 80..82 "sh"
+  NEWLINE 82..83 "\n"
+  COMMAND 83..124
+    WORD 83..87 "bash"
+    WORD 88..120 "<(curl -s https://example.org/x)"
+    WORD 121..124 "arg"
+  NEWLINE 124..125 "\n"
+  COMMAND 125..137
+    WORD 125..137 "x=`date +%s`"
+  SEMI 137..138 ";"
+  COMMAND 139..150
+    WORD 139..143 "echo"
+    WORD 144..150 "\"${x}\""
+  NEWLINE 150..151 "\n"
+  COMMAND 151..173
+    WORD 151..154 "cat"
+    REDIRECT 155..158 "<<-"
+    WORD 158..163 "'END'"
+    REDIRECT 164..165 ">"
+    WORD 166..173 "out.txt"
+  NEWLINE 173..174 "\n"
+  HEREDOC_BODY 174..190 "\tliteral $x\n\tEND"
+  NEWLINE 190..191 "\n"
+  COMMAND 191..204
+    WORD 191..204 "arr=(a \"b c\")"
+  AND_AND 205..207 "&&"
+  COMMAND 208..234
+    WORD 208..212 "echo"
+    WORD 213..222 "${arr[@]}"
+    REDIRECT 223..225 "2>"
+    WORD 225..234 "/dev/null"
+  AMP 235..236 "&"
+  NEWLINE 236..237 "\n"
+  EOF 237..237 ""
