@@ -108,6 +108,9 @@ function find(
     string $name = 'x'
 ) {
     return [$query, $log, $id, $any, $m];
+}
+"#,
+    );
     // Before a required parameter, `?Query $q = null` would be deprecated too: no fix there.
     let (text, applicabilities) = fixed(
         "implicit-nullable-parameter",
@@ -115,9 +118,6 @@ function find(
     );
     assert_eq!(text, "<?php\nfunction f(Query $q = null, $id, ?Query $r = null, ...$rest) {}\n");
     assert_eq!(applicabilities, [Applicability::Safe]);
-}
-"#,
-    );
 }
 
 #[test]
