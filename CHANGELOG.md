@@ -8,6 +8,11 @@ Notable changes to tx0 are listed here. The format follows
 
 ### Changed
 
+- Java taint rules: a call reaches only the methods whose parameter types can take its
+  arguments. In nacos, `queryOne(sql, new Object[] {name}, mapper)` on an interface also
+  reached an overload `queryOne(JdbcTemplate, String, RowMapper)` of a subtype with the
+  same number of parameters, so values bound to `?` were reported as the text of the
+  query (`java:sql-query-from-request`).
 - `python:sql-query-from-request` and `python:request-value-in-command` move from tier
   `recommended` to `strict`, so the checks of an agent no longer show them as hints. On real
   code 2 of 112 and 1 of 7 judged findings were real: most SQL findings were SQLAlchemy

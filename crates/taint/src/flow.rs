@@ -71,6 +71,12 @@ pub trait Lang {
     /// How the second phase can find the target of a call no model describes, or `None`
     /// if it cannot.
     fn target(&self, target: Target<'_>, arity: usize) -> Option<String>;
+    /// Whether targets carry the types of the arguments, after a `!` and separated by
+    /// commas, an unknown type empty, so that the language can tell overloads with the same
+    /// number of parameters apart. The default does not.
+    fn typed_targets(&self) -> bool {
+        false
+    }
     /// Whether a string that starts with this constant is a sink itself, as Spring's
     /// `"redirect:" + url` returned from a controller is, with the kinds and a name for
     /// messages.
@@ -1723,6 +1729,12 @@ impl<'a, L: Lang> Analysis<'a, L> {
             }
             (None, None) => None,
         }?;
+        let target = if self.lang.typed_targets() {
+            let types: Vec<&str> = parts.args.iter().map(|&a| self.tag(a).map_or("", |t| &**t)).collect();
+            format!("{target}!{}", types.join(","))
+        } else {
+            target
+        };
         let index = if let Some(&i) = self.call_at.get(&call.site) {
             i
         } else {

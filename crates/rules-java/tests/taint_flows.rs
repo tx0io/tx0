@@ -121,6 +121,101 @@ public class JdbcUserDao implements UserDao {
 
 /// Spring binds a `String` parameter of a controller method without annotations to the
 /// request parameter of its name, as `@RequestParam` does.
+/// Values bound to `?` go apart from the text. As in nacos, the call
+/// `db.queryOne(sql, new Object[] {name}, MAPPER)` names an interface whose subtype also
+/// declares an overload `queryOne(JdbcTemplate, String, RowMapper)` with three parameters;
+/// that one takes a `JdbcTemplate` first and is not the method called, so the bound value
+/// does not become the text of its query.
+#[test]
+fn bound_arguments_reach_no_overload_with_other_parameter_types() {
+    project_example(
+        "sql-query-from-request",
+        &[
+            (
+                "src/main/java/app/web/ItemController.java",
+                r#"
+package app.web;
+
+import app.data.DatabaseOperate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class ItemController {
+  private static final RowMapper<String> MAPPER = (rs, i) -> rs.getString(1);
+  private DatabaseOperate db;
+
+  @GetMapping("/item")
+  public String item(@RequestParam String name) {
+    String sql = "SELECT v FROM items WHERE name = ?";
+    db.queryOne(sql, new Object[] {name}, MAPPER);
+    return db.queryOne("SELECT v FROM items WHERE name = '" + name + "'", new Object[0], MAPPER); // want "input reaches the text of an SQL query through `JdbcTemplate.queryForObject`"
+  }
+}
+"#,
+            ),
+            (
+                "src/main/java/app/data/DatabaseOperate.java",
+                r"
+package app.data;
+
+import org.springframework.jdbc.core.RowMapper;
+
+public interface DatabaseOperate {
+  <R> R queryOne(String sql, Class<R> cls);
+
+  <R> R queryOne(String sql, Object[] args, RowMapper<R> mapper);
+}
+",
+            ),
+            (
+                "src/main/java/app/data/BaseDatabaseOperate.java",
+                r"
+package app.data;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+
+public interface BaseDatabaseOperate extends DatabaseOperate {
+  default <R> R queryOne(JdbcTemplate jdbcTemplate, String sql, RowMapper<R> mapper) {
+    return jdbcTemplate.queryForObject(sql, mapper);
+  }
+
+  default <R> R queryOne(JdbcTemplate jdbcTemplate, String sql, Object[] args, RowMapper<R> mapper) {
+    return jdbcTemplate.queryForObject(sql, args, mapper);
+  }
+}
+",
+            ),
+            (
+                "src/main/java/app/data/StandaloneDatabaseOperate.java",
+                r"
+package app.data;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+
+public class StandaloneDatabaseOperate implements BaseDatabaseOperate {
+  private JdbcTemplate jdbcTemplate;
+
+  @Override
+  public <R> R queryOne(String sql, Class<R> cls) {
+    return jdbcTemplate.queryForObject(sql, cls);
+  }
+
+  @Override
+  public <R> R queryOne(String sql, Object[] args, RowMapper<R> mapper) {
+    return queryOne(jdbcTemplate, sql, args, mapper);
+  }
+}
+",
+            ),
+        ],
+    );
+}
+
 #[test]
 fn unannotated_spring_handler_parameters() {
     project_example(
