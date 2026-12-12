@@ -16,7 +16,7 @@ use crate::summary::{
 
 const MAGIC: &[u8; 4] = b"tx0s";
 /// Part of the cache keys of summaries: a change here must change it.
-pub(crate) const VERSION: u32 = 3;
+pub(crate) const VERSION: u32 = 4;
 
 struct Writer(Vec<u8>);
 
@@ -171,7 +171,8 @@ pub(crate) fn summary(s: &Summary) -> Vec<u8> {
     }
     w.len(s.anchors.len());
     for a in &s.anchors {
-        for n in [a.start, a.end, a.line, a.symbol.0] {
+        #[allow(clippy::cast_possible_truncation, reason = "the two halves of the hash")]
+        for n in [a.start, a.end, a.line, a.symbol.0, a.text as u32, (a.text >> 32) as u32] {
             w.u32(n);
         }
     }
@@ -348,7 +349,9 @@ pub(crate) fn decode_summary(bytes: &[u8]) -> Option<Summary> {
     let n = r.count(4)?;
     let mut anchors = Vec::with_capacity(n);
     for _ in 0..n {
-        anchors.push(Anchor { start: r.u32()?, end: r.u32()?, line: r.u32()?, symbol: Str(r.u32()?) });
+        let (start, end, line, symbol) = (r.u32()?, r.u32()?, r.u32()?, Str(r.u32()?));
+        let text = u64::from(r.u32()?) | (u64::from(r.u32()?) << 32);
+        anchors.push(Anchor { start, end, line, symbol, text });
     }
     let n = r.count(5)?;
     let mut flows = Vec::with_capacity(n);

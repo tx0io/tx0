@@ -277,7 +277,7 @@ impl ProjectRule for TaintRule {
                 }
             }
             let message = format!("input reaches {} through `{}`", self.what, flow.sink);
-            let mut report = cx.report(flow.anchor, message);
+            let mut report = cx.report(flow.anchor, message).by_code();
             for (anchor, text) in labels {
                 report = report.label(anchor, text);
             }

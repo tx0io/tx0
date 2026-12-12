@@ -307,12 +307,13 @@ fn outcomes_survive_encoding() {
             message: "m".into(),
             notes: vec!["n".into(), "ö".into()],
             labels: vec![(3, "here".into())],
+            by_code: true,
         }],
         work: 1 << 40,
     };
     assert_eq!(Outcome::decode(&outcome.encode()), Some(outcome));
     assert_eq!(Outcome::decode(b"tx0o"), None);
-    assert_eq!(Outcome::decode(b"tx0w"), None);
+    assert_eq!(Outcome::decode(b"tx0x"), None);
 }
 
 #[test]
@@ -376,4 +377,48 @@ fn a_rule_that_fails_loses_only_its_own_findings() {
     let rendered = crate::render(&summary, "A.java", &outcome, |_| Some(tx0_diagnostics::Severity::Warning));
     assert_eq!(rendered.len(), 2);
     assert_eq!(rendered[0].0.span, tx0_diagnostics::Span::new(0, 0));
+}
+
+/// Flow findings outside any symbol, as on a PHP page, with the same rule and message in
+/// two files: the code at the anchor tells their identities apart. A finding inside a
+/// symbol, or of a rule that does not ask for it, keeps the identity of the rule, the
+/// symbol and the message.
+#[test]
+fn findings_outside_symbols_differ_by_their_code() {
+    use crate::summary::Builder;
+    const RULE: &str = "tx0/php:request-value-in-page";
+    const MESSAGE: &str = "input reaches an HTML response through `echo`";
+    let page = |text: &str, at: &str, symbol: &str, by_code: bool| {
+        let mut b = Builder::new(Family::Php, "", text);
+        let start = u32::try_from(text.find(at).expect("anchor text")).expect("small");
+        let end = start + u32::try_from(at.len()).expect("small");
+        let anchor = b.anchor(start, end, symbol);
+        let summary = b.finish();
+        let outcome = crate::Outcome {
+            findings: vec![crate::Pending {
+                rule: RULE.into(),
+                anchor,
+                message: MESSAGE.into(),
+                notes: Vec::new(),
+                labels: Vec::new(),
+                by_code,
+            }],
+            ..crate::Outcome::default()
+        };
+        let rendered =
+            crate::render(&summary, "a.php", &outcome, |_| Some(tx0_diagnostics::Severity::Warning));
+        rendered[0].0.identity
+    };
+    let a = page("<?php\nshow($_GET['a']);\n", "show($_GET['a'])", "", true);
+    let b = page("<?php\n$x = $_POST['n'];\nshow(trim($x));\n", "show(trim($x))", "", true);
+    assert_ne!(a, b);
+    // The same code elsewhere, indented otherwise, keeps its identity.
+    assert_eq!(a, page("<?php\n\nif (true) {\n    show($_GET['a']);\n}\n", "show($_GET['a'])", "", true));
+    // Inside a symbol, or for a rule that does not count the code, nothing changes.
+    let before = tx0_diagnostics::identity(RULE, "f", MESSAGE, 0);
+    let inside = page("<?php\nfunction f() { show($_GET['a']); }\n", "show($_GET['a'])", "f", true);
+    assert_eq!(inside, before);
+    let plain = page("<?php\nshow($_GET['a']);\n", "show($_GET['a'])", "", false);
+    assert_eq!(plain, tx0_diagnostics::identity(RULE, "", MESSAGE, 0));
+    assert_eq!(plain, page("<?php\nshow(trim($x));\n", "show(trim($x))", "", false));
 }
