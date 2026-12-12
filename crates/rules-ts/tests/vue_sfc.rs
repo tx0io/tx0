@@ -95,3 +95,56 @@ fn names_the_template_uses_are_not_unused() {
     }
     assert!(pack.rules.iter().any(|r| r.info().id == "tx0/ts:self-assignment"));
 }
+
+#[test]
+fn vue_raw_html() {
+    component(
+        "vue-raw-html",
+        "src/pages/Search.vue",
+        r#"<template>
+  <div v-html="$route.query.q"></div> // want "`v-html` inserts the address of the page as HTML"
+  <div v-html="route.params.slug"></div> // want "`v-html` inserts the address of the page as HTML"
+  <div v-html="title"></div> // want "`v-html` inserts a prop as HTML"
+  <div v-html="props.body"></div> // want "`v-html` inserts a prop as HTML"
+  <div v-html="sanitize(route.query.q)"></div>
+  <div v-html="rendered"></div>
+  <div v-html="route.name"></div>
+  <div v-html="myroute.query"></div>
+  <div :title="route.query.q">{{ route.query.q }}</div>
+</template>
+
+<script setup lang="ts">
+import { computed } from "vue";
+import { useRoute } from "vue-router";
+
+const props = defineProps<{ title: string; body: string; count: number }>();
+const route = useRoute();
+const rendered = computed(() => `<b>${props.count}</b>`);
+const myroute = { query: "" };
+function sanitize(s: unknown) {
+  return String(s);
+}
+</script>
+"#,
+    );
+    component(
+        "vue-raw-html",
+        "src/components/Card.vue",
+        r#"<template>
+  <section v-html="content"></section> // want "`v-html` inserts a prop as HTML"
+  <section v-html="html"></section>
+</template>
+
+<script>
+export default {
+  props: ["content"],
+  computed: {
+    html() {
+      return "<p>" + this.content.length + "</p>";
+    },
+  },
+};
+</script>
+"#,
+    );
+}

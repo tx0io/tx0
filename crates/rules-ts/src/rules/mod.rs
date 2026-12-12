@@ -584,6 +584,7 @@ mod video_without_captions;
 mod void_discards_value;
 mod vue_mixins_option;
 mod vue_prop_type_as_string;
+mod vue_raw_html;
 mod wait_for_instead_of_find;
 mod whole_library_import;
 mod whole_object_fallback_argument;
@@ -857,6 +858,7 @@ fn security() -> Vec<Box<dyn Rule>> {
         Box::new(sql_built_from_strings::SqlBuiltFromStrings::new()),
         Box::new(state_mutated_in_place::StateMutatedInPlace::new()),
         Box::new(react_raw_html::ReactRawHtml::new()),
+        Box::new(vue_raw_html::VueRawHtml::new()),
         Box::new(world_writable_mode::WorldWritableMode::new()),
         Box::new(link_target_blank::LinkTargetBlank::new()),
         Box::new(session_cookie_without_secure::SessionCookieWithoutSecure::new()),
