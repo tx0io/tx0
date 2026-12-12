@@ -28,7 +28,7 @@ use tx0_summary::Component;
 
 use crate::eval::{Env, Fid, Flow, Hop, Options, Step};
 use crate::model::Kinds;
-use crate::record::{FlowFn, NEED, Origin, PART, Tok, UNKNOWN};
+use crate::record::{CHECK_NONE, CHECK_THROWS, FlowFn, NEED, Origin, PART, Tok, UNKNOWN};
 
 /// A sequence of hops that callers extend at both ends without copying it: traces grow
 /// by one call at a time and are shared by every summary that reaches the same point.
@@ -231,6 +231,11 @@ pub struct Sum {
     returns: Vec<[Vec<Alt>; 2]>,
     /// Per parameter.
     sinks: Vec<Option<(Trace, bool)>>,
+    /// How the function answers a check, see [`FlowFn::check`], and per parameter whether
+    /// it checks the parameter for this kind of sink, itself or through the checks it
+    /// calls.
+    check: u8,
+    checks: Vec<bool>,
     /// The fingerprint of the above.
     print: Fingerprint,
 }
@@ -241,13 +246,19 @@ static NO_TAINT: std::sync::LazyLock<Fingerprint> =
 
 impl Default for Sum {
     fn default() -> Self {
-        Self::new(FlowFn::default(), Vec::new(), Vec::new())
+        Self::new(FlowFn::default(), Vec::new(), Vec::new(), CHECK_NONE, Vec::new())
     }
 }
 
 impl Sum {
-    fn new(shape: FlowFn, returns: Vec<[Vec<Alt>; 2]>, sinks: Vec<Option<(Trace, bool)>>) -> Self {
-        let mut sum = Self { shape, returns, sinks, print: *NO_TAINT };
+    fn new(
+        shape: FlowFn,
+        returns: Vec<[Vec<Alt>; 2]>,
+        sinks: Vec<Option<(Trace, bool)>>,
+        check: u8,
+        checks: Vec<bool>,
+    ) -> Self {
+        let mut sum = Self { shape, returns, sinks, check, checks, print: *NO_TAINT };
         sum.print = sum.compute_print();
         sum
     }
@@ -288,6 +299,11 @@ impl Sum {
                     h.write(need);
                 }
             }
+        }
+        h.write(&self.check);
+        h.write(&self.checks.len());
+        for c in &self.checks {
+            h.write(c);
         }
         h.finish()
     }
@@ -339,6 +355,8 @@ struct Func<'a> {
     busy: Vec<bool>,
     /// Origins being followed inside one another, against [`MAX_ORIGIN_DEPTH`].
     depth: u32,
+    /// Per origin, whether a check of a callee holds for it, see [`Func::find_checked`].
+    checked: Vec<bool>,
 }
 
 impl<'a> Func<'a> {
@@ -347,7 +365,58 @@ impl<'a> Func<'a> {
     }
 
     fn usable(&self, t: Tok) -> bool {
-        t.removed & self.kind == 0 && (self.options.through_unknown || t.feats & UNKNOWN == 0)
+        t.removed & self.kind == 0
+            && (self.options.through_unknown || t.feats & UNKNOWN == 0)
+            && !self.checked.get(usize::from(t.origin)).copied().unwrap_or(false)
+    }
+
+    /// The origins a check of a callee holds for: what is passed for a parameter that the
+    /// callee checks, where the call's result is tested or the callee throws when the check
+    /// fails. As for checks in the body, the check holds wherever the value is used.
+    fn find_checked(&mut self) {
+        let rec = self.rec();
+        let node = self.node;
+        let mut checked = vec![false; rec.origins.len()];
+        for (ci, c) in rec.calls.iter().enumerate() {
+            for g in node.targets.get(ci).map_or(&[][..], Vec::as_slice) {
+                let Some(s) = (self.callee)(g) else { continue };
+                if s.check == CHECK_NONE || (s.check != CHECK_THROWS && !c.tested) {
+                    continue;
+                }
+                for (k, (position, _)) in self.positions(ci).into_iter().enumerate() {
+                    let Some(j) = s.shape.param_of(position) else { continue };
+                    if !s.checks.get(usize::from(j)).copied().unwrap_or(false) {
+                        continue;
+                    }
+                    for &o in c.checkable.get(k).map_or(&[][..], Vec::as_slice) {
+                        if let Some(slot) = checked.get_mut(usize::from(o)) {
+                            *slot = true;
+                        }
+                    }
+                }
+            }
+        }
+        self.checked = checked;
+    }
+
+    /// Per parameter, whether the function checks it for this kind: itself, or by passing
+    /// it to a check whose answer it gives back, or to a check that throws.
+    fn param_checks(&self) -> Vec<bool> {
+        let rec = self.rec();
+        if rec.check == CHECK_NONE {
+            return Vec::new();
+        }
+        let mut out: Vec<bool> = (0..usize::from(rec.params))
+            .map(|p| rec.checks.get(p).is_some_and(|&k| k & self.kind != 0))
+            .collect();
+        for (o, checked) in rec.origins.iter().zip(&self.checked) {
+            if let (Origin::Param(p), true) = (o, checked)
+                && let Some(slot) = out.get_mut(usize::from(*p))
+            {
+                *slot = true;
+            }
+        }
+        out
     }
 
     fn hop(&self, anchors: &[u32], i: usize, what: Step) -> Hop {
@@ -554,6 +623,9 @@ impl<'a> Func<'a> {
         let returns =
             rec.returns.iter().map(|toks| [self.alts(toks, false), self.alts(toks, true)]).collect();
         let sinks = self.param_sinks();
+        let checks = self.param_checks();
+        let check = if checks.iter().any(|&c| c) { rec.check } else { CHECK_NONE };
+        let checks = if check == CHECK_NONE { Vec::new() } else { checks };
         let shape = FlowFn {
             key: rec.key.clone(),
             params: rec.params,
@@ -561,7 +633,7 @@ impl<'a> Func<'a> {
             rest: rec.rest,
             ..FlowFn::default()
         };
-        Sum::new(shape, returns, sinks)
+        Sum::new(shape, returns, sinks, check, checks)
     }
 
     /// A trace from input to the values `toks` describe in a function entered from nowhere.
@@ -629,7 +701,7 @@ struct TaintDomain {
 impl TaintDomain {
     fn func<'a>(&self, node: &'a Node, callee: &'a dyn Fn(&FuncKey) -> Option<&'a Sum>) -> Func<'a> {
         let slots = node.rec.origins.len() * 2;
-        Func {
+        let mut f = Func {
             node,
             kind: self.kind,
             options: self.options,
@@ -637,7 +709,10 @@ impl TaintDomain {
             memo: vec![None; slots],
             busy: vec![false; slots],
             depth: 0,
-        }
+            checked: Vec::new(),
+        };
+        f.find_checked();
+        f
     }
 }
 
@@ -680,7 +755,16 @@ impl Domain for TaintDomain {
                 *mine = Some(theirs);
             }
         }
-        Sum::new(out.shape, out.returns, out.sinks)
+        // A check found once stays: summaries of a cycle only grow.
+        let check = if out.check == CHECK_NONE { next.check } else { out.check };
+        let mut checks = out.checks;
+        if checks.len() < next.checks.len() {
+            checks.resize(next.checks.len(), false);
+        }
+        for (mine, theirs) in checks.iter_mut().zip(next.checks) {
+            *mine |= theirs;
+        }
+        Sum::new(out.shape, out.returns, out.sinks, check, checks)
     }
 
     fn top(&self, _: &FuncKey) -> Sum {

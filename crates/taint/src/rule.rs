@@ -50,7 +50,11 @@ pub fn add_flows_aliased(
     symbol: &dyn Fn(Span) -> String,
 ) {
     for (mut f, spans, aliases) in flows {
-        if f.sinks.is_empty() && f.calls.is_empty() && f.returns.iter().all(Vec::is_empty) {
+        if f.sinks.is_empty()
+            && f.calls.is_empty()
+            && f.returns.iter().all(Vec::is_empty)
+            && f.checks.is_empty()
+        {
             continue;
         }
         let mut anchor = |span: Span| {

@@ -701,3 +701,79 @@ public class UploadServlet extends HttpServlet {
         )],
     );
 }
+
+/// A method that answers a check, as a check of the host of a URL, is a check where its
+/// answer is tested; one that throws when its check fails is one after any call.
+#[test]
+fn checks_in_methods_of_the_project() {
+    project_example(
+        "open-redirect",
+        &[
+            (
+                "src/main/java/app/Third.java",
+                r#"
+package app;
+
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.util.Set;
+import javax.servlet.http.HttpServletRequest;
+import org.springframework.web.bind.annotation.RequestParam;
+import app.util.Paths;
+
+public class Third {
+  private static final Set<String> HOSTS = Set.of("app.example.com");
+
+  public String login(@RequestParam String state, HttpServletRequest request) {
+    if (!isOwnPage(state, request)) {
+      return "redirect:/";
+    }
+    return "redirect:" + state;
+  }
+
+  public String upload(@RequestParam String path) {
+    Paths.check(path);
+    return "redirect:/files/" + path + "/../" + path;
+  }
+
+  public String direct(@RequestParam String path) {
+    Paths.check(path);
+    return "redirect:" + path;
+  }
+
+  public String unchecked(@RequestParam String state, HttpServletRequest request) {
+    isOwnPage(state, request);
+    return "redirect:" + state; // want "input reaches a redirect target through `redirect:`"
+  }
+
+  private boolean isOwnPage(String state, HttpServletRequest request) {
+    if (state.startsWith("/")) {
+      return !state.startsWith("//") && !state.startsWith("/\\");
+    }
+    try {
+      URI uri = new URI(state);
+      return uri.getHost() != null && HOSTS.contains(uri.getHost());
+    } catch (URISyntaxException e) {
+      return false;
+    }
+  }
+}
+"#,
+            ),
+            (
+                "src/main/java/app/util/Paths.java",
+                r#"
+package app.util;
+
+public final class Paths {
+  public static void check(String path) {
+    if (!path.matches("^[a-zA-Z0-9/_-]+$")) {
+      throw new IllegalArgumentException("bad path");
+    }
+  }
+}
+"#,
+            ),
+        ],
+    );
+}

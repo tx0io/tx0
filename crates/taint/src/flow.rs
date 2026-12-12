@@ -23,7 +23,9 @@ use tx0_ir::{
 };
 
 use crate::model::{Action, Condition, Kinds, Models, Pos, Row};
-use crate::record::{CallRec, FlowFn, NEED, Origin, PART, SinkRec, Tok, UNKNOWN};
+use crate::record::{
+    CHECK_NONE, CHECK_RESULT, CHECK_THROWS, CallRec, FlowFn, NEED, Origin, PART, SinkRec, Tok, UNKNOWN,
+};
 
 /// What the analysis needs from a language pack about one body.
 pub trait Lang {
@@ -208,6 +210,11 @@ struct Analysis<'a, L: Lang> {
     taint: Vec<Toks>,
     globals: HashMap<tx0_ir::Sym, Toks>,
     guarded: Vec<u16>,
+    /// Per entry parameter, the kinds a guard of it, or of a value computed from it, checks
+    /// it for; what callers learn from a check the function makes, see [`FlowFn::checks`].
+    param_checks: Vec<u16>,
+    /// The origins that stand for an entry parameter as a whole, see [`CallRec::checkable`].
+    param_origins: HashSet<u16>,
     /// The values a call result was computed from, through models that pass data on.
     derived: HashMap<ValueId, Vec<ValueId>>,
     origins: Vec<Origin>,
@@ -231,6 +238,8 @@ struct PendingCall {
     span: Span,
     /// Unresolved, the call passes its receiver on as a getter does.
     getter: bool,
+    /// The first result.
+    dst: Option<ValueId>,
 }
 
 /// Analyzes one body. `key` names the function for the second phase.
@@ -254,6 +263,8 @@ pub fn analyze<L: Lang>(body: &Body, key: String, models: &Models, lang: &L) -> 
         taint: vec![Vec::new(); n],
         globals: HashMap::new(),
         guarded: vec![0; n],
+        param_checks: vec![0; body.params.len()],
+        param_origins: HashSet::new(),
         derived: HashMap::new(),
         origins: Vec::new(),
         origin_spans: Vec::new(),
@@ -594,6 +605,11 @@ impl<'a, L: Lang> Analysis<'a, L> {
     // Checks.
 
     fn guard(&mut self, v: ValueId, kinds: u16, depth: u32) {
+        if let Some(i) = entry_param(self.body, v)
+            && let Some(k) = self.param_checks.get_mut(i as usize)
+        {
+            *k |= kinds;
+        }
         // A parameter is where input enters, such as the request a value was read from: a
         // check of one value read from it says nothing about the others.
         if self.guarded[v.index()] & kinds == kinds || (depth > 0 && entry_param(self.body, v).is_some()) {
@@ -771,6 +787,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
     /// pattern it holds (`HOSTNAME.matcher(host).matches()`, `Pattern.matches(re, host)`),
     /// and data whose HMAC was compared in constant time (`hmac.compare_digest(sig,
     /// hmac.new(KEY, blob, sha256).hexdigest())`), which only a holder of the key can sign.
+    #[allow(clippy::too_many_lines, reason = "one arm per form of check")]
     fn held_guards(
         &self,
         call: &'a Call<Pooled>,
@@ -811,6 +828,14 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 }
             }
             (Some("matches"), None, [pattern, v]) if self.non_empty_string(*pattern) => {
+                found.push((*v, Kinds::ALL.0));
+            }
+            // `path.matches("^[a-zA-Z0-9/_-]+$")`, `re.fullmatch(r"[a-z]+", name)`: the whole
+            // value matches a pattern the program holds.
+            (Some("matches"), Some(r), [pattern]) if self.non_empty_string(*pattern) => {
+                found.push((r, Kinds::ALL.0));
+            }
+            (Some("fullmatch"), _, [pattern, v, ..]) if self.non_empty_string(*pattern) => {
                 found.push((*v, Kinds::ALL.0));
             }
             (
@@ -1205,6 +1230,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
         let entry = self.body.params_of(BlockId::ENTRY).to_vec();
         for (i, &v) in entry.iter().enumerate().take(self.body.params.len()) {
             let param = self.origin(Origin::Param(u16::try_from(i).unwrap_or(u16::MAX)), Span::default());
+            self.param_origins.insert(param);
             let mut toks = vec![Tok { origin: param, removed: 0, feats: 0 }];
             let (ty, input) = self.lang.param(i);
             if input {
@@ -1212,6 +1238,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 // from one, such as a query parameter, is already a part of it.
                 let whole = ty.is_some_and(|t| self.models.is_input_type(&t));
                 let input = self.origin(Origin::Input, self.body.value(v).span);
+                self.param_origins.insert(input);
                 add(&mut toks, Tok { origin: input, removed: 0, feats: if whole { 0 } else { PART } });
             }
             self.put(v, &toks);
@@ -1657,6 +1684,7 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 args: parts.args.to_vec(),
                 span,
                 getter,
+                dst: self.body.list(call.dsts).first().copied(),
             });
             self.call_at.insert(call.site, i);
             for r in 0..self.body.list(call.dsts).len() {
@@ -1680,6 +1708,149 @@ impl<'a, L: Lang> Analysis<'a, L> {
         Some(changed)
     }
 
+    /// How the function answers a check it makes, see [`FlowFn::check`], and the values a
+    /// branch tests or that it returns as its answer: the results of calls there are tested.
+    #[allow(clippy::too_many_lines, reason = "the forms of an answer, in one place")]
+    fn check_shape(&self) -> (u8, HashSet<ValueId>) {
+        let mut tested: HashSet<ValueId> = HashSet::new();
+        let mut returned: Vec<ValueId> = Vec::new();
+        let mut throws = false;
+        for (_, block) in self.sites() {
+            match &block.term {
+                Terminator::Branch { cond, .. } => tested.extend(self.tests_of(*cond)),
+                Terminator::Return(values) => returned.extend(self.body.list(*values)),
+                Terminator::Throw(_) => throws = true,
+                _ => {}
+            }
+        }
+        if !self.param_checks.iter().any(|&k| k != 0) {
+            return (CHECK_NONE, tested);
+        }
+        if returned.is_empty() {
+            return (if throws { CHECK_THROWS } else { CHECK_NONE }, tested);
+        }
+        // Every value returned is an answer: a constant such as `true` or `nil`, a
+        // comparison, `!`, `&&` or `||` of tests, or the result of a call, as of another
+        // check or of `errors.New`; and one at least is not a constant.
+        let mut answers = Vec::new();
+        let mut todo: Vec<(ValueId, u32)> = returned.iter().map(|&v| (v, 0)).collect();
+        let mut seen: HashSet<ValueId> = HashSet::new();
+        let mut computed = false;
+        let mut bools = [false; 2];
+        while let Some((v, depth)) = todo.pop() {
+            if !seen.insert(v) {
+                continue;
+            }
+            if let Some(c) = self.body.constant(v) {
+                match c {
+                    Constant::Bool(b) => bools[usize::from(*b)] = true,
+                    Constant::Null | Constant::Int(0 | 1) | Constant::Zero => {}
+                    _ => return (CHECK_NONE, tested),
+                }
+                continue;
+            }
+            match self.body.def_inst(v) {
+                Some(Inst::Op { op, .. }) if is_comparison(*op) || matches!(op, OpKind::And | OpKind::Or) => {
+                    computed = true;
+                    answers.push(v);
+                }
+                Some(Inst::Call(call)) if self.answers_check(call) => {
+                    computed = true;
+                    answers.push(v);
+                }
+                None => match self.body.value(v).def {
+                    // The value of a block, as after `a && b` or a branch: what the edges
+                    // into it pass.
+                    Def::Param { block, index } if block != BlockId::ENTRY && depth < 4 => {
+                        for (_, b) in self.sites() {
+                            for (edge, _) in b.term.edges() {
+                                if edge.block == block
+                                    && let Some(&a) = self.body.list(edge.args).get(index as usize)
+                                {
+                                    todo.push((a, depth + 1));
+                                }
+                            }
+                        }
+                    }
+                    // The result of a call with a handler.
+                    Def::CallResult { block, .. } if matches!(&self.body.block(block).term, Terminator::Call { call, .. } if self.answers_check(call)) =>
+                    {
+                        computed = true;
+                        answers.push(v);
+                    }
+                    _ => return (CHECK_NONE, tested),
+                },
+                _ => return (CHECK_NONE, tested),
+            }
+        }
+        // `if (...) return true; return false;`, or a condition the front end turned into
+        // branches to `true` and `false`.
+        if !computed && bools != [true, true] {
+            return (CHECK_NONE, tested);
+        }
+        for v in answers {
+            tested.extend(self.tests_of(v));
+        }
+        (CHECK_RESULT, tested)
+    }
+
+    /// Whether `v` is an entry parameter, or computed from one by operations or calls that
+    /// pass it on, without reading a field or an element of it.
+    fn is_param_itself(&self, v: ValueId, depth: u32) -> bool {
+        if entry_param(self.body, v).is_some() {
+            return true;
+        }
+        if depth >= 3 {
+            return false;
+        }
+        match self.body.def_inst(v) {
+            Some(Inst::Op { op, args, .. }) if !is_comparison(*op) => {
+                self.body.list(*args).iter().any(|&a| self.is_param_itself(a, depth + 1))
+            }
+            _ => self
+                .derived
+                .get(&v)
+                .is_some_and(|from| from.iter().any(|&a| self.is_param_itself(a, depth + 1))),
+        }
+    }
+
+    /// Whether a call answers a check, so that a function returning its result is a check
+    /// too: one named for a check, a guard of the models, a test of a string's form, or the
+    /// error a Go check returns.
+    fn answers_check(&self, call: &'a Call<Pooled>) -> bool {
+        let parts = self.parts(call);
+        let name = parts.selector.or(parts.static_symbol).unwrap_or("");
+        let name = name.rsplit(['.', ':', '|', '\\', '/']).next().unwrap_or(name);
+        checks_by_name(name)
+            || self.rows(&parts).iter().any(|r| matches!(r.action, Action::Guard(..)))
+            || matches!(
+                name,
+                "startsWith"
+                    | "endsWith"
+                    | "startswith"
+                    | "endswith"
+                    | "StartsWith"
+                    | "EndsWith"
+                    | "HasPrefix"
+                    | "HasSuffix"
+                    | "includes"
+                    | "has"
+                    | "contains"
+                    | "Contains"
+                    | "containsKey"
+                    | "test"
+                    | "matches"
+                    | "fullmatch"
+                    | "IsAbs"
+                    | "isAbsolute"
+                    | "is_absolute"
+                    | "equals"
+                    | "equalsIgnoreCase"
+                    | "New"
+                    | "Errorf"
+            )
+    }
+
     #[allow(clippy::too_many_lines, reason = "the steps of building a record, in order")]
     fn finish(self, key: String) -> (FlowFn, Spans) {
         let toks_of = |values: &[ValueId]| -> Toks {
@@ -1698,15 +1869,30 @@ impl<'a, L: Lang> Analysis<'a, L> {
             .map(|(s, span)| (SinkRec { kinds: s.kinds & !self.disarmed, ..s }, span))
             .filter(|(s, _)| !s.toks.is_empty() && s.kinds != 0)
             .collect();
+        let (check, tested) = self.check_shape();
+        // The origins a check of `v` makes clean: a parameter only where `v` is the
+        // parameter itself, or computed from it without reading a part of it.
+        let checkable = |v: ValueId| -> Vec<u16> {
+            let whole = self.is_param_itself(v, 0);
+            self.get(v)
+                .iter()
+                .map(|t| t.origin)
+                .filter(|o| whole || !self.param_origins.contains(o))
+                .collect()
+        };
         let calls: Vec<(CallRec, Span, bool)> = self
             .calls
             .iter()
             .map(|c| {
+                let mut positions = vec![c.receiver.map(&checkable).unwrap_or_default()];
+                positions.extend(c.args.iter().map(|&a| checkable(a)));
                 (
                     CallRec {
+                        checkable: positions,
                         target: c.target.clone(),
                         receiver: c.receiver.map(|r| self.get(r)).unwrap_or_default(),
                         args: c.args.iter().map(|&a| self.get(a)).collect(),
+                        tested: c.dst.is_some_and(|d| tested.contains(&d)),
                     },
                     c.span,
                     c.getter,
@@ -1734,6 +1920,8 @@ impl<'a, L: Lang> Analysis<'a, L> {
             used_ret(r, &mut keep);
         }
         for (i, (c, _, _)) in calls.iter().enumerate() {
+            // A tested call of a check function or a call of a function that may throw
+            // can check what it is given; the callee says in the second phase.
             if !c.receiver.is_empty() || c.args.iter().any(|a| !a.is_empty()) {
                 keep[i] = true;
             }
@@ -1809,6 +1997,25 @@ impl<'a, L: Lang> Analysis<'a, L> {
             out
         };
         let params = u16::try_from(self.body.params.len()).unwrap_or(u16::MAX);
+        let checks = if check == CHECK_NONE {
+            Vec::new()
+        } else {
+            self.param_checks
+                .iter()
+                .enumerate()
+                .map(|(i, &k)| {
+                    let (ty, input) = self.lang.param(i);
+                    // The request a value was read from, and the receiver, are no value
+                    // the check makes clean.
+                    let whole = input
+                        || ty.as_deref().is_some_and(|t| self.models.is_input_type(t))
+                        || self.body.params.get(i).is_some_and(|p| p.kind == ParamKind::Receiver);
+                    if whole { 0 } else { k }
+                })
+                .collect()
+        };
+        let check = if checks.iter().any(|&k| k != 0) { check } else { CHECK_NONE };
+        let checks = if check == CHECK_NONE { Vec::new() } else { checks };
         let mut spans = Spans { origins: origin_spans, ..Spans::default() };
         let mut f = FlowFn {
             key,
@@ -1817,6 +2024,8 @@ impl<'a, L: Lang> Analysis<'a, L> {
             rest: self.body.params.last().is_some_and(|p| p.kind == ParamKind::Rest),
             origins,
             returns: self.returns.iter().map(|r| remap(r)).collect(),
+            check,
+            checks,
             ..FlowFn::default()
         };
         for (s, span) in sinks {
@@ -1828,10 +2037,23 @@ impl<'a, L: Lang> Analysis<'a, L> {
             if getter {
                 target.insert(0, '~');
             }
+            let checkable = c
+                .checkable
+                .iter()
+                .map(|list| {
+                    let mut out: Vec<u16> =
+                        list.iter().map(|&o| origin_map[usize::from(o)]).filter(|&o| o != u16::MAX).collect();
+                    out.sort_unstable();
+                    out.dedup();
+                    out
+                })
+                .collect();
             f.calls.push(CallRec {
                 target,
                 receiver: remap(&c.receiver),
                 args: c.args.iter().map(|a| remap(a)).collect(),
+                tested: c.tested,
+                checkable,
             });
             spans.calls.push(span);
         }

@@ -60,7 +60,24 @@ pub struct CallRec {
     pub target: String,
     pub receiver: Vec<Tok>,
     pub args: Vec<Vec<Tok>>,
+    /// The result is tested by a branch, as in `if (!isSafe(u)) return`, or returned by a
+    /// function that is a check itself: a check the callee makes holds after it.
+    pub tested: bool,
+    /// Per position, the receiver first, the origins that a check of the value passed there
+    /// makes clean: those of the value, without a parameter the value is only a part of,
+    /// as `req` is of `req.query.next`.
+    pub checkable: Vec<Vec<u16>>,
 }
+
+/// How a function that checks its parameters tells its caller the answer, see
+/// [`FlowFn::checks`].
+pub const CHECK_NONE: u8 = 0;
+/// It returns whether the check holds, as `isSafeRedirect(u)` or a Go function returning
+/// an error: the check holds where the caller tests the result.
+pub const CHECK_RESULT: u8 = 1;
+/// It returns nothing and throws where the check fails, as `validatePath(p)`: the check
+/// holds after any call.
+pub const CHECK_THROWS: u8 = 2;
 
 /// See the [module documentation](self).
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
@@ -77,6 +94,12 @@ pub struct FlowFn {
     pub returns: Vec<Vec<Tok>>,
     pub sinks: Vec<SinkRec>,
     pub calls: Vec<CallRec>,
+    /// One of [`CHECK_NONE`], [`CHECK_RESULT`] and [`CHECK_THROWS`].
+    pub check: u8,
+    /// Per parameter, the kinds of sinks a check of the function makes it clean for: a
+    /// guard of the parameter or of a value computed from it, as `new URI(u).getHost()`
+    /// against an allow-list. Empty unless [`Self::check`] says how the answer comes back.
+    pub checks: Vec<u16>,
     /// The anchors of the origins (only those of [`Origin::Input`] are meaningful), the
     /// sinks and the calls, in the order of their lists.
     pub origin_anchors: Vec<u32>,
@@ -85,7 +108,7 @@ pub struct FlowFn {
 }
 
 /// The version of the encoding, its first byte.
-pub const VERSION: u8 = 2;
+pub const VERSION: u8 = 3;
 
 struct Writer(Vec<u8>);
 
@@ -215,6 +238,19 @@ impl FlowFn {
             for a in &c.args {
                 w.toks(a);
             }
+            w.n(u64::from(c.tested));
+            w.len(c.checkable.len());
+            for list in &c.checkable {
+                w.len(list.len());
+                for &o in list {
+                    w.n(u64::from(o));
+                }
+            }
+        }
+        w.n(u64::from(self.check));
+        w.len(self.checks.len());
+        for &k in &self.checks {
+            w.n(u64::from(k));
         }
         w.0
     }
@@ -265,8 +301,18 @@ impl FlowFn {
             let receiver = r.toks()?;
             let k = r.len()?;
             let args = (0..k).map(|_| r.toks()).collect::<Option<Vec<_>>>()?;
-            calls.push(CallRec { target, receiver, args });
+            let tested = r.n()? != 0;
+            let n = r.len()?;
+            let mut checkable = Vec::with_capacity(n);
+            for _ in 0..n {
+                let k = r.len()?;
+                checkable.push((0..k).map(|_| r.u16()).collect::<Option<Vec<_>>>()?);
+            }
+            calls.push(CallRec { target, receiver, args, tested, checkable });
         }
+        let check = u8::try_from(r.n()?).ok()?;
+        let n = r.len()?;
+        let checks = (0..n).map(|_| r.u16()).collect::<Option<Vec<_>>>()?;
         if !r.0.is_empty() {
             return None;
         }
@@ -283,6 +329,8 @@ impl FlowFn {
             returns,
             sinks,
             calls,
+            check,
+            checks,
             origin_anchors,
             sink_anchors,
             call_anchors,
@@ -341,7 +389,15 @@ mod tests {
             origins: vec![Origin::Input, Origin::Param(1), Origin::Ret { call: 0, result: 0 }],
             returns: vec![vec![tok]],
             sinks: vec![SinkRec { kinds: 1, callee: "db.Query".into(), toks: vec![tok] }],
-            calls: vec![CallRec { target: "L|g".into(), receiver: Vec::new(), args: vec![vec![tok]] }],
+            calls: vec![CallRec {
+                target: "L|g".into(),
+                receiver: Vec::new(),
+                args: vec![vec![tok]],
+                tested: true,
+                checkable: vec![Vec::new(), vec![0]],
+            }],
+            check: CHECK_RESULT,
+            checks: vec![0, 4],
             origin_anchors: vec![7, 0, 0],
             sink_anchors: vec![8],
             call_anchors: vec![9],
