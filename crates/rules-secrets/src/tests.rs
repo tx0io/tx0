@@ -158,6 +158,14 @@ fn private_keys() {
         // Escaped in a string literal.
         let escaped = key.replace('\n', "\\n");
         example(id, &format!("key = \"{escaped}\" // want \"is written here\"\n"));
+        // Documentation that shows a line of the key and elides the rest.
+        for elision in ["...", "\u{2026}", "<redacted>", "[...]"] {
+            let doc = format!(
+                "{dashes}BEGIN {label}{dashes}\n{}\n{elision}\n{dashes}END {label}{dashes}\n",
+                body(&mut rng, 64)
+            );
+            assert!(findings(index, &doc).is_empty(), "{id} {elision}");
+        }
         // Documentation that shows only the frame.
         assert!(
             findings(index, &format!("{dashes}BEGIN {label}{dashes}\n...\n{dashes}END {label}{dashes}\n"))

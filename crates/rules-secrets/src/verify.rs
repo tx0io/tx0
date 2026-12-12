@@ -123,11 +123,24 @@ pub(crate) fn pem_key(text: &[u8], at: usize, label: &str) -> Option<Extent> {
         } else if text[i..].starts_with(b"Proc-Type:") || text[i..].starts_with(b"DEK-Info:") {
             // Headers of an encrypted legacy key.
             i += run(text, i, 200, |b| b != b'\n');
+        } else if elided(&text[i..]) {
+            // Documentation that shows a line or two of a key and elides the rest, as
+            // `...`, `…` or `<redacted>`, holds no key.
+            return None;
         } else {
             break;
         }
     }
     (body >= 64 && !is_stand_in(&sample)).then_some((at, i))
+}
+
+/// Whether text starts with a mark of elided content: `...`, `…`, or a placeholder in
+/// angle or square brackets, but not the end tag of markup around a key.
+fn elided(text: &[u8]) -> bool {
+    text.starts_with(b"..")
+        || text.starts_with("\u{2026}".as_bytes())
+        || text.starts_with(b"<") && !text.starts_with(b"</")
+        || text.starts_with(b"[")
 }
 
 /// A key file in `PuTTY`'s format: the header, then `Private-Lines:` and the key.
