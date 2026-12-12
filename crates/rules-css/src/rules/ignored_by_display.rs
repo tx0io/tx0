@@ -70,9 +70,9 @@ fn selects_replaced(block: tx0_syntax::SyntaxNode<'_>) -> bool {
     let Some(list) = block.parent().and_then(|rule| rule.child(SELECTOR_LIST)) else { return false };
     list.children().filter(|s| s.kind() == SELECTOR).any(|selector| {
         let text = String::from_utf8_lossy(selector.text()).to_ascii_lowercase();
-        let last =
+        let compound =
             text.rsplit(|c: char| c.is_whitespace() || matches!(c, '>' | '+' | '~')).next().unwrap_or("");
-        let name: String = last.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
+        let name: String = compound.chars().take_while(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
         REPLACED.contains(&name.as_str())
     })
 }
