@@ -1,10 +1,9 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_go::kind::IF_STMT;
 use tx0_rule::{Context, Rule};
-use tx0_syntax::SyntaxNode;
 
 use super::info;
-use crate::syntax::{If, may_vary_besides_len, same_tokens, unparen};
+use crate::syntax::{If, may_vary_besides_len, unparen};
 
 /// `if a {} else if a {}`: a condition that repeats an earlier one of the same chain is
 /// false whenever it is reached, so its branch never runs. Usually one of the two was meant
@@ -46,15 +45,15 @@ impl Rule for DuplicateCondition {
             .descendants()
             .filter(|n| n.kind() == IF_STMT && n.parent().is_none_or(|p| p.kind() != IF_STMT));
         for head in heads {
-            let mut seen: Vec<SyntaxNode<'_>> = Vec::new();
+            let mut seen = tx0_syntax::shape::SeenTokens::default();
             let mut link = If::of(head);
             while let Some(stmt) = link {
                 let condition = unparen(stmt.condition);
                 if (stmt.init.is_some() && !seen.is_empty()) || may_vary_besides_len(condition) {
                     break;
                 }
-                match seen.iter().find(|earlier| same_tokens(**earlier, condition)) {
-                    Some(&earlier) => {
+                match seen.find(condition) {
+                    Some(earlier) => {
                         let text = cx.one_line(condition);
                         cx.report(
                             condition,

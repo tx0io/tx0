@@ -26,6 +26,32 @@ pub fn tokens_hash(n: SyntaxNode<'_>) -> u64 {
     hasher.finish()
 }
 
+/// Nodes seen so far, such as the conditions of an `else if` chain, found again by their
+/// tokens through [`tokens_hash`], so that a chain of n nodes takes time in n, not n².
+#[derive(Default)]
+pub struct SeenTokens<'a> {
+    by_hash: std::collections::HashMap<u64, Vec<SyntaxNode<'a>>>,
+    len: usize,
+}
+
+impl<'a> SeenTokens<'a> {
+    /// The first node seen with the same tokens as `node`, as [`same_tokens`] finds them.
+    #[must_use]
+    pub fn find(&self, node: SyntaxNode<'_>) -> Option<SyntaxNode<'a>> {
+        self.by_hash.get(&tokens_hash(node))?.iter().copied().find(|seen| same_tokens(*seen, node))
+    }
+
+    pub fn push(&mut self, node: SyntaxNode<'a>) {
+        self.by_hash.entry(tokens_hash(node)).or_default().push(node);
+        self.len += 1;
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+}
+
 /// The node inside any number of nodes of kind `wrapper`, such as parentheses around an
 /// expression. A wrapper without a child node, which only an error leaves, is kept.
 #[must_use]

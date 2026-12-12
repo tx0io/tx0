@@ -30,6 +30,20 @@ pub(crate) fn same_tokens_any_case(first: SyntaxNode<'_>, second: SyntaxNode<'_>
     }
 }
 
+/// A hash of the tokens of a node that is the same for nodes that [`same_tokens_any_case`]
+/// finds the same: keywords count by their kind only.
+pub(crate) fn tokens_hash_any_case(node: SyntaxNode<'_>) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut hasher = std::hash::DefaultHasher::new();
+    for token in node.tokens() {
+        token.kind().hash(&mut hasher);
+        if !KEYWORDS.contains(token.kind()) {
+            token.text().hash(&mut hasher);
+        }
+    }
+    hasher.finish()
+}
+
 /// Keywords and names of functions and classes are compared without regard to case, as
 /// PHP compares them; everything else exactly.
 fn same_text(a: SyntaxToken<'_>, b: SyntaxToken<'_>) -> bool {
