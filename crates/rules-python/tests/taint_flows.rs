@@ -364,6 +364,40 @@ def greet(request):
     );
 }
 
+/// A file sent from a directory is a download, not HTML built from the input, also when
+/// `make_response` wraps it (changedetection.io).
+#[test]
+fn files_sent_are_no_html_response() {
+    project_example(
+        "request-value-in-page",
+        &[(
+            "app.py",
+            r#"
+from flask import Flask, make_response, request, send_from_directory, send_file
+
+app = Flask(__name__)
+
+
+@app.route("/static/<group>/<filename>")
+def static_content(group, filename):
+    response = make_response(send_from_directory("/srv/static/" + group, filename))
+    response.headers["Cache-Control"] = "max-age=600"
+    return response
+
+
+@app.route("/raw")
+def raw():
+    return make_response(send_file(request.args["f"]))
+
+
+@app.route("/hello")
+def hello():
+    return make_response("<p>" + request.args["name"] + "</p>")  # want "input reaches an HTML response through `flask.make_response`"
+"#,
+        )],
+    );
+}
+
 #[test]
 fn ldap_filter_from_request() {
     project_example(
