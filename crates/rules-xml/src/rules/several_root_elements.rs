@@ -15,6 +15,9 @@ declare!(
 );
 
 fn check(cx: &mut Context<'_>) {
+    if super::templated(cx.text().as_bytes()) {
+        return;
+    }
     let doc = Doc::of(cx);
     for element in doc.elements.iter().filter(|e| e.parent.is_none()).skip(1) {
         at_tag(cx, &doc, element, "a document has one root element; this is a second one");

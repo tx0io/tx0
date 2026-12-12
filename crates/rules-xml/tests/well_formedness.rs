@@ -242,3 +242,18 @@ fn nesting_depth() {
     assert_eq!(count("nesting-depth", &deep), 1);
     assert_eq!(count("nesting-depth", &format!("{}x{}", "<a>".repeat(30), "</a>".repeat(30))), 0);
 }
+
+#[test]
+fn templates_that_make_xml_are_left_alone() {
+    let django = "{% load i18n %}<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<feed>{{ title }}</feed>\n";
+    assert_eq!(count("declaration-not-first", django), 0);
+    assert_eq!(count("text-outside-root", django), 0);
+    let hugo = "{{- /* c */ -}}\n{{ printf \"<?xml version=\\\"1.0\\\"?>\" | safeHTML }}\n<urlset>{{ range .Pages }}<url/>{{ end }}</urlset>\n";
+    assert_eq!(count("text-outside-root", hugo), 0);
+    assert_eq!(count("several-root-elements", hugo), 0);
+    let erb = "<% if x %>\n<?xml version=\"1.0\"?>\n<a/>\n<% end %>\n";
+    assert_eq!(count("declaration-not-first", erb), 0);
+    // Without template tags the file is XML and is checked.
+    assert_eq!(count("declaration-not-first", "\n<?xml version=\"1.0\"?>\n<a/>\n"), 1);
+    assert_eq!(count("text-outside-root", "<a>{ one }</a>\nstray\n"), 1);
+}
