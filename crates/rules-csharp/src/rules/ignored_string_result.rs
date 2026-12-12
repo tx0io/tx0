@@ -1,5 +1,5 @@
 use tx0_config::{Level, RuleInfo, Tier};
-use tx0_csharp::kind::{DECLARATION_EXPR, EXPR_STMT, NAME_REF, OUT_KW, REF_KW};
+use tx0_csharp::kind::{DECLARATION_EXPR, EXPR_STMT, OUT_KW, REF_KW};
 use tx0_rule::{Context, Rule};
 
 use super::info;
@@ -65,14 +65,13 @@ impl Rule for IgnoredStringResult {
     }
 }
 
-/// Whether a call can be the string method of its name: the receiver is a string or of
-/// unknown type but not a type name, and the arguments fit the string method.
+/// Whether a call can be the string method of its name: the receiver is known to be a
+/// string, and the arguments fit the string method.
 fn plausible_string_call(call: &Call<'_>) -> bool {
     let Some(receiver) = call.receiver else { return false };
-    let fits = match type_of(receiver) {
-        Some(t) => t == "string" || t == "String",
-        None => receiver.kind() != NAME_REF || !receiver.text().first().is_some_and(u8::is_ascii_uppercase),
-    };
+    // Extension methods of the same names exist for other types, such as a fluent
+    // `static T PadRight<T>(this T cell, int n)`, so the receiver must be known as a string.
+    let fits = type_of(receiver).is_some_and(|t| t == "string" || t == "String");
     if !fits {
         return false;
     }

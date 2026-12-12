@@ -16,6 +16,17 @@ class Names
         name = name.Trim();
         return name.Substring(1);
     }
+
+    void Layout(Cell cell, Table table)
+    {
+        cell.PadRight(2);
+        table.Header.PadLeft(1);
+    }
+}
+
+static class CellExtensions
+{
+    public static T PadRight<T>(this T cell, int n) where T : Cell => cell;
 }
 "#,
     );
