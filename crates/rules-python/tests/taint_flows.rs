@@ -393,6 +393,11 @@ def raw():
 @app.route("/hello")
 def hello():
     return make_response("<p>" + request.args["name"] + "</p>")  # want "input reaches an HTML response through `flask.make_response`"
+"#,
+        )],
+    );
+}
+
 /// Data whose HMAC matched the signature sent, compared in constant time, was signed with
 /// the key; an address parsed by `ipaddress` holds no shell or SQL text.
 #[test]
