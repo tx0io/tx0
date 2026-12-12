@@ -136,9 +136,13 @@ fn regex_class_shorthand() {
         r#"
 import re
 
-a = re.compile(r"[0-9]+")  # want "`[0-9]` can be written `\d`"
-b = re.compile(r"[a-zA-Z0-9_]+")  # want "`[a-zA-Z0-9_]` can be written `\w`"
+a = re.compile(rb"[0-9]+")  # want "`[0-9]` can be written `\d`"
+b = re.compile(r"[a-zA-Z0-9_]+", re.ASCII)  # want "`[a-zA-Z0-9_]` can be written `\w`"
 c = re.compile(r"[0-7]+")
+d = re.compile(r"(?a)[0-9]+")  # want "`[0-9]` can be written `\d`"
+# In a str pattern without re.ASCII, `\d` also matches digits of other scripts.
+e = re.compile(r"[0-9]+")
+f = re.compile(r"[a-zA-Z0-9_]+", re.I)
 "#,
     );
 }

@@ -17,6 +17,9 @@ use crate::syntax::string_value;
 /// when it is close to a known one, such as `omitempy`, since other packages add options
 /// of their own to `json` tags; `xml` tags are read by `encoding/xml` alone. Fields
 /// without a tag, unexported fields and the name `-` take part in no comparison of names.
+/// A key that appears twice is reported only for the keys of encoders and validators that
+/// read one value through `reflect`; some packages parse tags themselves and read a key
+/// once per value, such as `choice:"a" choice:"b"` in go-flags.
 pub(crate) struct StructTag(RuleInfo);
 
 impl StructTag {
@@ -145,11 +148,38 @@ fn pairs(mut tag: &[u8]) -> Result<Vec<Pair<'_>>, String> {
     }
 }
 
+/// Keys that their packages read with `reflect.StructTag.Get` or `Lookup`, so that only the
+/// first of two is seen.
+const SINGLE_KEYS: [&[u8]; 22] = [
+    b"json",
+    b"xml",
+    b"yaml",
+    b"toml",
+    b"bson",
+    b"db",
+    b"mapstructure",
+    b"msgpack",
+    b"form",
+    b"query",
+    b"header",
+    b"uri",
+    b"param",
+    b"validate",
+    b"binding",
+    b"gorm",
+    b"env",
+    b"envconfig",
+    b"protobuf",
+    b"hcl",
+    b"csv",
+    b"schema",
+];
+
 /// What is wrong with one pair of a tag that can be read: a key that an earlier pair
 /// already has, or an option of `json` or `xml` with a space or a likely typo.
 fn problem(earlier: &[Pair<'_>], (key, value): &Pair<'_>) -> Option<String> {
     let shown = String::from_utf8_lossy(key);
-    if earlier.iter().any(|(k, _)| k == key) {
+    if SINGLE_KEYS.contains(key) && earlier.iter().any(|(k, _)| k == key) {
         return Some(format!("this struct tag has the key `{shown}` twice; only the first is read"));
     }
     let known: &[&str] = match *key {

@@ -225,6 +225,11 @@ const MINIFIED_LINE: usize = 2000;
 /// A line this long anywhere in a file marks it as a bundle or minified output.
 const BUNDLE_LINE: usize = 10_000;
 
+/// Whether text is as dense as minified code: fewer than one byte in ten is whitespace.
+fn dense(text: &str) -> bool {
+    text.bytes().filter(u8::is_ascii_whitespace).count() * 10 < text.len()
+}
+
 /// How far into a file the marker of compiled `CommonJS` output is looked for.
 const COMPILED_MARKER_WITHIN: usize = 1000;
 
@@ -260,12 +265,14 @@ fn generated(text: &str) -> bool {
         return true;
     }
     let code = text.trim();
-    if code.len() > MINIFIED_LINE && !code.contains('\n') {
+    if code.len() > MINIFIED_LINE && !code.contains('\n') && dense(code) {
         return true;
     }
     // A bundle with a license banner or a few separate statements still has lines far
-    // longer than anyone writes by hand.
-    if text.len() > BUNDLE_LINE && text.lines().any(|line| line.len() > BUNDLE_LINE) {
+    // longer than anyone writes by hand, and minified ones. A long line with spaces
+    // between its tokens, such as a generated `a + '0' + a + '1' + ...`, is code a tool
+    // wrote into a source file, which is checked.
+    if text.len() > BUNDLE_LINE && text.lines().any(|line| line.len() > BUNDLE_LINE && dense(line)) {
         return true;
     }
     let mut head = text.len().min(COMPILED_MARKER_WITHIN);
@@ -393,6 +400,12 @@ mod tests {
                 "// x\n".repeat(300)
             ),
             &format!("var a = [\n{}\n];\n", "1,\n".repeat(1500)),
+            // A long line that is not minified (devsim r25-EE: 850 terms of `a + '<i>'`).
+            &format!(
+                "export const s = (a: string) => {};\nexport const m = Map();\n",
+                "a + 'x' + ".repeat(1200) + "a"
+            ),
+            &"x = 1 + 2 + 3 + 4 ".repeat(600),
             "//// [] ////\nvar a;\n",
             "// [tests/cases/a.ts]\nvar a;\n",
             "var a;\n//// [tests/cases/a.ts] ////\n",

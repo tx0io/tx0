@@ -332,6 +332,11 @@ fn async_describe_callback_under_vitest() {
     assert_eq!(spec("plugins/A/vue/src/A.spec.ts", "vitest\nplugins/*/vue/**/*.spec.[tj]s"), 0);
     let imported = format!("import {{ describe, it }} from \"vitest\";\n{text}");
     assert_eq!(count(&imported, None), 0);
+    // node:test awaits an async suite too (release-it).
+    let node = format!("import {{ describe, test }} from 'node:test';\n{text}");
+    assert_eq!(count(&node, None), 0);
+    let required = format!("const {{ describe }} = require('node:test');\n{text}");
+    assert_eq!(count(&required, None), 0);
 }
 
 #[test]

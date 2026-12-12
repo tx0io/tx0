@@ -40,7 +40,7 @@ pub fn pack_with(rules: impl Into<tx0_rule::Rules>) -> LanguagePack {
         rules: rules.into(),
         summarize: None,
         recognizes: None,
-        templated: None,
+        templated: Some(templated),
         imports: None,
     }
 }
@@ -56,6 +56,11 @@ const SYMBOL: tx0_rule::SymbolPath = tx0_rule::SymbolPath { name: element_label,
 
 fn element_label(node: SyntaxNode<'_>) -> Option<String> {
     (node.kind() == ELEMENT).then(|| doc::label(node))
+}
+
+/// Whether a file is a template that makes XML (see [`rules::templated`]).
+fn templated(tree: &tx0_syntax::SyntaxTree) -> bool {
+    rules::templated(tree.text())
 }
 
 /// Whether a path holds tests: the pack relies on no convention for it, so no file counts

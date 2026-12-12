@@ -7,7 +7,8 @@ use super::info;
 
 /// `\d`, `\w` and `\s` are shorter and read at a glance; `[0-9]` and `[a-zA-Z0-9_]` make readers
 /// check the ranges. In Python 3, `\d` and `\w` also match digits and letters of other scripts
-/// unless `re.ASCII` is given, which is worth knowing when replacing them.
+/// unless `re.ASCII` is given. So only patterns where both mean the same are reported: bytes
+/// patterns, and patterns with `re.ASCII` or `(?a)`.
 pub(crate) struct RegexClassShorthand(RuleInfo);
 
 impl RegexClassShorthand {
@@ -39,6 +40,14 @@ impl Rule for RegexClassShorthand {
         }
         for pattern in patterns(cx) {
             let value = &pattern.value;
+            let ascii = pattern.bytes
+                || pattern.flags.contains('a')
+                || value.match_indices("(?").any(|(at, _)| {
+                    value[at + 2..].chars().take_while(char::is_ascii_alphabetic).any(|c| c == 'a')
+                });
+            if !ascii {
+                continue;
+            }
             let shorthand = [
                 ("[0-9]", "\\d"),
                 ("[^0-9]", "\\D"),

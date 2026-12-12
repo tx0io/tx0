@@ -15,6 +15,8 @@ type Config struct {
 	NoColon  string `json` // want "the key `json` is not followed by `:`"
 	Open     string `json:"open` // want "the value of `json` is not a valid string"
 	Twice    string `json:"a" json:"b"` // want "the key `json` twice"
+	YAMLTwice string `yaml:"a" yaml:"b"` // want "the key `yaml` twice"
+	Flags    string `long:"type" choice:"mem" choice:"none" default:"mem" default:"x"`
 	Typo     string `json:"typo,omitempy"` // want "`omitempy` is not a `json` option; did you mean `omitempty`?"
 	Space    string `json:"space, omitempty"` // want "the `json` option ` omitempty` contains a space"
 	Spaces   string `json:"two words"`

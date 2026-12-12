@@ -32,7 +32,8 @@ use crate::syntax::unparen;
 /// Parameters cannot stand for the names of tables and columns, so an f-string whose
 /// fields all sit where a name goes (after `FROM`, `INTO`, `UPDATE`, `JOIN` or `TABLE`,
 /// after a `.` or inside identifier quotes), or hold a constant in capitals or a number
-/// made with `int(...)`, is left alone, and so are test files and schema migrations
+/// made with `int(...)`, is left alone, and so is a query whose values are all fixed when the
+/// code is written, as `sql-built-from-strings` reads them, and so are test files and schema migrations
 /// (files in a `migrations` or `alembic` directory), which run with values fixed in the
 /// code. Code that formats names and values from inside the program still makes findings,
 /// which is why the rule is strict.
@@ -119,6 +120,9 @@ impl Rule for SqlFormattedBeforeExecution {
             let Some(built) = built else { continue };
             let Some(how) = formatted(built) else { continue };
             if !starts_with_sql(built) || (built.kind() == STRING_LIT && !formats_value(built)) {
+                continue;
+            }
+            if crate::fixed::is_fixed(scopes, built, crate::fixed::Sink::Sql) {
                 continue;
             }
             found.push((query, how, query.kind() == NAME));

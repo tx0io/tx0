@@ -18,6 +18,10 @@ use crate::syntax::{string_value, unparen};
 /// `logging.getLogger(...)`, or
 /// a name such as `logger`, `log`, `_logger`, `_log`, `LOGGER` or `LOG`, whose message
 /// is a string literal and that pass arguments to fill it.
+///
+/// loguru and structlog loggers fill `{}` placeholders instead, so a logger imported from
+/// them or made by them is left alone, and so is a message without `%` conversions but with
+/// `{` when the logger is known only by its name.
 pub(crate) struct LoggingFormatMismatch(RuleInfo);
 
 impl LoggingFormatMismatch {
@@ -41,21 +45,46 @@ impl Default for LoggingFormatMismatch {
 const METHODS: &[&[u8]] =
     &[b"debug", b"info", b"warning", b"warn", b"error", b"critical", b"exception", b"log"];
 
-/// Whether a receiver is a logger.
-fn is_logger(scopes: &Scopes<'_>, receiver: SyntaxNode<'_>) -> bool {
+/// What a receiver is known to be.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Logger {
+    /// The `logging` module or a `logging.getLogger(...)` result.
+    Stdlib,
+    /// A name such as `logger`, of which nothing else is known.
+    ByName,
+}
+
+/// Modules whose loggers format with `{}` rather than `%`.
+fn is_brace_logging(name: &str) -> bool {
+    ["loguru", "structlog"]
+        .iter()
+        .any(|m| name == *m || name.strip_prefix(m).is_some_and(|rest| rest.starts_with('.')))
+}
+
+/// Whether a receiver is a logger, and what kind.
+fn logger(scopes: &Scopes<'_>, receiver: SyntaxNode<'_>) -> Option<Logger> {
     let receiver = unparen(receiver);
-    if receiver.kind() == NAME
-        && matches!(receiver.text(), b"logger" | b"log" | b"_logger" | b"_log" | b"LOGGER" | b"LOG")
+    if let Some(name) = qualified(scopes, receiver) {
+        if name == "logging" {
+            return Some(Logger::Stdlib);
+        }
+        if is_brace_logging(&name) {
+            return None;
+        }
+    }
+    if let Some(made) =
+        sole_value(scopes, receiver).filter(|v| v.kind() == CALL_EXPR).and_then(|v| callee(scopes, v))
     {
-        return true;
+        if made == "logging.getLogger" {
+            return Some(Logger::Stdlib);
+        }
+        if is_brace_logging(&made) {
+            return None;
+        }
     }
-    if qualified(scopes, receiver).as_deref() == Some("logging") {
-        return true;
-    }
-    sole_value(scopes, receiver)
-        .filter(|v| v.kind() == CALL_EXPR)
-        .and_then(|v| callee(scopes, v))
-        .is_some_and(|q| q == "logging.getLogger")
+    (receiver.kind() == NAME
+        && matches!(receiver.text(), b"logger" | b"log" | b"_logger" | b"_log" | b"LOGGER" | b"LOG"))
+    .then_some(Logger::ByName)
 }
 
 impl Rule for LoggingFormatMismatch {
@@ -94,11 +123,15 @@ impl Rule for LoggingFormatMismatch {
             }
             let Some(format) = string_value(message).filter(|v| !v.bytes) else { continue };
             let scopes = scopes.get_or_insert_with(|| Scopes::of(cx));
-            if !is_logger(scopes, receiver) {
-                continue;
-            }
+            let Some(kind) = logger(scopes, receiver) else { continue };
             let problem = match parse(&format.value, false) {
                 Err(_) => Some("the message is not a valid `%` format".to_owned()),
+                // `"job {} failed: {}"` is a loguru or structlog message.
+                Ok(conversions)
+                    if kind == Logger::ByName && conversions.is_empty() && format.value.contains(&b'{') =>
+                {
+                    None
+                }
                 Ok(conversions) => {
                     let named = conversions.iter().filter(|c| c.key.is_some()).count();
                     if named > 0 {
