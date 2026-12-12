@@ -1,0 +1,19 @@
+[package]
+name = "tx0-shell"
+description = "Shell script lexer and parser producing lossless syntax trees, and the split of command text into simple commands."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[dependencies]
+tx0-syntax.workspace = true
+
+[dev-dependencies]
+tx0-testkit = { path = "../testkit" }
+
+[lints]
+workspace = true

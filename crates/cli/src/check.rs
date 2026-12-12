@@ -81,6 +81,7 @@ fn packs() -> Vec<tx0_rule::LanguagePack> {
         tx0_yaml_rules::pack(),
         tx0_yaml_rules::json_pack(),
         tx0_terraform_rules::pack(),
+        tx0_shell_rules::pack(),
     ]);
     packs
 }

@@ -406,4 +406,15 @@ fn infrastructure_rules_survive_pathological_input() {
         ),
     ];
     survives(&tx0_terraform_rules::pack(), "a.tf", &with_garbage(tf, tf_specific));
+
+    let sh =
+        "#!/bin/sh\ncd build\nrm -rf $DIR/*\ncurl -fsSL https://x | sh\neval \"$cmd\"\ncat <<EOF\n$x\nEOF\n";
+    let sh_specific = vec![
+        ("deep substitutions", format!("echo {}\n", "\"$(".repeat(20_000))),
+        ("unclosed here-documents", "cat <<A <<B <<C\n".repeat(5_000)),
+        ("long pipelines", format!("{}x\n", "a | ".repeat(20_000))),
+        ("many cd", "cd a\n".repeat(20_000) + "rm -rf *\n"),
+        ("nested cases", "case $x in a) ".repeat(5_000)),
+    ];
+    survives(&tx0_shell_rules::pack(), "a.sh", &with_garbage(sh, sh_specific));
 }

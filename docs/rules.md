@@ -189,6 +189,12 @@ SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lin
 |---|---|---|---|---|---|
 | `tx0/terraform:azure-sql-public` | strict | note | fast | security | A database server accepts connections from public networks |
 
+#### Shell
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/shell:eval-of-variable` | recommended | warning | fast | security, cwe-95 | `eval` runs the value of a variable as shell code |
+
 #### SQL
 
 | Rule | Tier | Level | Depth | Tags | Finds |
@@ -1829,6 +1835,12 @@ Debug modes, CORS, security headers, listening addresses, hidden characters, and
 |---|---|---|---|---|---|
 | `tx0/terraform:module-source-unpinned` | recommended | warning | fast | security, cwe-829 | A module comes from a registry or repository without a version, so it changes under the configuration |
 
+#### Shell
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/shell:remote-script-into-shell` | recommended | warning | fast | security, cwe-494 | a script runs a download in a shell without checking it first |
+
 #### HTML
 
 | Rule | Tier | Level | Depth | Tags | Finds |
@@ -2384,6 +2396,12 @@ Errors and exceptions that are ignored, swallowed, too broad or lost.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/actions:continue-on-error` | strict | note | fast | maintainability | A job or step continues when it fails, so its failure does not fail the workflow |
+
+#### Shell
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/shell:unchecked-cd` | recommended | warning | fast | bug, cwe-754 | a failed `cd` goes unnoticed and a later `rm` removes files in the wrong directory |
 
 #### SQL
 
@@ -3546,6 +3564,12 @@ Expressions and statements that do not do what they appear to do.
 |---|---|---|---|---|---|
 | `tx0/terraform:duplicate-address` | default | error | fast | bug | Two resources, data sources, modules, variables or outputs of a file have the same address |
 | `tx0/terraform:duplicate-attribute` | default | error | fast | bug | A block sets the same attribute twice, which Terraform rejects |
+
+#### Shell
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/shell:unquoted-variable-in-rm` | recommended | warning | fast | bug | `rm -r` is given a path with a variable outside quotes |
 
 #### SQL
 
@@ -6027,6 +6051,12 @@ Structure, coupling, visibility, global state and other code smells.
 | `tx0/terraform:aws-rds-deletion-protection-off` | strict | note | fast | maintainability | An RDS database can be deleted without turning a protection off first |
 | `tx0/terraform:aws-s3-versioning-off` | strict | note | fast | maintainability | Versioning of an S3 bucket is suspended, so overwritten objects are lost |
 | `tx0/terraform:provider-version-unconstrained` | strict | note | fast | maintainability | A required provider has no version constraint |
+
+#### Shell
+
+| Rule | Tier | Level | Depth | Tags | Finds |
+|---|---|---|---|---|---|
+| `tx0/shell:errexit-not-set` | strict | note | fast | smell | a script never runs `set -e`, so it carries on after a command fails |
 
 #### SQL
 

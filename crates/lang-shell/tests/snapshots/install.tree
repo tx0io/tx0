@@ -1,0 +1,165 @@
+SCRIPT 19..633
+  COMMENT 0..19 "#!/usr/bin/env bash"
+  NEWLINE 19..20 "\n"
+  COMMENT 20..54 "# Installs the tool into a prefix."
+  NEWLINE 54..55 "\n"
+  COMMAND 55..62
+    WORD 55..58 "set"
+    WORD 59..62 "-eu"
+  NEWLINE 62..63 "\n"
+  NEWLINE 63..64 "\n"
+  COMMAND 64..94
+    WORD 64..94 "PREFIX=\"${PREFIX:-/usr/local}\""
+  NEWLINE 94..95 "\n"
+  COMMAND 95..111
+    WORD 95..111 "TMP=$(mktemp -d)"
+  NEWLINE 111..112 "\n"
+  COMMAND 112..137
+    WORD 112..116 "trap"
+    WORD 117..132 "'rm -rf \"$TMP\"'"
+    WORD 133..137 "EXIT"
+  NEWLINE 137..138 "\n"
+  NEWLINE 138..139 "\n"
+  COMMAND 139..144
+    WORD 139..144 "usage"
+  L_PAREN 144..145 "("
+  R_PAREN 145..146 ")"
+  COMMAND 147..148
+    WORD 147..148 "{"
+  NEWLINE 148..149 "\n"
+  COMMAND 151..162
+    WORD 151..154 "cat"
+    REDIRECT 155..157 "<<"
+    WORD 157..162 "USAGE"
+  NEWLINE 162..163 "\n"
+  HEREDOC_BODY 163..193 "usage: $0 [--prefix DIR]\nUSAGE"
+  NEWLINE 193..194 "\n"
+  COMMAND 194..195
+    WORD 194..195 "}"
+  NEWLINE 195..196 "\n"
+  NEWLINE 196..197 "\n"
+  COMMAND 197..215
+    WORD 197..202 "while"
+    WORD 203..204 "["
+    WORD 205..207 "$#"
+    WORD 208..211 "-gt"
+    WORD 212..213 "0"
+    WORD 214..215 "]"
+  SEMI 215..216 ";"
+  COMMAND 217..219
+    WORD 217..219 "do"
+  NEWLINE 219..220 "\n"
+  COMMAND 222..234
+    WORD 222..226 "case"
+    WORD 227..231 "\"$1\""
+    WORD 232..234 "in"
+  NEWLINE 234..235 "\n"
+  PATTERN 239..248
+    WORD 239..247 "--prefix"
+    R_PAREN 247..248 ")"
+  COMMAND 249..258
+    WORD 249..258 "PREFIX=$2"
+  SEMI 258..259 ";"
+  COMMAND 260..265
+    WORD 260..265 "shift"
+  CASE_END 266..268 ";;"
+  NEWLINE 268..269 "\n"
+  PATTERN 273..283
+    WORD 273..275 "-h"
+    PIPE 275..276 "|"
+    WORD 276..282 "--help"
+    R_PAREN 282..283 ")"
+  COMMAND 284..289
+    WORD 284..289 "usage"
+  SEMI 289..290 ";"
+  COMMAND 291..297
+    WORD 291..295 "exit"
+    WORD 296..297 "0"
+  CASE_END 298..300 ";;"
+  NEWLINE 300..301 "\n"
+  PATTERN 305..307
+    WORD 305..306 "*"
+    R_PAREN 306..307 ")"
+  COMMAND 308..330
+    WORD 308..312 "echo"
+    WORD 313..326 "\"unknown: $1\""
+    REDIRECT 327..330 ">&2"
+  SEMI 330..331 ";"
+  COMMAND 332..338
+    WORD 332..336 "exit"
+    WORD 337..338 "1"
+  CASE_END 339..341 ";;"
+  NEWLINE 341..342 "\n"
+  COMMAND 344..348
+    WORD 344..348 "esac"
+  NEWLINE 348..349 "\n"
+  COMMAND 351..356
+    WORD 351..356 "shift"
+  NEWLINE 356..357 "\n"
+  COMMAND 357..361
+    WORD 357..361 "done"
+  NEWLINE 361..362 "\n"
+  NEWLINE 362..363 "\n"
+  COMMAND 363..372
+    WORD 363..365 "cd"
+    WORD 366..372 "\"$TMP\""
+  OR_OR 373..375 "||"
+  COMMAND 376..382
+    WORD 376..380 "exit"
+    WORD 381..382 "1"
+  NEWLINE 382..383 "\n"
+  COMMAND 383..439
+    WORD 383..387 "curl"
+    WORD 388..393 "-fsSL"
+    WORD 394..439 "\"https://example.org/tool-$(uname -s).tar.gz\""
+  PIPE 440..441 "|"
+  COMMAND 442..448
+    WORD 442..445 "tar"
+    WORD 446..448 "xz"
+  NEWLINE 448..449 "\n"
+  COMMAND 449..485
+    WORD 449..451 "if"
+    WORD 452..453 "!"
+    WORD 454..461 "command"
+    WORD 462..464 "-v"
+    WORD 465..469 "tool"
+    REDIRECT 470..471 ">"
+    WORD 471..480 "/dev/null"
+    REDIRECT 481..485 "2>&1"
+  SEMI 485..486 ";"
+  COMMAND 487..491
+    WORD 487..491 "then"
+  NEWLINE 491..492 "\n"
+  COMMAND 494..532
+    WORD 494..501 "install"
+    WORD 502..504 "-m"
+    WORD 505..508 "755"
+    WORD 509..513 "tool"
+    WORD 514..532 "\"$PREFIX/bin/tool\""
+  AND_AND 533..535 "&&"
+  COMMAND 536..552
+    WORD 536..540 "echo"
+    WORD 541..552 "\"installed\""
+  NEWLINE 552..553 "\n"
+  COMMAND 553..555
+    WORD 553..555 "fi"
+  NEWLINE 555..556 "\n"
+  COMMAND 556..571
+    WORD 556..559 "for"
+    WORD 560..561 "f"
+    WORD 562..564 "in"
+    WORD 565..571 "*.conf"
+  SEMI 571..572 ";"
+  COMMAND 573..594
+    WORD 573..575 "do"
+    WORD 576..578 "cp"
+    WORD 579..583 "\"$f\""
+    WORD 584..594 "/etc/tool/"
+  SEMI 595..596 ";"
+  COMMAND 597..601
+    WORD 597..601 "done"
+  NEWLINE 601..602 "\n"
+  COMMAND 602..632
+    WORD 602..632 "(( count = ${#files[@]} + 1 ))"
+  NEWLINE 632..633 "\n"
+  EOF 633..633 ""

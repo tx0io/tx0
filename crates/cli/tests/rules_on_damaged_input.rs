@@ -157,6 +157,11 @@ fn sql_rules_survive_damaged_input() {
 }
 
 #[test]
+fn shell_rules_survive_damaged_input() {
+    survives(&[tx0_shell_rules::pack()], "lang-shell");
+}
+
+#[test]
 fn secret_rules_survive_damaged_input() {
     survives(&[tx0_secrets_rules::pack_with(tx0_secrets_rules::rules())], "lang-python");
 }

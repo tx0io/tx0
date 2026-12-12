@@ -29,6 +29,7 @@ tx0-ts-rules.workspace = true
 tx0-ts.workspace = true
 tx0-dockerfile-rules.workspace = true
 tx0-terraform-rules.workspace = true
+tx0-shell-rules.workspace = true
 tx0-yaml-rules.workspace = true
 tx0-secrets-rules.workspace = true
 tx0-rule.workspace = true

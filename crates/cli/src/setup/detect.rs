@@ -313,6 +313,7 @@ mod tests {
             ("a.ts", "TypeScript"),
             ("a.js", "JavaScript"),
             ("Dockerfile", "Dockerfile"),
+            ("scripts/install.sh", "Shell"),
             ("config.yml", "YAML"),
         ] {
             assert_eq!(languages(&[file.to_owned()], &checker), [language], "{file}");

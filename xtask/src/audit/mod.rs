@@ -288,6 +288,18 @@ pub(crate) fn specs() -> Vec<Spec> {
             import: |_| false,
         },
         Spec {
+            key: "shell",
+            title: "Shell",
+            dir: "crates/rules-shell",
+            rules: tx0_shell_rules::rules,
+            pack: |_| tx0_shell_rules::pack_with(Vec::new()),
+            variant_helpers: &["example"],
+            fix_helpers: &[],
+            want: "# want \"",
+            prepare: |text| text.replace("# want \"", "# // want \""),
+            import: |_| false,
+        },
+        Spec {
             key: "secrets",
             title: "Secrets",
             dir: "crates/rules-secrets",

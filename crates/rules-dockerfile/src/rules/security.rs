@@ -7,6 +7,7 @@
 use tx0_config::{Level, Tier};
 use tx0_dockerfile::kind::{ADD_INSTR, ARG_INSTR, ENV_INSTR, EXPOSE_INSTR, KEY_VALUE, RUN_INSTR, USER_INSTR};
 use tx0_rule::{Context, Rule};
+use tx0_shell::split::{download_into_shell, program_name};
 use tx0_syntax::SyntaxNode;
 
 use super::rule;
@@ -106,13 +107,6 @@ rule!(
     }
 );
 
-const SHELLS: &[&str] =
-    &["sh", "bash", "zsh", "dash", "ash", "ksh", "python", "python3", "perl", "ruby", "node"];
-
-fn program_name(command: &Command) -> Option<&str> {
-    command.program().map(|p| p.rsplit('/').next().unwrap_or(p))
-}
-
 rule!(
     RemoteScriptIntoShell,
     "remote-script-into-shell",
@@ -122,16 +116,10 @@ rule!(
     "A RUN instruction pipes a download into a shell, which runs whatever the server sends",
     |cx| {
         for (node, commands) in runs(cx) {
-            for pair in commands.windows(2) {
-                let downloads = matches!(program_name(&pair[0]), Some("curl" | "wget"));
-                let into_shell = program_name(&pair[1]).is_some_and(|p| SHELLS.contains(&p));
-                if downloads && pair[0].piped_into_next && into_shell {
-                    let shell = program_name(&pair[1]).unwrap_or("sh");
-                    cx.report(node, format!("a download is piped into `{shell}` without being checked"))
-                        .note("download to a file, verify its checksum or signature, then run it")
-                        .emit();
-                    break;
-                }
+            if let Some((_, shell)) = download_into_shell(&commands) {
+                cx.report(node, format!("a download is piped into `{shell}` without being checked"))
+                    .note("download to a file, verify its checksum or signature, then run it")
+                    .emit();
             }
         }
     }
