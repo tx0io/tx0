@@ -251,6 +251,30 @@ class Kept {
 };
 "#,
     );
+    // With a union member, `= default` would delete the destructor.
+    example(
+        "empty-destructor",
+        r#"
+#include <string>
+
+union Slot {
+  Slot() : n(0) {}
+  ~Slot() {}
+  int n;
+  std::string s;
+};
+
+class Expected {
+ public:
+  ~Expected() {}
+ private:
+  union {
+    int value;
+    std::string error;
+  };
+};
+"#,
+    );
 }
 
 #[test]

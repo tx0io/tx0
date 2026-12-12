@@ -9,7 +9,7 @@ use super::info;
 
 /// `std::unique_ptr<int> p(new int[n]);` frees the array with `delete`, not `delete[]`, which is
 /// undefined behaviour. The array form, `std::unique_ptr<int[]>`, frees with `delete[]`; a
-/// `std::vector` is usually better still.
+/// `std::vector` is usually better still. A pointer given a deleter is left alone.
 pub(crate) struct SmartPointerArrayMismatch(RuleInfo);
 
 impl SmartPointerArrayMismatch {
@@ -51,11 +51,12 @@ impl Rule for SmartPointerArrayMismatch {
                 continue;
             }
             for init in declaration.children().filter(|c| c.kind() == INIT_DECLARATOR) {
-                let value = init
-                    .children()
-                    .find(|c| c.kind() == ARG_LIST || c.kind() == INITIALIZER_LIST)
-                    .and_then(|l| l.children().next())
-                    .map(unparen);
+                let list = init.children().find(|c| c.kind() == ARG_LIST || c.kind() == INITIALIZER_LIST);
+                // A second argument is a deleter, which frees the array its own way.
+                if list.is_some_and(|l| l.children().nth(1).is_some()) {
+                    continue;
+                }
+                let value = list.and_then(|l| l.children().next()).map(unparen);
                 let Some(new) = value.filter(|v| v.kind() == NEW_EXPR && is_array_new(*v)) else { continue };
                 cx.report(new, format!("this array is owned by a `std::{name}` of a single object, which frees it with `delete`"))
                     .note(format!("declare the pointer as `std::{name}<T[]>`, or use `std::vector`"))

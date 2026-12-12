@@ -684,6 +684,8 @@ void own(int n) {
   std::shared_ptr<char> text{new char[64]}; // want "`std::shared_ptr` of a single object"
   std::unique_ptr<int[]> fine(new int[n]);
   std::unique_ptr<int> one(new int(5));
+  std::shared_ptr<unsigned char> buffer(new unsigned char[10], release_bytes);
+  std::shared_ptr<char> lambda(new char[8], [](char *p) { delete[] p; });
 }
 "#,
     );
