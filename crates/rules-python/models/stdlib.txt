@@ -152,6 +152,10 @@ sanitize     html.escape                   html
 sanitize     cgi.escape                    html
 sanitize     xml.sax.saxutils.escape       html
 sanitize     shlex.quote                   command
+sanitize     ipaddress.ip_address          sql,command,html,header,log,ldap,xpath,code,nosql,path
+sanitize     ipaddress.ip_network          sql,command,html,header,log,ldap,xpath,code,nosql,path
+sanitize     ipaddress.IPv4Address         sql,command,html,header,log,ldap,xpath,code,nosql,path
+sanitize     ipaddress.IPv6Address         sql,command,html,header,log,ldap,xpath,code,nosql,path
 propagate    shlex.split                   arg0 -> return
 propagate    shlex.join                    arg0 -> return
 sanitize     hashlib.sha256                all

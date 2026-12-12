@@ -173,6 +173,36 @@ app.get("/out", (req, res) => {
     );
 }
 
+/// A target read from an object the module holds, and a fixed path on the host of the
+/// request, stay on the site; a key of a map built from the request does not.
+#[test]
+fn redirects_to_what_the_module_holds() {
+    project_example(
+        "open-redirect",
+        &[(
+            "server.js",
+            r#"
+const express = require("express");
+const app = express();
+const TARGETS = { billing: "/billing", profile: "/account/profile" };
+
+app.get("/go", (req, res) => {
+  res.redirect(TARGETS[String(req.query.to)] ?? "/");
+});
+
+app.get("/home", (req, res) => {
+  res.redirect(new URL("/", req.query.base).toString());
+});
+
+app.get("/other", (req, res) => {
+  const mine = { a: req.query.a };
+  res.redirect(mine[req.query.k]); // want "input reaches a redirect target through `express.Response.redirect`"
+});
+"#,
+        )],
+    );
+}
+
 #[test]
 fn open_redirect_after_a_check_named_for_it() {
     project_example(
