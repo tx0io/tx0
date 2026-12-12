@@ -533,11 +533,11 @@ class Unnamed {
     );
 }
 
+/// Only for a build known to compile for Java 22, where `_` exists: in most projects the
+/// version was older or set where the rule does not look (52 judged findings, 7 real).
 #[test]
 fn unused_catch_parameter() {
-    example(
-        "ignored-caught-exception",
-        r#"
+    let text = r#"
 class Catches {
   int parse(String text) {
     try {
@@ -554,8 +554,14 @@ class Catches {
     }
   }
 }
-"#,
-    );
+"#;
+    let rule = common::rule("ignored-caught-exception");
+    let pack = tx0_java_rules::pack_with(Vec::new());
+    tx0_rule::testing::check_example_in(&pack, rule.as_ref(), text, Some("22"));
+    let plain = text.replace(" // want \"never used\"", "");
+    for release in [None, Some("21"), Some("8")] {
+        tx0_rule::testing::check_example_in(&pack, rule.as_ref(), &plain, release);
+    }
 }
 
 #[test]
