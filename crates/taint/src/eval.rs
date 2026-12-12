@@ -87,4 +87,8 @@ pub struct Flow {
 pub struct Options {
     /// Follow values through calls that neither a model nor a record describes.
     pub through_unknown: bool,
+    /// Start flows also in a function that calls a method on a value it holds whose result
+    /// is input that the method reads itself, as `c.Param("code")` of a context type of the
+    /// project that holds the request. Only for languages whose packs ask for it.
+    pub held_readers: bool,
 }

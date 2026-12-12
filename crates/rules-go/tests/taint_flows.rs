@@ -678,3 +678,80 @@ func Describe(link string) string {
         ],
     );
 }
+
+
+/// A context type of the project's own that holds the request, as goatcounter's, gives
+/// input from the methods that read it, in its own file and in another file of the
+/// package; a method that returns a constant or the database handle gives none.
+#[test]
+fn values_from_a_context_of_the_project_that_holds_the_request() {
+    project_example(
+        "sql-query-from-request",
+        &[
+            (
+                "web/context.go",
+                r#"package web
+
+import (
+	"net/http"
+
+	"github.com/jmoiron/sqlx"
+)
+
+type code struct {
+	Code string
+}
+
+type reqCtx struct {
+	r  *http.Request
+	db *sqlx.DB
+}
+
+func (c *reqCtx) Param(n string) string {
+	return c.r.URL.Query().Get(n)
+}
+
+func (c *reqCtx) Site() string {
+	return "main"
+}
+
+func (c *reqCtx) DB() *sqlx.DB {
+	return c.db
+}
+
+func (c *reqCtx) sites() error {
+	var x []code
+	err := c.db.Select(&x, "select code from sites where code = '"+c.Param("site")+"'") // want "input reaches the text of an SQL query through `sqlx.DB.Select`"
+	if err != nil {
+		return err
+	}
+	return c.db.Select(&x, "select code from sites where name = '"+c.Site()+"'")
+}
+"#,
+            ),
+            (
+                "web/codes.go",
+                r#"package web
+
+import "github.com/jmoiron/sqlx"
+
+func (c *reqCtx) codes(db *sqlx.DB) ([]code, error) {
+	var x []code
+	err := db.Select(&x, "select code from codes where code = '"+c.Param("code")+"'") // want "input reaches the text of an SQL query through `sqlx.DB.Select`"
+	if err != nil {
+		return nil, err
+	}
+	err = db.Select(&x, "select code from codes where site = '"+c.Site()+"'")
+	err = db.Select(&x, "select code from codes where code = $1", c.Param("code"))
+	return x, err
+}
+
+func codesOf(c *reqCtx, db *sqlx.DB) error {
+	var x []code
+	return db.Select(&x, "select code from codes where code = '"+c.Param("code")+"'") // want "input reaches the text of an SQL query through `sqlx.DB.Select`"
+}
+"#,
+            ),
+        ],
+    );
+}

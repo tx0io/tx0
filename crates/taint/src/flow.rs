@@ -42,6 +42,12 @@ pub trait Lang {
         let _ = name;
         None
     }
+    /// Whether a field of the receiver with this type carries input, as the request that a
+    /// context type of the project holds: `c.r` of `type reqCtx struct{ r *http.Request }`
+    /// in a method that reads it as a server does. The default knows no such field.
+    fn input_field(&self, _ty: &str) -> bool {
+        false
+    }
     /// The declared type of a field of another value whose type is known.
     fn member_type(&self, owner: &str, name: &str) -> Option<String> {
         let _ = (owner, name);
@@ -227,7 +233,8 @@ struct Analysis<'a, L: Lang> {
     call_at: HashMap<u32, u16>,
     returns: Vec<Toks>,
     receiver_param: Option<ValueId>,
-    /// Loads of globals that are input, see [`Models::is_input_global`].
+    /// Loads of globals that are input, see [`Models::is_input_global`], and of fields of the
+    /// receiver that are, see [`Lang::input_field`].
     input_loads: Vec<ValueId>,
 }
 
@@ -459,16 +466,25 @@ impl<'a, L: Lang> Analysis<'a, L> {
     }
 
     fn find_input_loads(&mut self) {
-        if !self.models.has_input_globals() {
+        let globals = self.models.has_input_globals();
+        if !globals && self.receiver_param.is_none() {
             return;
         }
         let body = self.body;
         for (id, _) in self.sites() {
             for inst in body.insts_of(id) {
-                if let Inst::Load { dst, place } = inst
-                    && let Place::Global(sym) = body.place(*place)
-                    && self.models.is_input_global(&self.lang.static_key(self.body.symbol(*sym)))
-                {
+                let Inst::Load { dst, place } = inst else { continue };
+                let input = match body.place(*place) {
+                    Place::Global(sym) => {
+                        globals && self.models.is_input_global(&self.lang.static_key(self.body.symbol(*sym)))
+                    }
+                    Place::Field { base, .. } => {
+                        Some(*base) == self.receiver_param
+                            && self.tag(*dst).is_some_and(|t| self.lang.input_field(t))
+                    }
+                    _ => false,
+                };
+                if input {
                     self.input_loads.push(*dst);
                 }
             }
@@ -1359,7 +1375,12 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 if removed == Kinds::ALL.0 {
                     return false;
                 }
-                let toks = marked(&self.get(*base), removed, PART);
+                let mut toks = marked(&self.get(*base), removed, PART);
+                if self.input_loads.contains(dst) {
+                    let site = 0x3000_0000 | u32::try_from(dst.index()).unwrap_or(0);
+                    let o = self.input_origin(site, span);
+                    add(&mut toks, Tok { origin: o, removed: 0, feats: 0 });
+                }
                 self.put(*dst, &toks)
             }
             Inst::Load { dst, place } if matches!(self.body.place(*place), Place::Global(_)) => {
