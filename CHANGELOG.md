@@ -34,9 +34,22 @@ Notable changes to tx0 are listed here. The format follows
   extension method such as `cell.PadRight(2)`.
 - `php:implicit-nullable-parameter` offers no fix before a required parameter, where
   `?Foo $x = null` is as deprecated as `Foo $x = null`.
+- The private-key rules of the secrets pack (default) leave README examples alone whose
+  key body is elided with `...`, an ellipsis, `<redacted>` or `[...]`.
+- `dockerfile:copy-from-unknown-stage` (default) takes `COPY --from=busybox` and other bare
+  names for images. A name is reported when a later stage has it, when it is a stage index,
+  or when it is a typo of a stage name, such as `bulid` for `build`.
+- `kotlin:exception-not-thrown` (default) leaves functions the file declares alone, such as a
+  `@Composable fun NetworkError()`; of names ending in `Error` only JVM and Kotlin errors and
+  classes the file declares count.
+- `cpp:smart-pointer-array-mismatch` (default) accepts a smart pointer given a deleter, as
+  `std::shared_ptr<unsigned char> b(new unsigned char[10], release)`.
 - Fixes that broke code: `python:get-with-none-default` fixes only known dicts and mappings,
   not a class whose `get` needs its default; `css:zero-with-unit` keeps the unit in `flex`
-  and similar shorthands, where `flex: 1 0` reads the 0 as flex-shrink.
+  and similar shorthands, where `flex: 1 0` reads the 0 as flex-shrink;
+  `cpp:empty-destructor` no longer offers `= default` for the destructor of a union or of a
+  class with a union member, where it is deleted; `kotlin:negated-emptiness-check` offers
+  `isNotEmpty()` only on strings, collections, maps and arrays of the standard library.
 - Fewer false findings: `python:logging-format-mismatch` leaves loguru and structlog loggers
   alone; `go:struct-tag` reports a repeated key only for keys read once through reflect
   (`json`, `xml`, `yaml`, `db`, ...), not go-flags' `choice`; `go:dead-store` sees variables
