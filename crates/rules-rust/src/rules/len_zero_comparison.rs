@@ -1,9 +1,9 @@
 use tx0_diagnostics::Applicability;
 use tx0_rule::{Context, replace};
-use tx0_rust::kind::{BIN_EXPR, FN};
+use tx0_rust::kind::BIN_EXPR;
 use tx0_syntax::SyntaxNode;
 
-use crate::syntax::{MethodCall, int_value, item_name, operation, unparen};
+use crate::syntax::{EnclosingFns, MethodCall, int_value, item_name, operation, unparen};
 
 declare! {
     /// `v.len() == 0` asks whether `v` is empty, which `v.is_empty()` says directly; every
@@ -20,16 +20,9 @@ fn length_receiver(expr: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
 
 impl LenZeroComparison {
     fn run(cx: &mut Context<'_>) {
+        let mut fns = EnclosingFns::default();
         for expr in cx.nodes_of(BIN_EXPR) {
             let Some(op) = operation(expr) else { continue };
-            // inside `is_empty` the suggested form would call the function itself
-            if expr
-                .ancestors()
-                .find(|a| a.kind() == FN)
-                .is_some_and(|f| matches!(item_name(f), Some("is_empty" | "len")))
-            {
-                continue;
-            }
             let (receiver, operator, value) = if let Some(r) = length_receiver(op.left) {
                 (r, op.operator, int_value(op.right))
             } else if let Some(r) = length_receiver(op.right) {
@@ -49,6 +42,10 @@ impl LenZeroComparison {
                 ("!=" | ">", Some(0)) | (">=", Some(1)) => false,
                 _ => continue,
             };
+            // inside `is_empty` the suggested form would call the function itself
+            if fns.of(expr).is_some_and(|f| matches!(item_name(f), Some("is_empty" | "len"))) {
+                continue;
+            }
             let text = cx.text_of(receiver);
             let replacement =
                 if empty { format!("{text}.is_empty()") } else { format!("!{text}.is_empty()") };

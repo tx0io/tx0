@@ -1,5 +1,6 @@
 use tx0_rule::Context;
 use tx0_rust::kind::*;
+use tx0_syntax::SyntaxNode;
 
 use crate::syntax::*;
 
@@ -10,16 +11,16 @@ declare! {
     "`a.cmp(&b) == Ordering::Less` spells out `a < b`"
 }
 
+/// Whether `f` is one of the methods whose body the suggested operator would call.
+fn comparison_method(f: SyntaxNode<'_>) -> bool {
+    matches!(item_name(f), Some("eq" | "ne" | "partial_cmp" | "cmp" | "lt" | "le" | "gt" | "ge"))
+}
+
 impl CmpWithOrdering {
     fn run(cx: &mut Context<'_>) {
+        let mut fns = EnclosingFns::default();
         for expr in cx.nodes_of(BIN_EXPR) {
             let Some(op) = operation(expr) else { continue };
-            // inside the comparison methods the suggested form would call the function itself
-            if expr.ancestors().find(|a| a.kind() == FN).is_some_and(|f| {
-                matches!(item_name(f), Some("eq" | "ne" | "partial_cmp" | "cmp" | "lt" | "le" | "gt" | "ge"))
-            }) {
-                continue;
-            }
             if op.operator != "==" && op.operator != "!=" {
                 continue;
             }
@@ -29,6 +30,10 @@ impl CmpWithOrdering {
                 if (c.named("cmp") || c.named("partial_cmp")) && ordering.starts_with("Ordering::")
                     || c.named("cmp") && ordering.ends_with("::Ordering::Less")
                 {
+                    // in the comparison methods the suggested form would call the method itself
+                    if fns.of(expr).is_some_and(comparison_method) {
+                        break;
+                    }
                     cx.report(expr, "a comparison operator says this directly").emit();
                     break;
                 }

@@ -287,6 +287,9 @@ fn rust_rules_survive_long_chains() {
         let wrap = |e: &str| format!("fn f(a: i32) -> i32 {{\n    {e}\n}}\n");
         let mut texts = binary_chains(&["+", "-", "*", "<<", "==", "|", "&&", "||"], n, wrap);
         texts.push(("literal sum".into(), wrap(&chain("1", "+", n))));
+        // every operand a finding, each as deep in the tree as the chain is long
+        texts.push(("length tests".into(), wrap(&chain("a.len() == 0", "||", n))));
+        texts.push(("orderings".into(), wrap(&chain("a.cmp(&b) == Ordering::Less", "||", n))));
         texts.push(("calls".into(), wrap(&postfix_chain("a", "()", n))));
         texts.push(("fields".into(), wrap(&postfix_chain("a", ".b", n))));
         texts.push(("method calls".into(), wrap(&postfix_chain("a", ".b()", n))));

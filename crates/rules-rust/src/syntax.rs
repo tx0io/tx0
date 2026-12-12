@@ -413,6 +413,39 @@ pub(crate) fn enclosing_body(node: SyntaxNode<'_>) -> Option<SyntaxNode<'_>> {
     node.ancestors().find(|a| matches!(a.kind(), FN | CLOSURE_EXPR) || is_async_block(*a))
 }
 
+/// The innermost `fn` around each node asked about. What each walk up the tree finds is
+/// kept for every node on the way, so that the operands of a long operator chain, each as
+/// deep as the chain is long, cost time linear in the chain together, not quadratic.
+#[derive(Default)]
+pub(crate) struct EnclosingFns<'a> {
+    known: std::collections::HashMap<tx0_syntax::NodeId, Option<SyntaxNode<'a>>>,
+}
+
+impl<'a> EnclosingFns<'a> {
+    pub(crate) fn of(&mut self, node: SyntaxNode<'a>) -> Option<SyntaxNode<'a>> {
+        if let Some(&known) = self.known.get(&node.id()) {
+            return known;
+        }
+        let mut path = vec![node.id()];
+        let mut at = node.parent();
+        let found = loop {
+            let Some(n) = at else { break None };
+            if n.kind() == FN {
+                break Some(n);
+            }
+            if let Some(&known) = self.known.get(&n.id()) {
+                break known;
+            }
+            path.push(n.id());
+            at = n.parent();
+        };
+        for id in path {
+            self.known.insert(id, found);
+        }
+        found
+    }
+}
+
 pub(crate) fn is_async_block(node: SyntaxNode<'_>) -> bool {
     node.kind() == BLOCK_EXPR && node.child_token(ASYNC_KW).is_some()
 }
