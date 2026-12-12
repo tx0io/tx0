@@ -83,7 +83,7 @@ pub(crate) fn may_vary(expr: SyntaxNode<'_>) -> bool {
 /// Whether a node or one inside it is an ERROR node: the parser recovered there, and the
 /// tree may not be what was meant.
 pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
-    node.descendants().any(|n| n.kind() == SyntaxKind::ERROR)
+    node.has_error()
 }
 
 /// The operator token of a binary or assignment expression and its operands.

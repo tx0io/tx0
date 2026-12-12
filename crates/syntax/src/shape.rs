@@ -93,7 +93,7 @@ pub fn recovered(node: SyntaxNode<'_>, statement_lists: &[SyntaxKind]) -> bool {
         .chain(node.ancestors())
         .find(|n| n.parent().is_some_and(|p| statement_lists.contains(&p.kind())));
     let Some(statement) = statement else { return false };
-    if statement.descendants().any(|d| d.kind() == SyntaxKind::ERROR) {
+    if statement.has_error() {
         return true;
     }
     statement.prev_sibling().is_some_and(|c| c.kind() == SyntaxKind::ERROR)

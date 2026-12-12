@@ -1,6 +1,6 @@
 use tx0_config::{Level, RuleInfo, Tier};
 use tx0_rule::{Context, Rule, Triggers};
-use tx0_syntax::{SyntaxKind, SyntaxNode};
+use tx0_syntax::SyntaxNode;
 use tx0_ts::kind::{
     ARG_LIST, ARROW_FUNCTION, ASYNC_KW, BLOCK, CALL_EXPR, EXPR_STMT, FUNCTION_EXPR, MEMBER_EXPR, NAME, PARAM,
     PARAM_LIST, PAREN_EXPR, RETURN_STMT, STAR,
@@ -113,10 +113,7 @@ fn returns_nothing(function: SyntaxNode<'_>) -> bool {
     let parameters = function.child(NAME).is_some()
         || function.child(PARAM_LIST).is_some_and(|p| p.children().any(|c| c.kind() == PARAM));
     let Some(body) = function.child(BLOCK) else { return false };
-    if !parameters
-        || statements(body).next().is_none()
-        || body.descendants().any(|d| d.kind() == SyntaxKind::ERROR)
-    {
+    if !parameters || statements(body).next().is_none() || body.has_error() {
         return false;
     }
     !body

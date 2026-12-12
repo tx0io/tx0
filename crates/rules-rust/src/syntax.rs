@@ -484,7 +484,7 @@ pub(crate) fn statement_of(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
 /// Whether a node is part of something the parser had to recover around.
 pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
     let statement = statement_of(node);
-    statement.descendants().any(|d| d.kind() == SyntaxKind::ERROR)
+    statement.has_error()
 }
 
 /// The name declared by an item, as text.

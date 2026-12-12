@@ -24,7 +24,7 @@ pub(crate) fn unparen(node: SyntaxNode<'_>) -> SyntaxNode<'_> {
 
 /// Whether the tree has an ERROR node inside `node`, so that what it means is uncertain.
 pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
-    node.descendants().any(|n| n.kind() == SyntaxKind::ERROR)
+    node.has_error()
 }
 
 /// The declared name of a declaration, as text.

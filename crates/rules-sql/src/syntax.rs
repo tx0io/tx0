@@ -206,7 +206,7 @@ pub(crate) fn code_hash(node: SyntaxNode<'_>) -> u64 {
 /// Whether a node or anything in it is an ERROR node, which means the parser recovered
 /// there and the code may not read as written.
 pub(crate) fn has_error(node: SyntaxNode<'_>) -> bool {
-    node.kind() == SyntaxKind::ERROR || node.descendants().any(|n| n.kind() == SyntaxKind::ERROR)
+    node.has_error()
 }
 
 /// The normalized last part of the name of the function a call calls.

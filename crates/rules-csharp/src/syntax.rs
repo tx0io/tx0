@@ -215,8 +215,7 @@ pub(crate) fn calls_named<'a>(cx: &Context<'a>, names: &[&str]) -> impl Iterator
 
 /// Whether a node is part of a statement the parser had to recover around.
 pub(crate) fn recovered(node: SyntaxNode<'_>) -> bool {
-    node.descendants().any(|n| n.kind() == SyntaxKind::ERROR)
-        || node.next_sibling().is_some_and(|n| n.kind() == SyntaxKind::ERROR)
+    node.has_error() || node.next_sibling().is_some_and(|n| n.kind() == SyntaxKind::ERROR)
 }
 
 /// The modifier tokens of a declaration, attributes left out.

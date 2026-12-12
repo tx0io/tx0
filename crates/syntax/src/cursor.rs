@@ -121,6 +121,16 @@ impl<'a> SyntaxNode<'a> {
         }
     }
 
+    /// Whether this node or a node below it is an ERROR node, which the parser makes where it
+    /// recovered. Takes time in the logarithm of the number of ERROR nodes of the tree, not
+    /// in the size of the subtree.
+    #[must_use]
+    pub fn has_error(self) -> bool {
+        let errors = &self.tree.error_nodes;
+        let first = errors.partition_point(|&id| id < self.id.0);
+        errors.get(first).is_some_and(|&id| id < self.raw().subtree_end)
+    }
+
     /// This node and all nodes below it, in preorder.
     pub fn descendants(self) -> impl Iterator<Item = Self> + 'a {
         let tree = self.tree;
