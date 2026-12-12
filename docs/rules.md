@@ -226,8 +226,8 @@ File paths from input that leave the directory meant for them.
 
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
-| `tx0/python:request-path-in-file-access` | recommended | warning | deep | security, cwe-22 | a file is opened, written or resolved at a path taken from an HTTP request without a check |
 | `tx0/python:tar-extract-without-filter` | recommended | warning | fast | security, cwe-22 | a tar archive is extracted without a `filter`, so its members can write outside the target directory |
+| `tx0/python:request-path-in-file-access` | strict | warning | deep | security, cwe-22 | a file is opened, written or resolved at a path taken from an HTTP request without a check |
 
 #### JavaScript and TypeScript
 
@@ -342,8 +342,8 @@ Input written into pages without the encoding of its place.
 | Rule | Tier | Level | Depth | Tags | Finds |
 |---|---|---|---|---|---|
 | `tx0/python:mark-safe-formatted` | recommended | warning | fast | security, cwe-79 | `mark_safe` is given a string built by formatting, so the values put into it are not escaped |
-| `tx0/python:request-value-in-page` | recommended | warning | deep | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
 | `tx0/python:template-autoescape-off` | recommended | warning | fast | security, cwe-79 | a Jinja environment does not escape the values put into templates |
+| `tx0/python:request-value-in-page` | strict | warning | deep | security, cwe-79 | a value taken from an HTTP request is written into an HTML response without escaping |
 
 #### JavaScript and TypeScript
 

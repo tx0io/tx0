@@ -10,9 +10,9 @@ every rule placed. Choose packs in `[packs]` of `tx0.toml` or with `--use`, as
 | Pack | Finds | Go | Python | JS/TS | Java | Kotlin | C | PHP | Rust | C# | C++ | Dockerfile | YAML | JSON | Terraform | Secrets | SQL | HTML | CSS | XML | All | By tier | By depth |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|
 | `security/injection` | SQL, commands, LDAP, XPath, templates, code evaluation, XML entities and log lines built from input | 12 | 12 | 15 | 12 | 3 | 4 | 30 | 2 | 12 | 3 | | 3 | | 1 | | 5 | 1 | | 1 | 116 | 13/78/25/0 | 83/0/33 |
-| `security/path-traversal` | file paths from input that leave the directory meant for them | 2 | 2 | 1 | 2 | 2 | | 2 | 2 | 2 | | | | | | | | | | | 15 | 0/12/3/0 | 9/0/6 |
+| `security/path-traversal` | file paths from input that leave the directory meant for them | 2 | 2 | 1 | 2 | 2 | | 2 | 2 | 2 | | | | | | | | | | | 15 | 0/11/4/0 | 9/0/6 |
 | `security/ssrf` | servers that send requests to addresses from input | 1 | 1 | 2 | 1 | 1 | | 2 | | 1 | | | | | 2 | | | | | | 11 | 1/6/4/0 | 5/0/6 |
-| `security/xss` | input written into pages without the encoding of its place | 3 | 3 | 8 | 3 | 1 | | 4 | | 3 | | | | | | | | 7 | 2 | 3 | 37 | 3/25/9/0 | 31/0/6 |
+| `security/xss` | input written into pages without the encoding of its place | 3 | 3 | 8 | 3 | 1 | | 4 | | 3 | | | | | | | | 7 | 2 | 3 | 37 | 3/24/10/0 | 31/0/6 |
 | `security/deserialization` | objects read from untrusted data with formats that run code | 1 | 5 | 1 | 6 | 1 | | 3 | | 4 | | | | | | | | | | | 21 | 5/12/4/0 | 16/0/5 |
 | `security/open-redirect` | redirects to locations from input | 1 | 1 | 2 | 1 | 1 | | 2 | | 1 | | | | | | | | | | | 9 | 0/7/2/0 | 3/0/6 |
 | `security/crypto` | weak algorithms, keys and randomness, and TLS without verification | 20 | 15 | 15 | 13 | 16 | 6 | 17 | 9 | 18 | 5 | 2 | 1 | | 28 | | 2 | 3 | 1 | 3 | 174 | 22/114/38/0 | 174/0/0 |
