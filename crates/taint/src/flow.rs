@@ -394,7 +394,8 @@ impl<'a, L: Lang> Analysis<'a, L> {
             }
             // A method of a class of the project is analysed as it is written.
             Condition::SqlText(i) => {
-                !ty.is_some_and(|t| t.starts_with(':')) && args.get(usize::from(*i)).is_some_and(|&a| self.sql_text(a))
+                !ty.is_some_and(|t| t.starts_with(':'))
+                    && args.get(usize::from(*i)).is_some_and(|&a| self.sql_text(a))
             }
             Condition::Sql(i) => {
                 let Some(&a) = args.get(usize::from(*i)) else { return false };

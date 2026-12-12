@@ -116,7 +116,7 @@ def upsert(session, jobs):
             ),
             (
                 "app/db.py",
-                r#"
+                r"
 from sqlalchemy import insert
 
 
@@ -130,7 +130,7 @@ def run_sql(sql, connection=None):
 
 def run_typed(key: str, connection=None):
     return connection.execute(key)
-"#,
+",
             ),
         ],
     );
