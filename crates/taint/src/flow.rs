@@ -375,6 +375,9 @@ impl<'a, L: Lang> Analysis<'a, L> {
             Condition::Sql(i) => {
                 let Some(&a) = args.get(usize::from(*i)) else { return false };
                 match self.body.def_inst(a) {
+                    // An object or array literal, as the options of an ORM's `query`, is not
+                    // the text of a query.
+                    Some(Inst::Alloc { ty: None, .. }) => false,
                     Some(Inst::Op { op: OpKind::Add | OpKind::Rem, .. }) => self.built_as_sql(a, 0),
                     Some(Inst::Call(_)) if self.formatted(a).is_some() => self.built_as_sql(a, 0),
                     _ => match self.body.constant(a) {
