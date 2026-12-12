@@ -33,6 +33,10 @@ sink         flask.Response/1              arg0 html
 sanitize     flask.escape                  html
 sanitize     markupsafe.escape             html
 sanitize     flask.jsonify                 html
+sanitize     flask.send_from_directory     html
+sanitize     flask.send_file               html
+sanitize     flask.helpers.send_from_directory html
+sanitize     flask.helpers.send_file       html
 sanitize     flask.url_for                 all
 sanitize     werkzeug.utils.secure_filename path,command
 sanitize     werkzeug.secure_filename      path,command

@@ -22,6 +22,11 @@ Notable changes to tx0 are listed here. The format follows
 - `c:snprintf-result-accumulated` moves from tier `recommended` to `strict`: 2 of 36 judged
   findings on real code were bugs; most added the result where the buffer was known to be
   large enough.
+- `python:request-path-in-file-access` and `python:request-value-in-page` move from tier
+  `recommended` to `strict`, so the checks of an agent no longer show them as hints. On real
+  code 2 of 27 and 2 of 33 judged findings were real: paths came from the database or
+  passed checks in helper functions, and pages were downloads, JSON or autoescaped
+  templates. They come back when the analysis knows those checks.
 - New rule `terraform:password-in-resource` (tier `recommended`): a database password or a
   Key Vault secret written as a literal in `google_sql_user`, `aws_db_instance`,
   `aws_rds_cluster` and similar resources.
@@ -80,6 +85,8 @@ Notable changes to tx0 are listed here. The format follows
   accepted is no longer reported as fetched; and a redirect target checked with
   `str_starts_with($url, $request->getSchemeAndHttpHost() . '/')` or a path such as
   `'/account/'` is no longer reported. A check with a lone `'/'` still counts for nothing.
+- `python:request-value-in-page` no longer takes a file sent with `send_from_directory`
+  or `send_file` for HTML built from the request, also inside `make_response`.
 - `go:bool-literal-comparison` reports only operands known to be a `bool`. Its fix dropped `== true` from a call result of type `any`, such as gitea's `ctx.GetContextValue(k) == true`, and the code no longer compiled. A call result, a field or a dereference is now left alone, and the fix is always safe.
 - `tx0 ui`: an empty reason keeps the suppress dialog open, so the text typed next is the reason and not a list of commands. Only Enter confirms a fix or a change of `tx0.toml`; `y` is "copy id" and no longer confirms.
 - Taint: a check of the scheme alone is no longer a guard of a URL, the tests inside `a and not b` each count as a check, and a function named for a check whose answer is not tested no longer guards a repeated read elsewhere.
