@@ -710,12 +710,14 @@ impl<'a, L: Lang> Analysis<'a, L> {
             (Some("isIP" | "isIPv4" | "isIPv6"), None, [v, ..]) => {
                 found.push((*v, Kinds::ALL.0 & !Kinds::URL.0 & !Kinds::REDIRECT.0));
             }
-            // `new URL("/", request.url)`: a fixed path on the host of the request.
+            // `new URL("/", request.url)`, `new URL(`/signin?next=${next}`, url.origin)`: a
+            // path on the host of the base, which a string that starts with a fixed path
+            // keeps.
             (Some("URL" | "new"), _, [path, _base])
                 if parts
                     .static_symbol
                     .is_some_and(|s| s == "URL" || s.ends_with("URL.new") || s.ends_with("URL|new"))
-                    && matches!(self.body.constant(*path), Some(Constant::Str(p)) if p.starts_with(b"/") && !p.starts_with(b"//") && !p.starts_with(b"/\\")) =>
+                    && self.starts_with_path(*path, 0) =>
             {
                 found.extend(dst.map(|d| (d, Kinds::REDIRECT.0 | Kinds::URL.0)));
             }
@@ -804,6 +806,29 @@ impl<'a, L: Lang> Analysis<'a, L> {
             }
             _ => {}
         }
+    }
+
+    /// Whether a string starts with a constant path on the current host, one slash and a
+    /// name: `"/"`, `"/signin?next=" + next`, `` `/unsubscribe/${token}` ``.
+    fn starts_with_path(&self, v: ValueId, depth: u32) -> bool {
+        match self.body.constant(v) {
+            Some(Constant::Str(p)) => {
+                return p.starts_with(b"/") && !p.starts_with(b"//") && !p.starts_with(b"/\\");
+            }
+            Some(_) => return false,
+            None => {}
+        }
+        let Some(Inst::Op { op: OpKind::Add, args, .. }) = self.body.def_inst(v) else { return false };
+        let args = self.body.list(*args);
+        // A template literal starts with its first piece, which may be empty.
+        let first = match args {
+            [empty, next, ..] if matches!(self.body.constant(*empty), Some(Constant::Str(s)) if s.is_empty()) => {
+                *next
+            }
+            [first, ..] => *first,
+            [] => return false,
+        };
+        depth < 4 && self.starts_with_path(first, depth + 1)
     }
 
     /// The checks of a URL by its parts and form, into `found`; and the values that are a
