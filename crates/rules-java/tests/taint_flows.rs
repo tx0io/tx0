@@ -251,6 +251,55 @@ public class Ping {
     );
 }
 
+/// A value read from a map the class holds, and a value that matched a pattern it holds,
+/// are no longer input; a map or pattern built in the handler is no check.
+#[test]
+fn values_checked_against_what_the_class_holds() {
+    project_example(
+        "request-value-in-command",
+        &[(
+            "src/main/java/app/Tools.java",
+            r#"
+package app;
+
+import java.io.IOException;
+import java.util.Map;
+import java.util.regex.Pattern;
+import org.springframework.web.bind.annotation.RequestParam;
+
+public class Tools {
+  private static final Map<String, String> TOOLS = Map.of("png", "optipng", "jpg", "jpegoptim");
+  private static final Pattern HOSTNAME = Pattern.compile("[a-z0-9.-]{1,253}");
+
+  public void optimize(@RequestParam String kind) throws IOException {
+    String tool = TOOLS.getOrDefault(kind, "optipng");
+    Runtime.getRuntime().exec(tool + " in.png");
+  }
+
+  public void ping(@RequestParam String host) throws IOException {
+    if (!HOSTNAME.matcher(host).matches()) {
+      throw new IllegalArgumentException("host");
+    }
+    Runtime.getRuntime().exec("ping -c 1 " + host);
+  }
+
+  public void literal(@RequestParam String host) throws IOException {
+    if (!Pattern.matches("[a-z0-9.-]{1,253}", host)) {
+      throw new IllegalArgumentException("host");
+    }
+    Runtime.getRuntime().exec("ping -c 1 " + host);
+  }
+
+  public void local(@RequestParam String kind) throws IOException {
+    Map<String, String> tools = Map.of("png", kind);
+    Runtime.getRuntime().exec(tools.getOrDefault(kind, "x") + " in.png"); // want "input reaches a command through `Runtime.exec`"
+  }
+}
+"#,
+        )],
+    );
+}
+
 #[test]
 fn request_path_in_file_access() {
     project_example(

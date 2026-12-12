@@ -269,6 +269,7 @@ pub fn analyze<L: Lang>(body: &Body, key: String, models: &Models, lang: &L) -> 
     a.infer_tags();
     a.find_input_loads();
     a.find_guards();
+    a.closed_values();
     a.flow();
     a.finish(key)
 }
@@ -471,6 +472,16 @@ impl<'a, L: Lang> Analysis<'a, L> {
         }
     }
 
+    /// Values of a number or boolean type, or a list of them, carry no text of the sender's
+    /// choosing: `feed.ID` formatted with `%d`, a `List<Integer>` written to a log.
+    fn closed_values(&mut self) {
+        for (i, tag) in self.tags.iter().enumerate() {
+            if tag.as_deref().is_some_and(closed_type) {
+                self.guarded[i] |= Kinds::ALL.0;
+            }
+        }
+    }
+
     fn infer_tags(&mut self) {
         let body = self.body;
         for (i, &v) in body.params_of(BlockId::ENTRY).iter().enumerate().take(body.params.len()) {
@@ -612,8 +623,12 @@ impl<'a, L: Lang> Analysis<'a, L> {
             }
         }
         let mut untested: HashSet<ValueId> = HashSet::new();
-        for (call, _) in self.calls() {
+        let calls = self.calls();
+        let by_dst: HashMap<ValueId, &'a Call<Pooled>> =
+            calls.iter().filter_map(|(c, _)| Some((*self.body.list(c.dsts).first()?, *c))).collect();
+        for &(call, _) in &calls {
             let parts = self.parts(call);
+            self.held_guards(call, &parts, &by_dst, &mut found);
             let rows = self.rows(&parts);
             // `is_safe_url(x)`, `validatePath(x)`: a check of the project or a library
             // no model describes, named for what it checks.
@@ -650,10 +665,141 @@ impl<'a, L: Lang> Analysis<'a, L> {
                 }
             }
         }
+        // `TARGETS[to]`, `ALLOWED[x]`: a value of a map or list the program holds.
+        for (id, _) in self.sites() {
+            for inst in self.body.insts_of(id) {
+                if let Inst::Load { dst, place } = inst
+                    && let Place::Index { base, key: Some(_) } | Place::Dynamic { base, .. } =
+                        self.body.place(*place)
+                    && self.owned_list(*base)
+                    && !self.input_loads.contains(dst)
+                {
+                    found.push((*dst, Kinds::ALL.0));
+                }
+            }
+        }
         self.branch_guards(&parts_of_url, &mut found);
         self.share_guards(&mut found, &untested);
         for (v, kinds) in found {
             self.guard(v, kinds, 0);
+        }
+    }
+
+    /// The checks against what the program holds, into `found`: a value read from a map the
+    /// program holds (`SORT_COLUMNS.getOrDefault(sort, "created_at")`), a match of a
+    /// pattern it holds (`HOSTNAME.matcher(host).matches()`, `Pattern.matches(re, host)`),
+    /// and data whose HMAC was compared in constant time (`hmac.compare_digest(sig,
+    /// hmac.new(KEY, blob, sha256).hexdigest())`), which only a holder of the key can sign.
+    fn held_guards(
+        &self,
+        call: &'a Call<Pooled>,
+        parts: &Parts<'a>,
+        by_dst: &HashMap<ValueId, &'a Call<Pooled>>,
+        found: &mut Vec<(ValueId, u16)>,
+    ) {
+        let name = parts
+            .selector
+            .or(parts.static_symbol)
+            .map(|n| n.rsplit(['.', ':', '/', '|']).next().unwrap_or(n));
+        let dst = self.body.list(call.dsts).first().copied();
+        match (name, parts.receiver, parts.args) {
+            // `isIP(host)`: an address holds no other text.
+            (Some("isIP" | "isIPv4" | "isIPv6"), None, [v, ..]) => {
+                found.push((*v, Kinds::ALL.0 & !Kinds::URL.0 & !Kinds::REDIRECT.0));
+            }
+            // `new URL("/", request.url)`: a fixed path on the host of the request.
+            (Some("URL" | "new"), _, [path, _base])
+                if parts
+                    .static_symbol
+                    .is_some_and(|s| s == "URL" || s.ends_with("URL.new") || s.ends_with("URL|new"))
+                    && matches!(self.body.constant(*path), Some(Constant::Str(p)) if p.starts_with(b"/") && !p.starts_with(b"//") && !p.starts_with(b"/\\")) =>
+            {
+                found.extend(dst.map(|d| (d, Kinds::REDIRECT.0 | Kinds::URL.0)));
+            }
+            (Some("get" | "getOrDefault" | "Get" | "get_or"), Some(r), [_, ..]) if self.owned_list(r) => {
+                found.extend(dst.map(|d| (d, Kinds::ALL.0)));
+            }
+            (Some("matches"), Some(r), []) => {
+                if let Some(matcher) = by_dst.get(&r) {
+                    let m = self.parts(matcher);
+                    if m.selector == Some("matcher") && m.receiver.is_some_and(|p| self.owned_list(p)) {
+                        found.extend(m.args.first().map(|&v| (v, Kinds::ALL.0)));
+                    }
+                }
+            }
+            (Some("matches"), None, [pattern, v]) if self.non_empty_string(*pattern) => {
+                found.push((*v, Kinds::ALL.0));
+            }
+            (
+                Some(
+                    "compare_digest" | "hash_equals" | "timingSafeEqual" | "isEqual" | "Equal"
+                    | "FixedTimeEquals" | "constantTimeEquals",
+                ),
+                _,
+                args,
+            ) => {
+                for &arg in args {
+                    // The calls the compared value was computed by, a few steps back.
+                    let mut chain: Vec<&'a Call<Pooled>> = Vec::new();
+                    let mut todo = vec![(arg, 0)];
+                    while let Some((v, depth)) = todo.pop() {
+                        let Some(c) = by_dst.get(&v) else {
+                            // A copy or a conversion on the way, as `str(expected)`.
+                            if let Some(Inst::Op { op, args, .. }) = self.body.def_inst(v)
+                                && !is_comparison(*op)
+                                && depth < 4
+                            {
+                                todo.extend(self.body.list(*args).iter().map(|&u| (u, depth + 1)));
+                            }
+                            continue;
+                        };
+                        chain.push(c);
+                        if depth < 4 && chain.len() < 8 {
+                            let p = self.parts(c);
+                            todo.extend(p.receiver.iter().chain(p.args).map(|&u| (u, depth + 1)));
+                        }
+                    }
+                    // `hmac.new(...)`, `crypto.createHmac(...)`, `HMAC(...)`, also called on
+                    // the module `hmac`.
+                    let is_hmac = |c: &Call<Pooled>| {
+                        let p = self.parts(c);
+                        let named = |n: &str| n.to_ascii_lowercase().contains("hmac");
+                        p.selector.is_some_and(named)
+                            || p.static_symbol.is_some_and(named)
+                            || p.keys.iter().any(|k| named(k))
+                            || p.ty.as_deref().is_some_and(named)
+                            || p.receiver.is_some_and(|r| match self.body.def_inst(r) {
+                                Some(Inst::Load { place, .. }) => match self.body.place(*place) {
+                                    Place::Global(g) => named(self.body.symbol(*g)),
+                                    _ => false,
+                                },
+                                _ => self.tag(r).is_some_and(|t| named(t)),
+                            })
+                    };
+                    let hmac_dsts: Vec<ValueId> = chain
+                        .iter()
+                        .filter(|c| is_hmac(c))
+                        .filter_map(|c| self.body.list(c.dsts).first().copied())
+                        .collect();
+                    for c in &chain {
+                        let p = self.parts(c);
+                        // `hmac.new(KEY, data)`, or `.update(data)` on the HMAC of Node.
+                        if !is_hmac(c) && !p.receiver.is_some_and(|r| hmac_dsts.contains(&r)) {
+                            continue;
+                        }
+                        for &a in p.args {
+                            if self.body.constant(a).is_some() {
+                                continue;
+                            }
+                            found.push((a, Kinds::ALL.0));
+                            // `blob.encode()`: the data the bytes were made of.
+                            let receiver = by_dst.get(&a).and_then(|d| self.parts(d).receiver);
+                            found.extend(receiver.map(|r| (r, Kinds::ALL.0)));
+                        }
+                    }
+                }
+            }
+            _ => {}
         }
     }
 
@@ -731,6 +877,23 @@ impl<'a, L: Lang> Analysis<'a, L> {
                         // `if not parsed.netloc:`, `if (!url.host)`: whether the URL names a host.
                         if parts_of_url.contains(&tested) {
                             found.push((tested, url_kinds));
+                        }
+                        // `if !allowed[host] { return }`, `if _, ok := allowed[host]; !ok`:
+                        // membership in a map the package holds, an allow-list.
+                        let tested = match self.body.def_inst(tested) {
+                            Some(Inst::Intrinsic { name, args, .. })
+                                if self.body.symbol(*name) == "go.ok" =>
+                            {
+                                self.body.list(*args).first().copied().unwrap_or(tested)
+                            }
+                            _ => tested,
+                        };
+                        if let Some(Inst::Load { place, .. }) = self.body.def_inst(tested)
+                            && let Place::Index { base, key: Some(key) } | Place::Dynamic { base, key } =
+                                self.body.place(*place)
+                            && self.owned_list(*base)
+                        {
+                            found.push((*key, Kinds::ALL.0));
                         }
                         if let Some(Inst::Op { op: OpKind::Eq | OpKind::Ne, args, .. }) =
                             self.body.def_inst(tested)
@@ -859,6 +1022,17 @@ impl<'a, L: Lang> Analysis<'a, L> {
             },
             _ => false,
         }
+    }
+
+    /// A list or map the program holds ([`Self::held_list`]) that is not read from a
+    /// parameter or from input: `ALLOWED_HOSTS`, `self.TARGETS`, but not `request.GET`.
+    fn owned_list(&self, v: ValueId) -> bool {
+        if !self.held_list(v) || self.input_loads.contains(&v) {
+            return false;
+        }
+        let root = self.access_path(v).map_or(v, |(root, _)| root);
+        !self.input_loads.contains(&root)
+            && (Some(root) == self.receiver_param || entry_param(self.body, root).is_none())
     }
 
     /// Whether a value was computed in the body, as a parsed URL is, rather than read from a
@@ -1697,6 +1871,72 @@ fn escaped(s: &str) -> String {
 /// Whether a function's name says that it checks its arguments: `is_safe_url`,
 /// `validatePath`, `isAllowedHost`, `_allow_redirect`, `isSiteUrl`, `sanitize_filename`. A value passed to one counts as
 /// checked, for every kind of sink.
+/// Whether values of the type `ty`, as the languages name it, hold a number or a boolean,
+/// or a list, set or optional of them.
+fn closed_type(ty: &str) -> bool {
+    const CLOSED: &[&str] = &[
+        "int",
+        "long",
+        "short",
+        "byte",
+        "double",
+        "float",
+        "boolean",
+        "bool",
+        "Integer",
+        "Long",
+        "Short",
+        "Byte",
+        "Double",
+        "Float",
+        "Boolean",
+        "BigInteger",
+        "BigDecimal",
+        "int8",
+        "int16",
+        "int32",
+        "int64",
+        "uint",
+        "uint8",
+        "uint16",
+        "uint32",
+        "uint64",
+        "uintptr",
+        "float32",
+        "float64",
+        "i8",
+        "i16",
+        "i32",
+        "i64",
+        "i128",
+        "isize",
+        "u8",
+        "u16",
+        "u32",
+        "u64",
+        "u128",
+        "usize",
+        "f32",
+        "f64",
+        "number",
+        "bigint",
+        "UUID",
+        "Uuid",
+    ];
+    const LISTS: &[&str] =
+        &["List", "ArrayList", "Set", "HashSet", "Collection", "Iterable", "Optional", "Vec", "Array"];
+    let ty = ty.trim().trim_start_matches("[]").trim_start_matches('*').trim_end_matches("[]");
+    if let (Some(open), Some(close)) = (ty.find('<'), ty.rfind('>')) {
+        let outer = ty[..open].rsplit('.').next().unwrap_or("");
+        return open < close
+            && LISTS.contains(&outer)
+            && ty[open + 1..close].split(',').all(closed_type)
+            && !ty[open + 1..close].contains('<');
+    }
+    let last = ty.rsplit(['.', ':']).next().unwrap_or(ty);
+    !last.is_empty() && CLOSED.contains(&last)
+}
+
 fn checks_by_name(name: &str) -> bool {
     const WORDS: [&str; 11] = [
         "safe",
@@ -1774,5 +2014,41 @@ mod format_tests {
         assert_eq!(fixed_kinds(b"?page="), Kinds::URL.0 | Kinds::REDIRECT.0);
         assert_eq!(fixed_kinds(b"#top"), Kinds::URL.0 | Kinds::REDIRECT.0);
         assert_eq!(fixed_kinds(b"//"), 0);
+    }
+}
+
+#[cfg(test)]
+mod closed_type_tests {
+    use super::closed_type;
+
+    #[test]
+    fn numbers_booleans_and_lists_of_them() {
+        for ty in [
+            "int64",
+            "int",
+            "*int",
+            "[]int64",
+            "java.lang.Integer",
+            "List<Integer>",
+            "java.util.List<Long>",
+            "bool",
+            "number",
+            "u32",
+            "Optional<UUID>",
+        ] {
+            assert!(closed_type(ty), "{ty}");
+        }
+        for ty in [
+            "string",
+            "String",
+            "List<String>",
+            "Map<String, Integer>",
+            "List<List<Integer>>",
+            "",
+            "Integerish",
+            "any",
+        ] {
+            assert!(!closed_type(ty), "{ty}");
+        }
     }
 }

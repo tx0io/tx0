@@ -393,6 +393,46 @@ def raw():
 @app.route("/hello")
 def hello():
     return make_response("<p>" + request.args["name"] + "</p>")  # want "input reaches an HTML response through `flask.make_response`"
+/// Data whose HMAC matched the signature sent, compared in constant time, was signed with
+/// the key; an address parsed by `ipaddress` holds no shell or SQL text.
+#[test]
+fn signed_data_and_parsed_addresses() {
+    project_example(
+        "request-value-in-command",
+        &[(
+            "app.py",
+            r#"
+import hashlib
+import hmac
+import ipaddress
+import subprocess
+
+from flask import Flask, abort, request
+
+app = Flask(__name__)
+SECRET = b"k"
+
+
+@app.post("/run")
+def run():
+    blob = request.get_data(as_text=True)
+    sig = request.headers.get("X-Signature", "")
+    expected = hmac.new(SECRET, blob.encode(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        abort(403)
+    return subprocess.run(blob, shell=True).returncode
+
+
+@app.post("/ping")
+def ping():
+    ip = ipaddress.ip_address(request.form["host"])
+    return subprocess.run(f"ping -c 1 {ip}", shell=True).returncode
+
+
+@app.post("/raw")
+def raw():
+    host = request.form["host"]
+    return subprocess.run(f"ping -c 1 {host}", shell=True).returncode  # want "input reaches a command through `subprocess.run`"
 "#,
         )],
     );

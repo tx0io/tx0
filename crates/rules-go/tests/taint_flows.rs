@@ -123,6 +123,54 @@ func back(w http.ResponseWriter, r *http.Request) {
     );
 }
 
+/// A key the package's own map holds is a value of an allow-list; a map of the handler is
+/// none.
+#[test]
+fn map_membership_guards() {
+    project_example(
+        "request-value-in-command",
+        &[(
+            "api/ping.go",
+            r#"package api
+
+import (
+	"net/http"
+	"os/exec"
+)
+
+var allowedHosts = map[string]bool{"db.internal": true}
+
+func ping(w http.ResponseWriter, r *http.Request) {
+	host := r.FormValue("host")
+	if !allowedHosts[host] {
+		http.Error(w, "unknown host", http.StatusBadRequest)
+		return
+	}
+	exec.Command("ping", "-c", "1", host).Run()
+}
+
+func lookup(w http.ResponseWriter, r *http.Request) {
+	host := r.FormValue("host")
+	if _, ok := allowedHosts[host]; !ok {
+		return
+	}
+	exec.Command("ping", "-c", "1", host).Run()
+}
+
+func local(w http.ResponseWriter, r *http.Request) {
+	seen := map[string]bool{}
+	host := r.FormValue("host")
+	if !seen[host] {
+		return
+	}
+	exec.Command("ping", "-c", "1", host).Run() // want "input reaches a command through `exec.Command`"
+}
+
+"#,
+        )],
+    );
+}
+
 #[test]
 fn request_url_fetched() {
     project_example(
